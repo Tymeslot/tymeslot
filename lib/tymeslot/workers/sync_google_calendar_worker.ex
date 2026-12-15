@@ -32,9 +32,9 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SyncRequest
 
   # The job arg asking a run to read the booking calendar in full.
@@ -121,7 +121,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",
@@ -144,7 +144,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
   # reconnection. Flagging twice is harmless — only the false-to-true
   # transition emails the owner.
   defp handle_credentials_rejected(integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",
@@ -164,7 +164,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

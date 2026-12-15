@@ -34,12 +34,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   ## Paging is not implemented
 
   Neither builder requests an indexed page view, so `FindItem` returns at most
-  the server's `FindCountLimit` worth of items and truncates the rest. Nothing
-  reads `IncludesLastItemInRange` either, so a folder or sync window larger
-  than that limit is silently short rather than an error: the response carries
-  `IncludesLastItemInRange="false"` and the events past the cut simply never
-  reach the caller. Paging is not implemented; it would need an
-  `m:IndexedPageItemView` on `find_item/3` and a loop driven by that attribute.
+  the server's `FindCountLimit` worth of items and truncates the rest, marking
+  the response `IncludesLastItemInRange="false"`. The sync does not read the
+  attribute, so a folder or sync window larger than that limit is silently
+  short rather than an error, and the events past the cut never reach it.
+  `Exchange.EventLookup`, which reads absence from the answer, refuses a view
+  cut short (`ItemDiscovery.all_item_ids/1`). Paging is not implemented; it
+  would need an `m:IndexedPageItemView` on `find_item/3` and a loop driven by
+  that attribute.
   """
 
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape

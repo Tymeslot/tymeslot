@@ -1,11 +1,11 @@
-defmodule Tymeslot.Availability.BookabilityOverrideQueries do
+defmodule Tymeslot.Integrations.Calendar.BookabilityOverrideQueries do
   @moduledoc """
   Data access for `event_bookability_overrides`.
   """
 
   import Ecto.Query
 
-  alias Tymeslot.Availability.BookabilityOverrideSchema
+  alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
 

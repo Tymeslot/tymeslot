@@ -7,8 +7,10 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   fetches the event from Graph, upserts it into the local cache, and
   reconciles any linked Tymeslot meeting whose times may have changed.
 
-  On a 404 (event deleted by the user) the cache row is removed and the linked
-  meeting (if any) is reconciled with `:deleted`. On 401 the integration is
+  On a 404 (event deleted by the user) the cache row is removed, or handed to
+  another selected calendar holding a copy of the meeting
+  (`Outlook.FeedHoldings`), and the linked meeting (if any) is reconciled
+  with `:deleted`. On 401 the integration is
   flagged for reconnection and the job discarded rather than retried, matching
   REQ-012: no retry can re-authorise a credential Graph has rejected.
   """
@@ -40,9 +42,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.Defaults
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.SeriesRules
@@ -51,6 +53,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.RetryHelpers
 
   # CalendarGrid enqueues Outlook jobs with only calendar_integration_id (no graph_resource_id).
@@ -187,7 +190,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   # emails them, and the scheduler's uniqueness window backstops the race
   # between two event jobs flagging at once.
   defp handle_credentials_rejected(integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",
@@ -203,15 +206,27 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
       graph_resource_id: graph_resource_id
     )
 
-    Sync.reconcile_deletions(integration, [%{provider_event_id: graph_resource_id, uid: nil}])
+    FeedHoldings.remove(integration, :notification, [
+      %{provider_event_id: graph_resource_id, uid: nil}
+    ])
+
     stamp_external_sync(integration)
     :ok
   end
 
+  # A notification names an event in the account's own mailbox, and not the
+  # calendar that holds it, so a new row is filed under the default calendar
+  # (`Outlook.FeedCalendar`) until the feed of the calendar that holds it
+  # files it there (`Outlook.CalendarFeed`), and the account's own copy of a
+  # meeting takes the row from a calendar another person shares with it
+  # (`Outlook.FeedHoldings`). Never under the booking calendar: that may be a
+  # calendar another person shares with the account, which a notification
+  # can never come from, and an event filed there is addressed through it
+  # (`Outlook.EventAddress`), where Graph cannot find it.
   defp handle_event_fetched(integration, graph_resource_id, event, read_at) do
     context = %{
       calendar_integration_id: integration.id,
-      provider_calendar_id: Defaults.booking_calendar_id(integration),
+      provider_calendar_id: FeedCalendar.id(integration),
       synced_at: read_at
     }
 
@@ -225,8 +240,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         # A cache write that failed is a cycle that did not sync: the job
         # retries and health state counts it, rather than the sync being
         # stamped as done over an event the cache never received.
-        case Sync.persist_normalised_events(integration, calendar_events) do
-          :ok ->
+        case FeedHoldings.write(integration, :notification, calendar_events) do
+          {:ok, written} ->
+            Sync.post_commit_reconciliation(integration, written)
             stamp_external_sync(integration)
             :ok
 

@@ -115,6 +115,8 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # account is also the calendar it was written to (see
   # `Tymeslot.Integrations.MeetingProvisioning.booking_room_placement/1`); the
   # meeting then lives on that event. Otherwise it needs an event of its own.
+  # An event in a calendar another person shares with the account is reached
+  # through that calendar, `:calendar_event_calendar_id`.
   defp create_or_attach(token, config) do
     case Map.get(config, :calendar_event_id) do
       event_id when is_binary(event_id) and event_id != "" ->
@@ -171,13 +173,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   end
 
   # The slowest creation refreshes the token (through the shared OAuth client,
-  # at the HTTP client's default timeouts), creates the event and, when the
-  # event came back without a Teams link, deletes it again. Attaching the
-  # meeting to the booking's own event is a single PATCH, well inside that.
+  # at the HTTP client's default timeouts), reads and patches a booking's
+  # event in a calendar shared with the account, is refused there, and then
+  # gives the booking an event of its own (`Tymeslot.Meetings.VideoRooms`),
+  # which, when it came back without a Teams link, is deleted again.
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def room_creation_budget_ms,
     do:
       HTTPClient.request_budget_ms(:post) +
+        HTTPClient.request_budget_ms(:get, @create_request_options) +
+        HTTPClient.request_budget_ms(:patch, @create_request_options) +
         HTTPClient.request_budget_ms(:post, @create_request_options) +
         HTTPClient.request_budget_ms(:delete, @create_request_options)
 
@@ -350,41 +355,72 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # organiser's calendar holds one entry for the booking rather than two. A
   # booking's event may have been created with the meeting already on it
   # (`MeetingProvisioning.booking_event_video_fields/1`, signalled by
-  # `:adopt_calendar_meeting`), and is then only read: Graph mails the
+  # `adopt_calendar_meeting: true`), and is then only read: Graph mails the
   # event's attendees on every write to it, so switching on a meeting it
   # already has would send the guest an update for nothing.
+  #
+  # `adopt_calendar_meeting: :only` reads and never writes, for a caller that
+  # cannot tell whether a write it made was applied: an event without a
+  # meeting is `{:error, :no_online_meeting}`, and one that could not be read
+  # is the read's error.
   defp attach_to_calendar_event(token, event_id, config) do
-    case existing_online_meeting(token, event_id, config) do
-      {:ok, event} ->
-        extract_join_info(token, event, :calendar_event)
+    path = event_path(event_id, config)
+    adopt = Map.get(config, :adopt_calendar_meeting)
 
-      :none ->
-        :patch
-        |> graph_request(token, event_path(event_id), Payload.online_meeting(config))
-        |> handle_room_event(token, config, :calendar_event)
+    result =
+      case {adopt, existing_online_meeting(token, path, adopt)} do
+        {_adopt, {:ok, event}} -> extract_join_info(token, event, :calendar_event)
+        {:only, :none} -> {:error, :no_online_meeting}
+        {:only, {:error, _reason} = error} -> error
+        # Any failure to read is left to the write, which reports it properly.
+        {_adopt, _none_or_unread} -> switch_on_meeting(token, path, config)
+      end
+
+    in_shared_calendar(result, config)
+  end
+
+  defp switch_on_meeting(token, path, config) do
+    :patch
+    |> graph_request(token, path, Payload.online_meeting(config))
+    |> handle_room_event(token, config, :calendar_event)
+  end
+
+  # An event in a calendar another person shares with the account is held
+  # in that person's mailbox, not the account's. Graph refusing an online
+  # meeting there (403), or answering without a join link, says nothing
+  # about the account, which may host Teams in its own calendar, so it is
+  # reported as `:teams_not_available_in_shared_calendar` rather than as the
+  # account being unable to host meetings.
+  defp in_shared_calendar({:error, reason} = error, config) do
+    if shared_calendar?(config) and shared_calendar_refusal?(reason),
+      do: {:error, :teams_not_available_in_shared_calendar},
+      else: error
+  end
+
+  defp in_shared_calendar(result, _config), do: result
+
+  defp shared_calendar?(%{calendar_event_calendar_id: calendar_id})
+       when is_binary(calendar_id) and calendar_id != "",
+       do: true
+
+  defp shared_calendar?(_config), do: false
+
+  defp shared_calendar_refusal?(:video_meeting_not_enabled), do: true
+  defp shared_calendar_refusal?({:http_error, 403, _message}), do: true
+  defp shared_calendar_refusal?(_reason), do: false
+
+  # `{:ok, event}` for an event carrying a join link, `:none` for one
+  # without, or the read's error.
+  defp existing_online_meeting(token, path, adopt) when adopt in [true, :only] do
+    response = graph_request(:get, token, path, nil)
+
+    with {:ok, event} <-
+           ApiResponse.handle_tagged(response, api_options(success: [200], log_level: :warning)) do
+      if Payload.join_url(event), do: {:ok, event}, else: :none
     end
   end
 
-  defp existing_online_meeting(token, event_id, %{adopt_calendar_meeting: true}),
-    do: read_online_meeting(token, event_id)
-
-  defp existing_online_meeting(_token, _event_id, _config), do: :none
-
-  # Any failure to read is left to the write, which reports it properly.
-  defp read_online_meeting(token, event_id) do
-    with {:ok, %{status: 200, body: body}} <-
-           graph_request(:get, token, event_path(event_id), nil),
-         {:ok, event} <- decode_event(body),
-         join_url when is_binary(join_url) <- Payload.join_url(event) do
-      {:ok, event}
-    else
-      _no_meeting -> :none
-    end
-  end
-
-  defp decode_event(body) when is_map(body), do: {:ok, body}
-  defp decode_event(body) when is_binary(body), do: Jason.decode(body)
-  defp decode_event(_body), do: :error
+  defp existing_online_meeting(_token, _path, _adopt), do: :none
 
   defp handle_room_event(response, token, config, owner) do
     with {:ok, event} <- write_result(response, config, success: [200, 201]) do
@@ -506,6 +542,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
   # reach the path unescaped.
   defp event_path(event_id), do: "/me/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
+
+  # The booking's or grid event's own event, through the calendar shared with
+  # the account that holds it, if it is in one.
+  defp event_path(event_id, %{calendar_event_calendar_id: calendar_id})
+       when is_binary(calendar_id) and calendar_id != "",
+       do:
+         "/me/calendars/#{URI.encode(calendar_id, &URI.char_unreserved?/1)}" <>
+           "/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
+
+  defp event_path(event_id, _config), do: event_path(event_id)
 
   defp graph_headers(token), do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
 

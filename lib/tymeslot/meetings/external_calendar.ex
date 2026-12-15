@@ -68,6 +68,13 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   defdelegate record_seen_calendar_end(meeting, end_time), to: ExternalCalendarChanges
 
   @doc """
+  Takes the timing a calendar event showed at its calendar's first read as
+  the meeting's starting point, without acting on it.
+  """
+  defdelegate accept_calendar_timing(meeting, accepted_start, seen_end, snapshot_at),
+    to: ExternalCalendarChanges
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """

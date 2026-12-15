@@ -1,6 +1,16 @@
 defmodule Tymeslot.Telegram do
   @moduledoc """
   Context module for Telegram integration management and delivery.
+
+  An integration sends each booking's attendee details to a Telegram chat, so
+  everything that decides which chat that is needs a recent sign-in: the
+  acting browser's session token as the `:session_token` option
+  (`Tymeslot.Auth.RecentAuth`), refused with
+  `{:error, :reauthentication_required}` otherwise. That is creating an
+  own-bot integration, changing its chat or bot token, and every step that
+  issues a link token the shared bot links a chat by (starting the link flow,
+  refreshing the token, reconnecting). Renaming, changing the events,
+  toggling, testing, disconnecting and deleting need none.
   """
 
   @behaviour Tymeslot.Notifications.Channel
@@ -10,7 +20,9 @@ defmodule Tymeslot.Telegram do
 
   require Logger
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
+  alias Tymeslot.Auth
   alias Tymeslot.Features
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
@@ -45,34 +57,91 @@ defmodule Tymeslot.Telegram do
     TelegramQueries.get_integration(id, user_id)
   end
 
-  @spec create_integration(integer(), map()) ::
+  @doc """
+  Saves a new integration for `user_id`. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc).
+
+  With `test_first: true` it first sends a test message to the chat and saves
+  only once that arrives, returning the failure reason otherwise. The test
+  follows the sign-in check, so a refused save sends nothing.
+  """
+  @spec create_integration(integer(), map(), keyword()) ::
           {:ok, TelegramIntegrationSchema.t()}
           | {:error,
              Ecto.Changeset.t()
+             | test_error()
              | :insufficient_plan
              | :feature_access_checker_failed
-             | :feature_disabled}
-  def create_integration(user_id, attrs) do
+             | :feature_disabled
+             | :reauthentication_required}
+  def create_integration(user_id, attrs, opts \\ []) do
     if telegram_enabled?() do
-      with :ok <- Features.check_access(user_id, :automations_allowed) do
-        attrs
-        |> Map.put(:user_id, user_id)
-        |> Map.put(:bot_mode, installation_bot_mode())
-        |> TelegramQueries.create_integration()
+      attrs = attrs |> Map.put(:user_id, user_id) |> Map.put(:bot_mode, installation_bot_mode())
+
+      with :ok <- Features.check_access(user_id, :automations_allowed),
+           :ok <- require_recent_auth(user_id, opts),
+           :ok <- maybe_send_test(attrs, opts[:test_first]) do
+        TelegramQueries.create_integration(attrs)
       end
     else
       {:error, :feature_disabled}
     end
   end
 
-  @spec update_integration(TelegramIntegrationSchema.t(), map()) ::
+  # The unsaved integration as the save would cast it, so the test goes to the
+  # chat and through the bot the row will hold.
+  defp maybe_send_test(attrs, true) do
+    %TelegramIntegrationSchema{user_id: attrs.user_id, bot_mode: attrs.bot_mode}
+    |> Changeset.cast(attrs, [:chat_id, :bot_token])
+    |> Changeset.apply_changes()
+    |> send_test()
+  end
+
+  defp maybe_send_test(_attrs, _test_first), do: :ok
+
+  @doc """
+  Saves the organiser's edits to `integration`. A new chat or bot token on an
+  own-bot integration needs a recent sign-in (`opts[:session_token]`, see the
+  moduledoc).
+  """
+  @spec update_integration(TelegramIntegrationSchema.t(), map(), keyword()) ::
           {:ok, TelegramIntegrationSchema.t()}
-          | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
-  def update_integration(integration, attrs) do
-    with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
+          | {:error,
+             Ecto.Changeset.t()
+             | :insufficient_plan
+             | :feature_access_checker_failed
+             | :reauthentication_required}
+  def update_integration(integration, attrs, opts \\ []) do
+    with :ok <- Features.check_access(integration.user_id, :automations_allowed),
+         :ok <- require_recent_auth_for_new_chat(integration, attrs, opts) do
       TelegramQueries.update_integration(integration, attrs)
     end
   end
+
+  defp require_recent_auth_for_new_chat(integration, attrs, opts) do
+    if new_chat_or_bot?(integration, attrs),
+      do: require_recent_auth(integration.user_id, opts),
+      else: :ok
+  end
+
+  # Only an own-bot integration takes its chat and token from the form (a
+  # shared-bot one ignores both); they are cast as the save casts them. The
+  # loaded row carries no plaintext token, so a given one is compared with the
+  # decrypted stored one.
+  defp new_chat_or_bot?(%TelegramIntegrationSchema{bot_mode: :own} = integration, attrs) do
+    changeset = Changeset.cast(integration, attrs, [:chat_id, :bot_token])
+
+    Changeset.changed?(changeset, :chat_id) or
+      case Changeset.fetch_change(changeset, :bot_token) do
+        {:ok, token} -> token != TelegramIntegrationSchema.decrypt_token(integration).bot_token
+        :error -> false
+      end
+  end
+
+  defp new_chat_or_bot?(_shared_bot, _attrs), do: false
+
+  defp require_recent_auth(user_id, opts),
+    do: Auth.require_recent_authentication(user_id, opts[:session_token])
 
   @spec delete_integration(TelegramIntegrationSchema.t()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -113,16 +182,24 @@ defmodule Tymeslot.Telegram do
     TelegramQueries.update_link_state(integration, %{chat_id: nil})
   end
 
-  @spec reconnect_integration(TelegramIntegrationSchema.t()) ::
+  @doc """
+  Clears a shared-bot integration's chat and issues a new link token, so a
+  chat can be linked to it again. Needs a recent sign-in
+  (`opts[:session_token]`, see the moduledoc).
+  """
+  @spec reconnect_integration(TelegramIntegrationSchema.t(), keyword()) ::
           {:ok, TelegramIntegrationSchema.t(), String.t()}
-          | {:error, :own_bot_mode | :not_found | Ecto.Changeset.t()}
-  def reconnect_integration(%TelegramIntegrationSchema{bot_mode: :own}),
+          | {:error, :own_bot_mode | :not_found | :reauthentication_required | Ecto.Changeset.t()}
+  def reconnect_integration(integration, opts \\ [])
+
+  def reconnect_integration(%TelegramIntegrationSchema{bot_mode: :own}, _opts),
     do: {:error, :own_bot_mode}
 
-  def reconnect_integration(%TelegramIntegrationSchema{} = integration) do
+  def reconnect_integration(%TelegramIntegrationSchema{} = integration, opts) do
     token = generate_link_token()
 
-    with {:ok, updated} <-
+    with :ok <- require_recent_auth(integration.user_id, opts),
+         {:ok, updated} <-
            TelegramQueries.update_link_state(integration, %{chat_id: nil, link_token: token}) do
       {:ok, updated, build_deep_link(token)}
     end
@@ -232,21 +309,23 @@ defmodule Tymeslot.Telegram do
   @doc """
   Starts linking a new Telegram chat through the shared bot.
 
-  Access is checked before anything is written. The user's never-linked setup
-  stubs are then replaced by a fresh one holding a new link token, in one
-  transaction.
+  Access and a recent sign-in (`opts[:session_token]`, see the moduledoc) are
+  checked before anything is written. The user's never-linked setup stubs are
+  then replaced by a fresh one holding a new link token, in one transaction.
   The default name is translated in the calling process's locale.
   """
-  @spec start_link_flow(integer()) ::
+  @spec start_link_flow(integer(), keyword()) ::
           {:ok, TelegramIntegrationSchema.t(), String.t()}
           | {:error,
              :feature_disabled
              | :own_bot_mode
              | :insufficient_plan
              | :feature_access_checker_failed
+             | :reauthentication_required
              | Ecto.Changeset.t()}
-  def start_link_flow(user_id) do
+  def start_link_flow(user_id, opts \\ []) do
     with :ok <- check_link_flow_access(user_id),
+         :ok <- require_recent_auth(user_id, opts),
          {:ok, stub} <- replace_pending_stubs(user_id) do
       {:ok, stub, build_deep_link(stub.link_token)}
     end
@@ -267,12 +346,19 @@ defmodule Tymeslot.Telegram do
     Token.generate(24)
   end
 
-  @spec refresh_link_token(TelegramIntegrationSchema.t()) ::
-          {:ok, String.t()} | {:error, :not_found | Ecto.Changeset.t()}
-  def refresh_link_token(%TelegramIntegrationSchema{} = integration) do
+  @doc """
+  Issues `integration` a new link token, for a link that expired before a
+  chat used it. Needs a recent sign-in (`opts[:session_token]`, see the
+  moduledoc): the token links whichever chat sends it to the bot.
+  """
+  @spec refresh_link_token(TelegramIntegrationSchema.t(), keyword()) ::
+          {:ok, String.t()}
+          | {:error, :not_found | :reauthentication_required | Ecto.Changeset.t()}
+  def refresh_link_token(%TelegramIntegrationSchema{} = integration, opts \\ []) do
     token = generate_link_token()
 
-    with {:ok, _updated} <- TelegramQueries.update_link_state(integration, %{link_token: token}) do
+    with :ok <- require_recent_auth(integration.user_id, opts),
+         {:ok, _updated} <- TelegramQueries.update_link_state(integration, %{link_token: token}) do
       {:ok, token}
     end
   end

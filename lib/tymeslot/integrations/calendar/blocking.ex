@@ -50,7 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.Defaults
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationWrites
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
@@ -315,7 +315,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
       written = written(stored, held, attrs)
       held = hold(written, held, default_booking_ids(written))
 
-      Management.update_calendar_integration(
+      IntegrationWrites.update(
         stored,
         Map.merge(attrs, list_attrs(stored, held))
       )
@@ -466,7 +466,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
       end
 
     with {:ok, updated} <-
-           Management.update_calendar_integration(
+           IntegrationWrites.update(
              fresh,
              Map.put(attrs, :default_booking_calendar_id, calendar_id)
            ),

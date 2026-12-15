@@ -11,8 +11,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsHandlers do
   regardless of `Tymeslot.Features.meeting_payments_allowed?/1` (the hub's own
   mount-time gate, read as `payments_allowed`): no feature check is needed
   here because the lookup is scoped to the caller's own account and only acts
-  when a genuine return marker is present, so a host without payments access
-  simply has no connect account to find.
+  when a return marker is present, and a resync only records what Stripe says
+  about that account. A host who lost payments access may still have one,
+  kept to settle what they owe.
   """
 
   import Phoenix.LiveView, only: [connected?: 1]

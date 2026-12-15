@@ -8,7 +8,7 @@ defmodule Tymeslot.Emails.Templates.ExternalBookingChange do
 
   import Swoosh.Email
 
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.MeetingTypes
 

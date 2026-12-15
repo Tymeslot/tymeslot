@@ -181,14 +181,9 @@ defmodule Tymeslot.Meetings.VideoRooms do
       {:ok, placement_opts} ->
         Logger.info("Requesting video room from provider", meeting_id: meeting.id)
 
-        video_module().create_meeting_room(
-          user_id,
-          [
-            integration_id: meeting.video_integration_id,
-            meeting_id: meeting.id,
-            event_details: EventDetails.from_meeting(meeting)
-          ] ++ placement_opts
-        )
+        meeting
+        |> request_provider_room(user_id, placement_opts)
+        |> own_event_if_shared_calendar_refused(meeting, user_id)
 
       {:calendar_meet, event_id, meet_url} ->
         calendar_meet_context(meeting, user_id, event_id, meet_url)
@@ -198,6 +193,38 @@ defmodule Tymeslot.Meetings.VideoRooms do
     end
   end
 
+  defp request_provider_room(meeting, user_id, placement_opts) do
+    video_module().create_meeting_room(
+      user_id,
+      [
+        integration_id: meeting.video_integration_id,
+        meeting_id: meeting.id,
+        event_details: EventDetails.from_meeting(meeting)
+      ] ++ placement_opts
+    )
+  end
+
+  # A Teams meeting could not be switched on for the booking's event in a
+  # calendar another person shares with the account. The account may still
+  # host Teams in its own calendar, so the meeting gets an event of its own
+  # there, as for a booking on any other calendar (`:own_event`), rather
+  # than the guest being told of the booking with no link at all.
+  defp own_event_if_shared_calendar_refused(
+         {:error, :teams_not_available_in_shared_calendar},
+         meeting,
+         user_id
+       ) do
+    Logger.info(
+      "Teams meeting refused on the booking's event in a shared calendar; " <>
+        "creating an event of its own",
+      meeting_id: meeting.id
+    )
+
+    request_provider_room(meeting, user_id, [])
+  end
+
+  defp own_event_if_shared_calendar_refused(result, _meeting, _user_id), do: result
+
   # A room that belongs on the booking's own calendar event waits for that
   # event rather than being made on its own (see
   # `MeetingProvisioning.booking_room_placement/1`). The wait is an ordinary
@@ -205,8 +232,8 @@ defmodule Tymeslot.Meetings.VideoRooms do
   # should the event never arrive, announces the booking without a link.
   defp room_placement(meeting) do
     case MeetingProvisioning.booking_room_placement(meeting) do
-      {:calendar_event, event_id} ->
-        {:ok, [calendar_event_id: event_id, adopt_calendar_meeting: true]}
+      {:calendar_event, attach_opts} ->
+        {:ok, attach_opts ++ [adopt_calendar_meeting: true]}
 
       :awaiting_calendar_event ->
         Logger.info("Video room waits for the booking's calendar event",

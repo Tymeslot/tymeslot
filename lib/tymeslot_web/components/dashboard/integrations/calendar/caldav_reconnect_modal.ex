@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Reconnection
   alias Tymeslot.Utils.UriUtils
 
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.SharedFormComponents,
@@ -86,7 +87,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     user_id = socket.assigns.current_user.id
     socket = assign(socket, :is_submitting, true)
 
-    case Calendar.reconnect_caldav_integration(user_id, integration.id, params,
+    case Reconnection.reconnect_for_user(user_id, integration.id, params,
            session_token: socket.assigns[:session_token]
          ) do
       {:ok, :needs_calendar_selection, payload} ->
@@ -150,7 +151,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     selected_paths = params |> Map.get("selected_paths", []) |> List.wrap()
     socket = assign(socket, :is_submitting, true)
 
-    case Calendar.finalise_caldav_reconnect(
+    case Reconnection.finalise_for_user(
            user_id,
            integration.id,
            %{payload: payload, selected_paths: selected_paths},
@@ -485,7 +486,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Calendar.CaldavReconnect
     assign(socket,
       phase: :calendar_selection,
       discovery_payload: payload,
-      selected_paths: Calendar.reconnect_selected_paths(integration),
+      selected_paths: Reconnection.selected_paths(integration),
       booking_paths: booking_paths,
       form_errors: %{},
       is_submitting: false

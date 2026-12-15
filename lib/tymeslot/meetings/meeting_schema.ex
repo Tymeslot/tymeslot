@@ -100,6 +100,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           last_notified_state: map(),
           notified_end_time: DateTime.t() | nil,
           seen_calendar_end_time: DateTime.t() | nil,
+          accepted_calendar_start_time: DateTime.t() | nil,
           custom_fields_snapshot: [map()],
           custom_field_answers: map(),
           attendee_texts: map() | nil,
@@ -232,7 +233,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # URLs and links. `view_url`, `reschedule_url` and `cancel_url` are a copy
     # taken at booking time and go stale when the host's username or the base
     # URL changes; links shown to anyone come from
-    # `Tymeslot.Bookings.MeetingLinks.for_meeting/1`.
+    # `Tymeslot.Meetings.MeetingLinks.for_meeting/1`.
     field(:view_url, :string)
     field(:reschedule_url, :string)
     field(:cancel_url, :string)
@@ -337,6 +338,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:notified_end_time, :utc_datetime)
     # The calendar end at the last sync in step (`Calendar.TimingChange`); own end on insert.
     field(:seen_calendar_end_time, :utc_datetime)
+    # A start other than its own the calendar showed at its first read, accepted then.
+    field(:accepted_calendar_start_time, :utc_datetime)
 
     # Custom booking fields
     field(:custom_fields_snapshot, {:array, :map}, default: [])

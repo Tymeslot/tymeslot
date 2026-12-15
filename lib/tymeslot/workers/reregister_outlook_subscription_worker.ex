@@ -31,9 +31,9 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Workers.ReauthOutcome
 
   @behaviour ExpectedJobOutcome
 
@@ -86,13 +86,13 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorker do
         {:discard, @integration_gone}
 
       {:error, :requires_reencryption, integration} ->
-        Management.handle_reauth_required(integration)
+        ReauthOutcome.handle_reauth_required(integration)
     end
   end
 
   # Retrying a refused credential cannot help; only the owner reconnecting can.
   defp handle_credentials_rejected(integration) do
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

@@ -10,7 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationLockQueries
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.EventSelection
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationWrites
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendars
   alias Tymeslot.Utils.UriUtils
@@ -374,7 +374,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   being synced, because the worker never sees the change.
 
   Always use this rather than passing a bare `%{calendar_list: ...}` to
-  `update_calendar_integration/2`.
+  `IntegrationWrites.update/2`.
   """
   @spec persist_calendar_list(
           Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t(),
@@ -382,7 +382,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
         ) ::
           {:ok, Tymeslot.Integrations.Calendar.CalendarIntegrationSchema.t()} | {:error, any()}
   def persist_calendar_list(integration, calendar_list) when is_list(calendar_list) do
-    Management.update_calendar_integration(
+    IntegrationWrites.update(
       integration,
       calendar_list_attrs(calendar_list)
     )

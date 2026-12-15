@@ -504,3 +504,8 @@ msgstr "Dieses Ereignis wurde in einen anderen Kalender Ihres Kontos verschoben.
 #, elixir-autogen, elixir-format
 msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
 msgstr "Ihr Kalender konnte nicht bestätigen, ob dieses Ereignis noch existiert, deshalb wurde es nicht gelöscht. Der Kalender wird jetzt aktualisiert. Wird das Ereignis danach noch angezeigt, versuchen Sie es erneut."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+msgstr "Microsoft Teams konnte diesem Ereignis nicht hinzugefügt werden, weil es in einem freigegebenen Kalender liegt. Der Videolink wurde daher nicht geändert."

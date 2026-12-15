@@ -16,7 +16,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
   `dedup_key/2`'s message-based fallbacks (the default clause and
   `:recipient_email_rejected` without an id) call this on raw, unscrubbed
   metadata. That is safe only because the dedup key is SHA-256 hashed before
-  it is stored (`AdminAlertScheduler`); a key built that way must never be
+  it is stored (`Tymeslot.AdminAlertDelivery.Alert.hash/2`); a key built that way must never be
   logged raw.
   """
   @spec format_message(atom(), map()) :: String.t()

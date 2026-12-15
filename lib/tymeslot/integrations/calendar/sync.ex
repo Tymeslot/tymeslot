@@ -469,6 +469,10 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   @spec post_commit_reconciliation(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
   defdelegate post_commit_reconciliation(integration, calendar_events), to: SyncReconciliation
 
+  @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.accept_calendar_timing/2`."
+  @spec accept_calendar_timing(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  defdelegate accept_calendar_timing(integration, calendar_events), to: SyncReconciliation
+
   @doc "See `Tymeslot.Integrations.Calendar.SyncReconciliation.reconcile_deletions/3`."
   @spec reconcile_deletions(
           CalendarIntegrationSchema.t(),

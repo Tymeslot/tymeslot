@@ -28,9 +28,9 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
 
   require Logger
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.RateLimit

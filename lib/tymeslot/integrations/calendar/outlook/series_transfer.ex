@@ -38,15 +38,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
   that follows sends no cancellation to anyone.
 
   A move to the calendar the series is already on is refused with
-  `:same_calendar` before anything is written. The cache records most
-  Outlook rows as on `"primary"`, whichever calendar holds them, so the
-  cached calendar only settles it when it names a real one: within one
-  integration, the calendar Graph says holds the master is compared with
-  the destination once both are known, and only reads have been sent by
-  then.
+  `:same_calendar` before anything is written. The cache files a row under
+  the calendar that holds its event, except a row cached before the
+  account's calendars were discovered, which names the default one
+  `"primary"`. So the cached calendar settles it only when it names a real
+  one; otherwise, within one integration, the calendar Graph says holds the
+  master is compared with the destination once both are known, and only
+  reads have been sent by then.
 
   Every request goes out on its own integration's API client and with its
-  own access token, refreshed as every Outlook call refreshes it.
+  own access token, refreshed as every Outlook call refreshes it. A series
+  in a calendar another person shares with the account is read and deleted
+  through that calendar (`Outlook.EventAddress`).
 
   Answers `{:ok, moved}` (`t:moved/0`) once the destination holds the
   series, or `{:error, reason}` with nothing written. A delete that fails
@@ -58,6 +61,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CreatableEvent
+  alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesPatch
 
   require Logger
@@ -124,7 +128,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
   # and drop the real organiser, and the delete that follows sends no
   # cancellation to anyone.
   defp read_master(api, source) do
-    case reason(api.get_event(source.integration, source.master_id, body: :stored)) do
+    case reason(
+           api.get_event(source.integration, source.master_id,
+             body: :stored,
+             calendar_id: address(source)
+           )
+         ) do
       {:ok, %{"isCancelled" => true}} -> {:error, :not_found}
       {:ok, %{"isOrganizer" => false}} -> {:error, :not_organiser}
       other -> other
@@ -172,7 +181,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
          %{integration: %{id: id}},
          calendar_id
        ) do
-    case reason(api.get_event_calendar_id(source.integration, source.master_id)) do
+    case reason(api.get_event_calendar_id(source.integration, address(source), source.master_id)) do
       {:ok, ^calendar_id} -> {:error, :same_calendar}
       {:ok, _other} -> :ok
       error -> error
@@ -182,7 +191,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
   defp ensure_other_calendar(_api, _source, _destination, _calendar_id), do: :ok
 
   defp delete_master(api, source) do
-    case api.delete_event(source.integration, source.master_id) do
+    case api.delete_event(source.integration, address(source), source.master_id) do
       :ok ->
         :removed
 
@@ -195,6 +204,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer do
         :left_behind
     end
   end
+
+  defp address(source), do: EventAddress.calendar(source.integration, source.calendar_id)
 
   # The API answers with the type and Graph's message; a writer answers
   # with the type alone.

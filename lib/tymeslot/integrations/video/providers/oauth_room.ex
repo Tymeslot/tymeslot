@@ -29,7 +29,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
-  alias Tymeslot.Integrations.Video
+  alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
 
@@ -162,7 +162,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   end
 
   defp fetch_current(integration_id, user_id) do
-    case Video.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
       {:ok, integration} ->
         decrypted = VideoIntegrationSchema.decrypt_credentials(integration)
         {:found, integration, Map.put(decrypted, :oauth_scope, integration.oauth_scope)}

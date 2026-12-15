@@ -20,9 +20,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   alias Tymeslot.Integrations.Calendar.AvailabilityView
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
-  alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Meetings.MeetingSchema
@@ -214,7 +215,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   """
   @spec get_client_by_integration_id(integration_id(), user_id()) :: client() | nil
   def get_client_by_integration_id(integration_id, user_id) do
-    case Management.fetch_integration_for_user(integration_id, user_id) do
+    case IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
       {:error, :not_found} ->
         nil
 
@@ -268,7 +269,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   # `Tymeslot.Meetings.CalendarEventSync` reports to the owner. Every other
   # provider builds a client for any calendar id, so never reaches it.
   defp meeting_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting) do
-    case Management.fetch_integration_for_user(integration_id, meeting.organizer_user_id) do
+    case IntegrationLookup.fetch_integration_for_user(integration_id, meeting.organizer_user_id) do
       {:error, :not_found} ->
         nil
 
@@ -313,7 +314,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   defp create_clients_from_integration(integration, keep?) do
     with {:ok, provider} <- ProviderConfig.parse_known(integration.provider),
          provider_module when is_atom(provider_module) and provider_module != nil <-
-           ProviderConfig.get_provider_module(provider),
+           ProviderRegistry.get_provider_module(provider),
          true <- callback_exported?(provider_module, :build_client_configs, 1) do
       # Optional callback resolved at runtime via the guard above; apply/3
       # keeps the static type checker from flagging providers that omit it.
@@ -365,7 +366,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   defp booking_client_for_integration(integration) do
     with {:ok, provider} <- ProviderConfig.parse_known(integration.provider),
          provider_module when is_atom(provider_module) and provider_module != nil <-
-           ProviderConfig.get_provider_module(provider),
+           ProviderRegistry.get_provider_module(provider),
          true <- callback_exported?(provider_module, :build_booking_client_config, 1),
          # credo:disable-for-next-line Credo.Check.Refactor.Apply
          %{} = config <- apply(provider_module, :build_booking_client_config, [integration]),
@@ -416,7 +417,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   defp fetch_active_integrations(nil), do: {:error, :user_id_required}
 
   defp fetch_active_integrations(user_id) do
-    case Management.partition_active_calendar_integrations(user_id) do
+    case IntegrationLookup.partition_active_calendar_integrations(user_id) do
       {[], []} -> :not_found
       {integrations, unreadable} -> {:ok, integrations, unreadable}
     end

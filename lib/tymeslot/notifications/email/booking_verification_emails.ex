@@ -17,12 +17,12 @@ defmodule Tymeslot.Notifications.Email.BookingVerificationEmails do
 
   require Logger
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationToken
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema

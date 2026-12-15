@@ -12,7 +12,7 @@ defmodule TymeslotWeb.MeetingLinkController do
   use TymeslotWeb, :controller
   use TymeslotWeb.Gettext.Audience, :guest
 
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
 
   @spec cancel(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def cancel(conn, %{"meeting_uid" => uid}), do: redirect_to_current(conn, uid, :cancel)

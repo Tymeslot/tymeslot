@@ -82,7 +82,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
   import Ecto.Query, warn: false
 
-  alias Tymeslot.Availability.BookabilityOverrideQueries
+  alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries

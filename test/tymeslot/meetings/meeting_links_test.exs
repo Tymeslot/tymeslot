@@ -1,20 +1,20 @@
-defmodule Tymeslot.Bookings.MeetingLinksTest do
+defmodule Tymeslot.Meetings.MeetingLinksTest do
   @moduledoc """
   A booking's cancel and reschedule links follow the host's current username,
   not the one stored on the row at booking time.
   """
   use Tymeslot.DataCase, async: true
 
-  @moduletag :bookings
+  @moduletag :meetings
   @moduletag :emails
 
   import Tymeslot.Factory
 
   alias Ecto.UUID
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentReminder
   alias Tymeslot.Emails.Templates.RescheduleRequest
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Profiles
   alias Tymeslot.Webhooks.PayloadBuilder
   alias TymeslotWeb.Endpoint

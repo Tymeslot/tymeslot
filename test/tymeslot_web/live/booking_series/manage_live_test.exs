@@ -23,12 +23,12 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Phoenix.HTML
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.PaidSeriesTestHelpers, as: Paid

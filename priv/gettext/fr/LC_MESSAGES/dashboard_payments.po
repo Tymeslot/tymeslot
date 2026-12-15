@@ -105,12 +105,12 @@ msgid "Default currency"
 msgstr "Devise par défaut"
 
 #: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
 #, elixir-autogen, elixir-format
 msgid "Disconnect Stripe"
 msgstr "Déconnecter Stripe"
 
-#: lib/tymeslot_web/live/dashboard/payments_settings_component.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
 #, elixir-autogen, elixir-format
 msgid "Disconnect your Stripe account from Tymeslot. Existing payments remain visible. New paid bookings will fail until you reconnect."
 msgstr "Déconnectez votre compte Stripe de Tymeslot. Les paiements existants restent visibles. Les nouvelles réservations payantes échoueront jusqu’à ce que vous vous reconnectiez."
@@ -625,3 +625,23 @@ msgstr "Impossible de vérifier le statut de l’abonnement. Veuillez réessayer
 #, elixir-autogen, elixir-format
 msgid "These bookings were confirmed, then expired when a request to move them went unanswered. They are not refunded automatically: refund them here or in Stripe."
 msgstr "Ces réservations avaient été confirmées, puis ont expiré faute de réponse à une demande de report. Elles ne sont pas remboursées automatiquement : remboursez-les ici ou dans Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still refund the payments you have taken and disconnect Stripe."
+msgstr "Vous pouvez encore rembourser les paiements déjà reçus et déconnecter Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_zone.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot. Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Déconnectez votre compte Stripe de Tymeslot. Vos paiements restent dans votre tableau de bord Stripe, mais vous ne pourrez pas reconnecter Stripe tant que vous n’aurez pas accès aux paiements de réunion."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect your Stripe account from Tymeslot? Your payments stay in your Stripe dashboard, but you cannot connect Stripe again until meeting payments are available to you."
+msgstr "Déconnecter votre compte Stripe de Tymeslot ? Vos paiements restent dans votre tableau de bord Stripe, mais vous ne pourrez pas reconnecter Stripe tant que vous n’aurez pas accès aux paiements de réunion."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/settle_only.ex
+#, elixir-autogen, elixir-format
+msgid "You can still disconnect Stripe."
+msgstr "Vous pouvez toutefois déconnecter Stripe."

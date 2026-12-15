@@ -7,10 +7,10 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
   """
 
   alias Tymeslot.BookingPages.BookingPageSchema
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Utils.UrlBuilder

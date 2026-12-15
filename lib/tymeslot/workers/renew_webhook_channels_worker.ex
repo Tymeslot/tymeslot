@@ -52,8 +52,8 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Workers.ReauthOutcome
 
   # How far ahead an expiring channel or subscription is renewed.
   @renewal_window_hours 48
@@ -112,7 +112,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
         {:discard, @integration_gone}
 
       {:error, :requires_reencryption, integration} ->
-        Management.handle_reauth_required(integration)
+        ReauthOutcome.handle_reauth_required(integration)
     end
   end
 
@@ -252,7 +252,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
       provider: provider
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       booking_calendar_missing_message(provider),
       @calendar_gone
@@ -268,7 +268,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
       provider: provider
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

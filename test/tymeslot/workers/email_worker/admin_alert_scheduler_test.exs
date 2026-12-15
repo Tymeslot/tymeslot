@@ -6,6 +6,7 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertSchedulerTest do
   @moduletag :unit
 
   alias Ecto.Changeset
+  alias Tymeslot.AdminAlertDelivery.Alert
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture
@@ -129,7 +130,7 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertSchedulerTest do
       # Other tests schedule email concurrently and the capture handler sees
       # every process, so only this alert's lines, found by its hash, count.
       dedup_key = "debug-log:#{System.unique_integer([:positive])}"
-      alert_hash = AdminAlertScheduler.alert_hash("Queue", dedup_key)
+      alert_hash = Alert.hash("Queue", dedup_key)
       schedule = fn -> schedule_repeat_alert(dedup_key) end
 
       assert :ok = schedule.()
@@ -228,29 +229,11 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertSchedulerTest do
     end
   end
 
-  describe "build_args/5" do
-    test "serialises atom metadata values to strings" do
-      args =
-        AdminAlertScheduler.build_args("ops@example.com", "Cat", :warning, "Msg", %{env: :prod})
+  test "build_args/6 stores the metadata serialised" do
+    args =
+      AdminAlertScheduler.build_args("ops@example.com", "Cat", :warning, "Msg", %{env: :prod})
 
-      assert args["metadata"]["env"] == "prod"
-    end
-
-    test "preserves numeric metadata values" do
-      args =
-        AdminAlertScheduler.build_args("ops@example.com", "Cat", :warning, "Msg", %{count: 42})
-
-      assert args["metadata"]["count"] == 42
-    end
-
-    test "converts atom metadata keys to strings" do
-      args =
-        AdminAlertScheduler.build_args("ops@example.com", "Cat", :warning, "Msg", %{
-          my_key: "value"
-        })
-
-      assert Map.has_key?(args["metadata"], "my_key")
-    end
+    assert args["metadata"] == %{"env" => "prod"}
   end
 
   defp schedule_repeat_alert(dedup_key) do
@@ -278,35 +261,6 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertSchedulerTest do
                "Tymeslot.Workers.AdminAlertDigestWorker",
                "send_admin_alert"
              )
-    end
-  end
-
-  describe "emailed_since/2" do
-    test "counts the category's alert emails since the time given, with the oldest" do
-      since = DateTime.add(DateTime.utc_now(), -60, :second)
-
-      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "one", %{})
-      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "two", %{})
-      :ok = AdminAlertScheduler.schedule("ops@example.com", "Other", :error, "three", %{})
-
-      :ok =
-        AdminAlertScheduler.schedule_digest("ops@example.com", %{
-          "entries" => [],
-          "category" => "Burst"
-        })
-
-      assert {2, %DateTime{} = oldest} = AdminAlertScheduler.emailed_since("Burst", since)
-      assert DateTime.compare(oldest, since) != :lt
-    end
-
-    test "leaves out alert emails enqueued before the time given" do
-      :ok = AdminAlertScheduler.schedule("ops@example.com", "Burst", :error, "one", %{})
-
-      assert {0, nil} =
-               AdminAlertScheduler.emailed_since(
-                 "Burst",
-                 DateTime.add(DateTime.utc_now(), 60, :second)
-               )
     end
   end
 

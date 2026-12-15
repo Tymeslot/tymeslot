@@ -4,7 +4,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
   `AlertTypes.dedup_key/2`.
 
   The keys are hashed and stored per open dedup window
-  (`AdminAlertScheduler`), so changing the key a type produces emails the
+  (`Tymeslot.AdminAlertDelivery.Alert.hash/2`), so changing the key a type produces emails the
   admin again about every incident of that type still open.
   """
 
@@ -65,7 +65,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
   masking maps distinct addresses to one form (`owner@` and `olivia@` both
   become `o***@`), so a key built from a masked message could swallow a second
   person's alert. The key is only ever persisted as a SHA-256 hash (see
-  `AdminAlertScheduler`), but a clause that picks its own fields should still
+  `Tymeslot.AdminAlertDelivery.Alert.hash/2`), but a clause that picks its own fields should still
   key on ids rather than personal data.
   """
   @spec dedup_key(atom(), map()) :: String.t()

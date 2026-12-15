@@ -179,29 +179,41 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
   @doc """
   Runs `fun` through `provider`'s breaker: its host breaker when `opts` carry
   a `:host`, started on first use, and the provider-level breaker otherwise.
-  `skip_breaker: true` runs `fun` unguarded.
+  `skip_breaker: true` runs `fun` unguarded. `quiet: true` leaves logging the
+  failure to the caller, for one that logs every failure of its own with
+  what the breaker cannot know.
   """
   @spec with_breaker(kind(), atom(), keyword(), (-> any())) :: any()
   def with_breaker(kind, provider, opts, fun) when is_function(fun, 0) do
     host = Keyword.get(opts, :host)
+    quiet? = Keyword.get(opts, :quiet, false)
 
     cond do
-      Keyword.get(opts, :skip_breaker, false) -> fun.()
-      is_host(host) -> call_with_host(kind, provider, host, fun)
-      true -> call(kind, provider, fun)
+      Keyword.get(opts, :skip_breaker, false) ->
+        fun.()
+
+      is_host(host) ->
+        name = name(kind, provider, host)
+        ensure_started(name, kind, provider)
+        run(name, kind, [provider: provider, host: host], fun, quiet?)
+
+      true ->
+        call(kind, provider, fun, quiet?)
     end
   end
 
   @doc "Runs `fun` through `provider`'s provider-level breaker."
   @spec call(kind(), atom(), (-> any())) :: result()
-  def call(kind, provider, fun) when is_function(fun, 0) do
+  def call(kind, provider, fun) when is_function(fun, 0), do: call(kind, provider, fun, false)
+
+  defp call(kind, provider, fun, quiet?) do
     case name(kind, provider) do
       nil ->
         {:error, {:invalid_provider, provider}}
 
       name ->
         ensure_started(name, kind, provider)
-        run(name, kind, [provider: provider], fun)
+        run(name, kind, [provider: provider], fun, quiet?)
     end
   end
 
@@ -211,7 +223,7 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
       when is_atom(provider) and is_host(host) and is_function(fun, 0) do
     name = name(kind, provider, host)
     ensure_started(name, kind, provider)
-    run(name, kind, [provider: provider, host: host], fun)
+    run(name, kind, [provider: provider, host: host], fun, false)
   end
 
   @doc """
@@ -290,11 +302,10 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
     end
   end
 
-  defp run(name, kind, context, fun) do
+  defp run(name, kind, context, fun, quiet?) do
     if breaker_exists?(name) do
-      name
-      |> CircuitBreaker.call(fun, classify: classifier(kind, context[:provider]))
-      |> log_and_map(kind, context)
+      result = CircuitBreaker.call(name, fun, classify: classifier(kind, context[:provider]))
+      if quiet?, do: quiet(result), else: log_and_map(result, kind, context)
     else
       Logger.error("Circuit breaker not found - it should be started by supervisor",
         provider: context[:provider],
@@ -318,6 +329,9 @@ defmodule Tymeslot.Infrastructure.ProviderBreakers do
     |> Map.fetch!(:classifiers)
     |> Map.get(provider, &BreakerOutcome.classify/1)
   end
+
+  defp quiet({:provider_error, reason}), do: {:error, reason}
+  defp quiet(result), do: result
 
   defp log_and_map(:ok, _kind, _context), do: :ok
   defp log_and_map({:ok, _result} = ok, _kind, _context), do: ok

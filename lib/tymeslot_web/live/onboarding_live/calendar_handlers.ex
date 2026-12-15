@@ -29,7 +29,9 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.InputValidation, as: CalendarInputValidation
+  alias Tymeslot.Integrations.Calendar.OAuth
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Reconnection
   alias Tymeslot.Security.AccountTotals
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
@@ -53,7 +55,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
         Auth.google_signup_login_hint(user)
       )
 
-    :google |> Calendar.initiate_oauth(user.id, opts) |> follow_oauth(socket)
+    :google |> OAuth.initiate(user.id, opts) |> follow_oauth(socket)
   end
 
   defp follow_oauth({:ok, url}, socket), do: {:noreply, LiveView.redirect(socket, external: url)}
@@ -90,7 +92,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     user_id = socket.assigns.current_user.id
 
     :outlook
-    |> Calendar.initiate_oauth(user_id,
+    |> OAuth.initiate(user_id,
       return_to: oauth_return_path(socket),
       session_token: socket.assigns.session_token
     )
@@ -382,7 +384,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
       "password" => form_data["password"]
     }
 
-    case Calendar.reconnect_and_resume_caldav_integration(user_id, integration_id, params, auth) do
+    case Reconnection.reconnect_and_resume_for_user(user_id, integration_id, params, auth) do
       {:ok, _integration} -> :created
       {:error, :reauthentication_required} -> :reauthentication_required
       {:error, reason} -> {:reconnect_failed, reason}

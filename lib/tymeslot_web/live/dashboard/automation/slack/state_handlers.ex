@@ -1,7 +1,12 @@
 defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
   @moduledoc """
   Handles state-transition events for Slack integrations: toggling, testing,
-  disconnecting, reconnecting, and re-enabling.
+  disconnecting, installing the app or reinstalling it, and re-enabling.
+
+  Installing sends the browser to Slack only after a recent sign-in
+  (`Tymeslot.Auth.RecentAuth`); a refusal hands over to
+  `ConfirmIdentityComponent.request/2`, which goes on to Slack once the user
+  has confirmed.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -9,9 +14,9 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
   import Phoenix.Component, only: [assign: 3]
   import Tymeslot.Features.AccessErrors, only: [is_access_error: 1]
 
-  alias Phoenix.LiveView
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Slack
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.RateLimit
@@ -118,15 +123,36 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.StateHandlers do
     end
   end
 
-  @doc """
-  Restarts the OAuth install flow from scratch by redirecting the browser to
-  the OAuth start controller endpoint. The controller redirects on to Slack,
-  so we need a full-page navigation rather than a LiveView patch.
-  """
+  @doc "Starts installing the Slack app: \"Add to Slack\"."
+  @spec handle_connect(map(), Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_connect(params, socket), do: start_install("slack_connect", params, socket)
+
+  @doc "Restarts the install flow from scratch for an integration that lost its channel."
   @spec handle_reconnect(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_reconnect(_params, socket) do
-    {:noreply, LiveView.redirect(socket, to: "/api/slack/oauth/start")}
+  def handle_reconnect(params, socket), do: start_install("slack_reconnect", params, socket)
+
+  # The redirect is the owning LiveView's (`{:external_redirect, url}`), so it
+  # also works when the install is resumed after the identity confirmation.
+  defp start_install(event, params, socket) do
+    case Slack.initiate_oauth(socket.assigns.current_user.id,
+           session_token: socket.assigns[:session_token]
+         ) do
+      {:ok, url} ->
+        send(self(), {:external_redirect, url})
+        {:noreply, socket}
+
+      {:error, :reauthentication_required} ->
+        {:noreply, ConfirmIdentityComponent.request(socket, {event, params})}
+
+      {:error, reason} when is_access_error(reason) ->
+        {:noreply, AutomationHelpers.handle_feature_access_error(socket, reason)}
+
+      {:error, reason} ->
+        Flash.error(Slack.translate_error(reason))
+        {:noreply, socket}
+    end
   end
 
   @spec handle_reenable(map(), Phoenix.LiveView.Socket.t()) ::

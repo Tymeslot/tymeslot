@@ -9,8 +9,8 @@ defmodule Tymeslot.AdminAlertDelivery.Digest do
 
   ## Deduplication
 
-  An entry is keyed on the alert's dedup hash, the one `AdminAlertScheduler`
-  uses for an immediate alert email. A repeat while the entry waits raises
+  An entry is keyed on the alert's dedup hash, the `Alert.hash/2` an
+  immediate alert email is also keyed on. A repeat while the entry waits raises
   its count rather than adding a row, so each distinct alert appears once per
   digest, with how often it happened. A repeat after the digest went out
   starts a fresh entry for the next one: at most one mention per key a day,
@@ -39,6 +39,7 @@ defmodule Tymeslot.AdminAlertDelivery.Digest do
 
   require Logger
 
+  alias Tymeslot.AdminAlertDelivery.Alert
   alias Tymeslot.AdminAlertDelivery.DigestEntryQueries
   alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.AdminAlertDelivery.ErrorBurst
@@ -47,7 +48,6 @@ defmodule Tymeslot.AdminAlertDelivery.Digest do
   alias Tymeslot.Infrastructure.ErrorTracking.ErrorTrackingQueries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
 
   @max_entries 100
 
@@ -73,8 +73,8 @@ defmodule Tymeslot.AdminAlertDelivery.Digest do
       alert_type: to_string(type),
       category: category,
       message: message,
-      metadata: AdminAlertScheduler.serialize_metadata(metadata),
-      alert_hash: AdminAlertScheduler.alert_hash(category, dedup_key)
+      metadata: Alert.serialize_metadata(metadata),
+      alert_hash: Alert.hash(category, dedup_key)
     }
 
     case DigestEntryQueries.upsert(attrs) do
@@ -160,7 +160,7 @@ defmodule Tymeslot.AdminAlertDelivery.Digest do
       "kind" => batch,
       "entries" => serialise_entries(batch, listed),
       "omitted" => count_by_type(omitted),
-      "deployment" => AdminAlertScheduler.serialize_metadata(EmailNotifier.deployment_context())
+      "deployment" => Alert.serialize_metadata(EmailNotifier.deployment_context())
     }
 
     case EmailScheduler.schedule_admin_alert_digest(recipient, digest) do

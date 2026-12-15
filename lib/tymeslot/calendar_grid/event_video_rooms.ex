@@ -77,8 +77,8 @@ defmodule Tymeslot.CalendarGrid.EventVideoRooms do
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.EventVideoRoomSchema
   alias Tymeslot.CalendarGrid.EventVideoRoomTimes
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Workers.VideoSyncWorker

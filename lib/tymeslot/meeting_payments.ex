@@ -44,6 +44,7 @@ defmodule Tymeslot.MeetingPayments do
   alias Tymeslot.MeetingPayments.ConnectAccounts
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.MeetingPayments.Currency
+  alias Tymeslot.MeetingPayments.OutstandingRefundQueries
   alias Tymeslot.MeetingPayments.RefundedTotal
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.Refunds
@@ -137,6 +138,37 @@ defmodule Tymeslot.MeetingPayments do
         nil
     end
   end
+
+  @typedoc """
+  How much of the payments screen a host may use (`payments_access/2`).
+  """
+  @type payments_access :: :full | :settle_only | :none
+
+  @doc """
+  How much of the payments screen a host may use, given whether
+  `Tymeslot.Features.meeting_payments_allowed?/1` allows them meeting
+  payments (`payments_allowed?`).
+
+  A host allowed payments may use all of it (`:full`). One who is not, their
+  plan lapsed or their operator switched payments off, but who still has a
+  Connect account or owes refunds may only settle the payments already taken
+  (`:settle_only`): the refunds they owe and their recent payments, refunding
+  them, and disconnecting Stripe. Losing access stops new payments, not what
+  the host owes, and only a refund through Tymeslot returns the platform fee
+  with it. Nothing that takes a payment or changes a price is open to them.
+  Any other host has no payments screen (`:none`).
+  """
+  @spec payments_access(integer(), boolean()) :: payments_access()
+  def payments_access(_user_id, true = _payments_allowed?), do: :full
+
+  def payments_access(user_id, false = _payments_allowed?) do
+    if settling?(user_id), do: :settle_only, else: :none
+  end
+
+  defp settling?(user_id),
+    do:
+      not is_nil(get_connect_account_for_user(user_id)) or
+        OutstandingRefundQueries.any_for_host?(user_id)
 
   @doc """
   Maps a Connect account (or `nil`) to its onboarding display state, the

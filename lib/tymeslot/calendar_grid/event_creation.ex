@@ -37,9 +37,9 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
   alias Tymeslot.Integrations.MeetingProvisioning
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.EventDetails
   alias Tymeslot.Integrations.Video.Rooms, as: VideoRooms
   alias Tymeslot.Meetings.AttendeeNotifications
@@ -410,16 +410,22 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   # second one carrying the meeting. The link lives on the event's own online
   # meeting, as a Meet link Google makes lives on its conference, so the
   # description written to the calendar carries no line for it.
-  defp attach_video_room(%{plan: {:attach, video_id}} = ctx, %CreatedEvent{
-         provider_event_id: event_id
-       })
+  defp attach_video_room(
+         %{plan: {:attach, video_id}} = ctx,
+         %CreatedEvent{provider_event_id: event_id} = created
+       )
        when is_binary(event_id) and event_id != "" do
     video_context =
       provision_video_room(
         video_id,
         ctx.event_details,
         Map.put(ctx.grid_event, :provider_event_id, event_id),
-        calendar_event_id: event_id
+        MeetingProvisioning.attach_opts(
+          ctx.creating.integration_id,
+          ctx.grid_event.user_id,
+          event_id,
+          created.calendar_id || written_calendar_id(ctx.creating)
+        )
       )
 
     %{ctx | video_context: video_context}
@@ -597,7 +603,7 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
         {integration.provider, integration.default_booking_calendar_id, false}
 
       {:error, :requires_reencryption, integration} ->
-        Management.handle_reauth_required(integration)
+        ReauthHandling.flag(:calendar, integration)
         {nil, nil, true}
 
       {:error, _reason} ->

@@ -25,10 +25,12 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
   import Mox
   import Tymeslot.Test.CalendarGridHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventCreation
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -186,32 +188,79 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
       assert_enqueued(worker: VideoSyncWorker, args: %{"room_id" => "86360699337"})
     end
 
-    test "leaves the event without video when the meeting could not be attached", ctx do
+    test "keeps the previous link and room when the meeting could not be attached", ctx do
       zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
-
-      event =
-        insert_event(ctx.calendar, @planning, %{
-          description: "Agenda\n\nJoin video call: #{@zoom_url}",
-          video_link: @zoom_url,
-          video_integration_id: zoom.id
-        })
-
-      expect_update()
-
-      stub(Tymeslot.HTTPClientMock, :request, fn :patch, _url, _body, _headers, _opts ->
-        {:ok,
-         %Req.Response{
-           status: 403,
-           body: Jason.encode!(%{"error" => %{"code" => "ErrorAccessDenied", "message" => "No"}})
-         }}
-      end)
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update(2)
+      stub_attach_answer(403, %{"error" => %{"code" => "ErrorAccessDenied", "message" => "No"}})
 
       assert {:error, {:http_error, 403, _message}} =
                Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
 
+      assert_previous_video_kept(event)
+    end
+
+    # Graph may apply the PATCH and the answer still not arrive, and Outlook
+    # then has the meeting's join details in the event's body.
+    test "takes the meeting the event was given when Graph's answer timed out", ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update()
+      stub_graph(patch: {:error, %Req.TransportError{reason: :timeout}}, get: meeting_on_event())
+
+      assert {:ok, url} = Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+      assert url == join_url(@grid_event_id)
+
+      assert [{:update, stripped}, {:graph, :patch, _patch, _body}, {:graph, :get, read, _none}] =
+               mailbox()
+
+      assert stripped.description == "Agenda"
+      assert read == "#{@graph}/me/events/#{@grid_event_id}"
+
       row = reload(event)
-      assert {row.video_link, row.video_integration_id} == {nil, nil}
+      assert {row.video_link, row.video_integration_id} == {url, ctx.teams.id}
       assert_enqueued(worker: VideoSyncWorker, args: %{"room_id" => "86360699337"})
+    end
+
+    test "puts the previous link back when a server error left the event without a meeting",
+         ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update(2)
+      stub_graph(patch: {:ok, %Req.Response{status: 503, body: ""}}, get: no_meeting_on_event())
+
+      assert {:error, {:http_error, 503, _message}} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [
+               {:update, _stripped},
+               {:graph, :patch, _patch, _body},
+               {:graph, :get, _read, _none},
+               {:update, restored}
+             ] = mailbox()
+
+      assert restored.description == "Agenda\n\nJoin video call: #{@zoom_url}"
+      row = reload(event)
+      assert {row.video_link, row.video_integration_id} == {@zoom_url, zoom.id}
+      refute_enqueued(worker: VideoSyncWorker)
+    end
+
+    test "puts neither link on an event it cannot read after Graph's answer timed out", ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      event = insert_event(ctx.calendar, @planning, zoom_video(zoom))
+      expect_update()
+      timeout = {:error, %Req.TransportError{reason: :timeout}}
+      stub_graph(patch: timeout, get: timeout)
+
+      assert {:error, %Req.TransportError{reason: :timeout}} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [{:update, stripped}, {:graph, :patch, _patch, _body}, {:graph, :get, _read, _none}] =
+               mailbox()
+
+      assert stripped.description == "Agenda"
+      assert reload(event).video_link == @zoom_url
+      refute_enqueued(worker: VideoSyncWorker)
     end
 
     test "gives the meeting its own event while the Outlook event's id is unknown", ctx do
@@ -223,6 +272,74 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
 
       assert [{:graph, :post, "#{@graph}/me/events", _body}, {:update, payload}] = mailbox()
       assert payload.description == "Agenda\n\nJoin video call: #{url}"
+    end
+  end
+
+  describe "Teams from the calendar's own account for an event in a calendar shared with it" do
+    setup ctx do
+      calendar =
+        ctx.calendar
+        |> Changeset.change(
+          calendar_list: [
+            %{"id" => "outlook-calendar-1", "primary" => true, "selected" => true},
+            %{
+              "id" => "pat-cal",
+              "selected" => true,
+              "owner_name" => "Pat Principal",
+              "owner_address" => "pat@example.com"
+            }
+          ]
+        )
+        |> Repo.update!()
+
+      %{calendar: calendar}
+    end
+
+    test "switches the meeting on through that calendar when chosen for an existing event", ctx do
+      event = insert_event(ctx.calendar, %{@planning | provider_calendar_id: "pat-cal"})
+
+      assert {:ok, _url} = Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert [{:patch, patched, _body}] = graph_requests()
+      assert patched == "#{@graph}/me/calendars/pat-cal/events/#{@grid_event_id}"
+    end
+
+    test "keeps the previous link and room, and says why, when Graph refuses the meeting",
+         ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      shared = %{@planning | provider_calendar_id: "pat-cal"}
+      event = insert_event(ctx.calendar, shared, zoom_video(zoom))
+      expect_update(2)
+      stub_attach_answer(403, %{"error" => %{"code" => "ErrorAccessDenied", "message" => "No"}})
+
+      assert {:error, :teams_not_available_in_shared_calendar} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert_previous_video_kept(event)
+    end
+
+    test "keeps the previous link and room, and says why, when Graph returns no join link",
+         ctx do
+      zoom = insert(:video_integration, user: ctx.user, provider: "zoom")
+      shared = %{@planning | provider_calendar_id: "pat-cal"}
+      event = insert_event(ctx.calendar, shared, zoom_video(zoom))
+      expect_update(2)
+      stub_attach_answer(200, %{"id" => @grid_event_id, "isOnlineMeeting" => true})
+
+      assert {:error, :teams_not_available_in_shared_calendar} =
+               Changes.change_event_video(ctx.user.id, event, ctx.teams.id)
+
+      assert_previous_video_kept(event)
+    end
+
+    test "switches the meeting on through that calendar when the event is created with it", ctx do
+      expect_create()
+      payload = put_in(create_payload(ctx, ctx.teams), [:creating, :calendar_id], "pat-cal")
+
+      assert {:ok, _result} = EventCreation.run_create_event(payload)
+
+      assert [{:patch, patched, _body}] = graph_requests()
+      assert patched == "#{@graph}/me/calendars/pat-cal/events/#{@grid_event_id}"
     end
   end
 
@@ -345,13 +462,67 @@ defmodule Tymeslot.CalendarGrid.EventVideoTeamsTest do
     end)
   end
 
-  defp expect_update do
+  defp expect_update(times \\ 1) do
     test_pid = self()
 
-    expect(Tymeslot.CalendarMock, :update_event, fn _uid, payload, _context ->
+    expect(Tymeslot.CalendarMock, :update_event, times, fn _uid, payload, _context ->
       send(test_pid, {:update, payload})
       :ok
     end)
+  end
+
+  # A grid event's video fields as a Zoom room left them: its link in the
+  # description and on the cached row.
+  defp zoom_video(zoom) do
+    %{
+      description: "Agenda\n\nJoin video call: #{@zoom_url}",
+      video_link: @zoom_url,
+      video_integration_id: zoom.id
+    }
+  end
+
+  # Graph's answer to the PATCH that switches the meeting on.
+  defp stub_attach_answer(status, body) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn :patch, url, _body, _headers, _opts ->
+      send(test_pid, {:graph, :patch, url, nil})
+      {:ok, %Req.Response{status: status, body: Jason.encode!(body)}}
+    end)
+  end
+
+  # Graph's answers to the PATCH that switches the meeting on and to a GET of
+  # the event, by method.
+  defp stub_graph(answers) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn method, url, _body, _headers, _opts ->
+      send(test_pid, {:graph, method, url, nil})
+      Keyword.fetch!(answers, method)
+    end)
+  end
+
+  defp meeting_on_event do
+    body = %{"id" => @grid_event_id, "onlineMeeting" => %{"joinUrl" => join_url(@grid_event_id)}}
+    {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
+  end
+
+  defp no_meeting_on_event,
+    do: {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"id" => @grid_event_id})}}
+
+  # The description lost the Zoom line before the attach and was given it
+  # back after the attach failed; the cached link and the Zoom room stay.
+  defp assert_previous_video_kept(event) do
+    assert [{:update, stripped}, {:graph, :patch, _url, _body}, {:update, restored}] =
+             mailbox()
+
+    assert stripped.description == "Agenda"
+    assert restored.description == "Agenda\n\nJoin video call: #{@zoom_url}"
+
+    row = reload(event)
+    assert {row.video_link, row.video_integration_id} == {@zoom_url, event.video_integration_id}
+    assert row.description == restored.description
+    refute_enqueued(worker: VideoSyncWorker)
   end
 
   defp reload(event) do

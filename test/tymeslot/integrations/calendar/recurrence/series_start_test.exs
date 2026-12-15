@@ -1,4 +1,4 @@
-defmodule Tymeslot.CalendarGrid.SeriesStartTest do
+defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStartTest do
   @moduledoc """
   Where a series begins, which a whole-series repeat pattern is written
   against, for each way a provider keeps it.
@@ -12,7 +12,7 @@ defmodule Tymeslot.CalendarGrid.SeriesStartTest do
   import Tymeslot.Factory
 
   alias Tymeslot.CalendarGrid.Changes
-  alias Tymeslot.CalendarGrid.SeriesStart
+  alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
 
   test "a CalDAV occurrence starts where its master's DTSTART does" do

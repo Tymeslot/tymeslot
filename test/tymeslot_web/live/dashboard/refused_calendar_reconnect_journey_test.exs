@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
 
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.Reconnection
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Onboarding
   alias Tymeslot.Test.CalDAVAccountStub
@@ -95,7 +96,7 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
     params = %{"url" => @dav_url, "username" => "bob", "password" => "new-password"}
 
     assert {:ok, :needs_calendar_selection, payload} =
-             Calendar.reconnect_caldav_integration(
+             Reconnection.reconnect_for_user(
                user.id,
                integration.id,
                params,
@@ -105,7 +106,7 @@ defmodule TymeslotWeb.Dashboard.RefusedCalendarReconnectJourneyTest do
     assert [%{path: path}] = payload.calendars
 
     assert {:ok, %{needs_reauth: false}} =
-             Calendar.finalise_caldav_reconnect(
+             Reconnection.finalise_for_user(
                user.id,
                integration.id,
                %{

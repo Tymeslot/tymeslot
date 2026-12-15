@@ -56,10 +56,12 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Video
 
   @default_cutoff_days 14
   @default_hard_failure_count 168
@@ -196,8 +198,8 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   # Through the domain rather than the row: pausing the user's primary
   # calendar must hand that role to another calendar, under the same lock as
   # the user's own toggle.
-  defp deactivate(type, integration),
-    do: IntegrationTypes.domain(type).pause_integration(integration)
+  defp deactivate(:calendar, integration), do: Management.pause_integration(integration)
+  defp deactivate(:video, integration), do: Video.pause_integration(integration)
 
   defp schedule_email(type, integration, user_id, days_unhealthy) do
     case UserQueries.get_user(user_id) do

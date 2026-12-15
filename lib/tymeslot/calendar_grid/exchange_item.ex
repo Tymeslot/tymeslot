@@ -15,12 +15,12 @@ defmodule Tymeslot.CalendarGrid.ExchangeItem do
   Every function here leaves an event of any other provider as it is.
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   # The cache fields an edit may change that EWS is written, and what each is
   # called in `:changed_fields`. The bounds are always written together.

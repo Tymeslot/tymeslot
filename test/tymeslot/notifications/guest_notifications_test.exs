@@ -7,7 +7,6 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.EmailServiceMock
@@ -15,6 +14,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.GuestSchema
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Notifications.GuestNotifications

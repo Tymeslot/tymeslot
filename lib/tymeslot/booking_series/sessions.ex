@@ -31,13 +31,13 @@ defmodule Tymeslot.BookingSeries.Sessions do
   the series' payment and the refund cancelling the rest makes by default.
   """
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries.Cancel
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant

@@ -2,12 +2,12 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   @moduledoc """
   Helpers for scheduling admin alert emails through `Tymeslot.Workers.EmailWorker`.
 
-  Lives in its own module so the email worker stays focused on dispatch and the
-  admin alert dedup/serialisation rules can be tested in isolation.
+  Lives in its own module so the email worker stays focused on dispatch. How
+  an alert is stored and deduplicated is `Tymeslot.AdminAlertDelivery.Alert`'s.
   """
 
+  alias Tymeslot.AdminAlertDelivery.Alert
   alias Tymeslot.Emails.EmailScheduler.Helpers
-  alias Tymeslot.Jobs
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.EmailWorker
 
@@ -46,7 +46,6 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   @backoff_base_seconds 60
   @backoff_cap_seconds 3_600
 
-  @alert_action "send_admin_alert"
   @digest_action "send_admin_alert_digest"
 
   @doc """
@@ -69,13 +68,13 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
     dedup_key = Keyword.get(opts, :dedup_key) || message
 
     %{
-      "action" => @alert_action,
+      "action" => Alert.email_action(),
       "recipient" => recipient,
       "category" => category,
       "severity" => to_string(severity),
       "message" => message,
-      "metadata" => serialize_metadata(metadata),
-      "alert_hash" => alert_hash(category, dedup_key)
+      "metadata" => Alert.serialize_metadata(metadata),
+      "alert_hash" => Alert.hash(category, dedup_key)
     }
   end
 
@@ -150,7 +149,7 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   must not raise an alert that would travel the same broken path.
   """
   @spec actions() :: [String.t()]
-  def actions, do: [@alert_action, @digest_action]
+  def actions, do: [Alert.email_action(), @digest_action]
 
   @doc """
   Whether a job of `worker`, named as Oban records it (no `Elixir.` prefix),
@@ -158,47 +157,4 @@ defmodule Tymeslot.Workers.EmailWorker.AdminAlertScheduler do
   """
   @spec delivers?(String.t(), term()) :: boolean()
   def delivers?(worker, action), do: worker == inspect(EmailWorker) and action in actions()
-
-  @doc """
-  How many admin alert emails in `category` were enqueued at or after
-  `since`, in any state, and when the oldest of them was (`nil` when there
-  is none). Digests are not counted.
-  """
-  @spec emailed_since(String.t(), DateTime.t()) :: {non_neg_integer(), DateTime.t() | nil}
-  def emailed_since(category, %DateTime{} = since) do
-    Jobs.count_inserted_since(
-      EmailWorker,
-      %{"action" => @alert_action, "category" => category},
-      since
-    )
-  end
-
-  @doc """
-  The SHA-256 dedup hash of an alert: its category plus its dedup key. Keys
-  both the alert email's uniqueness and the digest entry an info alert
-  collapses into.
-  """
-  @spec alert_hash(String.t(), String.t()) :: String.t()
-  def alert_hash(category, dedup_key) do
-    "#{category}:#{dedup_key}"
-    |> then(&:crypto.hash(:sha256, &1))
-    |> Base.encode16()
-  end
-
-  @doc """
-  Converts alert metadata to JSON-safe values with string keys, as stored in
-  job args and digest entries. Anything without a JSON form is `inspect`ed.
-  """
-  @spec serialize_metadata(map()) :: map()
-  def serialize_metadata(metadata) when is_map(metadata) do
-    Map.new(metadata, fn {k, v} -> {to_string(k), serialize_value(v)} end)
-  end
-
-  defp serialize_value(v) when is_binary(v), do: v
-  defp serialize_value(v) when is_boolean(v), do: v
-  defp serialize_value(v) when is_atom(v), do: to_string(v)
-  defp serialize_value(v) when is_number(v), do: v
-  defp serialize_value(v) when is_list(v), do: Enum.map(v, &serialize_value/1)
-  defp serialize_value(v) when is_map(v), do: serialize_metadata(v)
-  defp serialize_value(v), do: inspect(v)
 end

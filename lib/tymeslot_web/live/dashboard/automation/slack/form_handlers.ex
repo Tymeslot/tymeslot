@@ -10,24 +10,31 @@ defmodule TymeslotWeb.Dashboard.Automation.Slack.FormHandlers do
 
   alias Tymeslot.Slack
   alias Tymeslot.Slack.InputValidation, as: SlackInputValidation
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.Helpers, as: AutomationHelpers
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   @doc """
   Opens the form in `:webhook_url` mode. Triggered by the "Use webhook URL"
-  button on the empty state and the secondary CTA elsewhere.
+  button on the empty state and the secondary CTA elsewhere. Saving it needs
+  a recent sign-in, so it opens only after one: a user confirms before
+  pasting the URL, not after.
   """
   @spec handle_show_webhook_form(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_show_webhook_form(_params, socket) do
-    {:noreply,
-     open_slack_form(socket, :webhook_url, nil, %{
-       "name" => "",
-       "events" => Slack.default_events_for_new_integration(),
-       "webhook_url" => "",
-       "webhook_channel_hint" => ""
-     })}
+    if ConfirmIdentityComponent.recent_or_request(socket) do
+      {:noreply,
+       open_slack_form(socket, :webhook_url, nil, %{
+         "name" => "",
+         "events" => Slack.default_events_for_new_integration(),
+         "webhook_url" => "",
+         "webhook_channel_hint" => ""
+       })}
+    else
+      {:noreply, socket}
+    end
   end
 
   @doc """

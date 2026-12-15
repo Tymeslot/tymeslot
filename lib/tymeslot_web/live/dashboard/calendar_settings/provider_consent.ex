@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.Socket
-  alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.OAuth
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent do
   """
   @spec connect(Socket.t(), :google | :outlook) :: Socket.t()
   def connect(socket, provider) do
-    case Calendar.initiate_oauth(provider, user_id(socket), auth(socket)) do
+    case OAuth.initiate(provider, user_id(socket), auth(socket)) do
       {:error, :reauthentication_required} ->
         ConfirmIdentityComponent.request(
           socket,
@@ -40,13 +40,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ProviderConsent do
   @doc "Starts reconnecting, or upgrading the scope of, the user's `integration_id`."
   @spec reauthorise(Socket.t(), pos_integer(), :reconnect | :scope_upgrade) :: term()
   def reauthorise(socket, integration_id, :reconnect),
-    do:
-      socket |> user_id() |> Calendar.initiate_reconnect(integration_id, auth(socket)) |> follow()
+    do: socket |> user_id() |> OAuth.initiate_reconnect(integration_id, auth(socket)) |> follow()
 
   def reauthorise(socket, integration_id, :scope_upgrade) do
     socket
     |> user_id()
-    |> Calendar.initiate_scope_upgrade(integration_id, auth(socket))
+    |> OAuth.initiate_scope_upgrade(integration_id, auth(socket))
     |> follow()
   end
 

@@ -4,8 +4,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Helpers do
   """
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
+  alias Tymeslot.Integrations.Calendar.OAuth
   alias TymeslotWeb.Helpers.IntegrationProviders
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Helpers do
 
   @spec needs_scope_upgrade?(map()) :: boolean()
   def needs_scope_upgrade?(integration) do
-    Calendar.needs_scope_upgrade?(integration)
+    OAuth.needs_scope_upgrade?(integration)
   end
 
   @doc """

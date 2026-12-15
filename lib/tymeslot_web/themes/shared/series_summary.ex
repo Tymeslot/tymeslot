@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
   alias Tymeslot.Bookings.CreateGroup
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
   alias TymeslotWeb.Themes.Shared.Components.SubmitPrice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series

@@ -44,7 +44,6 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   require Logger
 
   alias Tymeslot.Auth
-  alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded
@@ -56,6 +55,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Repo
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery

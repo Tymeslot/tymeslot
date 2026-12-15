@@ -4,8 +4,12 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
 
   Surfaces the Stripe Connect onboarding state, recent payments, lifetime
   totals, the default-currency selector, the refund flow, and the disconnect
-  flow. The whole section is gated behind the `:meeting_payments` feature
-  (the gate itself lives in `DashboardLive.handle_params/3`).
+  flow, for a host with full access (`MeetingPayments.payments_access/2`,
+  which the integrations hub passes in as `payments_access`). A host settling
+  up without access (`:settle_only`) is told why, and gets only what settles
+  payments already taken: the outstanding refunds, the recent payments, the
+  refund flow and disconnect. Nothing that takes a payment or changes a
+  price renders for them, and `change_currency` refuses them too.
 
   This component owns only orchestration: data loading, event handling, and
   composing the presentational sub-components under
@@ -21,15 +25,18 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.ConnectAccounts
   alias Tymeslot.Profiles
+  alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
   import TymeslotWeb.Dashboard.PaymentsSettings.ConnectCta, only: [connect_cta: 1]
   import TymeslotWeb.Dashboard.PaymentsSettings.CurrencySelector, only: [currency_selector: 1]
   import TymeslotWeb.Dashboard.PaymentsSettings.DisconnectModal, only: [disconnect_modal: 1]
+  import TymeslotWeb.Dashboard.PaymentsSettings.DisconnectZone, only: [disconnect_zone: 1]
   import TymeslotWeb.Dashboard.PaymentsSettings.LifetimeStats, only: [lifetime_stats: 1]
 
   import TymeslotWeb.Dashboard.PaymentsSettings.OutstandingRefunds,
@@ -37,6 +44,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
 
   import TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable, only: [payments_table: 1]
   import TymeslotWeb.Dashboard.PaymentsSettings.RefundModal, only: [refund_modal: 1]
+  import TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly, only: [settle_only: 1]
 
   import TymeslotWeb.Dashboard.PaymentsSettings.StatusCard,
     only: [status_card: 1, needs_onboarding?: 1]
@@ -53,6 +61,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
      |> assign(:refund_error, nil)
      |> assign(:refund_form, @blank_refund_form)
      |> assign(:connect_account, nil)
+     # Closed until the hub says otherwise.
+     |> assign(payments_access: :none, access_message: nil)
      |> assign(profile: nil, time_format: "24h")
      |> assign(:checking_status, false)
      |> assign(:payments, [])
@@ -66,7 +76,20 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
   @spec update(map(), Phoenix.LiveView.Socket.t()) :: {:ok, Phoenix.LiveView.Socket.t()}
   def update(assigns, socket) do
     socket = assign(socket, assigns)
-    {:ok, assign_payments_state(socket, socket.assigns.current_user, assigns)}
+
+    {:ok,
+     socket
+     |> assign(:access_message, access_message(socket.assigns))
+     |> assign_payments_state(socket.assigns.current_user, assigns)}
+  end
+
+  defp access_message(%{payments_access: :full}), do: nil
+
+  defp access_message(%{current_user: user}) do
+    case Features.meeting_payments_access(user.id) do
+      {:error, reason} -> PaymentsAccessMessage.for_reason(reason)
+      :ok -> nil
+    end
   end
 
   @impl Phoenix.LiveComponent
@@ -87,11 +110,22 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
         myself={@myself}
       />
 
-      <div :if={is_nil(@connect_account)}>
+      <.settle_only
+        :if={@payments_access != :full}
+        access_message={@access_message}
+        account={@connect_account}
+        payments={@payments}
+        timezone={Profiles.timezone(@profile)}
+        time_format={@time_format}
+        checking={@checking_status}
+        myself={@myself}
+      />
+
+      <div :if={@payments_access == :full and is_nil(@connect_account)}>
         <.connect_cta />
       </div>
 
-      <div :if={not is_nil(@connect_account)} class="space-y-8">
+      <div :if={@payments_access == :full and not is_nil(@connect_account)} class="space-y-8">
         <.status_card account={@connect_account} myself={@myself} checking={@checking_status} />
 
         <%!--
@@ -131,29 +165,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
         open={@show_disconnect_modal}
         pending_count={@pending_payments_count}
         outstanding_refunds={@outstanding_refunds_summary}
+        settle_only={@payments_access != :full}
         myself={@myself}
       />
     </div>
-    """
-  end
-
-  defp disconnect_zone(assigns) do
-    ~H"""
-    <.detail_card title={dgettext("dashboard_payments", "Disconnect Stripe")}>
-      <p class="text-token-sm text-tymeslot-700 mb-3">
-        {dgettext(
-          "dashboard_payments",
-          "Disconnect your Stripe account from Tymeslot. Existing payments remain visible. New paid bookings will fail until you reconnect."
-        )}
-      </p>
-      <.action_button
-        variant={:danger_soft}
-        phx-click="open_disconnect_modal"
-        phx-target={@myself}
-      >
-        {dgettext("dashboard_payments", "Disconnect Stripe")}
-      </.action_button>
-    </.detail_card>
     """
   end
 
@@ -207,12 +222,14 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
      )}
   end
 
+  # Only full access offers the selector; the context refuses anyone else
+  # as well, since a change resets every paid price.
   def handle_event("change_currency", %{"currency" => currency}, socket) do
-    user = socket.assigns.current_user
+    %{current_user: user, connect_account: account, payments_access: access} = socket.assigns
 
-    if is_nil(socket.assigns.connect_account),
-      do: {:noreply, socket},
-      else: change_currency(socket, user, currency)
+    if access == :full and not is_nil(account),
+      do: change_currency(socket, user, currency),
+      else: {:noreply, socket}
   end
 
   def handle_event("open_refund_modal", %{"id" => id}, socket) do
@@ -332,9 +349,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
 
         {:noreply, socket}
 
-      {:error, _reason} ->
+      # Access lost since the page loaded is refused with its reason.
+      {:error, reason} ->
         Flash.error(
-          dgettext("dashboard_payments", "Could not update currency. Please try again.")
+          PaymentsAccessMessage.for_reason(reason) ||
+            dgettext("dashboard_payments", "Could not update currency. Please try again.")
         )
 
         {:noreply, socket}

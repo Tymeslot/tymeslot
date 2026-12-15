@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.Family
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
 
   test "the family is exactly ProviderConfig's CalDAV family" do
     assert Family.members() ==
@@ -34,7 +35,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyTest do
 
     describe "#{member}" do
       test "is named alike by the table, ProviderConfig and its provider module" do
-        assert module = ProviderConfig.get_provider_module(@member)
+        assert {:ok, module} = ProviderRegistry.get_provider(@member)
         assert ProviderConfig.display_name(@member) == Family.display_name(@member)
         assert module.display_name() == Family.display_name(@member)
       end

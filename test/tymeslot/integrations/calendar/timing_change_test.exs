@@ -76,6 +76,59 @@ defmodule Tymeslot.Integrations.Calendar.TimingChangeTest do
     end
   end
 
+  describe "classify/3 for a meeting whose calendar start was accepted at its first read" do
+    @accepted ~U[2030-03-04 15:00:00Z]
+    @accepted_end ~U[2030-03-04 16:00:00Z]
+
+    defp accepted_meeting,
+      do: %{meeting(@accepted_end) | accepted_calendar_start_time: @accepted}
+
+    test "the event as it was accepted is no move" do
+      assert TimingChange.classify(accepted_meeting(), timed(@accepted, @accepted_end), nil) ==
+               :accepted
+    end
+
+    test "a start moved again is a move" do
+      assert TimingChange.classify(
+               accepted_meeting(),
+               timed(~U[2030-03-04 17:00:00Z], ~U[2030-03-04 18:00:00Z]),
+               nil
+             ) == :moved
+    end
+
+    test "an end changed at the accepted start is a move, not an end to follow" do
+      assert TimingChange.classify(
+               accepted_meeting(),
+               timed(@accepted, ~U[2030-03-04 16:30:00Z]),
+               nil
+             ) == :moved
+    end
+
+    test "an event back at the meeting's own start is in step" do
+      assert TimingChange.classify(accepted_meeting(), timed(@start, @booked_end), nil) == :none
+    end
+
+    test "an all-day event on the accepted day is no move, on another a move" do
+      meeting = %{
+        meeting(nil)
+        | accepted_calendar_start_time: TimingChange.accepted_start(all_day(~D[2030-03-06]))
+      }
+
+      assert TimingChange.classify(meeting, all_day(~D[2030-03-06]), "Etc/UTC") == :accepted
+      assert TimingChange.classify(meeting, all_day(~D[2030-03-07]), "Etc/UTC") == :moved
+    end
+  end
+
+  describe "accepted_start/1" do
+    test "is a timed event's start to the second" do
+      assert TimingChange.accepted_start(timed(DateTime.add(@start, 5, :microsecond), @later)) ==
+               @start
+    end
+  end
+
+  defp all_day(day),
+    do: %{timed(nil, nil) | all_day: true, start_date: day, end_date: Date.add(day, 1)}
+
   describe "seen_end/1" do
     test "is a timed event's end to the second" do
       assert TimingChange.seen_end(timed(@start, DateTime.add(@later, 5, :microsecond))) == @later

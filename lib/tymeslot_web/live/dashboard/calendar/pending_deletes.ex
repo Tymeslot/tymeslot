@@ -14,8 +14,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PendingDeletes do
   """
 
   alias Tymeslot.CalendarGrid.EventPayload
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.WriteQueue
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   @type t :: %{optional(pos_integer()) => map()}
 

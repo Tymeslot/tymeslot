@@ -60,11 +60,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SyncRequest
 
   # Without one Oban lets a job run for ever. A sync is the offline queue's
@@ -178,7 +178,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         rejected_cycles: rejected_cycles
       )
 
-      Management.flag_for_reconnection(
+      ReauthOutcome.flag_for_reconnection(
         integration,
         rejected_credentials_reason(integration.provider),
         @credentials_rejected
@@ -202,7 +202,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",
@@ -224,7 +224,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    Management.flag_for_reconnection(
+    ReauthOutcome.flag_for_reconnection(
       integration,
       dgettext_noop(
         "integrations_calendar",

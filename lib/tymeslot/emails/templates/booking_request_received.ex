@@ -20,10 +20,10 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
 
   import Swoosh.Email
 
-  alias Tymeslot.Bookings.MeetingLinks
+  alias Tymeslot.Meetings.MeetingLinks
 
-  alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Meetings.AttendeeView
 
   alias Tymeslot.Emails.Shared.{
     Formatting,
@@ -61,7 +61,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
       meeting =
         meeting
         |> MeetingLinks.with_current_links()
-        |> AttendeeTexts.attendee_view(locale)
+        |> AttendeeView.build(locale)
 
       kind = if rescheduled?(meeting), do: :reschedule, else: :booking
       attendee_time = TimezoneHelper.convert_to_attendee_timezone(meeting)

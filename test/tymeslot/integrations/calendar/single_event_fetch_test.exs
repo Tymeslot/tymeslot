@@ -360,7 +360,7 @@ defmodule Tymeslot.Integrations.Calendar.SingleEventFetchTest do
 
   test "reports a provider that cannot fetch one event" do
     user = insert(:user)
-    integration = insert(:calendar_integration, user: user, provider: "exchange")
+    integration = insert(:calendar_integration, user: user, provider: "debug")
 
     assert {:error, :unsupported} =
              Operations.fetch_event(%{uid: "grid-6"}, {integration.id, user.id})

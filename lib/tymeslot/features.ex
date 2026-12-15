@@ -93,11 +93,18 @@ defmodule Tymeslot.Features do
   must ask this function rather than decide for itself.
   """
   @spec meeting_payments_allowed?(integer()) :: boolean()
-  def meeting_payments_allowed?(user_id) do
+  def meeting_payments_allowed?(user_id), do: meeting_payments_access(user_id) == :ok
+
+  @doc """
+  `meeting_payments_allowed?/1` with the reason for a refusal: `:ok` when the
+  host may use meeting payments, `{:error, :stripe_required}` included, and
+  otherwise the `check_access/2` error, for a caller that tells the host why.
+  """
+  @spec meeting_payments_access(integer()) :: :ok | {:error, access_error()}
+  def meeting_payments_access(user_id) do
     case check_access(user_id, :meeting_payments) do
-      :ok -> true
-      {:error, :stripe_required} -> true
-      _denied -> false
+      {:error, :stripe_required} -> :ok
+      result -> result
     end
   end
 end

@@ -23,9 +23,9 @@ defmodule TymeslotWeb.SeatController do
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
 
-  alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Locales
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.AttendeeView
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
@@ -134,12 +134,12 @@ defmodule TymeslotWeb.SeatController do
   end
 
   # The meeting's type, title and location as the participant reads them:
-  # their language's copy (`AttendeeTexts.attendee_view/2`), in the language
+  # their language's copy (`AttendeeView.build/2`), in the language
   # their emails read it in, with a group slot's title, which is the type's
   # original name, naming it in that copy too. Called after
   # `put_participant_locale/2`, so the title renders in their language.
   defp as_read_by(meeting, %{locale: locale}),
-    do: AttendeeTexts.attendee_view(meeting, locale)
+    do: AttendeeView.build(meeting, locale)
 
   # These pages render without the app layout, so the browser tab takes its
   # name from `page_title` alone — without one every seat page reads

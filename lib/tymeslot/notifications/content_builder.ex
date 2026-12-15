@@ -5,10 +5,10 @@ defmodule Tymeslot.Notifications.ContentBuilder do
   """
 
   alias Tymeslot.Auth.UserQueries
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.EmailSending.Sender
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Profiles

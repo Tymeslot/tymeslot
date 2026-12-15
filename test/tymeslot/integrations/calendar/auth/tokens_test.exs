@@ -10,6 +10,8 @@ defmodule Tymeslot.Integrations.Calendar.TokensTest do
   alias Tymeslot.Integrations.Calendar.Tokens
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -215,6 +217,20 @@ defmodule Tymeslot.Integrations.Calendar.TokensTest do
 
       assert {:error, :requires_reencryption} = Tokens.refresh_oauth_token(held)
       assert Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
+    end
+
+    test "answers a failed flag when the reconnection email cannot be queued" do
+      integration = integration(token_expires_at: in_seconds(-60))
+      held = CalendarIntegrationSchema.decrypt_credentials(integration)
+
+      integration
+      |> Changeset.change(refresh_token_encrypted: :crypto.strong_rand_bytes(40))
+      |> Repo.update!()
+
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
+
+      assert {:error, :reauth_flag_failed} = Tokens.refresh_oauth_token(held)
+      refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
     end
   end
 end

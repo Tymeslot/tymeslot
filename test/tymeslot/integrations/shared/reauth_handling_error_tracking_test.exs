@@ -17,10 +17,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingErrorTrackingTest do
   import Tymeslot.ConfigTestHelpers
 
   alias ErrorTracker.Error
-  alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Integrations.Video
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.ReauthOutcome
 
   setup do
     with_config(:error_tracker, enabled: true)
@@ -37,11 +36,11 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingErrorTrackingTest do
         integration = insert(:calendar_integration, provider: provider)
 
         assert {:discard, ^discard_reason} =
-                 Management.handle_reauth_required(integration)
+                 ReauthOutcome.handle_reauth_required(integration)
       end
 
       video = insert(:video_integration)
-      assert {:discard, ^discard_reason} = Video.handle_reauth_required(video)
+      assert {:discard, ^discard_reason} = ReauthOutcome.handle_reauth_required(video)
     end)
 
     assert [%Error{} = error] = errors()
@@ -54,7 +53,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingErrorTrackingTest do
 
     capture_log(fn ->
       assert {:discard, _reason} =
-               Management.handle_reauth_required(integration, cause: :expired_grant)
+               ReauthOutcome.handle_reauth_required(integration, cause: :expired_grant)
     end)
 
     assert errors() == []

@@ -15,7 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   Gets all active calendar integrations for a user, credentials left encrypted.
 
   Callers that read credentials go through
-  `Calendar.Management.list_active_calendar_integrations/1`, which decrypts the
+  `Calendar.IntegrationLookup.list_active_calendar_integrations/1`, which decrypts the
   readable rows and flags the rest for reconnection. Decrypting here would let
   one row that no longer decrypts raise for the whole listing.
   """
@@ -157,8 +157,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   Callers must handle the `{:error, :requires_reencryption, integration}`
   clause as well as `{:ok, _}` and `{:error, :not_found}`, and route it to
-  `Calendar.Management.handle_reauth_required/1` (for background workers) or
-  surface a reconnect prompt (for the web layer).
+  `Tymeslot.Workers.ReauthOutcome.handle_reauth_required/2` (for background
+  workers) or surface a reconnect prompt (for the web layer).
   """
   @spec get(integer()) ::
           {:ok, CalendarIntegrationSchema.t()}
@@ -181,7 +181,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     * `{:error, :requires_reencryption, integration}` — as for `get/1`
 
   Callers that only need a two-outcome shape should use
-  `Calendar.Management.fetch_integration_for_user/2`, which silently flags the
+  `Calendar.IntegrationLookup.fetch_integration_for_user/2`, which silently flags the
   integration on `:requires_reencryption` and collapses it to
   `{:error, :not_found}`.
   """

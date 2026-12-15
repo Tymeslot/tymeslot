@@ -57,7 +57,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   member is therefore a move of the whole series, which
   `Tymeslot.CalendarGrid.SeriesTransfer` does on Google, Outlook and the
   CalDAV family. Whether an event is a member is read off its cached row,
-  as a delete reads it (`Tymeslot.CalendarGrid.Occurrence.cached_row/1`),
+  as a delete reads it (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.cached_row/1`),
   since the event handed in may be an optimistic copy.
 
   An occurrence edited on its own needs its own check on the iCalendar
@@ -78,7 +78,6 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoRooms
   alias Tymeslot.CalendarGrid.ExchangeItem
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.ProviderPayload
   alias Tymeslot.CalendarGrid.SeriesTransfer
   alias Tymeslot.Clock
@@ -90,6 +89,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.Reminder
 
   require Logger

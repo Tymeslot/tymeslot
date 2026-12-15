@@ -2,7 +2,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
   @moduledoc """
   The rules every full `MeetingSchema` write is held to, solo or group: the
   fields derived rather than given (`calendar_uid`, `seen_calendar_end_time`,
-  `duration`), the field validations, and the database constraints the
+  `accepted_calendar_start_time`, `duration`), the field validations, and the database constraints the
   changeset declares.
 
   The schema casts and chooses the required fields, then hands the changeset
@@ -41,6 +41,7 @@ defmodule Tymeslot.Meetings.MeetingRules do
     changeset
     |> ensure_calendar_uid()
     |> ensure_seen_calendar_end()
+    |> forget_accepted_calendar_start()
     |> validate_required([:calendar_uid | required_fields])
     # Every writer copies `organizer_email` from the host's stored account (or
     # the operator's configured fallback), never from a form, so it is held
@@ -94,6 +95,16 @@ defmodule Tymeslot.Meetings.MeetingRules do
     do: put_change(cs, :seen_calendar_end_time, get_field(cs, :end_time))
 
   defp ensure_seen_calendar_end(changeset), do: changeset
+
+  # A calendar start accepted at the calendar's first read
+  # (`Calendar.TimingChange`) stands beside the start the meeting had then.
+  # A meeting given a new start has its calendar event written to it, so a
+  # calendar still showing the accepted start no longer agrees with it.
+  defp forget_accepted_calendar_start(changeset) do
+    if get_change(changeset, :start_time),
+      do: put_change(changeset, :accepted_calendar_start_time, nil),
+      else: changeset
+  end
 
   # Derives the duration from the times unless the caller gave one.
   defp calculate_duration(changeset) do

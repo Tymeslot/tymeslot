@@ -510,3 +510,8 @@ msgstr "Цю подію перенесено в інший календар ва
 #, elixir-autogen, elixir-format
 msgid "Your calendar couldn't confirm whether this event still exists, so it wasn't deleted. It is refreshing now; if the event is still there afterwards, try again."
 msgstr "Ваш календар не зміг підтвердити, чи ця подія ще існує, тому її не видалено. Зараз календар оновлюється; якщо подія й після цього залишиться, спробуйте ще раз."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
+msgstr "Ця подія міститься в спільному календарі, тому додати до неї Microsoft Teams не вдалося; посилання на відеозустріч не змінено."

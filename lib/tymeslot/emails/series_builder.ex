@@ -15,12 +15,12 @@ defmodule Tymeslot.Emails.SeriesBuilder do
   promises the link in the reminder instead.
   """
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.JoinUrl
   alias Tymeslot.EmailSending.Sender
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Recipient

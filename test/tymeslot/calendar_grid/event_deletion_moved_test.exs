@@ -1,9 +1,10 @@
 defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
   @moduledoc """
-  Deleting an Outlook or CalDAV event that was moved to another calendar since
-  the last sync. The move gives it a new id or href, so the delete gets a 404
-  for an event that still exists: the delete fails, and the booking and the
-  cached rows stay. The delete runs down to HTTP, where that 404 is answered.
+  Deleting an Outlook, CalDAV or Exchange event that was moved to another
+  calendar since the last sync. The move gives it a new id or href, so the
+  delete gets a 404 (Exchange: `ErrorItemNotFound`) for an event that still
+  exists: the delete fails, and the booking and the cached rows stay. The
+  delete runs down to HTTP, where that answer is given.
   """
 
   use Tymeslot.DataCase, async: true
@@ -13,9 +14,13 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.CalendarGridHelpers
 
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeMailbox
+  alias Tymeslot.ExchangeSyncStubs
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
@@ -144,8 +149,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
       test "is not deleted when neither it nor its master is where it was (#{scope})", ctx do
         mailbox(%{})
 
-        assert Changes.delete_event(ctx.user.id, ctx.clicked, unquote(scope)) ==
-                 refused(:unconfirmed)
+        assert {:error, %{reason: :unconfirmed, retry: :not_queued}} =
+                 Changes.delete_event(ctx.user.id, ctx.clicked, unquote(scope))
 
         assert cached?(ctx.clicked) and cached?(ctx.other)
       end
@@ -186,6 +191,116 @@ defmodule Tymeslot.CalendarGrid.EventDeletionMovedTest do
         assert {:ok, _deleted} = Changes.delete_event(ctx.user.id, ctx.clicked, unquote(scope))
         refute cached?(ctx.clicked) or cached?(ctx.other)
       end
+    end
+  end
+
+  # Against a stateful mailbox (`Tymeslot.ExchangeMailbox`), whose delete of
+  # an item id it no longer holds answers `ErrorItemNotFound`.
+  describe "an Exchange event" do
+    setup %{user: user} do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      ExchangeCase.reset_breaker()
+
+      mailbox = ExchangeMailbox.start()
+      exchange = ExchangeMailbox.integration(user)
+      day = Date.add(Date.utc_today(), 10)
+
+      id =
+        ExchangeMailbox.put(mailbox, %{
+          "Subject" => "Standup",
+          "Start" => "#{day}T09:00:00Z",
+          "End" => "#{day}T09:30:00Z"
+        })
+
+      :ok = ExchangeSyncStubs.run(exchange)
+      [event] = ExchangeSyncStubs.grid_rows(exchange)
+
+      %{mailbox: mailbox, id: id, event: event, meeting: booking(user, event)}
+    end
+
+    test "moved in Outlook keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+      assert Map.has_key?(ExchangeMailbox.items(ctx.mailbox), moved)
+    end
+
+    test "moved to a calendar the integration does not read keeps its booking", ctx do
+      ExchangeMailbox.add_folder(ctx.mailbox, "archive-folder")
+      ExchangeMailbox.move(ctx.mailbox, ctx.id, "archive-folder")
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+    end
+
+    # The server cuts a `FindItem` view at its `FindCountLimit`, earliest
+    # first, so a read of the whole sync window would stop short of the event.
+    test "moved to a calendar too busy to read in full keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+      ExchangeMailbox.limit_find(ctx.mailbox, 3)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+      assert Map.has_key?(ExchangeMailbox.items(ctx.mailbox), moved)
+    end
+
+    test "moved and rescheduled before a sync keeps its booking", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+      start = DateTime.add(ctx.event.start_at, 10, :day)
+
+      ExchangeMailbox.change(ctx.mailbox, moved, %{
+        "Start" => DateTime.to_iso8601(start),
+        "End" => start |> DateTime.add(30, :minute) |> DateTime.to_iso8601()
+      })
+
+      assert Changes.delete_event(ctx.user.id, ctx.event) == refused(:not_found)
+      assert_kept(ctx.event, ctx.meeting)
+    end
+
+    test "deleted in Outlook counts as deleted", ctx do
+      ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+
+      assert {:ok, _deleted} = Changes.delete_event(ctx.user.id, ctx.event)
+      refute cached?(ctx.event)
+    end
+
+    # Gone from around its own time, the event is looked for over the whole
+    # sync window, which the server cuts short.
+    test "deleted beside a calendar too busy to read in full is reported unconfirmed", ctx do
+      ExchangeMailbox.remove(ctx.mailbox, ctx.id)
+      ExchangeMailbox.limit_find(ctx.mailbox, 3)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
+
+      assert {:error, %{reason: :unconfirmed, retry: :not_queued, cause: :truncated}} =
+               Changes.delete_event(ctx.user.id, ctx.event)
+
+      assert_kept(ctx.event, ctx.meeting)
+    end
+
+    # A sync during the undo window drops the row of the moved event, so the
+    # job looks it up from what it stored, its start included.
+    test "moved to a calendar too busy to read in full while its delete waited keeps its booking",
+         ctx do
+      Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{ctx.user.id}")
+      {:ok, token} = Changes.schedule_delete(ctx.user.id, ctx.event, :occurrence, delay: 0)
+
+      {:ok, _row} =
+        ProviderCalendarEventQueries.delete_by_uid(
+          ctx.event.calendar_integration_id,
+          ctx.event.uid
+        )
+
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+      ExchangeMailbox.limit_find(ctx.mailbox, 3)
+      ExchangeMailbox.crowd(ctx.mailbox, "second-folder", ctx.event.start_at, 4)
+      Oban.drain_queue(queue: :calendar_events, with_scheduled: true)
+
+      assert_receive {:calendar_delete_result, _user_id, ^token, {:failed, :not_found}}
+      assert Map.has_key?(ExchangeMailbox.items(ctx.mailbox), moved)
+      {:ok, kept} = MeetingQueries.get_meeting(ctx.meeting.id)
+      assert kept.status == ctx.meeting.status
     end
   end
 

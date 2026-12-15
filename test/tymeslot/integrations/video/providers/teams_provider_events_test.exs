@@ -120,6 +120,35 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
       assert room.meeting_url == "https://teams.microsoft.com/l/meetup-join/booking-event-1"
     end
 
+    test "reads and patches a booking's event in a shared calendar through that calendar" do
+      config =
+        Map.merge(valid_config(), %{
+          calendar_event_id: "booking-event-4",
+          calendar_event_calendar_id: "pat-cal",
+          adopt_calendar_meeting: true
+        })
+
+      test_pid = self()
+
+      expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, 2, fn
+        :get, url, _body, _headers, _opts ->
+          send(test_pid, {:read, url})
+          {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"id" => "booking-event-4"})}}
+
+        :patch, url, _body, _headers, _opts ->
+          send(test_pid, {:patched, url})
+          {:ok, %Req.Response{status: 200, body: Jason.encode!(teams_event("booking-event-4"))}}
+      end)
+
+      assert {:ok, _room} = TeamsProvider.create_meeting_room(config)
+
+      path = "https://graph.microsoft.com/v1.0/me/calendars/pat-cal/events/booking-event-4"
+      assert_received {:read, ^path}
+      assert_received {:patched, ^path}
+    end
+
     test "leaves the provider to Graph for a personal Microsoft account" do
       config =
         Map.merge(valid_config(), %{
@@ -154,6 +183,51 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
       end)
 
       assert {:error, :video_meeting_not_enabled} = TeamsProvider.create_meeting_room(config)
+    end
+
+    # Neither answer says the account cannot host Teams: it may in its own
+    # calendar.
+    test "reports a refusal on an event in a shared calendar as that, not as the account's" do
+      config = shared_calendar_config("booking-event-5")
+      expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, 1, fn :patch, _url, _body, _headers, _opts ->
+        {:ok,
+         %Req.Response{
+           status: 403,
+           body: Jason.encode!(%{"error" => %{"code" => "ErrorAccessDenied", "message" => "No"}})
+         }}
+      end)
+
+      assert {:error, :teams_not_available_in_shared_calendar} =
+               TeamsProvider.create_meeting_room(config)
+    end
+
+    test "reports an event in a shared calendar coming back without a join link as a refusal there" do
+      config = shared_calendar_config("booking-event-6")
+      expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, 1, fn :patch, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"id" => "booking-event-6"})}}
+      end)
+
+      assert {:error, :teams_not_available_in_shared_calendar} =
+               TeamsProvider.create_meeting_room(config)
+    end
+
+    test "leaves a refusal on an event in the account's own calendar as Graph gave it" do
+      config = Map.put(valid_config(), :calendar_event_id, "booking-event-7")
+      expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, 1, fn :patch, _url, _body, _headers, _opts ->
+        {:ok,
+         %Req.Response{
+           status: 403,
+           body: Jason.encode!(%{"error" => %{"code" => "ErrorAccessDenied", "message" => "No"}})
+         }}
+      end)
+
+      assert {:error, {:http_error, 403, _message}} = TeamsProvider.create_meeting_room(config)
     end
   end
 
@@ -273,6 +347,13 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
       oauth_scope: "Calendars.ReadWrite"
     })
   end
+
+  defp shared_calendar_config(event_id),
+    do:
+      Map.merge(valid_config(), %{
+        calendar_event_id: event_id,
+        calendar_event_calendar_id: "pat-cal"
+      })
 
   defp with_booking(config) do
     Map.put(config, :event_details, %EventDetails{

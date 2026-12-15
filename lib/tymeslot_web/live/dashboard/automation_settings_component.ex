@@ -16,6 +16,11 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
   placeholder: on its own when the owner has no integrations, otherwise as a
   banner above the tabs, whose cards then render paused. Nothing about the
   pause is stored; it follows the assign, so an upgrade resumes everything.
+
+  A change that would send booking details somewhere new (a webhook, Slack
+  or Telegram destination) needs a recent sign-in; the handlers hand a
+  refused one to `ConfirmIdentityComponent.request/2`, which repeats it
+  through `handle_event/3` once the user has confirmed.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -24,6 +29,7 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
   alias TymeslotWeb.Components.CoreComponents.Navigation
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Dashboard.Automation.ChatDeliveriesModal
   alias TymeslotWeb.Dashboard.Automation.Defaults
   alias TymeslotWeb.Dashboard.Automation.DeleteSlackModal
@@ -64,6 +70,7 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
      socket
      |> ModalHook.mount_modal(modal_configs)
      |> assign(:active_tab, :webhooks)
+     |> assign(:awaiting_identity, nil)
      |> assign(:telegram_enabled, telegram_enabled)
      |> assign(:slack_enabled, slack_enabled)
      |> assign(:slack_oauth_mode_available?, Slack.oauth_mode_available?())
@@ -74,6 +81,9 @@ defmodule TymeslotWeb.Dashboard.AutomationSettingsComponent do
 
   @impl Phoenix.LiveComponent
   @spec update(map(), Phoenix.LiveView.Socket.t()) :: {:ok, Phoenix.LiveView.Socket.t()}
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(%{telegram_linked_integration_id: integration_id}, socket) do
     {:ok, TelegramEventHandlers.handle_linked(socket, integration_id)}
   end

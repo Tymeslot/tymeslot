@@ -20,7 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   import Ecto.Query, warn: false
 
   alias Ecto.Changeset
-  alias Tymeslot.Availability.BookabilityOverrideQueries
+  alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.StandInQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries.Visibility

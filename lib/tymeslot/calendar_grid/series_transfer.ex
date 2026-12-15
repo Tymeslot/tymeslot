@@ -21,7 +21,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   them.
 
   The series is addressed as its provider addresses it
-  (`Tymeslot.CalendarGrid.Occurrence.series_address/1`): a Google or Outlook
+  (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`): a Google or Outlook
   series by its master's id, a CalDAV series by its resource's href. A row
   that names neither is refused with `:unaddressable_series`, and a
   destination with no calendar to write to with `:no_destination_calendar`.
@@ -115,12 +115,12 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventMove
   alias Tymeslot.CalendarGrid.EventVideoRooms
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   require Logger
 

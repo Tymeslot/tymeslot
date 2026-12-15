@@ -61,11 +61,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIPagingTest do
       assert Enum.map(events, & &1["id"]) == ["e1", "e2"]
     end
 
-    test "list_instances/4 returns the occurrences of every page", %{integration: integration} do
+    test "list_instances/5 returns the occurrences of every page", %{integration: integration} do
       expect_two_pages("/me/events/master/instances", [%{"id" => "o1"}], [%{"id" => "o2"}])
       now = DateTime.utc_now()
 
-      assert {:ok, events} = CalendarAPI.list_instances(integration, "master", now, now)
+      assert {:ok, events} = CalendarAPI.list_instances(integration, nil, "master", now, now)
       assert Enum.map(events, & &1["id"]) == ["o1", "o2"]
     end
 

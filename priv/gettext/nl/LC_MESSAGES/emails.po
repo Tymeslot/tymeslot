@@ -433,7 +433,7 @@ msgstr "OPMERKING VAN DE ORGANISATOR:"
 msgid "Note from the organiser"
 msgstr "Opmerking van de organisator"
 
-#: lib/tymeslot/bookings/booking_title.ex
+#: lib/tymeslot/meetings/booking_title.ex
 #, elixir-autogen, elixir-format
 msgid "%{meeting_type} with %{name}"
 msgstr "%{meeting_type} met %{name}"

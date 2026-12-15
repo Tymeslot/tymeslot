@@ -6,16 +6,16 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   require Logger
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingPages.BookedThrough
-  alias Tymeslot.Bookings.MeetingLinks
-  alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Emails.HostClock
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.BookingRequestLocation
   alias Tymeslot.Emails.Shared.Formatting
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.Meetings.AttendeeView
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
@@ -330,7 +330,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # copies when the booking carries them in this locale (`AttendeeTexts`);
   # `:original_texts` keeps the organiser's for their copies.
   defp base_details(meeting, attendee_locale) do
-    attendee_meeting = AttendeeTexts.attendee_view(meeting, attendee_locale)
+    attendee_meeting = AttendeeView.build(meeting, attendee_locale)
     title = attendee_meeting.title
 
     %{

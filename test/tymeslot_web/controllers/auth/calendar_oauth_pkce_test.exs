@@ -18,8 +18,8 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   import Tymeslot.Factory
 
   alias Phoenix.Flash
-  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.OAuth
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Repo
@@ -43,7 +43,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
   end
 
   test "redeems the code with the flow's verifier, and only once", %{conn: conn, user: user} do
-    {:ok, url} = Calendar.initiate_oauth(:outlook, user.id, recent_auth(user.id))
+    {:ok, url} = OAuth.initiate(:outlook, user.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     assert query["code_challenge_method"] == "S256"
@@ -116,9 +116,9 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
         target_calendar_id: "projects"
       )
 
-    assert Calendar.needs_scope_upgrade?(integration)
+    assert OAuth.needs_scope_upgrade?(integration)
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
+    {:ok, url} = OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     granted =
@@ -176,7 +176,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
 
     assert upgraded.default_booking_calendar_id == "projects"
     assert Repo.reload!(meeting_type).target_calendar_id == "projects"
-    refute Calendar.needs_scope_upgrade?(upgraded)
+    refute OAuth.needs_scope_upgrade?(upgraded)
   end
 
   test "an upgrade Microsoft answers without shared calendars says so, and stays offered", %{
@@ -195,7 +195,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
         calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
       )
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
+    {:ok, url} = OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
@@ -223,7 +223,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
              "Microsoft did not grant access to shared calendars. Your organisation's administrator may need to approve it."
 
     refute Flash.get(callback.assigns.flash, :info)
-    assert Calendar.needs_scope_upgrade?(Repo.reload!(integration))
+    assert OAuth.needs_scope_upgrade?(Repo.reload!(integration))
   end
 
   # Microsoft answered a personal account's upgrade exactly so in a live
@@ -244,9 +244,9 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
         calendar_list: [%{"id" => "cal1", "name" => "Calendar", "selected" => true}]
       )
 
-    assert Calendar.needs_scope_upgrade?(integration)
+    assert OAuth.needs_scope_upgrade?(integration)
 
-    {:ok, url} = Calendar.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
+    {:ok, url} = OAuth.initiate_scope_upgrade(user.id, integration.id, recent_auth(user.id))
     query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
     expect(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
@@ -284,7 +284,7 @@ defmodule TymeslotWeb.CalendarOAuthPkceTest do
 
     reloaded = Repo.reload!(integration)
     assert reloaded.provider_tenant_id == "9188040d-6c67-4c5b-b112-36a304b66dad"
-    refute Calendar.needs_scope_upgrade?(reloaded)
+    refute OAuth.needs_scope_upgrade?(reloaded)
   end
 
   defp id_token(oid, claims \\ %{}) do

@@ -19,10 +19,10 @@ defmodule TymeslotWeb.MeetingRequestLiveTest do
   @moduletag :bookings
 
   alias Ecto.Changeset
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalToken
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter

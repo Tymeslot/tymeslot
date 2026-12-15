@@ -9,6 +9,22 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
 
+  @provider_modules %{
+    caldav: Tymeslot.Integrations.Calendar.CalDAV.Provider,
+    radicale: Tymeslot.Integrations.Calendar.Radicale.Provider,
+    nextcloud: Tymeslot.Integrations.Calendar.Nextcloud.Provider,
+    zimbra: Tymeslot.Integrations.Calendar.Zimbra.Provider,
+    mailbox_org: Tymeslot.Integrations.Calendar.MailboxOrg.Provider,
+    apple: Tymeslot.Integrations.Calendar.Apple.Provider,
+    baikal: Tymeslot.Integrations.Calendar.Baikal.Provider,
+    ics_url: Tymeslot.Integrations.Calendar.Ics.Provider,
+    google: Tymeslot.Integrations.Calendar.Google.Provider,
+    outlook: Tymeslot.Integrations.Calendar.Outlook.Provider,
+    exchange: Tymeslot.Integrations.Calendar.Exchange.Provider,
+    debug: Tymeslot.Integrations.Calendar.DebugCalendarProvider,
+    demo: Tymeslot.Integrations.Calendar.DemoCalendarProvider
+  }
+
   # The debug provider's `new/1` answers `{:error, reason}` for a config
   # without a `user_id`, as any provider may for a config it cannot use.
   describe "create_client/3 when the provider's new/1 fails" do
@@ -186,110 +202,81 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderRegistryTest do
     end
   end
 
-  describe "the registry map and ProviderConfig.get_provider_module/1" do
-    # Two hand-maintained provider-to-module tables, and nothing has ever
-    # asked them to agree. They are not interchangeable at runtime:
-    # ProviderAdapter resolves a persisted integration through the registry,
-    # while the validate-then-test path in Calendar.Creation resolves the same
-    # provider through ProviderConfig. A table that drifts sends the two down
-    # different modules for one provider, and neither side raises.
-    #
-    # `list_providers_with_metadata/0` is used rather than `get_provider/1`
-    # because the calendar registry overrides `get_provider/1` to delegate to
-    # ProviderConfig — asking it would compare ProviderConfig with itself.
-    test "resolve every provider to the same module" do
-      registry_modules =
-        Map.new(ProviderRegistry.list_providers_with_metadata(), fn %{type: type, module: module} ->
-          {type, module}
-        end)
-
-      config_modules =
-        Map.new(config_providers(), fn provider ->
-          {provider, ProviderConfig.get_provider_module(provider)}
-        end)
-
-      assert registry_modules != %{}
-      assert config_modules != %{}
-      assert registry_modules == config_modules
-    end
-  end
-
-  describe "default_provider/0" do
-    test "returns the default calendar provider" do
-      assert ProviderRegistry.default_provider() == :caldav
-    end
-  end
-
-  describe "registered providers" do
-    test "registers exactly these providers" do
-      # Nothing else in this file pins the registry's full contents — the
-      # list_providers/0 tests only assert membership — so a provider silently
-      # dropped from the registry would otherwise go unnoticed here.
-      assert Enum.sort(ProviderRegistry.list_providers()) == [
-               :apple,
-               :baikal,
-               :caldav,
-               :debug,
-               :demo,
-               :exchange,
-               :google,
-               :ics_url,
-               :mailbox_org,
-               :nextcloud,
-               :outlook,
-               :radicale,
-               :zimbra
-             ]
-    end
-  end
-
   describe "create_client/3" do
-    # `validate_config/1` is structural only — it never performs network I/O,
+    # `validate_config/1` is structural only and never performs network I/O,
     # so a structurally complete config passes validation and the client is
     # built.
-    test "creates client with validation for caldav" do
-      config = %{
-        base_url: "https://caldav.example.com",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
+    @caldav_config %{
+      base_url: "https://caldav.example.com",
+      username: "user",
+      password: "pass",
+      calendar_paths: []
+    }
 
-      result = ProviderRegistry.create_client(:caldav, config)
-      assert match?({:ok, _client}, result)
+    test "creates a client with validation for caldav" do
+      assert {:ok, client} = ProviderRegistry.create_client(:caldav, @caldav_config)
+      assert client.base_url == "https://caldav.example.com"
     end
 
-    test "creates client without validation when skip_validation is true" do
-      config = %{
-        base_url: "https://caldav.example.com",
-        username: "user",
-        password: "pass",
-        calendar_paths: []
-      }
-
-      # Should create client without validation
-      result = ProviderRegistry.create_client(:caldav, config, skip_validation: true)
-      assert match?({:ok, _client}, result)
-    end
-
-    test "returns error for unknown provider" do
-      config = %{}
-
-      assert {:error, _reason} = ProviderRegistry.create_client(:unknown, config)
-    end
-
-    test "validates config structure before client creation" do
-      # Missing required fields
+    test "creates a client without validation when skip_validation is true" do
+      # A config validation would reject still builds a client.
       config = %{base_url: "https://example.com"}
 
-      result = ProviderRegistry.create_client(:caldav, config)
-      assert {:error, _reason} = result
+      assert {:error, _reason} = ProviderRegistry.create_client(:caldav, config)
+
+      assert {:ok, client} =
+               ProviderRegistry.create_client(:caldav, config, skip_validation: true)
+
+      assert client.base_url == "https://example.com"
+    end
+
+    test "returns an error for an unknown provider" do
+      assert {:error, "Unknown provider type: :unknown"} =
+               ProviderRegistry.create_client(:unknown, %{})
+    end
+
+    test "returns the validation error when the config is incomplete" do
+      assert {:error, reason} =
+               ProviderRegistry.create_client(:caldav, %{base_url: "https://example.com"})
+
+      assert reason =~ "Missing required fields"
+      assert reason =~ "username"
     end
   end
 
-  # `provider_constraint_list/0` rather than `all_providers_with_dev/0`: the latter is
-  # filtered by the runtime toggles, so a provider pinned off in config would
-  # drop out of the comparison and take any drift with it.
+  describe "the registry and ProviderConfig" do
+    # ProviderConfig lists the providers and what is known of each; the
+    # registry alone maps each to its module. A provider added to one and
+    # forgotten in the other would be accepted as a row with no module to
+    # run it, or run by a module no provider list offers.
+    test "list the same providers, each with a module" do
+      registry_types =
+        ProviderRegistry.list_providers_with_metadata()
+        |> Enum.map(& &1.type)
+        |> Enum.sort()
+
+      assert registry_types == Enum.sort(config_providers())
+
+      for provider <- config_providers() do
+        assert {:ok, _module} = ProviderRegistry.get_provider(provider)
+      end
+    end
+
+    test "map each provider to its own module" do
+      assert Map.new(config_providers(), &{&1, ProviderRegistry.get_provider_module(&1)}) ==
+               @provider_modules
+
+      for {provider, module} <- @provider_modules do
+        assert ProviderRegistry.get_provider(provider) == {:ok, module}
+      end
+    end
+
+    test "resolve no module for a provider neither knows" do
+      assert ProviderRegistry.get_provider_module(:not_a_provider) == nil
+      assert ProviderRegistry.get_provider_module("google") == nil
+    end
+  end
+
   defp config_providers do
     Enum.map(ProviderConfig.provider_constraint_list(), fn name ->
       {:ok, provider} = ProviderConfig.parse_known(name)

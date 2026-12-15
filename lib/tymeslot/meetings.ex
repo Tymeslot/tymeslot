@@ -328,7 +328,7 @@ defmodule Tymeslot.Meetings do
   The organiser's meeting with `meeting_id`, as a one-item page of dashboard
   cards (empty when they own no meeting by that id): the dashboard view a
   meeting's organiser links lead to
-  (`Tymeslot.Bookings.MeetingLinks.host_view_url/1`).
+  (`Tymeslot.Meetings.MeetingLinks.host_view_url/1`).
   """
   @spec list_user_meeting(integer(), term()) :: {:ok, CursorPage.t()}
   defdelegate list_user_meeting(user_id, meeting_id), to: Listing

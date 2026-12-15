@@ -2,8 +2,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
   @moduledoc """
   Stripe Connect onboarding status, as the account's integration card.
 
-  Stateless function component rendered by `PaymentsSettingsComponent`. Maps a
-  connect account's display state (derived once by
+  Stateless function component rendered by `PaymentsSettingsComponent`, and by
+  `SettleOnly` for a restricted account only, since a restriction can block the
+  refunds a host without payments access still owes. Maps a connect account's
+  display state (derived once by
   `Tymeslot.MeetingPayments.connect_display_state/1`) to a status tone, title
   and message.
 
@@ -59,18 +61,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
         >
           {dgettext("dashboard_payments", "Finish setup in Stripe")}
         </.action_link>
-        <%!-- Nothing brings the host back from Stripe's dashboard, so they ask for the check. --%>
-        <.loading_button
-          id="stripe-connect-check-again"
-          variant={:secondary}
-          size={:sm}
-          loading={@checking}
-          loading_text={dgettext("dashboard_payments", "Checking…")}
-          phx-click="check_connect_status"
-          phx-target={@myself}
-        >
-          {dgettext("dashboard_payments", "Check again")}
-        </.loading_button>
+        <.check_again_button checking={@checking} myself={@myself} />
+      </:actions>
+      <:actions :if={@state == :restricted}>
+        <.check_again_button checking={@checking} myself={@myself} />
       </:actions>
       <:actions :if={@state == :incomplete and not oauth_connected?(@account)}>
         <%!--
@@ -99,6 +93,28 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
     """
   end
 
+  # The host resolves a restriction or finishes setup in Stripe's own
+  # dashboard, and nothing brings them back from there, so they ask for the
+  # check. It reads the host's own account whatever their payments access.
+  attr :checking, :boolean, required: true
+  attr :myself, :any, required: true
+
+  defp check_again_button(assigns) do
+    ~H"""
+    <.loading_button
+      id="stripe-connect-check-again"
+      variant={:secondary}
+      size={:sm}
+      loading={@checking}
+      loading_text={dgettext("dashboard_payments", "Checking…")}
+      phx-click="check_connect_status"
+      phx-target={@myself}
+    >
+      {dgettext("dashboard_payments", "Check again")}
+    </.loading_button>
+    """
+  end
+
   @doc """
   True when the account has not yet completed Stripe onboarding, i.e. the
   card shows the `:incomplete` "Finish connecting Stripe" prompt.
@@ -108,6 +124,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
   @spec needs_onboarding?(map()) :: boolean()
   def needs_onboarding?(account),
     do: MeetingPayments.connect_display_state(account) == :incomplete
+
+  @doc "True when Stripe has restricted the account, so the card shows the reason."
+  @spec restricted?(map()) :: boolean()
+  def restricted?(account),
+    do: MeetingPayments.connect_display_state(account) == :restricted
 
   # Only a row made by the OAuth connection has `oauth_connected_at`; a legacy
   # row (opened through Stripe's hosted onboarding) has none. A placeholder with

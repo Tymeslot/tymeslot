@@ -29,11 +29,11 @@ defmodule Tymeslot.Availability.Bookability do
   """
 
   alias Tymeslot.Availability
-  alias Tymeslot.Availability.BookabilityOverrideQueries
   alias Tymeslot.Availability.Events
   alias Tymeslot.Availability.Reach
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.AvailabilityView
+  alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries

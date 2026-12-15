@@ -5,10 +5,10 @@ defmodule Tymeslot.Notifications.Email.GuestConfirmationTest do
 
   import Mox
   import Tymeslot.Factory
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Notifications.EmailHandlers
 
   setup :verify_on_exit!

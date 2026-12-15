@@ -17,6 +17,14 @@ defmodule Tymeslot.ExchangeMailbox do
   item frees its old time and the second calendar's never block. Another
   person's mailbox the login can open (`share/4`) is answered from the items
   of its own calendar folder.
+
+  `FindFolder` lists the calendar folders of the login's own mailbox: the
+  integration's two, and any `add_folder/3` adds. A move (`move/3`) gives an
+  item a new id and keeps its UID, as a live server does.
+
+  `FindItem` answers the folder's items its `CalendarView` overlaps, earliest
+  first, all of them unless `limit_find/2` sets a `FindCountLimit`; a view cut
+  short says so with `IncludesLastItemInRange="false"`, as a live server does.
   """
 
   import Tymeslot.Factory
@@ -50,6 +58,9 @@ defmodule Tymeslot.ExchangeMailbox do
              next: 1,
              requests: [],
              fail: nil,
+             dropped: nil,
+             find_limit: nil,
+             folders: %{"main-folder" => true, "second-folder" => true},
              calendars: %{"user@example.com" => "main-folder"}
            }
          end}
@@ -57,9 +68,14 @@ defmodule Tymeslot.ExchangeMailbox do
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
-      response = Agent.get_and_update(mailbox, &answer(record(&1, body), body))
 
-      conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(200, response)
+      case Agent.get_and_update(mailbox, &respond(record(&1, body), body)) do
+        {:transport_error, reason} ->
+          ReqTest.transport_error(conn, reason)
+
+        response ->
+          conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(200, response)
+      end
     end)
 
     mailbox
@@ -123,14 +139,72 @@ defmodule Tymeslot.ExchangeMailbox do
     Agent.get_and_update(mailbox, fn state -> add(state, folder, fields) end)
   end
 
+  @doc """
+  Puts `count` hour-long items in `folder`, ten days apart and the last ten
+  days before `before`, which a `FindItem` reaching back before them answers
+  ahead of anything later.
+  """
+  @spec crowd(pid(), String.t(), DateTime.t(), pos_integer()) :: :ok
+  def crowd(mailbox, folder, before, count) do
+    for step <- 1..count do
+      start = DateTime.add(before, -10 * step, :day)
+      finish = DateTime.add(start, 1, :hour)
+
+      fields = %{
+        "Subject" => "Earlier",
+        "Start" => DateTime.to_iso8601(start),
+        "End" => DateTime.to_iso8601(finish)
+      }
+
+      put(mailbox, fields, folder)
+    end
+
+    :ok
+  end
+
+  @doc """
+  Adds a calendar folder to the login's mailbox, one the integration does
+  not list; `writable: false` makes it one the login can only read.
+  """
+  @spec add_folder(pid(), String.t(), keyword()) :: :ok
+  def add_folder(mailbox, folder, opts \\ []),
+    do: Agent.update(mailbox, &put_in(&1, [:folders, folder], Keyword.get(opts, :writable, true)))
+
+  @doc """
+  Moves an item to `folder` as Outlook would: it gets a new id there and
+  keeps its iCalendar UID. Answers the new id.
+  """
+  @spec move(pid(), String.t(), String.t()) :: String.t()
+  def move(mailbox, id, folder) do
+    Agent.get_and_update(mailbox, fn state ->
+      {item, state} = take(state, id)
+      add(state, folder, Map.delete(item, :folder))
+    end)
+  end
+
+  @doc "Deletes an item as Outlook would."
+  @spec remove(pid(), String.t()) :: :ok
+  def remove(mailbox, id), do: Agent.update(mailbox, &(&1 |> take(id) |> elem(1)))
+
   @doc "Changes an item as Outlook would."
   @spec change(pid(), String.t(), map()) :: :ok
   def change(mailbox, id, fields), do: Agent.update(mailbox, &merge(&1, id, fields))
 
-  @doc "Refuses every request naming `operation` with `code`."
-  @spec refuse(pid(), String.t(), String.t()) :: :ok
-  def refuse(mailbox, operation, code),
-    do: Agent.update(mailbox, &%{&1 | fail: {operation, code}})
+  @doc """
+  Refuses every request naming `operation` with `code`, or only those that
+  name the folder `folder`.
+  """
+  @spec refuse(pid(), String.t(), String.t(), String.t() | nil) :: :ok
+  def refuse(mailbox, operation, code, folder \\ nil),
+    do: Agent.update(mailbox, &%{&1 | fail: {operation, code, folder}})
+
+  @doc "Times out the next request naming `operation`, as a server that never answers."
+  @spec drop(pid(), String.t()) :: :ok
+  def drop(mailbox, operation), do: Agent.update(mailbox, &%{&1 | dropped: operation})
+
+  @doc "Answers at most `count` items to a `FindItem`, as a server's `FindCountLimit`."
+  @spec limit_find(pid(), pos_integer()) :: :ok
+  def limit_find(mailbox, count), do: Agent.update(mailbox, &%{&1 | find_limit: count})
 
   @doc "The mailbox's items by id, each a map of EWS element names."
   @spec items(pid()) :: %{String.t() => map()}
@@ -146,8 +220,16 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp record(state, body), do: %{state | requests: [body | state.requests]}
 
-  defp answer(%{fail: {operation, code}} = state, body) do
+  defp respond(%{dropped: operation} = state, body) when is_binary(operation) do
     if body =~ "<m:#{operation}",
+      do: {{:transport_error, :timeout}, %{state | dropped: nil}},
+      else: answer(state, body)
+  end
+
+  defp respond(state, body), do: answer(state, body)
+
+  defp answer(%{fail: {operation, code, folder}} = state, body) do
+    if body =~ "<m:#{operation}" and (folder == nil or body =~ ~s(Id="#{folder}")),
       do: {ExchangeFixtures.failed_response(operation, code), state},
       else: answer(%{state | fail: nil}, body, state.fail)
   end
@@ -188,13 +270,23 @@ defmodule Tymeslot.ExchangeMailbox do
 
   defp handle("DeleteItem", body, state) do
     with_item("DeleteItem", body, state, fn id ->
-      {ExchangeCase.response_envelope("DeleteItem"),
-       %{
-         state
-         | items: Map.delete(state.items, id),
-           log: state.log ++ [{:delete, id, folder(state, id)}]
-       }}
+      {_item, state} = take(state, id)
+      {ExchangeCase.response_envelope("DeleteItem"), state}
     end)
+  end
+
+  defp handle("FindFolder", _body, state) do
+    folders =
+      for {id, writable} <- state.folders do
+        ~s(<t:CalendarFolder><t:FolderId Id="#{id}"/><t:DisplayName>#{id}</t:DisplayName>) <>
+          ~s(<t:EffectiveRights><t:CreateContents>#{writable}</t:CreateContents>) <>
+          ~s(</t:EffectiveRights></t:CalendarFolder>)
+      end
+
+    {ExchangeCase.response_envelope(
+       "FindFolder",
+       "<m:RootFolder><t:Folders>#{Enum.join(folders)}</t:Folders></m:RootFolder>"
+     ), state}
   end
 
   defp handle("GetItem", body, state) do
@@ -213,8 +305,29 @@ defmodule Tymeslot.ExchangeMailbox do
   end
 
   defp handle("FindItem", body, state) do
-    ids = for {id, %{folder: folder}} <- state.items, body =~ ~s(Id="#{folder}"), do: {id, "ck"}
-    {ExchangeFixtures.find_item_response(ids), state}
+    view = calendar_view(body)
+
+    in_view =
+      for {id, %{folder: folder} = item} <- state.items,
+          body =~ ~s(Id="#{folder}"),
+          overlaps?(item, view),
+          do: {id, item}
+
+    {answered, cut} =
+      in_view
+      |> Enum.sort_by(fn {_id, item} -> item["Start"] end)
+      |> Enum.split(state.find_limit || length(in_view))
+
+    items =
+      Enum.map_join(answered, fn {id, _item} ->
+        ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/></t:CalendarItem>)
+      end)
+
+    {ExchangeCase.response_envelope(
+       "FindItem",
+       ~s(<m:RootFolder IncludesLastItemInRange="#{cut == []}">) <>
+         "<t:Items>#{items}</t:Items></m:RootFolder>"
+     ), state}
   end
 
   # The token is how much of the change log has been read.
@@ -251,6 +364,33 @@ defmodule Tymeslot.ExchangeMailbox do
       id -> fun.(id)
     end
   end
+
+  defp calendar_view(body) do
+    [_match, from, to] =
+      Regex.run(~r/<m:CalendarView StartDate="([^"]+)" EndDate="([^"]+)"/, body)
+
+    {instant(from), instant(to)}
+  end
+
+  # An item without both times is in every view.
+  defp overlaps?(item, {from, to}) do
+    case {instant(item["Start"]), instant(item["End"])} do
+      {%DateTime{} = start, %DateTime{} = finish} ->
+        DateTime.before?(start, to) and DateTime.after?(finish, from)
+
+      _untimed ->
+        true
+    end
+  end
+
+  defp instant(value) when is_binary(value) do
+    case DateTime.from_iso8601(value) do
+      {:ok, instant, _offset} -> instant
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp instant(_value), do: nil
 
   defp item_ids(body),
     do: ~r/<t:ItemId Id="([^"]+)"/ |> Regex.scan(body) |> Enum.map(&List.last/1)
@@ -299,6 +439,11 @@ defmodule Tymeslot.ExchangeMailbox do
       | items: Map.update!(state.items, id, &Map.merge(&1, fields)),
         log: state.log ++ [{:update, id, folder(state, id)}]
     }
+  end
+
+  defp take(state, id) do
+    {item, items} = Map.pop!(state.items, id)
+    {item, %{state | items: items, log: state.log ++ [{:delete, id, item.folder}]}}
   end
 
   defp folder(state, id), do: state.items[id].folder

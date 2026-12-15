@@ -39,11 +39,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   first start cannot be told keeps its own uid.
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
-  alias Tymeslot.CalendarGrid.SeriesStart
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
+  alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries

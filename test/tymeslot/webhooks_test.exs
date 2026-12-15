@@ -21,11 +21,16 @@ defmodule Tymeslot.WebhooksTest do
     :ok
   end
 
+  # Creating a webhook needs a recent sign-in, which `Tymeslot.Webhooks.RecentAuthTest`
+  # covers; here every create carries one.
+  defp create_webhook(user_id, attrs),
+    do: Webhooks.create_webhook(user_id, attrs, recent_auth(user_id))
+
   # ============================================================================
   # CRUD Operations
   # ============================================================================
 
-  describe "create_webhook/2" do
+  describe "create_webhook/3" do
     test "creates a webhook with valid attributes" do
       user = insert(:user)
 
@@ -35,7 +40,7 @@ defmodule Tymeslot.WebhooksTest do
         events: ["meeting.created"]
       }
 
-      assert {:ok, webhook} = Webhooks.create_webhook(user.id, attrs)
+      assert {:ok, webhook} = create_webhook(user.id, attrs)
       assert webhook.name == "My Webhook"
       assert webhook.url == "https://example.com/webhook"
       assert webhook.events == ["meeting.created"]
@@ -52,7 +57,7 @@ defmodule Tymeslot.WebhooksTest do
         events: ["meeting.created"]
       }
 
-      assert {:ok, webhook} = Webhooks.create_webhook(user.id, attrs)
+      assert {:ok, webhook} = create_webhook(user.id, attrs)
 
       # The plaintext token comes back on the virtual field; only the encrypted
       # form is persisted.
@@ -64,7 +69,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
       attrs = %{url: "https://example.com/hook", events: ["meeting.created"]}
 
-      assert {:error, changeset} = Webhooks.create_webhook(user.id, attrs)
+      assert {:error, changeset} = create_webhook(user.id, attrs)
       assert %{name: [_error | _rest]} = errors_on(changeset)
     end
 
@@ -72,7 +77,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
       attrs = %{name: "Missing URL", events: ["meeting.created"]}
 
-      assert {:error, changeset} = Webhooks.create_webhook(user.id, attrs)
+      assert {:error, changeset} = create_webhook(user.id, attrs)
       assert %{url: [_error | _rest]} = errors_on(changeset)
     end
 
@@ -85,7 +90,7 @@ defmodule Tymeslot.WebhooksTest do
         events: ["invalid.event"]
       }
 
-      assert {:error, changeset} = Webhooks.create_webhook(user.id, attrs)
+      assert {:error, changeset} = create_webhook(user.id, attrs)
       assert %{events: [_msg | _rest]} = errors_on(changeset)
     end
 
@@ -100,7 +105,7 @@ defmodule Tymeslot.WebhooksTest do
 
       # Empty list matches the schema default, so no change is detected
       # and the events validation is not triggered
-      assert {:ok, webhook} = Webhooks.create_webhook(user.id, attrs)
+      assert {:ok, webhook} = create_webhook(user.id, attrs)
       assert webhook.events == []
     end
   end
@@ -136,7 +141,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, _webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Token Check",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -152,7 +157,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, created} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Findable",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -173,7 +178,7 @@ defmodule Tymeslot.WebhooksTest do
       other_user = insert(:user)
 
       {:ok, created} =
-        Webhooks.create_webhook(other_user.id, %{
+        create_webhook(other_user.id, %{
           name: "Other User's Webhook",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -186,7 +191,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, created} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Decrypt Check",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -198,12 +203,12 @@ defmodule Tymeslot.WebhooksTest do
     end
   end
 
-  describe "update_webhook/2" do
+  describe "update_webhook/4" do
     test "updates webhook attributes" do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Original",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -220,16 +225,19 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "URL Update",
           url: "https://example.com/old",
           events: ["meeting.created"]
         })
 
       assert {:ok, updated} =
-               Webhooks.update_webhook(webhook.user_id, webhook.id, %{
-                 url: "https://example.com/new"
-               })
+               Webhooks.update_webhook(
+                 webhook.user_id,
+                 webhook.id,
+                 %{url: "https://example.com/new"},
+                 recent_auth(user)
+               )
 
       assert updated.url == "https://example.com/new"
     end
@@ -238,7 +246,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Events Update",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -256,7 +264,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Bad Update",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -274,7 +282,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Toggle Test",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -289,7 +297,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Toggle Back",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -311,7 +319,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Auto-disabled",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -340,7 +348,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "To Delete",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -360,7 +368,7 @@ defmodule Tymeslot.WebhooksTest do
       user = insert(:user)
 
       {:ok, webhook} =
-        Webhooks.create_webhook(user.id, %{
+        create_webhook(user.id, %{
           name: "Regen Test",
           url: "https://example.com/hook",
           events: ["meeting.created"]
@@ -437,7 +445,7 @@ defmodule Tymeslot.WebhooksTest do
     end
   end
 
-  describe "create_webhook/2 - feature access denied" do
+  describe "create_webhook/3 - feature access denied" do
     setup do
       with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.WebhooksTest.DenyAccessChecker
@@ -455,7 +463,7 @@ defmodule Tymeslot.WebhooksTest do
         events: ["meeting.created"]
       }
 
-      assert {:error, :insufficient_plan} = Webhooks.create_webhook(user.id, attrs)
+      assert {:error, :insufficient_plan} = create_webhook(user.id, attrs)
     end
   end
 

@@ -20,9 +20,9 @@ defmodule Tymeslot.CalendarGrid.EventSearch do
 
   alias Tymeslot.CalendarGrid.EffectiveVisibility
   alias Tymeslot.CalendarGrid.EventPayload
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSearchQueries
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ExternalCalendar
 

@@ -13,9 +13,9 @@ defmodule Tymeslot.Slack.MessageBuilder do
   Block Kit reference: https://api.slack.com/block-kit
   """
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Meetings.AttendeeName
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Notifications.BookingDetails
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Utils.DateTimeUtils

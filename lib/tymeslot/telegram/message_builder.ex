@@ -9,9 +9,9 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   """
 
   alias Phoenix.HTML
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Meetings.AttendeeName
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Notifications.BookingDetails
   alias Tymeslot.Notifications.EventTypes
 

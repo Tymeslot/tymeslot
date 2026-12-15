@@ -73,7 +73,8 @@ defmodule Tymeslot.CalendarGrid.WriteQueue do
   a write to the whole series, or its move, and land on the series as it was.
 
   So while such a write or move is running, the series is held, known by
-  its integration and address (`Tymeslot.CalendarGrid.Occurrence.series_address/1`)
+  its integration and address
+  (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`)
   as read when it started. A write to any other event of the series waits
   in the hold, not started, until the series write or move answers.
   Writes to the event the series write was made from queue behind it as
@@ -99,9 +100,9 @@ defmodule Tymeslot.CalendarGrid.WriteQueue do
   failure can never revert a later edit.
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.QueuedWrite
   alias Tymeslot.CalendarGrid.WriteQueue.Elsewhere
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
 
   defstruct chains: %{}, holds: %{}, elsewhere: %{}
 

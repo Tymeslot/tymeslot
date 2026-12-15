@@ -54,7 +54,26 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   @spec item_ids(Soap.document()) :: {:ok, [id_pair()]} | {:error, Soap.failure()}
   def item_ids(doc) do
     with {:ok, messages} <- Soap.require_success(doc, "FindItemResponseMessage") do
-      {:ok, messages |> Enum.flat_map(&ids_in/1) |> Enum.reject(&is_nil/1)}
+      {:ok, ids_in_messages(messages)}
+    end
+  end
+
+  @doc """
+  `item_ids/1` for a caller that must see every item of the view, which
+  `{:error, :truncated}` refuses when the server cut it short.
+
+  `FindItem` answers at most the server's `FindCountLimit` worth of items
+  and marks a view it cut with `IncludesLastItemInRange="false"` on
+  `m:RootFolder`. Only that explicit `false` reads as cut: a server that
+  states nothing is taken at its word.
+  """
+  @spec all_item_ids(Soap.document()) ::
+          {:ok, [id_pair()]} | {:error, :truncated} | {:error, Soap.failure()}
+  def all_item_ids(doc) do
+    with {:ok, messages} <- Soap.require_success(doc, "FindItemResponseMessage") do
+      if Enum.any?(messages, &truncated?/1),
+        do: {:error, :truncated},
+        else: {:ok, ids_in_messages(messages)}
     end
   end
 
@@ -127,6 +146,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
 
   defp wrap({:ok, doc}), do: {:ok, [doc]}
   defp wrap({:error, _reason} = error), do: error
+
+  defp ids_in_messages(messages),
+    do: messages |> Enum.flat_map(&ids_in/1) |> Enum.reject(&is_nil/1)
+
+  defp truncated?(message),
+    do: Soap.text(message, ~x"./m:RootFolder/@IncludesLastItemInRange") == "false"
 
   defp ids_in(message) do
     message

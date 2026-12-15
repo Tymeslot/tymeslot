@@ -38,13 +38,13 @@ defmodule Tymeslot.AdminAlertDelivery.ErrorBurst do
   admin alert schedule: a mail outage loses nothing.
   """
 
+  alias Tymeslot.AdminAlertDelivery.Alert
   alias Tymeslot.AdminAlertDelivery.Digest
   alias Tymeslot.AdminAlertDelivery.DigestEntryQueries
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AdminAlertDigestWorker
-  alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
 
   @types [:new_error, :error_regression]
 
@@ -97,7 +97,7 @@ defmodule Tymeslot.AdminAlertDelivery.ErrorBurst do
     {_type, category, severity, message, _metadata, dedup_key} = alert
 
     {count, oldest} =
-      AdminAlertScheduler.emailed_since(category, DateTime.add(now, -window_seconds, :second))
+      Alert.emailed_since(category, DateTime.add(now, -window_seconds, :second))
 
     if count < setting(:immediate_per_window, @default_immediate_per_window) do
       EmailScheduler.schedule_admin_alert(recipient, category, severity, message, enriched,

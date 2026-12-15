@@ -7,13 +7,13 @@ defmodule Tymeslot.Notifications.Email.BookingApprovalEmails do
 
   require Logger
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.ApprovalToken
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome

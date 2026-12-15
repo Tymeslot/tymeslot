@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyUrlValidationTest do
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Family
-  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
 
   @https "Use HTTPS for non-local calendar servers"
   @private "Private or local network addresses are not allowed"
@@ -63,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FamilyUrlValidationTest do
   defp verdict(member, url) do
     config = %{base_url: url, username: "user", password: "pass"}
 
-    module = ProviderConfig.get_provider_module(member) || flunk("no module for #{member}")
+    {:ok, module} = ProviderRegistry.get_provider(member)
 
     case module.validate_config(config) do
       :ok -> :ok

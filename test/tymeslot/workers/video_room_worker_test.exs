@@ -426,11 +426,15 @@ defmodule Tymeslot.Workers.VideoRoomWorkerTest do
       scenario = setup_video_scenario()
 
       {:ok, webhook} =
-        Webhooks.create_webhook(scenario.user.id, %{
-          name: "Bookings",
-          url: "https://example.com/hooks/bookings",
-          events: ["meeting.created"]
-        })
+        Webhooks.create_webhook(
+          scenario.user.id,
+          %{
+            name: "Bookings",
+            url: "https://example.com/hooks/bookings",
+            events: ["meeting.created"]
+          },
+          recent_auth(scenario.user.id)
+        )
 
       Map.put(scenario, :webhook, webhook)
     end

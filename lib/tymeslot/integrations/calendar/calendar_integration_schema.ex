@@ -173,7 +173,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       redact: true
     )
 
+    # The delta link of the default calendar's feed. Every other calendar the
+    # integration caches has its own feed, keyed by calendar id in
+    # `graph_calendar_feeds` (see `Outlook.CalendarFeed`); a null column reads
+    # as no such feed yet.
     field(:graph_delta_link, :string)
+    field(:graph_calendar_feeds, :map, default: %{})
     field(:last_outlook_notification_at, :utc_datetime)
 
     # CalDAV sync fields

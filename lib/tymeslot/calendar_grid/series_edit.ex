@@ -7,7 +7,7 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   `Tymeslot.CalendarGrid.EventEdit.update_event/4` routes an edit here when
   the cached row belongs to a series. What a scope takes depends on how the
   row's provider addresses part of a series, which
-  `Tymeslot.CalendarGrid.Occurrence.series_family/1` answers once for edits
+  `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_family/1` answers once for edits
   and deletes alike:
 
     * **Google and Outlook** give every occurrence an id of its own. An edit
@@ -135,12 +135,12 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.CalendarGrid.EventVideoRooms
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.SeriesCarry
-  alias Tymeslot.CalendarGrid.SeriesStart
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
+  alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Timezones
 

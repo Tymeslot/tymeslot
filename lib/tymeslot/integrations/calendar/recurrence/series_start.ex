@@ -1,4 +1,4 @@
-defmodule Tymeslot.CalendarGrid.SeriesStart do
+defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStart do
   @moduledoc """
   Where a series begins: the start of its first occurrence, which an edit of
   the whole series writes its repeat pattern against.
@@ -21,9 +21,9 @@ defmodule Tymeslot.CalendarGrid.SeriesStart do
   master has not been read) answers `nil`.
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesSplit, as: OutlookSeriesSplit
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
   alias Tymeslot.Integrations.Calendar.SeriesRules
 

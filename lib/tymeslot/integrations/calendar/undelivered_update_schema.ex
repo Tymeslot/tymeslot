@@ -1,7 +1,10 @@
-defmodule Tymeslot.CalendarGrid.UndeliveredUpdateSchema do
+defmodule Tymeslot.Integrations.Calendar.UndeliveredUpdateSchema do
   @moduledoc """
   A guest of a dashboard calendar event whose latest update email could not
   be delivered (`Tymeslot.CalendarGrid.UndeliveredUpdates`).
+
+  Stored beside the event cache it is keyed to, so the cache's writes can
+  move a record to an event's new uid in their own transaction.
 
   The event is addressed within `calendar_integration_id` by `event_uid`, the
   uid its cached row carries, which is the uid the update email job names.

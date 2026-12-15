@@ -17,7 +17,6 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
 
   require Logger
 
-  alias Tymeslot.Bookings.MeetingLinks
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.BookingSeries.Notifications
   alias Tymeslot.BookingSeries.SeriesQueries
@@ -28,6 +27,7 @@ defmodule Tymeslot.Notifications.Email.SeriesEmails do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ApprovalToken
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler

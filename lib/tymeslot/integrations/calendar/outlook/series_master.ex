@@ -8,24 +8,25 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesMaster do
 
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.RecurrenceConverter
   alias Tymeslot.Integrations.Calendar.SeriesRules
 
   @doc "The reader `SeriesRules.refresh/3` takes, for `integration`."
   @spec reader(CalendarIntegrationSchema.t()) :: SeriesRules.read()
   def reader(%CalendarIntegrationSchema{} = integration),
-    do: fn master_id, _calendar_id -> read(integration, master_id) end
+    do: fn master_id, calendar_id -> read(integration, master_id, calendar_id) end
 
   @doc """
-  Reads one master: its rule, first start and iCalendar UID, which no
-  occurrence carries (each has its own). A master that is not a series has
-  no rule; one Graph no longer has is `:gone`; any other failure stops the
-  run's reads.
+  Reads one master, of a series cached under the calendar `calendar_id`:
+  its rule, first start and iCalendar UID, which no occurrence carries
+  (each has its own). A master that is not a series has no rule; one Graph
+  no longer has is `:gone`; any other failure stops the run's reads.
   """
-  @spec read(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec read(CalendarIntegrationSchema.t(), String.t(), String.t() | nil) ::
           {:ok, found()} | :gone | {:stop, term()}
-  def read(integration, master_id) do
-    case fetch(integration, master_id) do
+  def read(integration, master_id, calendar_id) do
+    case fetch(integration, master_id, calendar_id) do
       {:ok, master} -> {:ok, found(master)}
       other -> other
     end
@@ -39,13 +40,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesMaster do
         }
 
   @doc """
-  The master `master_id` as Graph gives it, with every field
-  `Outlook.OccurrenceStubs` completes a stub from: `:gone` when Graph no
-  longer has it, `{:stop, reason}` for any other failure.
+  The master `master_id` of a series cached under the calendar
+  `calendar_id`, as Graph gives it, with every field
+  `Outlook.OccurrenceStubs` completes a stub from, read through that
+  calendar when it is another person's (`Outlook.EventAddress`): `:gone`
+  when Graph no longer has it, `{:stop, reason}` for any other failure.
   """
-  @spec fetch(CalendarIntegrationSchema.t(), String.t()) :: {:ok, map()} | :gone | {:stop, term()}
-  def fetch(integration, master_id) do
-    case Config.outlook_calendar_api_module().get_series_master(integration, master_id) do
+  @spec fetch(CalendarIntegrationSchema.t(), String.t(), String.t() | nil) ::
+          {:ok, map()} | :gone | {:stop, term()}
+  def fetch(integration, master_id, calendar_id) do
+    address = EventAddress.calendar(integration, calendar_id)
+
+    case Config.outlook_calendar_api_module().get_series_master(integration, address, master_id) do
       {:ok, %{} = master} -> {:ok, master}
       {:error, :not_found, _message} -> :gone
       {:error, type, _message} -> {:stop, type}
@@ -53,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SeriesMaster do
     end
   end
 
-  @doc "What `read/2` answers for `master`, a master `fetch/2` read."
+  @doc "What `read/3` answers for `master`, a master `fetch/3` read."
   @spec found(map()) :: found()
   def found(%{"type" => "seriesMaster", "recurrence" => %{} = recurrence} = master) do
     %{

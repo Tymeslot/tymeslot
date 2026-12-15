@@ -1,10 +1,10 @@
-defmodule Tymeslot.Bookings.BookingTitleTest do
+defmodule Tymeslot.Meetings.BookingTitleTest do
   use ExUnit.Case, async: true
 
-  @moduletag :bookings
+  @moduletag :meetings
   @moduletag :i18n
 
-  alias Tymeslot.Bookings.BookingTitle
+  alias Tymeslot.Meetings.BookingTitle
 
   defp booking(title),
     do: %{title: title, meeting_type: "IRIS Demo", attendee_name: "Jane Doe"}

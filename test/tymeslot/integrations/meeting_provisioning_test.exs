@@ -233,10 +233,10 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
     # The booking's calendar is the one the resolver names for this very
     # meeting; answering for any other meeting would hide a caller that asks
     # about the wrong one.
-    defp stub_booking_calendar(%MeetingSchema{id: meeting_id}, calendar_id) do
+    defp stub_booking_calendar(%MeetingSchema{id: meeting_id}, calendar_id, path \\ "primary") do
       stub(Tymeslot.CalendarMock, :get_booking_integration_info, fn
         %MeetingSchema{id: ^meeting_id} ->
-          {:ok, %{integration_id: calendar_id, calendar_path: "primary"}}
+          {:ok, %{integration_id: calendar_id, calendar_path: path}}
       end)
     end
 
@@ -248,7 +248,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
         insert(:calendar_integration,
           user: user,
           provider: Keyword.get(opts, :calendar_provider, "outlook"),
-          provider_account_id: Keyword.get(opts, :calendar_account, "entra-oid-1")
+          provider_account_id: Keyword.get(opts, :calendar_account, "entra-oid-1"),
+          calendar_list: Keyword.get(opts, :calendar_list, [])
         )
 
       video =
@@ -320,7 +321,30 @@ defmodule Tymeslot.Integrations.MeetingProvisioningTest do
       stub_booking_calendar(meeting, calendar.id)
 
       assert MeetingProvisioning.booking_room_placement(meeting) ==
-               {:calendar_event, "AAMk-event-1"}
+               {:calendar_event,
+                [calendar_event_id: "AAMk-event-1", calendar_event_calendar_id: nil]}
+    end
+
+    test "addresses the booking's event through the calendar shared with the account that holds it" do
+      %{calendar: calendar, meeting: meeting} =
+        teams_booking(
+          provider_event_id: "AAMk-event-1",
+          calendar_list: [
+            %{"id" => "own-default", "primary" => true, "selected" => true},
+            %{
+              "id" => "pat-cal",
+              "selected" => true,
+              "owner_name" => "Pat Principal",
+              "owner_address" => "pat@example.com"
+            }
+          ]
+        )
+
+      stub_booking_calendar(meeting, calendar.id, "pat-cal")
+
+      assert MeetingProvisioning.booking_room_placement(meeting) ==
+               {:calendar_event,
+                [calendar_event_id: "AAMk-event-1", calendar_event_calendar_id: "pat-cal"]}
     end
 
     test "waits for the booking's event when the same account's calendar has not written it yet" do

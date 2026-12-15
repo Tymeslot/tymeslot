@@ -45,7 +45,7 @@ defmodule Tymeslot.Integrations.Video.Update do
 
   alias Plug.Crypto
   alias Tymeslot.Auth
-  alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
   alias Tymeslot.Integrations.Video.Connection
@@ -440,7 +440,7 @@ defmodule Tymeslot.Integrations.Video.Update do
   # `Reconnect.save/2`, which resets the health row itself.
   defp update_with_credentials(integration, attrs) do
     with {:ok, updated} = ok <- VideoIntegrationQueries.update_credentials(integration, attrs) do
-      HealthCheck.mark_user_recovered(:video, updated.id)
+      UserRecovery.mark_user_recovered(:video, updated.id)
       ok
     end
   end

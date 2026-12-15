@@ -18,6 +18,14 @@ defmodule Tymeslot.Integrations.Calendar.TimingChange do
   written over the booking and announced to its attendees as if it had just
   happened.
 
+  A start other than the meeting's that the calendar already showed when it
+  was first read was accepted then (`accepted_calendar_start_time`), since
+  nothing read the calendar when it moved. The event at that start, with the
+  end the calendar showed then (`seen_calendar_end_time`), is no change
+  (`:accepted`); a later move of either is a move for the host to look at,
+  since the meeting cannot follow an end measured from a start it does not
+  have.
+
   An all-day event carries no hours, so only its first day is compared, on
   the host's calendar: the meeting's UTC date is the day before for a
   morning meeting east of UTC.
@@ -26,13 +34,17 @@ defmodule Tymeslot.Integrations.Calendar.TimingChange do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Meetings.MeetingSchema
 
-  @type t :: :none | :moved | {:end_moved, DateTime.t()}
+  @type t :: :none | :accepted | :moved | {:end_moved, DateTime.t()}
 
   @spec classify(MeetingSchema.t(), CalendarEvent.t(), String.t() | nil) :: t()
   def classify(meeting, %CalendarEvent{all_day: true} = cal_event, host_zone) do
     meeting_day = meeting.start_time |> DateTime.shift_zone!(host_zone) |> DateTime.to_date()
 
-    if cal_event.start_date == meeting_day, do: :none, else: :moved
+    cond do
+      cal_event.start_date == meeting_day -> :none
+      accepted_day?(meeting.accepted_calendar_start_time, cal_event.start_date) -> :accepted
+      true -> :moved
+    end
   end
 
   # Timed event with no start_at — should not occur for valid timed events, treat as unchanged.
@@ -40,12 +52,33 @@ defmodule Tymeslot.Integrations.Calendar.TimingChange do
 
   def classify(meeting, %CalendarEvent{start_at: start_at, end_at: end_at}, _host_zone) do
     cond do
-      not same_second?(meeting.start_time, start_at) -> :moved
-      is_nil(end_at) or same_second?(meeting.end_time, end_at) -> :none
-      not calendar_changed_end?(meeting.seen_calendar_end_time, end_at) -> :none
-      true -> {:end_moved, DateTime.truncate(end_at, :second)}
+      not same_second?(meeting.start_time, start_at) ->
+        moved_or_accepted(meeting, start_at, end_at)
+
+      is_nil(end_at) or same_second?(meeting.end_time, end_at) ->
+        :none
+
+      not calendar_changed_end?(meeting.seen_calendar_end_time, end_at) ->
+        :none
+
+      true ->
+        {:end_moved, DateTime.truncate(end_at, :second)}
     end
   end
+
+  @doc """
+  The start an event shows, for recording as the meeting's accepted calendar
+  start: to the second for a timed event, the first day's midnight UTC for an
+  all-day one (only its day is compared); nil for an event without a start.
+  """
+  @spec accepted_start(CalendarEvent.t()) :: DateTime.t() | nil
+  def accepted_start(%CalendarEvent{all_day: true, start_date: %Date{} = day}),
+    do: DateTime.new!(day, ~T[00:00:00], "Etc/UTC")
+
+  def accepted_start(%CalendarEvent{all_day: false, start_at: %DateTime{} = start_at}),
+    do: DateTime.truncate(start_at, :second)
+
+  def accepted_start(%CalendarEvent{}), do: nil
 
   @doc """
   The end a timed provider event shows, to the second, for recording as the
@@ -60,6 +93,22 @@ defmodule Tymeslot.Integrations.Calendar.TimingChange do
       do: DateTime.truncate(end_at, :second)
 
   def seen_end(%CalendarEvent{}), do: nil
+
+  defp moved_or_accepted(
+         %{accepted_calendar_start_time: %DateTime{} = accepted} = meeting,
+         start_at,
+         end_at
+       ) do
+    if same_second?(accepted, start_at) and
+         (is_nil(end_at) or not calendar_changed_end?(meeting.seen_calendar_end_time, end_at)),
+       do: :accepted,
+       else: :moved
+  end
+
+  defp moved_or_accepted(_meeting, _start_at, _end_at), do: :moved
+
+  defp accepted_day?(%DateTime{} = accepted, day), do: DateTime.to_date(accepted) == day
+  defp accepted_day?(nil, _day), do: false
 
   defp calendar_changed_end?(nil, _end_at), do: false
   defp calendar_changed_end?(seen, end_at), do: not same_second?(seen, end_at)

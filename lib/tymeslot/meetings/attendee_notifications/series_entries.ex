@@ -11,7 +11,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   sent after it would neither move those entries nor, on a later
   cancellation, remove them. Each entry an email sends is recorded here
   instead, against the series as its provider addresses it as a whole
-  (`Tymeslot.CalendarGrid.Occurrence.series_address/1`), which the write
+  (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), which the write
   leaves as it was.
 
   The record keeps the UID the guest holds, never one looked up again: a
@@ -22,7 +22,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   whose series cannot be addressed, is not.
   """
 
-  alias Tymeslot.CalendarGrid.Occurrence
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity

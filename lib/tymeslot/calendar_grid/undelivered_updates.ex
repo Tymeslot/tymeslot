@@ -19,8 +19,8 @@ defmodule Tymeslot.CalendarGrid.UndeliveredUpdates do
 
   require Logger
 
-  alias Tymeslot.CalendarGrid.UndeliveredUpdateQueries
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.UndeliveredUpdateQueries
 
   @doc """
   Notes the outcome of one guest's update email: a success (`:ok` or

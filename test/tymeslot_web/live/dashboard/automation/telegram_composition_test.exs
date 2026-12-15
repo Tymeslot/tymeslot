@@ -31,7 +31,7 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramCompositionTest do
       `:312` (link advances wizard). The reconnect handler's code
       path is the same `refresh_link_token` machinery the refresh
       test below already pins; the additional DB shape
-      (`chat_id = nil`) is a trivial `Telegram.reconnect_integration/1`
+      (`chat_id = nil`) is a trivial `Telegram.reconnect_integration/2`
       step covered in the Telegram context unit tests.
     * `update_telegram` with `telegram_form_data` nil — plan already
       marked this as a defensive guard for states the UI cannot emit.

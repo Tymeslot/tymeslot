@@ -433,7 +433,7 @@ msgstr "NOTA DEL ORGANIZADOR:"
 msgid "Note from the organiser"
 msgstr "Nota del organizador"
 
-#: lib/tymeslot/bookings/booking_title.ex
+#: lib/tymeslot/meetings/booking_title.ex
 #, elixir-autogen, elixir-format
 msgid "%{meeting_type} with %{name}"
 msgstr "%{meeting_type} con %{name}"

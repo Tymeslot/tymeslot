@@ -1,4 +1,4 @@
-defmodule Tymeslot.Bookings.MeetingLinks do
+defmodule Tymeslot.Meetings.MeetingLinks do
   @moduledoc """
   The view, reschedule and cancel links of a booking.
 

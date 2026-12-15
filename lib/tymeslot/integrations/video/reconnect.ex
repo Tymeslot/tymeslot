@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   creates the rooms its upcoming bookings are still missing.
 
   A proof is the owner's own evidence that the integration works again, so the
-  health row is reset at once (`HealthCheck.mark_user_recovered/2`) rather than
+  health row is reset at once (`UserRecovery.mark_user_recovered/2`) rather than
   left unhealthy until a scheduled probe passes, which can be an hour away
   once the probe has backed off.
 
@@ -34,7 +34,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -59,7 +59,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
   def save(%VideoIntegrationSchema{} = integration, attrs) do
     case VideoIntegrationQueries.reconnect(integration, attrs) do
       {:ok, updated, was_flagged?} ->
-        HealthCheck.mark_user_recovered(:video, updated.id)
+        UserRecovery.mark_user_recovered(:video, updated.id)
         if was_flagged?, do: catch_up_rooms(updated)
         create_missing_rooms(updated)
         {:ok, updated}

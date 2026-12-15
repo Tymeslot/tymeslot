@@ -31,11 +31,9 @@ defmodule Tymeslot.ContentTranslations.AttendeeTexts do
   original. A meeting with no copies stores nil.
   """
 
-  alias Tymeslot.Bookings.BookingTitle
   alias Tymeslot.ContentTranslations
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.CustomFields.Snapshot
-  alias Tymeslot.Locales
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
 
@@ -217,27 +215,5 @@ defmodule Tymeslot.ContentTranslations.AttendeeTexts do
   @spec as_read_in(map(), String.t() | nil) :: map()
   def as_read_in(meeting, locale) do
     Enum.reduce(@keys, meeting, fn key, acc -> Map.put(acc, key, text(meeting, key, locale)) end)
-  end
-
-  @doc """
-  `meeting` as its attendee reads it in `locale`, for a page or a template
-  that renders the meeting itself: their copies of its texts (`as_read_in/2`)
-  and its title in their language, the type named as they read it. `locale`
-  is a stored one, normalised as their emails normalise it
-  (`Tymeslot.Meetings.Recipient`): one no longer supported, or none, is the
-  booking pages' fallback.
-  """
-  @spec attendee_view(map(), String.t() | nil) :: map()
-  def attendee_view(meeting, locale) do
-    attendee_meeting =
-      as_read_in(
-        meeting,
-        Locales.acceptable(locale, :booking) || Locales.booking_default_locale()
-      )
-
-    %{
-      attendee_meeting
-      | title: BookingTitle.localise_with_type(meeting, attendee_meeting.meeting_type)
-    }
   end
 end

@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
   config schemas, and OAuth support.
   """
 
+  alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry, as: CalendarProviderRegistry
   alias Tymeslot.Integrations.Shared.Providers.Descriptor
 
   @type domain :: :calendar | :video
@@ -98,7 +99,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
   end
 
   defp domain_provider_module(:calendar, type) do
-    Tymeslot.Integrations.Calendar.ProviderConfig.get_provider_module(type)
+    CalendarProviderRegistry.get_provider_module(type)
   end
 
   defp build_descriptor(domain, type) do

@@ -75,6 +75,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
+  alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviders
   alias Tymeslot.Integrations.Calendar.WriteDeadline
@@ -132,6 +133,25 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   end
 
   def plan(_cal_id, _vid_id, _user_id), do: :none
+
+  @doc """
+  The options `Tymeslot.Integrations.Video.create_meeting_room/2` takes to
+  switch a Teams meeting on for the Outlook event `event_id` of the calendar
+  integration `calendar_integration_id`, filed under `calendar_id` (an
+  `{:attach, _}` plan): the event, and the calendar Graph reaches it through
+  when another person shares that calendar with the account
+  (`Outlook.EventAddress`).
+  """
+  @spec attach_opts(integer(), integer(), String.t(), String.t() | nil) :: keyword()
+  def attach_opts(calendar_integration_id, user_id, event_id, calendar_id) do
+    address =
+      case Calendar.get_integration(calendar_integration_id, user_id) do
+        {:ok, calendar} -> EventAddress.calendar(calendar, calendar_id)
+        _gone -> nil
+      end
+
+    [calendar_event_id: event_id, calendar_event_calendar_id: address]
+  end
 
   @doc """
   Attaches the `conference_data` key to `event_data` when the plan is `:inline`.
@@ -197,9 +217,13 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   integration gets its room on the booking's own calendar event, so the
   organiser's calendar holds one entry and one link for the booking:
 
-  * `{:calendar_event, provider_event_id}`: a Teams meeting, to be attached
-    to the booking's Outlook event. A Teams meeting is itself an Outlook
-    event, so a separate one would be a second calendar entry.
+  * `{:calendar_event, attach_opts}`: a Teams meeting, to be attached to
+    the booking's Outlook event, named by `attach_opts` as `attach_opts/4`
+    names it. A Teams meeting is itself an Outlook event, so a separate one
+    would be a second calendar entry. On an event in a calendar another
+    person shares with the account, Graph may refuse the meeting
+    (`:teams_not_available_in_shared_calendar`); the meeting then gets an
+    event of its own, as for `:own_event` (`Tymeslot.Meetings.VideoRooms`).
   * `{:calendar_meet, provider_event_id, meet_url}`: the Meet conference
     Google made on the booking's Google event, which was created asking for
     one (`booking_event_video_fields/1`). Google replaces a Meet code made
@@ -224,14 +248,20 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   is read (`Tymeslot.Meetings.CalendarEventConference.clear_under_lock/2`).
   """
   @spec booking_room_placement(MeetingSchema.t()) ::
-          {:calendar_event, String.t()}
+          {:calendar_event, keyword()}
           | {:calendar_meet, String.t(), String.t()}
           | :awaiting_calendar_event
           | :own_event
   def booking_room_placement(%MeetingSchema{} = meeting) do
     case video_on_booking_calendar(meeting) do
-      {:ok, :attach, _video, %{integration_id: cal_id}} ->
-        booking_event_placement(meeting, cal_id, @calendar_event_grace_seconds)
+      {:ok, :attach, _video, %{integration_id: cal_id, address: address}} ->
+        case booking_event_placement(meeting, cal_id, @calendar_event_grace_seconds) do
+          {:calendar_event, event_id} ->
+            {:calendar_event, [calendar_event_id: event_id, calendar_event_calendar_id: address]}
+
+          waiting_or_own ->
+            waiting_or_own
+        end
 
       {:ok, :inline, _video, %{integration_id: cal_id} = calendar} ->
         meeting
@@ -359,7 +389,12 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
       calendar_id = booking_calendar.calendar_path || unnamed_calendar(meeting, calendar)
 
       {:ok, how, video,
-       %{integration_id: cal_id, calendar_id: calendar_id, needs_reauth: calendar.needs_reauth}}
+       %{
+         integration_id: cal_id,
+         calendar_id: calendar_id,
+         address: EventAddress.calendar(calendar, calendar_id),
+         needs_reauth: calendar.needs_reauth
+       }}
     else
       _other -> :error
     end
