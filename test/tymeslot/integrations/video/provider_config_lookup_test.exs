@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
   alias Tymeslot.Integrations.Video.Providers.MiroTalkProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider
   alias Tymeslot.Integrations.Video.Providers.ZoomProvider
 
@@ -36,7 +37,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
 
       incomplete =
         Enum.reject(ProviderConfig.known_providers(), fn provider ->
-          {:ok, module} = ProviderConfig.get_provider(provider)
+          {:ok, module} = ProviderRegistry.get_provider(provider)
 
           Code.ensure_loaded?(module) and
             ProviderConfig.display_name(provider) != "Unknown Provider" and
@@ -48,7 +49,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
 
     test "answers an unknown provider with an error" do
       assert {:error, "Unknown video provider type: unknown"} =
-               ProviderConfig.get_provider(:unknown)
+               ProviderRegistry.get_provider(:unknown)
 
       assert ProviderConfig.display_name(:unknown) == "Unknown Provider"
     end
@@ -68,7 +69,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
 
     test "still resolves for the integrations already connected to it" do
       assert {:ok, :zoom} = ProviderConfig.parse_known("zoom")
-      assert {:ok, ZoomProvider} = ProviderConfig.get_provider(:zoom)
+      assert {:ok, ZoomProvider} = ProviderRegistry.get_provider(:zoom)
     end
   end
 
@@ -81,30 +82,30 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
             teams: TeamsProvider,
             zoom: ZoomProvider
           ] do
-        assert ProviderConfig.room_creation_budget_ms(provider) ==
+        assert ProviderRegistry.room_creation_budget_ms(provider) ==
                  module.room_creation_budget_ms()
       end
     end
 
     test "answers nothing to wait for on providers that build their link without a network call" do
       for provider <- [:custom, :jitsi, :kmeet] do
-        assert ProviderConfig.room_creation_budget_ms(provider) == 0
+        assert ProviderRegistry.room_creation_budget_ms(provider) == 0
       end
     end
 
     test "answers the largest declared budget without a provider, or for an unknown one" do
       largest =
         Enum.max(
-          Enum.map(ProviderConfig.known_providers(), &ProviderConfig.room_creation_budget_ms/1)
+          Enum.map(ProviderConfig.known_providers(), &ProviderRegistry.room_creation_budget_ms/1)
         )
 
-      assert ProviderConfig.room_creation_budget_ms() == largest
-      assert ProviderConfig.room_creation_budget_ms(:unknown) == largest
+      assert ProviderRegistry.room_creation_budget_ms() == largest
+      assert ProviderRegistry.room_creation_budget_ms(:unknown) == largest
     end
 
     test "a provider's own budget can be well below the largest" do
-      assert ProviderConfig.room_creation_budget_ms(:nextcloud_talk) <
-               ProviderConfig.room_creation_budget_ms()
+      assert ProviderRegistry.room_creation_budget_ms(:nextcloud_talk) <
+               ProviderRegistry.room_creation_budget_ms()
     end
   end
 

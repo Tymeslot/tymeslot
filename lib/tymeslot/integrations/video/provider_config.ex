@@ -3,11 +3,14 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   Centralized configuration for video providers.
 
   This module is the single source of truth for what each provider is: its
-  module (`@modules`), family, display name, dashboard metadata, credentials
-  and room behaviour (`@specs`). It also supports switching providers off via
-  config; the switch applies only where something new starts (`parse/1`,
-  `all_providers/0`), never to a provider's existing integrations
-  (`parse_known/1`, `get_provider/1`).
+  family, display name, dashboard metadata, credentials and room behaviour
+  (`@specs`). It names no provider module, since the providers and the
+  integration schema both read it; `Providers.ProviderRegistry` is the table
+  from provider to module.
+
+  It also supports switching providers off via config; the switch applies
+  only where something new starts (`parse/1`, `all_providers/0`), never to a
+  provider's existing integrations (`parse_known/1`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -15,7 +18,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Integrations.Shared.{ProviderConfigHelper, ProviderToggle}
   alias Tymeslot.Integrations.Shared.Providers.Families
-  alias Tymeslot.Integrations.Video.Providers
 
   @providers [
     :mirotalk,
@@ -52,22 +54,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   # the atom happens to have been loaded yet.
   @provider_atoms Map.new(@providers ++ @dev_only_providers, &{Atom.to_string(&1), &1})
 
-  # Each provider's `Tymeslot.Integrations.Video.Providers.ProviderBehaviour`
-  # implementation, kept out of `@specs`: the lists below are worked out from
-  # `@specs` while this module compiles, and a module named there would make
-  # every provider a compile-time dependency of this one.
-  @modules %{
-    mirotalk: Providers.MiroTalkProvider,
-    google_meet: Providers.GoogleMeetProvider,
-    teams: Providers.TeamsProvider,
-    zoom: Providers.ZoomProvider,
-    kmeet: Providers.KmeetProvider,
-    jitsi: Providers.JitsiProvider,
-    nextcloud_talk: Providers.NextcloudTalkProvider,
-    whereby: Providers.WherebyProvider,
-    custom: Providers.CustomProvider
-  }
-
   # Nothing the user must give: the provider has a fixed host.
   @no_credentials %{required: [], credential_pairs: [], url_fields: []}
 
@@ -82,7 +68,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   }
 
   # Everything known about each provider, the one place to add one (with its
-  # module above):
+  # module in `Providers.ProviderRegistry`):
   #
   #   * `family` — how it connects, in the shared vocabulary of
   #     `Tymeslot.Integrations.Shared.Providers.Families`;
@@ -542,14 +528,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   end
 
   @doc """
-  Gets the provider module for a given provider type.
-  """
-  @spec get_provider_module(atom()) :: module() | nil
-  def get_provider_module(provider) do
-    Map.get(@modules, provider)
-  end
-
-  @doc """
   What an integration with `provider` must hold. Accepts the atom or the
   stored string form, whether or not the provider is enabled; one not known
   here, the `:none` sentinel included, requires nothing.
@@ -574,43 +552,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       {:ok, spec} -> Map.get(spec, :probe_on_create, false)
       :error -> false
     end
-  end
-
-  @doc """
-  The provider module for `provider`, whether or not the provider is enabled:
-  an integration connected before a provider was switched off keeps working
-  until it is disconnected. Only starting something new (connecting, the
-  provider picker) honours the switch.
-  """
-  @spec get_provider(atom()) :: {:ok, module()} | {:error, String.t()}
-  def get_provider(provider) do
-    case get_provider_module(provider) do
-      nil -> {:error, "Unknown video provider type: #{provider}"}
-      module -> {:ok, module}
-    end
-  end
-
-  @doc """
-  How long room creation on `provider` can wait on the network, in
-  milliseconds: the `room_creation_budget_ms/0` it declares, or 0 for a
-  provider that builds its room without a network call.
-
-  Without a provider, or for one not known here, the largest budget any
-  provider declares.
-  """
-  @spec room_creation_budget_ms(atom() | nil) :: non_neg_integer()
-  def room_creation_budget_ms(provider \\ nil) do
-    case get_provider(provider) do
-      {:ok, module} -> declared_budget_ms(module)
-      {:error, _unknown} -> Enum.max(Enum.map(known_providers(), &room_creation_budget_ms/1))
-    end
-  end
-
-  defp declared_budget_ms(module) do
-    if Code.ensure_loaded?(module) and function_exported?(module, :room_creation_budget_ms, 0),
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      do: apply(module, :room_creation_budget_ms, []),
-      else: 0
   end
 
   @doc """

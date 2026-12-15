@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
 
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry, as: CalendarProviderRegistry
   alias Tymeslot.Integrations.Shared.Providers.Descriptor
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry, as: VideoProviderRegistry
 
   @type domain :: :calendar | :video
 
@@ -95,7 +96,7 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
   end
 
   defp domain_provider_module(:video, type) do
-    Tymeslot.Integrations.Video.ProviderConfig.get_provider_module(type)
+    VideoProviderRegistry.get_provider_module(type)
   end
 
   defp domain_provider_module(:calendar, type) do
@@ -145,8 +146,8 @@ defmodule Tymeslot.Integrations.Shared.Providers.Directory do
     end
   end
 
-  defp registry_for(:video), do: Tymeslot.Integrations.Video.ProviderConfig
-  defp registry_for(:calendar), do: Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
+  defp registry_for(:video), do: VideoProviderRegistry
+  defp registry_for(:calendar), do: CalendarProviderRegistry
 
   defp domain_provider_config_module(:video), do: Tymeslot.Integrations.Video.ProviderConfig
   defp domain_provider_config_module(:calendar), do: Tymeslot.Integrations.Calendar.ProviderConfig

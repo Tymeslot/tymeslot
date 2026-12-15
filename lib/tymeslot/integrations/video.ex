@@ -29,6 +29,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.Video.OAuthCallback
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.Rooms
   alias Tymeslot.Integrations.Video.Update
   alias Tymeslot.Integrations.Video.Urls
@@ -220,7 +221,7 @@ defmodule Tymeslot.Integrations.Video do
     if ProviderConfig.oauth_provider?(provider) or provider == :none do
       :ok
     else
-      with {:ok, module} <- ProviderConfig.get_provider(provider),
+      with {:ok, module} <- ProviderRegistry.get_provider(provider),
            :ok <- module.validate_config(attrs),
            :ok <- validate_for_save(module, attrs) do
         VideoIntegrationSchema.validate_new(attrs)
@@ -236,7 +237,7 @@ defmodule Tymeslot.Integrations.Video do
 
   defp probe_on_create(provider, attrs) do
     if ProviderConfig.probes_on_create?(provider) do
-      with {:ok, module} <- ProviderConfig.get_provider(provider),
+      with {:ok, module} <- ProviderRegistry.get_provider(provider),
            config = Map.take(attrs, Map.keys(module.config_schema())),
            {:ok, _message} <- Connection.probe(provider, config, {:user, attrs.user_id}),
            do: :ok

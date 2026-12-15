@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Video.Connection do
   alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
 
@@ -29,7 +30,7 @@ defmodule Tymeslot.Integrations.Video.Connection do
   @doc """
   Runs a connection test against an already-loaded integration struct.
 
-  Resolves the provider module from the single source of truth (`ProviderConfig`),
+  Resolves the provider module from the single source of truth (`ProviderRegistry`),
   builds the provider config via its `build_config/3` callback, and delegates to
   the provider's connection test. This is the one canonical connection-test path:
   the user-facing `test_connection/2` wraps it with loading and telemetry, and the
@@ -53,7 +54,7 @@ defmodule Tymeslot.Integrations.Video.Connection do
     scope = Keyword.get(opts, :scope, :interactive)
 
     with {:ok, provider_atom} <- ProviderConfig.parse_known(integration.provider),
-         {:ok, provider_module} <- ProviderConfig.get_provider(provider_atom) do
+         {:ok, provider_module} <- ProviderRegistry.get_provider(provider_atom) do
       decrypted = VideoIntegrationSchema.decrypt_credentials(integration)
 
       # The scope travels in the config too, so a provider can keep a check
@@ -101,7 +102,7 @@ defmodule Tymeslot.Integrations.Video.Connection do
   """
   @spec probe(atom(), map(), ConnectionProbe.actor()) :: {:ok, String.t()} | {:error, term()}
   def probe(provider_atom, config, actor) do
-    case ProviderConfig.get_provider(provider_atom) do
+    case ProviderRegistry.get_provider(provider_atom) do
       {:ok, provider_module} ->
         ConnectionProbe.probe(%ConnectionProbe.Request{
           provider_module: provider_module,
