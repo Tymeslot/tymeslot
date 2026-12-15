@@ -2,15 +2,17 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   @moduledoc """
   Derives the email brand colour family from a single seed colour.
 
-  Self-hosted instances can replace the stock turquoise with their own brand
-  colour (see `Tymeslot.AppSettings`). An admin supplies one hex value; the
-  remaining three tokens of the family — `deep`, `ink`, and `tint` — are
-  derived here so the family stays internally consistent whatever the seed.
+  The seed is the first of these that is set: the colour a host picked for
+  their booking page, in the emails about their bookings (`with_seed/2`); the
+  instance's accent (see `Tymeslot.AppSettings`); the stock turquoise. One hex
+  value is supplied; the remaining three tokens of the family — `deep`, `ink`,
+  and `tint` — are derived here so the family stays internally consistent
+  whatever the seed.
 
   Only the `:confirmed` family is derivable. Amber and rose are semantic
-  signals rather than decoration: an admin who recoloured `:cancelled` to
-  their brand colour would produce a cancellation email that reads as a
-  confirmation. `Tymeslot.Emails.Shared.Styles.Tokens` keeps those two fixed.
+  signals rather than decoration: recolouring `:cancelled` to a brand colour
+  would produce a cancellation email that reads as a confirmation.
+  `Tymeslot.Emails.Shared.Styles.Tokens` keeps those two fixed.
 
   ## Derivation
 
@@ -18,11 +20,11 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   seeding with the stock accent reproduces it closely enough that the
   difference does not survive an inbox:
 
-    * `accent` — the seed, verbatim, never adjusted. This is the admin's
-      brand colour as configured; it is preserved as-is because it is the
-      instance's identity colour, not because anything renders it as text on
-      a background. Surfaces that carry text — buttons, the stage band,
-      links — use `deep` instead, so text stays legible.
+    * `accent` — the seed, verbatim, never adjusted. This is the brand
+      colour as configured; it is preserved as-is because it is an identity
+      colour, not because anything renders it as text on a background.
+      Surfaces that carry text — buttons, the stage band, links — use `deep`
+      instead, so text stays legible.
     * `deep` — the seed darkened, for the stage band and link text.
     * `ink` — a heavily darkened, slightly desaturated variant, used as text
       on `tint`.
@@ -44,16 +46,15 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   clamp walks it down to 5.1:1. A seed that would otherwise produce
   unreadable emails, such as a pale yellow, is walked down much further.
 
-  The seed itself is deliberately exempt. A light brand colour will give a
-  low-contrast button, and the admin UI surfaces that ratio as a warning
-  rather than silently darkening a colour the admin chose on purpose.
+  The seed itself is deliberately exempt: it only draws decoration (a
+  callout's edge, a link's hover colour), so a light brand colour keeps its
+  look there while buttons, links and the band stay readable on `deep`.
 
-  ## Caching
+  ## Cost
 
-  Derivation runs a bounded darkening loop, and `Tokens.intent/1` is called
-  several times per rendered email. The result is memoised in a single
-  `:persistent_term` slot keyed by the seed, so a stable accent derives once
-  per boot and a changed accent simply replaces the slot.
+  Derivation is a bounded loop of arithmetic, microseconds per call, so it is
+  not cached. A `:persistent_term` slot would cost far more: every host brings
+  their own seed, and each write there scans every process on the node.
   """
 
   alias Tymeslot.Emails.Branding
@@ -89,27 +90,46 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   @ink_min_contrast 4.5
   @band_min_contrast 4.5
 
-  @cache_key {__MODULE__, :derived_family}
+  # The process dictionary key `with_seed/2` holds the host's family under.
+  @scoped_family {__MODULE__, :scoped_family}
 
   @doc "The near-white text colour drawn on a stage band."
   @spec band_text() :: String.t()
   def band_text, do: @band_text
 
   @doc """
-  The brand colour family emails render with: derived from the configured
-  accent when one is set and parses, the stock turquoise otherwise.
+  Runs `fun` with `seed` as the brand colour of every email it renders, in
+  place of the instance's accent. A `nil` or unparseable seed leaves the
+  instance's accent in force.
 
-  This is a branding question — what family backs a self-hosted instance's
-  emails — rather than a styling one. It is resolved here, against
-  `Emails.Branding`, rather than the other way around, so `Tokens` (and this
-  module) never point back up at a module that configures them.
+  The seed holds for the calling process until `fun` returns, as a locale does
+  under `Gettext.with_locale/3`, so every component an email is built from
+  picks it up, the stylesheet's link colour included.
+  """
+  @spec with_seed(String.t() | nil, (-> result)) :: result when result: term()
+  def with_seed(seed, fun) when is_function(fun, 0) do
+    previous = Process.put(@scoped_family, derive(seed))
+
+    try do
+      fun.()
+    after
+      Process.put(@scoped_family, previous)
+    end
+  end
+
+  @doc """
+  The brand colour family emails render with: the host's inside `with_seed/2`,
+  otherwise derived from the configured accent when one is set and parses, and
+  the stock turquoise when neither applies.
+
+  This is a branding question — what family backs an email — rather than a
+  styling one. It is resolved here, against `Emails.Branding`, rather than the
+  other way around, so `Tokens` (and this module) never point back up at a
+  module that configures them.
   """
   @spec family() :: family()
   def family do
-    case derive(Branding.accent()) do
-      %{} = family -> family
-      nil -> Branding.stock_family()
-    end
+    Process.get(@scoped_family) || derive(Branding.accent()) || Branding.stock_family()
   end
 
   @doc """
@@ -125,19 +145,7 @@ defmodule Tymeslot.Emails.Shared.Styles.BrandPalette do
   def derive(seed_hex) do
     case Colour.normalise_hex(seed_hex) do
       nil -> nil
-      hex -> cached(hex)
-    end
-  end
-
-  defp cached(hex) do
-    case :persistent_term.get(@cache_key, nil) do
-      {^hex, family} ->
-        family
-
-      _stale_or_missing ->
-        family = build(hex)
-        :persistent_term.put(@cache_key, {hex, family})
-        family
+      hex -> build(hex)
     end
   end
 
