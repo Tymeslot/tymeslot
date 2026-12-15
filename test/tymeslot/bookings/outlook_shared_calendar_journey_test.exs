@@ -144,6 +144,38 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
     assert Enum.reject(requests(graph), &(&1 |> elem(1) |> path() |> own_mailbox?())) == []
   end
 
+  # Graph mails an event's attendees on every write, from the mailbox behind
+  # the calendar, and Tymeslot sends the guest its own emails. The body says
+  # nothing about attendees rather than sending none: an empty list would mail
+  # a cancellation to a guest an older event still lists.
+  test "the guest is named in the event but never made its attendee", context do
+    %{user: user, date: date, graph: graph} = context
+    meeting = book(context, "14:00")
+    assert %{success: 1, failure: 0} = drain_calendar_jobs()
+
+    assert {:ok, _moved} =
+             Reschedule.execute(
+               meeting.uid,
+               %{
+                 date: Date.to_iso8601(date),
+                 time: "3:00 PM",
+                 duration: "30min",
+                 user_timezone: @timezone
+               },
+               user.id
+             )
+
+    assert %{failure: 0} = drain_calendar_jobs()
+
+    assert [{:post, created}, {:patch, moved}] = written_bodies(graph)
+    assert moved["start"] != created["start"]
+
+    for body <- [created, moved] do
+      refute Map.has_key?(body, "attendees")
+      assert body["body"]["content"] =~ "Ada Attendee <ada@example.com>"
+    end
+  end
+
   test "a booking on a time busy in the shared calendar is refused", context do
     assert {:error, :slot_taken} = submit(context, "10:00")
     assert Enum.any?(requests(context.graph), &read_of?(&1, @shared_calendar))
@@ -210,15 +242,23 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
 
   # Graph as the account's mailbox serves it: the shared calendar's view holds
   # `busy`, and events written are kept so that they can be patched and
-  # deleted. Every request is recorded in order.
+  # deleted. Every request is recorded in order, and the body of every write.
   defp start_fake_graph(busy: busy) do
-    {:ok, graph} = Agent.start_link(fn -> %{busy: busy, events: %{}, requests: []} end)
+    {:ok, graph} =
+      Agent.start_link(fn -> %{busy: busy, events: %{}, requests: [], bodies: []} end)
 
     stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
       sent = if is_binary(body) and body != "", do: Jason.decode!(body), else: %{}
 
       Agent.get_and_update(graph, fn state ->
-        state = %{state | requests: state.requests ++ [{method, url}]}
+        bodies = if sent == %{}, do: [], else: [{method, sent}]
+
+        state = %{
+          state
+          | requests: state.requests ++ [{method, url}],
+            bodies: state.bodies ++ bodies
+        }
+
         answer(state, method, path(url), sent)
       end)
     end)
@@ -283,6 +323,8 @@ defmodule Tymeslot.Bookings.OutlookSharedCalendarJourneyTest do
   end
 
   defp requests(graph), do: Agent.get(graph, & &1.requests)
+
+  defp written_bodies(graph), do: Agent.get(graph, & &1.bodies)
 
   defp last_write(graph) do
     graph

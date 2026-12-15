@@ -385,12 +385,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapperTest do
       refute Map.has_key?(result, "attendees")
     end
 
-    test "the ad-hoc meeting's single attendee is still sent" do
+    # Graph mails every attendee on every write, and Tymeslot already emails
+    # a booking's guest. No key rather than an empty list, which would mail a
+    # cancellation to a guest Graph already lists.
+    test "a booking's guest is not made an attendee" do
       result =
         format(timed_event(%{attendee_email: "ada@example.com", attendee_name: "Ada"}))
 
-      assert [%{"emailAddress" => %{"address" => "ada@example.com", "name" => "Ada"}}] =
-               result["attendees"]
+      refute Map.has_key?(result, "attendees")
     end
 
     test "keeps a cached attendee's label rather than replacing it with the address" do

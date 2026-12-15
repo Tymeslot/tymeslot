@@ -25,6 +25,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   `:online_meeting`, the Graph fields of a Teams meeting the event is to
   carry (`MeetingProvisioning.booking_event_video_fields/1`), are written as
   they are; event data without it leaves the event's online meeting alone.
+
+  A booking's guest (`:attendee_email`, from
+  `Tymeslot.Meetings.CalendarEventBuilder`) is not made an attendee: Graph
+  mails an event's attendees on every write, with no way to turn that off, so
+  the guest would get an invitation from the host's mailbox on top of
+  Tymeslot's own email. The host finds them in the description instead. Only
+  an `:attendees` list, the guests the host put on an event themselves, is
+  sent.
   """
   @spec format_event_data(map()) ::
           {:ok, map()}
@@ -126,7 +134,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   # only for an edit that changes the guest list (see
   # `Tymeslot.CalendarGrid.EventEdit`). A supplied empty list is still sent,
   # because it is the removal of the last guest; a payload that says nothing
-  # about attendees leaves Graph's list, and its replies, alone.
+  # about attendees leaves Graph's list, and its replies, alone. A booking's
+  # payload never does: an event written with its guest as an attendee keeps
+  # them, since an empty list would mail them a cancellation.
   defp build_attendees(event_data) do
     case extract_field(event_data, :attendees, "attendees") do
       [_first | _rest] = attendees ->
@@ -135,27 +145,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
         |> Enum.map(&graph_attendee(&1.email, &1.display_name))
         |> Enum.reject(&is_nil/1)
 
-      _none ->
-        legacy_attendees(event_data)
-    end
-  end
+      [] ->
+        []
 
-  # Legacy single-attendee path (ad-hoc meetings), which names the invitee on
-  # the event itself rather than in an attendee list.
-  defp legacy_attendees(event_data) do
-    case extract_field(event_data, :attendee_email, "attendee_email") do
-      email when is_binary(email) ->
-        [graph_attendee(email, extract_field(event_data, :attendee_name, "attendee_name"))]
-
-      _none ->
-        supplied_empty_list(event_data)
-    end
-  end
-
-  defp supplied_empty_list(event_data) do
-    case extract_field(event_data, :attendees, "attendees") do
-      [] -> []
-      _no_opinion -> nil
+      _no_opinion ->
+        nil
     end
   end
 

@@ -143,9 +143,10 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   Assembles a calendar event description from a meeting's fields.
 
   The attendee identity is prepended because no provider renders it the same
-  way: Google and Outlook show a real attendee list, CalDAV usually does too,
-  and Zimbra gets only a `CONTACT` line, which most clients ignore (see
-  `CalDAV.Scheduling`). The description is the one field every client shows,
+  way: Google shows a real attendee list, CalDAV usually does too, Zimbra
+  gets only a `CONTACT` line, which most clients ignore (see
+  `CalDAV.Scheduling`), and Outlook and Exchange get no attendee at all,
+  since their server would mail the guest an invitation of its own. The description is the one field every client shows,
   so the organiser can always see who the meeting is with from inside their
   calendar app.
 

@@ -355,9 +355,9 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # organiser's calendar holds one entry for the booking rather than two. A
   # booking's event may have been created with the meeting already on it
   # (`MeetingProvisioning.booking_event_video_fields/1`, signalled by
-  # `adopt_calendar_meeting: true`), and is then only read: Graph mails the
-  # event's attendees on every write to it, so switching on a meeting it
-  # already has would send the guest an update for nothing.
+  # `adopt_calendar_meeting: true`), and is then only read: Graph mails any
+  # attendees the event lists on every write to it, so switching on a meeting
+  # it already has would send them an update for nothing.
   #
   # `adopt_calendar_meeting: :only` reads and never writes, for a caller that
   # cannot tell whether a write it made was applied: an event without a
