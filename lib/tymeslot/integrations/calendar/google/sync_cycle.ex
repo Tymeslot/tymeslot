@@ -360,7 +360,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
             {:cont, {:ok, copies, missing, read ++ listed}}
 
           :skipped ->
-            {:cont, {:ok, copies, missing, listed}}
+            {:cont, {:ok, CalendarCopies.refused(copies, calendar_id), missing, listed}}
 
           # A calendar that is gone holds nothing.
           :not_found ->

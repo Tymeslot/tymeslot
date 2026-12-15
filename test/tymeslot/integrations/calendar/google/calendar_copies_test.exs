@@ -327,6 +327,48 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
     assert Repo.all(ProviderCalendarEventSchema) == []
   end
 
+  describe "a meeting filed under a calendar Google refuses to list" do
+    @refused {:error, :unauthorized, "Insufficient permissions"}
+
+    test "is followed in the next calendar holding it" do
+      integration = integration([calendar(@booking), calendar(@own), shared_calendar()])
+      cached(integration, @own)
+
+      assert :ok = sync(integration, [], %{@own => @refused, @shared => [copy("Moved")]})
+      assert row(integration) == {@shared, "Moved"}
+    end
+
+    test "returns to its calendar once that can be read again" do
+      integration = integration([calendar(@booking), calendar(@own), shared_calendar()])
+      cached(integration, @shared)
+
+      assert :ok = sync(integration, [], %{@own => [copy("Own")], @shared => [copy("Shared")]})
+      assert row(integration) == {@own, "Own"}
+    end
+
+    test "is kept when no other calendar holds it" do
+      integration = integration([calendar(@booking), calendar(@own), shared_calendar()])
+      cached(integration, @own)
+
+      assert :ok = sync(integration, [], %{@own => @refused, @shared => []})
+      assert row(integration) == {@own, "Cached"}
+    end
+
+    test "goes on blocking its time rather than pass to a calendar that does not block" do
+      integration =
+        integration([
+          calendar(@booking),
+          calendar(@own),
+          shared_calendar(blocks_availability: false)
+        ])
+
+      cached(integration, @own)
+
+      assert :ok = sync(integration, [], %{@own => @refused, @shared => [copy("Moved")]})
+      assert row(integration) == {@own, "Cached"}
+    end
+  end
+
   describe "a booking whose event the booking calendar cancels" do
     defp booking(integration, calendar_path) do
       insert(:meeting,

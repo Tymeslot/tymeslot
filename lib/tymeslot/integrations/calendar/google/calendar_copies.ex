@@ -24,6 +24,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
     * a complete listing of the calendar (`listed/2`) did not return it, so
       nothing has written the row since the run began.
 
+  A calendar Google refuses to list cannot show it lost anything, yet its
+  rows would stand still for as long as the refusal lasts. So another
+  calendar holding a copy takes them too (`refused/2`), unless that would
+  stop the meeting blocking its time.
+
   Such a row is taken by the next calendar whose listing returns a copy, and
   keeps what Tymeslot stores about the event (its video, the owner's choice
   of whether it blocks). One nobody took is deleted: by `drop_released/1`
@@ -54,15 +59,25 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   # calendar list names by its address.
   @primary_alias "primary"
 
-  @enforce_keys [:integration, :started_at, :ranks]
-  defstruct [:integration, :started_at, :ranks, listed: MapSet.new(), released: MapSet.new()]
+  @enforce_keys [:integration, :started_at, :ranks, :blocking]
+  defstruct [
+    :integration,
+    :started_at,
+    :ranks,
+    :blocking,
+    listed: MapSet.new(),
+    refused: MapSet.new(),
+    released: MapSet.new()
+  ]
 
   @typedoc "What one sync run knows of the calendars' copies so far."
   @type t :: %__MODULE__{
           integration: CalendarIntegrationSchema.t(),
           started_at: DateTime.t(),
           ranks: %{String.t() => non_neg_integer()},
+          blocking: MapSet.t(String.t()),
           listed: MapSet.t(String.t()),
+          refused: MapSet.t(String.t()),
           released: MapSet.t(String.t())
         }
 
@@ -71,8 +86,21 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   finds them. `started_at` is taken before anything is read from Google.
   """
   @spec new(CalendarIntegrationSchema.t(), DateTime.t()) :: t()
-  def new(%CalendarIntegrationSchema{} = integration, %DateTime{} = started_at),
-    do: %__MODULE__{integration: integration, started_at: started_at, ranks: ranks(integration)}
+  def new(%CalendarIntegrationSchema{} = integration, %DateTime{} = started_at) do
+    %__MODULE__{
+      integration: integration,
+      started_at: started_at,
+      ranks: ranks(integration),
+      blocking: blocking(integration)
+    }
+  end
+
+  defp blocking(integration) do
+    integration.calendar_list
+    |> Selection.selected_calendars()
+    |> Enum.filter(& &1.blocks_availability)
+    |> MapSet.new(& &1.id)
+  end
 
   defp ranks(integration) do
     booking = canonical_id(integration, Defaults.booking_calendar_id(integration))
@@ -129,6 +157,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   def listed(%__MODULE__{} = copies, calendar_id) do
     id = canonical_id(copies.integration, calendar_id)
     %{copies | listed: MapSet.put(copies.listed, id)}
+  end
+
+  @doc "Records that Google refused this run a listing of `calendar_id`."
+  @spec refused(t(), String.t()) :: t()
+  def refused(%__MODULE__{} = copies, calendar_id) do
+    id = canonical_id(copies.integration, calendar_id)
+    %{copies | refused: MapSet.put(copies.refused, id)}
   end
 
   @doc "Whether a complete listing of `calendar_id` has been read in this run."
@@ -192,19 +227,23 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
 
   defp stands_for?(_copies, _calendar, _uid, nil), do: true
 
+  # A row written since the run began is one its holder has just been seen to
+  # hold, or one the grid has just written, so a lower calendar leaves it.
   defp stands_for?(copies, calendar, uid, {label, written_at}) do
     holder = canonical_id(copies.integration, label)
     rank = Map.get(copies.ranks, holder)
 
     is_nil(rank) or rank >= Map.fetch!(copies.ranks, calendar) or
-      lost?(copies, holder, uid, written_at)
+      (DateTime.before?(written_at, copies.started_at) and
+         (lost?(copies, holder, uid) or stands_in?(copies, calendar, holder)))
   end
 
-  # A row written since the run began is one its holder has just been seen to
-  # hold, or one the grid has just written.
-  defp lost?(copies, holder, uid, written_at) do
-    DateTime.before?(written_at, copies.started_at) and
-      (MapSet.member?(copies.released, uid) or MapSet.member?(copies.listed, holder))
+  defp lost?(copies, holder, uid),
+    do: MapSet.member?(copies.released, uid) or MapSet.member?(copies.listed, holder)
+
+  defp stands_in?(copies, calendar, holder) do
+    MapSet.member?(copies.refused, holder) and
+      (MapSet.member?(copies.blocking, calendar) or not MapSet.member?(copies.blocking, holder))
   end
 
   @doc """
