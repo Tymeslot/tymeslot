@@ -19,11 +19,6 @@ defmodule Tymeslot.Integrations.Calendar.CircuitBreaker do
   @spec call(atom(), (-> any())) :: ProviderBreakers.result()
   def call(provider, fun), do: ProviderBreakers.call(:calendar, provider, fun)
 
-  @doc "See `ProviderBreakers.call_with_host/4`."
-  @spec call_with_host(atom(), String.t(), (-> any())) :: ProviderBreakers.result()
-  def call_with_host(provider, host, fun),
-    do: ProviderBreakers.call_with_host(:calendar, provider, host, fun)
-
   @doc "See `ProviderBreakers.with_breaker/4`."
   @spec with_breaker(atom(), keyword(), (-> any())) :: any()
   def with_breaker(provider, opts, fun),

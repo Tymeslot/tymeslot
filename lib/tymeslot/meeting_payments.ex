@@ -374,10 +374,6 @@ defmodule Tymeslot.MeetingPayments do
     to: Refunds,
     as: :request_remaining_refund_locked
 
-  @doc "Makes one attempt at a recorded refund; see `Refunds.execute/2`."
-  @spec execute_refund(RefundSchema.t(), keyword()) :: Refunds.attempt_result()
-  defdelegate execute_refund(refund, opts \\ []), to: Refunds, as: :execute
-
   @doc "Records a refund and makes it at once; see `Refunds.refund_now/4`."
   @spec refund_now(booking_payment(), pos_integer(), Refunds.refund_source(), keyword()) ::
           Refunds.attempt_result()
@@ -431,12 +427,6 @@ defmodule Tymeslot.MeetingPayments do
   """
   @spec currency_support(String.t() | nil) :: :supported | :legacy | :unsupported | :none
   defdelegate currency_support(currency), to: Currency, as: :support
-
-  @doc """
-  Returns `true` if the given currency code is in the supported allowlist.
-  """
-  @spec currency_allowed?(String.t()) :: boolean()
-  defdelegate currency_allowed?(currency), to: Currency, as: :allowed?
 
   @doc """
   Returns the minimum charge amount in cents for a currency.

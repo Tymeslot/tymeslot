@@ -20,14 +20,6 @@ defmodule TymeslotWeb.Dashboard.Languages.Labels do
     end
   end
 
-  @doc "The supported languages as `<.select>` options, `{name, code}`, less `except`."
-  @spec language_options([String.t()]) :: [{String.t(), String.t()}]
-  def language_options(except \\ []) do
-    for %{code: code, name: name} <- Locales.supported(:booking),
-        code not in except,
-        do: {name, code}
-  end
-
   @doc "The label of a translatable text of `kind`."
   @spec field_label(Tymeslot.ContentTranslations.kind()) :: String.t()
   def field_label(:name), do: dgettext("dashboard_languages", "Name")

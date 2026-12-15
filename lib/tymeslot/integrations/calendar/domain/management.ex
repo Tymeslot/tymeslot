@@ -51,14 +51,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   @spec list_active_calendar_integrations(user_id()) :: [CalendarIntegrationSchema.t()]
   defdelegate list_active_calendar_integrations(user_id), to: IntegrationLookup
 
-  @doc """
-  Splits the user's active calendar integrations into readable and unreadable
-  ones; see `IntegrationLookup.partition_active_calendar_integrations/1`.
-  """
-  @spec partition_active_calendar_integrations(user_id()) ::
-          {[CalendarIntegrationSchema.t()], [CalendarIntegrationSchema.t()]}
-  defdelegate partition_active_calendar_integrations(user_id), to: IntegrationLookup
-
   defdelegate get_or_create_preferences(user_id), to: Preferences
   defdelegate get_week_start(user_id), to: Preferences
   defdelegate save_preferences(user_id, attrs), to: Preferences

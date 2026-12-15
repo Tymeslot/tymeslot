@@ -32,11 +32,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarOwner do
     Enum.map(calendars, &{&1, owner(&1, own)})
   end
 
-  @doc "Whether `calendar` is the account's own, as `owners/2` decides it."
-  @spec own?(map(), [map()], String.t() | nil) :: boolean()
-  def own?(calendar, calendars, account_email),
-    do: is_nil(owner(calendar, own_addresses(calendars, account_email)))
-
   defp own_addresses(calendars, account_email) do
     calendars
     |> Enum.filter(&(&1["isDefaultCalendar"] == true))
