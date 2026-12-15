@@ -42,6 +42,10 @@ config :tymeslot,
   # On, since anyone can sign up on a public instance; an instance whose users
   # are all known may turn it off.
   reserve_brand_usernames: true,
+  # Whether the signup form turns away a browser whose user agent declares it
+  # headless (`HeadlessChrome`), answering as if it had signed up; see
+  # `Tymeslot.Auth.SignupSecurity`.
+  refuse_headless_signups: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.

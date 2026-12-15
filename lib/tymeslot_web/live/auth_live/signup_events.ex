@@ -11,12 +11,12 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   ## Why a honeypot submission looks like a success
 
-  A submission caught by the honeypot is answered with the same message, the
-  same state transition and the same redirect as a real one. That is the point:
-  telling a bot it was detected teaches whoever wrote it which field to leave
-  alone next time. The only difference is that no account exists, so the
-  verify-email screen is flagged (`honeypot_signup`) and the resend handler
-  answers it without touching the database.
+  A submission caught by the honeypot, or sent by a browser that declares itself
+  headless, is answered with the same message, the same state transition and the
+  same redirect as a real one. That is the point: telling a bot it was detected
+  teaches whoever wrote it what to change next time. The only difference is that
+  no account exists, so the verify-email screen is flagged (`honeypot_signup`)
+  and the resend handler answers it without touching the database.
   """
 
   use TymeslotWeb, :verified_routes
@@ -56,8 +56,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
 
   @doc """
   Submits the signup form once CSRF passes. The anti-abuse gate (honeypot,
-  time to submit, rate limit, bot check) runs in the domain, as part of
-  registering.
+  headless browser, time to submit, rate limit, bot check) runs in the domain,
+  as part of registering.
   """
   @spec submit(map(), Phoenix.LiveView.Socket.t()) :: reply()
   def submit(%{"user" => user_params} = params, socket) do

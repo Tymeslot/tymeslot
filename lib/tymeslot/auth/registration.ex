@@ -47,11 +47,10 @@ defmodule Tymeslot.Auth.Registration do
       Left out, the submit is not timed
     - `:via` - `:signup_form` (the default) or `:provisioning`, for trusted
       server-side callers with no browser. Provisioning skips the honeypot,
-      the time to submit and the bot check, which only a browser form can
-      satisfy, and its
-      broadcast carries no terms acceptance or client, so the caller alone
-      decides whether legal terms were accepted. The rate limit applies
-      either way.
+      the headless browser check, the time to submit and the bot check, which
+      are meant for a browser form, and its broadcast carries no terms
+      acceptance or client, so the caller alone decides whether legal terms
+      were accepted. The rate limit applies either way.
 
   ## Returns
     - `{:ok, user, message}` when a new account was created. A verification
@@ -66,9 +65,10 @@ defmodule Tymeslot.Auth.Registration do
       callers cannot mistake it for a created account. A `:provisioning`
       caller is refused with `{:error, :rate_limited, message}` over the
       address's allowance instead.
-    - `{:honeypot, message}` when the honeypot caught a bot. Nothing is
-      created, but the reply and the verification allowance spent match a
-      real sign-up's, so the bot learns nothing.
+    - `{:honeypot, message}` when the honeypot caught a bot, or the browser
+      declared itself headless. Nothing is created, but the reply and the
+      verification allowance spent match a real sign-up's, so the bot learns
+      nothing.
     - `{:error, reason, message}` on failure with appropriate flash message,
       which never depends on whether the address has an account
   """
