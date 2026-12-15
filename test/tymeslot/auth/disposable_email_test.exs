@@ -21,6 +21,8 @@ defmodule Tymeslot.Auth.DisposableEmailTest do
     wp.pl o2.pl onet.pl interia.pl op.pl vp.pl gazeta.pl poczta.fm
     seznam.cz centrum.cz email.cz post.cz azet.sk
     ukr.net yandex.ru mail.ru rambler.ru qq.com 163.com naver.com
+    ua.fm email.ua broadpark.no frisurf.no getmail.no zahav.net.il hanafos.com
+    sify.com
   )
 
   @privacy_relays ~w(

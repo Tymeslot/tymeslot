@@ -8,7 +8,7 @@
 #
 # Source: https://github.com/disposable/disposable-email-domains
 # (domains.txt), less the public suffixes of https://publicsuffix.org.
-# Fetched: 2026-12-15, 110846 domains.
+# Fetched: 2026-12-15, 110838 domains.
 #
 # The source compiles other public lists, one of which (throwaway.cloud)
 # states no licence of its own. The compilation is under the MIT licence:
@@ -19169,7 +19169,6 @@ bro2bro.site
 broablogs.online
 broadbandninja.com
 broadnetalliance.org
-broadpark.no
 broadsurf.co.uk
 broadway-west.com
 broccoli.store
@@ -33357,7 +33356,6 @@ email.omshanti.edu.in
 email.org
 email.pozycjonowanie8.pl
 email.soyisy.com
-email.ua
 email.ucms.edu.pk
 email.unibiz.edu.pl
 email.wassusf.online
@@ -39223,7 +39221,6 @@ friscaa.ga
 friscaa.gq
 friscaa.ml
 friscaa.tk
-frisurf.no
 friteuseelectrique.net
 fritolay.net
 frive.site
@@ -41057,7 +41054,6 @@ getlisttexts.site
 getmail.fun
 getmail.lt
 getmail.my.id
-getmail.no
 getmail.pics
 getmail.site
 getmail1.com
@@ -44636,7 +44632,6 @@ hamzayousfi.tk
 han.emltmp.com
 hanabi.indevs.in
 hanabi.qzz.io
-hanafos.com
 hanaka.nx.kg
 hanan.biz.id
 hanaot.biz.id
@@ -87984,7 +87979,6 @@ sificationmail.com
 siftportal.ru
 sifu.lol
 sifumail.com
-sify.com
 sig.de5.net
 sigaret.biz.id
 sigaul.com
@@ -98163,7 +98157,6 @@ u96s1pcm.rey678.shop
 u9l4z2v9.wiuz.auliot.my.id
 ua-mail.online
 ua.flextronic.com
-ua.fm
 ua.spymail.one
 ua3jx7n0w3.com
 ua5fvmas.where.mainly.asia
@@ -109051,7 +109044,6 @@ zagvxqywjw.pl
 zahacz.pl
 zaharin.ru
 zahav.net
-zahav.net.il
 zahn42.antiquerestorationwork.com
 zahsdfes.cloud
 zahuy.site
