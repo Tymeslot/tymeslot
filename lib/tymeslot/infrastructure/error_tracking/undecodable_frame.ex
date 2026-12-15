@@ -19,8 +19,10 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.UndecodableFrame do
     * the context is the WebSocket of one of the endpoint's LiveView
       sockets (`request.path` is `/live/websocket` or
       `/embed-live/websocket`). A frame is decoded in the process that
-      upgraded that request, which runs no application code of its own, so
-      ErrorTracker attributes the exception to the first frame of its stack.
+      upgraded that request, whose only application code on the way there,
+      `TymeslotWeb.LiveSocket.handle_in/2`, ends in a tail call and leaves no
+      frame, so ErrorTracker attributes the exception to the first frame of
+      its stack.
 
   A serializer function that encodes an outgoing message, or `Jason.decode!/2`
   raised anywhere else, is recorded as usual. Should Phoenix rename its
