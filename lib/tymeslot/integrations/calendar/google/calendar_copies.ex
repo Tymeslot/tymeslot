@@ -144,7 +144,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
           holder == booking or not Map.has_key?(ranks, holder),
           do: uid
 
-    %{copies | released: MapSet.union(copies.released, MapSet.new(released))}
+    %{copies | released: Enum.into(released, copies.released)}
   end
 
   @doc """
