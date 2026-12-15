@@ -6,11 +6,13 @@ defmodule TymeslotWeb.LiveSocketTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Socket.V2.JSONSerializer
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.LiveSocket
 
   @budget 1_500
+  @connects 600
   @heartbeat Jason.encode!([nil, "1", "phoenix", "heartbeat", %{}])
 
   describe "handle_in/2" do
@@ -104,6 +106,43 @@ defmodule TymeslotWeb.LiveSocketTest do
     end
   end
 
+  describe "connect/3" do
+    test "refuses an address that connects past its budget, and no other" do
+      visitor = behind_proxy("203.0.113.9")
+
+      assert refused_connects(visitor, @connects) == 0
+      assert try_connect(visitor) == :error
+      assert {:ok, _state} = try_connect(behind_proxy("198.51.100.7"))
+    end
+
+    test "a refused connect spends nothing, so a retry gets in once there is room" do
+      visitor = behind_proxy("203.0.113.9")
+      refused_connects(visitor, @connects)
+
+      assert refused_connects(visitor, 50) == 50
+      RateLimiter.release(:live_socket_connects, "203.0.113.9", 1)
+
+      assert {:ok, _state} = try_connect(visitor)
+      assert try_connect(visitor) == :error
+    end
+
+    test "logs an address's refusals once, as a security event" do
+      LogCapture.attach(scope: :test)
+      visitor = Map.put(behind_proxy("203.0.113.9"), :user_agent, "flooder/1.0")
+
+      refused_connects(visitor, @connects)
+      refute_received {:captured_log, %{meta: %{event_type: "liveview_connect_flood"}}}
+
+      assert refused_connects(visitor, 5) == 5
+
+      assert_received {:captured_log,
+                       %{level: :warning, meta: %{event_type: "liveview_connect_flood"} = meta}}
+
+      assert %{ip_address: "203.0.113.0/24", user_agent: "flooder/1.0"} = meta
+      refute_received {:captured_log, %{meta: %{event_type: "liveview_connect_flood"}}}
+    end
+  end
+
   test "serves both LiveView sockets" do
     sockets = for {path, module, _opts} <- Endpoint.__sockets__(), do: {path, module}
 
@@ -112,17 +151,29 @@ defmodule TymeslotWeb.LiveSocketTest do
   end
 
   defp connect(connect_info \\ %{}) do
-    {:ok, state} =
-      LiveSocket.connect(%{
-        endpoint: Endpoint,
-        transport: :websocket,
-        options: [serializer: [{JSONSerializer, "~> 2.0.0"}]],
-        params: %{"vsn" => "2.0.0"},
-        connect_info: connect_info
-      })
-
+    {:ok, state} = try_connect(connect_info)
     {:ok, state} = LiveSocket.init(state)
     state
+  end
+
+  defp try_connect(connect_info) do
+    LiveSocket.connect(%{
+      endpoint: Endpoint,
+      transport: :websocket,
+      options: [serializer: [{JSONSerializer, "~> 2.0.0"}]],
+      params: %{"vsn" => "2.0.0"},
+      connect_info: connect_info
+    })
+  end
+
+  defp refused_connects(connect_info, count),
+    do: Enum.count(1..count, fn _connect -> try_connect(connect_info) == :error end)
+
+  defp behind_proxy(ip) do
+    %{
+      peer_data: %{address: {127, 0, 0, 1}, port: 0, ssl_cert: nil},
+      x_headers: [{"x-forwarded-for", ip}]
+    }
   end
 
   # A client's push in the serializer's binary form, which upload chunks use.

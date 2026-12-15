@@ -94,6 +94,8 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     analytics_visitor: {"abc123", ["analytics:visitor:abc123"]},
     analytics_ip: {@ip, ["analytics:ip:203.0.113.9"]},
     live_socket_frames: {"#PID<0.42.0>", ["live_socket_frames:#PID<0.42.0>"]},
+    live_socket_connects: {@ip, ["live_socket_connects:203.0.113.9"]},
+    live_socket_connect_log: {@ip, ["live_socket_connect_log:203.0.113.9"]},
     username_change: {"user:42", ["username_change:user:42"]},
     username_check: {"user:42", ["username_check:user:42"]},
     webhook_write: {42, ["webhook_write:42"]},

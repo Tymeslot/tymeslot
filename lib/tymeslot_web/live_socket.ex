@@ -1,6 +1,9 @@
 defmodule TymeslotWeb.LiveSocket do
   @moduledoc """
-  The LiveView socket, with a ceiling on how fast one connection may send.
+  The LiveView socket, with a ceiling on how fast one address may connect and
+  on how fast one connection may send.
+
+  ## Frames
 
   A client holding a socket can push events as fast as it can write frames,
   and each one runs on the server. Handlers known to be costly charge a named
@@ -27,6 +30,22 @@ defmodule TymeslotWeb.LiveSocket do
   A connection over its budget is logged once, as a `liveview_event_flood`
   security event, and closed. The LiveView client reconnects by itself and
   recovers its forms.
+
+  ## Connects
+
+  A client gets a fresh frame budget with every connection, so connections
+  are limited too, by address (`:live_socket_connects`), before one is held
+  open or a LiveView can mount on it. The address comes from the connect info:
+  Phoenix dispatches sockets ahead of every endpoint plug, `RemoteIp` included.
+
+  A refused connect spends nothing. The LiveView client retries every few
+  seconds until it gets in, so if refusals counted, a company whose clients all
+  reconnect after a deploy would hold its own address over the limit for as
+  long as they kept trying. As it is, the whole budget gets in every window.
+
+  Refusals are logged as a `liveview_connect_flood` security event, at most
+  once a minute for each address (`:live_socket_connect_log`), since a client
+  needs no login to cause one.
   """
 
   use Phoenix.LiveView.Socket
@@ -36,6 +55,22 @@ defmodule TymeslotWeb.LiveSocket do
   alias TymeslotWeb.Helpers.ClientIP
 
   defoverridable handle_in: 2
+
+  @spec connect(map(), Phoenix.Socket.t(), map()) :: {:ok, Phoenix.Socket.t()} | :error
+  def connect(_params, socket, connect_info) do
+    ip = ClientIP.get_from_transport(connect_info)
+
+    case RateLimiter.consume(:live_socket_connects, ip, 1) do
+      :ok ->
+        {:ok, socket}
+
+      {:error, {:rate_limited, _remaining}} ->
+        if RateLimiter.consume(:live_socket_connect_log, ip, 1) == :ok,
+          do: log_flood("liveview_connect_flood", connect_info)
+
+        :error
+    end
+  end
 
   # `super` stays in tail position so that this function leaves no frame on the
   # stack of an exception Phoenix raises decoding a client's frame:
@@ -49,7 +84,8 @@ defmodule TymeslotWeb.LiveSocket do
         super(message, state)
 
       {:error, :rate_limited, _message} ->
-        log_flood(state)
+        {_transport_state, socket} = state
+        log_flood("liveview_event_flood", socket.private.connect_info)
         {:stop, {:shutdown, :event_flood}, state}
     end
   end
@@ -67,12 +103,12 @@ defmodule TymeslotWeb.LiveSocket do
   # One process serves one connection, over WebSocket and long polling alike.
   defp charge(_opcode, _payload), do: RateLimiter.check(:live_socket_frames, inspect(self()))
 
-  defp log_flood({_transport_state, socket}) do
+  defp log_flood(event_type, connect_info) do
     SecurityLogger.log_security_event(
-      "liveview_event_flood",
+      event_type,
       %{
-        ip_address: ClientIP.get_from_transport(socket),
-        user_agent: socket.private.connect_info[:user_agent]
+        ip_address: ClientIP.get_from_transport(connect_info),
+        user_agent: connect_info[:user_agent]
       },
       :warning
     )
