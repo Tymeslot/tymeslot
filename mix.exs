@@ -140,7 +140,7 @@ defmodule Tymeslot.MixProject do
       {:oban, "~> 2.20"},
       {:error_tracker, "~> 0.9"},
       {:logger_json, "~> 7.0"},
-      {:ecto_sql, "~> 3.13"},
+      {:ecto_sql, "~> 3.15"},
       {:postgrex, "~> 0.22"},
       {:ex_image_info, "~> 1.0"},
       # libvips through vix, which ships prebuilt binaries: re-encodes uploaded
