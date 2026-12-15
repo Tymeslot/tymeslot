@@ -37,8 +37,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     a booking page's times, refused once per click of a script; the
     auth limits, whose refusals the auth flows log once as a
     `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`); and
-    the per-host booking cap, whose refusal the booking guard logs as a
-    `booking_host_cap_reached` security event.
+    the per-host booking cap and the LiveView socket's cap, whose refusals
+    the booking guard and `TymeslotWeb.LiveSocket` log as security events.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -563,6 +563,14 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               limit: 300,
               window_ms: @minute,
               operation: "analytics event",
+              log: false
+            ],
+            live_socket_frames: [
+              prefix: "live_socket_frames",
+              scope: :key,
+              limit: 1_500,
+              window_ms: 10_000,
+              operation: "LiveView socket frames",
               log: false
             ],
 
