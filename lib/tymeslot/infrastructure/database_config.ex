@@ -24,10 +24,8 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   """
 
   # Used directly by "cloudron", whose package start.sh never exports DATABASE_POOL_SIZE.
-  # "docker" never actually falls back to it: start-docker.sh always exports
-  # DATABASE_POOL_SIZE (defaulting to 10) before invoking the release, so this
-  # value is dead for that deployment type but kept as the documented default
-  # should that export ever be dropped.
+  # "docker" falls back to it on Railway and in a bare release; in the Docker
+  # image, DockerImageDefaults sets DATABASE_POOL_SIZE to 10 when it is unset.
   @default_pool_size 60
 
   @type env :: %{optional(String.t()) => String.t()}

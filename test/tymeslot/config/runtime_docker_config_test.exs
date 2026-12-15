@@ -1,0 +1,170 @@
+defmodule Tymeslot.Config.RuntimeDockerConfigTest do
+  @moduledoc """
+  Pins the URL a Docker deployment generates links with, the WebSocket origins
+  it accepts, and the defaults its image supplies, by evaluating the production
+  block of `config/runtime.exs` under a controlled environment.
+
+  The process environment is replaced wholesale for each read, so whatever
+  the developer's shell exports cannot change the outcome, and restored
+  straight afterwards. That is why the module is `async: false`.
+  """
+
+  use ExUnit.Case, async: false
+
+  @moduletag :infrastructure
+  @moduletag sync: :system_env
+
+  import ExUnit.CaptureLog
+
+  alias Config.Reader
+
+  @runtime_exs Path.expand("../../../config/runtime.exs", __DIR__)
+
+  # The least a production boot needs to get past the checks ahead of the
+  # endpoint block. URL_SCHEME stays unset unless a test sets it, so the host
+  # alone decides the default; RELEASE_ROOT points the dotenv search away from
+  # a developer's own `.env` in the checkout.
+  @base_env %{
+    "DEPLOYMENT_TYPE" => "docker",
+    "RELEASE_ROOT" => Path.join(System.tmp_dir!(), "tymeslot-no-release-root"),
+    "PORT" => "4000",
+    "SECRET_KEY_BASE" => String.duplicate("a", 64),
+    "DATABASE_URL" => "ecto://user:pass@db.example.com/tymeslot",
+    "EMAIL_ADAPTER" => "test",
+    "EMAIL_FROM_ADDRESS" => "noreply@example.com",
+    "EMAIL_FROM_NAME" => "Tymeslot"
+  }
+
+  setup do
+    original = System.get_env()
+    on_exit(fn -> replace_env(original) end)
+  end
+
+  describe "a loopback PHX_HOST" do
+    test "generates http links on the listening port" do
+      assert url_config(%{"PHX_HOST" => "localhost"}) ==
+               [host: "localhost", port: 4000, scheme: "http"]
+    end
+
+    test "follows PORT" do
+      assert url_config(%{"PHX_HOST" => "127.0.0.1", "PORT" => "4100"})[:port] == 4100
+    end
+
+    test "still honours URL_SCHEME=https, on the standard port" do
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_SCHEME" => "https"}) ==
+               [host: "localhost", port: 443, scheme: "https"]
+    end
+  end
+
+  describe "any other PHX_HOST" do
+    test "generates https links without a port, for a reverse proxy" do
+      assert url_config(%{"PHX_HOST" => "cal.example.com"}) ==
+               [host: "cal.example.com", port: 443, scheme: "https"]
+    end
+
+    test "generates http links on port 80 with URL_SCHEME=http" do
+      assert url_config(%{"PHX_HOST" => "cal.example.com", "URL_SCHEME" => "http"}) ==
+               [host: "cal.example.com", port: 80, scheme: "http"]
+    end
+  end
+
+  describe "the accepted WebSocket origins" do
+    for host <- ["localhost", "127.0.0.1", "::1"], port <- ["4000", "8080"] do
+      test "cover every loopback name on the listening port for PHX_HOST=#{host} PORT=#{port}" do
+        origins = origins(%{"PHX_HOST" => unquote(host), "PORT" => unquote(port)})
+
+        for name <- ["localhost", "127.0.0.1", "[::1]"], scheme <- ["http", "https"] do
+          assert "#{scheme}://#{name}:#{unquote(port)}" in origins
+        end
+
+        assert "http://localhost:4000" in origins
+        # Phoenix raises on an origin it can read no host from.
+        assert Enum.filter(origins, &(URI.parse(&1).host in [nil, ""])) == []
+      end
+    end
+
+    test "for any other host are the host itself and localhost:4000" do
+      assert origins(%{"PHX_HOST" => "cal.example.com", "PORT" => "8080"}) == [
+               "https://cal.example.com",
+               "http://cal.example.com",
+               "http://localhost:4000",
+               "https://localhost:4000"
+             ]
+    end
+
+    test "are WS_ALLOWED_ORIGINS alone when it is set" do
+      assert origins(%{
+               "PHX_HOST" => "localhost",
+               "PORT" => "8080",
+               "WS_ALLOWED_ORIGINS" => "https://a.example.com, https://b.example.com"
+             }) == ["https://a.example.com", "https://b.example.com"]
+    end
+  end
+
+  # What a `docker exec` shell has on an install that sets none of these: the
+  # image's own ENV lines, and no entrypoint exports.
+  describe "in the Docker image with no host or email variables" do
+    @exec_env %{
+      "TYMESLOT_DOCKER_IMAGE" => "true",
+      "PHX_HOST" => nil,
+      "EMAIL_ADAPTER" => nil,
+      "EMAIL_FROM_ADDRESS" => nil,
+      "EMAIL_FROM_NAME" => nil
+    }
+
+    test "the configuration loads with the image's defaults" do
+      config = docker_config(@exec_env)
+
+      assert config[Tymeslot.Mailer][:adapter] == Swoosh.Adapters.Test
+      assert config[:email][:from_email] == "hello@localhost"
+      assert config[:email][:from_name] == "Tymeslot"
+      assert config[TymeslotWeb.Endpoint][:url][:host] == "localhost"
+      assert config[Tymeslot.Repo][:pool_size] == 10
+    end
+
+    @tag :tmp_dir
+    test "a .env file still wins over them", %{tmp_dir: tmp_dir} do
+      File.write!(Path.join(tmp_dir, ".env"), "EMAIL_ADAPTER=smtp\nSMTP_HOST=smtp.example.com\n")
+
+      config = docker_config(Map.put(@exec_env, "RELEASE_ROOT", tmp_dir))
+
+      assert config[Tymeslot.Mailer][:adapter] == Tymeslot.Mailer.SMTPAdapter
+      assert config[Tymeslot.Mailer][:relay] == "smtp.example.com"
+    end
+
+    test "a release outside the image refuses to load instead" do
+      env = %{@exec_env | "TYMESLOT_DOCKER_IMAGE" => nil, "PHX_HOST" => "cal.example.com"}
+
+      assert_raise ArgumentError, ~r/SMTP_HOST is not set/, fn -> docker_config(env) end
+    end
+  end
+
+  defp url_config(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:url]
+
+  defp origins(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:check_origin]
+
+  # A nil value leaves the variable unset.
+  defp docker_config(extra_env) do
+    original = System.get_env()
+
+    replace_env(
+      original
+      |> Map.take(~w(PATH HOME))
+      |> Map.merge(@base_env)
+      |> Map.merge(extra_env)
+      |> Map.reject(fn {_name, value} -> is_nil(value) end)
+    )
+
+    try do
+      {config, _log} = with_log(fn -> Reader.read!(@runtime_exs, env: :prod) end)
+      config[:tymeslot]
+    after
+      replace_env(original)
+    end
+  end
+
+  defp replace_env(env) do
+    System.get_env() |> Map.keys() |> Enum.each(&System.delete_env/1)
+    System.put_env(env)
+  end
+end

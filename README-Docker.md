@@ -973,6 +973,8 @@ sudo lsof -i :4000
 PORT=8080  # Use a different port
 ```
 
+With `docker run`, change both sides of the port mapping along with it: `-p 8080:8080 -e PORT=8080`. Mapping only the host side (`-p 8080:4000`) leaves the container unaware of the port in your browser's address bar, so on `localhost` the pages load but nothing on them responds, and links point to port 4000. If you need such a mapping, set `WS_ALLOWED_ORIGINS=http://localhost:8080` as well to make the pages work; the links in emails still carry the container's own port.
+
 ### OAuth Not Working
 
 - Verify redirect URLs exactly match the ones specified in the OAuth Setup section below

@@ -118,6 +118,10 @@ ENV LANG=C.UTF-8 \
     PORT=4000 \
     TYMESLOT_EMBEDDED_DB=false
 
+# Switches on the defaults in Tymeslot.Infrastructure.DockerImageDefaults, which
+# holds those that must stay below /app/data/.env. An ENV line would win over it.
+ENV TYMESLOT_DOCKER_IMAGE=true
+
 # The VM writes a crash dump to its working directory by default, which a
 # read-only root filesystem refuses; the data volume keeps it.
 ENV ERL_CRASH_DUMP=/app/data/erl_crash.dump
