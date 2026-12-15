@@ -151,8 +151,8 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
 
   # A room placed on the booking's own calendar event is already on that
   # event, which the calendar shows with its join link: a Teams meeting, or
-  # the Meet conference Google made for it. Rewriting the event to add the
-  # link would only mail a Teams guest an update.
+  # the Meet conference Google made for it. Rewriting the event would add
+  # nothing, and where its provider lists the guest on it, mail them an update.
   defp rides_booking_event?(%MeetingSchema{video_room_id: room_id, provider_event_id: event_id}),
     do: is_event_room(room_id, event_id)
 

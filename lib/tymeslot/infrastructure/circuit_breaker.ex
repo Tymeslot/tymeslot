@@ -68,9 +68,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   # `:normal` idle stop is not restarted, so arming a finite timeout on a
   # breaker with no dynamic-supervisor lifecycle would kill it for the life of
   # the node the first time it goes quiet for this long. Dynamically started
-  # per-host breakers (`CalendarCircuitBreaker`/`VideoCircuitBreaker`
-  # `call_with_host/3`) opt in explicitly so a stale host row doesn't linger
-  # in the shared ETS table forever.
+  # per-host breakers (those of `Tymeslot.Integrations.Calendar.CircuitBreaker` and
+  # `Tymeslot.Integrations.Video.CircuitBreaker`) opt in explicitly so a stale host
+  # row doesn't linger in the shared ETS table forever.
   @idle_timeout :timer.hours(24)
 
   # This call only reads and updates counters, so it can be short.

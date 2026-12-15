@@ -135,8 +135,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   # `"caldav"` row is not in it: its client takes the server type detected
   # from the URL, as every other generic CalDAV client does, so that its
   # calls trip the host breaker a reset closes
-  # (`CalendarCircuitBreaker.breaker_key/2`). Read at runtime rather than
-  # into a module attribute, so the struct module, which much of the app
+  # (`Tymeslot.Integrations.Calendar.CircuitBreaker.breaker_key/2`). Read at
+  # runtime rather than into a module attribute, so the struct module, which much of the app
   # compiles against, takes no compile-time dependency on `Family`.
 
   @doc """

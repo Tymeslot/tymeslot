@@ -106,8 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfig do
                                     {Atom.to_string(atom_key), value}
                                   end)
 
-  # Providers whose calls do not go through `CalendarCircuitBreaker`. A
-  # provider-global breaker is the wrong shape for arbitrary per-user feed
+  # Providers whose calls do not go through
+  # `Tymeslot.Integrations.Calendar.CircuitBreaker`. A provider-global breaker is the wrong shape for arbitrary per-user feed
   # hosts, and nothing in the ICS path calls it; a breaker process for it
   # would only ever report :closed. The demo provider calls nothing at all.
   @without_circuit_breaker [:ics_url, :demo]
