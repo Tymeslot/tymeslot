@@ -27,9 +27,17 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
   end
 
   describe "gate/2" do
-    test "returns :honeypot when the hidden field is filled" do
+    test "returns :honeypot when the hidden field is filled, and logs it" do
       params = %{"email" => "real@example.com", "website" => "http://bot.example"}
-      assert :honeypot = SignupSecurity.gate(params, @meta)
+
+      LogCapture.with_capture([logger_level: :info], fn ->
+        assert :honeypot = SignupSecurity.gate(params, @meta)
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "signup_honeypot_triggered"} = meta}}
+      # Logged as its network: the redactor truncates every client IP.
+      assert meta.ip_address == "203.0.113.0/24"
+      assert meta.user_agent == "tymeslot-test/1.0"
     end
 
     test "treats an empty honeypot as not tripped" do
