@@ -104,8 +104,9 @@ PG_MOUNT=/var/lib/postgresql/data
 PGDATA=$PG_MOUNT/pgdata
 
 # ==================== SECTION 2: Application Secrets ====================
-# With no SECRET_KEY_BASE or data encryption key set, a new install gets random
-# ones, generated on its first start and kept on the data volume. The container
+# With no SECRET_KEY_BASE set, a new install gets a random one, and a random data
+# encryption key if it has none, generated on its first start and kept on the
+# data volume. The container
 # can then be removed and started again with the same command: the next one
 # reads them back. A value the operator sets always wins and is never written
 # here. The release reads the same files (Tymeslot.Infrastructure.PersistedSecrets)
@@ -147,6 +148,7 @@ generate_secret() {
 # Decided before either file is written, so both keys get the same answer.
 if is_new_install; then NEW_INSTALL=true; else NEW_INSTALL=false; fi
 
+SECRET_KEY_KEPT=false
 if is_blank "${SECRET_KEY_BASE:-}"; then
     if [ ! -s "$SECRET_KEY_FILE" ] && [ "$NEW_INSTALL" = true ]; then
         generate_secret SECRET_KEY_BASE "$SECRET_KEY_FILE" 64
@@ -173,14 +175,17 @@ if is_blank "${SECRET_KEY_BASE:-}"; then
     fi
 
     SECRET_KEY_BASE=$(cat "$SECRET_KEY_FILE")
+    SECRET_KEY_KEPT=true
 fi
 
 echo "✓ SECRET_KEY_BASE is set"
 
 # DATA_ENCRYPTION_KEYS carries every key it needs, so the kept key stays out of
-# its way.
+# its way. One is generated only beside a kept SECRET_KEY_BASE: an operator who
+# sets their own may run an external database without a lasting data volume,
+# where each new container would encrypt under a key the next one does not have.
 if is_blank "${DATA_ENCRYPTION_KEY:-}${DATA_ENCRYPTION_KEYS:-}"; then
-    if [ ! -s "$DATA_KEY_FILE" ] && [ "$NEW_INSTALL" = true ]; then
+    if [ ! -s "$DATA_KEY_FILE" ] && [ "$NEW_INSTALL" = true ] && [ "$SECRET_KEY_KEPT" = true ]; then
         generate_secret DATA_ENCRYPTION_KEY "$DATA_KEY_FILE" 48
     fi
 

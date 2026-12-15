@@ -21,6 +21,7 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointSecretsTest do
   @moduletag :tmp_dir
 
   @script Path.expand("../../../start-docker.sh", __DIR__)
+  @dotenv_reader Path.expand("../../../scripts/dotenv-reader.sh", __DIR__)
 
   describe "a new install with no secrets set" do
     test "gets random ones, readable by their owner alone", %{tmp_dir: tmp_dir} do
@@ -94,11 +95,24 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointSecretsTest do
       assert File.ls!(data_dir(tmp_dir)) == []
     end
 
-    test "leave a new install only the one that is missing to generate", %{tmp_dir: tmp_dir} do
-      assert {:ok, env, _output} = start(tmp_dir, [{"SECRET_KEY_BASE", "chosen"}])
+    # Without a lasting data volume every container is a new install, and a data
+    # key generated in one could not be read by the next.
+    test "leave a missing data key to be derived from the chosen SECRET_KEY_BASE",
+         %{tmp_dir: tmp_dir} do
+      assert {:ok, env, output} = start(tmp_dir, [{"SECRET_KEY_BASE", "chosen"}])
 
       assert env["SECRET_KEY_BASE"] == "chosen"
-      assert File.ls!(data_dir(tmp_dir)) == [".data_encryption_key"]
+      assert env["DATA_ENCRYPTION_KEY"] == ""
+      assert output =~ "DATA_ENCRYPTION_KEY is not set"
+      assert File.ls!(data_dir(tmp_dir)) == []
+    end
+
+    test "leave a data key to generate beside the SECRET_KEY_BASE, not instead of it",
+         %{tmp_dir: tmp_dir} do
+      assert {:ok, env, _output} = start(tmp_dir, [{"DATA_ENCRYPTION_KEY", "chosen-key"}])
+
+      assert env["DATA_ENCRYPTION_KEY"] == "chosen-key"
+      assert File.ls!(data_dir(tmp_dir)) == [".secret_key_base"]
     end
 
     test "DATA_ENCRYPTION_KEYS alone keeps the kept key out, as after key 1 is retired",
@@ -153,6 +167,58 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointSecretsTest do
       assert {:ok, ^first, _output} =
                start(tmp_dir, quick_start_env(tmp_dir, unquote(guide)))
     end
+  end
+
+  describe "the command that saves secrets passed with -e to the volume" do
+    test "saves the ones the container was given", %{tmp_dir: tmp_dir} do
+      given = [{"SECRET_KEY_BASE", "chosen=="}, {"DATA_ENCRYPTION_KEY", "chosen-key"}]
+
+      assert save_secrets(tmp_dir, given, "PHX_HOST=localhost") ==
+               %{
+                 "PHX_HOST" => "localhost",
+                 "SECRET_KEY_BASE" => "chosen==",
+                 "DATA_ENCRYPTION_KEY" => "chosen-key"
+               }
+    end
+
+    # The last line for a key wins, so a blank one would hide the key in use.
+    test "leaves a key that only the file holds alone", %{tmp_dir: tmp_dir} do
+      assert save_secrets(
+               tmp_dir,
+               [{"SECRET_KEY_BASE", "chosen"}],
+               "DATA_ENCRYPTION_KEY=kept\n"
+             ) == %{"SECRET_KEY_BASE" => "chosen", "DATA_ENCRYPTION_KEY" => "kept"}
+    end
+  end
+
+  # Runs README-Docker.md's command in a container given `container_env`, whose
+  # volume holds `dotenv`, and returns what the entrypoint then reads from the
+  # file for a container started without them.
+  defp save_secrets(tmp_dir, container_env, dotenv) do
+    file = Path.join(tmp_dir, ".env")
+    File.write!(file, dotenv)
+
+    contents = File.read!(Path.expand("../../../README-Docker.md", __DIR__))
+    [_all, command] = Regex.run(~r/^docker exec tymeslot (sh -c '[^']*\.env')$/m, contents)
+
+    {_output, 0} =
+      System.cmd("/bin/bash", ["-c", String.replace(command, "/app/data/.env", file)],
+        env: clean_env() ++ container_env
+      )
+
+    reader = """
+    . "$READER"
+    loaded_keys=
+    load_env_file "$ENV_FILE"
+    for key in $loaded_keys; do printf '%s=%s\\0' "$key" "${!key}"; done
+    """
+
+    {output, 0} =
+      System.cmd("/bin/bash", ["-c", reader],
+        env: clean_env() ++ [{"READER", @dotenv_reader}, {"ENV_FILE", file}]
+      )
+
+    for pair <- String.split(output, <<0>>, trim: true), into: %{}, do: split_pair(pair)
   end
 
   # Runs a guide's first `docker run` command with `docker` stubbed out, and

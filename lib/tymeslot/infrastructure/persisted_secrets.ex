@@ -3,9 +3,9 @@ defmodule Tymeslot.Infrastructure.PersistedSecrets do
   Resolves the application secrets in `config/runtime.exs`: from the environment,
   or else from the files the Docker image's entrypoint keeps on the data volume.
 
-  With no `SECRET_KEY_BASE` or data encryption key set, `start-docker.sh`
-  generates them on an install's first start and hands them to the server it
-  launches. A command run later through `docker exec` (`bin/tymeslot eval`)
+  With no `SECRET_KEY_BASE` set, `start-docker.sh` generates one on an
+  install's first start, with a data encryption key if there is none, and hands
+  them to the server it launches. A command run later through `docker exec` (`bin/tymeslot eval`)
   loads the same configuration without the entrypoint's environment, so it has
   to find them here. This module only reads; the entrypoint alone decides when
   a secret may be generated.

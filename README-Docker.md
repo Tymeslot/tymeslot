@@ -82,7 +82,7 @@ With the slim image, which runs no database of its own, `--tmpfs /run/postgresql
 
 > **Keep `tymeslot_pg:/var/lib/postgresql/data` as a named volume.** Swapping it for a host path (e.g. `./pgdata:/var/lib/postgresql/data`) can break first-run initialization on Docker Desktop, rootless Docker, userns-remap, or SELinux-enforcing hosts because the mount arrives with ownership the container can't change. If you need the database on a specific host path, use an [external PostgreSQL](#using-an-external-database) instead.
 
-> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. To try Tymeslot without email, leave the `EMAIL_*` and `SMTP_*` options out of the command above, sign up, and log in: while messages are discarded, the first account, which becomes admin, needs no verification. Accounts after it still have to follow a link from an email, so they cannot log in until email works. Whoever signs up first owns the instance, so configure email before you put the server on the public internet. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
+> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. To try Tymeslot without email, leave the `EMAIL_*` and `SMTP_*` options out of the command above, sign up, and log in: while messages are discarded, the first account, which becomes admin, needs no verification when you sign up with an email address and a password. Accounts after it still have to follow a link from an email, so they cannot log in until email works. Whoever signs up first owns the instance, so configure email before you put the server on the public internet. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
 
 ### Option B — Build from source (Docker Compose)
 
@@ -282,7 +282,7 @@ Runs on your host machine to prepare and build the Docker image.
 Runs automatically inside the container when it starts.
 
 **Responsibilities**:
-- Generates SECRET_KEY_BASE and DATA_ENCRYPTION_KEY when none are set (first run only)
+- Generates SECRET_KEY_BASE when it is not set, with a DATA_ENCRYPTION_KEY if there is none (first run only)
 - Initializes PostgreSQL database (first run only)
 - Starts PostgreSQL service
 - Creates database and user
@@ -304,7 +304,7 @@ POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<secure-password> # Generate with: openssl rand -base64 32 | tr -d '\n'
 ```
 
-`SECRET_KEY_BASE` and `DATA_ENCRYPTION_KEY` are generated on first start when unset, and kept on the `tymeslot_data` volume. Set them yourself if you would rather keep them in your own configuration or secrets manager; do it before the first start, because a `DATA_ENCRYPTION_KEY` must not change once it has been used ([rotating the data key](#rotating-the-data-key)).
+`SECRET_KEY_BASE` and `DATA_ENCRYPTION_KEY` are generated on first start when unset, and kept on the `tymeslot_data` volume. Set both yourself if you would rather keep them in your own configuration or secrets manager: with only `SECRET_KEY_BASE` set, no data key is generated, and credentials are encrypted with a key derived from it. Do it before the first start, because a `DATA_ENCRYPTION_KEY` must not change once it has been used ([rotating the data key](#rotating-the-data-key)).
 
 The embedded database needs none of the three `POSTGRES_*` values: it uses `tymeslot` for the database and role, and without `POSTGRES_PASSWORD` it generates a password on first start and keeps it in `/app/data/.postgres_password`. Set them for an [external database](#using-an-external-database).
 
@@ -536,7 +536,7 @@ docker compose -f docker-compose.with-postgres.yml up -d
 
 ### The slim image
 
-`luka1thb/tymeslot:slim` (and `luka1thb/tymeslot:X.Y.Z-slim`) is the same application without the bundled PostgreSQL server: 1.05 GB against 1.22 GB, so roughly 170 MB smaller. It requires an external database and exits immediately with instructions if none is configured.
+`luka1thb/tymeslot:slim` (and `luka1thb/tymeslot:X.Y.Z-slim`) is the same application without the bundled PostgreSQL server: 1.05 GB against 1.22 GB, so roughly 170 MB smaller. It requires an external database and exits immediately with instructions if none is configured. Keep the `/app/data` volume all the same: it holds uploads, and the secrets the container generates unless you set your own.
 
 ```bash
 docker run -d --name tymeslot \
@@ -679,8 +679,8 @@ Integration credentials (calendar tokens, CalDAV passwords, video API keys, Slac
 tokens, webhook secrets) are encrypted at rest with AES-256-GCM.
 
 A new Docker install gets a dedicated key on its first start, kept in
-`/app/data/.data_encryption_key` on the data volume, unless you set one. There is nothing to
-enable: the next section is for installs that have been running without one.
+`/app/data/.data_encryption_key` on the data volume, unless you set one or set your own
+`SECRET_KEY_BASE`. There is nothing to enable: the next section is for installs without one.
 
 On those, the encryption key is derived from `SECRET_KEY_BASE`. That works, but it welds
 your data-at-rest protection to the cookie-signing secret: **rotating `SECRET_KEY_BASE` would
@@ -862,13 +862,13 @@ docker rm -f tymeslot
 # then run your docker run command again
 ```
 
-**Did your original command pass `SECRET_KEY_BASE` with `-e`?** Earlier versions of the quick start generated it, and `DATA_ENCRYPTION_KEY`, inside the command. Those values exist only in the container's own configuration: removing the container loses them, and with them every stored calendar and video credential. Copy them to the data volume **before** you remove the container, once:
+**Did your original command pass `SECRET_KEY_BASE` with `-e`?** Earlier versions of the quick start generated it inside the command. That value, and any `DATA_ENCRYPTION_KEY` you passed the same way, exists only in the container's own configuration: removing the container loses it, and with it every stored calendar and video credential. Copy what the container was given to the data volume **before** you remove it, once:
 
 ```bash
-docker exec tymeslot sh -c 'umask 077; printf "\nSECRET_KEY_BASE=%s\nDATA_ENCRYPTION_KEY=%s\n" "$SECRET_KEY_BASE" "$DATA_ENCRYPTION_KEY" >> /app/data/.env'
+docker exec tymeslot sh -c 'umask 077; for key in SECRET_KEY_BASE DATA_ENCRYPTION_KEY DATA_ENCRYPTION_KEYS; do value=$(printenv $key); if [ -n "$value" ]; then printf "\n%s=%s\n" $key "$value"; fi; done >> /app/data/.env'
 ```
 
-From then on, leave both `-e` options out of the command. If you start the new image on such volumes without the old secrets, it stops and says so rather than generate new ones.
+From then on, leave those `-e` options out of the command. If you start the new image on such volumes without the old secrets, it stops and says so rather than generate new ones.
 
 ### Updating a build from source
 
@@ -889,6 +889,8 @@ docker compose up -d --build
 ```
 
 > **Upgrading an older install — database volume renamed to `tymeslot_pg`.** Earlier versions named the PostgreSQL volume `postgres_data` (build script / manual `docker run`) or `<project>_postgres_data` (Docker Compose). Both now use `tymeslot_pg`. If you started Tymeslot before this change, your existing data is in the old volume — re-point the new mount at it, e.g. `-v postgres_data:/var/lib/postgresql/data`, or migrate the data into `tymeslot_pg` once, so the upgrade doesn't start against an empty database.
+
+> **Upgrading from 1.49 or earlier with meeting payments on.** Those releases queued refunds as jobs that releases after 1.59 cannot run. Run a release from 1.50 to 1.59 first and leave it running for a day, so that any refund still waiting is made, then update to the latest. Without meeting payments there is nothing to do.
 
 > **Upgrading to a release that strips upload metadata.** Avatars and theme backgrounds no longer keep the location, capture time and camera or phone details that photos and videos often carry. Files uploaded before the update are cleaned automatically, once, in the background on the first start after updating; the log reports `Upload metadata sweep finished` when it is done. To run the clean-up again by hand, for instance after restoring an old copy of the uploads, run it as the app's user so the files keep their owner: `docker exec -u app tymeslot bin/tymeslot eval 'Tymeslot.Release.strip_upload_metadata()'`. It is safe to repeat. QuickTime (`.mov`) videos are no longer accepted as theme backgrounds; a `.mov` background you already have keeps working.
 

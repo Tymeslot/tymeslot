@@ -7,7 +7,7 @@
 # or download it on its own:
 #   curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.example
 #
-# SECRET_KEY_BASE and DATA_ENCRYPTION_KEY may stay empty: the container generates
+# SECRET_KEY_BASE and DATA_ENCRYPTION_KEY may both stay empty: the container generates
 # them on first start and keeps them on the tymeslot_data volume. Back that
 # volume up, because stored credentials cannot be decrypted without them. See
 # README-Docker.md, "Data-at-rest encryption".
