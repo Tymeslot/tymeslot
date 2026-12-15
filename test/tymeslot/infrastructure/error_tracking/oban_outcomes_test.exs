@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomesTest do
   alias Tymeslot.Infrastructure.ErrorTracking.JobDiscardedError
   alias Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
+  alias Tymeslot.Jobs
   alias Tymeslot.Repo
 
   defmodule OutcomeWorker do
@@ -69,7 +70,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomesTest do
 
   setup do
     with_config(:error_tracker, enabled: true)
-    ObanOutcomes.attach()
+    ObanOutcomes.attach(&Jobs.workers_by_id/1)
     on_exit(&ObanOutcomes.detach/0)
     :ok
   end
@@ -309,6 +310,19 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomesTest do
 
       assert_receive {:send_alert, :oban_jobs_force_discarded, payload}
       assert payload.count == 1
+      assert payload.jobs == "unknown worker (emails): 1"
+    end
+
+    test "count every job under its queue alone when the workers cannot be looked up" do
+      ObanOutcomes.attach(fn _ids -> raise "database gone" end)
+
+      log =
+        CaptureLog.capture_log(fn ->
+          lifeline_stop_event([%{id: 1, queue: "emails", state: "discarded"}])
+        end)
+
+      assert log =~ "Could not look up the workers of force-discarded jobs"
+      assert_receive {:send_alert, :oban_jobs_force_discarded, payload}
       assert payload.jobs == "unknown worker (emails): 1"
     end
 
