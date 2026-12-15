@@ -117,8 +117,8 @@ jobs:
         if: ${{ !cancelled() }}
         run: mix test --only tz_freshness
       # Fetches the upstream list of throwaway email domains. It changes daily,
-      # so the test allows some drift and fails once the shipped copy misses a
-      # tenth of it: time to run mix tymeslot.sync_disposable_domains.
+      # so the test allows some drift and fails once the shipped copy misses more
+      # than 5% of it: time to run mix tymeslot.sync_disposable_domains.
       - name: disposable_freshness
         if: ${{ !cancelled() }}
         run: mix test --only disposable_freshness

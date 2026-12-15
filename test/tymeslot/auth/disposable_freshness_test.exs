@@ -17,7 +17,7 @@ defmodule Tymeslot.Auth.DisposableFreshnessTest do
   @moduletag :disposable_freshness
   @moduletag skip: SuiteConfig.unless_included(:disposable_freshness)
 
-  @max_missing_percent 10
+  @max_missing_percent 5
 
   test "the shipped list holds nearly every domain upstream lists" do
     upstream = MapSet.new(SyncDisposableDomains.fetch!())
