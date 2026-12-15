@@ -43,6 +43,22 @@ defmodule Tymeslot.Security.FieldValidators.NameValidatorTest do
                NameValidator.validate(long_name)
     end
 
+    test "the maximum counts codepoints, as the columns names are stored in do" do
+      # 7 codepoints each, so 14 fit in 100 and 15 do not.
+      family = "👨‍👩‍👧‍👦"
+
+      assert :ok = NameValidator.validate(String.duplicate(family, 14))
+
+      assert {:error, "Name is too long (maximum 100 characters)"} =
+               NameValidator.validate(String.duplicate(family, 15))
+    end
+
+    test "the minimum counts the characters a reader sees" do
+      # One flag, two codepoints.
+      assert {:error, "Name is too short (minimum 2 characters)"} = NameValidator.validate("🇵🇱")
+      assert :ok = NameValidator.validate("🇵🇱🇵🇱")
+    end
+
     test "returns error for invalid characters" do
       assert {:error, "Name contains invalid characters"} = NameValidator.validate("John<script>")
       assert {:error, "Name contains invalid characters"} = NameValidator.validate("Name;")

@@ -170,6 +170,19 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
     end
   end
 
+  test "a guest name is held to 255 codepoints, as its column is" do
+    # 36 family emoji are 252 codepoints and 37 are 259, all well under 255 graphemes.
+    fits = String.duplicate("👨‍👩‍👧‍👦", 36)
+
+    assert {:ok, %{attendee_name: ^fits}} =
+             MeetingParams.build(create(), %{@fields | "guest_name" => fits}, 42)
+
+    too_long = String.duplicate("👨‍👩‍👧‍👦", 37)
+
+    assert MeetingParams.build(create(), %{@fields | "guest_name" => too_long}, 42) ==
+             {:error, :guest_name, :invalid}
+  end
+
   test "a language Tymeslot does not offer is refused; none leaves it to the default" do
     assert MeetingParams.build(create(), %{@fields | "locale" => "xx"}, 42) ==
              {:error, :locale, :invalid}

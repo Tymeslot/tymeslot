@@ -182,9 +182,16 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   defp clean_name(name) do
     case UniversalSanitizer.sanitize_and_validate(name, mode: :plain_text, max_length: @max_name) do
       {:ok, ""} -> {:error, :guest_name, :blank}
-      {:ok, clean} -> {:ok, clean}
+      {:ok, clean} -> name_fits(clean)
       {:error, _reason} -> {:error, :guest_name, :invalid}
     end
+  end
+
+  # The sanitiser's limit counts graphemes; the name's column counts codepoints.
+  defp name_fits(name) do
+    if TextLength.count(name) <= @max_name,
+      do: {:ok, name},
+      else: {:error, :guest_name, :invalid}
   end
 
   # No language leaves it to `CreateAdHoc`, which writes to the guests in the
