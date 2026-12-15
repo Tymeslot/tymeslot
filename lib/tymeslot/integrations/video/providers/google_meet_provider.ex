@@ -198,9 +198,6 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   defdelegate build_config(integration, decrypted, opts), to: OAuthCredentials
 
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  defdelegate credential_spec, to: OAuthCredentials
-
   # Private helper functions (token validation, API calls)
   defp google_oauth_helper do
     AppEnv.get_env(:tymeslot, :google_calendar_oauth_helper, GoogleOAuthHelper)

@@ -150,6 +150,27 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigTest do
     end
   end
 
+  describe "credential_spec/1" do
+    test "stores Whereby's key encrypted and names no URL field" do
+      assert ProviderConfig.credential_spec(:whereby) == %{
+               required: [],
+               credential_pairs: [api_key: :api_key_encrypted],
+               url_fields: []
+             }
+    end
+
+    test "answers the stored string form as the atom" do
+      assert ProviderConfig.credential_spec("custom").url_fields == [:custom_meeting_url]
+    end
+
+    test "requires nothing of the video-disabled sentinel or an unknown provider" do
+      for provider <- [:none, "none", :unknown, "unknown", nil] do
+        assert ProviderConfig.credential_spec(provider) ==
+                 %{required: [], credential_pairs: [], url_fields: []}
+      end
+    end
+  end
+
   describe "rooms_updated_on_reschedule?/1" do
     # A provider that can update a room is one whose room holds the meeting's
     # time or name, so the list and the callback cannot disagree.

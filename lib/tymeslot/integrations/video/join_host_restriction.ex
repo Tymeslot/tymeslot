@@ -3,8 +3,8 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
   Keeps a new account's video links on well-known meeting services.
 
   The address an organiser types for a video integration (a custom meeting
-  link, a Jitsi, MiroTalk or Nextcloud Talk server: the provider's
-  `credential_spec/0` `url_fields`) becomes the Join button in the booking
+  link, a Jitsi, MiroTalk or Nextcloud Talk server: the `url_fields` of
+  `ProviderConfig.credential_spec/1`) becomes the Join button in the booking
   emails the platform sends under its own name. An account anyone could open
   a minute ago is the obvious way to put a phishing page behind that button,
   so while `config :tymeslot, :restrict_new_account_video_hosts` is on, an
@@ -47,7 +47,7 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
   def enabled?, do: AppEnv.get_env(:tymeslot, :restrict_new_account_video_hosts, false) == true
 
   defp new_unknown_host?(provider, changes, stored) do
-    Enum.any?(url_fields(provider), fn field ->
+    Enum.any?(ProviderConfig.credential_spec(provider).url_fields, fn field ->
       case Map.get(changes, field) do
         url when is_binary(url) and url != "" ->
           JoinHosts.host(url) != JoinHosts.host(Map.get(stored, field)) and
@@ -57,15 +57,6 @@ defmodule Tymeslot.Integrations.Video.JoinHostRestriction do
           false
       end
     end)
-  end
-
-  defp url_fields(provider) do
-    with {:ok, type} <- ProviderConfig.parse_known(provider),
-         module when module != nil <- ProviderConfig.get_provider_module(type) do
-      module.credential_spec().url_fields
-    else
-      _unknown -> []
-    end
   end
 
   defp refusal_message do

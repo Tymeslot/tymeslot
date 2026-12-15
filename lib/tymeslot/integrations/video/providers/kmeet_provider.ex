@@ -6,8 +6,8 @@ defmodule Tymeslot.Integrations.Video.Providers.KmeetProvider do
   meeting gets a room on the fixed `kmeet.infomaniak.com` host, keyed off a
   hash of the meeting id, exactly like the custom link provider's template
   mode. There is no API integration and nothing for the user to configure:
-  `config_schema/0` is empty and `validate_config/1` accepts anything, and
-  `credential_spec/0` declares no required fields.
+  `config_schema/0` is empty, `validate_config/1` accepts anything, and its
+  credentials in `Tymeslot.Integrations.Video.ProviderConfig` require nothing.
 
   Room derivation, URL validation and the reachability probe are shared with
   the custom provider and Jitsi via `Tymeslot.Integrations.Video.Providers.LinkRoom`.
@@ -56,11 +56,6 @@ defmodule Tymeslot.Integrations.Video.Providers.KmeetProvider do
   @impl ProviderBehaviour
   def build_config(_integration, _decrypted, opts) do
     %{meeting_id: Keyword.get(opts, :meeting_id)}
-  end
-
-  @impl ProviderBehaviour
-  def credential_spec do
-    %{required: [], credential_pairs: [], url_fields: []}
   end
 
   @doc """
