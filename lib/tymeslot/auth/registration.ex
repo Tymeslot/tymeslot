@@ -16,6 +16,7 @@ defmodule Tymeslot.Auth.Registration do
     RateLimit,
     RegistrationAnnouncement,
     SignupSecurity,
+    UserQueries,
     UserSchema,
     Validation,
     Verification
@@ -45,6 +46,8 @@ defmodule Tymeslot.Auth.Registration do
       `Tymeslot.Security.SubmitTiming.start/0` read it; a form sent sooner
       after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
       Left out, the submit is not timed
+    - `:detected_locale` - the language the visitor's browser or session
+      asked for, recorded on the account so its first emails are in it
     - `:via` - `:signup_form` (the default) or `:provisioning`, for trusted
       server-side callers with no browser. Provisioning skips the honeypot,
       the time to submit and the bot check, which only a browser form can
@@ -234,7 +237,7 @@ defmodule Tymeslot.Auth.Registration do
   end
 
   defp create_new_user(validated_params, opts) do
-    case create_user(validated_params, Keyword.fetch!(opts, :metadata)) do
+    case create_user(validated_params, opts) do
       {:ok, user} ->
         AccountLogging.log_user_created(user)
         verify_and_notify_user(user, opts)
@@ -385,7 +388,9 @@ defmodule Tymeslot.Auth.Registration do
 
   # The registration hook's job is enqueued in the same transaction, so the
   # account never commits without it (and the terms acceptance it records).
-  defp create_user(params, metadata) do
+  defp create_user(params, opts) do
+    metadata = Keyword.fetch!(opts, :metadata)
+
     user_params = %{
       email: params["email"],
       password: params["password"],
@@ -399,7 +404,7 @@ defmodule Tymeslot.Auth.Registration do
         with {:ok, user} <- Config.user_queries_module().create_user(user_params),
              {:ok, bootstrapped_user} <- AdminBootstrap.maybe_promote_first_user(user),
              :ok <- RegistrationAnnouncement.enqueue_hook(bootstrapped_user.id, metadata) do
-          bootstrapped_user
+          UserQueries.record_detected_locale(bootstrapped_user, opts[:detected_locale])
         else
           {:error, changeset} -> Repo.rollback(changeset)
         end

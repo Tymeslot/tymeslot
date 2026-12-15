@@ -178,11 +178,6 @@ msgstr ""
 msgid "Never"
 msgstr ""
 
-#: lib/tymeslot_web/live/account_live/components.ex
-#, elixir-autogen, elixir-format
-msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
-msgstr ""
-
 #: lib/tymeslot_web/live/account_live/handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save language preference."
@@ -424,4 +419,9 @@ msgstr ""
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
 msgid "Your password"
+msgstr ""
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
 msgstr ""

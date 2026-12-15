@@ -74,6 +74,21 @@ defmodule TymeslotWeb.InvitationSocialJourneyTest do
     assert get_session(signed_in, :user_token)
   end
 
+  test "accepting with GitHub records the invitee's browser language", %{
+    invitee: invitee,
+    path: path
+  } do
+    stub_github(%{"id" => 7051, "email" => "klara@example.com"}, [
+      %{"email" => "klara@example.com", "primary" => true, "verified" => true}
+    ])
+
+    build_conn()
+    |> put_req_header("accept-language", "de")
+    |> accept_with(path, "github")
+
+    assert %{detected_locale: "de", locale: nil} = Repo.get!(UserSchema, invitee.id)
+  end
+
   test "with public registration closed, the invitee still accepts with GitHub", %{
     invitee: invitee,
     path: path

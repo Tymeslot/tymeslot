@@ -178,11 +178,6 @@ msgstr "tua.nuova@email.it"
 msgid "Never"
 msgstr "Mai"
 
-#: lib/tymeslot_web/live/account_live/components.ex
-#, elixir-autogen, elixir-format
-msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
-msgstr "Scegli la lingua per la tua dashboard. L'opzione automatica segue le preferenze del browser."
-
 #: lib/tymeslot_web/live/account_live/handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save language preference."
@@ -425,3 +420,8 @@ msgstr "Il tuo account non ha una password e il servizio con cui l'hai creato al
 #, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "La tua password"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
+msgstr "Scegli la lingua per la tua dashboard e per le email che ricevi. L'opzione automatica segue le preferenze del browser."

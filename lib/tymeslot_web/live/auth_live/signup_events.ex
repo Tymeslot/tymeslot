@@ -28,6 +28,7 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   alias TymeslotWeb.AuthLive.{SecurityHelper, StateHelper}
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.SubmitClock
+  alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.Themes.Shared.SecurityFields
 
   @typedoc "A LiveView `handle_event/3` return value."
@@ -71,7 +72,11 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   end
 
   defp register(socket, user_params) do
-    opts = [form_shown_at: SubmitClock.shown_at(socket)] ++ ClientIP.request_opts(socket)
+    opts =
+      [
+        form_shown_at: SubmitClock.shown_at(socket),
+        detected_locale: LocalePlug.detected_locale(socket)
+      ] ++ ClientIP.request_opts(socket)
 
     case Auth.register_user(user_params, opts) do
       {:ok, user, message} ->

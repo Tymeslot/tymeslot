@@ -174,11 +174,6 @@ msgstr "nowy.adres@example.com"
 msgid "Never"
 msgstr "Nigdy"
 
-#: lib/tymeslot_web/live/account_live/components.ex
-#, elixir-autogen, elixir-format
-msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
-msgstr "Wybierz język panelu. Opcja „Automatyczny” używa języka ustawionego w przeglądarce."
-
 #: lib/tymeslot_web/live/account_live/handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save language preference."
@@ -425,3 +420,8 @@ msgstr "Konto nie ma hasła, a logowanie przez usługę, której użyto przy rej
 #, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "Hasło"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
+msgstr "Wybierz język panelu i e-maili, które dostajesz. Opcja „Automatyczny” używa języka ustawionego w przeglądarce."

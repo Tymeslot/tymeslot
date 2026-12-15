@@ -88,7 +88,8 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
       "email" => oauth_data.email,
       "name" => oauth_data[:name],
       "terms_accepted" => oauth_data[:terms_accepted] == true,
-      "full_name" => profile_params[:full_name]
+      "full_name" => profile_params[:full_name],
+      "detected_locale" => oauth_data[:detected_locale]
     })
   end
 
@@ -148,7 +149,8 @@ defmodule Tymeslot.Auth.OAuth.SignupConfirmation do
       email: claims["email"],
       email_from_provider: true,
       name: claims["name"] || "",
-      terms_accepted: claims["terms_accepted"]
+      terms_accepted: claims["terms_accepted"],
+      detected_locale: claims["detected_locale"]
     }
 
     case UserRegistration.create_oauth_user(

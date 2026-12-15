@@ -23,6 +23,7 @@ defmodule TymeslotWeb.InvitationController do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.InvitationHTML
   alias TymeslotWeb.OAuthFlow
+  alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.UserAuth
 
   require Logger
@@ -40,7 +41,9 @@ defmodule TymeslotWeb.InvitationController do
     password = string_param(params, "password")
     confirmation = string_param(params, "password_confirmation")
 
-    case Invitations.accept(token, password, confirmation, ClientIP.request_opts(conn)) do
+    opts = [detected_locale: LocalePlug.detected_locale(conn)] ++ ClientIP.request_opts(conn)
+
+    case Invitations.accept(token, password, confirmation, opts) do
       {:ok, user} ->
         sign_in(conn, user)
 

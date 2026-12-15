@@ -50,6 +50,8 @@ defmodule Tymeslot.Auth.UserSchema do
           custom_sender_acknowledged_at: DateTime.t() | nil,
           last_active_at: DateTime.t() | nil,
           is_admin: boolean(),
+          locale: String.t() | nil,
+          detected_locale: String.t() | nil,
           deletion_requested_at: DateTime.t() | nil,
           deletion_scheduled_at: DateTime.t() | nil,
           profile: ProfileSchema.t() | Ecto.Association.NotLoaded.t() | nil,
@@ -95,7 +97,11 @@ defmodule Tymeslot.Auth.UserSchema do
     field(:custom_sender_acknowledged_at, :utc_datetime)
     field(:last_active_at, :utc_datetime)
     field(:is_admin, :boolean, default: false)
+    # The interface language the user chose; nil follows the browser.
     field(:locale, :string)
+    # The language their browser or session last asked for, for mail to a user
+    # who chose none; see Tymeslot.Auth.UserQueries.record_detected_locale/2.
+    field(:detected_locale, :string)
     # Set while the account waits to be deleted; see Tymeslot.Auth.AccountDeletion.
     field(:deletion_requested_at, :utc_datetime)
     field(:deletion_scheduled_at, :utc_datetime)
