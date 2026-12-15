@@ -112,6 +112,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
 
   defp canonical_id(_integration, calendar_id), do: calendar_id
 
+  @doc """
+  The ids rows of `calendar_id` may be filed under: its own, and for the
+  account's default calendar `"primary"` too, which rows not written since
+  they were filed under it still carry.
+  """
+  @spec labels(CalendarIntegrationSchema.t(), String.t()) :: [String.t()]
+  def labels(integration, calendar_id) do
+    if same_calendar?(integration, calendar_id, @primary_alias),
+      do: Enum.uniq([canonical_id(integration, calendar_id), @primary_alias]),
+      else: [calendar_id]
+  end
+
   @doc "Records that a complete listing of `calendar_id` has been read and cached."
   @spec listed(t(), String.t()) :: t()
   def listed(%__MODULE__{} = copies, calendar_id) do

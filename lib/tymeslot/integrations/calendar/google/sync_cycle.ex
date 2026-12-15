@@ -111,7 +111,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   # Unlike a delta, the bootstrap is a complete windowed listing of the
   # booking calendar, so it is swept like a secondary calendar's.
   defp bootstrap_integration(%CalendarCopies{integration: integration} = copies) do
-    listed = {Defaults.booking_calendar_id(integration), Sync.window()}
+    listed = listing(integration, Defaults.booking_calendar_id(integration), Sync.window())
 
     case Config.google_calendar_api_module().bootstrap_sync(integration) do
       {:ok, %{events: events, next_sync_token: next_sync_token}} ->
@@ -120,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           event_count: length(events)
         )
 
-        process_incremental_sync(copies, events, next_sync_token, [listed])
+        process_incremental_sync(copies, events, next_sync_token, listed)
 
       failure ->
         fetch_failure(integration, :bootstrap, failure)
@@ -256,7 +256,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
       {:ok, []}
     else
       case relist_booking_calendar(copies, :calendar) do
-        {:ok, _copies, [_listed] = listed} -> {:ok, listed}
+        {:ok, _copies, [_ | _] = listed} -> {:ok, listed}
         _refused_or_failed -> :unread
       end
     end
@@ -271,10 +271,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     calendar_id = Defaults.booking_calendar_id(integration)
 
     case sync_listed_calendar(copies, calendar_id, start_time, end_time) do
-      :listed -> {:ok, CalendarCopies.listed(copies, calendar_id), [{calendar_id, window}]}
-      {:halt, value} -> value
+      :listed ->
+        {:ok, CalendarCopies.listed(copies, calendar_id),
+         listing(integration, calendar_id, window)}
+
+      {:halt, value} ->
+        value
+
       # Refused or missing: nothing is swept, and the delta has done its work.
-      _skipped -> {:ok, copies, []}
+      _skipped ->
+        {:ok, copies, []}
     end
   end
 
@@ -290,10 +296,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
       |> Enum.filter(&(is_binary(&1) and &1 != ""))
       |> Enum.uniq()
       |> Enum.filter(&relist_series(copies, calendar_id, &1, start_time, end_time))
-      |> Enum.map(&{calendar_id, window, &1})
+      |> Enum.flat_map(fn master_id ->
+        for label <- CalendarCopies.labels(integration, calendar_id),
+            do: {label, window, master_id}
+      end)
 
     {:ok, copies, listed}
   end
+
+  # A complete listing of `calendar_id`, for the sweep, under each id its rows
+  # may be filed under.
+  defp listing(integration, calendar_id, window),
+    do: for(label <- CalendarCopies.labels(integration, calendar_id), do: {label, window})
 
   defp relist_series(copies, calendar_id, master_id, start_time, end_time) do
     integration = copies.integration
@@ -342,7 +356,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         case sync_listed_calendar(copies, calendar_id, start_time, end_time) do
           :listed ->
             copies = CalendarCopies.listed(copies, calendar_id)
-            {:cont, {:ok, copies, missing, [{calendar_id, window} | listed]}}
+            read = listing(integration, calendar_id, window)
+            {:cont, {:ok, copies, missing, read ++ listed}}
 
           :skipped ->
             {:cont, {:ok, copies, missing, listed}}

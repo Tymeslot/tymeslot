@@ -305,6 +305,28 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
     assert row(integration) == {@booking, "Host's"}
   end
 
+  test "a meeting gone from the default calendar goes from the cache, under its alias or address" do
+    integration =
+      integration([calendar(@booking, primary: true, selected: false)],
+        default_booking_calendar_id: nil,
+        google_sync_token: nil
+      )
+
+    cached(integration, "primary")
+    cached(integration, @booking, uid: "retro@google.com", provider_event_id: "retro")
+
+    expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+      {:error, :no_sync_token}
+    end)
+
+    expect(GoogleCalendarAPIMock, :bootstrap_sync, fn _integration ->
+      {:ok, %{events: [], next_sync_token: "next-token"}}
+    end)
+
+    assert :ok = SyncCycle.run(integration)
+    assert Repo.all(ProviderCalendarEventSchema) == []
+  end
+
   describe "a booking whose event the booking calendar cancels" do
     defp booking(integration, calendar_path) do
       insert(:meeting,
