@@ -60,6 +60,13 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
       assert Repo.get_by(UserSchema, github_user_id: "12345")
     end
 
+    test "records the visitor's browser language on the new account", %{conn: conn} do
+      conn |> put_req_header("accept-language", "de") |> complete(pending(), %{})
+
+      assert %{detected_locale: "de", locale: nil} =
+               Repo.get_by!(UserSchema, github_user_id: "12345")
+    end
+
     test "announces the new account as a social sign-up from this client", %{conn: conn} do
       :ok = Auth.subscribe_to_user_registrations()
       with_scoped_config(:tymeslot, :enforce_legal_agreements, true)

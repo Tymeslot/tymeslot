@@ -200,7 +200,9 @@ defmodule Tymeslot.Auth.Invitations do
   account. The caller signs the returned user in.
 
   `opts` carries the client (`:ip`, `:user_agent`), for the per-address limit
-  on attempts and the audit entry. A rejected password is
+  on attempts and the audit entry, and the language the invitee's browser or
+  session asked for (`:detected_locale`), recorded on the account: the request
+  that created it was the admin's. A rejected password is
   `{:error, :invalid_input, message}`, with the rule it broke.
   """
   @spec accept(String.t(), String.t(), String.t(), keyword()) ::
@@ -212,12 +214,12 @@ defmodule Tymeslot.Auth.Invitations do
       RateLimit.with_limit(
         RateLimiter.check(:invitation_accept, opts[:ip]),
         [event: "invitation_accept", ip: opts[:ip], user_agent: opts[:user_agent]],
-        fn -> consume(token, password, password_confirmation) end
+        fn -> consume(token, password, password_confirmation, opts) end
       )
     end
   end
 
-  defp consume(token, password, password_confirmation) do
+  defp consume(token, password, password_confirmation, opts) do
     result =
       Repo.transaction(fn ->
         with {:ok, user} <- fetch_locked(token),
@@ -227,7 +229,7 @@ defmodule Tymeslot.Auth.Invitations do
                  password: password,
                  password_confirmation: password_confirmation
                }) do
-          accepted
+          UserQueries.record_detected_locale(accepted, opts[:detected_locale])
         else
           {:error, %Ecto.Changeset{}} -> Repo.rollback({:invalid_input, password_not_set()})
           {:error, :invalid_input, message} -> Repo.rollback({:invalid_input, message})
@@ -254,8 +256,8 @@ defmodule Tymeslot.Auth.Invitations do
   verifies it. The caller signs the returned user in.
 
   The web layer has already checked the flow's state and recovered its PKCE
-  `code_verifier`; `opts` carries the client (`:ip`, `:user_agent`), for the
-  per-address limit on attempts (shared with `accept/4`) and the audit entry. `{:error, :identity_in_use}` means the identity already signs
+  `code_verifier`; `opts` is as `accept/4` takes it, the limit on attempts
+  shared with it. `{:error, :identity_in_use}` means the identity already signs
   in to another account; the invitation stays pending.
   """
   @spec accept_with_provider(
@@ -283,18 +285,18 @@ defmodule Tymeslot.Auth.Invitations do
     with {:ok, identity} <-
            SocialAuthentication.identify(provider, code, code_verifier, callback_url, opts),
          :ok <- ensure_identity_free(provider, identity) do
-      link_identity(token, provider, identity)
+      link_identity(token, provider, identity, opts)
     end
   end
 
-  defp link_identity(token, provider, identity) do
+  defp link_identity(token, provider, identity, opts) do
     attrs = identity_attrs(provider, identity)
 
     result =
       Repo.transaction(fn ->
         with {:ok, user} <- fetch_locked(token),
              {:ok, accepted} <- AccountTokens.consume(:invitation, user, attrs) do
-          accepted
+          UserQueries.record_detected_locale(accepted, opts[:detected_locale])
         else
           # The identity's ID columns are the only unique ones the link
           # writes: another account took the identity since it was checked.

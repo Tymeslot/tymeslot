@@ -178,11 +178,6 @@ msgstr "your.new@email.com"
 msgid "Never"
 msgstr "Nikdy"
 
-#: lib/tymeslot_web/live/account_live/components.ex
-#, elixir-autogen, elixir-format
-msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
-msgstr "Zvolte jazyk své nástěnky. Možnost Automaticky se řídí nastavením prohlížeče."
-
 #: lib/tymeslot_web/live/account_live/handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save language preference."
@@ -424,6 +419,11 @@ msgstr "Váš účet nemá heslo a přihlášení přes službu použitou při 
 #, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "Vaše heslo"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
+msgstr "Zvolte jazyk své nástěnky a e-mailů, které dostáváte. Možnost Automaticky se řídí nastavením prohlížeče."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format

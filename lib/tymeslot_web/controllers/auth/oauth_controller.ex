@@ -18,6 +18,7 @@ defmodule TymeslotWeb.OAuthController do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthController.InvitationResponse
   alias TymeslotWeb.OAuthFlow
+  alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.Plugs.ReturnTo
 
   @type provider :: Providers.provider()
@@ -194,7 +195,9 @@ defmodule TymeslotWeb.OAuthController do
   defp process_oauth_completion(conn, params) do
     pending = get_session(conn, :pending_oauth_registration)
 
-    case Auth.complete_social_registration(pending, params, ClientIP.request_opts(conn)) do
+    opts = [detected_locale: LocalePlug.detected_locale(conn)] ++ ClientIP.request_opts(conn)
+
+    case Auth.complete_social_registration(pending, params, opts) do
       # An address typed into the form, taken or free: nothing was created,
       # and both are answered with the same page, flash and session.
       {:ok, provider, :check_email, delivery} ->

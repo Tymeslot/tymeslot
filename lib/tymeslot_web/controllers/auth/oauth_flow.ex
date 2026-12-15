@@ -27,6 +27,7 @@ defmodule TymeslotWeb.OAuthFlow do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthFlow.State
+  alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.UserAuth
 
   @type provider :: Providers.provider()
@@ -112,13 +113,15 @@ defmodule TymeslotWeb.OAuthFlow do
           invitation_result()
   def handle_invitation_callback(conn, %{code: code, state: state, provider: provider}, token) do
     with {:ok, conn, code_verifier} <- validate_oauth_state(conn, state, provider) do
+      opts = [detected_locale: LocalePlug.detected_locale(conn)] ++ ClientIP.request_opts(conn)
+
       case Invitations.accept_with_provider(
              token,
              provider,
              code,
              code_verifier,
              callback_url(conn, provider),
-             ClientIP.request_opts(conn)
+             opts
            ) do
         {:ok, user} -> create_user_session(conn, user, provider)
         {:error, reason} -> {:error, reason, provider, conn}

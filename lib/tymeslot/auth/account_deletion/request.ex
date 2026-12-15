@@ -51,6 +51,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
 
   alias Tymeslot.Auth.Events
   alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
@@ -208,7 +209,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
       EmailScheduler.schedule_account_deletion_notice(%{
         email: pending.email,
         name: pending.name,
-        locale: pending.locale,
+        locale: RecipientLocale.locale_for(pending),
         scheduled_at: pending.deletion_scheduled_at,
         restorable: not Policy.immediate?(),
         timezone: Policy.user_timezone(pending.id)
