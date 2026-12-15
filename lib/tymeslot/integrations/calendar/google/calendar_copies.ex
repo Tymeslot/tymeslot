@@ -38,7 +38,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopies do
   run, so none of this needs recording between runs. The booking calendar
   is mostly read as a delta, which says nothing of an unchanged event it
   holds; the sync lists it in full before a sweep would delete another
-  calendar's row (`Google.SyncCycle`).
+  calendar's row, or a calendar with rows that is gone is de-selected
+  (`Google.SyncCycle`). A calendar that stops being used outside a sync leaves
+  its rows to a requested one (`Google.CopyHandover`).
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry

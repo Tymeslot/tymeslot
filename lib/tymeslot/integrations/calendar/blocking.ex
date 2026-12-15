@@ -50,6 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.CopyHandover
   alias Tymeslot.Integrations.Calendar.IntegrationWrites
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
@@ -127,18 +128,32 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
                fresh,
                apply_change(fresh.calendar_list, entry.id, requested)
              ) do
-        {:ok, {updated, starts_reading?(fresh, entry, requested)}}
+        {:ok, {updated, needs_sync?(fresh, entry, requested)}}
       end
     end)
-    |> read_mailbox()
+    |> request_needed_sync()
     |> invalidate_on_success()
+  end
+
+  defp needs_sync?(integration, entry, requested),
+    do:
+      starts_reading?(integration, entry, requested) or
+        leaves_copies?(integration, entry, requested)
+
+  # A meeting the booking calendar holds too may be cached under this calendar
+  # alone, and would stop blocking with it (`Google.CopyHandover`).
+  defp leaves_copies?(integration, entry, requested) do
+    changed = changed(entry, requested)
+
+    ((entry.selected and not changed.selected) or
+       (Selection.blocking?(entry) and not Selection.blocking?(changed))) and
+      CopyHandover.needed?(integration, [entry.id])
   end
 
   # Another person's mailbox is read only while a calendar of it blocks
   # (`Exchange.DelegatedAvailability`), so one that starts to block has no
   # busy time cached and would block nothing until the next scheduled sync.
-  # One is asked for at once instead. The write has happened either way, so a
-  # request that cannot be queued is logged rather than returned.
+  # One is asked for at once instead.
   defp starts_reading?(integration, entry, requested) do
     kind(integration, entry) == :exchange_delegated and not Selection.blocking?(entry) and
       Selection.blocking?(changed(entry, requested))
@@ -164,15 +179,17 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end
   end
 
-  defp read_mailbox({:ok, {updated, false}}), do: {:ok, updated}
+  # The write has happened either way, so a request that cannot be queued is
+  # logged rather than returned.
+  defp request_needed_sync({:ok, {updated, false}}), do: {:ok, updated}
 
-  defp read_mailbox({:ok, {updated, true}}) do
+  defp request_needed_sync({:ok, {updated, true}}) do
     case SyncSchedule.request_sync(updated) do
       {:ok, _job} ->
         :ok
 
       {:error, reason} ->
-        Logger.warning("Could not request a sync of a newly blocking mailbox",
+        Logger.warning("Could not request the sync a change to a calendar's use needs",
           calendar_integration_id: updated.id,
           error: LogFormat.reason(reason)
         )
@@ -181,7 +198,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     {:ok, updated}
   end
 
-  defp read_mailbox(error), do: error
+  defp request_needed_sync(error), do: error
 
   defp check(integration, entry, change) do
     kind = kind(integration, entry)
@@ -425,7 +442,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
         with {:ok, updated} <-
                Selection.persist_calendar_list(fresh, put(fresh.calendar_list, calendar_id, true)),
              {:ok, _updated} <-
-               read_mailbox({:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}),
+               request_needed_sync(
+                 {:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}
+               ),
              do: {:ok, :promoted}
 
       _blocking_or_unlisted ->
@@ -450,7 +469,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     |> CalendarSelectionQueries.with_locked(fn fresh ->
       with :ok <- guard.(fresh), do: write_default(fresh, calendar_id)
     end)
-    |> read_mailbox()
+    |> request_needed_sync()
     |> invalidate_on_success()
   end
 

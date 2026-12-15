@@ -1,11 +1,13 @@
 defmodule Tymeslot.Integrations.Calendar.Orchestration.WorkflowsTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
 
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
   import Tymeslot.Factory
   import Mox
 
@@ -61,6 +63,40 @@ defmodule Tymeslot.Integrations.Calendar.Orchestration.WorkflowsTest do
       assert Enum.find(updated.calendar_list, &(&1.id == kept)).selected == true
       assert Enum.find(updated.calendar_list, &(&1.id == "new")).selected == false
       assert updated.calendar_paths == [kept]
+    end
+
+    # Its meetings may stand in the booking calendar too, which only a sync
+    # that lists it in full finds out.
+    test "asks for a sync when a calendar gone from Google still has cached events" do
+      user = insert(:user)
+
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "google",
+          calendar_list: [
+            %{"id" => "kept", "name" => "Kept", "selected" => true},
+            %{"id" => "gone", "name" => "Gone", "selected" => true}
+          ]
+        )
+
+      insert(:provider_calendar_event,
+        calendar_integration: integration,
+        provider_calendar_id: "gone"
+      )
+
+      expect(GoogleCalendarAPIMock, :list_calendars, fn _client ->
+        {:ok, [%{"id" => "kept", "summary" => "Kept"}]}
+      end)
+
+      {:ok, _pid} = Workflows.refresh_calendar_list_async(integration.id, user.id, "comp_gone")
+
+      assert_receive {:calendar_list_refreshed, "comp_gone", _id, [%{id: "kept"}]}, 5000
+
+      assert_enqueued(
+        worker: SyncGoogleCalendarWorker,
+        args: %{calendar_integration_id: integration.id, list_booking_calendar: true}
+      )
     end
 
     test "handles discovery error by returning existing list" do

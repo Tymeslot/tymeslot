@@ -29,6 +29,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   refresh does), and a selection change or a default booking calendar that
   makes another person's mailbox block, which asks for a sync of that
   mailbox.
+
+  Switching off a Google calendar, or having it stop blocking, can ask for a
+  sync too (`Google.CopyHandover`), on the selection budget alone: an owner
+  switching off one calendar after another must not be refused part-way, and
+  the requests fold into the one sync job an integration has.
   """
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
