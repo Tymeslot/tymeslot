@@ -19,6 +19,8 @@ defmodule Tymeslot.Validation.Constraints do
   change it here — schemas and domain modules will pick it up automatically.
   """
 
+  alias Tymeslot.Utils.TextLength
+
   # Scheduling bounds
 
   @doc "The bounds both buffers share, in minutes."
@@ -326,7 +328,7 @@ defmodule Tymeslot.Validation.Constraints do
     limit = integration_name_length_range().last
 
     if String.trim(submitted) == stored_name,
-      do: max(limit, String.length(stored_name)),
+      do: max(limit, TextLength.count(stored_name)),
       else: limit
   end
 
