@@ -215,9 +215,7 @@
            [
              priority: :normal,
              allowed: [
-               {"lib/tymeslot/infrastructure/error_tracking/oban_outcomes.ex", [Tymeslot.Jobs]},
-               {"lib/tymeslot/security/field_validators/integration_name_validator.ex",
-                [Tymeslot.Validation]}
+               {"lib/tymeslot/infrastructure/error_tracking/oban_outcomes.ex", [Tymeslot.Jobs]}
              ]
            ]},
           # The block below mechanises rules that were previously enforced by
