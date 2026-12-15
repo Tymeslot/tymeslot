@@ -17,6 +17,10 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
       reminders, as were its guests;
     * a guest who declined is not coming.
 
+  An email about the meeting that was already being sent when the room came is
+  the exception to the first of these: it was composed without the link, and
+  whom it reached is known only once it ends. So the job waits for it.
+
   Each send is claimed on the job (`DeliveryClaims`), so a retry writes only
   to whoever was missed.
   """
@@ -26,6 +30,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.GuestQueries
@@ -46,6 +51,11 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   @meeting_over "Meeting already over"
   @room_gone "Meeting no longer has a video room"
 
+  # An email job takes seconds. One still marked as running long after has
+  # died with its node, and is not waited for.
+  @wait_seconds 10
+  @longest_wait_seconds 10 * 60
+
   @impl Handler
   def expected_discard?(reason),
     do: reason in [@not_confirmed, @slot_void, @meeting_over, @room_gone]
@@ -55,9 +65,24 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   left its video room since the room was attached. A meeting under way still
   gets it: that is when a guest without a link needs it most.
   """
-  @spec handle_video_link_emails(%{String.t() => term()}, DeliveryClaims.job_id()) ::
-          :ok | {:error, term()} | {:discard, String.t()}
-  def handle_video_link_emails(%{"meeting_id" => meeting_id}, job_id) do
+  @spec handle_video_link_emails(%{String.t() => term()}, Oban.Job.t() | nil) ::
+          :ok | {:error, term()} | {:discard, String.t()} | {:snooze, pos_integer()}
+  def handle_video_link_emails(%{"meeting_id" => meeting_id}, job) do
+    if announcement_in_flight?(meeting_id, job),
+      do: {:snooze, @wait_seconds},
+      else: send_links(meeting_id, job && job.id)
+  end
+
+  # The job is inserted as the room is attached, so an email job that began
+  # before then may have read the meeting without it.
+  defp announcement_in_flight?(meeting_id, %Oban.Job{inserted_at: %DateTime{} = attached} = job) do
+    DateTime.diff(Clock.utc_now(), attached) < @longest_wait_seconds and
+      Jobs.earlier_job_executing?(job.worker, meeting_id, %{job | attempted_at: attached})
+  end
+
+  defp announcement_in_flight?(_meeting_id, _job), do: false
+
+  defp send_links(meeting_id, job_id) do
     MeetingEmails.with_meeting(meeting_id, "video link emails", fn meeting ->
       case overtaken(meeting) do
         nil ->

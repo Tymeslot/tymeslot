@@ -81,7 +81,7 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_end_change_emails" =>
       {["meeting_id", "start_time"], {EndChangeEmails, :handle_end_change_emails, :with_job_id}},
     "send_video_link_emails" =>
-      {["meeting_id"], {VideoLinkEmails, :handle_video_link_emails, :with_job_id}},
+      {["meeting_id"], {VideoLinkEmails, :handle_video_link_emails, :with_job}},
     "send_reminder_emails" =>
       {["meeting_id", "reminder_value", "reminder_unit", "relevant_until"],
        {MeetingEmails, :handle_reminder_emails}},

@@ -150,6 +150,46 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
       assert received_emails() == %{}
     end
 
+    test "gets the link after a confirmation that was being sent as the room came",
+         %{meeting: meeting} do
+      provider_down()
+      assert {:snooze, _seconds} = run_room_job(meeting, true, attempt: 5)
+
+      # The confirmation has read the meeting and is on its way, unstamped.
+      assert [confirmation] = confirmation_jobs()
+      start_job(confirmation)
+
+      expect_mirotalk_success()
+      assert :ok = run_room_job(meeting, true, attempt: 6)
+
+      assert [link_job] = link_jobs()
+      assert {:snooze, _seconds} = EmailWorker.perform(%{link_job | attempt: 1})
+      assert received_emails() == %{}
+
+      # It arrives without the link, and only then is it known whom it told.
+      meeting |> Repo.reload!() |> Changeset.change(attendee_email_sent: true) |> Repo.update!()
+      confirmation |> Changeset.change(state: "completed") |> Repo.update!()
+
+      assert :ok = EmailWorker.perform(%{link_job | attempt: 2})
+      assert received_emails()[meeting.attendee_email].subject =~ @link_subject
+    end
+
+    test "is not held up by an email job that died with its node", %{meeting: meeting} do
+      provider_down()
+      assert {:snooze, _seconds} = run_room_job(meeting, true, attempt: 5)
+      assert [confirmation] = confirmation_jobs()
+      deliver_emails()
+      expect_mirotalk_success()
+      assert :ok = run_room_job(meeting, true, attempt: 6)
+
+      start_job(confirmation, hours_ago: 2)
+      assert [link_job] = link_jobs()
+      waited_since = DateTime.add(DateTime.utc_now(), -1, :hour)
+
+      assert :ok = EmailWorker.perform(%{link_job | attempt: 1, inserted_at: waited_since})
+      assert received_emails()[meeting.attendee_email].subject =~ @link_subject
+    end
+
     test "sends nothing once the meeting is cancelled", %{meeting: meeting} do
       provider_down()
       assert {:snooze, _seconds} = run_room_job(meeting, true, attempt: 5)
@@ -390,6 +430,19 @@ defmodule Tymeslot.Workers.VideoRoom.LateLinkTest do
 
   defp link_jobs,
     do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_video_link_emails"})
+
+  defp confirmation_jobs,
+    do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_confirmation_emails"})
+
+  # Marks the job as running since `hours_ago`, as another node's queue would.
+  defp start_job(job, opts \\ []) do
+    started = DateTime.add(DateTime.utc_now(), -Keyword.get(opts, :hours_ago, 1), :hour)
+
+    job
+    |> Repo.reload!()
+    |> Changeset.change(state: "executing", attempted_at: started)
+    |> Repo.update!()
+  end
 
   # Runs the queued email jobs and answers what they sent to anybody but the
   # host, by recipient.
