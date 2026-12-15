@@ -33,6 +33,7 @@ defmodule Tymeslot.CalendarGrid.BlockTime do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Profiles
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
   @typedoc """
@@ -224,7 +225,7 @@ defmodule Tymeslot.CalendarGrid.BlockTime do
       start_time: local_start |> DateTime.to_time() |> Time.truncate(:second),
       ends_on: ends_on,
       end_time: end_time,
-      label: String.slice(title, 0, Constraints.time_off_label_max_length())
+      label: TextLength.cut(title, Constraints.time_off_label_max_length())
     }
 
     case TimeOff.create(profile.id, attrs) do
