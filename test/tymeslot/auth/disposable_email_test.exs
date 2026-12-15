@@ -44,6 +44,16 @@ defmodule Tymeslot.Auth.DisposableEmailTest do
       assert DisposableEmail.disposable?("someone@a.b.mailinator.com")
     end
 
+    test "is true at a listed domain spelt with full-width letters" do
+      assert DisposableEmail.disposable?("someone@ｍailinator.com")
+      assert DisposableEmail.disposable?("someone@mx.ＭＡＩＬＩＮＡＴＯＲ.com")
+    end
+
+    test "is false at an internationalised domain that is not listed or has no ASCII form" do
+      refute DisposableEmail.disposable?("jürgen@müller.de")
+      refute DisposableEmail.disposable?("someone@\u{301}mailinator.com")
+    end
+
     test "is false at a domain that only ends in the same letters" do
       refute DisposableEmail.disposable?("someone@ordinarymailinator.com")
     end

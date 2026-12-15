@@ -39,7 +39,7 @@ defmodule Tymeslot.Auth.DisposableEmail do
   @spec disposable?(String.t()) :: boolean()
   def disposable?(email) when is_binary(email) do
     AppEnv.get_env(:tymeslot, :block_disposable_emails, true) and
-      email |> String.split("@") |> List.last() |> String.downcase() |> listed?(domains())
+      email |> domain() |> listed?(domains())
   end
 
   @doc "The shipped domains."
@@ -54,6 +54,20 @@ defmodule Tymeslot.Auth.DisposableEmail do
       domains ->
         domains
     end
+  end
+
+  defp domain(email) do
+    domain = email |> String.split("@") |> List.last() |> String.downcase()
+    if domain =~ ~r/[^\x00-\x7F]/, do: to_ascii(domain), else: domain
+  end
+
+  # The list is in ASCII, and a mail server may read an internationalised
+  # domain in its ASCII form, where full-width letters become plain ones.
+  # `:idna` exits on a label it refuses; such a domain is on no list.
+  defp to_ascii(domain) do
+    domain |> String.to_charlist() |> :idna.encode([:uts46]) |> List.to_string()
+  catch
+    kind, _reason when kind in [:exit, :error] -> domain
   end
 
   defp listed?(domain, domains) do
