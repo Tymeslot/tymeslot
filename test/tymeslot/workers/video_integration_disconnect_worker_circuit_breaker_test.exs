@@ -14,7 +14,7 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerCircuitBreakerTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Repo
   alias Tymeslot.Test.LogCapture

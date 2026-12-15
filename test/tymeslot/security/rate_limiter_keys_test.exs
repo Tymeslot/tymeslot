@@ -93,6 +93,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     altcha_challenge: {@ip, ["altcha:challenge:203.0.113.9"]},
     analytics_visitor: {"abc123", ["analytics:visitor:abc123"]},
     analytics_ip: {@ip, ["analytics:ip:203.0.113.9"]},
+    live_socket_frames: {"#PID<0.42.0>", ["live_socket_frames:#PID<0.42.0>"]},
     username_change: {"user:42", ["username_change:user:42"]},
     username_check: {"user:42", ["username_check:user:42"]},
     webhook_write: {42, ["webhook_write:42"]},

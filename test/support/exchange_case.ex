@@ -29,8 +29,8 @@ defmodule Tymeslot.ExchangeCase do
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
 
   @types_ns "http://schemas.microsoft.com/exchange/services/2006/types"
   @messages_ns "http://schemas.microsoft.com/exchange/services/2006/messages"
@@ -67,7 +67,7 @@ defmodule Tymeslot.ExchangeCase do
   Every EWS request runs through it, so a run of stubbed transport failures
   leaves that host's breaker open, and later requests in the same test are
   answered `{:error, :circuit_open}` instead of whatever was stubbed. Each test
-  has breakers of its own (see `Tymeslot.Infrastructure.ProviderBreakers`), so
+  has breakers of its own (see `Tymeslot.Integrations.Shared.ProviderBreakers`), so
   this is only needed within one test. The provider-level breaker is reset too,
   since that is the one a base URL with no parseable host falls back to.
   """

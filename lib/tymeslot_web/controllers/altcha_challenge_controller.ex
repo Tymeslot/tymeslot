@@ -11,7 +11,7 @@ defmodule TymeslotWeb.AltchaChallengeController do
 
   use TymeslotWeb, :controller
 
-  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 

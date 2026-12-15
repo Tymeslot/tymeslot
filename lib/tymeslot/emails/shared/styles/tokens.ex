@@ -193,10 +193,9 @@ defmodule Tymeslot.Emails.Shared.Styles.Tokens do
   Full token map for an intent. Raises on unknown input — intents are
   declared by the caller, never inferred or guessed.
 
-  `:confirmed` resolves against the configured brand accent, so a self-hosted
-  instance that has set one gets its own colour everywhere the brand family
-  is used. An unset or unparseable accent falls back to the hand-tuned
-  turquoise, which is what ships by default.
+  `:confirmed` is the brand family (`BrandPalette.family/0`): the host's
+  booking-page colour in an email about their bookings, else the instance's
+  accent, else the hand-tuned turquoise that ships by default.
   """
   @spec intent(intent()) :: intent_tokens()
   def intent(:confirmed), do: family_tokens(BrandPalette.family())

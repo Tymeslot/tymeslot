@@ -543,10 +543,11 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
 
   # If the move emptied the old meeting, it was cancelled with the move, or
   # held for verification again beside held seats, and that is finished here
-  # (calendar event deleted). The returned `t:Seats.slot_outcome/0` is what
-  # the organiser's one email about the move then says of the old slot:
-  # empty and free, or cancelled while held seats keep its time. Otherwise
-  # the old event is refreshed so its attendee list drops the mover.
+  # (calendar event deleted). The returned
+  # `t:Tymeslot.Meetings.Seats.slot_outcome/0` is what the organiser's one
+  # email about the move then says of the old slot: empty and free, or
+  # cancelled while held seats keep its time. Otherwise the old event is
+  # refreshed so its attendee list drops the mover.
   defp finish_old_meeting(_old_meeting, {:cancelled, cancelled_meeting}) do
     Cancel.finalise_cancellation(cancelled_meeting)
     :freed

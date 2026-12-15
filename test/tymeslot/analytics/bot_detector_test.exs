@@ -24,6 +24,11 @@ defmodule Tymeslot.Analytics.BotDetectorTest do
       assert BotDetector.bot?("python-requests/2.31.0")
     end
 
+    test "flags browsers that declare themselves headless" do
+      assert BotDetector.bot?("Mozilla/5.0 (X11; Linux x86_64) HeadlessChrome/159.0.0.0")
+      assert BotDetector.bot?("Mozilla/5.0 (Unknown; Linux x86_64) PhantomJS/2.1.1")
+    end
+
     test "does not flag real browser user agents" do
       refute BotDetector.bot?(
                "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15"

@@ -1,8 +1,8 @@
 defmodule TymeslotWeb.Dashboard.PaymentsController do
   @moduledoc """
-  Controller for payments-dashboard side effects that need a full
-  redirect (rather than a LiveView push_navigate): the start of the Stripe
-  Connect authorisation and the callback Stripe sends the host back to.
+  The callback Stripe sends a host back to from its Connect authorisation
+  page. The payments settings start that authorisation
+  (`TymeslotWeb.Dashboard.PaymentsSettings.StripeConsent`).
   """
 
   use TymeslotWeb, :controller
@@ -16,37 +16,20 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
-  @spec connect(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def connect(conn, _params) do
-    user = conn.assigns.current_user
-
-    # `start_onboarding/1` enforces the feature gate itself, so a forged POST
-    # cannot start onboarding even though the UI hides the button.
-    case MeetingPayments.start_onboarding(user) do
-      {:ok, %{url: url}} ->
-        redirect(conn, external: url)
-
-      {:error, reason} ->
-        Logger.warning("Stripe Connect onboarding could not be started",
-          user_id: user.id,
-          reason: LogFormat.reason(reason)
-        )
-
-        flash_error(conn, connect_error_message(reason))
-    end
-  end
-
   @spec callback(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def callback(conn, %{"error" => "access_denied"}) do
+  def callback(conn, %{"error" => "access_denied"} = params) do
+    cancel_attempt(conn, params)
+
     conn
     |> put_flash(:info, dgettext("dashboard_payments", "Stripe connection cancelled."))
     |> redirect(to: ~p"/dashboard/payments")
   end
 
   # Neither the code, the state nor Stripe's error description is logged.
-  def callback(conn, %{"error" => error}) when is_binary(error) do
+  def callback(conn, %{"error" => error} = params) when is_binary(error) do
+    cancel_attempt(conn, params)
     Logger.info("Stripe Connect authorisation returned an error", error: error)
-    flash_error(conn, connect_error_message(:oauth_failed))
+    flash_error(conn, error_message(:oauth_failed))
   end
 
   def callback(conn, %{"code" => code, "state" => state})
@@ -76,23 +59,18 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
     end
   end
 
-  def callback(conn, _params), do: flash_error(conn, connect_error_message(:invalid_state))
+  def callback(conn, _params), do: flash_error(conn, error_message(:invalid_state))
+
+  defp cancel_attempt(conn, %{"state" => state}) when is_binary(state),
+    do: MeetingPayments.cancel_oauth(conn.assigns.current_user, state)
+
+  defp cancel_attempt(_conn, _params), do: :ok
 
   defp flash_error(conn, message) do
     conn
     |> put_flash(:error, message)
     |> redirect(to: ~p"/dashboard/payments")
   end
-
-  defp error_message(:oauth_not_configured),
-    do:
-      dgettext(
-        "dashboard_payments",
-        "Stripe payments are not fully set up on this server. Please contact the administrator."
-      )
-
-  defp error_message(:already_connected),
-    do: dgettext("dashboard_payments", "A Stripe account is already connected.")
 
   defp error_message(reason)
        when reason in [:invalid_state, :user_mismatch, :expired_state, :state_already_used],
@@ -125,14 +103,6 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
 
   defp error_message(reason), do: PaymentsAccessMessage.for_reason(reason)
 
-  # The start path's catch-all.
-  defp connect_error_message(reason) do
-    error_message(reason) ||
-      dgettext("dashboard_payments", "Could not start Stripe connection. Please try again.")
-  end
-
-  # The callback's catch-all, for a failure after Stripe approved (a changeset
-  # error, say): the host has not "started" anything, so this says the
-  # connection did not complete.
+  # The catch-all, for a failure after Stripe approved (a changeset error, say).
   defp callback_error_message(reason), do: error_message(reason) || error_message(:oauth_failed)
 end

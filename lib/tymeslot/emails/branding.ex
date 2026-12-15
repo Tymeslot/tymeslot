@@ -162,9 +162,8 @@ defmodule Tymeslot.Emails.Branding do
   # This runs on the unconditional per-email path (every template ultimately
   # calls `logo_bytes/0`), so a detached volume or a deleted file must not log
   # once per email — that is one warning-level line, with an absolute
-  # filesystem path, per send, forever. Memoised the same way
-  # `BrandPalette` memoises its derived family: a `:persistent_term` slot that
-  # a changed setting simply replaces, so a genuinely new missing path (a
+  # filesystem path, per send, forever. The path warned about is held in a
+  # `:persistent_term` slot that a changed setting simply replaces, so a genuinely new missing path (a
   # different logo was configured and is also missing) still gets reported.
   @missing_logo_warning_key {__MODULE__, :missing_logo_warned_path}
 

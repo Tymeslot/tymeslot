@@ -36,7 +36,7 @@ defmodule CredoChecks.DomainLayerBoundaryTest do
     end
 
     test "only the forbidden entries of a multi-alias" do
-      "  alias TymeslotWeb.{Endpoint, Helpers.DateFormat}"
+      "  alias TymeslotWeb.{Gettext, Helpers.DateFormat}"
       |> check()
       |> assert_issue(fn issue -> assert issue.trigger == "TymeslotWeb.Helpers.DateFormat" end)
     end
@@ -52,7 +52,16 @@ defmodule CredoChecks.DomainLayerBoundaryTest do
     end
 
     test "a module whose name only begins like an allowed one" do
-      "  alias TymeslotWeb.EndpointHelpers" |> check() |> assert_issue()
+      "  alias TymeslotWeb.GettextHelpers" |> check() |> assert_issue()
+    end
+
+    test "the endpoint" do
+      """
+        alias TymeslotWeb.Endpoint
+        def url, do: Endpoint.url()
+      """
+      |> check()
+      |> assert_issue(fn issue -> assert issue.trigger == "TymeslotWeb.Endpoint" end)
     end
 
     test "either web namespace, in either repo's domain" do
@@ -63,12 +72,11 @@ defmodule CredoChecks.DomainLayerBoundaryTest do
   end
 
   describe "accepted cases" do
-    test "the Gettext backend, modules below it and the endpoint" do
+    test "the Gettext backends and modules below them" do
       """
         use Gettext, backend: TymeslotWeb.Gettext
         use TymeslotWeb.Gettext.Audience, :organizer
-        alias TymeslotWeb.Endpoint
-        def url, do: Endpoint.url()
+        use Gettext, backend: TymeslotSaasWeb.Gettext
       """
       |> check()
       |> refute_issues()

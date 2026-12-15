@@ -11,10 +11,10 @@ defmodule Tymeslot.Bookings.TeamsOutlookBookingTest do
   both orders are walked here, through the real Outlook calendar client and
   Teams provider with only Microsoft Graph (HTTP) mocked.
 
-  Graph mails the attendees of an organiser's event on every write to it, so
-  the event is also written only once: an event written to switch the meeting
-  on, and again to add its link, reached the guest as an invitation and two
-  updates (#191).
+  The event is also written only once, with the meeting already on it, rather
+  than again to switch the meeting on and again to add its link. Graph mails an
+  event's attendees on every write, so the guest is not one: the link reaches
+  them in Tymeslot's own confirmation.
   """
 
   use Tymeslot.DataCase, async: true
@@ -120,19 +120,49 @@ defmodule Tymeslot.Bookings.TeamsOutlookBookingTest do
     assert_one_event_carrying_the_meeting(meeting)
   end
 
+  # The guest is not on the Outlook event, so nothing but this email brings
+  # them the link.
+  test "the guest's confirmation waits for the meeting and carries its link", %{
+    meeting: meeting
+  } do
+    use_runtime_calendar()
+    report_graph_requests()
+    with_scoped_config(:tymeslot, email_service_module: Tymeslot.Emails.EmailService)
+
+    assert :ok = run_video_job(meeting)
+    Oban.drain_queue(queue: :emails)
+    assert emails_to_guest() == []
+
+    run_calendar_jobs()
+    assert :ok = run_video_job(meeting)
+    Oban.drain_queue(queue: :emails)
+
+    assert [confirmation] = emails_to_guest()
+    assert confirmation.text_body =~ join_url()
+  end
+
+  defp emails_to_guest(found \\ []) do
+    receive do
+      {:email, %{to: [{_name, "ada@example.com"}]} = email} -> emails_to_guest([email | found])
+      {:email, _to_host} -> emails_to_guest(found)
+    after
+      0 -> Enum.reverse(found)
+    end
+  end
+
   defp assert_one_event_carrying_the_meeting(meeting) do
     requests = graph_requests()
 
-    # One write in all: the calendar job creating the booking's event, with
-    # the guest and the Teams meeting on it, so Graph sends one invitation
-    # that carries the meeting. A POST to /me/events would be the Teams
-    # meeting's own event, and any PATCH an update mailed to the guest.
+    # One write in all: the calendar job creating the booking's event with
+    # the Teams meeting on it. A POST to /me/events would be the Teams
+    # meeting's own event.
     assert [{:post, post_url, created}] =
              for({method, _url, _body} = req <- requests, method != :get, do: req)
 
     assert post_url == "#{@graph}/me/calendars/#{@calendar_id}/events"
     assert created["isOnlineMeeting"] == true
-    assert ["ada@example.com"] = for(a <- created["attendees"], do: a["emailAddress"]["address"])
+    refute Map.has_key?(created, "attendees")
+    assert created["body"]["content"] =~ "ada@example.com"
 
     updated = Repo.get!(MeetingSchema, meeting.id)
     assert updated.provider_event_id == @booking_event

@@ -31,6 +31,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.ConnectAccounts
   alias Tymeslot.Profiles
+  alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Dashboard.PaymentsSettings.StripeConsent
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
   import TymeslotWeb.Dashboard.PaymentsSettings.ConnectCta, only: [connect_cta: 1]
@@ -64,6 +66,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
      # Closed until the hub says otherwise.
      |> assign(payments_access: :none, access_message: nil)
      |> assign(profile: nil, time_format: "24h")
+     |> assign(session_token: nil, awaiting_identity: nil, connecting: false)
      |> assign(:checking_status, false)
      |> assign(:payments, [])
      |> assign(:outstanding_refunds, [])
@@ -74,6 +77,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
 
   @impl Phoenix.LiveComponent
   @spec update(map(), Phoenix.LiveView.Socket.t()) :: {:ok, Phoenix.LiveView.Socket.t()}
+  def update(%{identity_confirmed: confirmed?}, socket),
+    do: ConfirmIdentityComponent.resume(socket, confirmed?, &handle_event/3)
+
   def update(assigns, socket) do
     socket = assign(socket, assigns)
 
@@ -122,11 +128,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
       />
 
       <div :if={@payments_access == :full and is_nil(@connect_account)}>
-        <.connect_cta />
+        <.connect_cta myself={@myself} connecting={@connecting} />
       </div>
 
       <div :if={@payments_access == :full and not is_nil(@connect_account)} class="space-y-8">
-        <.status_card account={@connect_account} myself={@myself} checking={@checking_status} />
+        <.status_card
+          account={@connect_account}
+          myself={@myself}
+          checking={@checking_status}
+          connecting={@connecting}
+        />
 
         <%!--
           The operational sections (currency, payments, stats) only make sense
@@ -175,6 +186,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
   # ── Event handlers ────────────────────────────────────────────────
 
   @impl Phoenix.LiveComponent
+  def handle_event("connect_stripe", _params, socket),
+    do: {:noreply, StripeConsent.connect(socket)}
+
   def handle_event("open_disconnect_modal", _params, socket) do
     {:noreply, ModalHook.show_modal(socket, :disconnect)}
   end

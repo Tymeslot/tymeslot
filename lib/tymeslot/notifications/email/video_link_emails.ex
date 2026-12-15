@@ -1,0 +1,175 @@
+defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
+  @moduledoc """
+  Sends the join link to the people of a meeting that was announced before
+  its video room existed, each with their own link and an updated calendar
+  entry: the booker, or every live participant of a group meeting, and their
+  guests. The host is not written to; their calendar and dashboard show it.
+
+  `Tymeslot.Meetings.VideoRoomAttachment` schedules the job as it attaches
+  the room, and only for a meeting whose announcement went out without a
+  link.
+
+  Not everyone on such a meeting is owed the email:
+
+    * somebody whose own confirmation is still to be sent finds the link in
+      it, since emails are composed as they are sent;
+    * a group seat booked with a series was told its links come with the
+      reminders, as were its guests;
+    * a guest who declined is not coming.
+
+  An email about the meeting that was already being sent when the room came is
+  the exception to the first of these: it was composed without the link, and
+  whom it reached is known only once it ends. So the job waits for it.
+
+  Each send is claimed on the job (`DeliveryClaims`), so a retry writes only
+  to whoever was missed.
+  """
+
+  require Logger
+
+  alias Tymeslot.Clock
+  alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Jobs
+  alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.GuestQueries
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.Recipient
+  alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Email.MeetingEmails
+  alias Tymeslot.Notifications.GuestNotifications
+
+  @behaviour Handler
+
+  @not_confirmed "Meeting not confirmed"
+  @slot_void "Meeting time no longer holds"
+  @meeting_over "Meeting already over"
+  @room_gone "Meeting no longer has a video room"
+
+  # An email job takes seconds. One still marked as running long after has
+  # died with its node, and is not waited for.
+  @wait_seconds 10
+  @longest_wait_seconds 10 * 60
+
+  @impl Handler
+  def expected_discard?(reason),
+    do: reason in [@not_confirmed, @slot_void, @meeting_over, @room_gone]
+
+  @doc """
+  Sends the link, unless the meeting has been called off, is over, or has
+  left its video room since the room was attached. A meeting under way still
+  gets it: that is when a guest without a link needs it most.
+  """
+  @spec handle_video_link_emails(%{String.t() => term()}, Oban.Job.t() | nil) ::
+          :ok | {:error, term()} | {:discard, String.t()} | {:snooze, pos_integer()}
+  def handle_video_link_emails(%{"meeting_id" => meeting_id}, job) do
+    if announcement_in_flight?(meeting_id, job),
+      do: {:snooze, @wait_seconds},
+      else: send_links(meeting_id, job && job.id)
+  end
+
+  # The job is inserted as the room is attached, so an email job that began
+  # before then may have read the meeting without it.
+  defp announcement_in_flight?(meeting_id, %Oban.Job{inserted_at: %DateTime{} = attached} = job) do
+    DateTime.diff(Clock.utc_now(), attached) < @longest_wait_seconds and
+      Jobs.earlier_job_executing?(job.worker, meeting_id, %{job | attempted_at: attached})
+  end
+
+  defp announcement_in_flight?(_meeting_id, _job), do: false
+
+  defp send_links(meeting_id, job_id) do
+    MeetingEmails.with_meeting(meeting_id, "video link emails", fn meeting ->
+      case overtaken(meeting) do
+        nil ->
+          DeliveryOutcome.from_results(
+            "video link",
+            [meeting_id: meeting_id],
+            attendee_results(meeting, job_id) ++ guest_results(meeting, job_id)
+          )
+
+        reason ->
+          Logger.info("Skipping video link emails overtaken by a later change",
+            meeting_id: meeting_id,
+            reason: reason
+          )
+
+          {:discard, reason}
+      end
+    end)
+  end
+
+  defp overtaken(meeting) do
+    cond do
+      not MeetingState.confirmed?(meeting) -> @not_confirmed
+      MeetingState.slot_void?(meeting) -> @slot_void
+      not DateTime.after?(meeting.end_time, Clock.utc_now()) -> @meeting_over
+      is_nil(meeting.meeting_url) -> @room_gone
+      true -> nil
+    end
+  end
+
+  defp attendee_results(meeting, job_id) do
+    for recipient <- recipients(meeting) do
+      DeliveryClaims.once(job_id, "video_link:#{recipient_key(recipient)}", fn ->
+        Config.email_service_module().send_video_link_to_attendee(
+          recipient.email,
+          AppointmentBuilder.from_meeting(meeting, recipient, nil)
+        )
+      end)
+    end
+  end
+
+  defp guest_results(meeting, job_id) do
+    meeting.id
+    |> GuestQueries.list_live_for_meeting()
+    |> Enum.filter(&guest_owed_link?(&1, meeting))
+    |> GuestNotifications.with_inviter_details(meeting, AppointmentBuilder.from_meeting(meeting))
+    |> Enum.map(fn {guest, details} ->
+      DeliveryClaims.once(job_id, "video_link:guest:#{guest.id}", fn ->
+        Config.email_service_module().send_guest_video_link(
+          guest.email,
+          GuestNotifications.guest_details(details, guest)
+        )
+      end)
+    end)
+  end
+
+  defp recipients(meeting) do
+    cond do
+      MeetingSchema.group?(meeting) ->
+        meeting.id
+        |> ParticipantQueries.list_live_for_meeting()
+        |> Enum.filter(&(is_nil(&1.series_id) and not is_nil(&1.confirmation_sent_at)))
+        |> Enum.map(&Recipient.from_participant/1)
+
+      meeting.attendee_email_sent or confirmed_with_series?(meeting) ->
+        Meetings.recipients(meeting)
+
+      true ->
+        []
+    end
+  end
+
+  defp guest_owed_link?(%{status: :declined}, _meeting), do: false
+
+  defp guest_owed_link?(%{participant: %ParticipantSchema{series_id: nil}} = guest, _meeting),
+    do: not is_nil(guest.confirmation_sent_at)
+
+  defp guest_owed_link?(%{participant: %ParticipantSchema{}}, _meeting), do: false
+
+  defp guest_owed_link?(guest, meeting),
+    do: not is_nil(guest.confirmation_sent_at) or confirmed_with_series?(meeting)
+
+  # A session of a series is confirmed by the series' own email, which stamps
+  # nothing on the session. It owes a link only once it has been rescheduled
+  # on its own.
+  defp confirmed_with_series?(meeting), do: not is_nil(meeting.series_id)
+
+  defp recipient_key(%Recipient{kind: :participant, participant_id: id}), do: "participant:#{id}"
+  defp recipient_key(%Recipient{}), do: "attendee"
+end

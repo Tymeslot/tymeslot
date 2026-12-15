@@ -16,8 +16,8 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
   import TymeslotWeb.E2E.BookerSteps
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Slugs
@@ -35,7 +35,7 @@ defmodule TymeslotWeb.E2E.DateTimePickerTest do
   describe "the event panel's Starts and Ends" do
     setup do
       TestMocks.stub_no_calendar_events()
-      AvailabilityCache.clear_all()
+      Cache.clear_all()
       test_pid = self()
 
       Mox.stub(CalendarMock, :update_event, fn uid, _payload, _context ->

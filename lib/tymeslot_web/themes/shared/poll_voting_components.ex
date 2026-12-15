@@ -18,7 +18,7 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Infrastructure.Security.RecaptchaHelpers
+  alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Polls.PollParticipantSchema
   alias Tymeslot.Timezones

@@ -35,9 +35,6 @@ defmodule Tymeslot.Features do
         {:error, :feature_disabled} = error ->
           error
 
-        {:error, :pro_required} = error ->
-          error
-
         {:error, :stripe_required} = error ->
           error
 

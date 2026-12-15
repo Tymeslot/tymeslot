@@ -10,8 +10,8 @@ defmodule TymeslotWeb.E2E.BotProtectionSignupTest do
   import TymeslotWeb.E2E.BookerSteps, only: [wait_for_captcha: 1]
 
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Captcha.SpentChallengeSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.SpentChallengeSchema
 
   @moduletag :e2e
   @moduletag :auth

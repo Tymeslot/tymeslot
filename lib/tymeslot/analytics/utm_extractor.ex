@@ -22,6 +22,8 @@ defmodule Tymeslot.Analytics.UtmExtractor do
   same for every visitor from that network.
   """
 
+  alias Tymeslot.Utils.TextLength
+
   @utm_keys ~w(utm_source utm_medium utm_campaign utm_content utm_term)
 
   # Allowlist of non-UTM attribution params preserved in `tracking_params`.
@@ -83,7 +85,7 @@ defmodule Tymeslot.Analytics.UtmExtractor do
 
     Enum.reduce(params, base, fn
       {k, v}, acc when is_binary(k) and is_binary(v) ->
-        place(acc, k, truncate(v))
+        place(acc, k, TextLength.cut(v, @max_value_length))
 
       _other, acc ->
         acc
@@ -97,7 +99,7 @@ defmodule Tymeslot.Analytics.UtmExtractor do
   def referrer_host(url) when is_binary(url) do
     case URI.parse(url) do
       %URI{host: host} when is_binary(host) and host != "" ->
-        host |> String.downcase() |> String.slice(0, 255)
+        host |> String.downcase() |> TextLength.cut(@max_value_length)
 
       _other ->
         nil
@@ -145,7 +147,4 @@ defmodule Tymeslot.Analytics.UtmExtractor do
       end
     end)
   end
-
-  defp truncate(value) when byte_size(value) <= @max_value_length, do: value
-  defp truncate(value), do: String.slice(value, 0, @max_value_length)
 end

@@ -18,6 +18,7 @@ defmodule Tymeslot.Auth.EmailChange do
 
   alias Tymeslot.Auth.{
     AccountTokens,
+    DisposableEmail,
     ErrorFormatter,
     RateLimit,
     Session,
@@ -145,7 +146,11 @@ defmodule Tymeslot.Auth.EmailChange do
   # current password is held only to login's presence and length rules.
   defp validate_input(new_email, current_password) do
     email_result =
-      InputProcessor.validate_field(new_email, :email, universal_opts: [allow_html: false])
+      with {:ok, email} <-
+             InputProcessor.validate_field(new_email, :email, universal_opts: [allow_html: false]),
+           :ok <- DisposableEmail.check(email) do
+        {:ok, email}
+      end
 
     errors =
       Enum.reduce(

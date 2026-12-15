@@ -15,9 +15,9 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.IcsImport
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Utils.EventValidator
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
@@ -566,8 +566,8 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
     end
 
     test "drops the user's cached availability and syncs the calendar", ctx do
-      key = AvailabilityCache.booking_window_events_key(ctx.user.id)
-      :ok = AvailabilityCache.put(key, :cached)
+      key = Cache.booking_window_events_key(ctx.user.id)
+      :ok = Cache.put(key, :cached)
 
       expect(Tymeslot.CalendarMock, :create_event, fn data, _context ->
         {:ok, CreatedEvent.new(data.uid)}
@@ -576,7 +576,7 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert {:ok, %{created: 1}} =
                CalendarGrid.import_ics(ctx.user.id, ctx.integration.id, nil, ctx.plan)
 
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
 
       assert_enqueued(
         worker: SyncCalDavCalendarWorker,

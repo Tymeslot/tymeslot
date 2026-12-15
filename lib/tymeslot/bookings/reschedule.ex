@@ -211,7 +211,9 @@ defmodule Tymeslot.Bookings.Reschedule do
        ) do
     # Booking a new time settles any pending organizer reschedule request
     # (`reschedule_requested_at` is cleared), and the reminder tracking and
-    # external-change flags described the old time, so they are reset.
+    # external-change flags described the old time, so they are reset. So is
+    # the mark of an announcement made without a join link: the move is
+    # announced afresh, and marks the meeting again if it has no link either.
     #
     # The location lands in the same write as the times, so the calendar job
     # scheduled below already carries it.
@@ -239,7 +241,8 @@ defmodule Tymeslot.Bookings.Reschedule do
         reminders_sent: [],
         reminder_email_sent: false,
         calendar_sync_status: nil,
-        calendar_sync_status_dismissed_at: nil
+        calendar_sync_status_dismissed_at: nil,
+        announced_without_link_at: nil
       }
       |> Map.merge(RescheduleGate.attributes(meeting_type, start_dt, meeting))
       |> Map.merge(VideoRoomJoinUrls.refreshed_join_url_attrs(meeting, start_dt))

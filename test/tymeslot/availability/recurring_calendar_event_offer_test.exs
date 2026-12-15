@@ -13,9 +13,9 @@ defmodule Tymeslot.Availability.RecurringCalendarEventOfferTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.Create
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
   alias Tymeslot.TestMocks
@@ -121,7 +121,7 @@ defmodule Tymeslot.Availability.RecurringCalendarEventOfferTest do
         {:ok, events}
       end)
 
-      AvailabilityCache.invalidate_for_user(user.id)
+      Cache.invalidate_for_user(user.id)
       slots = offered(profile, target_date, "30min")
 
       refute "11:00 AM" in slots
@@ -177,7 +177,7 @@ defmodule Tymeslot.Availability.RecurringCalendarEventOfferTest do
         {:ok, events}
       end)
 
-      AvailabilityCache.invalidate_for_user(user.id)
+      Cache.invalidate_for_user(user.id)
       slots = offered(profile, target_date, "30min")
 
       refute "1:00 PM" in slots

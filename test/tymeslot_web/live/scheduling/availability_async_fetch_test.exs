@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.{AvailabilityHelpers, CalendarHelpers}
@@ -43,7 +43,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     TestMocks.setup_all_mocks()
 
     previous = Application.get_env(:tymeslot, :async_availability_fetch)

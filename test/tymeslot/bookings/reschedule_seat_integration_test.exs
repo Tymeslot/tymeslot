@@ -19,8 +19,8 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
   import Tymeslot.SeatMoveTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.{CalendarCheck, CancelSeat, Create}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -249,7 +249,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
   test "a move drops the organiser's cached availability for both slots",
        %{user: user, mover: mover} do
     cache_key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         user.id,
         Date.utc_today(),
         Date.add(Date.utc_today(), 41),
@@ -259,11 +259,11 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
         nil
       )
 
-    AvailabilityCache.put(cache_key, {:ok, %{"seeded" => true}})
+    Cache.put(cache_key, {:ok, %{"seeded" => true}})
 
     assert {:ok, _booked} = move(mover, new_slot_params())
 
-    assert AvailabilityCache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
+    assert Cache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
   end
 
   test "a seat left behind on the old slot keeps that meeting alive",

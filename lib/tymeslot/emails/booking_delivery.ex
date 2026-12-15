@@ -1,6 +1,7 @@
 defmodule Tymeslot.Emails.BookingDelivery do
   @moduledoc """
-  Resolves a scheduling owner's sending identity before rendering or delivery.
+  Resolves a scheduling owner's sending identity before rendering or delivery,
+  and renders in the colour of their booking page (`Tymeslot.Emails.HostAccent`).
 
   The nonsecret context remains on the in-memory details so every
   recipient in a batch uses the same identity. SMTP credentials are resolved
@@ -13,6 +14,8 @@ defmodule Tymeslot.Emails.BookingDelivery do
 
   alias Swoosh.Email
   alias Tymeslot.Emails.Delivery
+  alias Tymeslot.Emails.HostAccent
+  alias Tymeslot.Emails.Shared.Styles.BrandPalette
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.Sender
 
@@ -26,11 +29,17 @@ defmodule Tymeslot.Emails.BookingDelivery do
 
   def prepare(_resource), do: {:error, :invalid_booking}
 
-  @doc "Renders and delivers a scheduling message with its owner's selected identity."
+  @doc """
+  Renders and delivers a scheduling message with its owner's selected identity
+  and booking-page colour.
+  """
   @spec deliver(map(), (map() -> Email.t())) :: {:ok, term()} | {:error, term()}
   def deliver(resource, render) when is_function(render, 1) do
     with {:ok, prepared, sender} <- prepare(resource) do
-      prepared |> render.() |> Delivery.deliver(sender: sender)
+      prepared
+      |> HostAccent.for_resource()
+      |> BrandPalette.with_seed(fn -> render.(prepared) end)
+      |> Delivery.deliver(sender: sender)
     end
   end
 end

@@ -51,6 +51,12 @@ defmodule Tymeslot.SignedTokenTest do
 
         assert SignedToken.verify(unquote(purpose), token) == {:ok, "issued before the table"}
       end
+
+      test "#{purpose} signs a token the endpoint's own secret verifies" do
+        token = SignedToken.sign(unquote(purpose), "issued from config")
+
+        assert Token.verify(Endpoint, unquote(salt), token) == {:ok, "issued from config"}
+      end
     end
 
     test "each purpose keeps its lifetime" do

@@ -37,9 +37,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
 
   import TymeslotWeb.CalendarSurfaceHelpers
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Availability.WeeklySchedule
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
@@ -91,7 +91,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceBookingJourneyTest do
   end
 
   defp guest_sees?(profile, meeting_type, date, label) do
-    AvailabilityCache.invalidate_for_user(profile.user_id)
+    Cache.invalidate_for_user(profile.user_id)
     day = offered(profile, date, 30, meeting_type: meeting_type, timezone: "Europe/London")
     week = week_slots(profile, meeting_type, date)
 

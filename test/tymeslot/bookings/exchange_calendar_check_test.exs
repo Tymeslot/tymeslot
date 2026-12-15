@@ -22,12 +22,12 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
   import Tymeslot.ExchangeSyncStubs, only: [run: 1, age_last_full_sync: 1]
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeMailbox
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.CalendarEventSync
@@ -206,7 +206,7 @@ defmodule Tymeslot.Bookings.ExchangeCalendarCheckTest do
   defp slot(ctx, time), do: Enum.find(slots(ctx), &(&1 == time or match?(%{time: ^time}, &1)))
 
   defp slots(ctx, extra \\ []) do
-    AvailabilityCache.invalidate_for_user(ctx.user.id)
+    Cache.invalidate_for_user(ctx.user.id)
 
     request =
       Map.merge(

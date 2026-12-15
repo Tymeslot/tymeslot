@@ -24,8 +24,8 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
 
   import Tymeslot.TestHelpers.Eventually
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingSchema
@@ -37,7 +37,7 @@ defmodule TymeslotWeb.E2E.CalendarJourneysTest do
 
   setup do
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     test_pid = self()
 
     Mox.stub(CalendarMock, :create_event, fn event_data, _context ->

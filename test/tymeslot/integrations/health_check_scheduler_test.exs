@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.HealthCheckSchedulerTest do
 
   alias Ecto.Changeset
   alias Oban.Job
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.ProviderHelpers
   alias Tymeslot.Integrations.HealthCheck.Scheduler
   alias Tymeslot.Repo

@@ -67,6 +67,22 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   end
 
   @doc """
+  Where the rows of the integration `calendar_integration_id` with `uids`
+  are filed, by uid: the calendar each is filed under and when the row was
+  last written.
+  """
+  @spec filed_since(pos_integer(), [String.t()]) :: %{
+          String.t() => {String.t() | nil, DateTime.t()}
+        }
+  def filed_since(calendar_integration_id, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid in ^uids)
+    |> select([e], {e.uid, {e.provider_calendar_id, e.updated_at}})
+    |> Repo.all()
+    |> Map.new()
+  end
+
+  @doc """
   The rows of the integration `calendar_integration_id` an event removal
   can name: the event with a provider event id in `event_ids`, the
   occurrences of a series with one of them (`recurring_event_id`), and the

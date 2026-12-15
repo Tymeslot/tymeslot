@@ -91,6 +91,14 @@ defmodule Tymeslot.Auth.AccountDeletion.PolicyTest do
                %{reason: "too_expensive", comment: String.duplicate("a", 500)}
     end
 
+    test "caps an emoji-heavy comment in codepoints, as the stored limit is counted" do
+      with_scoped_config(:tymeslot, :collect_deletion_feedback, true)
+      comment = String.duplicate("👨‍👩‍👧‍👦", 100)
+
+      assert Policy.normalise_feedback(%{"reason" => "other", "comment" => comment}) ==
+               %{reason: "other", comment: String.duplicate("👨‍👩‍👧‍👦", 71)}
+    end
+
     test "drops an unknown reason, and a blank comment becomes nil" do
       with_scoped_config(:tymeslot, :collect_deletion_feedback, true)
 

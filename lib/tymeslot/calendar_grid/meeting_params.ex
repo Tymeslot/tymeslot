@@ -35,6 +35,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.UniversalSanitizer
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Venues
 
@@ -221,7 +222,7 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   defp note(nil), do: {:ok, nil}
 
   defp note(text) when is_binary(text) do
-    if String.length(text) <= MeetingSchema.organizer_note_max_length(),
+    if TextLength.count(text) <= MeetingSchema.organizer_note_max_length(),
       do: {:ok, text},
       else: {:error, :note, :too_long}
   end

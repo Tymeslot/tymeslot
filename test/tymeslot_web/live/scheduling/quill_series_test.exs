@@ -24,8 +24,8 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.BookingSeries.SeriesSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
@@ -354,7 +354,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
     clash(user, at_nine(day, 2))
 
-    AvailabilityCache.invalidate_for_user(user.id)
+    Cache.invalidate_for_user(user.id)
     BookingDriver.submit(view, %{name: "Late", email: "late@example.com"})
     render_async(view)
 
@@ -473,7 +473,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
       {_iso, _time} = BookingDriver.pick_first_slot(view, on: Date.to_iso8601(day))
 
       Agent.update(calendar, fn _state -> :down end)
-      AvailabilityCache.invalidate_for_user(profile.user_id)
+      Cache.invalidate_for_user(profile.user_id)
       BookingDriver.continue(view)
       render_async(view)
 

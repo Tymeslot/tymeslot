@@ -16,6 +16,7 @@ defmodule Tymeslot.Auth do
     Authentication,
     EmailChange,
     ErrorFormatter,
+    Events,
     PasswordReset,
     PasswordUpdate,
     RecentAuth,
@@ -28,7 +29,6 @@ defmodule Tymeslot.Auth do
   }
 
   alias Tymeslot.Infrastructure.Config
-  alias Tymeslot.Infrastructure.PubSub
 
   @typedoc "A flow that signs in or manages an account with an email and password."
   @type password_flow :: :login | :signup | :reset
@@ -104,6 +104,14 @@ defmodule Tymeslot.Auth do
   """
   @spec validate_email(term(), map()) :: {:ok, String.t()} | {:error, String.t()}
   defdelegate validate_email(email, metadata \\ %{}), to: Validation
+
+  @doc """
+  Validates the email address of a new account, for instant feedback: the
+  rules `validate_email/2` applies, and that the address is not a throwaway
+  one. Returns the sanitised address or a translated message.
+  """
+  @spec validate_signup_email(term(), map()) :: {:ok, String.t()} | {:error, String.t()}
+  defdelegate validate_signup_email(email, metadata \\ %{}), to: Validation
 
   @doc """
   Validates an email address typed to find an existing account (password
@@ -188,8 +196,8 @@ defmodule Tymeslot.Auth do
   open (see `check_password_flow/1`: both password authentication and
   registration must be enabled).
 
-  Runs the anti-abuse gate (honeypot, time to submit, rate limit, bot
-  check), validates the input, creates the account and its profile,
+  Runs the anti-abuse gate (honeypot, headless browser, time to submit, rate
+  limit, bot check), validates the input, creates the account and its profile,
   broadcasts the registration and sends the verification email. `opts`
   carries the client (`:ip`, `:user_agent`), when the form appeared
   (`:form_shown_at`) and `:via`; see
@@ -199,7 +207,9 @@ defmodule Tymeslot.Auth do
   `{:existing_account, message}` when the address was already registered or
   has used up its own sign-up allowance, or `{:honeypot, message}` when a bot
   was caught. The message is identical in all three, and the owner of a taken
-  address is emailed instead.
+  address is emailed instead. The one exception is an install's first account
+  on an instance that discards email: it is returned verified, with a message
+  to log in (see `Tymeslot.Auth.Registration.register_user/2`).
   """
   @spec register_user(map(), keyword()) ::
           {:ok, Tymeslot.Auth.UserSchema.t(), String.t()}
@@ -398,7 +408,7 @@ defmodule Tymeslot.Auth do
   leaving the caller to decide whether a missing subscription is fatal.
   """
   @spec subscribe_to_user_registrations() :: :ok | {:error, term()}
-  defdelegate subscribe_to_user_registrations, to: PubSub
+  defdelegate subscribe_to_user_registrations, to: Events
 
   @doc """
   Publishes a user-registration event to every subscriber.
@@ -413,7 +423,7 @@ defmodule Tymeslot.Auth do
           optional(atom()) => term()
         }) ::
           :ok
-  defdelegate broadcast_user_registered(user), to: PubSub
+  defdelegate broadcast_user_registered(user), to: Events
 
   @doc """
   Generates a fresh verification token for a user and persists it without sending an email.
@@ -516,7 +526,7 @@ defmodule Tymeslot.Auth do
   `{:account_deletion_requested, user_id}`.
   """
   @spec subscribe_to_account(pos_integer()) :: :ok | {:error, term()}
-  defdelegate subscribe_to_account(user_id), to: PubSub
+  defdelegate subscribe_to_account(user_id), to: Events
 
   @doc """
   The reasons the deletion dialog offers, as stored values. See

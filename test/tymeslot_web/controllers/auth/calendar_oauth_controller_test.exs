@@ -6,7 +6,6 @@ defmodule TymeslotWeb.CalendarOAuthControllerTest do
   alias Phoenix.Flash
   alias Tymeslot.Dashboard.DashboardContext
   alias Tymeslot.Factory
-  alias Tymeslot.Infrastructure.DashboardCache
   alias Tymeslot.Integrations.Calendar.Google.OAuthHelper, as: GoogleCalendarOAuthHelper
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper, as: OutlookCalendarOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.State
@@ -43,11 +42,6 @@ defmodule TymeslotWeb.CalendarOAuthControllerTest do
       :outlook_oauth,
       Keyword.merge(original_outlook_oauth || [], state_secret: "test_outlook_state_secret")
     )
-
-    case Process.whereis(DashboardCache) do
-      nil -> DashboardCache.start_link([])
-      _pid -> :ok
-    end
 
     on_exit(fn ->
       for mod <- modules do

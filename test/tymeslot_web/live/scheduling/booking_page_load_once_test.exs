@@ -22,15 +22,15 @@ defmodule TymeslotWeb.Live.Scheduling.BookingPageLoadOnceTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.BookingPages
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     TestMocks.setup_all_mocks()
 
     analytics = Application.get_env(:tymeslot, :booking_analytics_enabled)

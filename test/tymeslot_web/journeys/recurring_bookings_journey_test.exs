@@ -29,8 +29,8 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
   alias Ecto.Changeset
   alias Plug.Test
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.BookingSeries.SeriesSchema
-  alias Tymeslot.Infrastructure.AvailabilityCache
 
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
@@ -329,7 +329,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
     insert(:participant, meeting: week_three, email: "grace@example.com")
 
-    AvailabilityCache.invalidate_for_user(user.id)
+    Cache.invalidate_for_user(user.id)
     view = to_series(conn, profile, day)
     assert length(occurrences(view, "available")) == 6
 

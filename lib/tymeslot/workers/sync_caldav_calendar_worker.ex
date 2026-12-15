@@ -56,12 +56,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   require Logger
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.HealthCheck
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.ReauthOutcome

@@ -68,8 +68,9 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   alias Tymeslot.Workers.SyncRequest
 
   # Long enough to clear the Exchange breaker's `recovery_timeout` (two
-  # minutes, see `CalendarCircuitBreaker`), so the snoozed job wakes to a
-  # breaker that will at least let it probe rather than to a second refusal.
+  # minutes, see `Tymeslot.Integrations.Calendar.CircuitBreaker`), so the snoozed
+  # job wakes to a breaker that will at least let it probe rather than to a
+  # second refusal.
   @circuit_open_snooze_seconds 130
 
   @behaviour ExpectedJobOutcome

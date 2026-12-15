@@ -8,7 +8,7 @@ defmodule Tymeslot.Auth.Validation do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.Auth.{DisposableEmail, UserSchema}
   alias Tymeslot.Security.FieldValidators.PasswordValidator
   alias Tymeslot.Security.{InputProcessor, Password}
 
@@ -78,6 +78,18 @@ defmodule Tymeslot.Auth.Validation do
   @spec validate_email(term(), map()) :: {:ok, String.t()} | {:error, String.t()}
   def validate_email(email, metadata \\ %{}),
     do: InputProcessor.validate_field(email, :email, universal_opts: [metadata: metadata])
+
+  @doc """
+  Validates the email address of a new account: `validate_email/2`, then that
+  it is not a throwaway one (`Tymeslot.Auth.DisposableEmail`).
+  """
+  @spec validate_signup_email(term(), map()) :: {:ok, String.t()} | {:error, String.t()}
+  def validate_signup_email(email, metadata \\ %{}) do
+    with {:ok, email} <- validate_email(email, metadata),
+         :ok <- DisposableEmail.check(email) do
+      {:ok, email}
+    end
+  end
 
   @doc """
   Validates an email address typed to find an existing account (sign-in,

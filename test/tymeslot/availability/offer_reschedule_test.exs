@@ -22,9 +22,10 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   import Tymeslot.AvailabilityTestHelpers
 
   alias Ecto.UUID
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Reschedule
-  alias Tymeslot.Infrastructure.{AvailabilityCache, CacheStore}
+  alias Tymeslot.Infrastructure.CacheStore
   alias Tymeslot.Scheduling.ThemeFlow
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
@@ -219,7 +220,7 @@ defmodule Tymeslot.Availability.OfferRescheduleTest do
   end
 
   defp range_key(%{user: user, meeting_type: meeting_type, date: date}, uid) do
-    AvailabilityCache.availability_range_key(
+    Cache.availability_range_key(
       user.id,
       date,
       Date.add(date, 1),

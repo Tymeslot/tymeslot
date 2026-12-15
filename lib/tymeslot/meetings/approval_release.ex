@@ -25,6 +25,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
   @doc """
@@ -245,7 +246,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   defp normalise_reason(reason) when is_binary(reason) do
     case String.trim(reason) do
       "" -> nil
-      trimmed -> String.slice(trimmed, 0, Constraints.decline_reason_max_length())
+      trimmed -> TextLength.cut(trimmed, Constraints.decline_reason_max_length())
     end
   end
 end

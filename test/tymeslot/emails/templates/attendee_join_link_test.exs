@@ -15,7 +15,8 @@ defmodule Tymeslot.Emails.Templates.AttendeeJoinLinkTest do
     AppointmentConfirmation,
     AppointmentReminder,
     AppointmentRescheduled,
-    MeetingEndChanged
+    MeetingEndChanged,
+    VideoLinkReady
   }
 
   @room "https://meet.example.com/the-room"
@@ -32,7 +33,8 @@ defmodule Tymeslot.Emails.Templates.AttendeeJoinLinkTest do
         AppointmentConfirmation,
         AppointmentReminder,
         AppointmentRescheduled,
-        MeetingEndChanged
+        MeetingEndChanged,
+        VideoLinkReady
       ] do
     test "#{inspect(template)} gives the booker the room URL" do
       email =

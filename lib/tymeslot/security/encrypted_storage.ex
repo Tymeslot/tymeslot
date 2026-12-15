@@ -2,7 +2,7 @@ defmodule Tymeslot.Security.EncryptedStorage do
   @moduledoc """
   Behaviour for domain context modules that persist encrypted credentials.
 
-  Implementing this on a context module lets `Tymeslot.Security.CredentialReencryption`
+  Implementing this on a context module lets `Tymeslot.CredentialReencryption`
   discover which table and columns hold at-rest secrets for that domain without
   reaching past the context boundary into its internal schema. The context is
   expected to delegate to its own schema (`__schema__(:source)` and the schema's

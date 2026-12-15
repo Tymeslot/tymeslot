@@ -279,10 +279,8 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   created without one:
 
   * `%{online_meeting: fields}`: the Graph fields that switch a Teams meeting
-    on for an Outlook event of the same Microsoft account. Graph mails the
-    attendees of an organiser's event on every write to it, so an event
-    created without the meeting and written again to switch it on would
-    reach the guest as an invitation and then an update.
+    on for an Outlook event of the same Microsoft account, so the event
+    takes one write rather than a second to switch the meeting on.
   * `%{conference_data: create_request}`: a Google
     `conferenceData.createRequest`, for a Google event of the same Google
     account as the Meet integration, so Google makes the Meet with the event.
@@ -300,7 +298,7 @@ defmodule Tymeslot.Integrations.MeetingProvisioning do
   that adds the room therefore has recorded its event, or never will, before
   the video job can answer `:own_event`. A deadline as long as the wait
   itself leaves no time at all, and the event is created without the room,
-  which costs a Teams guest an update but never a second room.
+  which costs a Teams booking a second write but never a second room.
   """
   @spec booking_event_video_fields(MeetingSchema.t()) :: map()
   def booking_event_video_fields(%MeetingSchema{} = meeting) do

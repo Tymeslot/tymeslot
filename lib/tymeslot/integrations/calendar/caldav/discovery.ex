@@ -29,9 +29,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Infrastructure.{CalendarCircuitBreaker, ProviderBreakers}
   alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Http, ProxyDiscovery, UrlBuilder, XmlHandler}
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Security.UrlValidation
 

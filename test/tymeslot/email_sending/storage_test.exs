@@ -6,8 +6,9 @@ defmodule Tymeslot.EmailSending.StorageTest do
   @moduletag :emails
   @moduletag :integration
 
+  alias Tymeslot.CredentialReencryption
   alias Tymeslot.EmailSending.SendingIdentitySchema
-  alias Tymeslot.Security.{CredentialReencryption, Encryption}
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LegacyCiphertext
 
   test "the rotation sweep migrates both SMTP secrets and can be resumed" do

@@ -19,6 +19,8 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   import ExUnit.CaptureIO
 
   alias Ecto.Changeset
+  alias Tymeslot.CredentialReencryption
+  alias Tymeslot.CredentialReencryption.KeyReport
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
@@ -26,8 +28,6 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Release.Encryption, as: ReleaseEncryption
-  alias Tymeslot.Security.CredentialReencryption
-  alias Tymeslot.Security.CredentialReencryption.KeyReport
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker

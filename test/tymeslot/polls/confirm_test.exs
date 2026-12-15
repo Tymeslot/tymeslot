@@ -182,6 +182,18 @@ defmodule Tymeslot.Polls.ConfirmTest do
       assert meeting.organizer_note == String.duplicate("a", max)
     end
 
+    test "still confirms a poll whose over-long description is full of emoji",
+         %{user: user, poll: poll, slot: slot} do
+      max = MeetingSchema.organizer_note_max_length()
+      poll = poll |> Changeset.change(description: String.duplicate("👨‍👩‍👧‍👦", max)) |> Repo.update!()
+
+      participant = insert(:poll_participant, poll: poll, email: "solo@example.com")
+      insert(:poll_vote, participant: participant, time_slot: slot, response: :yes)
+
+      assert {:ok, meeting} = Confirm.confirm(poll.id, slot.id, user.id)
+      assert meeting.organizer_note == String.duplicate("👨‍👩‍👧‍👦", div(max, 7))
+    end
+
     test "returns :slot_taken when the organiser already has a meeting at that time",
          %{user: user, poll: poll, slot: slot} do
       insert(:poll_participant, poll: poll, email: "voter@example.com")

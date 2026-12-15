@@ -148,6 +148,16 @@ defmodule Tymeslot.Analytics.UtmExtractorTest do
       assert byte_size(result.tracking_params["ref"]) == 255
     end
 
+    test "cuts emoji-heavy values to the codepoints their columns hold" do
+      long = String.duplicate("👨‍👩‍👧‍👦", 100)
+      fitting = String.duplicate("👨‍👩‍👧‍👦", 36)
+
+      result = UtmExtractor.extract(%{"utm_campaign" => long, "ref" => long})
+
+      assert result.utm_campaign == fitting
+      assert result.tracking_params == %{"ref" => fitting}
+    end
+
     test "handles nil and empty maps" do
       assert UtmExtractor.extract(nil) == empty_result()
       assert UtmExtractor.extract(%{}) == empty_result()

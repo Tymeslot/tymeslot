@@ -30,7 +30,7 @@ defmodule Tymeslot.Slack.ErrorMessages do
   def translate_error(:no_webhook_url),
     do: dgettext("dashboard_automation_chat", "Webhook URL is missing. Add it again to continue.")
 
-  def translate_error(reason) when reason in [:insufficient_plan, :pro_required],
+  def translate_error(:insufficient_plan),
     do:
       dgettext(
         "dashboard_automation_chat",

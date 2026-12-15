@@ -13,10 +13,10 @@ defmodule Tymeslot.AuthTest do
   @moduletag :auth
 
   alias Tymeslot.Auth
+  alias Tymeslot.Auth.Events
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Auth.UserSessionQueries
   alias Tymeslot.Auth.UserTokenQueries
-  alias Tymeslot.Infrastructure.PubSub
   alias Tymeslot.Security.Password
   alias Tymeslot.Security.Token
 
@@ -166,12 +166,12 @@ defmodule Tymeslot.AuthTest do
     # Subscribers outside this context must not be able to spell the topic or
     # resolve the transport: that is precisely what let a rename here orphan
     # them without a compile error.
-    test "neither the context nor its PubSub module exposes a topic or server accessor" do
+    test "neither the context nor its events module exposes a topic or server accessor" do
       context_functions = Keyword.keys(Auth.__info__(:functions))
-      pubsub_functions = Keyword.keys(PubSub.__info__(:functions))
+      events_functions = Keyword.keys(Events.__info__(:functions))
 
       refute :get_pubsub_server in context_functions
-      refute :user_registered_topic in pubsub_functions
+      refute :user_registered_topic in events_functions
     end
   end
 

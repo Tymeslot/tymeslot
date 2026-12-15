@@ -19,4 +19,10 @@ defmodule Tymeslot.Utils.UrlBuilderBaseUrlTest do
       assert UrlBuilder.base_url() == app_url()
     end
   end
+
+  describe "host/0" do
+    test "is the host of the configured address" do
+      assert UrlBuilder.host() == URI.parse(app_url()).host
+    end
+  end
 end

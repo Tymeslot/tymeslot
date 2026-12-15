@@ -50,6 +50,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   # Meeting emails
 
   defdelegate schedule_confirmation_emails(meeting_id), to: MeetingScheduler
+  defdelegate schedule_video_link_emails(meeting_id), to: MeetingScheduler
   defdelegate schedule_seat_confirmation_emails(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_seat_slot_revived_email(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_cancellation_emails(meeting_id, opts \\ []), to: MeetingScheduler

@@ -148,6 +148,19 @@ defmodule Tymeslot.Meetings.Seats do
   def seat_level(_seats_left, _capacity), do: :green
 
   @typedoc """
+  What a seat's leaving did to its slot, for the organiser's email about it:
+  `:goes_ahead` while other seats remain; `:freed` when it was the last seat
+  and the meeting was cancelled, its time free again; `:held` when it was
+  the last confirmed seat but seats awaiting their bookers' email
+  verification remain, so the meeting is off for the organiser while the
+  time stays taken (`Tymeslot.Bookings.SeatRelease`); `:already_held` when
+  another leaver, gone at the same moment, had held it so already, and told
+  the organiser: the seat's own email still says nobody is left, and the
+  organiser gets none about it.
+  """
+  @type slot_outcome :: :goes_ahead | :freed | :held | :already_held
+
+  @typedoc """
   What a booking page shows on a group slot: the traffic-light `level` when
   the organiser shows availability, and the exact `spots_left` once the
   slot is down to the organiser's last-spots threshold. `nil` shows nothing.

@@ -19,7 +19,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncCacheTest do
   import Tymeslot.WorkerTestHelpers
 
   alias Ecto.UUID
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.CalendarEventSync
@@ -252,19 +252,19 @@ defmodule Tymeslot.Meetings.CalendarEventSyncCacheTest do
         provider_event_id: nil
       )
 
-      key = AvailabilityCache.booking_window_events_key(meeting.organizer_user_id)
+      key = Cache.booking_window_events_key(meeting.organizer_user_id)
 
       assert {:ok, :before} =
-               AvailabilityCache.get_or_compute_events(key, fn -> {:ok, :before} end)
+               Cache.get_or_compute_events(key, fn -> {:ok, :before} end)
 
       assert {:ok, :before} =
-               AvailabilityCache.get_or_compute_events(key, fn -> {:ok, :after} end)
+               Cache.get_or_compute_events(key, fn -> {:ok, :after} end)
 
       expect_calendar_update_success()
 
       assert :ok = CalendarEventSync.update(meeting.id, 1)
 
-      assert {:ok, :after} = AvailabilityCache.get_or_compute_events(key, fn -> {:ok, :after} end)
+      assert {:ok, :after} = Cache.get_or_compute_events(key, fn -> {:ok, :after} end)
     end
   end
 end

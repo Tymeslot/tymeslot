@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapterTest do
 
   import Mox
   alias Tymeslot.HTTPClientMock
-  alias Tymeslot.Infrastructure.VideoCircuitBreaker
+  alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
   alias Tymeslot.Integrations.Video.MeetingContext
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.MiroTalkProvider

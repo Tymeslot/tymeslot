@@ -45,7 +45,7 @@ defmodule TymeslotWeb.E2E.DesktopRemindersTest do
 
   alias PhoenixTest.Playwright.Config
   alias PlaywrightEx.BrowserContext
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Integrations.Calendar.CalendarPreferencesQueries
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
@@ -75,7 +75,7 @@ defmodule TymeslotWeb.E2E.DesktopRemindersTest do
 
   setup do
     TestMocks.stub_no_calendar_events()
-    AvailabilityCache.clear_all()
+    Cache.clear_all()
     :ok
   end
 

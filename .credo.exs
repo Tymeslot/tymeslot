@@ -147,10 +147,23 @@
           {CredoChecks.RepoCallBoundary, [priority: :normal]},
           {CredoChecks.WebLayerBoundary, [priority: :normal]},
           {CredoChecks.WorkerCallBoundary, [priority: :normal]},
-          # reserved_paths.ex: no username may shadow a static path, and the
-          # endpoint's own list is the only complete one.
+          # Files that name the web layer on purpose:
+          # - reserved_paths.ex: no username may shadow a static path, and the
+          #   endpoint's own list is the only complete one.
+          # - url_builder.ex and secret_key_base.ex: the domain's one way to the
+          #   endpoint's address and to its secret.
+          # - auth/session.ex: disconnects a signed-out session's live sockets
+          #   through the endpoint's broadcast.
           {CredoChecks.DomainLayerBoundary,
-           [priority: :normal, allowed: ["lib/tymeslot/profiles/reserved_paths.ex"]]},
+           [
+             priority: :normal,
+             allowed: [
+               "lib/tymeslot/profiles/reserved_paths.ex",
+               "lib/tymeslot/utils/url_builder.ex",
+               "lib/tymeslot/security/secret_key_base.ex",
+               "lib/tymeslot/auth/session.ex"
+             ]
+           ]},
           {CredoChecks.RateLimiterBoundary, [priority: :normal]},
           {CredoChecks.ConnectionProbeBoundary, [priority: :normal]},
           {CredoChecks.ClockUsage,
@@ -164,6 +177,8 @@
                # No trailing slash: also covers the top-level context module
                # beside the directory, which `String.contains?` would miss.
                "/tymeslot/analytics",
+               "/tymeslot/captcha",
+               "/tymeslot/credential_reencryption",
                "/tymeslot/integrations/health_check",
                "/tymeslot/free_busy",
                "/tymeslot/timezones/",
@@ -193,6 +208,32 @@
           {CredoChecks.NoInlineCaldavList, [priority: :normal]},
           {CredoChecks.AttendeeNotificationsBoundary, []},
           {CredoChecks.ContextDirection, [priority: :normal]},
+          # Infrastructure, security and utils name no domain context. The
+          # allowlist holds the references that predate the check and only
+          # shrinks: the check reports an entry its file no longer needs.
+          {CredoChecks.FoundationLayerBoundary,
+           [
+             priority: :normal,
+             allowed: [
+               {"lib/tymeslot/infrastructure/error_tracking/oban_outcomes.ex", [Tymeslot.Jobs]},
+               {"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]},
+               {"lib/tymeslot/security/account_totals.ex",
+                [
+                  Tymeslot.Integrations.Calendar,
+                  Tymeslot.Integrations.Video,
+                  Tymeslot.Invitations,
+                  Tymeslot.MeetingTypes,
+                  Tymeslot.Polls
+                ]},
+               {"lib/tymeslot/security/field_validators/integration_name_validator.ex",
+                [Tymeslot.Validation]},
+               {"lib/tymeslot/security/sending_budget/charged_recipient_schema.ex",
+                [Tymeslot.Auth]},
+               {"lib/tymeslot/security/sending_budget/refused_booking_schema.ex",
+                [Tymeslot.Auth]},
+               {"lib/tymeslot/security/sending_budget/refused_bookings.ex", [Tymeslot.Emails]}
+             ]
+           ]},
           # The block below mechanises rules that were previously enforced by
           # review alone. All are at zero findings and gated: they are
           # regression guards for failure modes this codebase has either

@@ -39,7 +39,6 @@ Pull and run the published image directly:
 docker run -d \
   --name tymeslot \
   -p 4000:4000 \
-  -e SECRET_KEY_BASE="$(openssl rand -base64 64 | tr -d '\n')" \
   -e PHX_HOST=localhost \
   -e EMAIL_ADAPTER=smtp \
   -e EMAIL_FROM_NAME="Tymeslot" \
@@ -54,6 +53,8 @@ docker run -d \
 ```
 
 A long `-e` list gets unwieldy. Compose reads a `.env` next to it (see below), and `docker run` has two alternatives: `--env-file ./my-env` on the host, or a `.env` file inside the `/app/data` volume, which the app reads at boot and which survives image updates because the volume does. Values passed with `-e` or `--env-file` win over that file, so it works as the defaults layer under one-off overrides. Five keys are the exception and are ignored in that file with a warning at boot: `POSTGRES_USER`, `POSTGRES_DB`, `DATABASE_URL`, `DATABASE_HOST` and `DATABASE_PORT`. They decide which database the container uses and which role the embedded cluster is created with, so they are container settings (`-e`, `--env-file` or Compose), and earlier releases never read them from that file, so a stale copy left there would otherwise point an upgraded install at an empty database or an unreachable host. `POSTGRES_PASSWORD` is honoured, and the embedded cluster's role is brought in line with it on every start. Copy [`.env.example`](.env.example) as your starting point; it documents every variable.
+
+You do not need to generate any secrets. On its first start the container creates a `SECRET_KEY_BASE` (signs sessions) and a `DATA_ENCRYPTION_KEY` (encrypts stored credentials) and keeps them on the `tymeslot_data` volume, in `/app/data/.secret_key_base` and `/app/data/.data_encryption_key`, so you can remove the container and run the same command again. Back that volume up together with the database: without the two files, stored calendar and video credentials cannot be decrypted. A value you set yourself always wins over the kept one and is not copied to the volume. To update, see [Updating a `docker run` install](#updating-a-docker-run-install).
 
 This will pull the image automatically if it is not present locally. For a pinned version, replace `latest` with a release tag — `luka1thb/tymeslot:<VERSION>`, substituting the version number you want. The full list of published tags is on [Docker Hub](https://hub.docker.com/r/luka1thb/tymeslot/tags).
 
@@ -81,7 +82,7 @@ With the slim image, which runs no database of its own, `--tmpfs /run/postgresql
 
 > **Keep `tymeslot_pg:/var/lib/postgresql/data` as a named volume.** Swapping it for a host path (e.g. `./pgdata:/var/lib/postgresql/data`) can break first-run initialization on Docker Desktop, rootless Docker, userns-remap, or SELinux-enforcing hosts because the mount arrives with ownership the container can't change. If you need the database on a specific host path, use an [external PostgreSQL](#using-an-external-database) instead.
 
-> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
+> ⚠️ **Email defaults to silent discard.** Without email configuration, `EMAIL_ADAPTER` defaults to `test`, which **drops every message** — password resets, booking confirmations and reminders all vanish with no error. Configure SMTP, Postmark, SendGrid, Mailgun or AhaSend (below) before going live. To try Tymeslot without email, leave the `EMAIL_*` and `SMTP_*` options out of the command above, sign up, and log in: while messages are discarded, the first account, which becomes admin, needs no verification when you sign up with an email address and a password. Accounts after it still have to follow a link from an email, so they cannot log in until email works. Whoever signs up first owns the instance, so configure email before you put the server on the public internet. See **<https://tymeslot.app/docs/email-smtp>** and **<https://tymeslot.app/docs/email-postmark>**.
 
 ### Option B — Build from source (Docker Compose)
 
@@ -113,10 +114,6 @@ services:
       - .env
     environment:
       DEPLOYMENT_TYPE: docker
-      # Same value .env already supplies. It is repeated here only so Compose
-      # refuses to start with this message rather than booting a broken
-      # container when the secret is missing.
-      SECRET_KEY_BASE: "${SECRET_KEY_BASE:?required, generate one with: openssl rand -base64 64}"
     volumes:
       - tymeslot_data:/app/data
       - tymeslot_pg:/var/lib/postgresql/data
@@ -162,22 +159,20 @@ Both paths read the same `.env` file, sitting next to your Compose file.
 cp .env.example .env                # in a clone
 curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.example   # without one
 
-# Generate required secrets
-openssl rand -base64 64 | tr -d '\n'  # For SECRET_KEY_BASE
-openssl rand -base64 32 | tr -d '\n'  # For POSTGRES_PASSWORD (optional with the embedded database)
-
-# Edit .env and fill in the required values
+# Edit .env: set PHX_HOST, and generate a POSTGRES_PASSWORD only for an external
+# database (openssl rand -base64 32 | tr -d '\n')
 nano .env
 ```
 
 **Required Configuration** (`.env` file):
 
 ```bash
-# REQUIRED: Must be at least 64 characters
-SECRET_KEY_BASE=<paste_generated_secret>
-
 # REQUIRED: Your domain (or "localhost" for testing)
 PHX_HOST=localhost
+
+# OPTIONAL: left empty, the container generates one on first start and keeps it
+# on the tymeslot_data volume. At least 64 characters if you set it yourself.
+SECRET_KEY_BASE=
 
 # OPTIONAL with the embedded database, which generates a password on first
 # start; REQUIRED for an external one
@@ -273,7 +268,7 @@ Runs on your host machine to prepare and build the Docker image.
 **Responsibilities**:
 - Validates `.env` file exists
 - Validates required environment variables
-- Checks SECRET_KEY_BASE meets security requirements (64+ characters)
+- Checks that SECRET_KEY_BASE, if set, meets security requirements (64+ characters)
 - Builds Docker image
 - Optionally starts the container
 
@@ -287,6 +282,7 @@ Runs on your host machine to prepare and build the Docker image.
 Runs automatically inside the container when it starts.
 
 **Responsibilities**:
+- Generates SECRET_KEY_BASE when it is not set, with a DATA_ENCRYPTION_KEY if there is none (first run only)
 - Initializes PostgreSQL database (first run only)
 - Starts PostgreSQL service
 - Creates database and user
@@ -302,12 +298,13 @@ Runs automatically inside the container when it starts.
 ### Required Environment Variables
 
 ```bash
-SECRET_KEY_BASE=<64+ characters>    # Generate with: openssl rand -base64 64 | tr -d '\n'
 PHX_HOST=<your-domain-or-localhost>
 POSTGRES_DB=tymeslot
 POSTGRES_USER=tymeslot
 POSTGRES_PASSWORD=<secure-password> # Generate with: openssl rand -base64 32 | tr -d '\n'
 ```
+
+`SECRET_KEY_BASE` and `DATA_ENCRYPTION_KEY` are generated on first start when unset, and kept on the `tymeslot_data` volume. Set both yourself if you would rather keep them in your own configuration or secrets manager: with only `SECRET_KEY_BASE` set, no data key is generated, and credentials are encrypted with a key derived from it. Do it before the first start, because a `DATA_ENCRYPTION_KEY` must not change once it has been used ([rotating the data key](#rotating-the-data-key)).
 
 The embedded database needs none of the three `POSTGRES_*` values: it uses `tymeslot` for the database and role, and without `POSTGRES_PASSWORD` it generates a password on first start and keeps it in `/app/data/.postgres_password`. Set them for an [external database](#using-an-external-database).
 
@@ -372,7 +369,7 @@ POSTMARK_API_KEY=your-postmark-api-key
 
 Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table above. Whichever you choose, Tymeslot validates the credentials once at startup (without sending anything) and logs the result, so a bad key shows up in the container logs immediately rather than on the first booking.
 
-**Development/Testing Only**: You can use `EMAIL_ADAPTER=test` to skip email configuration during development. Emails will be logged to console instead of being sent.
+**Development/Testing Only**: You can use `EMAIL_ADAPTER=test` to skip email configuration during development. Every email is discarded instead of being sent.
 
 ### Behind a CDN or load balancer
 
@@ -521,7 +518,7 @@ If you would rather keep the database separate, for independent backups, an exis
 
 ```bash
 cp .env.example .env
-# fill in SECRET_KEY_BASE, PHX_HOST and POSTGRES_PASSWORD
+# fill in PHX_HOST and POSTGRES_PASSWORD
 docker compose -f docker-compose.with-postgres.yml up -d
 ```
 
@@ -539,12 +536,11 @@ docker compose -f docker-compose.with-postgres.yml up -d
 
 ### The slim image
 
-`luka1thb/tymeslot:slim` (and `luka1thb/tymeslot:X.Y.Z-slim`) is the same application without the bundled PostgreSQL server: 1.05 GB against 1.22 GB, so roughly 170 MB smaller. It requires an external database and exits immediately with instructions if none is configured.
+`luka1thb/tymeslot:slim` (and `luka1thb/tymeslot:X.Y.Z-slim`) is the same application without the bundled PostgreSQL server: 1.05 GB against 1.22 GB, so roughly 170 MB smaller. It requires an external database and exits immediately with instructions if none is configured. Keep the `/app/data` volume all the same: it holds uploads, and the secrets the container generates unless you set your own.
 
 ```bash
 docker run -d --name tymeslot \
   -p 4000:4000 \
-  -e SECRET_KEY_BASE=... \
   -e PHX_HOST=tymeslot.example.com \
   -e DATABASE_URL=postgres://user:password@db.example.com:5432/tymeslot \
   -e DATABASE_SSL=true \
@@ -565,7 +561,7 @@ pg_restore -d "postgres://user:password@db.example.com:5432/tymeslot" tymeslot.d
 docker compose down && docker compose up -d
 ```
 
-Keep `DATA_ENCRYPTION_KEY` (and `SECRET_KEY_BASE`, if you never set a separate encryption key) identical across the move, or stored credentials become undecryptable.
+Keep `DATA_ENCRYPTION_KEY` (and `SECRET_KEY_BASE`, if you never set a separate encryption key) identical across the move, or stored credentials become undecryptable. If the container generated them, they are on the `tymeslot_data` volume: keep using it, or copy `/app/data/.secret_key_base` and `/app/data/.data_encryption_key` along.
 
 ### Podman
 
@@ -658,11 +654,13 @@ you can remove it from your environment.
 
 ### Generate Secrets
 
+The container generates the first two itself when they are unset; these commands are for setting your own.
+
 ```bash
 # Generate SECRET_KEY_BASE (64+ characters)
 openssl rand -base64 64 | tr -d '\n'
 
-# Generate DATA_ENCRYPTION_KEY (recommended)
+# Generate DATA_ENCRYPTION_KEY
 openssl rand -base64 48 | tr -d '\n'
 
 # Generate database password
@@ -680,7 +678,11 @@ openssl rand -base64 32 | tr -d '\n'
 Integration credentials (calendar tokens, CalDAV passwords, video API keys, Slack/Telegram
 tokens, webhook secrets) are encrypted at rest with AES-256-GCM.
 
-By default the encryption key is derived from `SECRET_KEY_BASE`. That works, but it welds
+A new Docker install gets a dedicated key on its first start, kept in
+`/app/data/.data_encryption_key` on the data volume, unless you set one or set your own
+`SECRET_KEY_BASE`. There is nothing to enable: the next section is for installs without one.
+
+On those, the encryption key is derived from `SECRET_KEY_BASE`. That works, but it welds
 your data-at-rest protection to the cookie-signing secret: **rotating `SECRET_KEY_BASE` would
 make every stored credential undecryptable**, forcing every user to reconnect every
 integration.
@@ -756,6 +758,9 @@ DATA_ENCRYPTION_KEYS="2:<new key>,1:<current key>"
 ```
 
 Each entry is `<id>:<base64 key>`, with an id from 1 to 255. The **first entry is the primary**.
+If the container generated your key, the current key is the content of
+`/app/data/.data_encryption_key` (`docker exec tymeslot cat /app/data/.data_encryption_key`).
+That file is ignored as soon as `DATA_ENCRYPTION_KEYS` is set, so the list must include it.
 `DATA_ENCRYPTION_KEY` is always key 1 and is merged into the list, so it may stay set as it is;
 giving id 1 a different key in the list is refused at boot. Never reuse an id for a different key:
 the next rotation after this one adds key 3.
@@ -847,7 +852,25 @@ docker exec -it tymeslot bin/tymeslot remote
 
 ## Updates
 
-### Update to Latest Version
+### Updating a `docker run` install
+
+Pull the new image, remove the container and start it again with the command you installed it with. The volumes keep your data and the secrets the container generated:
+
+```bash
+docker pull luka1thb/tymeslot:latest
+docker rm -f tymeslot
+# then run your docker run command again
+```
+
+**Did your original command pass `SECRET_KEY_BASE` with `-e`?** Earlier versions of the quick start generated it inside the command. That value, and any `DATA_ENCRYPTION_KEY` you passed the same way, exists only in the container's own configuration: removing the container loses it, and with it every stored calendar and video credential. Copy what the container was given to the data volume **before** you remove it, once:
+
+```bash
+docker exec tymeslot sh -c 'umask 077; for key in SECRET_KEY_BASE DATA_ENCRYPTION_KEY DATA_ENCRYPTION_KEYS; do value=$(printenv $key); if [ -n "$value" ]; then printf "\n%s=%s\n" $key "$value"; fi; done >> /app/data/.env'
+```
+
+From then on, leave those `-e` options out of the command. If you start the new image on such volumes without the old secrets, it stops and says so rather than generate new ones.
+
+### Updating a build from source
 
 ```bash
 # Pull latest code
@@ -867,6 +890,8 @@ docker compose up -d --build
 
 > **Upgrading an older install — database volume renamed to `tymeslot_pg`.** Earlier versions named the PostgreSQL volume `postgres_data` (build script / manual `docker run`) or `<project>_postgres_data` (Docker Compose). Both now use `tymeslot_pg`. If you started Tymeslot before this change, your existing data is in the old volume — re-point the new mount at it, e.g. `-v postgres_data:/var/lib/postgresql/data`, or migrate the data into `tymeslot_pg` once, so the upgrade doesn't start against an empty database.
 
+> **Upgrading from 1.49 or earlier with meeting payments on.** Those releases queued refunds as jobs that releases after 1.59 cannot run. Run a release from 1.50 to 1.59 first and leave it running for a day, so that any refund still waiting is made, then update to the latest. Without meeting payments there is nothing to do.
+
 > **Upgrading to a release that strips upload metadata.** Avatars and theme backgrounds no longer keep the location, capture time and camera or phone details that photos and videos often carry. Files uploaded before the update are cleaned automatically, once, in the background on the first start after updating; the log reports `Upload metadata sweep finished` when it is done. To run the clean-up again by hand, for instance after restoring an old copy of the uploads, run it as the app's user so the files keep their owner: `docker exec -u app tymeslot bin/tymeslot eval 'Tymeslot.Release.strip_upload_metadata()'`. It is safe to repeat. QuickTime (`.mov`) videos are no longer accepted as theme backgrounds; a `.mov` background you already have keeps working.
 
 > **Upgrading to a release where environment variables take precedence.** A variable that is set now outranks the /admin settings page, which shows that setting greyed out. Older copies of `.env.example` had `ENABLE_GOOGLE_AUTH=false`, `ENABLE_GITHUB_AUTH=false` and `ENABLE_OAUTH_AUTH=false` uncommented. If your `.env` still has them, Google, GitHub and SSO sign-in stay off whatever you saved in /admin. Delete or comment out those lines, then `docker compose up -d`.
@@ -885,7 +910,8 @@ docker logs tymeslot
 
 # Common causes:
 # - Missing or invalid environment variables
-# - SECRET_KEY_BASE too short (must be 64+ characters)
+# - SECRET_KEY_BASE too short (must be 64+ characters if you set it)
+# - SECRET_KEY_BASE missing on volumes that were first used with your own value
 # - Port 4000 already in use
 # - Insufficient disk space
 ```
@@ -893,7 +919,7 @@ docker logs tymeslot
 **Verify configuration**:
 ```bash
 source .env
-echo "SECRET_KEY_BASE length: ${#SECRET_KEY_BASE}"  # Should be >= 64
+echo "SECRET_KEY_BASE length: ${#SECRET_KEY_BASE}"  # 0 (generated) or >= 64
 echo "PHX_HOST: $PHX_HOST"
 echo "POSTGRES_PASSWORD set: $([ -n "$POSTGRES_PASSWORD" ] && echo 'Yes' || echo 'No')"
 ```

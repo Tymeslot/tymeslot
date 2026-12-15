@@ -4,15 +4,12 @@ defmodule Tymeslot.Emails.Shared.Urls do
   """
 
   alias Tymeslot.Utils.UrlBuilder
-  alias TymeslotWeb.Endpoint
 
   @doc """
   Gets the application URL from configuration.
   """
   @spec get_app_url() :: String.t()
-  def get_app_url do
-    Endpoint.url()
-  end
+  def get_app_url, do: UrlBuilder.base_url()
 
   @doc """
   Builds a full URL for a given path, adding the leading slash when the caller

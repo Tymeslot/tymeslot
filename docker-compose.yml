@@ -7,13 +7,10 @@
 # or download it on its own:
 #   curl -o .env https://raw.githubusercontent.com/Tymeslot/tymeslot/main/.env.example
 #
-# Then generate required secrets:
-#   openssl rand -base64 64 | tr -d '\n'  # SECRET_KEY_BASE
-#
-# Recommended (decouples data-at-rest encryption from SECRET_KEY_BASE):
-#   openssl rand -base64 48 | tr -d '\n'  # DATA_ENCRYPTION_KEY
-# Once set it must stay stable across restarts — losing it makes stored
-# credentials undecryptable. See README-Docker.md, "Data-at-rest encryption".
+# SECRET_KEY_BASE and DATA_ENCRYPTION_KEY may both stay empty: the container generates
+# them on first start and keeps them on the tymeslot_data volume. Back that
+# volume up, because stored credentials cannot be decrypted without them. See
+# README-Docker.md, "Data-at-rest encryption".
 #
 # Fill in the required values in .env, then run:
 #   docker compose up -d

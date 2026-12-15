@@ -24,9 +24,9 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingTestHelpers
+  alias Tymeslot.Captcha.SpentChallengeSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Captcha.SpentChallengeSchema
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.ThemeTestMatrix

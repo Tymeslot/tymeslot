@@ -873,3 +873,13 @@ msgstr "Heslo musí obsahovat:"
 #, elixir-autogen, elixir-format
 msgid "Security verification needs a secure (HTTPS) connection, and this page was not loaded over one, so the form cannot be sent. Please let the site owner know."
 msgstr "Bezpečnostní ověření vyžaduje zabezpečené připojení (HTTPS), tato stránka však přes něj načtena nebyla, takže formulář nelze odeslat. Informujte prosím provozovatele webu."
+
+#: lib/tymeslot/auth/error_formatter.ex
+#, elixir-autogen, elixir-format
+msgid "Please use a permanent email address."
+msgstr "Použijte prosím trvalou e-mailovou adresu."
+
+#: lib/tymeslot/auth/registration.ex
+#, elixir-autogen, elixir-format
+msgid "Account created successfully. You can now log in."
+msgstr "Účet byl vytvořen. Nyní se můžete přihlásit."

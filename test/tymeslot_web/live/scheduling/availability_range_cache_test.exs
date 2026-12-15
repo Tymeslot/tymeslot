@@ -22,8 +22,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityRangeCacheTest do
   import Mox
   import Tymeslot.Factory
 
-  alias Tymeslot.Availability.{Calculate, Offer}
-  alias Tymeslot.Infrastructure.AvailabilityCache
+  alias Tymeslot.Availability.{Cache, Calculate, Offer}
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -139,7 +138,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityRangeCacheTest do
     # only the folded maps the page would recompute them from an event list
     # up to the TTL old, which is the staleness the invalidation exists to
     # prevent.
-    AvailabilityCache.invalidate_for_user(user.id)
+    Cache.invalidate_for_user(user.id)
 
     assert {:ok, _map} = fetch.()
     assert provider_fetch_count() == 1

@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingWithdrawnAccessTest 
     @behaviour Tymeslot.Features.CheckerBehaviour
 
     @impl Tymeslot.Features.CheckerBehaviour
-    def check_access(_user_id, :custom_sender), do: {:error, :pro_required}
+    def check_access(_user_id, :custom_sender), do: {:error, :insufficient_plan}
     def check_access(_user_id, _feature), do: :ok
   end
 

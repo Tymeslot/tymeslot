@@ -16,14 +16,15 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
   alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.StripeStub
 
-  describe "start_onboarding/1" do
+  describe "start_onboarding/2" do
     setup :enable_meeting_payments
 
     test "start sends the host to Stripe's authorise page with no account created" do
       user = insert(:user)
 
       # No Stripe stub: any request fails the test.
-      assert {:ok, %{url: url, account: account}} = ConnectAccounts.start_onboarding(user)
+      assert {:ok, %{url: url, account: account}} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
 
       assert URI.parse(url).host == "connect.stripe.com"
       assert account.user_id == user.id
@@ -39,7 +40,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
       with_scoped_config(:tymeslot, stripe_connect_client_id: nil)
       user = insert(:user)
 
-      assert {:error, :oauth_not_configured} = ConnectAccounts.start_onboarding(user)
+      assert {:error, :oauth_not_configured} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
+
       refute ConnectAccountQueries.live_for_user(user.id)
     end
 
@@ -47,15 +50,46 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
       with_scoped_config(:tymeslot, meeting_payments_enabled: false)
       user = insert(:user)
 
-      assert {:error, :feature_disabled} = ConnectAccounts.start_onboarding(user)
+      assert {:error, :feature_disabled} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
+
       refute ConnectAccountQueries.live_for_user(user.id)
+    end
+
+    test "start is refused without a recent sign-in, and nothing is written" do
+      user = insert(:user)
+      token = recent_session_token(user)
+      age_sessions(user)
+
+      for opts <- [[session_token: token], [session_token: nil], []] do
+        assert {:error, :reauthentication_required} =
+                 ConnectAccounts.start_onboarding(user, opts)
+      end
+
+      refute ConnectAccountQueries.live_for_user(user.id)
+    end
+
+    test "start is refused with another user's recent sign-in" do
+      user = insert(:user)
+
+      assert {:error, :reauthentication_required} =
+               ConnectAccounts.start_onboarding(user, recent_auth(insert(:user)))
+    end
+
+    test "start without a recent sign-in leaves an attempt under way as it was" do
+      user = insert(:user)
+      insert(:connect_account, user: user, stripe_account_id: nil, oauth_nonce: "pending")
+
+      assert {:error, :reauthentication_required} = ConnectAccounts.start_onboarding(user, [])
+      assert ConnectAccountQueries.live_for_user(user.id).oauth_nonce == "pending"
     end
 
     test "start replaces an unfinished legacy account" do
       user = insert(:user)
       legacy = insert(:connect_account, user: user, stripe_account_id: "acct_CH")
 
-      assert {:ok, %{url: url, account: account}} = ConnectAccounts.start_onboarding(user)
+      assert {:ok, %{url: url, account: account}} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
 
       assert URI.parse(url).host == "connect.stripe.com"
       assert account.id == legacy.id
@@ -66,7 +100,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
       user = insert(:user)
       insert(:connect_account, user: user, details_submitted: true)
 
-      assert {:error, :already_connected} = ConnectAccounts.start_onboarding(user)
+      assert {:error, :already_connected} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
+
       assert ConnectAccountQueries.live_for_user(user.id).oauth_nonce == nil
     end
 
@@ -79,7 +115,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
         oauth_connected_at: DateTime.utc_now(:second)
       )
 
-      assert {:error, :already_connected} = ConnectAccounts.start_onboarding(user)
+      assert {:error, :already_connected} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
+
       assert ConnectAccountQueries.live_for_user(user.id).oauth_nonce == nil
     end
 
@@ -88,7 +126,8 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsTest do
       old = insert(:connect_account, user: user, stripe_account_id: "acct_DEAD")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
-      assert {:ok, %{account: account}} = ConnectAccounts.start_onboarding(user)
+      assert {:ok, %{account: account}} =
+               ConnectAccounts.start_onboarding(user, recent_auth(user))
 
       refute account.id == old.id
       assert account.stripe_account_id == nil

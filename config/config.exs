@@ -42,6 +42,13 @@ config :tymeslot,
   # On, since anyone can sign up on a public instance; an instance whose users
   # are all known may turn it off.
   reserve_brand_usernames: true,
+  # Whether a throwaway email address is refused at sign-up and on an email
+  # change; see `Tymeslot.Auth.DisposableEmail`.
+  block_disposable_emails: true,
+  # Whether the signup form turns away a browser whose user agent declares it
+  # headless (`HeadlessChrome`), answering as if it had signed up; see
+  # `Tymeslot.Auth.SignupSecurity`.
+  refuse_headless_signups: true,
   # Whether meeting payments (booker pays at booking time) is enabled.
   # Self-hosters opt in by setting :meeting_payments_enabled to true.
   # A downstream overlay may override this in its own config.
@@ -135,7 +142,7 @@ config :tymeslot,
   # The Oban crontab, one definition for every environment that runs the cron
   # service (dev and production; test does not). The environment's Oban
   # config only switches the service on with `cron: []`, and
-  # Tymeslot.Infrastructure.ObanCron.extend/1 fills this in at startup.
+  # Tymeslot.Application.ObanCron.extend/1 fills this in at startup.
   oban_crontab: [
     # Run every 30 minutes for Oban maintenance
     {"*/30 * * * *", Tymeslot.Workers.ObanMaintenanceWorker},
@@ -206,7 +213,7 @@ config :tymeslot,
 
   # Additional Oban crontab entries - none by default. An external layer adds
   # its periodic workers here; they are appended to the crontab at startup
-  # (see Tymeslot.Infrastructure.ObanCron.extend/1).
+  # (see Tymeslot.Application.ObanCron.extend/1).
   oban_additional_crontab: [],
 
   # Payment-event handler - nil by default. An external layer can provide a
@@ -597,6 +604,14 @@ config :tymeslot, :auth,
 # Social Authentication Configuration moved to runtime.exs (needs runtime env vars)
 
 config :tymeslot, :transcoder, Tymeslot.Media.Transcoder
+
+# The modules `Tymeslot.Infrastructure.Config` hands out; config/test.exs
+# replaces them with mocks.
+config :tymeslot,
+  user_queries_module: Tymeslot.Auth.UserQueries,
+  email_service_module: Tymeslot.Emails.EmailService,
+  google_calendar_api_module: Tymeslot.Integrations.Calendar.Google.CalendarAPI,
+  outlook_calendar_api_module: Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
 
 # Provider enable/disable switches
 config :tymeslot, :video_providers, %{

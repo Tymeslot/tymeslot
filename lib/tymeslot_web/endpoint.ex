@@ -37,7 +37,7 @@ defmodule TymeslotWeb.Endpoint do
   # its socket on the first frame. Limited to 2.0.0, it is refused at connect.
   @socket_serializers [{Phoenix.Socket.V2.JSONSerializer, "~> 2.0.0"}]
 
-  socket "/live", Phoenix.LiveView.Socket,
+  socket "/live", TymeslotWeb.LiveSocket,
     websocket: [
       connect_info: [
         # The page a mount asked for, so a sign-in it is sent to can end there.
@@ -66,7 +66,7 @@ defmodule TymeslotWeb.Endpoint do
   # Embed socket — no session cookie verification so cross-site iframes
   # work on mobile browsers that block third-party SameSite=Lax cookies.
   # Auth is handled by signed embed tokens in the LiveView session instead.
-  socket "/embed-live", Phoenix.LiveView.Socket,
+  socket "/embed-live", TymeslotWeb.LiveSocket,
     websocket: [
       connect_info: [
         :peer_data,
@@ -207,7 +207,7 @@ defmodule TymeslotWeb.Endpoint do
   end
 
   plug Plug.RequestId
-  plug Tymeslot.Infrastructure.CorrelationId
+  plug TymeslotWeb.Plugs.CorrelationId
   # Derive client IP from proxy headers. RemoteIp reads no application config,
   # so its options belong here. `headers:` narrows its default list to the two
   # the socket path reads: `forwarded` and `x-client-ip` would let a client that

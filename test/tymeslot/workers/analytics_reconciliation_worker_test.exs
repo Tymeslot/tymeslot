@@ -7,7 +7,7 @@ defmodule Tymeslot.Workers.AnalyticsReconciliationWorkerTest do
   @moduletag :database
 
   alias Oban.Cron.Expression
-  alias Tymeslot.Infrastructure.ObanCron
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Workers.AnalyticsReconciliationWorker
 
   test "perform/1 discards the {:ok, _} result and returns :ok regardless" do

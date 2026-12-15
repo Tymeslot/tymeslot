@@ -14,17 +14,12 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   `series_max_occurrences` sessions; equal bounds make a fixed package.
   `series_required: false` also lets a booker book a single session.
 
-  Offering a series is a Pro feature on the managed plan
-  (`:recurring_bookings_allowed`), checked when it is switched on
-  (`Tymeslot.MeetingTypes.FormValidation`) and again when a booker books
-  (`offered?/1`), so a host who loses Pro keeps the series they set up but
-  their type books single sessions.
+  Whether bookers are offered the series right now, which can depend on the
+  host's access to the feature, is `Tymeslot.MeetingTypes.SeriesAccess`.
 
   A series confirms every session at once, with no step for the booker to
   confirm their email address, so a type that asks for one
-  (`requires_email_verification`) cannot offer a series (`conflicts/1`). A
-  type saved with both before the rule existed is not offered the series
-  either (`offered?/1`): it books single sessions, verified.
+  (`requires_email_verification`) cannot offer a series (`conflicts/1`).
 
   The messages are msgids of the `errors` domain, registered with
   `dgettext_noop/2` and translated where the form shows them.
@@ -43,25 +38,20 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     ]
 
   alias Ecto.Changeset
-  alias Tymeslot.BookingSeries.Check
-  alias Tymeslot.Features
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-
-  require Logger
 
   @min_count 2
   @max_count 26
   @intervals 1..4
-
-  @feature :recurring_bookings_allowed
-
-  @doc "The feature atom the Pro gate checks."
-  @spec feature() :: atom()
-  def feature, do: @feature
+  @span_days 365
 
   @doc "The session counts a host may set as a series' minimum and maximum."
   @spec count_bounds() :: Range.t()
   def count_bounds, do: @min_count..@max_count
+
+  @doc "How many days after the first session every later one must start within."
+  @spec span_days() :: pos_integer()
+  def span_days, do: @span_days
 
   @doc "The intervals a recurring series may repeat at (every 1 to 4 days, weeks or months)."
   @spec intervals() :: Range.t()
@@ -71,53 +61,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   @spec series?(MeetingTypeSchema.t()) :: boolean()
   def series?(%{series_mode: nil}), do: false
   def series?(%{series_mode: _mode}), do: true
-
-  @doc """
-  Whether bookers are offered the series right now: it is configured and the
-  host's plan includes it. A checker failure counts as not offered, and so
-  does a type that asks bookers to confirm their email, which a series would
-  skip: its single sessions are verified instead. A paid group type, which
-  `conflicts/1` refuses a series but which may have been saved with one
-  before that rule, books single sessions too: a seat is paid per session.
-  """
-  @spec offered?(MeetingTypeSchema.t()) :: boolean()
-  def offered?(%{series_mode: nil}), do: false
-  def offered?(%{requires_email_verification: true}), do: false
-
-  def offered?(%{payment_required: true, max_participants: max_participants})
-      when is_integer(max_participants) and max_participants > 1,
-      do: false
-
-  def offered?(%{user_id: user_id}) do
-    case Features.check_access(user_id, @feature) do
-      :ok ->
-        true
-
-      {:error, :feature_access_checker_failed} ->
-        Logger.warning("Recurring bookings access check failed; offering single sessions",
-          user_id: user_id
-        )
-
-        false
-
-      {:error, _denied} ->
-        false
-    end
-  end
-
-  @doc "Whether a booker may book one session instead of a series."
-  @spec single_allowed?(MeetingTypeSchema.t()) :: boolean()
-  def single_allowed?(meeting_type), do: offer(meeting_type).single_allowed?
-
-  @doc """
-  `offered?/1` and `single_allowed?/1` together, for a caller that needs both
-  (the booking page): the plan is checked once.
-  """
-  @spec offer(MeetingTypeSchema.t()) :: %{offered?: boolean(), single_allowed?: boolean()}
-  def offer(meeting_type) do
-    offered = offered?(meeting_type)
-    %{offered?: offered, single_allowed?: not offered or meeting_type.series_required == false}
-  end
 
   @doc """
   The session counts a booker may choose. Only for a type with a series mode;
@@ -331,7 +274,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     |> put_change(:series_interval, 1)
   end
 
-  # Every later session must start within `Check.span_days/0` (365) of the
+  # Every later session must start within `span_days/0` (365) of the
   # first, so a recurring rhythm caps how many sessions a series can hold. A
   # count is refused when it fails for any first date, since a fixed package
   # at that count could not be booked from those dates at all. Daily and
@@ -367,7 +310,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   @doc """
   The most sessions a recurring series at `frequency` every `interval` can
-  hold with every one inside `Tymeslot.BookingSeries.Check.span_days/0` of
+  hold with every one inside `span_days/0` of
   the first, whatever the first date, or nil for a rhythm that is not valid.
   """
   @spec max_fitting_count(atom(), term()) :: pos_integer() | nil
@@ -376,7 +319,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   def max_fitting_count(frequency, interval)
       when is_map_key(@frequency_days, frequency) and interval in @intervals,
-      do: div(Check.span_days(), Map.fetch!(@frequency_days, frequency) * interval) + 1
+      do: div(@span_days, Map.fetch!(@frequency_days, frequency) * interval) + 1
 
   def max_fitting_count(_frequency, _interval), do: nil
 

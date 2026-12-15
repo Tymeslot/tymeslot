@@ -47,6 +47,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CacheSweep do
       `Sync.reconcile_deletions/3` would, and it keeps the meeting's row so
       the two stay consistent; an explicit cancellation still retires both.
 
+  A row may also stand for a meeting another of the integration's calendars
+  holds a copy of. The sync has the others take such rows before the sweep
+  (`Google.CalendarCopies`).
+
   Only rows are deleted. A video room recorded for a swept event is left to
   `Tymeslot.CalendarGrid.EventVideoRoomPresence`, which deletes one only
   after 48 hours unseen and Google confirming the event gone.
@@ -71,6 +75,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.CacheSweep do
   @type listed ::
           {calendar_id :: String.t(), {DateTime.t(), DateTime.t()}}
           | {calendar_id :: String.t(), {DateTime.t(), DateTime.t()}, master_id :: String.t()}
+
+  @doc """
+  Whether `sweep/3` would delete a row of any calendar in `listed`.
+  """
+  @spec any_gone?(CalendarIntegrationSchema.t(), [listed()], DateTime.t()) :: boolean()
+  def any_gone?(%CalendarIntegrationSchema{} = integration, listed, run_started_at),
+    do: Enum.any?(listed, &(gone(integration, &1, run_started_at) != []))
 
   @doc """
   Sweeps each calendar in `listed`, whose complete listings the run begun
@@ -98,28 +109,27 @@ defmodule Tymeslot.Integrations.Calendar.Google.CacheSweep do
       :ok
   end
 
-  defp sweep_calendar(integration, {calendar_id, window}, run_started_at),
-    do: sweep_calendar(integration, {calendar_id, window, nil}, run_started_at)
+  defp gone(integration, {calendar_id, window}, run_started_at),
+    do: gone(integration, {calendar_id, window, nil}, run_started_at)
 
-  defp sweep_calendar(
-         integration,
-         {calendar_id, {window_start, window_end}, series},
-         run_started_at
-       ) do
+  defp gone(integration, {calendar_id, {window_start, window_end}, series}, run_started_at) do
     range_start = DateTime.add(window_start, @edge_inset_days, :day)
     range_end = DateTime.add(window_end, -@edge_inset_days, :day)
 
-    ids =
-      integration.id
-      |> ProviderCalendarSweepQueries.list_candidates(
-        calendar_id,
-        range_start,
-        range_end,
-        run_started_at,
-        series
-      )
-      |> reject_booking_rows(integration)
-      |> Enum.map(& &1.id)
+    integration.id
+    |> ProviderCalendarSweepQueries.list_candidates(
+      calendar_id,
+      range_start,
+      range_end,
+      run_started_at,
+      series
+    )
+    |> reject_booking_rows(integration)
+  end
+
+  defp sweep_calendar(integration, listed, run_started_at) do
+    calendar_id = elem(listed, 0)
+    ids = integration |> gone(listed, run_started_at) |> Enum.map(& &1.id)
 
     swept =
       ProviderCalendarSweepQueries.delete_candidates(

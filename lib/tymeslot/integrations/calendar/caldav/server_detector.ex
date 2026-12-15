@@ -41,6 +41,39 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ServerDetector do
           | :generic
 
   @doc """
+  The provider a client for a server at `base_url` carries: the server type
+  detected from the URL (`/remote.php/dav` is Nextcloud, for one), or plain
+  `:caldav` for a server nothing identifies.
+
+  The client's calls run through a host breaker keyed by this provider, so
+  this is also how that breaker is found again; see
+  `Tymeslot.Integrations.Calendar.CircuitBreaker.breaker_key/2`.
+  """
+  @spec client_provider(String.t() | nil) :: atom()
+  def client_provider(base_url) when is_binary(base_url) do
+    case detect_from_url(base_url) do
+      # Use detected server types for proper path handling
+      server_type
+      when server_type in [
+             :radicale,
+             :nextcloud,
+             :owncloud,
+             :baikal,
+             :baikal_legacy,
+             :sabredav,
+             :zimbra
+           ] ->
+        server_type
+
+      # Fall back to generic caldav for unknown servers
+      _other ->
+        :caldav
+    end
+  end
+
+  def client_provider(_base_url), do: :caldav
+
+  @doc """
   Detects the server type from a base URL.
 
   Uses a two-phase detection strategy:

@@ -30,9 +30,9 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
 
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Availability.{Offer, SlotKey}
-  alias Tymeslot.BookingSeries.Check
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
@@ -55,7 +55,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
         %{series_picker: %{days: %{} = days}, series_choice: %{starts: [first | _rest]} = choice} =
           assigns
       ) do
-    last = DateTime.add(first, Check.span_days(), :day)
+    last = DateTime.add(first, SeriesSettings.span_days(), :day)
     tz = timezone(assigns)
 
     days
@@ -96,7 +96,10 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
         false
 
       first ->
-        Date.compare(Date.add(week, 7), Date.add(DateTime.to_date(first), Check.span_days())) !=
+        Date.compare(
+          Date.add(week, 7),
+          Date.add(DateTime.to_date(first), SeriesSettings.span_days())
+        ) !=
           :gt
     end
   end
@@ -317,7 +320,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesPicker do
   defp window_until(assigns) do
     case Series.first_start(assigns) do
       nil -> nil
-      first -> first |> DateTime.add(Check.span_days(), :day) |> DateTime.to_date()
+      first -> first |> DateTime.add(SeriesSettings.span_days(), :day) |> DateTime.to_date()
     end
   end
 

@@ -6,7 +6,7 @@ defmodule Tymeslot.Test.AltchaHelpers do
 
   alias Altcha.V2
   alias Plug.Crypto.KeyGenerator
-  alias Tymeslot.Security.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha
 
   @doc "A freshly issued challenge, solved, as the widget's base64 JSON payload."
   @spec solved_payload() :: String.t()

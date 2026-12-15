@@ -10,6 +10,7 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.IgnorerTest do
   alias ErrorTracker.Stacktrace
   alias Phoenix.Socket.V2.JSONSerializer
   alias Tymeslot.Infrastructure.ErrorTracking.Ignorer
+  alias TymeslotWeb.LiveSocket
 
   defmodule ServerFaultError do
     defexception message: "upstream broke", plug_status: 500
@@ -18,10 +19,19 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.IgnorerTest do
   # ErrorTracker records an exception's kind as `to_string(module)`.
   defp error_for(module), do: %Error{kind: to_string(module)}
 
-  # What ErrorTracker records for the exception the socket's serializer
-  # raises reading `frame`, attributed from the real stack.
+  # What ErrorTracker records for the exception the socket raises reading
+  # `frame`, attributed from the real stack.
   defp undecodable_frame_error(frame) do
-    JSONSerializer.decode!(frame, opcode: :text)
+    {:ok, state} =
+      LiveSocket.connect(%{
+        endpoint: TymeslotWeb.Endpoint,
+        transport: :websocket,
+        options: [serializer: [{JSONSerializer, "~> 2.0.0"}]],
+        params: %{"vsn" => "2.0.0"},
+        connect_info: %{}
+      })
+
+    LiveSocket.handle_in({frame, opcode: :text}, state)
   rescue
     exception ->
       {:ok, stacktrace} = Stacktrace.new(__STACKTRACE__)

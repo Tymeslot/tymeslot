@@ -243,6 +243,14 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
     assert String.length(note) == 2000
   end
 
+  test "a note's emoji count in codepoints, as the meeting's own limit does" do
+    # 286 family emoji are 286 graphemes and 2002 codepoints.
+    note = String.duplicate("👨‍👩‍👧‍👦", 286)
+
+    assert MeetingParams.build(create(%{description: note}), @fields, 42) ==
+             {:error, :note, :too_long}
+  end
+
   test "rate_limit/1 lets 10 meetings through, then refuses" do
     user_id = System.unique_integer([:positive])
 

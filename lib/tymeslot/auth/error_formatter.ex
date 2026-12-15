@@ -46,6 +46,9 @@ defmodule Tymeslot.Auth.ErrorFormatter do
   def format_auth_error(:password_auth_disabled),
     do: dgettext("auth", "Password authentication is currently disabled.")
 
+  def format_auth_error(:disposable_email),
+    do: dgettext("auth", "Please use a permanent email address.")
+
   def format_auth_error(_reason), do: dgettext("auth", "An error occurred. Please try again.")
 
   @doc """

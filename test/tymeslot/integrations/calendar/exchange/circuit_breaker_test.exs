@@ -24,7 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Exchange.Client
 
   @find_folder "<m:FindFolder/>"

@@ -48,6 +48,10 @@ defmodule CredoChecks.ContextDirection do
     `Tymeslot.Bookings`. Bookings sends its emails and notifications; what
     they need of a booking (its links, its title) is read from
     `Tymeslot.Meetings`.
+  - `lib/tymeslot/emails/` may not name `Tymeslot.Notifications`.
+    Notifications is built on Emails: its handlers render and send through
+    it, and the table of email actions and their handlers
+    (`Tymeslot.Notifications.EmailActions`) lives with the handlers.
   - `lib/tymeslot/content_translations/` may not name `Tymeslot.Bookings` or
     `Tymeslot.Meetings`. Translation sits below both; a meeting as its
     attendee reads it is put together in `Tymeslot.Meetings.AttendeeView`,
@@ -123,7 +127,7 @@ defmodule CredoChecks.ContextDirection do
        @calendar_facade,
        {:exactly, [:Tymeslot, :Integrations, :Video]}
      ]},
-    {"lib/tymeslot/emails/", [[:Tymeslot, :Bookings]]},
+    {"lib/tymeslot/emails/", [[:Tymeslot, :Bookings], [:Tymeslot, :Notifications]]},
     {"lib/tymeslot/notifications/", [[:Tymeslot, :Bookings]]},
     {"lib/tymeslot/content_translations/",
      [

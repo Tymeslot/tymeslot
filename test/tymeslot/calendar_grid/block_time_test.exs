@@ -177,6 +177,15 @@ defmodule Tymeslot.CalendarGrid.BlockTimeTest do
       assert "11:00 AM" in page
     end
 
+    test "takes the time off under an emoji-heavy title, cut to the label's codepoints", host do
+      title = String.duplicate("👨‍👩‍👧‍👦", 20)
+
+      assert {:ok, %{kind: :time_off, period: period}} =
+               Changes.block_time(host.user.id, host.start_at, host.end_at, title)
+
+      assert period.label == String.duplicate("👨‍👩‍👧‍👦", 8)
+    end
+
     test "only read-only, show-only or subscribed calendars count as none", host do
       google(host, [
         %{"id" => "shared", "name" => "Shared", "selected" => true, "read_only" => true},

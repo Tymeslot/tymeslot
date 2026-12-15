@@ -18,10 +18,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
-  alias Tymeslot.Infrastructure.ProviderBreakers
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.CalDAVDiscoveryStub

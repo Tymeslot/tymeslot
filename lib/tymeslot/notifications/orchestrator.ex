@@ -2,6 +2,15 @@ defmodule Tymeslot.Notifications.Orchestrator do
   @moduledoc """
   Orchestrates the scheduling and sending of notifications.
   Coordinates between notification rules, recipients, and content building.
+
+  Scheduling an email that tells people about a meeting (a confirmation, a
+  move) also records when the meeting has no join link to put in it yet, so
+  that its room, once made, is followed by an email with the link
+  (`Tymeslot.Meetings.MeetingDeliveryQueries.mark_announced_without_link/1`).
+  The record is made before the email is queued, so a room attached in between
+  finds it.
+  Occurrences of a booking series are confirmed elsewhere, by an email saying
+  the links come with the reminders, so they owe none.
   """
 
   require Logger
@@ -9,7 +18,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Notifications.Events.Seats
+  alias Tymeslot.Meetings.MeetingDeliveryQueries
+  alias Tymeslot.Meetings.Seats
 
   alias Tymeslot.Notifications.{
     Recipients,
@@ -165,10 +175,11 @@ defmodule Tymeslot.Notifications.Orchestrator do
   # Schedules confirmation notifications for a meeting.
   defp schedule_confirmation_notifications(meeting) do
     with_sendable(meeting, :confirmation, fn ->
+      MeetingDeliveryQueries.mark_announced_without_link(meeting.id)
+
       case schedule_confirmation_job(meeting.id) do
-        :ok -> :ok
         {:ok, _result} -> :ok
-        error -> error
+        result -> result
       end
     end)
   end
@@ -294,6 +305,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
           {:ok, atom()} | {:error, term()}
   def schedule_seat_confirmation(meeting, participant) do
     worker_module = get_email_worker_module()
+    MeetingDeliveryQueries.mark_announced_without_link(meeting.id)
 
     case worker_module.schedule_seat_confirmation_emails(meeting.id, participant.id) do
       :ok -> {:ok, :seat_confirmation_scheduled}
@@ -352,6 +364,7 @@ defmodule Tymeslot.Notifications.Orchestrator do
         ) :: {:ok, atom()} | {:error, term()}
   def schedule_seat_reschedule(meeting, participant, old_participant, old_slot) do
     worker_module = get_email_worker_module()
+    MeetingDeliveryQueries.mark_announced_without_link(meeting.id)
 
     case worker_module.schedule_seat_reschedule_emails(
            meeting.id,
@@ -429,6 +442,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
   end
 
   defp schedule_reschedule_job(meeting, original_meeting, opts \\ []) do
+    MeetingDeliveryQueries.mark_announced_without_link(meeting.id)
+
     case get_email_worker_module().schedule_reschedule_emails(meeting, original_meeting, opts) do
       :ok -> {:ok, :reschedules_scheduled}
       {:error, _reason} = error -> error

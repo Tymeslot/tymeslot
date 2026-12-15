@@ -357,21 +357,28 @@ Changelog: skip
 
 ### Definition of Done
 
-A task is complete only when all of the following pass:
+A task is complete only when the full gate passes:
 
 ```bash
-mix test          # 0 failures
-mix credo --strict  # all issues resolved
-mix dialyzer      # no warnings
-mix format --check-formatted  # properly formatted
+mix precommit
 ```
+
+It runs every local check in one go, including formatting, compile warnings, Credo, security and migration-safety checks, the Elixir and JavaScript tests, and Dialyzer, then lists everything that failed. The JavaScript tests need Node.js and npm.
+
+While you work, run only the checks your changes can affect:
+
+```bash
+mix precommit --affected              # uncommitted changes
+mix precommit --affected --base main  # the whole branch
+```
+
+`--affected` never runs Dialyzer, so finish with the full gate before opening a PR. `hex.audit` and `npm.audit` read live advisory registries: if one fails on a dependency you didn't touch, mention it in the PR rather than fixing it there.
 
 ### Pull Request Checklist
 
 Before submitting a PR, ensure:
 
-- [ ] Code follows style guidelines (`mix format`, `mix credo --strict`)
-- [ ] Tests pass (`mix test`)
+- [ ] The full gate passes (`mix precommit`)
 - [ ] New functionality includes tests with appropriate `@moduletag` declarations
 - [ ] Documentation is updated if needed
 - [ ] Security considerations are addressed

@@ -90,6 +90,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           provisioning_started_at: DateTime.t() | nil,
           announced_at: DateTime.t() | nil,
           first_announced_at: DateTime.t() | nil,
+          announced_without_link_at: DateTime.t() | nil,
           organizer_email_sent: boolean(),
           attendee_email_sent: boolean(),
           reminder_email_sent: boolean(),
@@ -313,6 +314,10 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # moment a reschedule re-opens the gate, and which decides whether a
     # released request is refunded automatically or left to the host.
     field(:first_announced_at, :utc_datetime)
+    # Set while the meeting's people were told about it without the join link
+    # its video room will bring. Attaching the room clears it and emails them
+    # the link (`Tymeslot.Meetings.VideoRoomAttachment`).
+    field(:announced_without_link_at, :utc_datetime)
 
     # Email tracking
     field(:organizer_email_sent, :boolean, default: false)
@@ -470,6 +475,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :decline_reason,
     :announced_at,
     :first_announced_at,
+    :announced_without_link_at,
     :calendar_sync_status,
     :calendar_sync_status_dismissed_at,
     :provider_event_id,

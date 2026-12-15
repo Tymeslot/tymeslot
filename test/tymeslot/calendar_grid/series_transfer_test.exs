@@ -22,10 +22,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferTest do
 
   import Mox
 
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.SeriesTransfer
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Repo
@@ -493,11 +493,11 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferTest do
     test "invalidates the organiser's cached availability", %{user: user, google: google} do
       event = google_occurrence(google)
       destination = insert(:calendar_integration, user: user, provider: "google")
-      key = AvailabilityCache.booking_window_events_key(user.id)
-      :ok = AvailabilityCache.put(key, :stale)
+      key = Cache.booking_window_events_key(user.id)
+      :ok = Cache.put(key, :stale)
 
       assert {:ok, _moved} = series_move(user, event, destination, written())
-      assert AvailabilityCache.get_or_compute(key, fn -> :recomputed end) == :recomputed
+      assert Cache.get_or_compute(key, fn -> :recomputed end) == :recomputed
     end
 
     test "requests a sync of the destination and of the source it left", %{user: user} do

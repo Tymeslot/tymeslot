@@ -8,4 +8,4 @@ Thanks for contributing to Tymeslot! Keep this as short as you like.
 ## Checklist
 
 - [ ] Commits are signed off with `git commit -s` (required — CI enforces the [DCO](DCO); see [CONTRIBUTING](CONTRIBUTING.md#signing-off-your-commits))
-- [ ] Tests pass locally (`mix test`), if relevant
+- [ ] `mix precommit` passes locally, if relevant (see [Definition of Done](CONTRIBUTING.md#definition-of-done))

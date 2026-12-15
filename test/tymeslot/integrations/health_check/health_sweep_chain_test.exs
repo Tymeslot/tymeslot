@@ -21,7 +21,7 @@ defmodule Tymeslot.Integrations.HealthCheck.HealthSweepChainTest do
   import Tymeslot.Factory
   import Tymeslot.Integrations.HealthCheckTestSetup
 
-  alias Tymeslot.Infrastructure.CalendarCircuitBreaker
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Workers.{IntegrationHealthSweepWorker, IntegrationHealthWorker}
 

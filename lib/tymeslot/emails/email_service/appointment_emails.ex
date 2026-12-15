@@ -20,7 +20,8 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
     MeetingEndChanged,
     RegistrationClosed,
     RescheduleRequestExpired,
-    SeatUpdateForOrganizer
+    SeatUpdateForOrganizer,
+    VideoLinkReady
   }
 
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -274,6 +275,33 @@ defmodule Tymeslot.Emails.EmailService.AppointmentEmails do
   def send_reschedule_email_to_organizer(organizer_email, appointment_details) do
     BookingDelivery.deliver(appointment_details, fn appointment_details ->
       AppointmentRescheduled.render(:organizer, organizer_email, appointment_details)
+    end)
+  end
+
+  @doc """
+  Sends the attendee, or one group participant, the join link of a meeting
+  they were told about before its video room existed, with an updated
+  calendar entry.
+  """
+  @spec send_video_link_to_attendee(
+          String.t(),
+          Tymeslot.Emails.EmailService.appointment_details()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_video_link_to_attendee(attendee_email, appointment_details) do
+    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+      VideoLinkReady.render(:attendee, attendee_email, appointment_details)
+    end)
+  end
+
+  @doc """
+  Sends a guest the join link of a meeting they were invited to before its
+  video room existed, with an updated calendar entry.
+  """
+  @spec send_guest_video_link(String.t(), Tymeslot.Emails.EmailService.appointment_details()) ::
+          {:ok, any()} | {:error, any()}
+  def send_guest_video_link(guest_email, appointment_details) do
+    BookingDelivery.deliver(appointment_details, fn appointment_details ->
+      VideoLinkReady.render(:guest, guest_email, appointment_details)
     end)
   end
 

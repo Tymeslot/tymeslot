@@ -3,10 +3,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
 
   @moduletag :meeting_types
 
-  import Tymeslot.ConfigTestHelpers
-
   alias Ecto.Changeset
-  alias Tymeslot.BookingSeries.Check
   alias Tymeslot.BookingSeries.Dates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesSettings
@@ -148,7 +145,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "the largest count allowed fits the span from every first date of a year" do
-      span = Check.span_days()
+      span = SeriesSettings.span_days()
 
       overruns =
         for zone <- ["Europe/Berlin", "Australia/Sydney"],
@@ -166,7 +163,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     end
 
     test "one more session than allowed overruns the span from some first date" do
-      span = Check.span_days()
+      span = SeriesSettings.span_days()
 
       fits_everywhere? = fn frequency, interval, count ->
         Enum.all?(0..365, fn day ->
@@ -355,22 +352,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
       assert changeset(%{requires_email_verification: false}, stored).valid?
       assert changeset(%{series_mode: nil}, stored).valid?
     end
-
-    test "a type saved with both is not offered the series, and books single sessions" do
-      type = stored_series(%{series_required: true, requires_email_verification: true})
-
-      assert SeriesSettings.offer(type) == %{offered?: false, single_allowed?: true}
-    end
-  end
-
-  test "a paid group type saved with a series is not offered it, and books single sessions" do
-    paid_group =
-      stored_series(%{series_required: true, payment_required: true, max_participants: 5})
-
-    paid_one_to_one = stored_series(%{payment_required: true, max_participants: 1})
-
-    assert SeriesSettings.offer(paid_group) == %{offered?: false, single_allowed?: true}
-    assert SeriesSettings.offered?(paid_one_to_one)
   end
 
   test "turning the series off clears its settings" do
@@ -398,59 +379,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
       assert SeriesSettings.series?(stored_series())
       refute SeriesSettings.series?(%MeetingTypeSchema{})
       assert SeriesSettings.count_range(stored_series()) == 2..5
-    end
-
-    test "offered? is true with access, and a single session is allowed only when not required" do
-      type = stored_series(%{series_required: true})
-      assert SeriesSettings.offered?(type)
-      refute SeriesSettings.single_allowed?(type)
-      assert SeriesSettings.single_allowed?(%{type | series_required: false})
-    end
-
-    test "offer/1 answers both at once" do
-      type = stored_series(%{series_required: true})
-
-      assert SeriesSettings.offer(type) == %{offered?: true, single_allowed?: false}
-
-      assert SeriesSettings.offer(%{type | series_required: false}) ==
-               %{offered?: true, single_allowed?: true}
-    end
-
-    test "a type without a series is never offered and always allows one session" do
-      type = %MeetingTypeSchema{user_id: 1}
-      refute SeriesSettings.offered?(type)
-      assert SeriesSettings.single_allowed?(type)
-    end
-  end
-
-  describe "when the checker denies access" do
-    defmodule DenyChecker do
-      @behaviour Tymeslot.Features.CheckerBehaviour
-      @impl Tymeslot.Features.CheckerBehaviour
-      def check_access(_user_id, :recurring_bookings_allowed), do: {:error, :insufficient_plan}
-      def check_access(_user_id, _feature), do: :ok
-    end
-
-    defmodule FailingChecker do
-      @behaviour Tymeslot.Features.CheckerBehaviour
-      @impl Tymeslot.Features.CheckerBehaviour
-      def check_access(_user_id, :recurring_bookings_allowed), do: raise("checker down")
-      def check_access(_user_id, _feature), do: :ok
-    end
-
-    test "offered? is false when the checker denies access" do
-      with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
-      type = stored_series(%{series_required: true})
-
-      assert SeriesSettings.series?(type)
-      refute SeriesSettings.offered?(type)
-      assert SeriesSettings.single_allowed?(type)
-      assert SeriesSettings.offer(type) == %{offered?: false, single_allowed?: true}
-    end
-
-    test "offered? is false when the checker fails" do
-      with_scoped_config(:tymeslot, feature_access_checker: FailingChecker)
-      refute SeriesSettings.offered?(stored_series())
     end
   end
 

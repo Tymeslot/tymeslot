@@ -16,7 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   """
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Family
-  alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
+  alias Tymeslot.Integrations.Calendar.CalDAV.ServerDetector
 
   @derive {Inspect, except: [:password]}
   defstruct [
@@ -135,8 +135,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   # `"caldav"` row is not in it: its client takes the server type detected
   # from the URL, as every other generic CalDAV client does, so that its
   # calls trip the host breaker a reset closes
-  # (`CalendarCircuitBreaker.breaker_key/2`). Read at runtime rather than
-  # into a module attribute, so the struct module, which much of the app
+  # (`Tymeslot.Integrations.Calendar.CircuitBreaker.breaker_key/2`). Read at
+  # runtime rather than into a module attribute, so the struct module, which much of the app
   # compiles against, takes no compile-time dependency on `Family`.
 
   @doc """
@@ -159,7 +159,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   defp client_provider(%{provider: provider, base_url: base_url}) do
     case Map.fetch(Family.client_providers(), provider) do
       {:ok, provider_atom} -> provider_atom
-      :error -> CalDAVProvider.client_provider(base_url)
+      :error -> ServerDetector.client_provider(base_url)
     end
   end
 end

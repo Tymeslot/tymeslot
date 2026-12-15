@@ -139,7 +139,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     test "blocks creation when params include non-empty custom_fields" do
       user = insert(:user)
 
-      assert {:error, :insufficient_plan} =
+      assert {:error, :custom_questions_not_allowed} =
                MeetingTypes.create_meeting_type_from_form(
                  user.id,
                  %{
@@ -191,7 +191,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     test "allows update that omits custom_fields, preserving the existing list" do
       user = insert(:user)
       # Bypass the gate by inserting directly — simulates a meeting type that
-      # was created while the user had a Pro plan.
+      # was created while the user's plan included custom questions.
       {:ok, meeting_type} =
         MeetingTypes.create_meeting_type(%{
           name: "Has Questions",
@@ -229,7 +229,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     defmodule DenyPaymentsChecker do
       @behaviour Tymeslot.Features.CheckerBehaviour
       @impl Tymeslot.Features.CheckerBehaviour
-      def check_access(_user_id, :meeting_payments), do: {:error, :pro_required}
+      def check_access(_user_id, :meeting_payments), do: {:error, :insufficient_plan}
       def check_access(_user_id, _feature), do: :ok
     end
 
@@ -238,7 +238,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
       @impl Tymeslot.Features.CheckerBehaviour
       def check_access(_user_id, :meeting_payments) do
         Agent.update(__MODULE__, &(&1 + 1))
-        {:error, :pro_required}
+        {:error, :insufficient_plan}
       end
 
       def check_access(_user_id, _feature), do: :ok
@@ -254,7 +254,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
       with_scoped_config(:tymeslot, feature_access_checker: CountingDenyPaymentsChecker)
       user = insert(:user)
 
-      assert {:error, :pro_required} =
+      assert {:error, :meeting_payments_not_allowed} =
                MeetingTypes.create_meeting_type_from_form(
                  user.id,
                  %{
@@ -281,7 +281,7 @@ defmodule Tymeslot.MeetingTypesFormTest do
     test "rejects a forged payment_required=true create when access is denied" do
       user = insert(:user)
 
-      assert {:error, :pro_required} =
+      assert {:error, :meeting_payments_not_allowed} =
                MeetingTypes.create_meeting_type_from_form(
                  user.id,
                  %{

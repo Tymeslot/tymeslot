@@ -14,8 +14,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
     * `:incomplete`: Stripe has no submitted details yet (`details_submitted:
       false`), so there is nothing for it to review. The action depends on the
       row. Without `oauth_connected_at` (a placeholder or a legacy row) the
-      card posts to `/dashboard/payments/connect` to start the OAuth
-      connection; with it, the host is linked to their Stripe dashboard to
+      card's button sends `connect_stripe` to start the OAuth connection;
+      with it, the host is linked to their Stripe dashboard to
       finish setup, as Account Links are not used for OAuth connections.
     * `:pending_review`: onboarding *is* submitted but charges/payouts are not
       yet enabled, i.e. Stripe is genuinely reviewing the account.
@@ -32,8 +32,9 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
 
   attr :account, :map, required: true
-  attr :myself, :any, required: true, doc: "The payments component, which handles Check again"
+  attr :myself, :any, required: true, doc: "The payments component, which handles the buttons"
   attr :checking, :boolean, default: false, doc: "A status check with Stripe is in flight"
+  attr :connecting, :boolean, default: false, doc: "The browser is on its way to Stripe"
 
   @spec status_card(map()) :: Phoenix.LiveView.Rendered.t()
   def status_card(assigns) do
@@ -67,27 +68,17 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCard do
         <.check_again_button checking={@checking} myself={@myself} />
       </:actions>
       <:actions :if={@state == :incomplete and not oauth_connected?(@account)}>
-        <%!--
-          `data-submit-loading` shows a spinner and disables the button while the
-          Stripe redirect is being prepared, preventing rage-clicks on a slow open.
-        --%>
-        <form
-          id="stripe-connect-continue-form"
-          action={~p"/dashboard/payments/connect"}
-          method="post"
-          data-submit-loading
-          novalidate
+        <.loading_button
+          id="stripe-connect-continue"
+          variant={:primary}
+          size={:sm}
+          loading={@connecting}
+          loading_text={dgettext("dashboard_payments", "Connecting…")}
+          phx-click="connect_stripe"
+          phx-target={@myself}
         >
-          <input type="hidden" name="_csrf_token" value={Phoenix.Controller.get_csrf_token()} />
-          <.action_button type="submit" variant={:primary} size={:sm}>
-            <span data-submit-spinner class="hidden items-center gap-2">
-              <.spinner /> {dgettext("dashboard_payments", "Connecting…")}
-            </span>
-            <span data-submit-label>
-              {dgettext("dashboard_payments", "Connect your Stripe account")}
-            </span>
-          </.action_button>
-        </form>
+          {dgettext("dashboard_payments", "Connect your Stripe account")}
+        </.loading_button>
       </:actions>
     </IntegrationCard.integration_card>
     """

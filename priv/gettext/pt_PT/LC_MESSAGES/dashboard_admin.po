@@ -238,11 +238,6 @@ msgstr "Não é possível desativar a autenticação por palavra-passe enquanto 
 msgid "Collect privacy-friendly analytics for booking pages on this instance: page views, traffic source (UTM/referrer), and conversion. Counts unique visitors with a daily-rotating, cookieless fingerprint - no raw IP is stored. Off by default; review your privacy policy before enabling."
 msgstr "Recolhe análises que respeitam a privacidade nas páginas de marcação desta instância: visualizações de página, origem do tráfego (UTM/referenciador) e conversão. Conta visitantes únicos com um identificador sem cookies, renovado diariamente; o endereço IP em bruto nunca é armazenado. Desativado por predefinição; reveja a sua política de privacidade antes de ativar."
 
-#: lib/tymeslot_web/live/admin_live/formatters.ex
-#, elixir-autogen, elixir-format
-msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. Leave blank for the stock turquoise."
-msgstr "Cor de destaque usada em todos os e-mails transacionais: botões, ligações, o aviso de confirmação e o fundo das etiquetas. Os tons mais escuros e mais claros da mesma família derivam dela. O âmbar e o vermelho não são afetados: sinalizam «requer atenção» e «cancelado», e mudar-lhes a cor faria um cancelamento parecer uma confirmação. Deixe em branco para usar o turquesa predefinido."
-
 #: lib/tymeslot_web/live/admin_live.ex
 #, elixir-autogen, elixir-format
 msgid "Could not remove the logo."
@@ -737,3 +732,8 @@ msgstr "Os utilizadores deixaram de poder enviar e-mails de marcação a partir 
 #, elixir-autogen, elixir-format
 msgid "Users can now send booking emails from their own email server."
 msgstr "Os utilizadores já podem enviar e-mails de marcação a partir do próprio servidor de e-mail."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
+msgstr "Cor de destaque usada em todos os e-mails transacionais: botões, ligações, o aviso de confirmação e o fundo das etiquetas. Os tons mais escuros e mais claros da mesma família derivam dela. O âmbar e o vermelho não são afetados: sinalizam «requer atenção» e «cancelado», e mudar-lhes a cor faria um cancelamento parecer uma confirmação. Quando um anfitrião escolhe uma cor personalizada para a sua página de marcação, os respetivos e-mails de marcação passam a usar essa cor. Deixe em branco para usar o turquesa predefinido."

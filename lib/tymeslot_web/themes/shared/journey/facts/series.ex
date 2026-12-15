@@ -66,6 +66,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   alias Tymeslot.Availability.SlotKey
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Shared.Journey.Fact
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice
@@ -243,7 +244,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
 
   @doc """
   Settles whether `meeting_type`'s series is offered and whether it takes a
-  single session (`SeriesSettings.offer/1`), once per meeting type: the same
+  single session (`SeriesAccess.offer/1`), once per meeting type: the same
   type assigned again keeps what was settled.
   """
   @spec assign_offer(Socket.t(), map()) :: Socket.t()
@@ -265,7 +266,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
 
   # A demo organiser's types are plain maps and offer no series.
   defp offer(%MeetingTypeSchema{series_mode: mode} = meeting_type) when mode != nil,
-    do: SeriesSettings.offer(meeting_type)
+    do: SeriesAccess.offer(meeting_type)
 
   defp offer(_meeting_type), do: %{offered?: false, single_allowed?: true}
 

@@ -8,8 +8,10 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
   @moduletag :infrastructure
 
   alias Ecto.UUID
+  alias Oban.Config
   alias Tymeslot.Infrastructure.CorrelationId
   alias Tymeslot.Infrastructure.ObanLogger
+  alias Tymeslot.Test.LogCapture
 
   # Runs job:start in a fresh process, as Oban does, and returns the user_id
   # it left in Logger metadata and in the ErrorTracker context.
@@ -200,15 +202,74 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
     end
   end
 
+  describe "handle_event/4 - plugin event levels" do
+    setup do
+      # The test env logger level is :warning; let this module's :debug lines
+      # through so a test can tell which level each event used.
+      :ok = Logger.put_module_level(ObanLogger, :debug)
+      on_exit(fn -> Logger.delete_module_level(ObanLogger) end)
+      LogCapture.attach(scope: :test)
+    end
+
+    test "logs a clean plugin run at :debug, with the plugin's own output" do
+      plugin_event(:stop, %{plugin: Oban.Pruner, pruned_count: 2, pruned_jobs: []})
+
+      assert [%{level: :debug} = event] = drain_plugin_events()
+      assert %{event: "plugin:stop", plugin: "Oban.Pruner", pruned_count: 2} = report(event)
+    end
+
+    test "logs a plugin run that reports an error at :warning" do
+      plugin_event(:stop, %{plugin: Oban.Pruner, pruned_count: 0, error: :timeout})
+
+      assert [%{level: :warning} = event] = drain_plugin_events()
+      assert report(event).error =~ "timeout"
+    end
+
+    test "logs a plugin exception at :error" do
+      plugin_event(:exception, %{
+        plugin: Oban.Pruner,
+        kind: :error,
+        reason: %RuntimeError{message: "pruner crashed"},
+        stacktrace: []
+      })
+
+      assert [%{level: :error} = event] = drain_plugin_events()
+      assert report(event).error =~ "pruner crashed"
+    end
+
+    test "logs nothing for a clean run of a plugin with no output to report" do
+      plugin_event(:stop, %{plugin: Oban.Stager, staged_count: 0, staged_jobs: []})
+
+      assert drain_plugin_events() == []
+    end
+  end
+
   describe "handle_event/4 - resilience" do
     test "never raises even on malformed telemetry payloads" do
       capture_log(fn ->
         assert :ok = ObanLogger.handle_event([:oban, :job, :start], %{}, %{}, [])
         assert :ok = ObanLogger.handle_event([:oban, :job, :stop], %{}, %{}, [])
         assert :ok = ObanLogger.handle_event([:oban, :job, :exception], %{}, %{}, [])
+        assert :ok = ObanLogger.handle_event([:oban, :plugin, :stop], %{}, %{}, [])
+        assert :ok = ObanLogger.handle_event([:oban, :plugin, :exception], %{}, %{}, [])
       end)
     end
   end
 
   defp measurements, do: %{duration: 1000, queue_time: 500}
+
+  defp plugin_event(event, metadata) do
+    ObanLogger.handle_event(
+      [:oban, :plugin, event],
+      %{duration: 1000},
+      Map.put(metadata, :conf, Config.new(repo: Tymeslot.Repo)),
+      []
+    )
+  end
+
+  defp drain_plugin_events do
+    Enum.filter(LogCapture.drain(), &match?(%{msg: {:report, %{source: "oban"}}}, &1))
+  end
+
+  defp report(%{msg: {:report, report}}), do: report
 end

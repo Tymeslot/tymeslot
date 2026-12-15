@@ -350,7 +350,6 @@ defmodule TymeslotWeb.Router do
       live "/dashboard/payments", DashboardLive, :payments
     end
 
-    post "/dashboard/payments/connect", Dashboard.PaymentsController, :connect
     get "/dashboard/contacts/search", Dashboard.ContactSearchController, :search
 
     # Where Stripe sends the host back; must equal `StripeConnectOAuth.redirect_uri/0`.

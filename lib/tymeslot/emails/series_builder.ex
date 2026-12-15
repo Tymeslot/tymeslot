@@ -76,6 +76,7 @@ defmodule Tymeslot.Emails.SeriesBuilder do
       :organizer_locale,
       :organizer_time_format,
       :organizer_user_id,
+      :booking_page_id,
       :attendee_locale,
       :attendee_timezone,
       :start_time_attendee_tz,

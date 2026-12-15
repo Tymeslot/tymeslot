@@ -128,6 +128,21 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
     assert String.length(third.name) == 100
   end
 
+  test "keeps a dated emoji-heavy title within the codepoints a name may have", ctx do
+    name = "Workshop " <> String.duplicate("👨‍👩‍👧‍👦", 13)
+    starts_at = starts_at(40)
+    overrides = %{name: name, starts_at: starts_at, registration_closes_at: nil}
+
+    {:ok, _first} = OneOffEvents.create(params(ctx, %{name: name, registration_closes_at: nil}))
+
+    assert {:ok, %{meeting_type: second}} = OneOffEvents.create(params(ctx, overrides))
+
+    assert second.name ==
+             "Workshop " <>
+               String.duplicate("👨‍👩‍👧‍👦", 11) <>
+               " · #{Date.to_iso8601(DateTime.to_date(starts_at))}"
+  end
+
   test "stores nothing when the session cannot be planned", ctx do
     past = DateTime.add(DateTime.utc_now(), -3600)
 

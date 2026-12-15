@@ -18,6 +18,7 @@ defmodule Tymeslot.Mailer do
 
   import Swoosh.Email, only: [put_private: 3, put_provider_option: 3]
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Mailer.Providers
 
   @tracking_key :tymeslot_tracking
@@ -66,6 +67,19 @@ defmodule Tymeslot.Mailer do
           put_provider_option(email, option, value)
         end)
     end
+  end
+
+  @doc """
+  Whether every email is accepted and then dropped, as with `EMAIL_ADAPTER=test`,
+  the Docker image's default until email is configured. Nothing that waits for
+  the recipient to act on an email can be completed on such an instance.
+  """
+  @spec discards_mail?() :: boolean()
+  def discards_mail? do
+    :tymeslot
+    |> AppEnv.get_env(__MODULE__, [])
+    |> Keyword.get(:adapter)
+    |> Kernel.==(Swoosh.Adapters.Test)
   end
 
   @doc """

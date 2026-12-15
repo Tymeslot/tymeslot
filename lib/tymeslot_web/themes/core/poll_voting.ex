@@ -37,10 +37,10 @@ defmodule TymeslotWeb.Themes.Core.PollVoting do
   import Phoenix.Component, only: [assign: 2]
   import Phoenix.LiveView, only: [connected?: 1, get_connect_params: 1, put_flash: 3]
 
+  alias Tymeslot.Captcha
   alias Tymeslot.Clock
   alias Tymeslot.Polls
   alias Tymeslot.Polls.Voting
-  alias Tymeslot.Security.Captcha
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger

@@ -325,8 +325,10 @@ defmodule Tymeslot.Validation.Constraints do
       when is_binary(submitted) and is_binary(stored_name) do
     limit = integration_name_length_range().last
 
+    # Codepoints, the unit of `validate_length/3`. Counted here because modules
+    # read this one at compile time, and would recompile with any it called.
     if String.trim(submitted) == stored_name,
-      do: max(limit, String.length(stored_name)),
+      do: max(limit, length(String.codepoints(stored_name))),
       else: limit
   end
 

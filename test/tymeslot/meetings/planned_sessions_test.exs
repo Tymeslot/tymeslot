@@ -17,9 +17,9 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.{CancelSeat, Create, RescheduleSeat}
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.BookingLimits.Checker
@@ -199,7 +199,7 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
       assert {:ok, _seat} = book(ctx, full, "one@example.com")
       assert {:ok, _seat} = book(ctx, full, "two@example.com")
 
-      AvailabilityCache.invalidate_for_user(ctx.user.id)
+      Cache.invalidate_for_user(ctx.user.id)
       assert offered(ctx, closing) == []
       assert offered(ctx, full) == []
     end

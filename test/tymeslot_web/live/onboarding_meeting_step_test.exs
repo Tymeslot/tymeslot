@@ -22,10 +22,10 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
@@ -363,7 +363,7 @@ defmodule TymeslotWeb.OnboardingLive.MeetingStepTest do
     watch_refreshes(view)
 
     # Nothing cached and a calendar that now fails: the rebuild has to read it.
-    AvailabilityCache.invalidate_for_user(user.id)
+    Cache.invalidate_for_user(user.id)
 
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
       {:error, :timeout}

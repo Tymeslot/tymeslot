@@ -42,6 +42,7 @@ defmodule Tymeslot.Polls.Confirm do
 
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
+  alias Tymeslot.Utils.TextLength
 
   @available_responses [:yes, :if_need_be]
 
@@ -271,7 +272,7 @@ defmodule Tymeslot.Polls.Confirm do
   # note may. Cut it to fit rather than let an over-long description stop the
   # host confirming the poll at all.
   defp organizer_note(description) when is_binary(description),
-    do: description |> String.trim() |> String.slice(0, MeetingSchema.organizer_note_max_length())
+    do: description |> String.trim() |> TextLength.cut(MeetingSchema.organizer_note_max_length())
 
   defp organizer_note(nil), do: nil
 

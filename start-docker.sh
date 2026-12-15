@@ -5,7 +5,8 @@
 # This script runs inside the Docker container as the entry point. It:
 #   1. Applies /app/data/.env (all but the database-selection keys), then sets
 #      environment variables with sensible defaults
-#   2. Validates required SECRET_KEY_BASE is set
+#   2. Resolves SECRET_KEY_BASE and DATA_ENCRYPTION_KEY, generating them on the
+#      first start and keeping them on the data volume
 #   3. Initializes PostgreSQL database (first run only)
 #   4. Starts the PostgreSQL service
 #   5. Creates database and user
@@ -102,48 +103,106 @@ DATABASE_PORT=${DATABASE_PORT:-5432}
 PG_MOUNT=/var/lib/postgresql/data
 PGDATA=$PG_MOUNT/pgdata
 
-# ==================== SECTION 2: Validate Critical Configuration ====================
-# Validate all required environment variables are set
-# Fail fast with clear error messages if any are missing
+# ==================== SECTION 2: Application Secrets ====================
+# With no SECRET_KEY_BASE set, a new install gets a random one, and a random data
+# encryption key if it has none, generated on its first start and kept on the
+# data volume. The container
+# can then be removed and started again with the same command: the next one
+# reads them back. A value the operator sets always wins and is never written
+# here. The release reads the same files (Tymeslot.Infrastructure.PersistedSecrets)
+# for a `docker exec` shell, which never sees this script's environment.
+SECRET_KEY_FILE=/app/data/.secret_key_base
+DATA_KEY_FILE=/app/data/.data_encryption_key
 
-MISSING_VARS=""
+is_blank() {
+    [ -z "$(printf '%s' "$1" | tr -d '[:space:]')" ]
+}
 
-if [ -z "${SECRET_KEY_BASE:-}" ]; then
-    MISSING_VARS="${MISSING_VARS}  - SECRET_KEY_BASE\n"
+# Secrets are generated for a new install only. Volumes an earlier container
+# has started on (each start leaves the cluster, the tzdata directory and the
+# node's cookie behind) hold credentials encrypted under keys that container
+# was given, and fresh keys would leave them unreadable without a word.
+is_new_install() {
+    local marker
+    for marker in "$PG_MOUNT/postgresql.conf" "$PGDATA/postgresql.conf" \
+        /app/data/tzdata /app/data/.postgres_password /app/data/.erlang.cookie; do
+        if [ -e "$marker" ]; then
+            return 1
+        fi
+    done
+}
+
+# Writes <bytes> random bytes, Base64-encoded, to <file>. The rename keeps an
+# interrupted write from leaving a truncated key that later starts would use.
+generate_secret() {
+    local name="$1" file="$2" bytes="$3"
+    if ! (umask 077 && head -c "$bytes" /dev/urandom | base64 | tr -d '\n' >"$file.new") ||
+        ! mv "$file.new" "$file"; then
+        echo "✗ ERROR: could not write $file"
+        echo "  The data volume must be writable, or set $name yourself."
+        exit 1
+    fi
+    echo "✓ Generated $name ($file)"
+}
+
+# Decided before either file is written, so both keys get the same answer.
+if is_new_install; then NEW_INSTALL=true; else NEW_INSTALL=false; fi
+
+SECRET_KEY_KEPT=false
+if is_blank "${SECRET_KEY_BASE:-}"; then
+    if [ ! -s "$SECRET_KEY_FILE" ] && [ "$NEW_INSTALL" = true ]; then
+        generate_secret SECRET_KEY_BASE "$SECRET_KEY_FILE" 64
+    fi
+
+    if [ ! -s "$SECRET_KEY_FILE" ]; then
+        echo "========================================"
+        echo "✗ ERROR: SECRET_KEY_BASE is not set!"
+        echo "========================================"
+        echo ""
+        echo "These volumes hold an existing install that was started with its own"
+        echo "SECRET_KEY_BASE, and no copy of it is kept here. Start the container with"
+        echo "the same value, and the same DATA_ENCRYPTION_KEY if it had one: pass them"
+        echo "with -e or --env-file, or put them in the .env file Compose reads."
+        echo ""
+        echo "If the previous container still exists, this prints them:"
+        echo "  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' <container>"
+        echo ""
+        echo "If they are lost, set a new SECRET_KEY_BASE. Accounts and bookings are kept,"
+        echo "but everyone is signed out and integrations have to be reconnected:"
+        echo "  openssl rand -base64 64 | tr -d '\\n'"
+        echo "========================================"
+        exit 1
+    fi
+
+    SECRET_KEY_BASE=$(cat "$SECRET_KEY_FILE")
+    SECRET_KEY_KEPT=true
 fi
 
+echo "✓ SECRET_KEY_BASE is set"
 
-if [ -n "$MISSING_VARS" ]; then
-    echo "========================================"
-    echo "✗ ERROR: Required environment variables are missing!"
-    echo "========================================"
-    echo ""
-    echo "The following required variables are not set:"
-    echo -e "$MISSING_VARS"
-    echo ""
-    echo "Generate secrets with:"
-    echo "  openssl rand -base64 64 | tr -d '\\n'"
-    echo ""
-    echo "Then add them to your .env file:"
-    echo "  SECRET_KEY_BASE=<generated_secret>"
-    echo ""
-    echo "Or pass them via docker-compose.yml environment section."
-    echo "Make sure docker-compose is reading your .env file!"
-    echo "========================================"
-    exit 1
+# DATA_ENCRYPTION_KEYS carries every key it needs, so the kept key stays out of
+# its way. One is generated only beside a kept SECRET_KEY_BASE: an operator who
+# sets their own may run an external database without a lasting data volume,
+# where each new container would encrypt under a key the next one does not have.
+if is_blank "${DATA_ENCRYPTION_KEY:-}${DATA_ENCRYPTION_KEYS:-}"; then
+    if [ ! -s "$DATA_KEY_FILE" ] && [ "$NEW_INSTALL" = true ] && [ "$SECRET_KEY_KEPT" = true ]; then
+        generate_secret DATA_ENCRYPTION_KEY "$DATA_KEY_FILE" 48
+    fi
+
+    if [ -s "$DATA_KEY_FILE" ]; then
+        DATA_ENCRYPTION_KEY=$(cat "$DATA_KEY_FILE")
+    fi
 fi
 
-echo "✓ All required environment variables are set"
-
-# DATA_ENCRYPTION_KEY is recommended but not required, so existing deployments
-# keep booting after an upgrade. When unset, credentials at rest are encrypted
-# with a key derived from SECRET_KEY_BASE (the historical behaviour) — which
-# means rotating SECRET_KEY_BASE would make them undecryptable. Set a dedicated
-# key to decouple the two secrets. Once set it MUST stay stable across restarts.
+# DATA_ENCRYPTION_KEY is recommended but not required, so an install that has
+# run without one keeps booting after an upgrade. When unset, credentials at
+# rest are encrypted with a key derived from SECRET_KEY_BASE, which means
+# rotating SECRET_KEY_BASE would make them undecryptable. Set a dedicated key to
+# decouple the two secrets. Once set it MUST stay stable across restarts.
 # DATA_ENCRYPTION_KEYS alone is the state after a rotation retired key 1, so
 # either variable counts, as in config/runtime.exs.
 # Whitespace-only counts as empty, as the keyring trims it.
-if [ -z "$(printf '%s%s' "${DATA_ENCRYPTION_KEY:-}" "${DATA_ENCRYPTION_KEYS:-}" | tr -d '[:space:]')" ]; then
+if is_blank "${DATA_ENCRYPTION_KEY:-}${DATA_ENCRYPTION_KEYS:-}"; then
     echo ""
     echo "⚠ DATA_ENCRYPTION_KEY is not set."
     echo "  Credentials at rest are encrypted with a key derived from SECRET_KEY_BASE,"
@@ -154,7 +213,6 @@ if [ -z "$(printf '%s%s' "${DATA_ENCRYPTION_KEY:-}" "${DATA_ENCRYPTION_KEYS:-}" 
 else
     echo "✓ Data encryption key set (data-at-rest key decoupled from SECRET_KEY_BASE)"
 fi
-# End of data encryption key check
 
 echo ""
 echo "========================================"
@@ -500,6 +558,9 @@ echo "========================================"
 
 # Export all required environment variables for the app
 export SECRET_KEY_BASE
+# Both stay unset on an install that has never had a dedicated key.
+export DATA_ENCRYPTION_KEY
+export DATA_ENCRYPTION_KEYS
 export DEPLOYMENT_TYPE="${DEPLOYMENT_TYPE:-docker}"
 export PHX_HOST
 export PORT
@@ -566,11 +627,9 @@ echo ""
 echo "========================================"
 echo "Starting Tymeslot Phoenix server..."
 echo "========================================"
-echo "Server will be available at:"
-echo "  http://${PHX_HOST}:${PORT}"
-echo ""
-echo "If you see this message without errors above, startup was successful!"
-echo "Check for 'Running TymeslotWeb.Endpoint' message below to confirm."
+echo "Listening on port ${PORT}. The server keeps running and its logs follow."
+echo "It is ready at the 'Running TymeslotWeb.Endpoint' line below; the"
+echo "'Access TymeslotWeb.Endpoint at' line after it gives the address links use."
 echo "========================================"
 echo ""
 

@@ -73,11 +73,6 @@ msgstr "Podłącz kalendarz"
 msgid "Couldn't save changes"
 msgstr "Nie udało się zapisać zmian"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
-#, elixir-autogen, elixir-format
-msgid "Custom booking questions are available on Pro plans."
-msgstr "Własne pytania w rezerwacji są dostępne w planach Pro."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/details_panel.ex
 #, elixir-autogen, elixir-format
 msgid "Description (optional)"
@@ -1018,3 +1013,8 @@ msgstr "Kamera: spotkania online"
 #, elixir-autogen, elixir-format
 msgid "Wrench - Technical meetings"
 msgstr "Klucz płaski: spotkania techniczne"
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting payments are not included in your current plan."
+msgstr "Płatności za spotkania nie są dostępne w twoim obecnym planie."

@@ -174,6 +174,25 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   end
 
   @doc """
+  The client IP of a transport socket (`Phoenix.Socket`), for code running in
+  the connection's own process rather than in a LiveView. Resolved by the same
+  rule as `get_from_mount/1`.
+  """
+  @spec get_from_transport(Phoenix.Socket.t()) :: String.t()
+  def get_from_transport(%Phoenix.Socket{private: %{connect_info: connect_info}}) do
+    rule = hop_rule(trust_private_clients?(), configured_trusted_proxies())
+    peer_data = connect_info[:peer_data]
+
+    with true <- forwarding_peer?(peer_data, rule),
+         headers when is_list(headers) <- connect_info[:x_headers],
+         ip when ip != "unknown" <- extract_forwarded_ip_from_tuples(headers, rule) do
+      ip
+    else
+      _not_forwarded -> format_peer(peer_data)
+    end
+  end
+
+  @doc """
   Extracts the user agent from a Plug.Conn or Phoenix.LiveView.Socket.
 
   IMPORTANT: For LiveViews, this function is safe to call at any time (mount/events),
@@ -331,19 +350,16 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   end
 
   # Only call from get_from_mount/1
-  #
+  defp get_from_connect_info(socket),
+    do: socket |> LiveView.get_connect_info(:peer_data) |> format_peer()
+
   # The address is unmapped before formatting so a dual-stack listener yields
   # "203.0.113.5" rather than "::ffff:203.0.113.5" — the same string the conn
   # path produces for that client, so both paths share one rate-limit bucket.
-  defp get_from_connect_info(socket) do
-    case LiveView.get_connect_info(socket, :peer_data) do
-      %{address: address} ->
-        address |> PrivateIPv6.unmap() |> :inet.ntoa() |> to_string()
+  defp format_peer(%{address: address}),
+    do: address |> PrivateIPv6.unmap() |> :inet.ntoa() |> to_string()
 
-      _other ->
-        "unknown"
-    end
-  end
+  defp format_peer(_peer_data), do: "unknown"
 
   # Only call from get_from_mount/1
   # Reads x-headers from connect_info (configured in endpoint.ex socket options).
@@ -360,13 +376,7 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   # declared it a proxy, which is what lets an edge that connects straight to
   # the app (no private hop in between) forward the visitor's address.
   defp get_forwarded_from_socket(socket, rule) do
-    peer_address =
-      case LiveView.get_connect_info(socket, :peer_data) do
-        %{address: addr} -> addr
-        _other -> nil
-      end
-
-    if trusted_peer?(peer_address) or trusted_proxy_peer?(peer_address, rule) do
+    if socket |> LiveView.get_connect_info(:peer_data) |> forwarding_peer?(rule) do
       case LiveView.get_connect_info(socket, :x_headers) do
         headers when is_list(headers) ->
           extract_forwarded_ip_from_tuples(headers, rule)
@@ -382,6 +392,12 @@ defmodule TymeslotWeb.Helpers.ClientIP do
       "unknown"
     end
   end
+
+  # May this peer name the visitor it forwards for?
+  defp forwarding_peer?(%{address: address}, rule),
+    do: trusted_peer?(address) or trusted_proxy_peer?(address, rule)
+
+  defp forwarding_peer?(_peer_data, _rule), do: false
 
   # Unmapped first, for the dual-stack reason `trusted_peer?/1` gives.
   defp trusted_proxy_peer?(nil, _rule), do: false

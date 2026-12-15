@@ -26,9 +26,9 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
 
   alias Ecto.Changeset
   alias Phoenix.PubSub
+  alias Tymeslot.Availability.Cache
   alias Tymeslot.Bookings.{Cancel, CancelSeat, Create}
   alias Tymeslot.EmailServiceMock
-  alias Tymeslot.Infrastructure.AvailabilityCache
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
@@ -208,7 +208,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   test "cancelling a seat drops the organiser's cached availability",
        %{meeting: meeting, leaver: leaver} do
     cache_key =
-      AvailabilityCache.availability_range_key(
+      Cache.availability_range_key(
         meeting.organizer_user_id,
         Date.utc_today(),
         Date.add(Date.utc_today(), 41),
@@ -218,11 +218,11 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
         nil
       )
 
-    AvailabilityCache.put(cache_key, {:ok, %{"seeded" => true}})
+    Cache.put(cache_key, {:ok, %{"seeded" => true}})
 
     assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
 
-    assert AvailabilityCache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
+    assert Cache.get_or_compute(cache_key, fn -> :recomputed end) == :recomputed
   end
 
   # Whoever asks second must see the other's work. Without a row lock both
