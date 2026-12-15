@@ -134,12 +134,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
       assert html =~ "Your Stripe account is not connected yet."
       # The host can start the connection directly from the banner.
       assert html =~ "Connect your Stripe account"
-      assert html =~ ~s(action="/dashboard/payments/connect")
-      assert html =~ ~s(method="post")
+      assert html =~ ~s(phx-click="connect_stripe")
       refute html =~ "Finish setup in Stripe"
     end
 
-    test "an OAuth-connected incomplete account links to the Stripe dashboard, not the POST form" do
+    test "an OAuth-connected incomplete account links to the Stripe dashboard, not the connect button" do
       html =
         render_card(%{
           deleted_at: nil,
@@ -161,7 +160,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.StatusCardTest do
 
       assert Floki.text(link) =~ "Finish setup in Stripe"
       assert html =~ ~s(phx-click="check_connect_status")
-      refute html =~ ~s(action="/dashboard/payments/connect")
+      refute html =~ ~s(phx-click="connect_stripe")
       refute html =~ "Connect your Stripe account"
     end
   end

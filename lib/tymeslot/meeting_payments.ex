@@ -72,13 +72,19 @@ defmodule Tymeslot.MeetingPayments do
   Starts connecting a host's Stripe account through OAuth.
 
   Enforces the meeting-payments feature gate and returns the Stripe URL to
-  send the host to. On failure: a `Tymeslot.Features.check_access/2` reason,
-  `:oauth_not_configured`, or `:already_connected`.
+  send the host to. Needs a recent sign-in, proved by `opts[:session_token]`
+  (`Tymeslot.Auth.RecentAuth`). On failure: a
+  `Tymeslot.Features.check_access/2` reason, `:oauth_not_configured`,
+  `:reauthentication_required`, or `:already_connected`.
   """
-  @spec start_onboarding(user :: %{id: integer()}) ::
+  @spec start_onboarding(user :: %{id: integer()}, opts :: keyword()) ::
           {:ok, %{url: String.t(), account: account()}}
-          | {:error, :oauth_not_configured | :already_connected | term()}
-  defdelegate start_onboarding(user), to: ConnectAccounts
+          | {:error,
+             :oauth_not_configured
+             | :reauthentication_required
+             | :already_connected
+             | term()}
+  defdelegate start_onboarding(user, opts), to: ConnectAccounts
 
   @doc """
   Completes a Stripe connection when the host returns from Stripe with a code.

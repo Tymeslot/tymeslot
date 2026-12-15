@@ -7,10 +7,15 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   which is claimed before the authorisation code is exchanged: Stripe revokes
   a connection whose code is consumed twice, so nothing may exchange a code
   without winning that claim first.
+
+  Connecting decides where every paid booking's money goes, so starting it
+  needs a recent sign-in (`Tymeslot.Auth.RecentAuth`). The callback has no
+  check of its own: it only completes an attempt that passed this one.
   """
 
   require Logger
 
+  alias Tymeslot.Auth
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.Accounts
@@ -56,13 +61,22 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   A row with no account yet, or a legacy account the host never finished, can
   start. Any other live row is `{:error, :already_connected}`. Without a
   Connect client ID the result is `{:error, :oauth_not_configured}`.
+
+  `opts[:session_token]` is the acting browser's session token; without a
+  recent sign-in the result is `{:error, :reauthentication_required}` and
+  nothing is written.
   """
-  @spec start_onboarding(user :: %{id: integer()}) ::
+  @spec start_onboarding(user :: %{id: integer()}, opts :: keyword()) ::
           {:ok, %{url: String.t(), account: account()}}
-          | {:error, :oauth_not_configured | :already_connected | term()}
-  def start_onboarding(user) do
+          | {:error,
+             :oauth_not_configured
+             | :reauthentication_required
+             | :already_connected
+             | term()}
+  def start_onboarding(user, opts) do
     with :ok <- Features.meeting_payments_access(user.id),
          :ok <- check_oauth_configured(),
+         :ok <- Auth.require_recent_authentication(user.id, opts[:session_token]),
          {:ok, placeholder} <- ensure_placeholder(user.id),
          :ok <- check_startable(placeholder),
          nonce = Base.url_encode64(:crypto.strong_rand_bytes(32), padding: false),

@@ -73,7 +73,7 @@ msgstr "Conectando…"
 msgid "Could not disconnect Stripe. Please try again."
 msgstr "Não foi possível desconectar o Stripe. Tente novamente."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/stripe_consent.ex
 #, elixir-autogen, elixir-format
 msgid "Could not start Stripe connection. Please try again."
 msgstr "Não foi possível iniciar a conexão com o Stripe. Tente novamente."
@@ -451,7 +451,7 @@ msgstr "Não é possível aceitar pagamentos na moeda da sua conta, %{currency}.
 msgid "Prices can no longer be set in your Stripe account's currency, %{currency}. Bookings are still charged their current prices; choose one of the currencies below to change them."
 msgstr "Não é mais possível definir preços na moeda da sua conta do Stripe, %{currency}. Os agendamentos continuam sendo cobrados pelos preços atuais; para alterá-los, escolha uma das moedas abaixo."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/stripe_consent.ex
 #, elixir-autogen, elixir-format
 msgid "A Stripe account is already connected."
 msgstr "Já existe uma conta do Stripe conectada."
@@ -486,7 +486,7 @@ msgstr "Conexão com o Stripe cancelada."
 msgid "Stripe could not complete the connection. Please try again."
 msgstr "O Stripe não conseguiu concluir a conexão. Tente novamente."
 
-#: lib/tymeslot_web/controllers/dashboard/payments_controller.ex
+#: lib/tymeslot_web/live/dashboard/payments_settings/stripe_consent.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe payments are not fully set up on this server. Please contact the administrator."
 msgstr "Os pagamentos com o Stripe não estão totalmente configurados neste servidor. Entre em contato com o administrador."
