@@ -17,14 +17,17 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
   @spec callback(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def callback(conn, %{"error" => "access_denied"}) do
+  def callback(conn, %{"error" => "access_denied"} = params) do
+    cancel_attempt(conn, params)
+
     conn
     |> put_flash(:info, dgettext("dashboard_payments", "Stripe connection cancelled."))
     |> redirect(to: ~p"/dashboard/payments")
   end
 
   # Neither the code, the state nor Stripe's error description is logged.
-  def callback(conn, %{"error" => error}) when is_binary(error) do
+  def callback(conn, %{"error" => error} = params) when is_binary(error) do
+    cancel_attempt(conn, params)
     Logger.info("Stripe Connect authorisation returned an error", error: error)
     flash_error(conn, error_message(:oauth_failed))
   end
@@ -57,6 +60,11 @@ defmodule TymeslotWeb.Dashboard.PaymentsController do
   end
 
   def callback(conn, _params), do: flash_error(conn, error_message(:invalid_state))
+
+  defp cancel_attempt(conn, %{"state" => state}) when is_binary(state),
+    do: MeetingPayments.cancel_oauth(conn.assigns.current_user, state)
+
+  defp cancel_attempt(_conn, _params), do: :ok
 
   defp flash_error(conn, message) do
     conn

@@ -106,6 +106,14 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate complete_oauth_callback(user, code, state), to: ConnectAccounts
 
   @doc """
+  Ends a Stripe connection attempt that came back with an error.
+
+  See `Tymeslot.MeetingPayments.ConnectAccounts.cancel_oauth/2`.
+  """
+  @spec cancel_oauth(user :: %{id: integer()}, state :: String.t()) :: :ok
+  defdelegate cancel_oauth(user, state), to: ConnectAccounts
+
+  @doc """
   Soft-deletes the host's Stripe Connect account row.
   """
   @spec disconnect(user :: %{id: integer()}) ::

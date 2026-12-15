@@ -70,6 +70,36 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
       assert Flash.get(conn.assigns.flash, :info) == "Stripe connection cancelled."
     end
 
+    for error <- ["access_denied", "server_error"] do
+      test "an attempt that came back with #{error} can no longer be completed", %{user: user} do
+        state = started_state(user)
+
+        get(as(user), "/dashboard/payments/connect/callback", %{
+          "error" => unquote(error),
+          "state" => state
+        })
+
+        # Stripe is not reached: no exchange is expected.
+        conn = callback(user, state)
+
+        assert Flash.get(conn.assigns.flash, :error) =~ "no longer valid"
+        refute Repo.get_by!(ConnectAccountSchema, user_id: user.id).stripe_account_id
+      end
+    end
+
+    test "a cancelled attempt leaves the one started after it alone", %{user: user} do
+      cancelled = started_state(user)
+      current = started_state(user)
+      expect_connection("acct_current", "eur")
+
+      get(as(user), "/dashboard/payments/connect/callback", %{
+        "error" => "access_denied",
+        "state" => cancelled
+      })
+
+      assert redirected_to(callback(user, current)) == "/dashboard/payments?return=1"
+    end
+
     test "any other Stripe error flashes a failure", %{user: user} do
       conn =
         get(as(user), "/dashboard/payments/connect/callback", %{

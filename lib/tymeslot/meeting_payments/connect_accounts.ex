@@ -130,6 +130,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
     end
   end
 
+  @doc """
+  Ends the attempt `state` belongs to, when Stripe sends the host back with
+  an error instead of a `code`. Its nonce is spent, so the authorisation page
+  left open in another tab can no longer complete a connection the host was
+  told is cancelled. A state that is not the user's, or no longer good, ends
+  nothing.
+  """
+  @spec cancel_oauth(user :: %{id: integer()}, state :: String.t()) :: :ok
+  def cancel_oauth(user, state) do
+    with {:ok, nonce} <- verify_state_for(user.id, state),
+         do: claim_nonce(user.id, nonce)
+
+    :ok
+  end
+
   defp check_oauth_configured do
     if StripeConnectOAuth.configured?(), do: :ok, else: {:error, :oauth_not_configured}
   end
