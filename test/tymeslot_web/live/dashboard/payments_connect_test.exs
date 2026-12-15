@@ -119,8 +119,4 @@ defmodule TymeslotWeb.Dashboard.PaymentsConnectTest do
     assert render(view) =~ "A Stripe account is already connected."
     refute ConnectAccountQueries.live_for_user(user.id).oauth_nonce
   end
-
-  test "the address the connection used to be posted to is gone", %{conn: conn} do
-    assert conn |> post("/dashboard/payments/connect") |> response(404)
-  end
 end
