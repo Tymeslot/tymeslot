@@ -301,6 +301,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "delete #{paths} by hand (#{reason_text(metadata)})"
   end
 
+  # Each family of events (`Security.EventBursts`) words its own summary.
+  def format_message(:security_event_burst, metadata) do
+    Map.get(metadata, :summary, "Burst of security events")
+  end
+
   def format_message(type, _metadata) do
     "Alert: #{type}"
   end

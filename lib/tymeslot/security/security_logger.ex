@@ -27,6 +27,10 @@ defmodule Tymeslot.Security.SecurityLogger do
   events carry masked emails and IP addresses, so turning the webhook on is a
   data-egress decision that belongs to the operator rather than to this module.
 
+  Each event is also handed to `Tymeslot.Security.EventBursts`, which counts a
+  few types and alerts the operator when they come in bursts. It is not a sink:
+  it stores and sends no event, only counts.
+
   Two consequences worth knowing before changing anything here:
 
   - **A field added to `additional_data` will not appear in the logs.** If it
@@ -43,6 +47,7 @@ defmodule Tymeslot.Security.SecurityLogger do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Security.EventBursts
   alias Tymeslot.Security.Token
 
   require Logger
@@ -176,6 +181,8 @@ defmodule Tymeslot.Security.SecurityLogger do
     }
 
     Logger.log(level, "Security event", [event_type: event_type] ++ Map.to_list(canonical))
+
+    EventBursts.record(event_type, details)
 
     # Operator opt-in, off in every shipped configuration: no config file sets
     # this key. While it is false, `additional_data` has no sink at all — by
