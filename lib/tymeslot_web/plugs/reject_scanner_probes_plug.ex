@@ -4,11 +4,15 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   for, such as `/wp-login.php`, `/.env` or `/.git/config`, before the request
   costs a body parse, a session or a route lookup.
 
-  The match is a fixed list: an extension of a server technology Tymeslot does
-  not run, on any segment, or an exact first segment. Anything looser would
-  reach real pages. A leading dot alone is no sign of a probe, as
-  `/.well-known/` is served, and a first segment may be a host's username.
-  Names on the list that would make a valid username are therefore reserved in
+  The match is a fixed list. On any segment: an extension of a server
+  technology Tymeslot does not run, `.git`, `.env` or a variant of it such as
+  `.env.production`. No username or meeting type slug holds a dot, so none of
+  these can name a real page. A leading dot alone is no sign of a probe, as
+  `/.well-known/` is served.
+
+  The remaining names count as the first segment only, since further along they
+  may be a meeting type's slug. A first segment may be a host's username, so
+  those that would make a valid one are reserved in
   `Tymeslot.Profiles.ReservedPaths`.
 
   The first probe from a source is logged as a `scanner_probe` security event
@@ -25,11 +29,11 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   alias TymeslotWeb.Helpers.ClientIP
 
   @extensions ~w(.php .asp .aspx .cgi)
-  @first_segments ~w(.env .git wp-admin wp-includes wp-content phpmyadmin cgi-bin)
+  @first_segments ~w(wp-admin wp-includes wp-content phpmyadmin cgi-bin)
 
   @log_window_ms :timer.hours(1)
 
-  @doc "The first path segments that mark a request as a probe."
+  @doc "The names that mark a request as a probe when they are its first path segment."
   @spec first_segments() :: [String.t()]
   def first_segments, do: @first_segments
 
@@ -58,10 +62,13 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   defp matched_pattern([first | _rest]) when first in @first_segments, do: first
 
   defp matched_pattern(segments) do
-    Enum.find(@extensions, fn extension ->
-      Enum.any?(segments, &String.ends_with?(&1, extension))
-    end)
+    Enum.find_value(segments, &segment_pattern/1)
   end
+
+  defp segment_pattern(".git"), do: ".git"
+  defp segment_pattern(".env"), do: ".env"
+  defp segment_pattern(".env." <> _variant), do: ".env"
+  defp segment_pattern(segment), do: Enum.find(@extensions, &String.ends_with?(segment, &1))
 
   defp log_probe(conn, pattern) do
     client_ip = ClientIP.get(conn)

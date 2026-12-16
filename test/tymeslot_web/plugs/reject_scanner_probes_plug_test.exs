@@ -22,6 +22,10 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
           "/status.cgi",
           "/.env",
           "/.git/config",
+          "/.env.production",
+          "/api/.env",
+          "/api/.env.local",
+          "/app/.git/config",
           "/wp-admin/install",
           "/wp-includes/js",
           "/wp-content/plugins",
@@ -60,6 +64,8 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
           "/wp-admin-team",
           "/php",
           "/environment",
+          "/.environment",
+          "/.github",
           "/%c0"
         ] do
       test "#{path} passes through" do
