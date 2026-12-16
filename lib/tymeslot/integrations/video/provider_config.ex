@@ -54,7 +54,8 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   # the atom happens to have been loaded yet.
   @provider_atoms Map.new(@providers ++ @dev_only_providers, &{Atom.to_string(&1), &1})
 
-  # Nothing the user must give: the provider has a fixed host.
+  # Nothing the user must give: a provider with a fixed host, and the answer
+  # for the `:none` sentinel or a provider not known here.
   @no_credentials %{required: [], credential_pairs: [], url_fields: []}
 
   # An access token and its refresh token, and nothing else.
