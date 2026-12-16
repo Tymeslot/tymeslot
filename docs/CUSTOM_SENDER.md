@@ -26,7 +26,7 @@ Users can only choose port 465 (implicit TLS) or port 587 (required STARTTLS). T
 | Refund notices for a customer's booking payment | The host who took the payment |
 | Account, security, onboarding and administration mail | Platform mailer |
 | Calendar and integration alerts | Platform mailer |
-| Payment-provider account, payout and dispute notices, and platform subscription mail | Platform mailer |
+| Payment-provider account, payout and dispute notices | Platform mailer |
 
 A recipient's own settings never choose the sender. Reply-To still reaches the other party, and calendar attachments keep their organiser, UID and sequence. A user without a working custom sender uses the platform mailer for everything.
 

@@ -306,7 +306,7 @@ config :tymeslot, :oban_queues,
   telegram_messages: 10,
   # Slack message delivery
   slack_messages: 10,
-  # Payment processing (used by SaaS)
+  # Payment processing
   payments: 5,
   # Video room creation and management
   video_rooms: 3,
