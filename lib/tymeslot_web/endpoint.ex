@@ -46,6 +46,10 @@ defmodule TymeslotWeb.Endpoint do
   #
   # Bandit holds a message split over several frames to the same size, which
   # only its own option can set, so the number lives there.
+  #
+  # Neither limit reaches long polling, whose requests may carry 8 MB, so the
+  # sockets offer WebSocket alone. It is all the JavaScript client uses: it is
+  # given no long polling fallback.
   @max_frame_size Application.compile_env!(:tymeslot, [
                     TymeslotWeb.Endpoint,
                     :http,
@@ -69,15 +73,6 @@ defmodule TymeslotWeb.Endpoint do
       # Reduce noise from disconnection logs
       transport_log: false,
       serializer: @socket_serializers
-    ],
-    longpoll: [
-      connect_info: [
-        :peer_data,
-        :x_headers,
-        :user_agent,
-        session: @session_options
-      ],
-      serializer: @socket_serializers
     ]
 
   # Embed socket — no session cookie verification so cross-site iframes
@@ -93,14 +88,6 @@ defmodule TymeslotWeb.Endpoint do
       timeout: 60_000,
       max_frame_size: @max_frame_size,
       transport_log: false,
-      serializer: @socket_serializers
-    ],
-    longpoll: [
-      connect_info: [
-        :peer_data,
-        :x_headers,
-        :user_agent
-      ],
       serializer: @socket_serializers
     ]
 

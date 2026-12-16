@@ -103,7 +103,7 @@ defmodule TymeslotWeb.LiveSocket do
        ),
        do: :ok
 
-  # One process serves one connection, over WebSocket and long polling alike.
+  # One process serves one connection.
   defp charge(_opcode, _payload), do: RateLimiter.check(:live_socket_frames, inspect(self()))
 
   defp log_flood(event_type, connect_info) do

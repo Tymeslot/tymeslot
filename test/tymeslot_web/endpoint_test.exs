@@ -135,6 +135,15 @@ defmodule TymeslotWeb.EndpointTest do
     end
   end
 
+  describe "LiveView socket transports" do
+    # Long polling takes messages far over the WebSocket size limit.
+    test "offers WebSocket alone", %{conn: conn} do
+      for path <- ["/live/longpoll", "/embed-live/longpoll"] do
+        assert_error_sent 404, fn -> get(conn, path <> "?vsn=2.0.0") end
+      end
+    end
+  end
+
   describe "robots.txt" do
     test "serves robots.txt file", %{conn: conn} do
       conn = get(conn, "/robots.txt")
