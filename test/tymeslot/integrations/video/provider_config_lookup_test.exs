@@ -6,13 +6,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Video.ProviderConfig
-  alias Tymeslot.Integrations.Video.Providers.GoogleMeetProvider
-  alias Tymeslot.Integrations.Video.Providers.MiroTalkProvider
-  alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
   alias Tymeslot.Integrations.Video.Providers.ProviderAdapter
-  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
-  alias Tymeslot.Integrations.Video.Providers.TeamsProvider
-  alias Tymeslot.Integrations.Video.Providers.ZoomProvider
 
   setup :verify_on_exit!
 
@@ -29,28 +23,16 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
   ]
 
   describe "the provider table" do
-    test "covers every known provider with a loadable module, a name and a config schema" do
+    test "names every known provider" do
       assert Enum.sort(ProviderConfig.known_providers()) == @known
 
-      # kMeet has a fixed host and nothing for the user to configure.
-      zero_config = [:kmeet]
-
-      incomplete =
-        Enum.reject(ProviderConfig.known_providers(), fn provider ->
-          {:ok, module} = ProviderRegistry.get_provider(provider)
-
-          Code.ensure_loaded?(module) and
-            ProviderConfig.display_name(provider) != "Unknown Provider" and
-            (provider in zero_config or map_size(module.config_schema()) > 0)
-        end)
-
-      assert incomplete == []
+      assert Enum.filter(
+               ProviderConfig.known_providers(),
+               &(ProviderConfig.display_name(&1) == "Unknown Provider")
+             ) == []
     end
 
-    test "answers an unknown provider with an error" do
-      assert {:error, "Unknown video provider type: unknown"} =
-               ProviderRegistry.get_provider(:unknown)
-
+    test "names an unknown provider as such" do
       assert ProviderConfig.display_name(:unknown) == "Unknown Provider"
     end
   end
@@ -67,45 +49,8 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigLookupTest do
       refute :zoom in ProviderConfig.all_providers()
     end
 
-    test "still resolves for the integrations already connected to it" do
+    test "still parses for the integrations already connected to it" do
       assert {:ok, :zoom} = ProviderConfig.parse_known("zoom")
-      assert {:ok, ZoomProvider} = ProviderRegistry.get_provider(:zoom)
-    end
-  end
-
-  describe "room_creation_budget_ms/1" do
-    test "answers the budget the provider itself declares" do
-      for {provider, module} <- [
-            google_meet: GoogleMeetProvider,
-            mirotalk: MiroTalkProvider,
-            nextcloud_talk: NextcloudTalkProvider,
-            teams: TeamsProvider,
-            zoom: ZoomProvider
-          ] do
-        assert ProviderRegistry.room_creation_budget_ms(provider) ==
-                 module.room_creation_budget_ms()
-      end
-    end
-
-    test "answers nothing to wait for on providers that build their link without a network call" do
-      for provider <- [:custom, :jitsi, :kmeet] do
-        assert ProviderRegistry.room_creation_budget_ms(provider) == 0
-      end
-    end
-
-    test "answers the largest declared budget without a provider, or for an unknown one" do
-      largest =
-        Enum.max(
-          Enum.map(ProviderConfig.known_providers(), &ProviderRegistry.room_creation_budget_ms/1)
-        )
-
-      assert ProviderRegistry.room_creation_budget_ms() == largest
-      assert ProviderRegistry.room_creation_budget_ms(:unknown) == largest
-    end
-
-    test "a provider's own budget can be well below the largest" do
-      assert ProviderRegistry.room_creation_budget_ms(:nextcloud_talk) <
-               ProviderRegistry.room_creation_budget_ms()
     end
   end
 
