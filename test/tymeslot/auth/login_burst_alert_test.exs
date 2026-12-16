@@ -66,6 +66,21 @@ defmodule Tymeslot.Auth.LoginBurstAlertTest do
     refute inspect(args) =~ user.email
   end
 
+  test "a sign-in the rate limiter refused counts towards the alert" do
+    with_scoped_config(:tymeslot, :security_event_bursts,
+      failed_logins_by_source: [threshold: 50]
+    )
+
+    for n <- 1..50, do: sign_in("person#{n}@example.com")
+    assert alert_jobs() == []
+
+    assert {:error, :rate_limited, _message} =
+             Authentication.authenticate_user("person51@example.com", "WrongPass123!", ip: @ip)
+
+    assert [%{args: args}] = alert_jobs()
+    assert args["message"] =~ "more than 50 different email addresses"
+  end
+
   test "a person mistyping their own password alerts nobody" do
     for _n <- 1..12, do: sign_in("person@example.com")
 
