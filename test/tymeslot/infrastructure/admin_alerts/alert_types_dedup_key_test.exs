@@ -76,8 +76,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesDedupKeyTest do
      }, "security_event_burst:failed_logins_by_account:a***@example.com:2026-12-15T14"},
     {:security_event_burst, %{family: :honeypot_trips, detected_at: "2026-12-15T14:05:00Z"},
      "security_event_burst:honeypot_trips:2026-12-15T14"},
-    {:refund_processed, %{user_id: 11, total_refunded: "10.00"},
-     "Refund of 10.00 processed for user 11"}
+    {:user_registered_hook_failed, %{user_id: 11, reason_code: :timeout},
+     "Registration hook failed on its final attempt for user 11; its record is missing (timeout)"}
   ]
 
   # A missing field defaults to "unknown" for most types, but `:new_error`

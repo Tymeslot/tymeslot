@@ -7,6 +7,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.WebhookRegistry do
   and acknowledges it.
   """
 
+  @behaviour Tymeslot.Payments.Behaviours.WebhookRegistry
+
   alias Tymeslot.MeetingPayments.Webhooks.{
     AccountDeauthorized,
     AccountUpdated,
@@ -19,11 +21,14 @@ defmodule Tymeslot.MeetingPayments.Webhooks.WebhookRegistry do
     RefundUpdated
   }
 
+  alias Tymeslot.Payments.Behaviours.WebhookRegistry
+
+  @impl WebhookRegistry
   @spec handler_for(String.t()) :: module() | :ignore | nil
   def handler_for(event_type), do: Map.get(handlers(), event_type)
 
-  # A function rather than a module attribute, as in the platform registry,
-  # so this module is not a compile-time dependant of every handler.
+  # A function rather than a module attribute, so this module is not a
+  # compile-time dependant of every handler.
   defp handlers do
     %{
       "checkout.session.completed" => CheckoutSessionCompleted,

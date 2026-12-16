@@ -1,9 +1,8 @@
 defmodule Tymeslot.MeetingPayments.DataRetention do
   @moduledoc """
   Meeting payments' half of financial-record retention: booking payments and
-  the host's Connect account. `Tymeslot.FinancialRetention` runs it together
-  with `Tymeslot.Payments.DataRetention` in one transaction, and holds the
-  rules for both.
+  the host's Connect account. `Tymeslot.FinancialRetention` runs it inside its
+  own transaction, and holds the rules it follows.
   """
 
   alias Tymeslot.MeetingPayments.BookingPaymentQueries

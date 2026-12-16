@@ -30,10 +30,10 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
   them money (an active subscription) could not be cancelled.
 
   On success, runs `Tymeslot.FinancialRetention.anonymise_host/1` before the
-  delete so booking-payment and payment-transaction rows are scrubbed and
+  delete so the financial records kept past the account are scrubbed and
   marked retained. The ordering is what guarantees survival: anonymisation
   nils the host reference on each row (`booking_payments.host_user_id` is a
-  bare integer with no FK; `payment_transactions.user_id` is set to nil)
+  bare integer with no FK)
   before the user row is deleted, so no retained row still points at the
   user when the delete runs — regardless of the FK's `on_delete`. Both must
   happen in the same transaction. Required for tax-record retention under EU

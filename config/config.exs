@@ -83,12 +83,9 @@ config :tymeslot,
 
   # Default email settings for standalone use
   email_adapter_default: "smtp",
-  trial_ending_reminder_template: nil,
-  refund_processed_template: nil,
-  dispute_alert_template: nil,
-  # Further templates `Tymeslot.Workers.SendConfiguredEmail` may send, as
-  # `%{config_key => [template_function, ...]}`; the payment templates above
-  # are always allowed.
+  # Templates `Tymeslot.Workers.SendConfiguredEmail` may send, as
+  # `%{config_key => [template_function, ...]}`; none by default. Each key's
+  # module is configured under the key itself.
   extra_configured_email_templates: %{},
 
   # Theme protection plugs - empty by default (external layers can add restrictions)
@@ -122,8 +119,10 @@ config :tymeslot,
   # Demo provider - no-op by default (can be provided by external layers)
   demo_provider: Tymeslot.Demo.NoOp,
 
-  # Subscription manager - nil by default (can be provided by external layers)
-  subscription_manager: nil,
+  # Which users' outgoing material is branded when `show_branding` is on -
+  # nobody's by default. An external layer can provide a module implementing
+  # Tymeslot.Branding.Policy.
+  branding_policy: Tymeslot.Branding.NoBranding,
 
   # Account-deletion hook - nil by default. An external layer (e.g. SaaS billing)
   # can provide a module implementing Tymeslot.Auth.Behaviours.AccountDeletionHook
@@ -214,11 +213,17 @@ config :tymeslot,
   # (see Tymeslot.Application.ObanCron.extend/1).
   oban_additional_crontab: [],
 
-  # Payment-event handler - nil by default. An external layer can provide a
-  # module implementing Tymeslot.Payments.Behaviours.PaymentEventHandler to
-  # receive subscription, dispute, refund and trial events durably: an error
-  # from it makes Stripe redeliver the webhook.
-  payment_event_handler: nil,
+  # Handlers for events on the platform's own Stripe account - nil by default,
+  # which means there is no platform webhook endpoint (/webhooks/stripe). An
+  # external layer can provide a module implementing
+  # Tymeslot.Payments.Behaviours.WebhookRegistry. Read at compile time by the
+  # router. Booking payments use the separate Connect endpoint.
+  platform_webhook_registry: nil,
+
+  # Financial records kept beyond Core's own - none by default. Modules
+  # implementing Tymeslot.FinancialRetention.Provider, run in the transaction
+  # that anonymises a deleted host's records and the one that purges them.
+  financial_retention_providers: [],
 
   # Registration hook - nil by default. An external layer can provide a module
   # implementing Tymeslot.Auth.Behaviours.UserRegisteredHook, run from a
@@ -744,19 +749,6 @@ config :tymeslot, :sending_budget,
   established: [per_hour: 200, per_day: 1_000, per_recipient_hour: 20, per_recipient_day: 100],
   trusted: [per_hour: 500, per_day: 3_000, per_recipient_hour: 20, per_recipient_day: 100]
 
-# Payment amount bounds in cents to prevent extreme charges
-config :tymeslot, :payment_amount_limits,
-  min_cents: 50,
-  max_cents: 1_000_000_00
-
-# Refund handling configuration. The revocation threshold is read by Core's
-# refund webhook handler (Tymeslot.Payments.Webhooks.RefundHandler), so it stays
-# in Core even though only paid deployments exercise it.
-config :tymeslot,
-  # Percentage threshold for revoking access after refund (0-100)
-  # Access is revoked only if total refunds >= this percentage of original charge
-  refund_revocation_threshold_percent: 90.0
-
 # Data retention windows for the cross-domain pruning worker
 # (Tymeslot.Workers.DataRetentionWorker), read via Application.compile_env. Because
 # compile_env requires identical compile-time and runtime values, this key must
@@ -779,11 +771,11 @@ config :tymeslot, :payments,
     # event, kept about 13 months so that a notice about an event that old
     # charges its guests again. See Tymeslot.AccountLimits.SendingBudget.
     sending_budget_record_days: 395,
-    # Statutory retention for financial records (booking payments, payment
-    # transactions, subscription invoices), in years counted from the end of
-    # the financial year a record belongs to. Ten is the longest period common
-    # in EU and Swiss commercial law; set the period your jurisdiction
-    # requires. See Tymeslot.MeetingPayments.DataRetention.
+    # Statutory retention for financial records (booking payments, and any
+    # kept by a :financial_retention_providers module), in years counted from
+    # the end of the financial year a record belongs to. Ten is the longest
+    # period common in EU and Swiss commercial law; set the period your
+    # jurisdiction requires. See Tymeslot.MeetingPayments.DataRetention.
     financial_record_years: 10,
     # The month the financial year starts in (1 = the calendar year).
     financial_year_start_month: 1

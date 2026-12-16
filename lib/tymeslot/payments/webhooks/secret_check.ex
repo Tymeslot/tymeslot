@@ -15,9 +15,8 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
   (`MeetingPayments.platform_configured?/0`, the same test the admin
   settings use before meeting payments can be switched on):
 
-    * `STRIPE_WEBHOOK_SECRET` (the platform endpoint) when a subscription
-      manager is configured, since the platform events drive subscriptions
-      and their refunds and disputes;
+    * `STRIPE_WEBHOOK_SECRET` (the platform endpoint) when a
+      registry is configured for it (`Ingress.platform_endpoint?/0`);
     * `STRIPE_CONNECT_WEBHOOK_SECRET` (the Connect endpoint) when meeting
       payments are enabled, since those events record booking payments.
 
@@ -30,7 +29,6 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
   alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.MeetingPayments
-  alias Tymeslot.Payments.Config
   alias Tymeslot.Payments.Webhooks.Ingress
 
   @platform_secret "STRIPE_WEBHOOK_SECRET"
@@ -43,7 +41,7 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
   @spec check() :: [String.t()]
   def check do
     run([
-      {@platform_secret, &platform_required?/0, &platform_secret/0},
+      {@platform_secret, &Ingress.platform_endpoint?/0, &platform_secret/0},
       {@connect_secret, &connect_required?/0, &connect_secret/0}
     ])
   end
@@ -66,8 +64,6 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
     |> Enum.filter(fn {_name, required?, read} -> required?.() and blank?(read.()) end)
     |> Enum.map(fn {name, _required?, _read} -> name end)
   end
-
-  defp platform_required?, do: not is_nil(Config.subscription_manager())
 
   defp connect_required?,
     do: AppEnv.get_env(:tymeslot, :meeting_payments_enabled, false) == true
@@ -92,7 +88,7 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheck do
   end
 
   defp consequence(@platform_secret),
-    do: "Stripe subscription, invoice and dispute webhooks are rejected, so none is recorded"
+    do: "Stripe platform webhooks are rejected, so no event on the platform account is recorded"
 
   defp consequence(@connect_secret),
     do: "Stripe Connect webhooks are rejected, so booking payments are not recorded"

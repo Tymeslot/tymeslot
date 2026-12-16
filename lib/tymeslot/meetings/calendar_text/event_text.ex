@@ -12,9 +12,9 @@ defmodule Tymeslot.Meetings.CalendarText.EventText do
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Branding
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.Shared.BookingRequestLocation
-  alias Tymeslot.Payments
 
   # Over a byte budget the free text gives way first, in this order, so the
   # video link and the free-tier footer survive whatever the guest typed.
@@ -142,11 +142,10 @@ defmodule Tymeslot.Meetings.CalendarText.EventText do
 
   # The free-tier footer: the description is the one field every calendar
   # client shows, so it is where the event says how it was scheduled. Read the
-  # URL first so an instance without one never consults the subscription
-  # manager.
+  # URL first so an instance without one never consults the branding policy.
   defp build_branding_section(meeting_details) do
     with url when is_binary(url) <- AppEnv.get_env(:tymeslot, :ics_branding_url),
-         true <- Payments.show_branding?(Map.get(meeting_details, :organizer_user_id)) do
+         true <- Branding.show_branding?(Map.get(meeting_details, :organizer_user_id)) do
       dgettext("emails", "Scheduled with %{brand}: %{url}", brand: "Tymeslot", url: url)
     else
       _no_branding -> nil
