@@ -6,11 +6,14 @@ defmodule TymeslotWeb.LiveSocketTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Socket.V2.JSONSerializer
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.LiveSocket
 
   @budget 1_500
+  @connects 600
+  @max_message_bytes 1_000_000
   @heartbeat Jason.encode!([nil, "1", "phoenix", "heartbeat", %{}])
 
   describe "handle_in/2" do
@@ -104,6 +107,88 @@ defmodule TymeslotWeb.LiveSocketTest do
     end
   end
 
+  describe "connect/3" do
+    test "refuses an address that connects past its budget, and no other" do
+      visitor = behind_proxy("203.0.113.9")
+
+      assert refused_connects(visitor, @connects) == 0
+      assert try_connect(visitor) == :error
+      assert {:ok, _state} = try_connect(behind_proxy("198.51.100.7"))
+    end
+
+    test "a refused connect spends nothing, so a retry gets in once there is room" do
+      visitor = behind_proxy("203.0.113.9")
+      refused_connects(visitor, @connects)
+
+      assert refused_connects(visitor, 50) == 50
+      RateLimiter.release(:live_socket_connects, "203.0.113.9", 1)
+
+      assert {:ok, _state} = try_connect(visitor)
+      assert try_connect(visitor) == :error
+    end
+
+    test "logs an address's refusals once, as a security event" do
+      LogCapture.attach(scope: :test)
+      visitor = Map.put(behind_proxy("203.0.113.9"), :user_agent, "flooder/1.0")
+
+      refused_connects(visitor, @connects)
+      refute_received {:captured_log, %{meta: %{event_type: "liveview_connect_flood"}}}
+
+      assert refused_connects(visitor, 5) == 5
+
+      assert_received {:captured_log,
+                       %{level: :warning, meta: %{event_type: "liveview_connect_flood"} = meta}}
+
+      assert %{ip_address: "203.0.113.0/24", user_agent: "flooder/1.0"} = meta
+      refute_received {:captured_log, %{meta: %{event_type: "liveview_connect_flood"}}}
+    end
+  end
+
+  # Over a real connection, as the limits are the web server's to enforce.
+  describe "message size" do
+    @describetag :capture_log
+
+    setup do
+      server =
+        start_supervised!(
+          {Bandit,
+           plug: Endpoint,
+           ip: :loopback,
+           port: 0,
+           startup_log: false,
+           websocket_options: Endpoint.config(:http)[:websocket_options]}
+        )
+
+      {:ok, {_address, port}} = ThousandIsland.listener_info(server)
+      %{port: port}
+    end
+
+    for path <- ["/live", "/embed-live"] do
+      test "#{path} answers a frame of the largest size and closes on a larger one",
+           %{port: port} do
+        client = open_websocket(port, unquote(path))
+
+        :ok = :gen_tcp.send(client, frame(:final, :text, heartbeat_of(@max_message_bytes - 100)))
+        assert {:text, reply} = receive_frame(client)
+        assert reply =~ ~s("status":"ok")
+
+        # Refused on the length its header gives, before the body arrives.
+        :ok = :gen_tcp.send(client, frame_header(:final, :text, @max_message_bytes + 1))
+        assert {:close, <<1009::16, _reason::binary>>} = receive_frame(client)
+      end
+
+      test "#{path} closes on a message that adds up to more over several frames",
+           %{port: port} do
+        client = open_websocket(port, unquote(path))
+        half = String.duplicate("a", div(@max_message_bytes, 2) + 1)
+
+        :ok = :gen_tcp.send(client, frame(:more, :text, half))
+        :ok = :gen_tcp.send(client, frame(:more, :continuation, half))
+        assert {:close, <<1009::16, _reason::binary>>} = receive_frame(client)
+      end
+    end
+  end
+
   test "serves both LiveView sockets" do
     sockets = for {path, module, _opts} <- Endpoint.__sockets__(), do: {path, module}
 
@@ -112,17 +197,79 @@ defmodule TymeslotWeb.LiveSocketTest do
   end
 
   defp connect(connect_info \\ %{}) do
-    {:ok, state} =
-      LiveSocket.connect(%{
-        endpoint: Endpoint,
-        transport: :websocket,
-        options: [serializer: [{JSONSerializer, "~> 2.0.0"}]],
-        params: %{"vsn" => "2.0.0"},
-        connect_info: connect_info
-      })
-
+    {:ok, state} = try_connect(connect_info)
     {:ok, state} = LiveSocket.init(state)
     state
+  end
+
+  defp try_connect(connect_info) do
+    LiveSocket.connect(%{
+      endpoint: Endpoint,
+      transport: :websocket,
+      options: [serializer: [{JSONSerializer, "~> 2.0.0"}]],
+      params: %{"vsn" => "2.0.0"},
+      connect_info: connect_info
+    })
+  end
+
+  defp refused_connects(connect_info, count),
+    do: Enum.count(1..count, fn _connect -> try_connect(connect_info) == :error end)
+
+  defp behind_proxy(ip) do
+    %{
+      peer_data: %{address: {127, 0, 0, 1}, port: 0, ssl_cert: nil},
+      x_headers: [{"x-forwarded-for", ip}]
+    }
+  end
+
+  defp open_websocket(port, path) do
+    {:ok, client} = :gen_tcp.connect(~c"localhost", port, [:binary, :inet, active: false])
+
+    :ok =
+      :gen_tcp.send(client, """
+      GET #{path}/websocket?vsn=2.0.0 HTTP/1.1\r
+      Host: localhost\r
+      Connection: Upgrade\r
+      Upgrade: websocket\r
+      Sec-WebSocket-Version: 13\r
+      Sec-WebSocket-Key: #{Base.encode64("0123456789abcdef")}\r
+      \r
+      """)
+
+    assert read_response_head(client) =~ "HTTP/1.1 101"
+    client
+  end
+
+  defp read_response_head(client, head \\ "") do
+    if String.ends_with?(head, "\r\n\r\n") do
+      head
+    else
+      {:ok, byte} = :gen_tcp.recv(client, 1, 5_000)
+      read_response_head(client, head <> byte)
+    end
+  end
+
+  defp frame(fin, opcode, payload),
+    do: [frame_header(fin, opcode, byte_size(payload)), payload]
+
+  # A client has to mask what it sends; an all-zero mask leaves it as it is.
+  defp frame_header(fin, opcode, size) do
+    fin = if fin == :final, do: 1, else: 0
+    opcode = if opcode == :continuation, do: 0, else: 1
+
+    <<fin::1, 0::3, opcode::4, 1::1, 127::7, size::64, 0::32>>
+  end
+
+  # Only for the server's short, unmasked frames.
+  defp receive_frame(client) do
+    {:ok, <<1::1, 0::3, opcode::4, 0::1, size::7>>} = :gen_tcp.recv(client, 2, 5_000)
+    {:ok, payload} = :gen_tcp.recv(client, size, 5_000)
+    {if(opcode == 8, do: :close, else: :text), payload}
+  end
+
+  defp heartbeat_of(size) do
+    padding = String.duplicate("a", size - byte_size(@heartbeat))
+    Jason.encode!([nil, "1", "phoenix", "heartbeat", %{"pad" => padding}])
   end
 
   # A client's push in the serializer's binary form, which upload chunks use.

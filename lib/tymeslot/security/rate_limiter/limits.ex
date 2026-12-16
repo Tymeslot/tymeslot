@@ -37,7 +37,7 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     a booking page's times, refused once per click of a script; the
     auth limits, whose refusals the auth flows log once as a
     `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`);
-    the per-host booking cap and the LiveView socket's cap, whose refusals
+    the per-host booking cap and the LiveView socket's caps, whose refusals
     the booking guard and `TymeslotWeb.LiveSocket` log as security events; and
     the scanner probe limit, which exists to keep a scan to one log line.
   """
@@ -582,6 +582,29 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               limit: 1_500,
               window_ms: 10_000,
               operation: "LiveView socket frames",
+              log: false
+            ],
+            # One connect per page load, and one per open page when a deploy
+            # reconnects them all. A whole company or a mobile carrier may be
+            # behind one address, so this is sized for hundreds of open pages
+            # coming back at once; past it, each further minute lets as many
+            # in again (`TymeslotWeb.LiveSocket`).
+            live_socket_connects: [
+              prefix: "live_socket_connects",
+              scope: :source,
+              limit: 600,
+              window_ms: @minute,
+              operation: "LiveView socket connects",
+              log: false
+            ],
+            # Not a limit on the client: how often its refused connects are
+            # logged.
+            live_socket_connect_log: [
+              prefix: "live_socket_connect_log",
+              scope: :source,
+              limit: 1,
+              window_ms: @minute,
+              operation: "LiveView socket connect refusal log",
               log: false
             ],
 

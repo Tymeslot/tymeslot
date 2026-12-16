@@ -42,7 +42,10 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
 
   # The integration OAuth callbacks log their refusal themselves, and the
   # booking guard and the LiveView socket log theirs as security events.
-  @logged_by_caller ~w(integration_oauth_callback booking_host_page live_socket_frames)a
+  @logged_by_caller ~w(
+    integration_oauth_callback booking_host_page live_socket_connects live_socket_connect_log
+    live_socket_frames
+  )a
 
   @silent @quiet ++ @audited_by_auth ++ @logged_by_sync ++ @logged_by_caller
 
