@@ -173,6 +173,7 @@
                "/tymeslot/bookings/",
                "/tymeslot/availability/",
                "/tymeslot/security/",
+               "/tymeslot/account_limits/",
                "/tymeslot/integrations/shared/oauth/",
                # No trailing slash: also covers the top-level context module
                # beside the directory, which `String.contains?` would miss.
