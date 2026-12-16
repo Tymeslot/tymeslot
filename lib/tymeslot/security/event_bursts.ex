@@ -74,6 +74,10 @@ defmodule Tymeslot.Security.EventBursts do
   # The `limit_type` `Auth.Authentication` logs a refused sign-in under.
   @login_limit_type "authentication"
 
+  # `Auth.Verification` logs a refused resend from the decoy sign-up screen
+  # under this as well as under its usual `limit_type`.
+  @decoy_resend_limit_type "email_verification_honeypot"
+
   @subject_cooldown_ms :timer.hours(24)
   @family_window_ms :timer.hours(1)
   @family_alerts_per_window 3
@@ -91,6 +95,8 @@ defmodule Tymeslot.Security.EventBursts do
   @spec record(String.t(), map()) :: :ok
   def record("authentication_failure" = event_type, details),
     do: count_failed_login(event_type, details)
+
+  def record("rate_limit_violation", %{limit_type: @decoy_resend_limit_type}), do: :ok
 
   def record("rate_limit_violation" = event_type, details) do
     if details[:limit_type] == @login_limit_type, do: count_failed_login(event_type, details)

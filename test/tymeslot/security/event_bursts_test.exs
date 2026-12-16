@@ -7,6 +7,7 @@ defmodule Tymeslot.Security.EventBurstsTest do
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Auth.Verification
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Security.EventBursts
@@ -180,6 +181,19 @@ defmodule Tymeslot.Security.EventBurstsTest do
       refute_received {:send_alert, _type, _payload}
 
       refuse(%{limit_type: "password_reset"})
+      assert_received {:send_alert, :security_event_burst, %{family: :limit_refusals}}
+    end
+
+    test "count a refused resend from the decoy sign-up screen once" do
+      resend = fn ->
+        Verification.resend_verification_email_by_email(nil, ip: "203.0.113.7", honeypot: true)
+      end
+
+      for _n <- 1..5, do: assert(resend.() == :ok)
+      for _n <- 1..3, do: assert({:error, :rate_limited, _message} = resend.())
+      refute_received {:send_alert, _type, _payload}
+
+      assert {:error, :rate_limited, _message} = resend.()
       assert_received {:send_alert, :security_event_burst, %{family: :limit_refusals}}
     end
   end
