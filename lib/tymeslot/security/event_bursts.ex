@@ -37,7 +37,8 @@ defmodule Tymeslot.Security.EventBursts do
   (a source, an account, or the whole site) alerts once a day, and each family
   at most three times an hour, so an attack from many sources sends a few
   emails rather than one per source. A subject held back by the family's cap
-  alerts later if it is still at it.
+  alerts later if it is still at it, and so does one whose alert could not be
+  sent.
 
   The counts are `RateLimit` buckets: per node, and gone with a restart. They
   are kept whether or not admin alerts are enabled. Their keys hold digests,
@@ -172,31 +173,38 @@ defmodule Tymeslot.Security.EventBursts do
   defp over?({:deny, _wait_ms}), do: true
 
   # Both caps are charged together or not at all, so a subject the family's cap
-  # holds back keeps its own alert for later.
+  # holds back keeps its own alert for later. An alert that failed hands back
+  # the subject's cap only: the family's still bounds how often a database that
+  # is down is tried again, in the middle of a sign-in.
   defp alert(family, subject, event_type, context) do
-    caps = [
-      {"#{bucket(family, subject)}:alerted", @subject_cooldown_ms, 1},
+    subject_cap = {"#{bucket(family, subject)}:alerted", @subject_cooldown_ms, 1}
+
+    family_cap =
       {"security_burst_alerts:#{family}", @family_window_ms, @family_alerts_per_window}
-    ]
 
-    if RateLimit.take(caps, 1) == :ok do
-      {threshold, window_ms} = limits(family)
-      minutes = div(window_ms, :timer.minutes(1))
-
-      AdminAlerts.report(:security_event_burst,
-        summary: "#{summary(family, threshold, context)} within #{minutes} minutes",
-        context:
-          Map.merge(context, %{
-            family: family,
-            threshold: threshold,
-            window_minutes: minutes,
-            last_event: event_type,
-            detected_at: DateTime.to_iso8601(Clock.utc_now())
-          })
-      )
+    with :ok <- RateLimit.take([subject_cap, family_cap], 1),
+         {:error, _reason} <- report(family, event_type, context) do
+      RateLimit.release([subject_cap], 1)
     end
 
     :ok
+  end
+
+  defp report(family, event_type, context) do
+    {threshold, window_ms} = limits(family)
+    minutes = div(window_ms, :timer.minutes(1))
+
+    AdminAlerts.report(:security_event_burst,
+      summary: "#{summary(family, threshold, context)} within #{minutes} minutes",
+      context:
+        Map.merge(context, %{
+          family: family,
+          threshold: threshold,
+          window_minutes: minutes,
+          last_event: event_type,
+          detected_at: DateTime.to_iso8601(Clock.utc_now())
+        })
+    )
   end
 
   defp summary(:failed_logins_by_source, threshold, %{source_network: network}),

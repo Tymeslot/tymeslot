@@ -12,6 +12,17 @@ defmodule Tymeslot.Security.EventBurstsTest do
   alias Tymeslot.Security.EventBursts
   alias Tymeslot.Security.RateLimit
 
+  defmodule FailingNotifier do
+    @moduledoc false
+    @behaviour Tymeslot.Infrastructure.AdminAlerts
+
+    @impl Tymeslot.Infrastructure.AdminAlerts
+    def send_alert(type, _payload) do
+      send(self(), {:attempted, type})
+      raise "the database is unreachable"
+    end
+  end
+
   setup :capture_scoped_admin_alerts
 
   setup do
@@ -204,6 +215,26 @@ defmodule Tymeslot.Security.EventBurstsTest do
       for _n <- 1..4, do: trip_honeypot()
 
       assert_received {:send_alert, :security_event_burst, %{family: :honeypot_trips}}
+    end
+  end
+
+  describe "an alert that could not be sent" do
+    test "is tried again on the next event" do
+      with_scoped_config(:tymeslot, :admin_alerts_impl, FailingNotifier)
+      for _n <- 1..4, do: trip_honeypot()
+      assert_received {:attempted, :security_event_burst}
+
+      capture_scoped_admin_alerts()
+      trip_honeypot()
+      assert_received {:send_alert, :security_event_burst, %{family: :honeypot_trips}}
+    end
+
+    test "is tried no more than three times in an hour" do
+      with_scoped_config(:tymeslot, :admin_alerts_impl, FailingNotifier)
+      for _n <- 1..20, do: trip_honeypot()
+
+      for _n <- 1..3, do: assert_received({:attempted, :security_event_burst})
+      refute_received {:attempted, _type}
     end
   end
 
