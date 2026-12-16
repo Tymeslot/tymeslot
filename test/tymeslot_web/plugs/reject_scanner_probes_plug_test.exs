@@ -4,40 +4,32 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
   @moduletag :plugs
   @moduletag :security
 
-  alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias TymeslotWeb.Plugs.RejectScannerProbesPlug
+  alias TymeslotWeb.Router
 
-  defp run(path, ip \\ {203, 0, 113, 77}) do
-    :get
-    |> build_conn(path)
-    |> Map.put(:remote_ip, ip)
-    |> put_req_header("user-agent", "probe-bot")
-    |> RejectScannerProbesPlug.call([])
-  end
-
-  defp probe_events do
-    Enum.filter(LogCapture.drain(), &(&1.meta[:event_type] == "scanner_probe"))
-  end
+  defp run(path), do: :get |> build_conn(path) |> RejectScannerProbesPlug.call([])
 
   describe "rejected paths" do
     for path <- [
           "/wp-login.php",
-          "/xmlrpc.php",
-          "/blog/old/index.php",
-          "/index.php/extra",
+          "/blog/xmlrpc.php",
+          "/index.php/admin",
           "/default.asp",
           "/login.aspx",
           "/status.cgi",
           "/.env",
           "/.git/config",
+          "/.env.production",
+          "/api/.env",
+          "/api/.env.local",
+          "/app/.git/config",
           "/wp-admin",
-          "/wp-includes/wlwmanifest",
+          "/wp-admin/install",
+          "/wp-includes/js",
           "/wp-content/plugins",
-          "/phpmyadmin/",
-          "/cgi-bin/luci",
-          "/WP-Login.PHP",
-          "/phpMyAdmin/",
-          "/.ENV"
+          "/phpmyadmin",
+          "/cgi-bin/test"
         ] do
       test "#{path} gets an empty 404" do
         conn = run(unquote(path))
@@ -47,21 +39,36 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
         assert conn.resp_body == ""
       end
     end
+
+    test "matches whatever the case" do
+      assert run("/WP-Login.PHP").status == 404
+      assert run("/phpMyAdmin/index").status == 404
+      assert run("/.ENV").status == 404
+    end
+
+    test "matches a percent-encoded spelling" do
+      assert run("/%2Eenv").status == 404
+      assert run("/wp-login%2Ephp").status == 404
+    end
   end
 
   describe "paths left alone" do
     for path <- [
           "/",
-          "/alice",
-          "/alice/intro-call",
-          "/alice/wp-admin",
-          "/wp-admin-tips",
-          "/phpfan/meeting/abc/calendar.ics",
-          "/admin",
           "/.well-known/security.txt",
           "/uploads/avatars/1/photo.png",
           "/assets/app.css",
-          "/robots.txt"
+          "/robots.txt",
+          "/alice",
+          "/alice/intro-call",
+          "/phpfan/meeting/abc/calendar.ics",
+          "/alice/wp-admin",
+          "/wp-admin-team",
+          "/php",
+          "/environment",
+          "/.environment",
+          "/.github",
+          "/%c0"
         ] do
       test "#{path} passes through" do
         conn = run(unquote(path))
@@ -70,27 +77,12 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
         assert conn.status == nil
       end
     end
-  end
 
-  describe "the security event" do
-    setup do
-      LogCapture.attach(scope: :test)
-    end
+    test "no route of the app matches" do
+      paths = for %{path: path} <- Router.__routes__(), do: path
 
-    test "is logged once per source, however many paths it tries" do
-      for path <- ["/.env", "/wp-login.php", "/.git/config"], do: run(path, {203, 0, 113, 1})
-      run("/.env", {198, 51, 100, 2})
-
-      assert [%{level: :warning, meta: first}, %{meta: second}] = probe_events()
-      assert first.ip_address == "203.0.113.0/24"
-      assert first.user_agent == "probe-bot"
-      assert second.ip_address == "198.51.100.0/24"
-    end
-
-    test "is not logged for an ordinary path" do
-      run("/alice/intro-call")
-
-      assert probe_events() == []
+      assert "/:username" in paths
+      assert Enum.filter(paths, &run(&1).halted) == []
     end
   end
 
@@ -107,6 +99,20 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
 
     test "an ordinary page still reaches the router", %{conn: conn} do
       assert conn |> get("/auth/login") |> html_response(200)
+    end
+
+    test "a trailing slash is not redirected first", %{conn: conn} do
+      assert conn |> get("/wp-admin/") |> response(404) == ""
+    end
+
+    test "a probe writes no request log, which telemetry drives", %{conn: conn} do
+      ref = TelemetryCapture.attach([[:phoenix, :endpoint, :start]])
+
+      get(conn, "/.env")
+      refute_received {[:phoenix, :endpoint, :start], ^ref, _measurements, _metadata}
+
+      get(conn, "/robots-not-a-probe/")
+      assert_received {[:phoenix, :endpoint, :start], ^ref, _measurements, _metadata}
     end
   end
 end

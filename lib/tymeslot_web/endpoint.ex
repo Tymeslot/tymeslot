@@ -225,6 +225,11 @@ defmodule TymeslotWeb.Endpoint do
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
 
+  # After RemoteIp, so a probe is logged under the client's own address. Before
+  # telemetry, which would write two request log lines per probe, and before
+  # the trailing-slash redirect, which would answer `/wp-admin/` with a 301.
+  plug RejectScannerProbesPlug
+
   plug Plug.Telemetry,
     event_prefix: [:phoenix, :endpoint],
     log: {__MODULE__, :request_log_level, []}
@@ -288,14 +293,9 @@ defmodule TymeslotWeb.Endpoint do
            path_prefix?(pattern, path_info)
          end) do
       {_pattern, level} -> level
-      nil -> unlisted_log_level(path_info)
+      nil -> :info
     end
   end
-
-  # A scan is hundreds of requests, and its source is logged once as a
-  # `scanner_probe` security event.
-  defp unlisted_log_level(path_info),
-    do: if(RejectScannerProbesPlug.probe?(path_info), do: :debug, else: :info)
 
   defp path_prefix?([], _path_info), do: true
   defp path_prefix?([:_ | pattern], [_segment | rest]), do: path_prefix?(pattern, rest)
@@ -317,8 +317,6 @@ defmodule TymeslotWeb.Endpoint do
   # rules as the page it points at.
   plug TymeslotWeb.Plugs.TrailingSlashRedirectPlug
   plug TymeslotWeb.Plugs.RejectMalformedPathPlug
-  # After RemoteIp, so the logged source is the real client.
-  plug RejectScannerProbesPlug
 
   # Use custom body reader to cache raw body for webhooks needed for signature verification
   # Length reduced to 5MB for security; webhooks are typically much smaller.

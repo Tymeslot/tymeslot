@@ -1,18 +1,24 @@
 defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   @moduledoc """
   Answers an empty `404 Not Found` to the paths vulnerability scanners try on
-  every public site (`/wp-login.php`, `/.env`, `/.git/config`), before the body
-  parsers, the session and the router spend any work on them.
+  every public site (`/wp-login.php`, `/.env`, `/.git/config`), before the
+  request is logged and before the body parsers, the session and the router
+  spend any work on it.
 
-  The list is short and exact on purpose. The first segment of a booking link
-  is a username its host chose, and `/.well-known/` paths are real, so a looser
-  rule (a leading dot, "contains `admin`") would take down working pages. The
-  first segments that are valid usernames are reserved in
+  The match is a fixed list. On any segment: an extension of a server
+  technology Tymeslot does not run, `.git`, `.env` or a variant of it such as
+  `.env.production`. No username or meeting type slug holds a dot, so none of
+  these can name a real page. A leading dot alone is no sign of a probe, as
+  `/.well-known/` paths are real.
+
+  The remaining names count as the first segment only, since further along they
+  may be a meeting type's slug. A first segment may be a host's username, so
+  those that would make a valid one are reserved in
   `Tymeslot.Profiles.ReservedPaths`.
 
   A scan tries hundreds of paths in a row, so only the first probe from a
   source in each window of the `:scanner_probe` limit is logged, as a
-  `scanner_probe` security event.
+  `scanner_probe` security event whose `reason` is the pattern it matched.
   """
 
   @behaviour Plug
@@ -24,39 +30,45 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   alias TymeslotWeb.Helpers.ClientIP
 
   @script_extensions ~w(.php .asp .aspx .cgi)
-  @first_segments ~w(.env .git wp-admin wp-includes wp-content phpmyadmin cgi-bin)
+  @first_segments ~w(wp-admin wp-includes wp-content phpmyadmin cgi-bin)
 
   @impl Plug
   def init(opts), do: opts
 
   @impl Plug
   def call(%Plug.Conn{path_info: path_info} = conn, _opts) do
-    if probe?(path_info) do
-      log_once_per_window(conn)
+    case path_info |> Enum.map(&normalise/1) |> matched_pattern() do
+      nil ->
+        conn
 
-      conn
-      |> send_resp(404, "")
-      |> halt()
-    else
-      conn
+      pattern ->
+        log_once_per_window(conn, pattern)
+
+        conn
+        |> send_resp(404, "")
+        |> halt()
     end
   end
 
-  @doc "Whether a request path, as `conn.path_info`, is a known scanner probe."
-  @spec probe?([String.t()]) :: boolean()
-  def probe?([]), do: false
-
-  def probe?([first | _rest] = path_info) do
-    String.downcase(first) in @first_segments or Enum.any?(path_info, &script?/1)
-  end
-
-  @doc "The first path segments that mark a request as a probe."
+  @doc "The names that mark a request as a probe when they are its first path segment."
   @spec first_segments() :: [String.t()]
   def first_segments, do: @first_segments
 
-  defp script?(segment), do: segment |> String.downcase() |> String.ends_with?(@script_extensions)
+  # Decoded as the router would, so `/%2Eenv` is no way around the list. Only
+  # ASCII is downcased, which leaves bytes that are not valid UTF-8 alone.
+  defp normalise(segment), do: segment |> URI.decode() |> String.downcase(:ascii)
 
-  defp log_once_per_window(conn) do
+  defp matched_pattern([first | _rest]) when first in @first_segments, do: first
+  defp matched_pattern(segments), do: Enum.find_value(segments, &segment_pattern/1)
+
+  defp segment_pattern(".git"), do: ".git"
+  defp segment_pattern(".env"), do: ".env"
+  defp segment_pattern(".env." <> _variant), do: ".env"
+
+  defp segment_pattern(segment),
+    do: Enum.find(@script_extensions, &String.ends_with?(segment, &1))
+
+  defp log_once_per_window(conn, pattern) do
     ip = ClientIP.get(conn)
 
     if RateLimiter.check(:scanner_probe, ip) == :ok do
@@ -65,7 +77,7 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
         %{
           ip_address: ip,
           user_agent: ClientIP.get_user_agent(conn),
-          additional_data: %{path: conn.request_path}
+          reason: pattern
         },
         :warning
       )
