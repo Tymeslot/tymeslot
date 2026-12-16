@@ -129,7 +129,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
   end
 
   # The host's sending budget or a guest's own limit refused the guests'
-  # invitations (`Tymeslot.Security.SendingBudget`). Which one is not said:
+  # invitations (`Tymeslot.AccountLimits.SendingBudget`). Which one is not said:
   # the visitor can do the same about either.
   def message(:guests_over_sending_limit) do
     dgettext(

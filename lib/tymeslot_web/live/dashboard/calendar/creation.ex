@@ -27,13 +27,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.Creation do
   import Phoenix.Component, only: [assign: 3]
   import Phoenix.LiveView, only: [push_event: 3]
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.WriteQueue
   alias Tymeslot.CalendarGrid.WriteTask
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.Manipulation

@@ -176,17 +176,17 @@ msgstr "V e-mailové adrese chybí část před @"
 msgid "Enter a full address starting with https://, for example https://example.com"
 msgstr "Zadejte úplnou adresu začínající na https://, například https://example.com"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name is required"
 msgstr "Název integrace je povinný"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be 100 characters or less"
 msgstr "Název integrace smí mít nejvýše 100 znaků"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be text"
 msgstr "Název integrace musí být text"

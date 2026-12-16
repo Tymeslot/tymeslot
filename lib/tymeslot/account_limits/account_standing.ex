@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.AccountStanding do
+defmodule Tymeslot.AccountLimits.AccountStanding do
   @moduledoc """
   How far the platform trusts an account, for limits that should be tighter
   on an account nobody knows yet than on one with a history.

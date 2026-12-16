@@ -1,7 +1,7 @@
-defmodule Tymeslot.Security.SendingBudget.RefusedBookingSchema do
+defmodule Tymeslot.AccountLimits.SendingBudget.RefusedBookingSchema do
   @moduledoc """
   The bookings on an account's pages that its sending budget refused
-  (`Tymeslot.Security.SendingBudget.RefusedBookings`): how many since the
+  (`Tymeslot.AccountLimits.SendingBudget.RefusedBookings`): how many since the
   owner last dismissed the notice about them, when the latest was, and when
   the owner was last emailed about them. One row per account.
   """

@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.FieldValidators.IntegrationNameValidator do
+defmodule Tymeslot.Integrations.Shared.IntegrationNameValidator do
   @moduledoc """
   Validator for the names people give their calendar and video integrations,
   held to `Constraints.integration_name_length_range/0` like every other

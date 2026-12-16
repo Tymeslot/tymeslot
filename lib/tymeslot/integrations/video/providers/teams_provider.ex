@@ -272,18 +272,6 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
     }
   end
 
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def credential_spec do
-    %{
-      required: [],
-      credential_pairs: [
-        {:tenant_id, :tenant_id_encrypted},
-        {:teams_user_id, :teams_user_id_encrypted}
-      ],
-      url_fields: []
-    }
-  end
-
   # Private functions
 
   defp validate_teams_scope(config) do

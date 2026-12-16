@@ -1,9 +1,9 @@
-defmodule Tymeslot.Security.FieldValidators.IntegrationNameValidatorTest do
+defmodule Tymeslot.Integrations.Shared.IntegrationNameValidatorTest do
   use Tymeslot.DataCase, async: true
 
-  @moduletag :security
+  @moduletag :integrations
 
-  alias Tymeslot.Security.FieldValidators.IntegrationNameValidator
+  alias Tymeslot.Integrations.Shared.IntegrationNameValidator
 
   describe "validate/2" do
     test "returns :ok for valid integration names" do

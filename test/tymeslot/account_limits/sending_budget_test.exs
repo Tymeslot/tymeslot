@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.SendingBudgetTest do
+defmodule Tymeslot.AccountLimits.SendingBudgetTest do
   @moduledoc """
   The budget on invitations an account sends to addresses it types: counted
   per address, sized by the account's standing, refused whole, and capped
@@ -13,9 +13,9 @@ defmodule Tymeslot.Security.SendingBudgetTest do
   import Tymeslot.Factory
   import Tymeslot.Test.ClockHelpers
 
-  alias Tymeslot.Security.AccountStanding
+  alias Tymeslot.AccountLimits.AccountStanding
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget
 
   @now ~U[2026-12-10 12:00:00Z]
 

@@ -18,12 +18,12 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   `cancel/3` drops it, so the guests are told nothing after all.
   """
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
-  alias Tymeslot.Security.SendingBudget
 
   @type refusal :: :booking | :unauthorized | :read_only | :not_organiser
 

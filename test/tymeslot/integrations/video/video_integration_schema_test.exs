@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchemaTest do
   @moduletag :database
   @moduletag :schema
 
+  alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Security.Encryption
 
@@ -90,6 +91,54 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchemaTest do
       changeset = VideoIntegrationSchema.changeset(%VideoIntegrationSchema{}, attrs)
       refute changeset.valid?
       assert "can't be blank" in errors_on(changeset).user_id
+    end
+  end
+
+  describe "changeset/2 - what each provider must be given" do
+    @required %{
+      custom: [:custom_meeting_url],
+      google_meet: [:access_token, :refresh_token],
+      jitsi: [:base_url],
+      kmeet: [],
+      mirotalk: [:api_key, :base_url],
+      nextcloud_talk: [:base_url, :client_id, :client_secret],
+      teams: [:teams_user_id, :tenant_id],
+      whereby: [:api_key],
+      zoom: [:access_token, :refresh_token]
+    }
+
+    @url_fields [
+      custom: :custom_meeting_url,
+      jitsi: :base_url,
+      mirotalk: :base_url,
+      nextcloud_talk: :base_url
+    ]
+
+    defp provider_errors(provider, attrs \\ %{}) do
+      %VideoIntegrationSchema{}
+      |> VideoIntegrationSchema.changeset(
+        Map.merge(%{user_id: 1, name: "Video", provider: Atom.to_string(provider)}, attrs)
+      )
+      |> errors_on()
+    end
+
+    test "refuses an integration missing any of its provider's credentials" do
+      assert Enum.sort(ProviderConfig.known_providers()) == Enum.sort(Map.keys(@required))
+
+      refused =
+        Map.new(ProviderConfig.known_providers(), fn provider ->
+          {provider, provider |> provider_errors() |> Map.keys() |> Enum.sort()}
+        end)
+
+      assert refused == @required
+    end
+
+    test "refuses an address on a private network wherever the organiser types one" do
+      for {provider, field} <- @url_fields do
+        assert %{^field => [_message | _more]} =
+                 provider_errors(provider, %{field => "http://192.168.1.10/room"}),
+               "#{provider} accepts a private address"
+      end
     end
   end
 

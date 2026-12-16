@@ -37,7 +37,7 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
       by age (see `Tymeslot.Meetings.SeatHolds.prune_settled/1`)
   18. The record of which addresses each account was charged to email about
       each calendar event, 395 days after it was made (see
-      `Tymeslot.Security.SendingBudget.prune_records/1`)
+      `Tymeslot.AccountLimits.SendingBudget.prune_records/1`)
 
   Ensures the database doesn't grow indefinitely by removing
   old records based on configured retention periods.
@@ -50,6 +50,7 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Analytics
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Availability.ExtraAvailability
@@ -64,7 +65,6 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
   alias Tymeslot.MeetingTypes.OfferedTimes
   alias Tymeslot.Payments.Webhooks.StripeEventQueries
   alias Tymeslot.Polls
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Slack
   alias Tymeslot.Telegram
   alias Tymeslot.Webhooks.WebhookQueries

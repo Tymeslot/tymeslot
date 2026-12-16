@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Video.AccessToken do
   """
 
   alias Tymeslot.Integrations.Video.ProviderConfig
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
 
@@ -48,7 +49,7 @@ defmodule Tymeslot.Integrations.Video.AccessToken do
   defp token_provider(provider) do
     case ProviderConfig.parse_known(provider) do
       {:ok, provider_type} ->
-        provider_type |> ProviderConfig.get_provider_module() |> token_module()
+        provider_type |> ProviderRegistry.get_provider_module() |> token_module()
 
       {:error, :unknown} ->
         {:error, :unsupported_provider}

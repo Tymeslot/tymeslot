@@ -208,32 +208,8 @@
           {CredoChecks.NoInlineCaldavList, [priority: :normal]},
           {CredoChecks.AttendeeNotificationsBoundary, []},
           {CredoChecks.ContextDirection, [priority: :normal]},
-          # Infrastructure, security and utils name no domain context. The
-          # allowlist holds the references that predate the check and only
-          # shrinks: the check reports an entry its file no longer needs.
-          {CredoChecks.FoundationLayerBoundary,
-           [
-             priority: :normal,
-             allowed: [
-               {"lib/tymeslot/infrastructure/error_tracking/oban_outcomes.ex", [Tymeslot.Jobs]},
-               {"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]},
-               {"lib/tymeslot/security/account_totals.ex",
-                [
-                  Tymeslot.Integrations.Calendar,
-                  Tymeslot.Integrations.Video,
-                  Tymeslot.Invitations,
-                  Tymeslot.MeetingTypes,
-                  Tymeslot.Polls
-                ]},
-               {"lib/tymeslot/security/field_validators/integration_name_validator.ex",
-                [Tymeslot.Validation]},
-               {"lib/tymeslot/security/sending_budget/charged_recipient_schema.ex",
-                [Tymeslot.Auth]},
-               {"lib/tymeslot/security/sending_budget/refused_booking_schema.ex",
-                [Tymeslot.Auth]},
-               {"lib/tymeslot/security/sending_budget/refused_bookings.ex", [Tymeslot.Emails]}
-             ]
-           ]},
+          # Infrastructure, security and utils name no domain context.
+          {CredoChecks.FoundationLayerBoundary, [priority: :normal]},
           # The block below mechanises rules that were previously enforced by
           # review alone. All are at zero findings and gated: they are
           # regression guards for failure modes this codebase has either

@@ -1,4 +1,4 @@
-defmodule Tymeslot.Security.SendingBudget do
+defmodule Tymeslot.AccountLimits.SendingBudget do
   @moduledoc """
   The limit on invitations an account makes the platform send to addresses
   it types, counted per address rather than per action.
@@ -15,7 +15,7 @@ defmodule Tymeslot.Security.SendingBudget do
 
   Two limits apply, both named in `Tymeslot.Security.RateLimiter.Limits`
   and sized by `config :tymeslot, :sending_budget` for each account
-  standing (`Tymeslot.Security.AccountStanding`):
+  standing (`Tymeslot.AccountLimits.AccountStanding`):
 
   - the account's budget, an hourly and a daily number of addresses: the
     `:sending_budget_*` limits;
@@ -56,12 +56,12 @@ defmodule Tymeslot.Security.SendingBudget do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.AccountStanding
+  alias Tymeslot.AccountLimits.SendingBudget.ChargedRecipientQueries
+  alias Tymeslot.AccountLimits.SendingBudget.ChargedRecipientSchema
   alias Tymeslot.Clock
-  alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
-  alias Tymeslot.Security.SendingBudget.ChargedRecipientQueries
-  alias Tymeslot.Security.SendingBudget.ChargedRecipientSchema
 
   # The account's budget and the per-address limit, by standing.
   @limits %{

@@ -689,7 +689,7 @@ config :tymeslot, :invitation_limits,
   per_host_day: 300
 
 # The most of each kind one account may hold at once (see
-# Tymeslot.Security.AccountTotals). A deployment raises any of them in its own
+# Tymeslot.AccountLimits.AccountTotals). A deployment raises any of them in its own
 # config, e.g. `config :tymeslot, :account_totals, meeting_types: 500`, and
 # `nil` turns one off. Read at runtime.
 config :tymeslot, :account_totals,
@@ -715,13 +715,13 @@ config :tymeslot, :poll_email_limits,
   # Voting-link requests on one poll, from anyone
   link_requests_per_poll_hour: 30
 
-# How many days an account stays `:new` to Tymeslot.Security.AccountStanding,
+# How many days an account stays `:new` to Tymeslot.AccountLimits.AccountStanding,
 # with the tightest sending budget and per-address limit. 0, so no account is
 # new: a deployment open to public signups sets a number of days, such as 7.
 # Read at run time.
 config :tymeslot, :new_account_days, 0
 
-# Whether a `:new` account (Tymeslot.Security.AccountStanding) may only point
+# Whether a `:new` account (Tymeslot.AccountLimits.AccountStanding) may only point
 # a video link or server at a well-known meeting service
 # (Tymeslot.Integrations.Video.JoinHostRestriction). Off by default: a
 # self-hosted install's own Jitsi or MiroTalk server is its usual video
@@ -731,8 +731,8 @@ config :tymeslot, :restrict_new_account_video_hosts, false
 # The invitations an account makes the platform send to addresses it types
 # (calendar events, quick-add meetings, guests added to a booking, guests a
 # visitor brings to a booking on its pages), counted per address (see
-# Tymeslot.Security.SendingBudget). Each account standing
-# (Tymeslot.Security.AccountStanding) has its own hourly and daily budget
+# Tymeslot.AccountLimits.SendingBudget). Each account standing
+# (Tymeslot.AccountLimits.AccountStanding) has its own hourly and daily budget
 # (`per_hour`, `per_day`), and its own limit on how many such invitations
 # one address may have had, whoever sent them, for the account to invite it
 # (`per_recipient_hour`, `per_recipient_day`). A deployment overrides any
@@ -777,7 +777,7 @@ config :tymeslot, :payments,
     seat_hold_days: 30,
     # Which addresses each account was charged to email about each calendar
     # event, kept about 13 months so that a notice about an event that old
-    # charges its guests again. See Tymeslot.Security.SendingBudget.
+    # charges its guests again. See Tymeslot.AccountLimits.SendingBudget.
     sending_budget_record_days: 395,
     # Statutory retention for financial records (booking payments, payment
     # transactions, subscription invoices), in years counted from the end of

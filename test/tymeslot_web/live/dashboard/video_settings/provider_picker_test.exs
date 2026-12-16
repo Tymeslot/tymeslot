@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Live.Dashboard.VideoSettings.ProviderPickerTest do
 
   alias Tymeslot.Integrations.Shared.Providers.Descriptor
   alias Tymeslot.Integrations.Video.ProviderConfig
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias TymeslotWeb.Live.Dashboard.VideoSettings.ProviderPicker
 
   defp descriptor(type) do
@@ -13,7 +14,7 @@ defmodule TymeslotWeb.Live.Dashboard.VideoSettings.ProviderPickerTest do
       type: type,
       display_name: ProviderConfig.display_name(type),
       config_schema: %{},
-      provider_module: ProviderConfig.get_provider_module(type)
+      provider_module: ProviderRegistry.get_provider_module(type)
     }
   end
 

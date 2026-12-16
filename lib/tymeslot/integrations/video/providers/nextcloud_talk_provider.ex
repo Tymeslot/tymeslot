@@ -206,18 +206,6 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
     }
   end
 
-  @impl ProviderBehaviour
-  def credential_spec do
-    %{
-      required: [:base_url],
-      credential_pairs: [
-        {:client_id, :client_id_encrypted},
-        {:client_secret, :client_secret_encrypted}
-      ],
-      url_fields: [:base_url]
-    }
-  end
-
   @doc """
   Normalises a new or edited integration's server address, login name and app
   password, and derives the key that stops one Nextcloud account being

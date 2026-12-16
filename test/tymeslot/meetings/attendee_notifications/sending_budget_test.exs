@@ -15,12 +15,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SendingBudgetTest do
   @moduletag :security
 
   alias Ecto.Changeset
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Workers.EmailWorker
 
   setup do

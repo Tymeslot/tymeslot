@@ -28,18 +28,6 @@ defmodule CredoChecks.FoundationLayerBoundary do
   - Calls through an alias: the `alias` line is reported once, and removing
     it is the fix.
 
-  ## The allowlist
-
-  `:allowed` lists the references that predate the check, one
-  `{filename_substring, [context]}` entry per file, each context also
-  covering the modules below it. It only shrinks: an entry naming a context
-  the file no longer references is itself reported, so a fixed reference
-  cannot stay listed, and a new one cannot be added without editing the list
-  where review sees it.
-
-      {CredoChecks.FoundationLayerBoundary,
-       [allowed: [{"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]}]]}
-
   ## Fix
 
   Move the code that needs the context up into the context, or into a module
@@ -69,8 +57,7 @@ defmodule CredoChecks.FoundationLayerBoundary do
         Tymeslot.Finch,
         Tymeslot.TaskSupervisor
       ],
-      local_foundation_modules: [],
-      allowed: []
+      local_foundation_modules: []
     ],
     explanations: [
       check: """
@@ -83,10 +70,7 @@ defmodule CredoChecks.FoundationLayerBoundary do
         foundation_modules:
           "Modules foundation code may name; each also allows every module below it.",
         local_foundation_modules:
-          "Further foundation modules of one repo, added to `:foundation_modules`.",
-        allowed:
-          "References that predate the check: `{filename_substring, [context]}` entries. " <>
-            "An entry the file no longer needs is reported."
+          "Further foundation modules of one repo, added to `:foundation_modules`."
       ]
     ]
 
@@ -106,16 +90,13 @@ defmodule CredoChecks.FoundationLayerBoundary do
            Params.get(params, :local_foundation_modules, __MODULE__))
         |> Enum.map(&Module.split/1)
 
-      allowed = allowed_for(filename, Params.get(params, :allowed, __MODULE__))
       issue_meta = IssueMeta.for(source_file, params)
 
-      references =
-        source_file
-        |> Credo.Code.prewalk(&traverse(&1, &2, foundation), [])
-        |> Enum.reverse()
-
-      reference_issues(references, allowed, issue_meta) ++
-        stale_issues(references, allowed, issue_meta)
+      source_file
+      |> Credo.Code.prewalk(&traverse(&1, &2, foundation), [])
+      |> Enum.reverse()
+      |> Enum.uniq()
+      |> Enum.map(&issue_for(&1, issue_meta))
     else
       []
     end
@@ -128,14 +109,6 @@ defmodule CredoChecks.FoundationLayerBoundary do
   defp exempt?(filename) do
     String.ends_with?(filename, ".exs") or String.starts_with?(filename, "test/") or
       String.contains?(filename, "/test/")
-  end
-
-  defp allowed_for(filename, allowed) do
-    for {fragment, contexts} <- allowed,
-        String.contains?(filename, fragment),
-        context <- contexts,
-        uniq: true,
-        do: Module.split(context)
   end
 
   # `alias Tymeslot.{Auth, Polls}` names each entry, not the base, so the walk
@@ -156,35 +129,15 @@ defmodule CredoChecks.FoundationLayerBoundary do
 
   defp traverse(ast, acc, _foundation), do: {ast, acc}
 
-  defp reference_issues(references, allowed, issue_meta) do
-    references
-    |> Enum.reject(fn {names, _line} -> Enum.any?(allowed, &List.starts_with?(names, &1)) end)
-    |> Enum.uniq()
-    |> Enum.map(fn {names, line} ->
-      name = Enum.join(names, ".")
+  defp issue_for({names, line}, issue_meta) do
+    name = Enum.join(names, ".")
 
-      format_issue(issue_meta,
-        message:
-          "`#{name}` is a domain module, and foundation code may not depend on it. " <>
-            "Move the code that needs it up, or pass what it provides in.",
-        line_no: line,
-        trigger: name
-      )
-    end)
-  end
-
-  defp stale_issues(references, allowed, issue_meta) do
-    for context <- allowed,
-        not Enum.any?(references, fn {names, _line} -> List.starts_with?(names, context) end) do
-      name = Enum.join(context, ".")
-
-      format_issue(issue_meta,
-        message:
-          "This file no longer names `#{name}`; remove it from the check's `:allowed` list " <>
-            "in .credo.exs.",
-        line_no: 1,
-        trigger: name
-      )
-    end
+    format_issue(issue_meta,
+      message:
+        "`#{name}` is a domain module, and foundation code may not depend on it. " <>
+          "Move the code that needs it up, or pass what it provides in.",
+      line_no: line,
+      trigger: name
+    )
   end
 end
