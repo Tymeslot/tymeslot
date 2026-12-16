@@ -29,7 +29,8 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugLoggingTest do
   end
 
   test "an ordinary request is not logged as a probe" do
-    probe("203.0.113.9", "/robots.txt")
+    # Redirected just after the plug, so it passes through it and needs no page.
+    assert "203.0.113.9" |> probe("/environment/") |> redirected_to(301) == "/environment"
 
     assert probe_events() == []
   end
