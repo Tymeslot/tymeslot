@@ -282,27 +282,27 @@ msgstr[2] "musi przypadać w ciągu %{count} lat"
 msgid "video server checks"
 msgstr "sprawdzeń serwera wideo"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "bookings"
 msgstr "rezerwacji"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "calendar event moves"
 msgstr "przeniesień wydarzeń w kalendarzu"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password reset requests"
 msgstr "próśb o zresetowanie hasła"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "signup attempts"
 msgstr "prób rejestracji"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "verification emails"
 msgstr "e-maili potwierdzających"
@@ -829,7 +829,7 @@ msgstr "muszą każdorazowo mieścić się między %{min} a %{max} min"
 msgid "must not repeat a duration"
 msgstr "nie może powtarzać czasu trwania"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "meeting moves"
 msgstr "przeniesień spotkań"
@@ -889,7 +889,7 @@ msgstr "Linki z zaproszeniem działają tylko dla indywidualnych typów spotkań
 msgid "must be in the future"
 msgstr "musi być w przyszłości"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "linków z zaproszeniem"
@@ -959,7 +959,7 @@ msgstr "nie może być większe niż %{max} przy tym odstępie, aby każda sesja
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
 msgstr "Typów spotkań, które proszą zaproszonych o potwierdzenie adresu e-mail, nie można rezerwować jako serii."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
 msgstr "sprawdzeń konta Stripe"
@@ -1018,12 +1018,12 @@ msgstr[2] "Spowodowałoby to przekroczenie limitu wysyłania zaproszeń: na razi
 msgid "You have reached your sending limit for invitations. Please try again later."
 msgstr "Osiągnięto limit wysyłania zaproszeń. Spróbuj ponownie później."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "new polls"
 msgstr "nowych ankiet"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "potwierdzeń hasłem"

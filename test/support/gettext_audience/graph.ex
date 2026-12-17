@@ -131,6 +131,7 @@ defmodule Tymeslot.GettextAudience.Graph do
     Tymeslot.Integrations.Calendar.CalendarBehaviour,
     Tymeslot.Security.FieldValidators.DefinitionValidator,
     Tymeslot.Security.FieldValidators.FieldValidator,
+    Tymeslot.Security.RateLimiter.Limits.Area,
     TymeslotWeb.Themes.Shared.Journey.Fact,
     TymeslotWeb.Themes.Shared.Journey.Navigator,
     TymeslotWeb.Themes.Shared.Voice

@@ -267,27 +267,27 @@ msgstr[1] "doit être dans %{count} ans au maximum"
 msgid "video server checks"
 msgstr "vérifications du serveur vidéo"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "bookings"
 msgstr "réservations"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "calendar event moves"
 msgstr "déplacements d’événements de calendrier"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password reset requests"
 msgstr "demandes de réinitialisation de mot de passe"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "signup attempts"
 msgstr "tentatives d’inscription"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "verification emails"
 msgstr "e-mails de vérification"
@@ -807,7 +807,7 @@ msgstr "doivent chacune être comprises entre %{min} et %{max} minutes"
 msgid "must not repeat a duration"
 msgstr "ne doit pas répéter une durée"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "meeting moves"
 msgstr "déplacements de réunions"
@@ -867,7 +867,7 @@ msgstr "Les liens d’invitation ne fonctionnent qu’avec les types de réunion
 msgid "must be in the future"
 msgstr "doit être dans le futur"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "liens d’invitation"
@@ -937,7 +937,7 @@ msgstr "ne peut pas dépasser %{max} à ce rythme, afin que chaque séance tombe
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
 msgstr "Les types de réunion qui demandent aux invités de confirmer leur adresse e-mail ne peuvent pas être réservés en série."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
 msgstr "vérifications du compte Stripe"
@@ -993,12 +993,12 @@ msgstr[1] "Cela dépasserait votre limite d’envoi d’invitations : vous pouve
 msgid "You have reached your sending limit for invitations. Please try again later."
 msgstr "Vous avez atteint votre limite d’envoi d’invitations. Veuillez réessayer plus tard."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "new polls"
 msgstr "nouveaux sondages"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "confirmations de mot de passe"

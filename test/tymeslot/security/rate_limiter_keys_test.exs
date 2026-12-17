@@ -14,8 +14,8 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
 
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.RateLimiter.DashboardLimits
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Security.RateLimiter.Limits.Area
 
   @ip "203.0.113.9"
   @ipv6 "2001:db8:1:2:aaaa:bbbb:cccc:dddd"
@@ -169,12 +169,26 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     assert Enum.sort(Map.keys(Limits.all())) == Enum.sort(Map.keys(@expected))
   end
 
-  test "a name defined in both limit tables is refused rather than overridden" do
-    assert %{webhook_write: _dashboard, own: [limit: 1]} =
-             DashboardLimits.merge_disjoint(%{own: [limit: 1]})
+  test "the table is exactly the limits of every area module" do
+    {:ok, modules} = :application.get_key(:tymeslot, :modules)
+    prefix = Atom.to_string(Limits) <> "."
 
-    assert_raise ArgumentError, ~r/defined twice: \[:webhook_write\]/, fn ->
-      DashboardLimits.merge_disjoint(%{webhook_write: [limit: 1]})
+    area_names =
+      for module <- modules,
+          String.starts_with?(Atom.to_string(module), prefix),
+          Area in behaviours(module),
+          name <- Map.keys(module.limits()),
+          do: name
+
+    assert Enum.sort(area_names) == Enum.sort(Map.keys(Limits.all()))
+  end
+
+  test "a name defined in two areas is refused rather than overridden" do
+    assert %{own: [limit: 1], other: [limit: 2]} =
+             Area.merge_disjoint([%{own: [limit: 1]}, %{other: [limit: 2]}])
+
+    assert_raise ArgumentError, ~r/defined twice: \[:own\]/, fn ->
+      Area.merge_disjoint([%{own: [limit: 1]}, %{other: [limit: 2], own: [limit: 3]}])
     end
   end
 
@@ -221,5 +235,9 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     fun.()
 
     Enum.sort(RateLimit.keys())
+  end
+
+  defp behaviours(module) do
+    module.module_info(:attributes) |> Keyword.get_values(:behaviour) |> List.flatten()
   end
 end
