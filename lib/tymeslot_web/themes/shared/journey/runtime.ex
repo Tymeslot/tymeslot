@@ -95,7 +95,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
           fact_event(journey, socket, moment_key, event, data)
       end
 
-    reply |> enter_ready_after() |> report_completed()
+    # An event that changed nothing completes nothing, so it reports nothing.
+    if reply == {:noreply, socket},
+      do: reply,
+      else: reply |> enter_ready_after() |> report_completed()
   end
 
   def handle_step_event(_socket, _moment_key, _event, _data), do: :unhandled
@@ -545,15 +548,19 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
 
   defp enter_ready_after(other), do: other
 
+  # A step that reports nothing new leaves the socket untouched, so an event
+  # that changes nothing still answers with the socket it was given.
   defp report_completed({:noreply, socket}) do
-    if Telemetry.visitor?(socket) do
-      reported = socket.assigns[:journey_reported] || MapSet.new()
-      fresh = Enum.reject(completed(socket), &MapSet.member?(reported, &1))
-      Enum.each(fresh, &Telemetry.step_completed(socket, &1))
+    reported = socket.assigns[:journey_reported] || MapSet.new()
 
-      {:noreply, assign(socket, :journey_reported, MapSet.union(reported, MapSet.new(fresh)))}
-    else
-      {:noreply, socket}
+    case Telemetry.visitor?(socket) &&
+           Enum.reject(completed(socket), &MapSet.member?(reported, &1)) do
+      fresh when is_list(fresh) and fresh != [] ->
+        Enum.each(fresh, &Telemetry.step_completed(socket, &1))
+        {:noreply, assign(socket, :journey_reported, MapSet.union(reported, MapSet.new(fresh)))}
+
+      _nothing_new ->
+        {:noreply, socket}
     end
   end
 
