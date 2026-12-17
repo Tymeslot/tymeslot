@@ -88,6 +88,19 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
                  [host: "cal.example.com", port: 443, scheme: "https"]
       end
     end
+
+    test "accepts the ends of the port range" do
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "1"})[:port] == 1
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "65535"})[:port] == 65_535
+    end
+
+    for invalid <- ["abc", "0", "65536", "99999", "-1", "8080x", "80.5"] do
+      test "refuses to boot on #{inspect(invalid)}, naming the variable" do
+        assert_raise ArgumentError, ~r/URL_PORT must be a port number from 1 to 65535/, fn ->
+          url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => unquote(invalid)})
+        end
+      end
+    end
   end
 
   # Compose passes an empty `KEY=` line in `.env` through as an empty string.

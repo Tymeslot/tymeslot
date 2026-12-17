@@ -231,8 +231,18 @@ if config_env() == :prod do
   # or a port mapping whose host side differs from PORT.
   url_port_override =
     case Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_PORT")) do
-      nil -> nil
-      value -> String.to_integer(value)
+      nil ->
+        nil
+
+      value ->
+        case Integer.parse(value) do
+          {url_port, ""} when url_port in 1..65_535 ->
+            url_port
+
+          _invalid ->
+            raise ArgumentError,
+                  "URL_PORT must be a port number from 1 to 65535, got #{inspect(value)}"
+        end
     end
 
   # URL port for generation (what appears in generated URLs)
