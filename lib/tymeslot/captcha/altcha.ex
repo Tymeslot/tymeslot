@@ -82,7 +82,7 @@ defmodule Tymeslot.Captcha.Altcha do
   # KiB per derivation; Argon2 takes powers of two from 8 KiB.
   @min_memory_cost 8
   @default_memory_cost 8_192
-  @default_max_concurrent_verifications 4
+  @default_max_concurrent_verifications 12
   @verification_timeout_ms 5_000
   @expires_in_seconds 600
   # Slack for clock differences between nodes before a far-future expiry is
