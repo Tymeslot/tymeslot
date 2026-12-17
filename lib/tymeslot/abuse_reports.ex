@@ -115,8 +115,7 @@ defmodule Tymeslot.AbuseReports do
          :ok <- check_form(form),
          :ok <- RateLimiter.check(:abuse_report, source),
          :ok <- Captcha.verify(:contact, params, %{ip: source, form: "abuse_report"}),
-         %ProfileSchema{} = profile <-
-           Profiles.get_profile_by_username(username) || {:error, :not_found},
+         {:ok, profile} <- fetch_profile(username),
          do: record(form, target(profile, opts))
   end
 
@@ -137,6 +136,13 @@ defmodule Tymeslot.AbuseReports do
     do: AbuseReportQueries.delete_before(DateTime.add(Clock.utc_now(), -days, :day))
 
   defp check_enabled, do: if(enabled?(), do: :ok, else: {:error, :disabled})
+
+  defp fetch_profile(username) do
+    case Profiles.get_profile_by_username(username) do
+      %ProfileSchema{} = profile -> {:ok, profile}
+      nil -> {:error, :not_found}
+    end
+  end
 
   defp check_honeypot(params), do: if(Honeypot.tripped?(params), do: :honeypot, else: :ok)
 
