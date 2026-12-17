@@ -274,7 +274,8 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
   `opts` carries the client (`:ip`, `:user_agent`); a created account's
   registration broadcast records it, with the source and whether the terms
-  were accepted.
+  were accepted. Its `:detected_locale`, the language the visitor's browser or
+  session asked for, is recorded on the account.
   """
   @spec complete_registration(map() | nil, map(), keyword()) ::
           {:ok, provider(), map(), :created | :existing}
@@ -288,7 +289,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
          {:ok, provider} <- Providers.parse(pending[:provider]),
          :ok <- check_provider_enabled(provider),
          :ok <- check_fresh(pending) do
-      oauth_data = build_oauth_data(pending, params)
+      oauth_data = build_oauth_data(pending, params, opts)
 
       case UserRegistration.find_existing_user(provider, oauth_data) do
         {:ok, user} -> {:ok, provider, user, :existing}
@@ -366,7 +367,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   # Everything identifying the account comes from the session; only the
   # email (when the provider did not vouch for one) and the terms checkbox
   # come from the form.
-  defp build_oauth_data(pending, params) do
+  defp build_oauth_data(pending, params, opts) do
     email_from_provider = pending[:email_from_provider] == true
 
     %{
@@ -376,6 +377,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
       email_from_provider: email_from_provider,
       provider_uid: pending[:provider_uid],
       name: pending[:name] || "",
+      detected_locale: opts[:detected_locale],
       terms_accepted:
         Validation.terms_accepted?(
           get_in(params, ["auth", "terms_accepted"]) || params["terms_accepted"]

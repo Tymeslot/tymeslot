@@ -32,12 +32,12 @@ defmodule Tymeslot.Repo.Migrations.CreateSubscriptionInvoices do
   a row as anonymised, distinguishing "owner deleted their account" from "we
   never resolved an owner for this invoice". `subscription_id`,
   `hosted_invoice_url` and `invoice_pdf_url` are deliberately retained past
-  anonymisation rather than scrubbed — see `SubscriptionInvoiceQueries` for
-  why.
+  anonymisation rather than scrubbed: the two links are how the retained
+  document is read, and the subscription says what it was for.
 
   `status` mirrors Stripe's own invoice status (`draft | open | paid | void |
   uncollectible`) so a listing query can tell a paid receipt from an unpaid
-  or voided document — see `SubscriptionInvoiceQueries.list_for_user/2`.
+  or voided document.
   `paid_at` is captured from `status_transitions.paid_at` alongside it.
   """
   # The reference and the two indexes below are all created against a table

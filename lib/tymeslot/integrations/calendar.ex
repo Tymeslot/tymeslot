@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar do
 
   @behaviour Tymeslot.Security.EncryptedStorage
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.BookingCalendars
   alias Tymeslot.Integrations.Calendar.BookingEligibility
@@ -45,7 +46,6 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.Exchange.Creation, as: ExchangeCreation
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
-  alias Tymeslot.Integrations.Calendar.ICalBuilder.TimeZoneComponent
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Nextcloud.Login, as: NextcloudLogin
@@ -57,7 +57,6 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Shared.Providers.Directory
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @type user_id :: pos_integer()
@@ -348,14 +347,6 @@ defmodule Tymeslot.Integrations.Calendar do
   defdelegate calendar_for_event(event, calendar_list), to: Selection
 
   @doc """
-  Whether `zone` is one of the names for UTC, which a synced event written in
-  UTC carries without saying anything about the local time its series keeps.
-  See `Tymeslot.Integrations.Calendar.ICalBuilder.TimeZoneComponent.utc_zone?/1`.
-  """
-  @spec utc_zone?(String.t()) :: boolean()
-  defdelegate utc_zone?(zone), to: TimeZoneComponent
-
-  @doc """
   The collection path a CalDAV-family integration writes new events to, or
   `nil` when it has none. See
   `Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver.resolve/1`.
@@ -429,7 +420,7 @@ defmodule Tymeslot.Integrations.Calendar do
 
   @doc """
   `:ok` while the account may connect another calendar, else the
-  `Tymeslot.Security.AccountTotals` refusal. For a flow that discovers a
+  `Tymeslot.AccountLimits.AccountTotals` refusal. For a flow that discovers a
   server's calendars before creating the integration, so a full account is
   refused before the server is contacted; creation checks the total again.
   """

@@ -6,7 +6,7 @@ defmodule Tymeslot.Polls.Creation do
   (`create_draft/2`, `update_draft/3`, `publish_draft/3`).
 
   A new poll or draft is refused once the host holds their total of
-  unfinished ones (`Tymeslot.Security.AccountTotals`), and new ones are rate
+  unfinished ones (`Tymeslot.AccountLimits.AccountTotals`), and new ones are rate
   limited per host (`:poll_create`).
 
   The poll, its slots and its invitations are written in one transaction.
@@ -37,8 +37,8 @@ defmodule Tymeslot.Polls.Creation do
     Slots
   }
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
 
   @doc "See `Tymeslot.Polls.create_poll/2`."

@@ -17,8 +17,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   keeps as one row; `Tymeslot.Integrations.Calendar.Google.CalendarCopies`
   decides whose copy that is, and passes it on when one calendar loses it. A
   delta does not say that the booking calendar still holds an unchanged
-  event, so when a sweep would delete another calendar's rows, the booking
-  calendar is listed in full first and takes those it holds.
+  event, so when a sweep would delete another calendar's rows, or a calendar
+  that still has rows is gone from Google, the booking calendar is listed in
+  full first and takes those it holds. A calendar that is gone is de-selected
+  only after that: until the booking calendar could be read, its rows go on
+  blocking their time, and the next run finds it gone again.
   """
 
   require Logger
@@ -214,8 +217,25 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   defp read_listings(copies, listed) do
     with {:ok, copies, booking_listed} <- relist_booking_calendar(copies, listed),
-         {:ok, copies, secondary_listed} <- sync_secondary_calendars(copies) do
-      {:ok, copies, booking_listed, secondary_listed}
+         {:ok, copies, secondary_listed, missing_ids} <- sync_secondary_calendars(copies) do
+      hand_over(copies, booking_listed, secondary_listed, missing_ids)
+    end
+  end
+
+  # Has the booking calendar take the rows it holds of calendars that lost
+  # them or are gone, then answers the listings to sweep.
+  defp hand_over(%{integration: integration} = copies, booking_listed, secondary_listed, missing) do
+    window = Sync.window()
+    gone = Enum.flat_map(missing, &listing(integration, &1, window))
+
+    case claim_for_booking_calendar(copies, gone ++ secondary_listed) do
+      {:ok, claimed} ->
+        with :ok <- deselect_missing_calendars(integration, missing),
+             do: {:ok, booking_listed ++ claimed ++ secondary_listed}
+
+      # Nothing is swept or de-selected: the rows stay for the next run.
+      :unread ->
+        {:ok, []}
     end
   end
 
@@ -226,33 +246,22 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     CalendarCopies.drop_released(copies)
     :ok = persist_sync_state(copies.integration, token)
 
-    with {:ok, copies, booking_listed, secondary_listed} <- read do
-      sweep(copies, booking_listed, secondary_listed)
+    with {:ok, listed} <- read do
+      CacheSweep.sweep(copies.integration, listed, copies.started_at)
       SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
       :ok
     end
   end
 
-  defp sweep(%{started_at: started_at} = copies, booking_listed, secondary_listed) do
-    case claim_for_booking_calendar(copies, secondary_listed) do
-      {:ok, claimed} ->
-        listed = booking_listed ++ claimed ++ secondary_listed
-        CacheSweep.sweep(copies.integration, listed, started_at)
-
-      # The rows stay for the next run's sweep to judge.
-      :unread ->
-        :ok
-    end
-  end
-
-  # Rows of another calendar a sweep is about to delete may be meetings the
-  # booking calendar holds too, which its delta does not mention. It is read
-  # in full for them, so that it takes those it holds.
-  defp claim_for_booking_calendar(%{integration: integration} = copies, secondary_listed) do
+  # Rows of another calendar that a sweep is about to delete, or whose
+  # calendar is gone, may be meetings the booking calendar holds too, which
+  # its delta does not mention. It is read in full for them, so that it takes
+  # those it holds.
+  defp claim_for_booking_calendar(%{integration: integration} = copies, others) do
     booking_id = Defaults.booking_calendar_id(integration)
 
     if CalendarCopies.listed?(copies, booking_id) or
-         not CacheSweep.any_gone?(integration, secondary_listed, copies.started_at) do
+         not CacheSweep.any_gone?(integration, others, copies.started_at) do
       {:ok, []}
     else
       case relist_booking_calendar(copies, :calendar) do
@@ -335,18 +344,19 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   defp sync_secondary_calendars(copies) do
     case CalendarCopies.secondary_calendar_ids(copies.integration) do
-      [] -> {:ok, copies, []}
+      [] -> {:ok, copies, [], []}
       ids -> sync_each_secondary_calendar(copies, ids)
     end
   end
 
   # Iterates each selected secondary calendar, accumulating the ids of any that
-  # no longer exist on Google's side so they can be de-selected in a single write
-  # afterwards — preventing a deleted calendar from being re-fetched (and 404ing)
-  # on every sync — and the calendars read in full, for the sweep. They are
-  # read in order of precedence (`CalendarCopies`), so that a row a higher
-  # calendar has lost is known to be free when a lower one is read. The
-  # accumulator is `{status, copies, missing_ids, listed}`.
+  # no longer exist on Google's side, for `hand_over/4` to de-select in a
+  # single write so that they are not fetched (and answered 404) on every sync,
+  # and the calendars read in full, for the sweep. A run that fails on one of
+  # them de-selects none. They are read in order of precedence
+  # (`CalendarCopies`), so that a row a higher calendar has lost is known to be
+  # free when a lower one is read. The accumulator is
+  # `{status, copies, missing_ids, listed}`.
   defp sync_each_secondary_calendar(%{integration: integration} = copies, calendar_ids) do
     {start_time, end_time} = window = Sync.window()
 
@@ -372,10 +382,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         end
       end)
 
-    case deselect_missing_calendars(integration, missing_ids) do
-      :ok -> if status == :ok, do: {:ok, copies, listed}, else: status
-      gone -> gone
-    end
+    if status == :ok, do: {:ok, copies, listed, missing_ids}, else: status
   end
 
   defp sync_listed_calendar(

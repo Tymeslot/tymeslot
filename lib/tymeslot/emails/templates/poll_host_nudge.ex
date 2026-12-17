@@ -11,8 +11,8 @@ defmodule Tymeslot.Emails.Templates.PollHostNudge do
   see which time leads before opening the dashboard. The poll needs its
   `time_slots` and its `participants` with their `votes` preloaded.
 
-  Sent to the host in their own language (`users.locale`), falling back to the
-  default locale like the other organiser-facing templates.
+  Sent to the host in their own language, which `RecipientLocale.locale_for/1`
+  resolves as for the other organiser-facing templates.
   """
 
   import Swoosh.Email

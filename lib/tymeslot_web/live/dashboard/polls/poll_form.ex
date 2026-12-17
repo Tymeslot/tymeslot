@@ -32,9 +32,9 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Ecto.Changeset
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Polls
   alias Tymeslot.Polls.{Invitations, PollLocation, PollSchema}
-  alias Tymeslot.Security.AccountTotals
 
   alias TymeslotWeb.Dashboard.Polls.{
     AvailabilityWeek,

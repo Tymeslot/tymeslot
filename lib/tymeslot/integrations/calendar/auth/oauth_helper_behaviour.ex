@@ -31,7 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Auth.OAuthHelperBehaviour do
           | :shared_calendars_not_offered
           | :duplicate_account
           | :not_found
-          | Tymeslot.Security.AccountTotals.refusal()
+          | Tymeslot.AccountLimits.AccountTotals.refusal()
           | String.t()
 
   # The code, the redirect URI, and the callback's state, already verified as

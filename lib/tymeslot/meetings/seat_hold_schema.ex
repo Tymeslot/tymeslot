@@ -129,7 +129,4 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
 
   @spec statuses() :: [status()]
   def statuses, do: @statuses
-
-  @spec release_reasons() :: [release_reason()]
-  def release_reasons, do: @release_reasons
 end

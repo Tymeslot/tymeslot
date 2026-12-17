@@ -82,6 +82,28 @@ defmodule TymeslotWeb.BookingPageBookingTest do
     assert meeting.booking_page_id == page.id
   end
 
+  test "a name of few emoji but many codepoints is refused beside the field", %{
+    conn: conn,
+    user: user
+  } do
+    # 40 characters to a reader, 280 codepoints to the column.
+    name = String.duplicate("👨‍👩‍👧‍👦", 40)
+    {:ok, view, _html} = live(conn, ~p"/joern/einfachiso?timezone=#{@timezone}")
+
+    BookingDriver.book(view,
+      attendee: %{attendee("emoji-name@example.com") | name: name},
+      until: :submitted
+    )
+
+    assert has_element?(
+             view,
+             "#booking-form_name-error",
+             "Name is too long (maximum 100 characters)"
+           )
+
+    refute Repo.get_by(MeetingSchema, organizer_user_id: user.id)
+  end
+
   # A type's own link under the page (`/<username>/<page>/<type>`) books it
   # through the page.
   @tag :capture_log

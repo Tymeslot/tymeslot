@@ -14,6 +14,7 @@ defmodule Tymeslot.Profiles.RouteReservedUsernameTest do
   alias Phoenix.Router
   alias Tymeslot.Profiles.ReservedPaths
   alias Tymeslot.Security.FieldValidators.UsernameValidator
+  alias TymeslotWeb.Plugs.RejectScannerProbesPlug
 
   test "the first segment of every route is reserved" do
     segments =
@@ -25,6 +26,17 @@ defmodule Tymeslot.Profiles.RouteReservedUsernameTest do
 
     assert "free-busy" in segments
     assert Enum.reject(segments, &ReservedPaths.reserved?/1) == []
+  end
+
+  test "every username the scanner probe guard refuses is reserved, brand names allowed or not" do
+    segments =
+      Enum.filter(
+        RejectScannerProbesPlug.first_segments(),
+        &(UsernameValidator.validate(&1) == :ok)
+      )
+
+    assert "wp-admin" in segments
+    assert Enum.reject(segments, &ReservedPaths.system_reserved?/1) == []
   end
 
   test "a deployment can reserve words of its own" do

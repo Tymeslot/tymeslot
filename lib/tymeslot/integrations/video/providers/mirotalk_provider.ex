@@ -396,15 +396,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     %{api_key: decrypted.api_key, base_url: integration.base_url}
   end
 
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def credential_spec do
-    %{
-      required: [:base_url],
-      credential_pairs: [{:api_key, :api_key_encrypted}],
-      url_fields: [:base_url]
-    }
-  end
-
   defp domain_not_found_message,
     do: dgettext("integrations_video", "Domain not found - Please check the URL")
 

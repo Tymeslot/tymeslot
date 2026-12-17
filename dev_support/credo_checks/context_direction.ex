@@ -25,6 +25,11 @@ defmodule CredoChecks.ContextDirection do
   - `lib/tymeslot/integrations/video/` may not name the module
     `Tymeslot.Integrations.Video`. The video context is built on the modules
     in that directory; they reach each other directly.
+  - `video_integration_schema.ex` and `provider_config.ex`, both under
+    `lib/tymeslot/integrations/video/`, may not name
+    `Tymeslot.Integrations.Video.Providers` or a module below it, its
+    `ProviderRegistry` included. The providers are built on both; what the
+    schema needs to know of a provider is plain data in `ProviderConfig`.
   - `lib/tymeslot/integrations/shared/` may not name
     `Tymeslot.Integrations.Calendar.Management`, the module
     `Tymeslot.Integrations.Calendar` or the module
@@ -94,6 +99,7 @@ defmodule CredoChecks.ContextDirection do
   @low_level_calendar [@management, @calendar_facade]
   @health_check {:exactly, [:Tymeslot, :Integrations, :HealthCheck]}
   @assessor [:Tymeslot, :Integrations, :HealthCheck, :Assessor]
+  @video_providers [:Tymeslot, :Integrations, :Video, :Providers]
 
   @rules [
     {"lib/tymeslot/integrations/calendar/",
@@ -120,6 +126,8 @@ defmodule CredoChecks.ContextDirection do
        @health_check,
        @assessor
      ]},
+    {"lib/tymeslot/integrations/video/video_integration_schema.ex", [@video_providers]},
+    {"lib/tymeslot/integrations/video/provider_config.ex", [@video_providers]},
     {"lib/tymeslot/integrations/video.ex", [@health_check, @assessor]},
     {"lib/tymeslot/integrations/shared/",
      [

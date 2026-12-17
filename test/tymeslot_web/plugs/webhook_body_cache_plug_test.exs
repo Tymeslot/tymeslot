@@ -27,8 +27,8 @@ defmodule TymeslotWeb.Plugs.WebhookBodyCachePlugTest do
 
   describe "read_body/2 — webhook paths" do
     test "assigns :raw_body when the request path is a signed webhook route" do
-      payload = ~s({"type":"checkout.session.completed"})
-      conn = build_conn_with_body("/webhooks/stripe", payload)
+      payload = ~s({"type":"account.updated"})
+      conn = build_conn_with_body("/webhooks/stripe/connect", payload)
 
       assert {:ok, ^payload, conn} = WebhookBodyCachePlug.read_body(conn, [])
       assert conn.assigns[:raw_body] == payload
@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Plugs.WebhookBodyCachePlugTest do
       # Each of these verifies a signature over the raw body. Dropping the
       # `raw_body` metadata from any of their routes would leave the
       # controller comparing against an empty body.
-      for path <- ["/webhooks/stripe", "/webhooks/stripe/connect", "/auth/zoom/deauthorize"] do
+      for path <- ["/webhooks/stripe/connect", "/auth/zoom/deauthorize"] do
         conn = build_conn_with_body(path, "signed-payload")
 
         assert {:ok, "signed-payload", conn} = WebhookBodyCachePlug.read_body(conn, [])
@@ -63,7 +63,7 @@ defmodule TymeslotWeb.Plugs.WebhookBodyCachePlugTest do
       # It must also NOT pre-assign `:raw_body` from a partial chunk, or
       # Stripe signature verification would compare the signature against
       # the wrong bytes.
-      conn = build_conn_with_body("/webhooks/stripe", "abcdefgh")
+      conn = build_conn_with_body("/webhooks/stripe/connect", "abcdefgh")
 
       # Length 1 forces Plug.Test's in-memory adapter to return {:more, ...}.
       assert {:more, partial, returned_conn} =

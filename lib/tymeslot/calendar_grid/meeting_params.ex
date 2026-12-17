@@ -15,14 +15,15 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   so it needs a title of its own: there is no guest whose name could stand
   in for it. The meeting's place is none, one of the organiser's saved
   locations, or one they typed in (sanitised as plain text) (`"location_choice"`,
-  `"location_custom"`). The draft's notes become the note to the guests, held to the
-  meeting's own limit. A meeting has a start and an end time, so an all-day
-  draft is refused. Reminders are lead times, `%{value:, unit:}`, held to
-  the rules a meeting type's reminders follow
+  `"location_custom"`). The draft's title and its notes, which become the note to
+  the guests, are held to the meeting's own limits, shorter than an event's.
+  A meeting has a start and an end time, so an all-day draft is refused.
+  Reminders are lead times, `%{value:, unit:}`, held to the rules a meeting
+  type's reminders follow
   (`ReminderValidation.check_policy/2`). `rate_limit/1` is the budget each
   meeting spends, since every one emails its guests, and `invitees/1` the
   addresses it charges to the organiser's sending budget
-  (`Tymeslot.Security.SendingBudget`).
+  (`Tymeslot.AccountLimits.SendingBudget`).
   """
 
   alias Tymeslot.CalendarGrid.CreateParams
@@ -98,7 +99,8 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
 
   # What a meeting carries whoever it is with.
   defp shared(create, fields, user_id) do
-    with {:ok, locale} <- locale(fields["locale"], user_id),
+    with :ok <- title_fits(create.title),
+         {:ok, locale} <- locale(fields["locale"], user_id),
          {:ok, note} <- note(create.description),
          {:ok, reminders} <- reminders(fields["reminders"]),
          {:ok, location} <-
@@ -147,6 +149,12 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   end
 
   defp own_title(_title), do: {:error, :title, :blank}
+
+  defp title_fits(title) do
+    if TextLength.count(title) <= MeetingSchema.title_max_length(),
+      do: :ok,
+      else: {:error, :title, :too_long}
+  end
 
   # As `CreateAdHoc` takes it: `{:venue, id}` for one of the organiser's
   # saved locations, `{:custom, text}` for a place typed in, nil for none.
@@ -198,9 +206,16 @@ defmodule Tymeslot.CalendarGrid.MeetingParams do
   defp clean_name(name) do
     case UniversalSanitizer.sanitize_and_validate(name, mode: :plain_text, max_length: @max_name) do
       {:ok, ""} -> {:error, :guest_name, :blank}
-      {:ok, clean} -> {:ok, clean}
+      {:ok, clean} -> name_fits(clean)
       {:error, _reason} -> {:error, :guest_name, :invalid}
     end
+  end
+
+  # The sanitiser's limit counts graphemes; the name's column counts codepoints.
+  defp name_fits(name) do
+    if TextLength.count(name) <= @max_name,
+      do: {:ok, name},
+      else: {:error, :guest_name, :invalid}
   end
 
   # No language leaves it to `CreateAdHoc`, which writes to the guests in the

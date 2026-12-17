@@ -16,8 +16,8 @@ defmodule TymeslotWeb.Dashboard.DashboardOverviewComponent do
   alias Tymeslot.Agenda.Day
   alias Tymeslot.Agenda.Entry
   # Aliased to disambiguate from the stdlib `Calendar` module.
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Integrations.Calendar, as: CalendarContext
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
   alias TymeslotWeb.Dashboard.AgendaTimeline
   alias TymeslotWeb.Dashboard.DashboardFormat
   alias TymeslotWeb.Dashboard.DashboardOverview.ComponentView

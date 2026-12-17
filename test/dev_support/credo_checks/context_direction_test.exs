@@ -158,6 +158,39 @@ defmodule CredoChecks.ContextDirectionTest do
     end
   end
 
+  describe "the video schema and provider config below the providers" do
+    @below_providers [
+      "lib/tymeslot/integrations/video/video_integration_schema.ex",
+      "lib/tymeslot/integrations/video/provider_config.ex"
+    ]
+
+    test "flags a provider or the registry named from either" do
+      for file <- @below_providers, module <- ["TeamsProvider", "ProviderRegistry"] do
+        """
+        defmodule Tymeslot.Integrations.Video.Example do
+          alias Tymeslot.Integrations.Video.Providers.#{module}
+        end
+        """
+        |> to_source_file(file)
+        |> run_check(ContextDirection)
+        |> assert_issue(fn issue ->
+          assert issue.trigger == "Tymeslot.Integrations.Video.Providers"
+        end)
+      end
+    end
+
+    test "allows the rest of the video integration to name the registry" do
+      """
+      defmodule Tymeslot.Integrations.Video.Rooms do
+        alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
+      end
+      """
+      |> to_source_file("lib/tymeslot/integrations/video/rooms.ex")
+      |> run_check(ContextDirection)
+      |> refute_issues()
+    end
+  end
+
   describe "the booking and translation layers" do
     test "flags Bookings named from emails and notifications" do
       for path <- [

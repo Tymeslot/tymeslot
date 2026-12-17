@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.DataRetentionWorkerTest do
 
   import Tymeslot.Factory
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Analytics.EventSchema
   alias Tymeslot.Analytics.SaltSchema
   alias Tymeslot.Availability.AvailabilityOverrideSchema
@@ -17,7 +18,6 @@ defmodule Tymeslot.Workers.DataRetentionWorkerTest do
   alias Tymeslot.MeetingTypes.OfferedTimeSchema
   alias Tymeslot.Payments.Webhooks.StripeEventSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Slack.SlackDeliverySchema
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias Tymeslot.Telegram.TelegramDeliverySchema

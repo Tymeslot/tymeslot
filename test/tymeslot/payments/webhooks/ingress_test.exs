@@ -1,75 +1,112 @@
 defmodule Tymeslot.Payments.Webhooks.IngressTest do
-  # async: false: the signing secrets, the subscription manager, the admin
-  # alert sink and ErrorTracker's switch are global application env.
+  # async: false: ErrorTracker's switch is global application env, and so is the
+  # Logger level one test lowers.
   use Tymeslot.DataCase, async: false
 
   @moduletag :payments
   @moduletag :webhooks
-  @moduletag sync: :app_env
+  @moduletag sync: [:app_env, :logger]
 
   import ExUnit.CaptureLog
+  import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias ErrorTracker.Error
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
-  alias Tymeslot.Payments.SubscriptionInvoiceSchema
   alias Tymeslot.Payments.Webhooks.IdempotencyCache
   alias Tymeslot.Payments.Webhooks.Ingress
   alias Tymeslot.Payments.Webhooks.StripeEventQueries
   alias Tymeslot.PaymentTestHelpers
+  alias Tymeslot.Test.LogCapture
 
   @platform_secret "whsec_ingress_platform"
   @connect_secret "whsec_ingress_connect"
 
-  defmodule RecordingManager do
-    @spec handle_checkout_completed(map()) :: {:ok, map()}
-    def handle_checkout_completed(session) do
-      send(Application.get_env(:tymeslot, :ingress_test_pid), {:checkout_completed, session})
+  # The handlers run in the process that delivers the event: the test's own.
+  defmodule RecordingHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(%{"data" => %{"object" => object}}) do
+      send(self(), {:handled, object})
       {:ok, %{}}
     end
   end
 
-  defmodule TimingOutManager do
-    @spec handle_checkout_completed(map()) :: {:error, term()}
-    def handle_checkout_completed(_session), do: {:error, :database_timeout}
+  defmodule TimingOutHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(_event), do: {:error, :retry_later, :database_timeout}
   end
 
-  defmodule BrokenManager do
-    @spec handle_checkout_completed(map()) :: no_return()
-    def handle_checkout_completed(_session), do: raise("a bug for cus_secret")
+  defmodule RefusingHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(_event), do: {:error, :permanent, :unusable}
   end
 
-  defmodule ExitingManager do
-    @spec handle_checkout_completed(map()) :: no_return()
-    def handle_checkout_completed(_session),
-      do: exit({:timeout, {GenServer, :call, [:cus_secret]}})
+  defmodule BrokenHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(_event), do: raise("a bug for cus_secret")
   end
 
-  defmodule ThrowingManager do
-    @spec handle_checkout_completed(map()) :: no_return()
-    def handle_checkout_completed(_session), do: throw(:cus_secret)
+  defmodule ExitingHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(_event), do: exit({:timeout, {GenServer, :call, [:cus_secret]}})
   end
 
-  defmodule TestAdminAlerts do
-    @spec send_alert(atom(), map()) :: :ok
-    def send_alert(event_type, payload) do
-      send(Application.get_env(:tymeslot, :ingress_test_pid), {:send_alert, event_type, payload})
-      :ok
-    end
+  defmodule ThrowingHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
+
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(_event), do: throw(:cus_secret)
   end
+
+  # Knows one event type, whose handler each test may choose, and ignores
+  # another.
+  defmodule PlatformRegistry do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    alias Tymeslot.AppEnv
+    alias Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    @impl WebhookRegistry
+    def handler_for("checkout.session.completed"),
+      do: AppEnv.fetch_env!(:tymeslot, :ingress_test_handler)
+
+    def handler_for("application_fee.created"), do: :ignore
+    def handler_for(_event_type), do: nil
+  end
+
+  setup :capture_scoped_admin_alerts
 
   setup do
-    with_config(:tymeslot,
+    with_scoped_config(:tymeslot,
       stripe_webhook_secret: @platform_secret,
       stripe_connect_webhook_secret: @connect_secret,
-      subscription_manager: RecordingManager,
-      admin_alerts_impl: TestAdminAlerts,
-      ingress_test_pid: self()
+      platform_webhook_registry: PlatformRegistry,
+      ingress_test_handler: RecordingHandler
     )
-
-    :ok
   end
 
   defp deliver(endpoint, event, secret \\ nil) do
@@ -96,7 +133,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
 
   describe "verification" do
     test "an endpoint without a signing secret is not configured" do
-      with_config(:tymeslot, stripe_connect_webhook_secret: "")
+      with_scoped_config(:tymeslot, stripe_connect_webhook_secret: "")
 
       capture_log(fn ->
         assert {:error, :not_configured} =
@@ -110,7 +147,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
                  deliver(:platform, checkout_completed(), @connect_secret)
       end)
 
-      refute_received {:checkout_completed, _session}
+      refute_received {:handled, _session}
     end
 
     test "a body altered after signing is rejected" do
@@ -123,7 +160,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
         assert {:error, :invalid_signature} = Ingress.process(:platform, body, nil)
       end)
 
-      refute_received {:checkout_completed, _session}
+      refute_received {:handled, _session}
     end
 
     test "a correctly signed body that is not a JSON object is an invalid payload" do
@@ -149,25 +186,25 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
       event = checkout_completed()
 
       assert {:ok, :processed} = deliver(:platform, event)
-      assert_received {:checkout_completed, %{"id" => "cs_ingress"}}
+      assert_received {:handled, %{"id" => "cs_ingress"}}
 
       assert {:ok, :duplicate} = deliver(:platform, event)
-      refute_received {:checkout_completed, _session}
+      refute_received {:handled, _session}
     end
 
     test "a handler's retryable failure releases the event, so the redelivery runs again" do
-      with_config(:tymeslot, subscription_manager: TimingOutManager)
+      with_scoped_config(:tymeslot, ingress_test_handler: TimingOutHandler)
       event = checkout_completed()
 
       capture_log(fn -> assert {:error, :retry_later} = deliver(:platform, event) end)
 
-      with_config(:tymeslot, subscription_manager: RecordingManager)
+      with_scoped_config(:tymeslot, ingress_test_handler: RecordingHandler)
       assert {:ok, :processed} = deliver(:platform, event)
-      assert_received {:checkout_completed, _session}
+      assert_received {:handled, _session}
     end
 
     test "a handler's permanent failure is acknowledged, so a redelivery is not run" do
-      with_config(:tymeslot, subscription_manager: nil)
+      with_scoped_config(:tymeslot, ingress_test_handler: RefusingHandler)
       event = checkout_completed()
 
       capture_log(fn -> assert {:error, :permanent} = deliver(:platform, event) end)
@@ -178,12 +215,12 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
       event = put_in(checkout_completed(), ["data"], %{})
 
       capture_log(fn -> assert {:error, :permanent} = deliver(:platform, event) end)
-      refute_received {:checkout_completed, _session}
+      refute_received {:handled, _session}
     end
 
     test "a handler that raises is retried, and recorded with its event by exception module" do
       with_config(:error_tracker, enabled: true)
-      with_config(:tymeslot, subscription_manager: BrokenManager)
+      with_scoped_config(:tymeslot, ingress_test_handler: BrokenHandler)
       event = checkout_completed()
 
       capture_log(fn ->
@@ -204,8 +241,8 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     test "a handler that exits or throws is retried and recorded, and the redelivery runs" do
       with_config(:error_tracker, enabled: true)
 
-      for {manager, reason} <- [{ExitingManager, ":exited"}, {ThrowingManager, ":threw"}] do
-        with_config(:tymeslot, subscription_manager: manager)
+      for {handler, reason} <- [{ExitingHandler, ":exited"}, {ThrowingHandler, ":threw"}] do
+        with_scoped_config(:tymeslot, ingress_test_handler: handler)
         event = checkout_completed()
 
         capture_log(fn -> assert {:error, :retry_later} = deliver(:platform, event) end)
@@ -222,14 +259,14 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
         assert occurrence.context["error.reason"] == reason
         refute inspect(occurrence) =~ "cus_secret"
 
-        with_config(:tymeslot, subscription_manager: RecordingManager)
+        with_scoped_config(:tymeslot, ingress_test_handler: RecordingHandler)
         assert {:ok, :processed} = deliver(:platform, event)
-        assert_received {:checkout_completed, _session}
+        assert_received {:handled, _session}
       end
     end
 
     test "the platform endpoint keeps the processed event's payload; Connect does not" do
-      platform = event("invoice.upcoming", %{"object" => "invoice"})
+      platform = checkout_completed()
       connect = event("charge.succeeded", %{"id" => "ch_connect"}, %{"account" => "acct_1"})
 
       assert {:ok, :processed} = deliver(:platform, platform)
@@ -348,7 +385,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "a test-mode account update on live keys leaves a live connection alone" do
-      with_config(:tymeslot, stripe_secret_key: "sk_live_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_live_platform")
       account = live_connection()
 
       assert {:ok, :processed} = deliver(:connect, restricting_update(account, false))
@@ -360,7 +397,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "a live-mode account update on live keys applies" do
-      with_config(:tymeslot, stripe_secret_key: "sk_live_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_live_platform")
       account = live_connection()
 
       assert {:ok, :processed} = deliver(:connect, restricting_update(account, true))
@@ -369,7 +406,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "a live-mode account update on test keys leaves the connection alone" do
-      with_config(:tymeslot, stripe_secret_key: "sk_test_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_test_platform")
       account = live_connection()
 
       assert {:ok, :processed} = deliver(:connect, restricting_update(account, true))
@@ -378,7 +415,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "an event without a boolean livemode is handled as any other" do
-      with_config(:tymeslot, stripe_secret_key: "sk_live_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_live_platform")
       account = live_connection()
       event = account |> restricting_update(false) |> Map.delete("livemode")
 
@@ -388,7 +425,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "a test-mode deauthorisation on live keys leaves a live connection alone" do
-      with_config(:tymeslot, stripe_secret_key: "sk_live_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_live_platform")
       account = live_connection()
 
       event =
@@ -408,7 +445,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "a test-mode deauthorisation on test keys still disconnects" do
-      with_config(:tymeslot, stripe_secret_key: "sk_test_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_test_platform")
       account = live_connection()
 
       event =
@@ -428,11 +465,11 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
 
     test "the platform endpoint does not filter by mode" do
-      with_config(:tymeslot, stripe_secret_key: "sk_live_platform")
+      with_scoped_config(:tymeslot, stripe_secret_key: "sk_live_platform")
 
       assert {:ok, :processed} = deliver(:platform, checkout_completed())
 
-      assert_received {:checkout_completed, %{"id" => "cs_ingress"}}
+      assert_received {:handled, %{"id" => "cs_ingress"}}
     end
 
     test "a failed account update is retried rather than acknowledged" do
@@ -458,41 +495,36 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     end
   end
 
-  describe "invoice events" do
-    # The registry, not the handler, decides which events reach it: a type
-    # missing there is answered as unhandled and the invoice never updates.
-    for {event_type, status} <- [
-          {"invoice.voided", :void},
-          {"invoice.marked_uncollectible", :uncollectible}
-        ] do
-      test "a delivered #{event_type} updates the captured invoice's status" do
-        invoice_id = "in_ingress_#{unquote(status)}"
+  describe "a deployment without a platform registry" do
+    setup do
+      with_scoped_config(:tymeslot, platform_webhook_registry: nil)
+    end
 
-        assert {:ok, :processed} =
-                 deliver(
-                   :platform,
-                   event("invoice.finalized", %{"id" => invoice_id, "status" => "open"})
-                 )
+    test "has no platform endpoint, so a correctly signed delivery is not configured" do
+      event = checkout_completed()
 
-        assert {:ok, :processed} =
-                 deliver(
-                   :platform,
-                   event(unquote(event_type), %{
-                     "id" => invoice_id,
-                     "status" => unquote(to_string(status))
-                   })
-                 )
+      refute Ingress.platform_endpoint?()
+      capture_log(fn -> assert {:error, :not_configured} = deliver(:platform, event) end)
 
-        assert Repo.get_by!(SubscriptionInvoiceSchema, stripe_invoice_id: invoice_id).status ==
-                 unquote(status)
+      refute_received {:handled, _object}
+      # Never reserved, so nothing would hold back the event's redelivery.
+      assert IdempotencyCache.reserve(event["id"]) == {:ok, :reserved}
+    end
 
-        refute_received {:send_alert, :unhandled_webhook, _payload}
-      end
+    test "still processes Connect events" do
+      account = connect_account()
+
+      assert {:ok, :processed} = deliver(:connect, account_event(account, @enabled_account, %{}))
+      assert Repo.get!(ConnectAccountSchema, account.id).charges_enabled
     end
   end
 
-  describe "unregistered event types" do
-    test "the platform endpoint alerts an admin, without the object's details" do
+  test "the platform endpoint exists once a registry is configured" do
+    assert Ingress.platform_endpoint?()
+  end
+
+  describe "event types without a handler" do
+    test "an unknown platform type is logged without the object's details and acknowledged" do
       object = %{
         "id" => "obj_123",
         "object" => "charge",
@@ -501,34 +533,34 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
 
       event = event("charge.unknown", object)
 
-      logs = capture_log(fn -> assert {:ok, :processed} = deliver(:platform, event) end)
-      refute logs =~ "sensitive"
+      events =
+        LogCapture.with_capture([scope: :test, logger_level: :info], fn ->
+          assert {:ok, :processed} = deliver(:platform, event)
+          LogCapture.drain()
+        end)
 
-      assert_receive {:send_alert, :unhandled_webhook, payload}
+      assert [logged] =
+               Enum.filter(
+                 events,
+                 &(LogCapture.message_text(&1.msg) == "Ignoring unhandled Stripe webhook event")
+               )
 
-      assert Map.take(payload, [:event_id, :event_type, :object_id, :object_type]) == %{
-               event_id: event["id"],
-               event_type: "charge.unknown",
-               object_id: "obj_123",
-               object_type: "charge"
-             }
+      assert LogCapture.user_metadata(logged).event_type == "charge.unknown"
+      refute inspect(events) =~ "sensitive"
 
-      refute Map.has_key?(payload, :object)
+      refute_received {:handled, _object}
+      refute_received {:send_alert, _type, _payload}
+      assert {:ok, :duplicate} = deliver(:platform, event)
     end
 
-    test "a deliberately ignored platform type is acknowledged without an alert" do
-      assert {:ok, :processed} =
-               deliver(:platform, event("application_fee.created", %{"id" => "fee_1"}))
+    test "a deliberately ignored platform type is acknowledged without a handler or an alert" do
+      event = event("application_fee.created", %{"id" => "fee_1"})
 
+      assert {:ok, :processed} = deliver(:platform, event)
+
+      refute_received {:handled, _object}
       refute_received {:send_alert, _type, _payload}
-    end
-
-    test "the echo of a customer deleted with its account is acknowledged without an alert" do
-      customer = %{"id" => "cus_123", "object" => "customer", "deleted" => true}
-
-      assert {:ok, :processed} = deliver(:platform, event("customer.deleted", customer))
-
-      refute_received {:send_alert, _type, _payload}
+      assert {:ok, :duplicate} = deliver(:platform, event)
     end
 
     test "the Connect endpoint acknowledges an unregistered type without an alert" do

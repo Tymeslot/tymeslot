@@ -22,12 +22,12 @@ defmodule Tymeslot.Migrations.BackfillSendingBudgetRecipientsTest do
 
   import Tymeslot.Factory
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Test.MigrationRunner
   alias Tymeslot.Workers.EmailWorker
 

@@ -39,21 +39,6 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   defp exclude_deleted(query), do: where(query, [v], is_nil(v.deleted_at))
 
   @doc """
-  Gets all active video integrations across all users.
-  Used for health checks and monitoring.
-
-  Credentials are deliberately left encrypted: the sweep only needs the id,
-  user, provider and base URL, and decrypting every row would let a single
-  row that no longer decrypts abort the whole listing.
-  """
-  @spec list_all_active() :: list(VideoIntegrationSchema.t())
-  def list_all_active do
-    active_query()
-    |> order_by([v], asc: v.name)
-    |> Repo.all()
-  end
-
-  @doc """
   The query for every active integration across all users: switched on and
   not disconnected. For other queries modules to join against.
   """

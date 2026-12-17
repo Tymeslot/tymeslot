@@ -192,6 +192,14 @@ defmodule Tymeslot.Auth do
   end
 
   @doc """
+  Records the language the user's browser or session asked for, which their
+  email falls back to when they have chosen no interface language; see
+  `Tymeslot.Auth.UserQueries.record_detected_locale/2`.
+  """
+  @spec record_detected_locale(UserSchema.t(), String.t() | nil) :: UserSchema.t()
+  defdelegate record_detected_locale(user, locale), to: UserQueries
+
+  @doc """
   Registers a new user account with an email and password, once sign-up is
   open (see `check_password_flow/1`: both password authentication and
   registration must be enabled).
@@ -200,7 +208,7 @@ defmodule Tymeslot.Auth do
   limit, bot check), validates the input, creates the account and its profile,
   broadcasts the registration and sends the verification email. `opts`
   carries the client (`:ip`, `:user_agent`), when the form appeared
-  (`:form_shown_at`) and `:via`; see
+  (`:form_shown_at`), their language (`:detected_locale`) and `:via`; see
   `Tymeslot.Auth.Registration.register_user/2`.
 
   Returns `{:ok, user, message}` for a new account and

@@ -48,9 +48,19 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
   test "defaults still apply to keys neither sets", %{tmp_dir: tmp_dir} do
     {env, _output} = run(tmp_dir, "SMTP_PASSWORD=from_file\n")
 
-    assert env["EMAIL_ADAPTER"] == "test"
+    assert env["SMTP_PORT"] == "587"
     assert env["POSTGRES_DB"] == "tymeslot"
     assert env["SMTP_HOST"] == ""
+  end
+
+  # A default exported here would exist for the server alone, not for a command
+  # run through `docker exec`; DockerImageDefaults supplies it to both.
+  test "the settings the release has defaults for are passed on unset", %{tmp_dir: tmp_dir} do
+    {env, _output} = run(tmp_dir, "SMTP_PASSWORD=from_file\n")
+
+    for name <- ~w(EMAIL_ADAPTER EMAIL_FROM_NAME EMAIL_FROM_ADDRESS DATABASE_POOL_SIZE) do
+      assert env[name] == "<unset>", "start-docker.sh exports a default for #{name}"
+    end
   end
 
   describe "database selection stays with the container" do
@@ -339,8 +349,9 @@ defmodule Tymeslot.Infrastructure.DockerEntrypointEnvTest do
     exec 3>&1 1>"#{output_file}"
     #{head}
     #{Enum.join(exports, "\n")}
-    for key in SMTP_PASSWORD SMTP_HOST EMAIL_ADAPTER POSTGRES_PASSWORD POSTGRES_DB DATABASE_URL; do
-      printf '%s\\0%s\\0' "$key" "${!key}" >&3
+    for key in SMTP_PASSWORD SMTP_HOST SMTP_PORT EMAIL_ADAPTER EMAIL_FROM_NAME EMAIL_FROM_ADDRESS \\
+      DATABASE_POOL_SIZE POSTGRES_PASSWORD POSTGRES_DB DATABASE_URL; do
+      printf '%s\\0%s\\0' "$key" "${!key-<unset>}" >&3
     done
     """)
 

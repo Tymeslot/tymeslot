@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
@@ -15,6 +16,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.AvailabilityView
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -22,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   setup :verify_on_exit!
 
@@ -367,6 +371,118 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
       assert :ok = sync(integration, [], %{@own => @refused, @shared => [copy("Moved")]})
       assert row(integration) == {@own, "Cached"}
     end
+  end
+
+  describe "a meeting filed under a calendar that is gone from Google" do
+    @gone {:error, :not_found, "Calendar not found"}
+
+    test "passes to the booking calendar, which holds it, and goes on blocking",
+         %{integration: integration} do
+      cached(integration, @shared)
+
+      assert :ok = sync(integration, [], %{@shared => @gone, @booking => [copy("Host's")]})
+
+      assert row(integration) == {@booking, "Host's"}
+      assert blocking_ids(integration) == [@booking]
+    end
+
+    test "keeps its calendar, still blocking, until the booking calendar can be read",
+         %{integration: integration} do
+      cached(integration, @shared)
+
+      assert :ok =
+               sync(integration, [], %{
+                 @shared => @gone,
+                 @booking => {:error, :network_error, "Google returned 500"}
+               })
+
+      assert row(integration) == {@shared, "Cached"}
+      assert @shared in blocking_ids(integration)
+
+      assert :ok =
+               sync(reload(integration), [], %{@shared => @gone, @booking => [copy("Host's")]})
+
+      assert row(integration) == {@booking, "Host's"}
+      assert blocking_ids(integration) == [@booking]
+    end
+
+    test "keeps its calendar, still blocking, when another calendar's listing fails" do
+      integration = integration([calendar(@booking), calendar(@own), shared_calendar()])
+      cached(integration, @own)
+
+      assert {:error, _reason} =
+               sync(integration, [], %{
+                 @own => @gone,
+                 @shared => {:error, :network_error, "Google returned 500"}
+               })
+
+      assert row(integration) == {@own, "Cached"}
+      assert @own in blocking_ids(integration)
+    end
+  end
+
+  describe "a meeting filed under a calendar the owner stops using" do
+    for state <- [:off, :show] do
+      test "passes to the booking calendar, which holds it, when set to #{state}",
+           %{integration: integration} do
+        cached(integration, @shared)
+
+        assert {:ok, _updated} =
+                 Calendar.set_calendar_state(
+                   integration.user_id,
+                   integration.id,
+                   @shared,
+                   unquote(state)
+                 )
+
+        assert [%{args: args}] = all_enqueued(worker: SyncGoogleCalendarWorker)
+
+        expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+          {:ok, %{events: [], next_sync_token: "next-token"}}
+        end)
+
+        stub(GoogleCalendarAPIMock, :list_events, fn
+          _integration, @booking, _s, _e -> {:ok, [copy("Host's")]}
+          _integration, @shared, _s, _e -> {:ok, [copy("Colleague's")]}
+        end)
+
+        assert :ok = perform_job(SyncGoogleCalendarWorker, args)
+
+        assert row(integration) == {@booking, "Host's"}
+        assert blocking_ids(integration) == [@booking]
+      end
+    end
+
+    test "asks for no sync when the calendar has no rows, or goes on blocking",
+         %{integration: integration} do
+      cached(integration, @booking)
+
+      for state <- [:off, :block, :show] do
+        assert {:ok, _updated} =
+                 Calendar.set_calendar_state(
+                   integration.user_id,
+                   integration.id,
+                   @shared,
+                   state
+                 )
+      end
+
+      refute_enqueued(worker: SyncGoogleCalendarWorker)
+
+      cached(integration, @shared, uid: "retro@google.com", provider_event_id: "retro")
+
+      assert {:ok, _updated} =
+               Calendar.set_calendar_state(integration.user_id, integration.id, @shared, :block)
+
+      refute_enqueued(worker: SyncGoogleCalendarWorker)
+    end
+  end
+
+  # The calendars whose cached rows take bookable time.
+  defp blocking_ids(integration) do
+    reloaded = reload(integration)
+    %{calendar_list: list} = AvailabilityView.of(reloaded)
+    Enum.map(list, & &1.id)
   end
 
   describe "a booking whose event the booking calendar cancels" do

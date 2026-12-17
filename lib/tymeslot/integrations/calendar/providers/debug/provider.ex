@@ -262,10 +262,6 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider do
   defp busy_occurrence(occurrence),
     do: Map.merge(occurrence, %{all_day: false, status: "confirmed"})
 
-  @doc "Where a debug series is addressed, as a CalDAV resource is by its href."
-  @spec series_href(String.t()) :: String.t()
-  defdelegate series_href(uid), to: Series, as: :href
-
   # The stored events as a listing hands them over: a series as the parsed
   # VEVENTs of its document, which `normalise_events/2` expands as the CalDAV
   # sync does, a one-off event as stored.

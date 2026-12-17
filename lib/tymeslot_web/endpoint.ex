@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Endpoint do
   alias Tymeslot.Infrastructure.StaticCompressors
   alias Tymeslot.Media.Uploads
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Plugs.RejectScannerProbesPlug
 
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
@@ -37,6 +38,26 @@ defmodule TymeslotWeb.Endpoint do
   # its socket on the first frame. Limited to 2.0.0, it is refused at connect.
   @socket_serializers [{Phoenix.Socket.V2.JSONSerializer, "~> 2.0.0"}]
 
+  # The most a client may send in one WebSocket frame, in bytes. The largest
+  # frames a page sends are forms: every change sends the whole form,
+  # URL-encoded, so a full 2,000-character answer takes up to 24 KB (an emoji is
+  # 12 bytes) and this leaves room for forty of them. Upload chunks are 64 KB.
+  # A form over the limit cannot recover: the client reconnects and sends it
+  # again, so keep this far above what a form can hold.
+  #
+  # Bandit holds a message split over several frames to the same size, which
+  # only its own option can set, so the number lives there.
+  #
+  # Neither limit reaches long polling, whose requests may carry 8 MB, so the
+  # sockets offer WebSocket alone. It is all the JavaScript client uses: it is
+  # given no long polling fallback.
+  @max_frame_size Application.compile_env!(:tymeslot, [
+                    TymeslotWeb.Endpoint,
+                    :http,
+                    :websocket_options,
+                    :max_fragmented_message_size
+                  ])
+
   socket "/live", TymeslotWeb.LiveSocket,
     websocket: [
       connect_info: [
@@ -49,17 +70,9 @@ defmodule TymeslotWeb.Endpoint do
       ],
       # 60 seconds keepalive timeout
       timeout: 60_000,
+      max_frame_size: @max_frame_size,
       # Reduce noise from disconnection logs
       transport_log: false,
-      serializer: @socket_serializers
-    ],
-    longpoll: [
-      connect_info: [
-        :peer_data,
-        :x_headers,
-        :user_agent,
-        session: @session_options
-      ],
       serializer: @socket_serializers
     ]
 
@@ -74,15 +87,8 @@ defmodule TymeslotWeb.Endpoint do
         :user_agent
       ],
       timeout: 60_000,
+      max_frame_size: @max_frame_size,
       transport_log: false,
-      serializer: @socket_serializers
-    ],
-    longpoll: [
-      connect_info: [
-        :peer_data,
-        :x_headers,
-        :user_agent
-      ],
       serializer: @socket_serializers
     ]
 
@@ -218,6 +224,11 @@ defmodule TymeslotWeb.Endpoint do
     headers: ~w[x-forwarded-for x-real-ip],
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
+
+  # After RemoteIp, so a probe is logged under the client's own address. Before
+  # telemetry, which would write two request log lines per probe, and before
+  # the trailing-slash redirect, which would answer `/wp-admin/` with a 301.
+  plug RejectScannerProbesPlug
 
   plug Plug.Telemetry,
     event_prefix: [:phoenix, :endpoint],

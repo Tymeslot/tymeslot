@@ -47,7 +47,5 @@ Mox.defmock(Tymeslot.Integrations.HealthCheckMock,
   for: Tymeslot.Integrations.HealthCheck.HealthCheckBehaviour
 )
 
-# --- Payments ---
-Mox.defmock(Tymeslot.Payments.SubscriptionManagerMock,
-  for: Tymeslot.Payments.Behaviours.SubscriptionManager
-)
+# --- Branding ---
+Mox.defmock(Tymeslot.Branding.PolicyMock, for: Tymeslot.Branding.Policy)

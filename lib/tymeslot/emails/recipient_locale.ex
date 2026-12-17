@@ -16,12 +16,16 @@ defmodule Tymeslot.Emails.RecipientLocale do
   Booking mail to the attendee resolves its locale from the meeting
   (`attendee_locale`) and is wrapped by `Tymeslot.Emails.AppointmentBuilder`.
   Everything addressed to a registered user — account, auth and calendar mail,
-  and the organiser's copy of booking mail — uses `users.locale`, through this
-  module.
+  and the organiser's copy of booking mail — goes through this module, which
+  reads two columns in turn:
 
-  `users.locale` is nullable, and NULL means "no explicit choice" — the web layer
-  reads such a user's locale from their browser, which an email has no access to.
-  A NULL therefore resolves to the default locale rather than raising.
+    1. `users.locale`, the interface language the user chose. NULL means "no
+       explicit choice": the web layer follows their browser, which an email
+       cannot ask.
+    2. `users.detected_locale`, the language that browser last asked for,
+       recorded at sign-up and on their visits.
+
+  With neither, the mail renders in the admin default locale.
   """
 
   alias Tymeslot.Auth
@@ -30,8 +34,9 @@ defmodule Tymeslot.Emails.RecipientLocale do
   @doc """
   Runs `fun` with the Gettext locale set to `user`'s, restoring it afterwards.
 
-  Accepts any map carrying an optional `:locale`, so it works with both `User`
-  structs and the looser `t:Tymeslot.Emails.EmailService.user_map/0`.
+  Accepts any map carrying an optional `:locale` and `:detected_locale`, so it
+  works with both `User` structs and the looser
+  `t:Tymeslot.Emails.EmailService.user_map/0`.
   """
   @spec with_user_locale(map(), (-> result)) :: result when result: var
   def with_user_locale(user, fun) do
@@ -50,21 +55,26 @@ defmodule Tymeslot.Emails.RecipientLocale do
     Gettext.with_locale(TymeslotWeb.Gettext, locale_for_user_id(user_id), fun)
   end
 
-  @doc "The locale to render for `user`, defaulting when unset or unsupported."
+  @doc """
+  The locale to render for `user`: their chosen one, else the detected one,
+  skipping either when unset or unsupported, else the default.
+  """
   @spec locale_for(map()) :: String.t()
-  def locale_for(%{locale: locale}) do
-    if Locales.acceptable?(locale, :admin), do: locale, else: Locales.admin_default_locale()
+  def locale_for(user) do
+    Locales.resolve(
+      [Map.get(user, :locale), Map.get(user, :detected_locale)],
+      Locales.admin_default_locale(),
+      :admin
+    )
   end
-
-  def locale_for(_user), do: Locales.admin_default_locale()
 
   @doc """
   The locale for the organiser's copy of a booking email.
 
   `Tymeslot.Emails.AppointmentBuilder` resolves it once per payload, from the
-  organiser's `users.locale`, as `:organizer_locale`. A payload built without
-  it, or carrying one the instance no longer supports, falls back to the
-  default locale, as a user without a choice does.
+  organiser's account (`locale_for/1`), as `:organizer_locale`. A payload
+  built without it, or carrying one the instance no longer supports, falls back
+  to the default locale, as a user whose language is unknown does.
   """
   @spec organizer_locale(map()) :: String.t()
   def organizer_locale(%{organizer_locale: locale}), do: locale_for(%{locale: locale})

@@ -27,6 +27,7 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
           required(:email) => String.t() | nil,
           optional(:email_from_provider) => boolean(),
           optional(:terms_accepted) => boolean(),
+          optional(:detected_locale) => String.t() | nil,
           optional(atom()) => term()
         }
   @type oauth_profile_params :: TransactionalUserCreation.oauth_profile_params()
@@ -178,7 +179,8 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
       "provider" => to_string(provider),
       "email" => oauth_user.email,
       uid_field => oauth_user.provider_uid,
-      "verified_at" => DateTime.utc_now(:second)
+      "verified_at" => DateTime.utc_now(:second),
+      "detected_locale" => oauth_user[:detected_locale]
     }
   end
 end

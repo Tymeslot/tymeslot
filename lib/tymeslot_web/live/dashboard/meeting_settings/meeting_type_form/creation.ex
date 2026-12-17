@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
 
   alias Phoenix.Component
   alias Phoenix.LiveView
-  alias Tymeslot.Security.AccountTotals
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView

@@ -12,6 +12,7 @@ defmodule Tymeslot.Auth.UserQueries do
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Jobs.ObanJobQueries
+  alias Tymeslot.Locales
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
@@ -168,6 +169,29 @@ defmodule Tymeslot.Auth.UserQueries do
     user
     |> UserSchema.locale_changeset(%{locale: locale})
     |> repo.update()
+  end
+
+  @doc """
+  Records the language the user's browser or session last asked for and
+  returns the user carrying it. It never touches `locale`, the user's own
+  choice.
+
+  Does nothing for `nil`, for a language the interface is not offered in, or
+  for the one already recorded, so it is cheap to call on every page load.
+  Uses `update_all`, as `touch_last_active_at/1` does, so a visit does not
+  bump `updated_at`.
+  """
+  @spec record_detected_locale(UserSchema.t(), String.t() | nil) :: UserSchema.t()
+  def record_detected_locale(%UserSchema{detected_locale: recorded} = user, locale) do
+    case Locales.acceptable(locale, :admin) do
+      unchanged when unchanged in [nil, recorded] ->
+        user
+
+      detected ->
+        query = from(u in UserSchema, where: u.id == ^user.id)
+        Repo.update_all(query, set: [detected_locale: detected])
+        %{user | detected_locale: detected}
+    end
   end
 
   @doc """

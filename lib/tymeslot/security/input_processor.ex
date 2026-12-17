@@ -238,6 +238,5 @@ defmodule Tymeslot.Security.InputProcessor do
   defp resolve_validator(:username), do: {FieldValidators.UsernameValidator, []}
   defp resolve_validator(:message), do: {FieldValidators.MessageValidator, []}
   defp resolve_validator(:text), do: {FieldValidators.TextValidator, []}
-  defp resolve_validator(:integration_name), do: {FieldValidators.IntegrationNameValidator, []}
   defp resolve_validator(module) when is_atom(module), do: {module, []}
 end

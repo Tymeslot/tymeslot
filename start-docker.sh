@@ -576,10 +576,13 @@ export DATABASE_HOST
 export DATABASE_PORT
 export DATABASE_SSL="${DATABASE_SSL:-}"
 export DATABASE_SSL_CACERT_FILE="${DATABASE_SSL_CACERT_FILE:-}"
-export DATABASE_POOL_SIZE="${DATABASE_POOL_SIZE:-10}"
-export EMAIL_ADAPTER="${EMAIL_ADAPTER:-test}"
-export EMAIL_FROM_NAME="${EMAIL_FROM_NAME:-Tymeslot}"
-export EMAIL_FROM_ADDRESS="${EMAIL_FROM_ADDRESS:-hello@localhost}"
+# Passed through as they are. The release supplies their defaults
+# (Tymeslot.Infrastructure.DockerImageDefaults), so that a command run through
+# `docker exec`, which never sees these exports, gets the same ones.
+export DATABASE_POOL_SIZE
+export EMAIL_ADAPTER
+export EMAIL_FROM_NAME
+export EMAIL_FROM_ADDRESS
 export SMTP_HOST="${SMTP_HOST:-}"
 export SMTP_PORT="${SMTP_PORT:-587}"
 export SMTP_USERNAME="${SMTP_USERNAME:-}"

@@ -22,11 +22,11 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementAddGuestsTest do
 
   alias Plug.HTML
   alias Plug.Test
+  alias Tymeslot.AccountLimits.AccountStanding
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
 
   setup :verify_on_exit!
