@@ -171,3 +171,11 @@ Each setting takes its value from the first of these layers that provides one:
 Settings without a variable in the table only have the last three layers. The admin page shows the current source for each setting and lets you reset a saved value, so the setting falls back to the config layer or the default.
 
 A value saved on the admin page before its variable was set is kept, not deleted. To manage that setting from the admin page again, remove the variable and restart: the stored value applies again. If a variable fixing a sign-in setting leaves no admin a way to sign in, Tymeslot logs an error at boot naming the variable; unset or correct it, then restart.
+
+## Metrics dashboard
+
+Admins also get a live metrics dashboard at `/admin/metrics`. Its **Metrics** tab charts request and LiveView timings, database query times, background job durations, outcomes and queue depths, bookings created, cancelled and rescheduled, sign-ins, payments, calendar and video provider calls, email deliveries, and the server's memory and process counts. The other tabs show the running system: processes, ports, ETS tables and applications.
+
+Only signed-in admins can open it. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
+
+The charts keep no history. Each starts empty when the page opens and shows only what arrives while it stays open; closing the tab or losing the connection clears it. For something that has already happened, look in the logs.
