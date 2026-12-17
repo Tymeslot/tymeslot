@@ -12,14 +12,27 @@ defmodule Tymeslot.Bookings.Telemetry do
   end
 
   @doc """
-  Emits `[:tymeslot, :booking, :cancelled]` for a cancelled booking: a
-  meeting, or one seat given up on a group meeting. A group meeting its last
-  seat leaves counts once, through that seat, as `booking_created/0` counts
-  each seat booked.
+  Emits `[:tymeslot, :booking, :cancelled]` for a cancelled booking, once
+  the cancellation has committed, counting what `booking_created/0`
+  counts: a one-to-one meeting, or one seat on a group meeting. A seat
+  counts once whether its booker gives it up or the host cancels the
+  meeting under it (`bookings_cancelled/1`); a group meeting its last seat
+  leaves counts once, through that seat.
   """
   @spec booking_cancelled() :: :ok
   def booking_cancelled do
     :telemetry.execute([:tymeslot, :booking, :cancelled], %{count: 1}, %{})
+  end
+
+  @doc """
+  Emits `booking_cancelled/0` once for each of `count` bookings one
+  cancellation ended together: the seats on a group meeting the host
+  cancelled, or the sessions of a series cancelled at once. One event per
+  booking, as the dashboard's counter counts events.
+  """
+  @spec bookings_cancelled(non_neg_integer()) :: :ok
+  def bookings_cancelled(count) when is_integer(count) and count >= 0 do
+    Enum.each(1..count//1, fn _booking -> booking_cancelled() end)
   end
 
   @doc """

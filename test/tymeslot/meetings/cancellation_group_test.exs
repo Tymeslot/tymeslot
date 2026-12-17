@@ -35,6 +35,7 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.StripeWebhookFixtures
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
 
@@ -235,6 +236,34 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
     refute Map.has_key?(args, "seat_refund")
   end
 
+  # A seat is counted as one booking when booked (a paid hold when held, a
+  # seat awaiting email verification once verified), so the host's
+  # cancellation counts one per seat it ends; one given up earlier was
+  # counted then.
+  test "counts one cancelled booking per seat still booked" do
+    ctx = host_and_session()
+    paid_seat(ctx, "ada@example.com")
+    paid_seat(ctx, "grace@example.com")
+    open_hold(ctx, "late@example.com")
+    insert(:participant, meeting: ctx.session, cancelled_at: DateTime.utc_now(:second))
+
+    insert(:participant,
+      meeting: ctx.session,
+      verification_deadline_at: DateTime.add(DateTime.utc_now(:second), 30, :minute)
+    )
+
+    StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+    assert {:ok, _cancelled} =
+             Meetings.cancel_meeting_with_refund(ctx.session, ctx.host.id, :none)
+
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+  end
+
   test "a failing settlement rolls the cancellation back" do
     ctx = host_and_session()
     paid_seat(ctx, "ada@example.com")
@@ -254,9 +283,12 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
       {:error, :boom}
     end
 
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
     assert {:error, :boom} =
              Cancel.execute_settling(ctx.session, settle, caller: :organizer, announce: false)
 
+    refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     assert status(ctx.session) == :confirmed
     assert SeatHolds.get(hold.id).status == :held
     assert refund_amounts() == []

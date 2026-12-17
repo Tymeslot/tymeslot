@@ -20,10 +20,12 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Meetings.CommittedStep
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -42,6 +44,10 @@ defmodule Tymeslot.Bookings.Cancel do
   4. Sending cancellation emails
   5. Closing the meeting's series when nothing of it is left to come
      (`BookingSeries.maybe_close/1`)
+
+  Once step 1 commits, the slot is offered again and the bookings ended
+  counted (`Telemetry.bookings_cancelled/1`); inside a caller's
+  transaction, that caller does both once it commits.
 
   ## Options
 
@@ -229,13 +235,12 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  # Without a callback the status flip commits on its own, as it always
-  # has. With one, the flip and the callback commit together, and the
-  # slot is offered again only once they have.
+  # Without a callback the status flip commits on its own. With one, the
+  # flip and the callback commit together, and the slot is offered again
+  # only once they have.
   defp cancel_row(meeting, cancellation_reason, nil) do
-    with {:ok, updated_meeting} <- transition_to_cancelled(meeting, cancellation_reason) do
-      Availability.changed(updated_meeting.organizer_user_id)
-      Telemetry.booking_cancelled()
+    with {:ok, updated_meeting, bookings} <- transition_to_cancelled(meeting, cancellation_reason) do
+      committed(updated_meeting, bookings)
       {:ok, updated_meeting, nil}
     end
   end
@@ -244,23 +249,35 @@ defmodule Tymeslot.Bookings.Cancel do
        when is_function(on_cancelled, 1) do
     result =
       Repo.transaction(fn ->
-        with {:ok, updated_meeting} <- transition_to_cancelled(meeting, cancellation_reason),
+        with {:ok, updated_meeting, bookings} <-
+               transition_to_cancelled(meeting, cancellation_reason),
              {:ok, settled} <- on_cancelled.(updated_meeting) do
-          {updated_meeting, settled}
+          {updated_meeting, bookings, settled}
         else
           {:error, reason} -> Repo.rollback(reason)
         end
       end)
 
     case result do
-      {:ok, {updated_meeting, settled}} ->
-        Availability.changed(updated_meeting.organizer_user_id)
-        Telemetry.booking_cancelled()
+      {:ok, {updated_meeting, bookings, settled}} ->
+        committed(updated_meeting, bookings)
         {:ok, updated_meeting, settled}
 
       {:error, _reason} = error ->
         error
     end
+  end
+
+  # Inside a caller's transaction (`Tymeslot.BookingSeries.Cancel`) nothing
+  # has committed yet, and a rollback would leave the slot offered and the
+  # bookings counted for a cancellation that never happened.
+  defp committed(meeting, bookings) do
+    if not MeetingDeliveryQueries.in_transaction?() do
+      Availability.changed(meeting.organizer_user_id)
+      Telemetry.bookings_cancelled(bookings)
+    end
+
+    :ok
   end
 
   defp policy_blocked(meeting, reason) do
@@ -531,11 +548,8 @@ defmodule Tymeslot.Bookings.Cancel do
   # and only the caller whose write actually cancelled the row goes on to
   # delete the calendar event and tell everyone. The loser gets
   # `{:error, :already_cancelled}` and does nothing further. The caller
-  # offers the slot again (`Availability.changed/1`) once the flip has
-  # committed (`cancel_row/3`). Except on the series path: when
-  # `Tymeslot.BookingSeries.Cancel` cancels several sessions inside one
-  # transaction of its own, `cancel_row/3` runs within it, so
-  # `Availability.changed/1` fires before that outer transaction commits.
+  # offers the slot again and counts the bookings ended once the flip has
+  # committed (`committed/2`).
   #
   # A group slot's seats still awaiting email verification go with it, in the
   # same transaction and after the slot row (the lock order every seat
@@ -552,13 +566,13 @@ defmodule Tymeslot.Bookings.Cancel do
       )
 
     case cancel_with_held_seats(meeting, changes) do
-      {:ok, updated_meeting} ->
+      {:ok, {updated_meeting, bookings}} ->
         Logger.info("Meeting status updated to cancelled",
           meeting_id: meeting.id,
           cancellation_reason: cancellation_reason
         )
 
-        {:ok, updated_meeting}
+        {:ok, updated_meeting, bookings}
 
       {:error, :already_cancelled} = error ->
         Logger.info("Meeting was already cancelled by a concurrent request",
@@ -586,13 +600,27 @@ defmodule Tymeslot.Bookings.Cancel do
     Repo.transaction(fn ->
       with {:ok, cancelled} <-
              MeetingTransitionQueries.transition_to_cancelled(meeting.id, changes),
+           bookings = bookings_ended(cancelled),
            :ok <- EmailVerification.release_all_held(cancelled.id),
            :ok <- Checkout.schedule_checkout_close(meeting) do
-        cancelled
+        {cancelled, bookings}
       else
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  # Counted under the flip's row lock, before anything releases them, as
+  # `Telemetry.booking_created/0` counted them: each seat still booked on a
+  # group meeting, a paid hold in checkout among them, but not one awaiting
+  # email verification, counted only once verified.
+  defp bookings_ended(meeting) do
+    if Meetings.group?(meeting) do
+      ParticipantQueries.count_live_for_meeting(meeting.id) +
+        length(SeatHolds.list_held_for_meeting(meeting.id))
+    else
+      1
+    end
   end
 
   # The cancellation email carries a `STATUS:CANCELLED` ICS attachment (see

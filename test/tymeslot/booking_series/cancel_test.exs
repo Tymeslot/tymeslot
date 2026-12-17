@@ -29,6 +29,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.VideoSyncWorker
@@ -99,6 +100,35 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       # The past session is still there, so is the series' record of it,
       # but nothing of it is left to come.
       assert %DateTime{} = reload_series(series).cancelled_at
+    end
+
+    test "counts each session cancelled once the series' cancellation commits", %{
+      series: series
+    } do
+      into_the_past!(hd(meetings()))
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s2, _s3, _s4]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts nothing when the series' cancellation rolls back", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      # The series email is scheduled after every session is cancelled, in
+      # the same transaction, so refusing it undoes them all.
+      JobRefusal.refuse_inserts(JobRefusal.action("send_series_cancellation"))
+
+      assert {:error, :refused_by_test} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
 
     test "the host cancels with the host's wording", %{host: host, series: series} do
