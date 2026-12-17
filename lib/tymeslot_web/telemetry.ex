@@ -25,17 +25,19 @@ defmodule TymeslotWeb.Telemetry do
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    (phoenix_metrics() ++
-       live_view_metrics() ++
-       repo_metrics() ++
-       job_metrics() ++
-       booking_metrics() ++
-       account_metrics() ++
-       payment_metrics() ++
-       integration_metrics() ++
-       email_metrics() ++
-       vm_metrics())
-    |> Enum.map(&count_every_event/1)
+    Enum.map(
+      phoenix_metrics() ++
+        live_view_metrics() ++
+        repo_metrics() ++
+        job_metrics() ++
+        booking_metrics() ++
+        account_metrics() ++
+        payment_metrics() ++
+        integration_metrics() ++
+        email_metrics() ++
+        vm_metrics(),
+      &count_every_event/1
+    )
   end
 
   # A counter counts events whatever they measure, but the dashboard plots an
