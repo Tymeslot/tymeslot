@@ -32,7 +32,8 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     on_exit(fn ->
       Application.put_env(:tymeslot, :captcha, old_captcha)
       Application.put_env(:tymeslot, Altcha, old_altcha)
-      :persistent_term.erase({CaptchaController, :configured_costs})
+      :persistent_term.erase({CaptchaController, :configured, :costs})
+      :persistent_term.erase({CaptchaController, :configured, :memory_cost})
     end)
 
     :ok
@@ -54,7 +55,8 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
              "booking" => "on",
              "signup" => "off",
              "source" => %{"provider" => "db", "booking" => "db", "signup" => "config"},
-             "costs" => %{"low" => 1, "standard" => 1, "high" => 2}
+             "costs" => %{"low" => 1, "standard" => 1, "high" => 2},
+             "memory_cost" => 8
            }
 
     assert AppSettings.get(:captcha_provider) == "altcha"
@@ -137,17 +139,17 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
 
   describe "cost" do
     test "prices every difficulty at the cost asked for, and the next challenge carries it" do
-      conn = request(%{"cost" => "20000"})
+      conn = request(%{"cost" => "20"})
 
-      assert %{"costs" => %{"low" => 20_000, "standard" => 20_000, "high" => 20_000}} =
+      assert %{"costs" => %{"low" => 20, "standard" => 20, "high" => 20}} =
                json_response(conn, 200)
 
-      assert Altcha.create_challenge().parameters.cost == 20_000
+      assert Altcha.create_challenge().parameters.cost == 20
     end
 
     test "default puts back the configured costs, however many overrides came before" do
-      request(%{"cost" => "20000"})
-      request(%{"cost" => "30000"})
+      request(%{"cost" => "20"})
+      request(%{"cost" => "30"})
 
       conn = request(%{"cost" => "default"})
 
@@ -162,7 +164,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
         Keyword.delete(Application.get_env(:tymeslot, Altcha, []), :costs)
       )
 
-      request(%{"cost" => "20000"})
+      request(%{"cost" => "20"})
       request(%{"cost" => "default"})
 
       assert Application.get_env(:tymeslot, Altcha)[:costs] == nil
@@ -177,11 +179,11 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     end
 
     test "a cost that is not a whole number in range answers 400 and changes nothing" do
-      for bad <- ["0", "-5", "1000001", "12.5", "fast", ""] do
+      for bad <- ["0", "-5", "1001", "12.5", "fast", ""] do
         conn = request(%{"cost" => bad, "provider" => "altcha"})
 
         assert json_response(conn, 400) == %{
-                 "error" => "cost must be an integer from 1 to 1000000, or default"
+                 "error" => "cost must be an integer from 1 to 1000, or default"
                }
       end
 
@@ -192,10 +194,40 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
     test "a rejected switch leaves the costs as they were" do
       pin_setting(:captcha_provider, "CAPTCHA_PROVIDER")
 
-      conn = request(%{"cost" => "20000", "provider" => "altcha"})
+      conn = request(%{"cost" => "20", "provider" => "altcha"})
 
       assert json_response(conn, 409)["error"] == "pinned"
       assert Altcha.cost("standard") == 1
+    end
+  end
+
+  describe "memory" do
+    test "sets the memory cost, and the next challenge carries it" do
+      conn = request(%{"memory" => "65536"})
+
+      assert %{"memory_cost" => 65_536} = json_response(conn, 200)
+      assert Altcha.create_challenge().parameters.memory_cost == 65_536
+    end
+
+    test "default puts back the configured memory cost" do
+      request(%{"memory" => "65536"})
+      request(%{"memory" => "16384"})
+
+      conn = request(%{"memory" => "default"})
+
+      assert %{"memory_cost" => 8} = json_response(conn, 200)
+    end
+
+    test "a memory cost that is not a power of two in range answers 400 and changes nothing" do
+      for bad <- ["4", "12000", "2097152", "big", ""] do
+        conn = request(%{"memory" => bad})
+
+        assert json_response(conn, 400) == %{
+                 "error" => "memory must be a power of two from 8 to 1048576, or default"
+               }
+      end
+
+      assert Altcha.memory_cost() == 8
     end
   end
 end
