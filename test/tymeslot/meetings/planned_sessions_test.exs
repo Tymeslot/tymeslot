@@ -286,6 +286,34 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
     end
   end
 
+  describe "the host cancelling a session, in the count of cancelled bookings" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])}
+    end
+
+    test "counts each seat booked on it", %{ref: ref} = ctx do
+      session = plan!(ctx.meeting_type, at(5, ~T[18:00:00]))
+      insert(:participant, meeting: session, email: "ada@example.com")
+      insert(:participant, meeting: session, email: "bob@example.com")
+
+      assert {:ok, _cancelled} = PlannedSessions.cancel(session, ctx.user.id)
+
+      for _seat <- 1..2 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts nothing for a session nobody signed up for", %{ref: ref} = ctx do
+      session = plan!(ctx.meeting_type, at(5, ~T[18:00:00]))
+
+      assert {:ok, %{status: :cancelled}} = PlannedSessions.cancel(session, ctx.user.id)
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+  end
+
   describe "a session's last participant leaving" do
     test "cancelling the seat leaves the session on", ctx do
       starts_at = at(5, ~T[18:00:00])

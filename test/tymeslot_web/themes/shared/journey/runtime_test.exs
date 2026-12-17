@@ -316,6 +316,29 @@ defmodule TymeslotWeb.Themes.Shared.Journey.RuntimeTest do
       assert picked.assigns.journey_deferred == %{}
     end
 
+    test "is entered after an event that changed nothing" do
+      socket =
+        socket(%{
+          journey: one_screen(),
+          current_state: :overview,
+          client_ip: "127.0.0.1",
+          meeting_type: @intro,
+          selected_duration: "intro-call",
+          submission_token: nil
+        })
+
+      picked =
+        socket
+        |> Runtime.transition_to(:pick, %{})
+        |> Component.assign(selected_date: "2027-01-05", selected_time: "9:00 AM")
+
+      # A slot event carrying no slot leaves the socket as it was.
+      assert {:noreply, entered} = Runtime.handle_step_event(picked, :pick, :select_slot, nil)
+
+      assert byte_size(entered.assigns.submission_token) > 0
+      assert entered.assigns.journey_deferred == %{}
+    end
+
     test "is not entered once its moment has closed" do
       socket =
         socket(%{

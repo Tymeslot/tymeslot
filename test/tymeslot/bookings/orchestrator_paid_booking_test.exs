@@ -300,7 +300,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       assert is_integer(duration)
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :new, outcome: :payment_required, reason: :none}
+               %{submission: :new, outcome: :payment_required, reason: :none}
 
       assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
                        %{kind: :one_to_one, gate: :payment}}
@@ -318,7 +318,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :new, outcome: :failed, reason: :payments_unavailable}
+               %{submission: :new, outcome: :failed, reason: :payments_unavailable}
 
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
     end
@@ -334,7 +334,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :new, outcome: :failed, reason: :checkout_failed}
+               %{submission: :new, outcome: :failed, reason: :checkout_failed}
 
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
     end

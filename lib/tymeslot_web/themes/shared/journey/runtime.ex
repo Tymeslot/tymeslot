@@ -95,10 +95,11 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
           fact_event(journey, socket, moment_key, event, data)
       end
 
+    changed? = reply != {:noreply, socket}
+    reply = enter_ready_after(reply)
+
     # An event that changed nothing completes nothing, so it reports nothing.
-    if reply == {:noreply, socket},
-      do: reply,
-      else: reply |> enter_ready_after() |> report_completed()
+    if changed?, do: report_completed(reply), else: reply
   end
 
   def handle_step_event(_socket, _moment_key, _event, _data), do: :unhandled

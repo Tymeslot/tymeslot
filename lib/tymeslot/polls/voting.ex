@@ -171,9 +171,7 @@ defmodule Tymeslot.Polls.Voting do
   def cast_votes(poll, participant_token, votes_map, opts \\ []) do
     with :ok <- ensure_open(poll),
          {:ok, participant} <- resolve_participant(poll, participant_token) do
-      poll
-      |> cast_for_participant(participant, votes_map, Keyword.get(opts, :name))
-      |> Telemetry.activity(:voted)
+      cast_for_participant(poll, participant, votes_map, Keyword.get(opts, :name))
     end
   end
 
@@ -410,7 +408,9 @@ defmodule Tymeslot.Polls.Voting do
   defp cast_for_participant(poll, participant, votes_map, name) do
     with :ok <- validate_slots(poll, votes_map),
          {:ok, vote_maps} <- build_vote_maps(participant, votes_map) do
-      persist(poll, participant, vote_maps, name)
+      poll
+      |> persist(participant, vote_maps, name)
+      |> Telemetry.activity(:voted)
     end
   end
 

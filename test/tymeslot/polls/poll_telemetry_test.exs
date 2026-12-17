@@ -87,6 +87,14 @@ defmodule Tymeslot.Polls.PollTelemetryTest do
       refute_received {@activity, _ref, _measurements, _metadata}
     end
 
+    test "a save with no answers is not", %{poll: poll} do
+      participant = insert(:poll_participant, poll: poll)
+
+      assert {:ok, _participant} = Voting.cast_votes(poll, participant.token, %{})
+
+      refute_received {@activity, _ref, _measurements, _metadata}
+    end
+
     test "answers refused are not", %{poll: poll, slot: slot} do
       assert {:error, :unknown_participant} =
                Voting.cast_votes(poll, "no-such-token", %{slot.id => "yes"})

@@ -29,6 +29,18 @@ defmodule Tymeslot.Meetings.Seats do
   @red_threshold 0.2
 
   @doc """
+  The bookings `meeting` stands for: one for a one-to-one meeting, and for a
+  group meeting one for each live participant, whatever guests they bring.
+  Visible: a seat awaiting email verification is no booking yet.
+  """
+  @spec bookings(MeetingSchema.t()) :: non_neg_integer()
+  def bookings(%MeetingSchema{id: meeting_id} = meeting) do
+    if MeetingSchema.group?(meeting),
+      do: ParticipantQueries.count_live_for_meeting(meeting_id),
+      else: 1
+  end
+
+  @doc """
   Seats taken on a meeting: live participants plus their guests who hold a
   seat. Visible: excludes seats awaiting email verification, and the seats
   held for bookers still paying (`Tymeslot.Meetings.SeatHolds`), who are

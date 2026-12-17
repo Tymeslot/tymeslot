@@ -21,6 +21,7 @@ defmodule Tymeslot.BookingSeries.CreateTest do
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Reschedule
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.BookingSeries.SeriesSchema
@@ -535,7 +536,7 @@ defmodule Tymeslot.BookingSeries.CreateTest do
                        metadata}
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :series, outcome: :confirmed, reason: :none}
+               %{submission: :series, outcome: :confirmed, reason: :none}
 
       for _session <- 1..3 do
         assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
@@ -562,12 +563,23 @@ defmodule Tymeslot.BookingSeries.CreateTest do
       assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :series, outcome: :awaiting_approval, reason: :none}
+               %{submission: :series, outcome: :awaiting_approval, reason: :none}
 
       for _session <- 1..2 do
         assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
                          %{kind: :series, gate: :approval}}
       end
+    end
+
+    # The mode and frequency are read from the series once it has committed,
+    # so one no booking page knows yet is counted rather than raised over.
+    # Their `Ecto.Enum` fields refuse any such value today, so it is fed in
+    # directly.
+    test "a series of a mode or frequency outside the known ones counts as other", %{ref: ref} do
+      assert :ok = Telemetry.series_created(:by_lunar_cycle, :fortnightly)
+
+      assert_received {[:tymeslot, :booking_series, :created], ^ref, %{count: 1},
+                       %{mode: :other, frequency: :other}}
     end
 
     test "a refused series counts nothing as created", %{host: host, today: today, ref: ref} do
@@ -586,7 +598,7 @@ defmodule Tymeslot.BookingSeries.CreateTest do
       assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
 
       assert Map.delete(metadata, :telemetry_span_context) ==
-               %{kind: :series, outcome: :refused, reason: :guests_not_allowed_on_series}
+               %{submission: :series, outcome: :refused, reason: :guests_not_allowed_on_series}
 
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
       refute_received {[:tymeslot, :booking_series, :created], ^ref, _measurements, _metadata}

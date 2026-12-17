@@ -261,6 +261,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       ref =
         TelemetryCapture.attach([
           [:tymeslot, :booking, :submit, :stop],
+          [:tymeslot, :booking, :submit, :exception],
           [:tymeslot, :booking, :created]
         ])
 
@@ -283,7 +284,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       assert {:ok, %{status: :confirmed}} =
                Orchestrator.submit_booking(video_submit(user, meeting_type))
 
-      assert_submitted(ref, %{kind: :new, outcome: :confirmed, reason: :none})
+      assert_submitted(ref, %{submission: :new, outcome: :confirmed, reason: :none})
 
       assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
                        %{kind: :one_to_one, gate: :none}}
@@ -295,7 +296,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       assert {:ok, %{status: :awaiting_approval}} =
                Orchestrator.submit_booking(video_submit(user, type))
 
-      assert_submitted(ref, %{kind: :new, outcome: :awaiting_approval, reason: :none})
+      assert_submitted(ref, %{submission: :new, outcome: :awaiting_approval, reason: :none})
 
       assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
                        %{kind: :one_to_one, gate: :approval}}
@@ -311,7 +312,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       assert {:ok, %{status: :awaiting_verification}} =
                Orchestrator.submit_booking(video_submit(user, type))
 
-      assert_submitted(ref, %{kind: :new, outcome: :awaiting_verification, reason: :none})
+      assert_submitted(ref, %{submission: :new, outcome: :awaiting_verification, reason: :none})
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
     end
 
@@ -321,7 +322,8 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       assert {:error, :meeting_type_inactive} =
                Orchestrator.submit_booking(video_submit(user, inactive))
 
-      assert_submitted(ref, %{kind: :new, outcome: :refused, reason: :meeting_type_inactive})
+      assert_submitted(ref, %{submission: :new, outcome: :refused, reason: :meeting_type_inactive})
+
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
     end
 
@@ -340,7 +342,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
 
       assert {:error, {:too_far_ahead, 30}} = Orchestrator.submit_booking(submit)
 
-      assert_submitted(ref, %{kind: :new, outcome: :refused, reason: :too_far_ahead})
+      assert_submitted(ref, %{submission: :new, outcome: :refused, reason: :too_far_ahead})
     end
 
     @tag :capture_log
@@ -354,7 +356,11 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
       assert {:error, :availability_unverifiable} =
                Orchestrator.submit_booking(video_submit(user, meeting_type))
 
-      assert_submitted(ref, %{kind: :new, outcome: :failed, reason: :availability_unverifiable})
+      assert_submitted(ref, %{
+        submission: :new,
+        outcome: :failed,
+        reason: :availability_unverifiable
+      })
     end
 
     test "a reschedule is its own kind and creates nothing", %{
@@ -381,7 +387,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
                  organizer_user_id: user.id
                )
 
-      assert_submitted(ref, %{kind: :reschedule, outcome: :confirmed, reason: :none})
+      assert_submitted(ref, %{submission: :reschedule, outcome: :confirmed, reason: :none})
       refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
     end
 
@@ -396,7 +402,63 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
                  organizer_user_id: user.id
                )
 
-      assert_submitted(ref, %{kind: :reschedule, outcome: :refused, reason: :meeting_not_found})
+      assert_submitted(ref, %{
+        submission: :reschedule,
+        outcome: :refused,
+        reason: :meeting_not_found
+      })
+    end
+
+    test "a reschedule to a date that does not exist is a refused reschedule", %{
+      user: user,
+      meeting_type: meeting_type,
+      ref: ref
+    } do
+      original = insert_future_meeting(user, meeting_type)
+
+      params = %{
+        form_data: %{},
+        meeting_params: %{
+          date: "2027-02-30",
+          time: "14:00",
+          duration: "30min",
+          user_timezone: "Europe/Berlin"
+        }
+      }
+
+      assert {:error, :invalid_datetime} =
+               Orchestrator.submit_booking(params,
+                 is_rescheduling: true,
+                 reschedule_uid: original.uid,
+                 organizer_user_id: user.id
+               )
+
+      assert_submitted(ref, %{
+        submission: :reschedule,
+        outcome: :refused,
+        reason: :invalid_datetime
+      })
+    end
+
+    # The span reports an exception with its own `kind` (`:error`, `:exit` or
+    # `:throw`), so what was submitted is still told apart beside it.
+    test "an exception in a submission reaches the caller, still tagged with what was submitted",
+         %{user: user, meeting_type: meeting_type, ref: ref} do
+      original = insert_future_meeting(user, meeting_type)
+
+      # A reschedule naming no new time cannot read one.
+      assert_raise KeyError, fn ->
+        Orchestrator.submit_booking(%{form_data: %{}, meeting_params: %{}},
+          is_rescheduling: true,
+          reschedule_uid: original.uid,
+          organizer_user_id: user.id
+        )
+      end
+
+      assert_received {[:tymeslot, :booking, :submit, :exception], ^ref, %{duration: _duration},
+                       %{submission: :reschedule, kind: :error, reason: {:badkey, :date, _params}}}
+
+      refute_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, _metadata}
     end
 
     test "a seat token takes the submission as a reschedule, whatever else is set", %{
@@ -411,7 +473,7 @@ defmodule Tymeslot.Bookings.OrchestratorCompositionTest do
                )
 
       assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
-      assert %{kind: :reschedule, outcome: :refused} = metadata
+      assert %{submission: :reschedule, outcome: :refused} = metadata
     end
   end
 

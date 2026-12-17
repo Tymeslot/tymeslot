@@ -22,7 +22,7 @@ defmodule Tymeslot.Bookings.Telemetry do
   @type cancelled_by :: :host | :booker | :external_calendar
 
   @typedoc "What a submission asked for."
-  @type submit_kind :: :new | :series | :reschedule
+  @type submission :: :new | :series | :reschedule
 
   @typedoc "How a submission ended."
   @type submit_outcome ::
@@ -63,6 +63,9 @@ defmodule Tymeslot.Bookings.Telemetry do
     :seat_not_movable,
     :seat_time_unchanged,
     :invalid_datetime,
+    :invalid_date,
+    :invalid_time,
+    :invalid_duration,
     :in_past,
     :not_cancellable,
     :not_reschedulable,
@@ -88,7 +91,7 @@ defmodule Tymeslot.Bookings.Telemetry do
           | unquote(Enum.reduce(Enum.reverse(@refusal_reasons), &{:|, [], [&1, &2]}))
           | unquote(Enum.reduce(Enum.reverse(@failure_reasons), &{:|, [], [&1, &2]}))
 
-  @submit_kinds [:new, :series, :reschedule]
+  @submissions [:new, :series, :reschedule]
 
   @blocked_reasons [
     :honeypot,
@@ -125,15 +128,21 @@ defmodule Tymeslot.Bookings.Telemetry do
   end
 
   @doc """
-  Emits `[:tymeslot, :booking, :cancelled]` for a cancelled booking: a
-  meeting, or one seat given up on a group meeting. A group meeting its last
-  seat leaves counts once, through that seat, as `booking_created/2` counts
-  each seat booked. `by` is `:host`, `:booker` or, for a booking its calendar
+  Emits `[:tymeslot, :booking, :cancelled]` once for each of `bookings`
+  cancelled bookings: a one-to-one meeting is one booking, and a group
+  meeting is one for each seat live on it, as `booking_created/2` counts each
+  seat booked, so a group meeting with no seat left counts none. A seat given
+  up on its own counts one, including the last seat, whose leaving cancels
+  the meeting. `by` is `:host`, `:booker` or, for a booking its calendar
   event's deletion cancelled, `:external_calendar`.
   """
-  @spec booking_cancelled(cancelled_by()) :: :ok
-  def booking_cancelled(by) when by in [:host, :booker, :external_calendar] do
-    :telemetry.execute([:tymeslot, :booking, :cancelled], %{count: 1}, %{by: by})
+  @spec booking_cancelled(cancelled_by(), non_neg_integer()) :: :ok
+  def booking_cancelled(by, bookings \\ 1)
+      when by in [:host, :booker, :external_calendar] and is_integer(bookings) and bookings >= 0 do
+    for _booking <- 1..bookings//1,
+        do: :telemetry.execute([:tymeslot, :booking, :cancelled], %{count: 1}, %{by: by})
+
+    :ok
   end
 
   @doc """
@@ -157,16 +166,18 @@ defmodule Tymeslot.Bookings.Telemetry do
 
   @doc """
   Runs `fun`, a booking submission, as the span `[:tymeslot, :booking, :submit]`
-  and returns its result. The stop event carries the submission's `kind`, its
-  `outcome` and, for one that was not accepted, the `reason` (`:none` for
-  one that was). A reason the booker or the booking rules gave is a
-  `:refused` outcome, one the system could not get past a `:failed` one.
+  and returns its result. The stop event carries what the `submission` asked
+  for, its `outcome` and, for one that was not accepted, the `reason`
+  (`:none` for one that was). A reason the booker or the booking rules gave
+  is a `:refused` outcome, one the system could not get past a `:failed`
+  one. The key is not `kind`, which the span's exception event sets to how
+  `fun` failed.
   """
-  @spec submit(submit_kind(), (-> result)) :: result when result: term()
-  def submit(kind, fun) when kind in @submit_kinds and is_function(fun, 0) do
-    :telemetry.span([:tymeslot, :booking, :submit], %{kind: kind}, fn ->
+  @spec submit(submission(), (-> result)) :: result when result: term()
+  def submit(submission, fun) when submission in @submissions and is_function(fun, 0) do
+    :telemetry.span([:tymeslot, :booking, :submit], %{submission: submission}, fn ->
       result = fun.()
-      {result, Map.put(submit_result(result), :kind, kind)}
+      {result, Map.put(submit_result(result), :submission, submission)}
     end)
   end
 
@@ -235,16 +246,18 @@ defmodule Tymeslot.Bookings.Telemetry do
   @doc """
   Emits `[:tymeslot, :booking_series, :created]` for a series booked, with the
   series' `mode` and, for a recurring one, its `frequency` (`:none` for a
-  flexible one).
+  flexible one). A mode or frequency outside these reads as `:other`: the
+  values come from the series as stored, once it has committed.
   """
-  @spec series_created(:recurring | :flexible, :daily | :weekly | :monthly | nil) :: :ok
-  def series_created(mode, frequency)
-      when mode in [:recurring, :flexible] and frequency in [:daily, :weekly, :monthly, nil] do
+  @spec series_created(atom(), atom() | nil) :: :ok
+  def series_created(mode, frequency) do
     :telemetry.execute([:tymeslot, :booking_series, :created], %{count: 1}, %{
-      mode: mode,
-      frequency: frequency || :none
+      mode: allowed(mode, [:recurring, :flexible]),
+      frequency: allowed(frequency || :none, [:daily, :weekly, :monthly, :none])
     })
   end
+
+  defp allowed(value, values), do: if(value in values, do: value, else: :other)
 
   @doc """
   Emits `[:tymeslot, :booking, :external_change]` for a booking whose calendar

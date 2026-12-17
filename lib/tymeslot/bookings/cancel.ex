@@ -27,6 +27,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
 
@@ -54,7 +55,7 @@ defmodule Tymeslot.Bookings.Cancel do
       and closes it once itself (`Tymeslot.BookingSeries.Cancel`). Defaults
       to `true`.
     * `:count` - `false` leaves the cancellation uncounted
-      (`Tymeslot.Bookings.Telemetry.booking_cancelled/1`), for a caller that
+      (`Tymeslot.Bookings.Telemetry.booking_cancelled/2`), for a caller that
       counts it once its own transaction has committed. Defaults to `true`.
   Returns {:ok, meeting} or {:error, reason}. `{:error, :already_cancelled}`
   means the meeting was cancelled already, whether `meeting` says so or a
@@ -244,7 +245,7 @@ defmodule Tymeslot.Bookings.Cancel do
   defp cancel_row(meeting, cancellation_reason, nil, by) do
     with {:ok, updated_meeting} <- transition_to_cancelled(meeting, cancellation_reason) do
       Availability.changed(updated_meeting.organizer_user_id)
-      if by, do: Telemetry.booking_cancelled(by)
+      if by, do: Telemetry.booking_cancelled(by, Seats.bookings(updated_meeting))
       {:ok, updated_meeting, nil}
     end
   end
@@ -264,7 +265,7 @@ defmodule Tymeslot.Bookings.Cancel do
     case result do
       {:ok, {updated_meeting, settled}} ->
         Availability.changed(updated_meeting.organizer_user_id)
-        if by, do: Telemetry.booking_cancelled(by)
+        if by, do: Telemetry.booking_cancelled(by, Seats.bookings(updated_meeting))
         {:ok, updated_meeting, settled}
 
       {:error, _reason} = error ->
