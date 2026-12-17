@@ -63,6 +63,25 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
     assert body == "localhost:#{port}"
   end
 
+  test "an IPv6 address still presents the pinned hostname" do
+    ipv6_port = free_port({0, 0, 0, 0, 0, 0, 0, 1})
+
+    start_supervised!(
+      {Bandit, plug: EchoHostPlug, scheme: :http, ip: {0, 0, 0, 0, 0, 0, 0, 1}, port: ipv6_port},
+      id: :ipv6_echo
+    )
+
+    assert {:ok, %Req.Response{status: 200, body: body}} =
+             HTTPClient.get("http://[::1]:#{ipv6_port}/echo", [],
+               connect_options: [hostname: "localhost"]
+             )
+
+    # Req's Finch adapter writes its own Host header for an IPv6 URL, naming
+    # the bracketed address; a server reached only over IPv6 must still be
+    # asked for the site the user typed.
+    assert body == "localhost:#{ipv6_port}"
+  end
+
   test "and are served by the application's own Finch instance", %{port: port} do
     req_instances_before = req_managed_instances()
 
@@ -119,8 +138,8 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
     |> Enum.uniq()
   end
 
-  defp free_port do
-    {:ok, socket} = :gen_tcp.listen(0, [:binary, ip: {127, 0, 0, 1}])
+  defp free_port(ip \\ {127, 0, 0, 1}) do
+    {:ok, socket} = :gen_tcp.listen(0, [:binary, ip: ip])
     {:ok, port} = :inet.port(socket)
     :gen_tcp.close(socket)
     port

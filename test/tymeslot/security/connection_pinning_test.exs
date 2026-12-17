@@ -29,9 +29,9 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
 
       assert url == "https://93.184.216.34/notify?x=1"
 
-      # Mint uses :hostname for SNI, certificate verification and the Host
-      # header, so a virtual-hosted target still routes and its certificate is
-      # still checked against the name the user typed.
+      # Mint uses :hostname for SNI and certificate verification, and HTTPClient
+      # sends it as the Host header, so a virtual-hosted target still routes and
+      # its certificate is still checked against the name the user typed.
       assert opts[:connect_options][:hostname] == "hooks.example.com"
     end
 

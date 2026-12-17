@@ -377,7 +377,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     base_options = [
       method: req_method,
       url: url,
-      headers: put_request_id(headers),
+      headers: headers |> put_request_id() |> put_pinned_host(url, user_options),
       receive_timeout: timeout,
       # Disable Req's default retry: :safe_transient which silently retries
       # GET/HEAD/OPTIONS on 5xx and transient errors. Retries are handled
@@ -437,15 +437,35 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   defp put_request_id(headers) do
     correlation_id = Logger.metadata()[:correlation_id]
 
-    if CorrelationId.valid?(correlation_id) and not has_request_id?(headers),
+    if CorrelationId.valid?(correlation_id) and not has_header?(headers, "x-request-id"),
       do: Enum.to_list(headers) ++ [{"x-request-id", correlation_id}],
       else: headers
   end
 
-  defp has_request_id?(headers) do
-    Enum.any?(headers, fn {name, _value} ->
-      String.downcase(to_string(name)) == "x-request-id"
-    end)
+  # A pinned request names an IP literal in its URL and travels with the real
+  # hostname in `connect_options[:hostname]` (`ConnectionPinning`). Mint puts
+  # that hostname in the `Host` header only when the request has none, and for
+  # an IPv6 literal Req's Finch adapter adds one first, naming the bracketed
+  # address. A virtual-hosted server then answers for the wrong site: Nextcloud
+  # refuses it as an untrusted domain. So the hostname is sent explicitly, with
+  # the port when it is not the scheme's default, as Mint would write it. A
+  # `Host` the caller set is left as it is.
+  defp put_pinned_host(headers, url, options) do
+    with hostname when is_binary(hostname) <-
+           options |> Keyword.get(:connect_options, []) |> Keyword.get(:hostname),
+         false <- has_header?(headers, "host") do
+      Enum.to_list(headers) ++ [{"host", host_header(hostname, URI.parse(url))}]
+    else
+      _no_pin_or_caller_host -> headers
+    end
+  end
+
+  defp host_header(hostname, %URI{scheme: "http", port: 80}), do: hostname
+  defp host_header(hostname, %URI{scheme: "https", port: 443}), do: hostname
+  defp host_header(hostname, %URI{port: port}), do: "#{hostname}:#{port}"
+
+  defp has_header?(headers, name) do
+    Enum.any?(headers, fn {header, _value} -> String.downcase(to_string(header)) == name end)
   end
 
   # Req refuses `:finch` and `:connect_options` on the same request: hand it
