@@ -9,6 +9,7 @@ defmodule Tymeslot.Profiles do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.AbuseReports
   alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Availability.Schedules
@@ -36,7 +37,8 @@ defmodule Tymeslot.Profiles do
   @type uploaded_entry :: map()
   @type legal_links :: %{
           legal_notice_url: String.t() | nil,
-          privacy_policy_url: String.t() | nil
+          privacy_policy_url: String.t() | nil,
+          report_url: String.t() | nil
         }
   @type profile_settings :: %{
           timezone: timezone,
@@ -294,17 +296,19 @@ defmodule Tymeslot.Profiles do
     do: ProfileSchema.booking_languages_changeset(profile, attrs)
 
   @doc """
-  The legal links a booking page shows. Each link is the organiser's own, else
-  the instance default (`:booking_legal_notice_url`, `:booking_privacy_policy_url`),
-  else `nil`. Always returns both keys; a `nil` profile yields the defaults.
-
-  The config is read at call time so runtime configuration takes effect.
+  The links at the foot of the organiser's public pages: each legal link is
+  the organiser's own, else the instance default (`:booking_legal_notice_url`,
+  `:booking_privacy_policy_url`), else `nil`, and `report_url` is
+  `Tymeslot.AbuseReports.report_url/2`'s. Always returns all three keys; a
+  `nil` profile yields the defaults and no report link. Config is read at
+  call time so runtime configuration takes effect.
   """
   @spec public_legal_links(profile | nil) :: legal_links()
   def public_legal_links(profile) do
     %{
       legal_notice_url: legal_link(profile, :legal_notice_url, :booking_legal_notice_url),
-      privacy_policy_url: legal_link(profile, :privacy_policy_url, :booking_privacy_policy_url)
+      privacy_policy_url: legal_link(profile, :privacy_policy_url, :booking_privacy_policy_url),
+      report_url: AbuseReports.report_url(profile)
     }
   end
 
