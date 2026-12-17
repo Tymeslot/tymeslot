@@ -29,6 +29,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
@@ -225,6 +226,18 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert Enum.sort(args["occurrence_ids"]) == seats |> Enum.map(& &1.id) |> Enum.sort()
 
       assert %DateTime{} = reload_series(series).cancelled_at
+    end
+
+    test "counts each seat given up as one cancelled booking", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
 
     test "an emptied session sends no meeting cancellation of its own", %{series: series} do

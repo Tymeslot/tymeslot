@@ -37,7 +37,9 @@ defmodule Tymeslot.Bookings.CancelSeat do
       organiser are emailed.
 
   A seat-availability broadcast and an availability-cache invalidation are
-  published after commit in both cases.
+  published after commit in both cases, and the seat is counted as one
+  cancelled booking (`Tymeslot.Bookings.Telemetry.booking_cancelled/0`),
+  whether or not it empties the meeting.
 
   A seat of a series is also the series' last seat to come when its booker
   gives it up last: the series is then closed (`BookingSeries.maybe_close/1`).
@@ -51,6 +53,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.SeatRelease
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GroupMeetingQueries
@@ -126,6 +129,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   @spec finish(released(), keyword()) :: :ok
   def finish(%{meeting: meeting, participant: participant, outcome: outcome}, opts \\ []) do
     publish_seat_change(meeting)
+    Telemetry.booking_cancelled()
     told = Keyword.take(opts, [:emails, :integrations])
 
     case outcome do
@@ -240,6 +244,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   # `MeetingEmails`.
   defp after_commit(meeting, cancelled) do
     publish_seat_change(meeting)
+    Telemetry.booking_cancelled()
 
     case SeatRelease.release(meeting) do
       {:ok, :meeting_cancelled} ->

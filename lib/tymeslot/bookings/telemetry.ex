@@ -11,7 +11,12 @@ defmodule Tymeslot.Bookings.Telemetry do
     :telemetry.execute([:tymeslot, :booking, :created], %{count: 1}, %{})
   end
 
-  @doc "Emits `[:tymeslot, :booking, :cancelled]` for a meeting that was cancelled."
+  @doc """
+  Emits `[:tymeslot, :booking, :cancelled]` for a cancelled booking: a
+  meeting, or one seat given up on a group meeting. A group meeting its last
+  seat leaves counts once, through that seat, as `booking_created/0` counts
+  each seat booked.
+  """
   @spec booking_cancelled() :: :ok
   def booking_cancelled do
     :telemetry.execute([:tymeslot, :booking, :cancelled], %{count: 1}, %{})
