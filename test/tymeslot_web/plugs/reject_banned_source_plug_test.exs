@@ -33,6 +33,31 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
     assert conn.status != 429
   end
 
+  test "the calendar feeds still answer a banned source" do
+    Ban.ban(@ip, :timer.minutes(10), "test")
+
+    for path <- [
+          "/free-busy/some-token",
+          "/someone/meeting/some-uid/calendar.ics",
+          "/seat/some-token/calendar.ics"
+        ] do
+      assert request(@ip, path).status != 429, path
+    end
+  end
+
+  test "pages beside the calendar feeds still refuse a banned source" do
+    Ban.ban(@ip, :timer.minutes(10), "test")
+
+    for path <- [
+          "/free-busy",
+          "/someone/meeting/some-uid/google-calendar",
+          "/someone/meeting/some-uid/calendar.ics/extra",
+          "/seat/some-token"
+        ] do
+      assert request(@ip, path).status == 429, path
+    end
+  end
+
   defp request(ip, path) do
     build_conn()
     |> put_req_header("x-forwarded-for", ip)

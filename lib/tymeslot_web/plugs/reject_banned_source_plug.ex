@@ -6,8 +6,10 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug do
 
   The paths machines call on behalf of many accounts always pass: the
   healthcheck, the Stripe and calendar provider webhooks, Zoom's
-  deauthorisation and Telegram's bot webhook. A ban that caught a provider's
-  shared address must not cut off its deliveries for every other account.
+  deauthorisation, Telegram's bot webhook, and the free/busy and meeting
+  calendar feeds, which Google and Outlook fetch from shared addresses. A ban
+  that caught a provider's shared address must not cut off its deliveries or
+  fetches for every other account.
 
   LiveView sockets are dispatched ahead of every endpoint plug, so
   `TymeslotWeb.LiveSocket` enforces bans on them itself.
@@ -33,10 +35,14 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug do
 
   @impl Plug
   def call(%Plug.Conn{path_info: path_info} = conn, _opts) do
-    if Enum.any?(@exempt_prefixes, &List.starts_with?(path_info, &1)),
-      do: conn,
-      else: enforce(conn)
+    if exempt?(path_info), do: conn, else: enforce(conn)
   end
+
+  # The calendar feeds, matched by the whole shape of their routes.
+  defp exempt?(["free-busy", _token]), do: true
+  defp exempt?([_username, "meeting", _meeting_uid, "calendar.ics"]), do: true
+  defp exempt?(["seat", _token, "calendar.ics"]), do: true
+  defp exempt?(path_info), do: Enum.any?(@exempt_prefixes, &List.starts_with?(path_info, &1))
 
   defp enforce(conn) do
     case Ban.check(ClientIP.get(conn), %{user_agent: ClientIP.get_user_agent(conn)}) do
