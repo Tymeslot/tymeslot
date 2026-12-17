@@ -6,6 +6,7 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
   """
 
   use TymeslotWeb.LiveCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :security
   @moduletag :live
@@ -18,6 +19,8 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
 
   alias Tymeslot.AbuseReports.AbuseReportSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.FailingAdminAlertNotifier
+  alias Tymeslot.Workers.AbuseReportAlertWorker
 
   setup :capture_scoped_admin_alerts
 
@@ -67,6 +70,18 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
     assert report.profile_id == profile.id
     assert_receive {:send_alert, :abuse_report_received, %{report_ids: report_ids}}
     assert report_ids == [report.id]
+  end
+
+  test "keeps the report and thanks the reporter when the alert fails",
+       %{conn: conn, profile: profile} do
+    with_scoped_config(:tymeslot, :admin_alerts_impl, FailingAdminAlertNotifier)
+    {:ok, view, _html} = live(conn, ~p"/report/#{profile.username}")
+
+    submit(view, %{reason: "phishing"})
+
+    assert has_element?(view, "[data-testid='report-sent']", "Thank you for your report")
+    assert [%AbuseReportSchema{reason: :phishing, alerted_at: nil}] = Repo.all(AbuseReportSchema)
+    assert [%Oban.Job{}] = all_enqueued(worker: AbuseReportAlertWorker)
   end
 
   test "keeps the poll the link was given for", %{conn: conn, profile: profile} do

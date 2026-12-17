@@ -32,7 +32,6 @@ defmodule Tymeslot.AbuseReports do
   alias Tymeslot.Polls
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
-  alias Tymeslot.Repo
   alias Tymeslot.Security.{Honeypot, RateLimiter}
   alias Tymeslot.Utils.UrlBuilder
 
@@ -123,9 +122,10 @@ defmodule Tymeslot.AbuseReports do
 
   @doc """
   Sends every report not yet sent to the operator, in one alert, for
-  `Tymeslot.Workers.AbuseReportAlertWorker`.
+  `Tymeslot.Workers.AbuseReportAlertWorker`. A failed alert leaves the
+  reports unsent and returns the error, so the job is retried.
   """
-  @spec send_unsent_alerts() :: :ok
+  @spec send_unsent_alerts() :: :ok | {:error, {:alert, term()}}
   defdelegate send_unsent_alerts, to: Alerting, as: :send_unsent
 
   @doc """
@@ -143,19 +143,14 @@ defmodule Tymeslot.AbuseReports do
   defp check_form(%Ecto.Changeset{valid?: true}), do: :ok
   defp check_form(changeset), do: {:error, Map.put(changeset, :action, :insert)}
 
-  # The report and the decision to alert it commit together, so a stored
-  # report is always either sent or waiting for the next alert.
+  # The report commits before the alert is decided, so a failure to send or
+  # queue the alert can neither lose the report nor fail the visitor's form.
   defp record(form, target) do
-    Repo.transaction(fn ->
-      case AbuseReportQueries.insert(AbuseReportSchema.create_changeset(form, target)) do
-        {:ok, report} ->
-          :ok = Alerting.report_stored()
-          report
-
-        {:error, changeset} ->
-          Repo.rollback(changeset)
-      end
-    end)
+    with {:ok, report} <-
+           AbuseReportQueries.insert(AbuseReportSchema.create_changeset(form, target)) do
+      :ok = Alerting.report_stored()
+      {:ok, report}
+    end
   end
 
   defp target(profile, opts) do

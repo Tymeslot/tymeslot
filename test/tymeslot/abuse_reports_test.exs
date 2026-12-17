@@ -15,6 +15,9 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Test.FailingAdminAlertNotifier
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Test.ReservingDemoProvider
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -36,6 +39,11 @@ defmodule Tymeslot.AbuseReportsTest do
     do: AbuseReports.submit(profile.username, params, Keyword.put_new(opts, :source, @source))
 
   defp reports, do: Repo.all(AbuseReportSchema)
+
+  defp fail_alerts,
+    do: with_scoped_config(:tymeslot, :admin_alerts_impl, FailingAdminAlertNotifier)
+
+  defp unsent?(report), do: Repo.reload!(report).alerted_at == nil
 
   describe "submit/3" do
     test "stores the report and alerts it at once", %{profile: profile} do
@@ -276,6 +284,36 @@ defmodule Tymeslot.AbuseReportsTest do
                "26 abuse report(s) about 1 page(s): 26 spam. 1 more are stored but not quoted below."
     end
 
+    test "keeps a report whose end-of-hour alert cannot be queued", %{profile: profile} do
+      LogCapture.attach(scope: :test)
+      JobRefusal.refuse_inserts(JobRefusal.worker(AbuseReportAlertWorker))
+
+      assert {:ok, waiting} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+      assert unsent?(waiting)
+      assert all_enqueued(worker: AbuseReportAlertWorker) == []
+      LogCapture.await_log("Abuse report alert could not be queued")
+
+      assert :ok = AbuseReports.send_unsent_alerts()
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [waiting.id]
+    end
+
+    test "leaves the reports unsent while the alert fails, and sends them on a later run",
+         %{profile: profile} do
+      assert {:ok, waiting} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+      fail_alerts()
+
+      assert {:error, {:alert, %RuntimeError{}}} = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:attempted, :abuse_report_received}
+      assert unsent?(waiting)
+
+      capture_scoped_admin_alerts()
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [waiting.id]
+      refute unsent?(waiting)
+    end
+
     test "still sends a report whose account is deleted before the alert", %{profile: profile} do
       assert {:ok, waiting} = submit(profile, %{"reason" => "phishing"}, source: "198.51.100.2")
       assert {:ok, _deleted} = AccountDeletion.delete_account(profile.user)
@@ -284,6 +322,36 @@ defmodule Tymeslot.AbuseReportsTest do
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert payload.report_ids == [waiting.id]
       assert payload.pages =~ "/#{profile.username} (user #{profile.user_id}, account deleted)"
+    end
+  end
+
+  describe "a report whose alert fails" do
+    test "is kept, and queued for the worker to retry at once", %{profile: profile} do
+      fail_alerts()
+
+      assert {:ok, report} = submit(profile, %{"reason" => "phishing"})
+      assert_receive {:attempted, :abuse_report_received}
+      assert [%AbuseReportSchema{alerted_at: nil}] = reports()
+
+      assert [%Oban.Job{scheduled_at: at}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(at, Clock.utc_now(), :second), 0, 5
+
+      capture_scoped_admin_alerts()
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [report.id]
+      refute unsent?(report)
+    end
+
+    test "is kept when the retry cannot be queued either", %{profile: profile} do
+      LogCapture.attach(scope: :test)
+      fail_alerts()
+      JobRefusal.refuse_inserts(JobRefusal.worker(AbuseReportAlertWorker))
+
+      assert {:ok, report} = submit(profile, %{"reason" => "phishing"})
+      assert unsent?(report)
+      assert all_enqueued(worker: AbuseReportAlertWorker) == []
+      LogCapture.await_log("Abuse report alert could not be queued")
     end
   end
 
