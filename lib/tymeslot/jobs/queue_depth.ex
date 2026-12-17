@@ -14,6 +14,9 @@ defmodule Tymeslot.Jobs.QueueDepth do
   sandboxed Repo a poller cannot query.
   """
 
+  require Logger
+
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.ObanJobQueries
 
   @event [:tymeslot, :jobs, :queue_depth]
@@ -31,6 +34,10 @@ defmodule Tymeslot.Jobs.QueueDepth do
 
   @doc """
   Emits one `[:tymeslot, :jobs, :queue_depth]` event per configured queue.
+
+  A poll that fails is logged and skipped, never raised: `:telemetry_poller`
+  drops a measurement that raises for the rest of the node's life, so a
+  single pool timeout or database restart would end the counts for good.
   """
   @spec measure() :: :ok
   def measure do
@@ -40,6 +47,13 @@ defmodule Tymeslot.Jobs.QueueDepth do
       measurements = Map.new(@states, &{&1, Map.get(counts, {queue, &1}, 0)})
       :telemetry.execute(@event, measurements, %{queue: queue})
     end)
+  rescue
+    exception ->
+      Logger.warning("Job queue depth poll failed; the next poll retries",
+        reason: LogFormat.reason(exception)
+      )
+
+      :ok
   end
 
   # The running queues, and any other queue that holds jobs: one a deployment

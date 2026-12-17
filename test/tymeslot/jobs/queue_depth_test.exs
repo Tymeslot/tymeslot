@@ -6,6 +6,7 @@ defmodule Tymeslot.Jobs.QueueDepthTest do
   alias Ecto.Changeset
   alias Oban.Job
   alias Tymeslot.Jobs.QueueDepth
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Test.TelemetryCapture
 
   @event [:tymeslot, :jobs, :queue_depth]
@@ -27,6 +28,19 @@ defmodule Tymeslot.Jobs.QueueDepthTest do
 
       assert_received {@event, ^ref, %{available: 0, scheduled: 1, retryable: 0, executing: 0},
                        %{queue: "webhooks"}}
+    end
+  end
+
+  describe "polling" do
+    # The poller's own process holds no sandbox connection, so its first poll
+    # raises inside the query, as a pool timeout would in production.
+    test "keeps the measurement after a poll fails" do
+      LogCapture.attach()
+      start_supervised!(QueueDepth)
+
+      LogCapture.await_log("Job queue depth poll failed")
+
+      assert :telemetry_poller.list_measurements(QueueDepth) == [{QueueDepth, :measure, []}]
     end
   end
 
