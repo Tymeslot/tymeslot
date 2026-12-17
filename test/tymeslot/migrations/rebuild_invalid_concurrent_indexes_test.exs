@@ -28,8 +28,10 @@ defmodule Tymeslot.Migrations.RebuildInvalidConcurrentIndexesTest do
 
   @version 20_260_916_121_722
 
+  # The migration also lists `payment_transactions_host_deleted_at_index`, whose
+  # table `20261217114532_drop_unused_billing_tables` dropped; with the index
+  # gone, the migration finds it missing and leaves it alone, as below.
   @indexes ~w(
-    payment_transactions_host_deleted_at_index
     booking_payments_stale_pending_index
     connect_accounts_user_id_live_unique_index
     connect_accounts_stripe_account_id_live_unique_index
@@ -88,11 +90,11 @@ defmodule Tymeslot.Migrations.RebuildInvalidConcurrentIndexesTest do
   end
 
   test "does not recreate an index that is missing" do
-    Repo.query!("DROP INDEX payment_transactions_host_deleted_at_index")
+    Repo.query!("DROP INDEX meetings_organizer_utm_source_index")
 
     MigrationRunner.rerun!(@version)
 
-    assert definition("payment_transactions_host_deleted_at_index") == nil
+    assert definition("meetings_organizer_utm_source_index") == nil
   end
 
   # Building a unique index over rows that violate it fails, and a failed

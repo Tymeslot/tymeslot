@@ -76,6 +76,8 @@ defmodule Tymeslot.Migrations.DirtySeedMigrationTest do
   # never a routine response to a red build.
   @seed_schema_version 20_260_702_180_350
 
+  @drop_unused_billing_tables 20_261_217_114_532
+
   # The seed file repeats the pinned version in a machine-readable header line
   # so a human reading the SQL knows which schema to write against. This test is
   # the authority; the assertion below keeps the two from drifting apart.
@@ -464,9 +466,24 @@ defmodule Tymeslot.Migrations.DirtySeedMigrationTest do
     value
   end
 
+  # `20261217114532_drop_unused_billing_tables` refuses, by design, to drop
+  # billing tables that still hold rows, and the seed has payment_transactions
+  # rows. The run stops there as a real installation would, then takes the step
+  # the refusal tells the operator to take and carries on.
   defp run_remaining_migrations! do
-    Migrator.run(Tymeslot.Repo, migrations_path(), :up, all: true)
+    before_refusal = migrate!(to: @drop_unused_billing_tables - 1)
+
+    assert_raise Ecto.MigrationError, ~r/still hold rows: payment_transactions\./, fn ->
+      migrate!(to: @drop_unused_billing_tables)
+    end
+
+    SQL.query!(Tymeslot.Repo, "DROP TABLE subscription_invoices, payment_transactions", [])
+
+    before_refusal ++ migrate!(all: true)
   rescue
+    error in ExUnit.AssertionError ->
+      reraise error, __STACKTRACE__
+
     error ->
       reraise """
               A migration after #{@seed_schema_version} failed against the dirty seed data.
@@ -480,6 +497,8 @@ defmodule Tymeslot.Migrations.DirtySeedMigrationTest do
               """,
               __STACKTRACE__
   end
+
+  defp migrate!(opts), do: Migrator.run(Tymeslot.Repo, migrations_path(), :up, opts)
 
   defp all_migration_versions do
     migrations_path()
