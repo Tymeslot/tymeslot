@@ -68,6 +68,7 @@ defmodule Tymeslot.Auth.AccountDeletion do
           {:ok, UserSchema.t()} | {:error, Operator.error()}
   def delete_account_now(actor, user_id, opts \\ []) do
     with {:ok, pending} <- Operator.delete_now(actor, user_id, opts) do
+      Telemetry.account_deletion(:requested, :operator)
       Telemetry.admin_action(:delete_user)
       {:ok, pending}
     end

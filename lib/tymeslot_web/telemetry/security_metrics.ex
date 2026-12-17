@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Telemetry.SecurityMetrics do
       counter("tymeslot.rate_limit.refused.count",
         tags: [:limit],
         description:
-          "Actions refused by a rate limit, by limit. Each refusal counts once, whichever flow reports it."
+          "Actions refused by a rate limit, by limit. Each refusal counts once, whichever flow reports it. The login_* limits also refuse account changes that re-check the password, not only sign-ins."
       )
     ]
   end

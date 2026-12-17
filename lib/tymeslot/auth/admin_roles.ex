@@ -100,7 +100,7 @@ defmodule Tymeslot.Auth.AdminRoles do
       guard. Ignored for any other actor.
 
   Returns:
-    * `{:ok, %UserSchema{}}` on success
+    * `{:ok, %UserSchema{}}` on success (or if the user is not an admin)
     * `{:error, :admin_ui_disabled}` if the admin UI feature flag is off
     * `{:error, :forbidden}` if the actor is not a current admin or `:cli`
     * `{:error, :not_found}` if no user has that ID
@@ -115,9 +115,9 @@ defmodule Tymeslot.Auth.AdminRoles do
     force? = actor == :cli and Keyword.get(opts, :force, false) == true
 
     with :ok <- ensure_admin_ui_enabled(),
-         {:ok, user} <-
+         {:ok, {outcome, user}} <-
            Repo.transaction(fn -> demote_in_transaction(actor, target_user_id, force?) end) do
-      Telemetry.admin_action(:demote)
+      if outcome == :demoted, do: Telemetry.admin_action(:demote)
       {:ok, user}
     end
   end
@@ -172,6 +172,9 @@ defmodule Tymeslot.Auth.AdminRoles do
       {:error, :not_found} ->
         Repo.rollback(:not_found)
 
+      {:ok, %UserSchema{is_admin: false} = target} ->
+        {:not_admin, target}
+
       {:ok, target} ->
         apply_demotion(actor, target, force?)
     end
@@ -186,7 +189,7 @@ defmodule Tymeslot.Auth.AdminRoles do
         case AdminUserQueries.set_admin(target, false) do
           {:ok, updated} ->
             log_role_change(:demote, actor, updated.id)
-            updated
+            {:demoted, updated}
 
           {:error, changeset} ->
             Repo.rollback(changeset)
@@ -250,9 +253,6 @@ defmodule Tymeslot.Auth.AdminRoles do
 
   # A forced CLI demotion skips the guard: it is the operator escape hatch.
   defp check_last_admin(_target, true = _force?), do: :ok
-
-  # Target is already not an admin, so there is no risk of stranding the install.
-  defp check_last_admin(%UserSchema{is_admin: false}, _force?), do: :ok
 
   # Counts the admins who could still sign in once the target is demoted,
   # rather than bare `is_admin` rows: an admin who is unverified, or whose only

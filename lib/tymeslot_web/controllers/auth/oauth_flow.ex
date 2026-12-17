@@ -113,9 +113,9 @@ defmodule TymeslotWeb.OAuthFlow do
   @spec handle_invitation_callback(Plug.Conn.t(), oauth_callback_params(), String.t()) ::
           invitation_result()
   def handle_invitation_callback(conn, %{provider: provider} = params, token) do
-    conn
-    |> accept_invitation(params, token)
-    |> report_callback(provider)
+    result = accept_invitation(conn, params, token)
+    report_callback(result, provider)
+    result
   end
 
   defp accept_invitation(conn, %{code: code, state: state, provider: provider}, token) do
@@ -166,9 +166,9 @@ defmodule TymeslotWeb.OAuthFlow do
   """
   @spec handle_oauth_callback(Plug.Conn.t(), oauth_callback_params()) :: flow_result()
   def handle_oauth_callback(conn, %{provider: provider} = params) do
-    conn
-    |> resolve_callback(params)
-    |> report_callback(provider)
+    result = resolve_callback(conn, params)
+    report_callback(result, provider)
+    result
   end
 
   defp resolve_callback(conn, %{code: code, state: state, provider: provider}) do
@@ -207,7 +207,6 @@ defmodule TymeslotWeb.OAuthFlow do
   defp report_callback(result, provider) do
     {outcome, reason} = callback_outcome(result)
     Telemetry.oauth_completed(provider, outcome, reason)
-    result
   end
 
   defp callback_outcome({:ok, _conn, _provider}), do: {:success, :none}

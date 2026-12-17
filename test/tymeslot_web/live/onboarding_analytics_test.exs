@@ -24,7 +24,7 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
   alias Tymeslot.Onboarding
   alias Tymeslot.Repo
   alias Tymeslot.Test.TelemetryCapture
-  alias TymeslotWeb.OnboardingLive.StepTelemetry
+  alias TymeslotWeb.OnboardingLive
 
   setup :verify_on_exit!
 
@@ -157,14 +157,36 @@ defmodule TymeslotWeb.OnboardingAnalyticsTest do
       refute_received {@step, ^ref, _measurements, %{step: :connect_calendar, action: :viewed}}
     end
 
+    # The debug routes are mounted only under `:dev_routes`, which the test
+    # environment leaves off, so the landing is driven through the view's own
+    # `handle_params/3`, as `OnboardingDebugFixturesTest` does.
     test "a debug route replays the wizard without counting it" do
       ref = TelemetryCapture.attach([@step])
+      user = insert(:user, onboarding_completed_at: nil)
+      profile = insert(:profile, user: user, username: "debugwalk")
 
-      for action <- [:debug_welcome, :debug_step] do
-        socket = %{assigns: %{live_action: action}}
-        assert StepTelemetry.track(socket, :profile, :viewed) == :ok
-      end
+      socket = %Phoenix.LiveView.Socket{
+        assigns: %{
+          __changed__: %{},
+          flash: %{},
+          current_user: user,
+          connected_calendars: [],
+          booking_page_live: false,
+          profile: profile,
+          reveal_key: 0,
+          patched_step: nil,
+          live_action: :debug_step
+        }
+      }
 
+      assert {:noreply, landed} =
+               OnboardingLive.handle_params(
+                 %{"step" => "profile"},
+                 "http://localhost:4000/dev/onboarding/profile",
+                 socket
+               )
+
+      assert landed.assigns.current_step == :profile
       refute_received {@step, ^ref, _measurements, _metadata}
     end
   end

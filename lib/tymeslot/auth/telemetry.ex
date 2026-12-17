@@ -21,7 +21,8 @@ defmodule Tymeslot.Auth.Telemetry do
   @type password_reset_stage :: :requested | :token_invalid | :completed
   @type email_change_stage :: :requested | :verified | :cancelled
   @type deletion_stage :: :requested | :restored | :completed
-  @type deletion_trigger :: :user | :grace_elapsed | :abandoned_signup | :operator
+  @type deletion_trigger ::
+          :user | :grace_elapsed | :abandoned_signup | :operator | :invitation_revoked
   @type admin_action ::
           :invite | :resend_invitation | :revoke_invitation | :promote | :demote | :delete_user
 
@@ -111,7 +112,7 @@ defmodule Tymeslot.Auth.Telemetry do
   @spec account_deletion(deletion_stage(), deletion_trigger(), String.t() | nil) :: :ok
   def account_deletion(stage, trigger, reason \\ nil)
       when stage in [:requested, :restored, :completed] and
-             trigger in [:user, :grace_elapsed, :abandoned_signup, :operator] do
+             trigger in [:user, :grace_elapsed, :abandoned_signup, :operator, :invitation_revoked] do
     execute([:account_deletion], %{
       stage: stage,
       trigger: trigger,

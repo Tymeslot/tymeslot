@@ -172,7 +172,10 @@ defmodule Tymeslot.Auth.Invitations do
   # role change): only a still pending invitation is cancelled, and its link
   # stops working in the same commit.
   defp revoke_and_delete(actor, user_id) do
-    Operator.delete_now(actor, user_id, on_target: &revoke_pending/1)
+    Operator.delete_now(actor, user_id,
+      on_target: &revoke_pending/1,
+      trigger: :invitation_revoked
+    )
   end
 
   defp revoke_pending(user) do

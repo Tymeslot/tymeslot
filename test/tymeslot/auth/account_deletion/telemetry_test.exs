@@ -11,11 +11,13 @@ defmodule Tymeslot.Auth.AccountDeletion.TelemetryTest do
   @moduletag :auth
   @moduletag :integration
 
+  import Ecto.Query, only: [from: 2]
   import Tymeslot.AuthTestHelpers, only: [isolated_request_opts: 0]
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.Factory
 
   alias Tymeslot.Auth.AccountDeletion
+  alias Tymeslot.Auth.Invitations
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Repo
   alias Tymeslot.Test.TelemetryCapture
@@ -123,6 +125,27 @@ defmodule Tymeslot.Auth.AccountDeletion.TelemetryTest do
       refute_received {@admin_action, ^ref, _measurements, _metadata}
     end
 
+    test "cancelling an invitation is not an operator deletion", %{ref: ref} do
+      admin = insert(:user, is_admin: true)
+      {:ok, invitee} = Invitations.invite(admin, "mistyped@example.com")
+
+      assert {:ok, _revoked} = Invitations.revoke(admin, invitee.id)
+
+      assert_received {@admin_action, ^ref, %{count: 1}, %{action: :revoke_invitation}}
+      refute_received {@admin_action, ^ref, _measurements, %{action: :delete_user}}
+      refute_received {@deletion, ^ref, _measurements, _metadata}
+
+      assert [job] = all_enqueued(worker: AccountDeletionWorker, args: %{"user_id" => invitee.id})
+      assert job.args["trigger"] == "invitation_revoked"
+
+      assert :ok = perform_job(AccountDeletionWorker, job.args)
+
+      assert_received {@deletion, ^ref, %{count: 1},
+                       %{stage: :completed, trigger: :invitation_revoked, reason: :none}}
+
+      refute Repo.get(UserSchema, invitee.id)
+    end
+
     test "is completed by the job it queued, as the operator's deletion", %{ref: ref} do
       admin = insert(:user, is_admin: true)
       target = insert(:user)
@@ -141,6 +164,40 @@ defmodule Tymeslot.Auth.AccountDeletion.TelemetryTest do
   end
 
   describe "completed" do
+    test "a user's own deletion is completed as theirs, not as the grace period running out", %{
+      ref: ref
+    } do
+      user = insert(:user)
+      assert {:ok, _pending} = request(user, %{"current_password" => @password})
+
+      assert [job] = all_enqueued(worker: AccountDeletionWorker, args: %{"user_id" => user.id})
+      assert job.args["trigger"] == "user"
+
+      # The job runs once the grace period is over.
+      Repo.update_all(
+        from(u in UserSchema, where: u.id == ^user.id),
+        set: [deletion_scheduled_at: DateTime.add(DateTime.utc_now(:second), -60, :second)]
+      )
+
+      assert :ok = perform_job(AccountDeletionWorker, job.args)
+
+      assert_received {@deletion, ^ref, %{count: 1},
+                       %{stage: :completed, trigger: :user, reason: :none}}
+
+      refute Repo.get(UserSchema, user.id)
+    end
+
+    test "a job queued without a trigger, or with one nobody knows, reads as the grace period", %{
+      ref: ref
+    } do
+      user = pending_user(DateTime.add(DateTime.utc_now(:second), -60, :second))
+
+      assert :ok = perform_job(AccountDeletionWorker, %{"user_id" => user.id, "trigger" => "x"})
+
+      assert_received {@deletion, ^ref, %{count: 1},
+                       %{stage: :completed, trigger: :grace_elapsed, reason: :none}}
+    end
+
     test "a deletion whose grace period ran out is counted once", %{ref: ref} do
       user = pending_user(DateTime.add(DateTime.utc_now(:second), -60, :second))
 

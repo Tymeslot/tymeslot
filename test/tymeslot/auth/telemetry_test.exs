@@ -348,6 +348,17 @@ defmodule Tymeslot.Auth.TelemetryTest do
       assert_received {@admin_action, ^ref, %{count: 1}, %{action: :demote}}
     end
 
+    test "demoting someone who is not an admin counts nothing" do
+      admin = insert(:user, is_admin: true)
+      target = insert(:user, is_admin: false)
+      ref = TelemetryCapture.attach([@admin_action])
+
+      assert {:ok, user} = AdminRoles.demote(admin, target.id)
+
+      refute user.is_admin
+      refute_received {@admin_action, ^ref, _measurements, _metadata}
+    end
+
     test "a refused role change counts nothing" do
       actor = insert(:user)
       target = insert(:user)

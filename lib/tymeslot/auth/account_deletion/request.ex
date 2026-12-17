@@ -144,7 +144,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
   # advisory-lock contention), and not proof it is missing either: the sweep
   # is the safety net, so it is only logged.
   defp queue_deletion(pending) do
-    case AccountDeletionWorker.schedule(pending.id, pending.deletion_scheduled_at) do
+    case AccountDeletionWorker.schedule(pending.id, pending.deletion_scheduled_at, trigger: :user) do
       {:ok, %Oban.Job{conflict?: true}} ->
         Logger.info("Account deletion job not queued: one is already queued or running",
           user_id: pending.id
