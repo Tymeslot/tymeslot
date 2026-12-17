@@ -5,6 +5,7 @@ defmodule Tymeslot.Security.BanTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.ProcessScope
   alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
@@ -12,6 +13,7 @@ defmodule Tymeslot.Security.BanTest do
   @ip "203.0.113.9"
   @other "198.51.100.7"
   @minute_us 60_000_000
+  @day_us 24 * 60 * @minute_us
 
   describe "ban/3 and check/1" do
     test "refuses the banned source until the ban ends, and no other" do
@@ -115,11 +117,65 @@ defmodule Tymeslot.Security.BanTest do
       assert {:banned, 600_000} = Ban.check(@ip, %{}, later)
     end
 
+    test "one limit refused many times keeps a single row of evidence" do
+      now = Ban.now()
+
+      for offset <- 1..1_000,
+          do: Ban.signal(@ip, {:rate_limited, :altcha_challenge}, now + offset)
+
+      assert evidence_rows(@ip) == 1
+      assert Ban.check(@ip, %{}, now + 1_000) == :ok
+    end
+
+    test "a limit's latest refusal keeps it counting for ten minutes" do
+      now = Ban.now()
+      Ban.signal(@ip, {:rate_limited, :booking_submit}, now)
+      Ban.signal(@ip, {:rate_limited, :booking_submit}, now + 5 * @minute_us)
+
+      later = now + 12 * @minute_us
+      Ban.signal(@ip, {:rate_limited, :meeting_cancel}, later)
+      Ban.signal(@ip, {:rate_limited, :guest_rsvp}, later)
+
+      assert {:banned, _wait} = Ban.check(@ip, %{}, later)
+    end
+
     test "never records evidence against an exempt address" do
       now = Ban.now()
       for _probe <- 1..5, do: Ban.signal("10.0.0.1", :scanner_probe, now)
 
       assert Ban.check("10.0.0.1", %{}, now) == :ok
+    end
+  end
+
+  describe "sweep/1" do
+    test "removes evidence that has run out and keeps the rest" do
+      now = Ban.now()
+      Ban.signal(@ip, :scanner_probe, now - 10 * @minute_us)
+      Ban.signal(@other, :scanner_probe, now - 10 * @minute_us + 1)
+
+      Ban.sweep(now)
+
+      assert evidence_rows(@ip) == 0
+      assert evidence_rows(@other) == 1
+    end
+
+    test "removes a ban whose offence is forgotten" do
+      now = Ban.now()
+      Ban.ban(@ip, :timer.minutes(10), "manual", now - @day_us - 10 * @minute_us)
+
+      Ban.sweep(now)
+
+      assert ban_rows(@ip) == 0
+    end
+
+    test "keeps an ended ban's offence for the next ban's length" do
+      now = Ban.now()
+      Ban.ban(@ip, :timer.minutes(10), "manual", now - 20 * @minute_us)
+
+      Ban.sweep(now)
+      probe_until_banned(@ip, now)
+
+      assert {:banned, 1_200_000} = Ban.check(@ip, %{}, now)
     end
   end
 
@@ -173,6 +229,13 @@ defmodule Tymeslot.Security.BanTest do
     |> Stream.repeatedly()
     |> Enum.find(&match?({:error, :rate_limited, _message}, &1))
   end
+
+  defp evidence_rows(ip),
+    do: :ets.select_count(Ban.Signals, [{{{scoped(ip), :_}, :_}, [], [true]}])
+
+  defp ban_rows(ip), do: length(:ets.lookup(Ban.Bans, scoped(ip)))
+
+  defp scoped(ip), do: {ProcessScope.current(), RateLimiter.source_key(ip)}
 
   defp events(event_type),
     do: Enum.filter(LogCapture.drain(), &(&1.meta[:event_type] == event_type))

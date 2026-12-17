@@ -106,7 +106,7 @@ defmodule Tymeslot.Security.Ban do
   def lift(ip) do
     key = scoped(ip)
     :ets.delete(@bans, key)
-    :ets.delete(@signals, key)
+    forget_evidence(key)
     :ok
   rescue
     error in ArgumentError -> restart_gap(error, __STACKTRACE__)
@@ -128,11 +128,18 @@ defmodule Tymeslot.Security.Ban do
     error in ArgumentError -> restart_gap(error, __STACKTRACE__)
   end
 
+  # Evidence rows are `{{key, item}, expires_at}` in an ordered set, so a
+  # source's rows are one contiguous range that the selects below walk without
+  # scanning the table. A limit's refusals share one item, `{:rate_limited,
+  # name}`, and each refusal only moves its expiry; each probe is an item of its
+  # own. Enough evidence bans the source and clears its rows, so between bans a
+  # source holds at most two limit rows and four probe rows, however often it
+  # hits one limit.
   defp record(key, signal, ip, now) do
-    :ets.select_delete(@signals, [{{key, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
-    :ets.insert(@signals, {key, signal, now + @evidence_window_us})
+    :ets.select_delete(@signals, [{{{key, :_}, :"$1"}, [{:"=<", :"$1", now}], [true]}])
+    :ets.insert(@signals, {{key, item(signal)}, now + @evidence_window_us})
 
-    case evidence(:ets.lookup(@signals, key)) do
+    case evidence(:ets.select(@signals, [{{{key, :"$1"}, :_}, [], [:"$1"]}])) do
       nil ->
         :ok
 
@@ -143,20 +150,30 @@ defmodule Tymeslot.Security.Ban do
     end
   end
 
-  defp evidence(rows) do
-    signals = Enum.map(rows, &elem(&1, 1))
-    limits = for {:rate_limited, name} <- signals, uniq: true, do: name
+  defp item(:scanner_probe), do: {:scanner_probe, :erlang.unique_integer()}
+  defp item({:rate_limited, _name} = signal), do: signal
+
+  defp evidence(items) do
+    limits = for {:rate_limited, name} <- items, do: name
 
     cond do
-      Enum.count(signals, &(&1 == :scanner_probe)) >= @probes_for_ban -> "scanner probes"
-      length(limits) >= @limits_for_ban -> "refused by #{Enum.join(Enum.sort(limits), ", ")}"
-      true -> nil
+      Enum.count(items, &match?({:scanner_probe, _id}, &1)) >= @probes_for_ban ->
+        "scanner probes"
+
+      length(limits) >= @limits_for_ban ->
+        "refused by #{Enum.join(Enum.sort(limits), ", ")}"
+
+      true ->
+        nil
     end
   end
 
+  defp forget_evidence(key),
+    do: :ets.select_delete(@signals, [{{{key, :_}, :_}, [], [true]}])
+
   defp impose(key, until, strikes, ip, reason, now) do
     :ets.insert(@bans, {key, until, strikes, until + @strike_memory_us, now})
-    :ets.delete(@signals, key)
+    forget_evidence(key)
 
     SecurityLogger.log_security_event(
       "source_banned",
@@ -238,7 +255,7 @@ defmodule Tymeslot.Security.Ban do
   @spec sweep(integer()) :: :ok
   def sweep(now \\ now()) do
     :ets.select_delete(@bans, [{{:_, :_, :_, :"$1", :_}, [{:"=<", :"$1", now}], [true]}])
-    :ets.select_delete(@signals, [{{:_, :_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
+    :ets.select_delete(@signals, [{{:_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
     :ok
   end
 
@@ -249,7 +266,7 @@ defmodule Tymeslot.Security.Ban do
 
   @impl GenServer
   def init(opts) do
-    for {table, type} <- [{@bans, :set}, {@signals, :duplicate_bag}] do
+    for {table, type} <- [{@bans, :set}, {@signals, :ordered_set}] do
       :ets.new(table, [
         :named_table,
         type,
