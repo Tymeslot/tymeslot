@@ -9,8 +9,8 @@ defmodule Tymeslot.Analytics.Telemetry do
   return value is discarded, so without this every dropped or failed write
   was silent. The attached handler logs the outcomes that represent lost or
   dropped data; the healthy paths are counted only, to avoid per-request log
-  noise. Every outcome is also available as a counter to any metrics reporter
-  that gets attached later (see `TymeslotWeb.Telemetry.metrics/0`).
+  noise. Every outcome is also counted by outcome in
+  `TymeslotWeb.Telemetry.metrics/0`.
   """
 
   require Logger

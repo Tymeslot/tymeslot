@@ -1,0 +1,83 @@
+defmodule TymeslotWeb.TelemetryTest do
+  use ExUnit.Case, async: true
+
+  @moduletag :unit
+  @moduletag :infrastructure
+
+  import Tymeslot.ConfigTestHelpers
+
+  alias TymeslotWeb.Telemetry
+
+  # Values that are unique to a person, a booking or a request. Each distinct
+  # value would become a series of its own.
+  @unbounded_tags ~w(user_id profile_id meeting_id integration_id uid email key url error
+                     last_error event params)a
+
+  @span_suffixes [:start, :stop, :exception]
+
+  @emitters [":telemetry.execute", ":telemetry.span", "Metrics.time_operation"]
+
+  describe "metrics/0" do
+    test "names only Tymeslot events that something in lib/ emits" do
+      sources = Enum.map(Path.wildcard("lib/**/*.ex"), &File.read!/1)
+
+      # Ecto emits the repos' query events under each repo's own prefix.
+      repo_events = for repo <- [Tymeslot.Repo], do: repo.config()[:telemetry_prefix] ++ [:query]
+
+      unemitted =
+        for %{event_name: [:tymeslot | rest] = event} <- Telemetry.metrics(),
+            event not in repo_events,
+            not emitted?(rest, sources),
+            uniq: true,
+            do: event
+
+      assert unemitted == []
+    end
+
+    test "tags no metric with a per-person or per-request value" do
+      offending =
+        for metric <- Telemetry.metrics(),
+            tag <- metric.tags,
+            tag in @unbounded_tags,
+            do: {metric.name, tag}
+
+      assert offending == []
+    end
+
+    test "measures the queries of every repo the deployment watches" do
+      with_scoped_config(:tymeslot, pool_pressure_repos: [Tymeslot.Repo])
+
+      events = MapSet.new(Telemetry.metrics(), & &1.event_name)
+
+      assert MapSet.member?(events, [:tymeslot, :repo, :query])
+    end
+
+    test "groups responses by status class" do
+      metric = Enum.find(Telemetry.metrics(), &(&1.name == [:phoenix, :endpoint, :stop, :count]))
+
+      assert metric.tag_values.(%{conn: %Plug.Conn{status: 503}}) == %{status_class: "5xx"}
+      assert metric.tag_values.(%{conn: %Plug.Conn{status: 204}}) == %{status_class: "2xx"}
+    end
+
+    test "tags email deliveries by whether they failed" do
+      metric = Enum.find(Telemetry.metrics(), &(&1.name == [:swoosh, :deliver, :stop, :count]))
+
+      assert metric.tag_values.(%{error: :timeout}) == %{result: :error}
+      assert metric.tag_values.(%{mailer: Tymeslot.Mailer}) == %{result: :ok}
+    end
+  end
+
+  # An event counts as emitted when a file that emits telemetry names its last
+  # segment, and every one of its segments appears somewhere in lib/: event
+  # prefixes are often module attributes or a helper's default, apart from the
+  # name the call site passes.
+  defp emitted?(segments, sources) do
+    segments = Enum.reject(segments, &(&1 in @span_suffixes))
+    last = ":" <> Atom.to_string(List.last(segments))
+
+    Enum.any?(sources, &(String.contains?(&1, last) and String.contains?(&1, @emitters))) and
+      Enum.all?(segments, fn segment ->
+        Enum.any?(sources, &String.contains?(&1, ":" <> Atom.to_string(segment)))
+      end)
+  end
+end
