@@ -33,6 +33,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -53,6 +54,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
 
   @spec render(variant(), Meeting.t()) :: Swoosh.Email.t()
   def render(variant, %Meeting{} = meeting) when variant in [:declined, :expired] do
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -84,6 +86,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
           mjml_content,
           headline({variant, kind}),
           preheader({variant, kind}, meeting),
+          report_url: report_url,
           intent: :cancelled,
           eyebrow: eyebrow({variant, kind}),
           stage_title: headline({variant, kind}),
@@ -103,6 +106,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestOutcome do
       )
       |> html_body(html_body)
       |> text_body(text_body_for({variant, kind}, meeting, details, locale))
+      |> ReportLine.put_text(report_url)
       |> maybe_cancel_calendar_entry(kind, meeting, locale)
     end)
   end

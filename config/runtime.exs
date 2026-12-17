@@ -525,6 +525,14 @@ if System.get_env("ADMIN_ALERTS_ENABLED") in ["true", "1", "yes"] do
   config :tymeslot, :admin_alerts_enabled, true
 end
 
+# Abuse reports — disabled by default; see `:abuse_reports_enabled` in
+# config.exs. Reports are delivered as admin alerts.
+case System.get_env("ABUSE_REPORTS_ENABLED") do
+  value when value in ["true", "1", "yes"] -> config :tymeslot, :abuse_reports_enabled, true
+  value when value in ["false", "0", "no"] -> config :tymeslot, :abuse_reports_enabled, false
+  _unset -> :ok
+end
+
 case System.get_env("ADMIN_ALERT_EMAIL") do
   nil -> :ok
   "" -> :ok

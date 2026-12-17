@@ -38,6 +38,8 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
   18. The record of which addresses each account was charged to email about
       each calendar event, 395 days after it was made (see
       `Tymeslot.AccountLimits.SendingBudget.prune_records/1`)
+  19. Abuse reports, a year after they were made (see
+      `Tymeslot.AbuseReports.prune_older_than/1`)
 
   Ensures the database doesn't grow indefinitely by removing
   old records based on configured retention periods.
@@ -50,6 +52,7 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
 
   require Logger
 
+  alias Tymeslot.AbuseReports
   alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Analytics
   alias Tymeslot.Auth.AccountDeletion
@@ -147,6 +150,13 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
       config_key: :sending_budget_record_days,
       default_days: 395,
       prune: {SendingBudget, :prune_records}
+    },
+    %{
+      name: "abuse report",
+      args_key: "abuse_report_retention_days",
+      config_key: :abuse_report_days,
+      default_days: 365,
+      prune: {AbuseReports, :prune_older_than}
     }
   ]
 

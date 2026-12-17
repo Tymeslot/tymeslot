@@ -614,3 +614,103 @@ msgstr "Möglicherweise wurde er abgesagt oder auf eine andere Zeit verschoben, 
 #, elixir-autogen, elixir-format
 msgid "This meeting can't be added to a calendar"
 msgstr "Dieser Termin kann nicht in einen Kalender eingetragen werden"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Choose a reason"
+msgstr "Grund auswählen"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Harmful or illegal content"
+msgstr "Schädliche oder rechtswidrige Inhalte"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "It pretends to be someone else"
+msgstr "Die Seite gibt sich als jemand anderes aus"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Phishing: it asks for passwords, payment or personal details"
+msgstr "Phishing: Die Seite verlangt Passwörter, Zahlungsdaten oder persönliche Daten"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Report this page"
+msgstr "Diese Seite melden"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Send report"
+msgstr "Meldung senden"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Sending…"
+msgstr "Wird gesendet…"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Something else"
+msgstr "Etwas anderes"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Spam or unwanted messages"
+msgstr "Spam oder unerwünschte Nachrichten"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Tell the people who run this site if the page at %{address} is being used for phishing, spam or another kind of abuse. Your report goes to them, never to the page's owner."
+msgstr "Teilen Sie den Betreibern dieser Website mit, wenn die Seite unter %{address} für Phishing, Spam oder anderen Missbrauch genutzt wird. Ihre Meldung geht an sie und niemals an den Inhaber der Seite."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Thank you for your report"
+msgstr "Vielen Dank für Ihre Meldung"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "The people who run this site will look into it. The page's owner is not told who reported it."
+msgstr "Die Betreiber dieser Website gehen der Sache nach. Der Inhaber der Seite erfährt nicht, wer sie gemeldet hat."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "The security check could not be completed. Please make sure JavaScript is enabled and that no browser extension is blocking it, then try again."
+msgstr "Die Sicherheitsprüfung konnte nicht abgeschlossen werden. Bitte stellen Sie sicher, dass JavaScript aktiviert ist und keine Browsererweiterung die Prüfung blockiert, und versuchen Sie es dann erneut."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "The security check failed. Please try again."
+msgstr "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "The security check needs a secure (HTTPS) connection, and this page was not loaded over one. Please open it over HTTPS and try again."
+msgstr "Die Sicherheitsprüfung erfordert eine sichere Verbindung (HTTPS), diese Seite wurde jedoch nicht über HTTPS geladen. Bitte öffnen Sie sie über HTTPS und versuchen Sie es erneut."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "There is no page at this address to report."
+msgstr "Unter dieser Adresse gibt es keine Seite, die gemeldet werden kann."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Too many reports from your connection. Please try again later."
+msgstr "Zu viele Meldungen von Ihrer Verbindung aus. Bitte versuchen Sie es später erneut."
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "What did you see? (optional)"
+msgstr "Was haben Sie gesehen? (optional)"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "What is wrong with it?"
+msgstr "Was stimmt mit der Seite nicht?"
+
+#: lib/tymeslot_web/live/abuse_report_live.ex
+#, elixir-autogen, elixir-format
+msgid "Your report could not be sent. Please try again later."
+msgstr "Ihre Meldung konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."

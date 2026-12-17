@@ -566,3 +566,18 @@ msgstr "Rezervováno přes vaši stránku „%{page}“"
 #, elixir-autogen, elixir-format
 msgid "Opens %{host}"
 msgstr "Otevře se %{host}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? %{report_link}"
+msgstr "Přišel vám tento e-mail nečekaně? %{report_link}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? Report it: %{url}"
+msgstr "Přišel vám tento e-mail nečekaně? Nahlásit: %{url}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Report it"
+msgstr "Nahlásit"

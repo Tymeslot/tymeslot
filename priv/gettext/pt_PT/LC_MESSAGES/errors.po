@@ -1058,3 +1058,8 @@ msgid "That is more people than your account can invite at once: up to %{count} 
 msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
 msgstr[0] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoa. Convide menos pessoas."
 msgstr[1] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoas. Convide menos pessoas."
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "abuse reports"
+msgstr "denúncias de abuso"

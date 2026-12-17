@@ -21,6 +21,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
   alias Tymeslot.Emails.Shared.{
     Buttons,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     SeriesSessions,
     Styles,
@@ -35,6 +36,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
   @spec render(:declined | :expired, String.t(), Tymeslot.Emails.SeriesBuilder.t()) ::
           Swoosh.Email.t()
   def render(variant, attendee_email, details) when variant in [:declined, :expired] do
+    report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -52,6 +54,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
 
       organizer_details =
         TemplateHelper.build_organizer_details(details,
+          report_url: report_url,
           intent: :cancelled,
           eyebrow: eyebrow(variant),
           stage_title: subject_line(variant, details),
@@ -68,6 +71,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequestOutcome do
       |> subject(subject_line(variant, details))
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(text(variant, details, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

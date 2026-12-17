@@ -175,6 +175,16 @@ defmodule TymeslotWeb.Router do
       live "/verify-booking/:token", BookingVerificationLive, :show
     end
 
+    # Reporting a host's page for abuse, from the link at the foot of their
+    # booking and poll pages and of the emails they cause; see
+    # `TymeslotWeb.AbuseReportLive`. "report" is a reserved username, so no
+    # booking page can claim these paths.
+    live_session :abuse_report,
+      session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
+      on_mount: [TymeslotWeb.Hooks.LocaleHook, TymeslotWeb.Hooks.ClientInfoHook] do
+      live "/report/:username", AbuseReportLive, :new
+    end
+
     # Public guest RSVP (accept/decline) from the tokenised email link.
     # GET renders a confirmation landing page (no mutation, so safe for link prefetchers).
     # POST performs the RSVP write (CSRF-protected via the pipeline).

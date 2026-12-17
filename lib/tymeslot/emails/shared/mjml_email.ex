@@ -23,7 +23,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   alias Swoosh.Attachment
   alias Tymeslot.AppEnv
   alias Tymeslot.Emails.Branding
-  alias Tymeslot.Emails.Shared.{AvatarHelper, Frame, Sanitise, Stage, Styles, Urls}
+  alias Tymeslot.Emails.Shared.{AvatarHelper, Frame, ReportLine, Sanitise, Stage, Styles, Urls}
   alias Tymeslot.Emails.Shared.Styles.{CSS, Tokens}
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Mailer
@@ -239,8 +239,9 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
   Renders the full MJML document for a transactional email.
 
   `organizer_details` carries the sender identity (organizer name, avatar,
-  optional title) and the required `:intent` and `:eyebrow` that drive the
-  stage band.
+  optional title), the required `:intent` and `:eyebrow` that drive the
+  stage band, and for an email to anyone but the host the `:report_url` of
+  the footer's abuse report line (`ReportLine`).
   """
   @spec base_mjml_template(String.t(), organizer_details()) :: String.t()
   def base_mjml_template(content, organizer_details) when is_map(organizer_details) do
@@ -270,7 +271,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
       stage: Stage.stage_band(intent, stage_eyebrow, stage_title, stage_subtitle),
       header: organizer_strip(organizer_avatar, organizer_name, organizer_title),
       body: content,
-      footer: footer_strip()
+      footer: footer_strip(organizer_details[:report_url])
     })
   end
 
@@ -345,7 +346,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
     """
   end
 
-  defp footer_strip do
+  defp footer_strip(report_url) do
     """
     <mj-section
       background-color="#{Styles.canvas_soft()}"
@@ -366,6 +367,7 @@ defmodule Tymeslot.Emails.Shared.MjmlEmail do
           <a href="#{Urls.get_app_url()}" class="wordmark email-ink-link" style="color: #{Styles.ink()}; text-decoration: none; font-weight: 800;">Tymeslot</a>
           · #{dgettext("emails", "scheduling that respects your time")}
         </mj-text>
+        #{ReportLine.mjml(report_url)}
       </mj-column>
     </mj-section>
     """

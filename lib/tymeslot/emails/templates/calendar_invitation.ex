@@ -36,6 +36,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     TemplateHelper,
     TextBodyHelper
   }
@@ -56,6 +57,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
   """
   @spec render(String.t(), map()) :: Swoosh.Email.t()
   def render(attendee_email, invitation_details) do
+    report_url = ReportLine.for_host(Map.get(invitation_details, :organizer_user_id))
     locale = RecipientLocale.attendee_locale(invitation_details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -78,6 +80,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(details_for_organizer,
+          report_url: report_url,
           intent: copy.intent,
           eyebrow: copy.eyebrow,
           stage_title: copy.title,
@@ -98,6 +101,7 @@ defmodule Tymeslot.Emails.Templates.CalendarInvitation do
       |> subject(copy.subject)
       |> html_body(html_body)
       |> text_body(build_text_body(invitation_details, meeting_details, video_link, copy, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(build_ics_attachment(ics_details, invitation_details, locale))
     end)
   end

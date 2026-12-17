@@ -29,6 +29,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -52,6 +53,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
 
   @spec render(Meeting.t(), keyword()) :: Swoosh.Email.t()
   def render(%Meeting{} = meeting, opts \\ []) do
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -94,6 +96,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
             name: meeting.attendee_name,
             organizer: meeting.organizer_name
           ),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_requests", "Awaiting confirmation"),
           stage_title: stage_title(kind),
@@ -107,6 +110,7 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
       |> subject(subject_line(kind, meeting, Formatting.format_date_short(attendee_time, locale)))
       |> html_body(html_body)
       |> text_body(text_body_for({meeting, kind}, details, previous, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

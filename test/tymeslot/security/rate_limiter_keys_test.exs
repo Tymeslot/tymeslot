@@ -75,6 +75,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     booking_invitation: {@ip, ["booking_invitation:203.0.113.9"]},
     poll_register: {@ip, ["poll_register:203.0.113.9"]},
     poll_vote: {@ip, ["poll_vote:203.0.113.9"]},
+    abuse_report: {@ip, ["abuse_report:203.0.113.9:10m", "abuse_report:203.0.113.9:1d"]},
     invitation_create: {42, ["invitation_create:user:42:1h", "invitation_create:user:42:1d"]},
     poll_host_invitations: {42, ["poll_invitations:user:42:1h", "poll_invitations:user:42:1d"]},
     poll_recipient_email:

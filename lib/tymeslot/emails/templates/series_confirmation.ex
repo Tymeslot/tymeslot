@@ -28,6 +28,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     SeriesSessions,
     TemplateHelper,
     Text
@@ -41,6 +42,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
   @spec render(:attendee | :organizer, String.t(), Tymeslot.Emails.SeriesBuilder.t()) ::
           Swoosh.Email.t()
   def render(:attendee, attendee_email, details) do
+    report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -63,6 +65,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_series", "Confirmed"),
           stage_title: sessions_booked(details.count),
@@ -87,6 +90,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
       )
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(attendee_text(details, rule, total, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(
         IcsGenerator.generate_series_attachment(
           Enum.reject(details.sessions, &Map.get(&1, :cancelled, false)),

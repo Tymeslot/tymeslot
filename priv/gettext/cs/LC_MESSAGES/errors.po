@@ -1086,3 +1086,8 @@ msgid_plural "That is more people than your account can invite at once: up to %{
 msgstr[0] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osobu. Pozvěte méně lidí."
 msgstr[1] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí."
 msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí."
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "abuse reports"
+msgstr "hlášení zneužití"

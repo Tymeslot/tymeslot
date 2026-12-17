@@ -23,6 +23,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -66,6 +67,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
   end
 
   defp render_held(meeting, verify_url, held) do
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -98,6 +100,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
             "Hi %{name}, your booking is not confirmed yet.",
             name: meeting.attendee_name
           ),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_requests", "Not confirmed"),
           stage_title: heading(),
@@ -120,6 +123,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
       )
       |> html_body(html_body)
       |> text_body(text_body_for(meeting, details, intro, verify_url, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

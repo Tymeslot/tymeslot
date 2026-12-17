@@ -77,6 +77,8 @@ defmodule Tymeslot.Emails.SeriesBuilder do
       :organizer_time_format,
       :organizer_user_id,
       :booking_page_id,
+      # The first session's link: a report names one meeting of the series.
+      :abuse_report_url,
       :attendee_locale,
       :attendee_timezone,
       :start_time_attendee_tz,

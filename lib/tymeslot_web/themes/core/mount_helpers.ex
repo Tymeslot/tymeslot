@@ -11,11 +11,13 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
   import Phoenix.Component, only: [assign: 3]
 
   alias Phoenix.LiveView
+  alias Tymeslot.AbuseReports
   alias Tymeslot.BookingPages
   alias Tymeslot.ContentTranslations
   alias Tymeslot.Demo
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Polls
+  alias Tymeslot.Profiles
   alias Tymeslot.Scheduling.LinkAccessPolicy
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.OrganizerHelpers
@@ -312,12 +314,23 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
 
   # Private
 
+  # A report made from a poll's page names the poll, so the operator can tell
+  # which of the host's pages it is about.
+  defp assign_poll_report_link(socket, profile, poll) do
+    links = socket.assigns[:legal_links] || Profiles.public_legal_links(profile)
+    report_url = links.report_url && AbuseReports.report_url(profile, poll: poll.token)
+    assign(socket, :legal_links, %{links | report_url: report_url})
+  end
+
   defp load_and_mount_poll(profile, params, socket) do
     case Polls.get_poll_for_voting(params["token"]) do
       {:ok, %{user_id: user_id} = poll} when user_id == profile.user_id ->
         case prepare_theme_context(profile, params, socket) do
           {:ok, _context, socket} ->
-            {:ok, PollVoting.assign_poll_state(socket, poll, params)}
+            {:ok,
+             socket
+             |> PollVoting.assign_poll_state(poll, params)
+             |> assign_poll_report_link(profile, poll)}
 
           {:error, error_socket} ->
             {:ok, error_socket}
