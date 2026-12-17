@@ -8,6 +8,7 @@ defmodule Tymeslot.Bookings.Cancel do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
@@ -234,6 +235,7 @@ defmodule Tymeslot.Bookings.Cancel do
   defp cancel_row(meeting, cancellation_reason, nil) do
     with {:ok, updated_meeting} <- transition_to_cancelled(meeting, cancellation_reason) do
       Availability.changed(updated_meeting.organizer_user_id)
+      Telemetry.booking_cancelled()
       {:ok, updated_meeting, nil}
     end
   end
@@ -253,6 +255,7 @@ defmodule Tymeslot.Bookings.Cancel do
     case result do
       {:ok, {updated_meeting, settled}} ->
         Availability.changed(updated_meeting.organizer_user_id)
+        Telemetry.booking_cancelled()
         {:ok, updated_meeting, settled}
 
       {:error, _reason} = error ->
