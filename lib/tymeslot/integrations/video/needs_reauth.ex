@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
   Providers learn that stored credentials were refused in the middle of a call,
   holding only the runtime config `build_config/3` gave them, not the
   integration row. This is the one path from that config to
-  `Tymeslot.Integrations.Shared.ReauthHandling.flag_and_notify/3`, whatever the provider
+  `Tymeslot.Integrations.Shared.ReauthHandling.flag_and_notify/4`, whatever the provider
   authenticates with: a revoked OAuth grant (Zoom, Teams, Google Meet) or a
   refused app password (Nextcloud Talk).
   """
@@ -65,7 +65,7 @@ defmodule Tymeslot.Integrations.Video.NeedsReauth do
     :ok
   end
 
-  # Delegates to `ReauthHandling.flag_and_notify/3`, the same false to true seam
+  # Delegates to `ReauthHandling.flag_and_notify/4`, the same false to true seam
   # `ReauthHandling.flag/3` uses, so the two paths cannot drift on whether
   # reconnecting is announced.
   defp mark_needs_reauth(integration_id, user_id, message, cause) do

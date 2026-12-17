@@ -395,7 +395,7 @@ defmodule Tymeslot.Telegram do
                link_token: nil
              }) do
           {:ok, updated} ->
-            ChannelReport.linked()
+            ChannelReport.linked(updated)
 
             Phoenix.PubSub.broadcast(
               Tymeslot.PubSub,

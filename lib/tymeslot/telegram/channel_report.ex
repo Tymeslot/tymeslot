@@ -57,9 +57,18 @@ defmodule Tymeslot.Telegram.ChannelReport do
   @spec removed() :: :ok
   def removed, do: Telemetry.channel_changed(:telegram, :removed)
 
-  @doc "A chat was linked through the bot."
-  @spec linked() :: :ok
-  def linked, do: Telemetry.channel_changed(:telegram, :connected)
+  @doc """
+  A chat was linked through the bot, which only an integration without a
+  chat can take. It is connected only if it can send now that it has one; a
+  link to one its owner has paused, or the system has disabled, changes
+  nothing.
+  """
+  @spec linked(TelegramIntegrationSchema.t()) :: :ok
+  def linked(%TelegramIntegrationSchema{} = updated) do
+    if TelegramIntegrationSchema.derive_status(updated).status == :active,
+      do: Telemetry.channel_changed(:telegram, :connected),
+      else: :ok
+  end
 
   @doc """
   The integration was switched off by the system for `reason`. Only the

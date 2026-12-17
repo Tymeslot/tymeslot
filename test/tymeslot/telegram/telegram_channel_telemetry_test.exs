@@ -102,6 +102,38 @@ defmodule Tymeslot.TelegramChannelTelemetryTest do
                      %{channel: :telegram, change: :connected, reason: :none}}
   end
 
+  test "a token for an integration that already has a chat links nothing and reports nothing",
+       %{ref: ref} do
+    token = Telegram.generate_link_token()
+
+    insert(:telegram_integration,
+      chat_id: "123456",
+      bot_mode: :shared,
+      link_token: token,
+      link_token_issued_at: DateTime.utc_now(:second)
+    )
+
+    assert {:error, :not_found} = Telegram.handle_start_payload(token, "999888777")
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
+  test "linking a chat to an integration its owner has paused reports nothing", %{ref: ref} do
+    token = Telegram.generate_link_token()
+
+    insert(:telegram_integration,
+      chat_id: nil,
+      is_active: false,
+      bot_mode: :shared,
+      link_token: token,
+      link_token_issued_at: DateTime.utc_now(:second)
+    )
+
+    assert {:ok, %{chat_id: "999888777"}} = Telegram.handle_start_payload(token, "999888777")
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
   test "a token the bot refuses links nothing and reports nothing", %{ref: ref} do
     assert {:error, _reason} = Telegram.handle_start_payload("unknown", "999888777")
 

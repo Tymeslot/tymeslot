@@ -10,7 +10,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   side-effects but not the same diagnosis, so the reason is carried explicitly
   as a `t:cause/0`.
 
-  `flag/3` and `flag_and_notify/3` return plain results, for callers that
+  `flag/3` and `flag_and_notify/4` return plain results, for callers that
   want the side-effect and a success/failure signal. Oban jobs translate them
   into `{:discard, _} | {:error, _}` through `Tymeslot.Workers.ReauthOutcome`.
 
@@ -196,7 +196,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   @doc """
   Flags an integration of `kind` for reauthentication with the diagnosis of
   `cause` (a `t:cause/0`, `:credentials_undecryptable` by default), through
-  `flag_and_notify/3`.
+  `flag_and_notify/4`.
 
   Returns `{:error, :not_found}` when the integration's row is gone, and
   `{:error, :notification_failed}` when nothing was flagged because the email

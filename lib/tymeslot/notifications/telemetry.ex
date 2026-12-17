@@ -68,7 +68,8 @@ defmodule Tymeslot.Notifications.Telemetry do
   `[:tymeslot, :email, :job]` with its outcome. `action` is the email's action
   name (an `Tymeslot.Notifications.EmailActions` name or one of the
   standalone workers'). Returns what `fun` returned; an exception is counted
-  as a retry and raised again.
+  like any other failure (a retry, or a discard on the job's last attempt)
+  and raised again.
   """
   @spec track_email_job(Oban.Job.t(), term(), (-> return)) :: return when return: term()
   def track_email_job(%Oban.Job{} = job, action, fun) when is_function(fun, 0) do

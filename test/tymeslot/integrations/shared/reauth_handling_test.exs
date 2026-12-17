@@ -155,7 +155,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   @factories %{calendar: :calendar_integration, video: :video_integration}
 
-  describe "flag_and_notify/3" do
+  describe "flag_and_notify/4" do
     # Each flagger decides from the struct it loaded, and two that loaded the
     # row before either wrote both see `needs_reauth: false`. Only the row
     # knows which write was the transition. (The email job's own uniqueness
