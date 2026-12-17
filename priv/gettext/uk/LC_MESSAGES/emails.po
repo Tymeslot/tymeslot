@@ -566,3 +566,18 @@ msgstr "Заброньовано через вашу сторінку «%{page}�
 #, elixir-autogen, elixir-format
 msgid "Opens %{host}"
 msgstr "Перехід на %{host}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? %{report_link}"
+msgstr "Не очікували цього листа? %{report_link}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? Report it: %{url}"
+msgstr "Не очікували цього листа? Поскаржтеся: %{url}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Report it"
+msgstr "Поскаржтеся"
