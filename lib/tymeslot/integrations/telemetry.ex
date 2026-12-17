@@ -5,9 +5,83 @@ defmodule Tymeslot.Integrations.Telemetry do
   This module provides:
   - Telemetry event definitions for integration operations
   - Structured logging with correlation IDs
+  - The lifecycle events of calendar and video integrations: connected,
+    disconnected, reconnected, paused by the health check, flagged for
+    reconnection, and the outcome of every calendar sync cycle
+  - Calendar provider push notifications
+
+  Every lifecycle event carries the integration `kind` and its `provider`
+  and nothing that names a person or an integration. A provider that is not
+  one of the known providers is tagged `:other`, so a stray value never
+  becomes a series of its own. `connected/2` is the exception to the atom
+  convention: it carries the provider as its stored name, as the calendar
+  event always has.
   """
 
   require Logger
+
+  alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
+  alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
+
+  @typedoc "Which kind of integration an event is about."
+  @type kind :: IntegrationTypes.kind()
+
+  @typedoc "A known provider of the event's kind, or `:other`."
+  @type provider :: atom()
+
+  @typedoc "What made the daily sweep pause an integration."
+  @type pause_trigger :: :sustained_hard_failures | :prolonged_unhealthy | :both
+
+  @typedoc """
+  Why an integration needs reconnecting: a `t:Tymeslot.Integrations.Shared.ReauthHandling.cause/0`,
+  or `:other` for a flag raised without one.
+  """
+  @type reauth_cause ::
+          :credentials_undecryptable
+          | :expired_grant
+          | :rejected_credentials
+          | :refused_api_key
+          | :rejected_subscription_url
+          | :other
+
+  @typedoc """
+  How one calendar sync cycle ended. `:completed_with_notice` is a cycle that
+  finished with something for the owner to read; the others are the verdicts
+  of `Tymeslot.Workers.CalendarSyncJob`.
+  """
+  @type sync_outcome ::
+          :ok
+          | :completed_with_notice
+          | :snoozed
+          | :error
+          | :discarded
+          | :integration_gone
+          | :needs_reencryption
+          | :provider_mismatch
+
+  @kinds [:calendar, :video]
+  @pause_triggers [:sustained_hard_failures, :prolonged_unhealthy, :both]
+  @reauth_causes [
+    :credentials_undecryptable,
+    :expired_grant,
+    :rejected_credentials,
+    :refused_api_key,
+    :rejected_subscription_url
+  ]
+  @sync_outcomes [
+    :ok,
+    :completed_with_notice,
+    :snoozed,
+    :error,
+    :discarded,
+    :integration_gone,
+    :needs_reencryption,
+    :provider_mismatch
+  ]
+  @push_providers [:google, :outlook]
+  @push_types [:notification, :lifecycle]
+  @push_results [:accepted, :rejected]
 
   @doc """
   List of all telemetry events emitted by the integrations system.
@@ -19,6 +93,111 @@ defmodule Tymeslot.Integrations.Telemetry do
       [:tymeslot, :integration, :health_check]
     ]
   end
+
+  @doc """
+  Emits `[:tymeslot, kind, :connected]` for a newly connected integration.
+  `provider` is the stored provider name of the integration.
+  """
+  @spec connected(kind(), String.t()) :: :ok
+  def connected(kind, provider) when kind in @kinds and is_binary(provider) do
+    :telemetry.execute([:tymeslot, kind, :connected], %{count: 1}, %{
+      provider: kind |> provider_tag(provider) |> Atom.to_string()
+    })
+  end
+
+  @doc """
+  Emits `[:tymeslot, :integration, :disconnected]` for an integration its
+  owner or its provider removed.
+  """
+  @spec disconnected(kind(), String.t()) :: :ok
+  def disconnected(kind, provider) when kind in @kinds,
+    do: lifecycle(:disconnected, kind, provider)
+
+  @doc """
+  Emits `[:tymeslot, :integration, :reconnected]` for an integration whose
+  credentials were proven again.
+  """
+  @spec reconnected(kind(), String.t()) :: :ok
+  def reconnected(kind, provider) when kind in @kinds,
+    do: lifecycle(:reconnected, kind, provider)
+
+  @doc """
+  Emits `[:tymeslot, :integration, :auto_paused]` for an integration the
+  health check paused, with the `trigger` that made it pausable.
+  """
+  @spec auto_paused(kind(), String.t(), pause_trigger()) :: :ok
+  def auto_paused(kind, provider, trigger) when kind in @kinds and trigger in @pause_triggers,
+    do: lifecycle(:auto_paused, kind, provider, %{trigger: trigger})
+
+  @doc """
+  Emits `[:tymeslot, :integration, :reauth_required]` for an integration newly
+  flagged for reconnection. A `cause` outside the known set is `:other`.
+  """
+  @spec reauth_required(kind(), String.t(), atom()) :: :ok
+  def reauth_required(kind, provider, cause) when kind in @kinds do
+    cause = if cause in @reauth_causes, do: cause, else: :other
+    lifecycle(:reauth_required, kind, provider, %{cause: cause})
+  end
+
+  @doc """
+  Emits `[:tymeslot, :integration, :encryption_key_missing]` for credentials
+  that cannot be read because their encryption key is not in the keyring.
+  """
+  @spec encryption_key_missing(kind(), String.t()) :: :ok
+  def encryption_key_missing(kind, provider) when kind in @kinds,
+    do: lifecycle(:encryption_key_missing, kind, provider)
+
+  defp lifecycle(action, kind, provider, extra \\ %{}) do
+    :telemetry.execute(
+      [:tymeslot, :integration, action],
+      %{count: 1},
+      Map.merge(%{kind: kind, provider: provider_tag(kind, provider)}, extra)
+    )
+  end
+
+  @doc """
+  Times a calendar sync cycle as the span `[:tymeslot, :calendar, :sync]`.
+
+  `fun` returns `{result, provider, outcome}`: what to hand back, the stored
+  provider name of the integration (`nil` when the cycle never found one) and
+  how the cycle ended. The stop event carries `provider` (`:none` for `nil`)
+  and `outcome`.
+  """
+  @spec calendar_sync((-> {result, String.t() | nil, sync_outcome()})) :: result
+        when result: term()
+  def calendar_sync(fun) when is_function(fun, 0) do
+    :telemetry.span([:tymeslot, :calendar, :sync], %{}, fn ->
+      {result, provider, outcome} = fun.()
+      true = outcome in @sync_outcomes
+      {result, %{provider: sync_provider(provider), outcome: outcome}}
+    end)
+  end
+
+  defp sync_provider(nil), do: :none
+  defp sync_provider(provider), do: provider_tag(:calendar, provider)
+
+  @doc """
+  Emits `[:tymeslot, :calendar, :push_received]` for a calendar provider push
+  notification: whether it was `:accepted` and led to work, or `:rejected`.
+  """
+  @spec push_received(:google | :outlook, :notification | :lifecycle, :accepted | :rejected) ::
+          :ok
+  def push_received(provider, type, result)
+      when provider in @push_providers and type in @push_types and result in @push_results do
+    :telemetry.execute([:tymeslot, :calendar, :push_received], %{count: 1}, %{
+      provider: provider,
+      type: type,
+      result: result
+    })
+  end
+
+  # The known provider a stored name or atom stands for, `:other` for anything
+  # else.
+  defp provider_tag(:calendar, provider), do: known(CalendarProviderConfig.parse_known(provider))
+  defp provider_tag(:video, provider), do: known(VideoProviderConfig.parse_known(provider))
+
+  defp known({:ok, provider}), do: provider
+  defp known({:error, :unknown}), do: :other
 
   @doc """
   Attaches default handlers for logging telemetry events.

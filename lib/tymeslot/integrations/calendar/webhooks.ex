@@ -15,6 +15,10 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       subscription re-registration (`reauthorizationRequired`), or only the
       re-registration (`subscriptionRemoved`).
 
+  Each notification is counted as received (`Telemetry.push_received/3`),
+  `:accepted` when it led to work and `:rejected` when it was dropped or its
+  work could not be queued.
+
   Unknown, unverifiable and rate-limited notifications are dropped without
   side effects. The callers acknowledge every notification regardless of the
   outcome, so providers do not retry, and none of these functions raise on a
@@ -27,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SharedSecret
   alias Tymeslot.Workers.ReregisterOutlookSubscriptionWorker
@@ -61,6 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
          :ok <- enqueue_google_sync(integration) do
       touch_notification_at(integration, :last_google_notification_at)
     end
+    |> record_push(:google, :notification)
   end
 
   @doc """
@@ -83,7 +89,11 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       |> Enum.uniq()
       |> load_integrations_by_subscription_id()
 
-    Enum.each(notifications, &handle_outlook_notification(&1, integrations_by_subscription_id))
+    Enum.each(notifications, fn notification ->
+      notification
+      |> handle_outlook_notification(integrations_by_subscription_id)
+      |> record_push(:outlook, :notification)
+    end)
   end
 
   @doc """
@@ -100,7 +110,9 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     notifications
     |> accepted_notifications(:outlook_lifecycle)
     |> Enum.uniq_by(& &1["subscriptionId"])
-    |> Enum.each(&handle_lifecycle_notification/1)
+    |> Enum.each(fn notification ->
+      notification |> handle_lifecycle_notification() |> record_push(:outlook, :lifecycle)
+    end)
   end
 
   # Google
@@ -150,7 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp handle_outlook_notification(_notification, _integrations), do: :ok
+  defp handle_outlook_notification(_notification, _integrations), do: {:error, :malformed}
 
   defp sync_outlook_resource(integration, notification) do
     case get_in(notification, ["resourceData", "id"]) do
@@ -158,6 +170,8 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
         Logger.warning("Outlook webhook notification missing resourceData",
           subscription_id: notification["subscriptionId"]
         )
+
+        {:error, :missing_resource}
 
       graph_resource_id ->
         # Only a queued sync counts as a notification received: the timestamp
@@ -193,7 +207,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp handle_lifecycle_notification(_notification), do: :ok
+  defp handle_lifecycle_notification(_notification), do: {:error, :malformed}
 
   defp handle_lifecycle_event(integration, "reauthorizationRequired") do
     Logger.info("Outlook Graph subscription requires reauthorization",
@@ -224,6 +238,8 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       integration_id: integration.id,
       lifecycle_event: event_type
     )
+
+    {:error, :unrecognised_event}
   end
 
   defp enqueue_reregistration(integration, opts) do
@@ -233,6 +249,12 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   end
 
   # Shared
+
+  # One count per notification, whichever way its handler ended.
+  defp record_push(result, provider, type) do
+    Telemetry.push_received(provider, type, if(result == :ok, do: :accepted, else: :rejected))
+    result
+  end
 
   # Graph sends a list of notification objects, each naming its subscription.
   # The endpoints are public, so anything else can arrive too, and every
@@ -252,6 +274,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
           dropped_count: length(rejected)
         )
 
+        Enum.each(rejected, fn _entry -> record_dropped(endpoint) end)
         accepted
     end
   end
@@ -261,8 +284,15 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       endpoint: endpoint
     )
 
+    record_dropped(endpoint)
     []
   end
+
+  defp record_dropped(:outlook_notifications),
+    do: Telemetry.push_received(:outlook, :notification, :rejected)
+
+  defp record_dropped(:outlook_lifecycle),
+    do: Telemetry.push_received(:outlook, :lifecycle, :rejected)
 
   defp names_subscription?(%{"subscriptionId" => id}) when is_binary(id), do: true
   defp names_subscription?(_entry), do: false

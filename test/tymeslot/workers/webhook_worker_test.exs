@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
   alias Ecto.UUID
   alias Oban.Job
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Webhooks.MeetingSnapshot
   alias Tymeslot.Webhooks.WebhookDeliverySchema
   alias Tymeslot.Webhooks.WebhookSchema
@@ -327,6 +328,83 @@ defmodule Tymeslot.Workers.WebhookWorkerTest do
       # Should not crash, response should be stored in an inspected format
       delivery = Repo.one(WebhookDeliverySchema)
       assert delivery.response_body == ~S("\xFF\xFE\xFD\xFC")
+    end
+  end
+
+  describe "perform/1 - telemetry" do
+    setup do
+      %{
+        meeting: insert(:meeting),
+        ref:
+          TelemetryCapture.attach([
+            [:tymeslot, :automation, :delivery],
+            [:tymeslot, :automation, :channel_changed]
+          ])
+      }
+    end
+
+    defp deliver(webhook, meeting, opts \\ []) do
+      perform_job(
+        WebhookWorker,
+        %{
+          "webhook_id" => webhook.id,
+          "event_type" => "meeting.cancelled",
+          "meeting_id" => meeting.id
+        },
+        opts
+      )
+    end
+
+    test "a delivered webhook is counted by channel and event", %{meeting: meeting, ref: ref} do
+      webhook = insert(:webhook)
+      expect_http_success()
+
+      assert :ok = deliver(webhook, meeting)
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :webhook, event_type: "meeting.cancelled", result: :delivered}}
+
+      refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+    end
+
+    test "a server error with attempts left is a retry", %{meeting: meeting, ref: ref} do
+      webhook = insert(:webhook)
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 500, body: "Error"}}
+      end)
+
+      assert {:error, {:http_error, 500}} = deliver(webhook, meeting)
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :webhook, result: :retrying}}
+    end
+
+    test "a webhook that is switched off is discarded", %{meeting: meeting, ref: ref} do
+      webhook = insert(:webhook, is_active: false)
+
+      assert {:discard, _reason} = deliver(webhook, meeting)
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :webhook, result: :discarded}}
+    end
+
+    test "the failure that reaches the limit on the last attempt disables the webhook",
+         %{meeting: meeting, ref: ref} do
+      webhook = insert(:webhook, failure_count: 9)
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 500, body: "Error"}}
+      end)
+
+      assert {:error, {:http_error, 500}} =
+               deliver(webhook, meeting, attempt: 20, max_attempts: 20)
+
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
+                       %{channel: :webhook, change: :disabled, reason: :failure_limit}}
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :webhook, result: :discarded}}
     end
   end
 

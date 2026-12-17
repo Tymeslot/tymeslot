@@ -120,6 +120,52 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerTest do
     end
   end
 
+  describe "state change telemetry" do
+    # The breaker emits from its own process, which the test's scope does not
+    # cover, so the handler picks the breaker's events out by its name.
+    defp capture_state_changes(name) do
+      id = {:state_change_capture, make_ref()}
+      parent = self()
+
+      :telemetry.attach(
+        id,
+        [:tymeslot, :circuit_breaker, :state_change],
+        fn _event, _measurements, metadata, _config ->
+          if metadata.breaker == name, do: send(parent, {:state_change, metadata})
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(id) end)
+    end
+
+    test "carries the labels the breaker was started with" do
+      name = via_name()
+      capture_state_changes(name)
+
+      start_supervised!(
+        {CircuitBreaker,
+         name: name, config: %{failure_threshold: 1}, labels: [kind: :calendar, provider: :caldav]}
+      )
+
+      CircuitBreaker.call(name, fn -> {:provider_error, :fail} end)
+
+      assert_receive {:state_change,
+                      %{kind: :calendar, provider: :caldav, old_state: :closed, new_state: :open}}
+    end
+
+    test "a breaker started without labels reports itself as other" do
+      name = via_name()
+      capture_state_changes(name)
+      start_breaker(name: name, config: %{failure_threshold: 1})
+
+      CircuitBreaker.call(name, fn -> {:provider_error, :fail} end)
+
+      assert_receive {:state_change,
+                      %{kind: :other, provider: :other, old_state: :closed, new_state: :open}}
+    end
+  end
+
   describe "closed -> open transition" do
     test "opens after failure_threshold failures within time window" do
       name = start_breaker(config: %{failure_threshold: 3, time_window: 60_000})

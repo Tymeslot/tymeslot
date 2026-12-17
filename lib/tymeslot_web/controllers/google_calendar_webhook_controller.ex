@@ -18,6 +18,7 @@ defmodule TymeslotWeb.GoogleCalendarWebhookController do
   use TymeslotWeb, :controller
 
   alias Tymeslot.Integrations.Calendar.Webhooks, as: CalendarWebhooks
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -30,11 +31,15 @@ defmodule TymeslotWeb.GoogleCalendarWebhookController do
     # traffic: Google delivers every tenant's notifications from a small pool
     # of its own addresses, so the generic webhook bucket would throttle the
     # whole instance at once.
-    with :ok <- RateLimiter.check(:calendar_push, ClientIP.get(conn)) do
-      CalendarWebhooks.handle_google_notification(
-        extract_header(conn, "x-goog-channel-id"),
-        extract_header(conn, "x-goog-channel-token")
-      )
+    case RateLimiter.check(:calendar_push, ClientIP.get(conn)) do
+      :ok ->
+        CalendarWebhooks.handle_google_notification(
+          extract_header(conn, "x-goog-channel-id"),
+          extract_header(conn, "x-goog-channel-token")
+        )
+
+      _refused ->
+        Telemetry.push_received(:google, :notification, :rejected)
     end
 
     conn |> send_resp(200, "") |> halt()

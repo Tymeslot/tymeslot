@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Video do
   alias Tymeslot.Integrations.HealthCheck.Attention
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.AccessToken
   alias Tymeslot.Integrations.Video.AccountKey
   alias Tymeslot.Integrations.Video.AttrsCasting
@@ -251,6 +252,10 @@ defmodule Tymeslot.Integrations.Video do
   # answers.
   defp create(attrs) do
     case VideoIntegrationQueries.create(attrs) do
+      {:ok, integration} = created ->
+        Telemetry.connected(:video, integration.provider)
+        created
+
       {:error, %Ecto.Changeset{} = changeset} = error ->
         if provider_already_connected?(changeset),
           do: {:error, :provider_already_connected},
@@ -330,7 +335,11 @@ defmodule Tymeslot.Integrations.Video do
   @spec disconnect_by_provider_account(String.t(), String.t()) :: {:ok, non_neg_integer()}
   def disconnect_by_provider_account(provider, provider_account_id)
       when is_binary(provider) and is_binary(provider_account_id) do
-    VideoIntegrationQueries.delete_by_provider_account(provider, provider_account_id)
+    with {:ok, count} = removed <-
+           VideoIntegrationQueries.delete_by_provider_account(provider, provider_account_id) do
+      for _removed <- 1..count//1, do: Telemetry.disconnected(:video, provider)
+      removed
+    end
   end
 
   # ---------------

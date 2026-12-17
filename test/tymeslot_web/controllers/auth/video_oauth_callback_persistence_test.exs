@@ -37,6 +37,7 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.IntegrationHealthWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -143,6 +144,36 @@ defmodule TymeslotWeb.VideoOAuthCallbackPersistenceTest do
         decrypted = VideoIntegrationSchema.decrypt_credentials(row)
         assert decrypted.access_token == "access-1"
         assert decrypted.refresh_token == "refresh-1"
+      end
+
+      test "reports a new account as connected and the same account again as reconnected", %{
+        conn: conn,
+        user: user
+      } do
+        ref =
+          TelemetryCapture.attach([
+            [:tymeslot, :video, :connected],
+            [:tymeslot, :integration, :reconnected]
+          ])
+
+        callback(conn, user, @provider, "access-1", "refresh-1")
+
+        provider = Atom.to_string(@provider)
+
+        assert_received {[:tymeslot, :video, :connected], ^ref, %{count: 1},
+                         %{provider: ^provider}}
+
+        refute_received {[:tymeslot, :integration, :reconnected], ^ref, _, _}
+
+        build_conn()
+        |> setup_session()
+        |> log_in_user(user)
+        |> callback(user, @provider, "access-2", "refresh-2")
+
+        assert_received {[:tymeslot, :integration, :reconnected], ^ref, %{count: 1},
+                         %{kind: :video, provider: @provider}}
+
+        refute_received {[:tymeslot, :video, :connected], ^ref, _, _}
       end
 
       test "a second callback for the same account updates the row, not a new one", %{

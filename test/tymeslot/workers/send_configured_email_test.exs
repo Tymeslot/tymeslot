@@ -26,6 +26,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Test.FailingMailerAdapter
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendConfiguredEmail
 
   @config_path Path.expand("../../../config/config.exs", __DIR__)
@@ -105,6 +106,41 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
     # Claimed once sent: a rescued run sends nothing more.
     assert :ok = run_attempt(job)
     refute_received {:email, _again}
+  end
+
+  test "reports a snooze, a delivery and a discard under the worker's own action",
+       %{breaker: breaker} do
+    ref = TelemetryCapture.attach([[:tymeslot, :email, :job]])
+
+    :ok =
+      SendConfiguredEmail.enqueue(
+        :test_configured_notice_template,
+        :notice,
+        {:address, "ops@example.com"},
+        [%{"amount" => 3}]
+      )
+
+    [job] = all_enqueued(worker: SendConfiguredEmail)
+    open_breaker(breaker)
+
+    assert {:snooze, _seconds} = quietly(fn -> run_attempt(job) end)
+
+    assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                     %{action: "send_configured_email", result: :snoozed}}
+
+    CircuitBreaker.reset(breaker)
+    assert :ok = run_attempt(job)
+
+    assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                     %{action: "send_configured_email", result: :delivered}}
+
+    discarded = job_for(%{"template_key" => "no_such_template", "template_fun" => "notice"})
+
+    assert {:discard, "template not allowed"} =
+             quietly(fn -> SendConfiguredEmail.perform(discarded) end)
+
+    assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                     %{action: "send_configured_email", result: :discarded}}
   end
 
   test "sends to an address" do

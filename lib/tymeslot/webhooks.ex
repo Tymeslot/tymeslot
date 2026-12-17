@@ -28,6 +28,7 @@ defmodule Tymeslot.Webhooks do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Security.EncryptedString
 
   alias Tymeslot.Webhooks.{
@@ -89,6 +90,7 @@ defmodule Tymeslot.Webhooks do
       attrs
       |> Map.put(:user_id, user_id)
       |> WebhookQueries.create_webhook()
+      |> report_created()
     end
   end
 
@@ -148,14 +150,27 @@ defmodule Tymeslot.Webhooks do
       with :ok <- Features.check_access(user_id, :automations_allowed) do
         case webhook do
           %WebhookSchema{is_active: false, disabled_at: %DateTime{}} ->
-            WebhookQueries.enable_webhook(webhook)
+            webhook |> WebhookQueries.enable_webhook() |> report_state()
 
           webhook ->
-            WebhookQueries.toggle_webhook(webhook)
+            webhook |> WebhookQueries.toggle_webhook() |> report_state()
         end
       end
     end)
   end
+
+  # A webhook that comes out of a write switched on has been connected; one
+  # switched off has been disabled by its owner.
+  defp report_state({:ok, %WebhookSchema{is_active: active?}} = result) do
+    Telemetry.channel_changed(:webhook, if(active?, do: :connected, else: :disabled))
+    result
+  end
+
+  defp report_state(result), do: result
+
+  # Creating a webhook switched off connects nothing.
+  defp report_created({:ok, %WebhookSchema{is_active: true}} = result), do: report_state(result)
+  defp report_created(result), do: result
 
   @doc """
   Records a webhook delivery that ended in failure: discarded, or failed on
@@ -169,7 +184,12 @@ defmodule Tymeslot.Webhooks do
   def record_delivery_failure(webhook, reason) do
     with {:ok, updated} <- WebhookQueries.increment_failure_count(webhook, reason) do
       if updated.failure_count >= WebhookSchema.max_failure_count() do
-        WebhookQueries.disable_webhook(updated, DisableReason.failure_limit(reason))
+        disabled_reason = DisableReason.failure_limit(reason)
+
+        with {:ok, _disabled} = result <- WebhookQueries.disable_webhook(updated, disabled_reason) do
+          Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(disabled_reason))
+          result
+        end
       else
         {:ok, updated}
       end

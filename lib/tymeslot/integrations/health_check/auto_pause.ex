@@ -61,6 +61,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video
 
   @default_cutoff_days 14
@@ -111,14 +112,17 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
           {:ok, %{status: :unhealthy} = fresh_row} ->
             case deactivate(type, integration) do
               {:ok, paused} ->
+                trigger = pause_trigger(fresh_row, calendar_cutoff, hard_failure_count)
+
                 Logger.info("Auto-pausing integration",
                   type: type,
                   integration_id: row.integration_id,
-                  trigger: pause_trigger(fresh_row, calendar_cutoff, hard_failure_count),
+                  trigger: trigger,
                   consecutive_hard_failures: fresh_row.consecutive_hard_failures,
                   became_unhealthy_at: fresh_row.became_unhealthy_at
                 )
 
+                Telemetry.auto_paused(type, paused.provider, trigger)
                 schedule_email(type, paused, row.user_id, days_unhealthy(fresh_row))
                 :ok
 

@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
   def metrics do
     phoenix_metrics() ++
       live_view_metrics() ++
+      cache_metrics() ++
       Telemetry.tab(repo_metrics(), "database") ++
       vm_metrics()
   end
@@ -34,7 +35,25 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       ),
       counter("phoenix.router_dispatch.exception.count", tags: [:route]),
       summary("phoenix.socket_connected.duration", unit: {:native, :millisecond}),
+      counter("phoenix.socket_connected.count",
+        tags: [:result, :transport],
+        description: "Socket connection attempts, accepted or refused, by transport"
+      ),
+      counter("phoenix.error_rendered.count",
+        tags: [:status],
+        description: "Error pages rendered, by HTTP status"
+      ),
       counter("tymeslot.crash_reporter.dropped.count")
+    ]
+  end
+
+  defp cache_metrics do
+    [
+      counter("tymeslot.cache.lookup.count",
+        tags: [:cache, :result],
+        description:
+          "Cache lookups by cache and whether they were a hit, a miss or shared another caller's work"
+      )
     ]
   end
 
@@ -65,6 +84,21 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       counter("phoenix.live_view.handle_event.exception.count",
         tags: [:view],
         tag_values: &live_view/1
+      ),
+      counter("phoenix.live_view.mount.exception.count",
+        tags: [:view],
+        tag_values: &live_view/1,
+        description: "LiveViews that crashed while mounting"
+      ),
+      counter("phoenix.live_view.handle_params.exception.count",
+        tags: [:view],
+        tag_values: &live_view/1,
+        description: "LiveViews that crashed while handling their params"
+      ),
+      counter("phoenix.live_component.handle_event.exception.count",
+        tags: [:component],
+        tag_values: &live_component/1,
+        description: "LiveComponents that crashed handling an event"
       )
     ]
   end

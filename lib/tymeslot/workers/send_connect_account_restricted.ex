@@ -35,6 +35,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Profiles
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
@@ -52,7 +53,10 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"connect_account_id" => id} = args} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_connect_account_restricted", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: %{"connect_account_id" => id} = args} = job) do
     case MeetingPayments.get_connect_account(id) do
       nil ->
         Logger.warning("Connect-restricted email skipped — connect_account not found",
@@ -73,7 +77,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
     end
   end
 
-  def perform(%Oban.Job{args: args}) do
+  defp run(%Oban.Job{args: args}) do
     Logger.error("SendConnectAccountRestricted missing connect_account_id",
       args: LogFormat.reason(args)
     )

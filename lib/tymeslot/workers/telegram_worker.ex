@@ -37,6 +37,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Recipients
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.{API, MessageBuilder, TelegramIntegrationSchema, TelegramQueries}
   alias Tymeslot.Workers.MeetingNotificationJob
@@ -74,17 +75,21 @@ defmodule Tymeslot.Workers.TelegramWorker do
       ]
 
   @impl Oban.Worker
-  def perform(
-        %Oban.Job{
-          args:
-            %{
-              "integration_id" => integration_id,
-              "event_type" => event_type,
-              "meeting_id" => meeting_id
-            } = args,
-          attempt: attempt
-        } = job
-      ) do
+  def perform(%Oban.Job{args: args} = job) do
+    Telemetry.track_automation_delivery(job, :telegram, args["event_type"], fn -> run(job) end)
+  end
+
+  defp run(
+         %Oban.Job{
+           args:
+             %{
+               "integration_id" => integration_id,
+               "event_type" => event_type,
+               "meeting_id" => meeting_id
+             } = args,
+           attempt: attempt
+         } = job
+       ) do
     Logger.metadata(job_id: job.id, attempt: attempt)
 
     with {:ok, integration} <- TelegramQueries.get_integration(integration_id),
@@ -105,7 +110,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
     end
   end
 
-  def perform(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
+  defp run(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
     Logger.metadata(job_id: job_id, attempt: attempt)
 
     Logger.error("TelegramWorker job missing required parameters",

@@ -13,6 +13,7 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendRefundFailed
 
   setup do
@@ -121,6 +122,22 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
 
     assert {:cancel, "refund no longer failed"} = run(refund)
     refute_received {:email, _email}
+  end
+
+  test "reports a delivered email and a discarded one by the worker's own action",
+       %{refund: refund} do
+    ref = TelemetryCapture.attach([[:tymeslot, :email, :job]])
+
+    assert :ok = run(refund)
+
+    assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                     %{action: "send_refund_failed", result: :delivered}}
+
+    assert {:discard, "refund not found"} =
+             perform_job(SendRefundFailed, %{refund_id: UUID.generate()})
+
+    assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                     %{action: "send_refund_failed", result: :discarded}}
   end
 
   test "sends nothing once the refund is gone" do

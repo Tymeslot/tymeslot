@@ -27,7 +27,10 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
       cycle that completed with a notice for the owner (`{:completed,
       notice}`);
     * runs the job again when a sync was requested while it ran
-      (`Tymeslot.Workers.SyncRequest`).
+      (`Tymeslot.Workers.SyncRequest`);
+    * times the whole run as the `[:tymeslot, :calendar, :sync]` span, early
+      exits included, tagged with the provider and how the cycle ended
+      (`Tymeslot.Integrations.Telemetry.calendar_sync/1`).
 
   The cycle itself is the worker's: it takes the integration and returns the
   verdict Oban gets.
@@ -39,6 +42,7 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.SyncHealth
@@ -74,36 +78,44 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
       when is_function(cycle, 1) do
     Logger.metadata(calendar_integration_id: integration_id)
 
-    case CalendarIntegrationQueries.get(integration_id) do
-      {:ok, integration} ->
-        run_cycle(integration, job, cycle, opts)
+    Telemetry.calendar_sync(fn ->
+      case CalendarIntegrationQueries.get(integration_id) do
+        {:ok, integration} ->
+          {result, outcome} = run_cycle(integration, job, cycle, opts)
+          {result, integration.provider, outcome}
 
-      {:error, :not_found} ->
-        Logger.warning("Calendar integration not found, discarding sync job",
-          calendar_integration_id: integration_id,
-          worker: job.worker
-        )
+        {:error, :not_found} ->
+          Logger.warning("Calendar integration not found, discarding sync job",
+            calendar_integration_id: integration_id,
+            worker: job.worker
+          )
 
-        {:discard, @integration_gone}
+          {{:discard, @integration_gone}, nil, :integration_gone}
 
-      {:error, :requires_reencryption, integration} ->
-        ReauthOutcome.handle_reauth_required(integration)
-    end
+        {:error, :requires_reencryption, integration} ->
+          {ReauthOutcome.handle_reauth_required(integration), integration.provider,
+           :needs_reencryption}
+      end
+    end)
   end
 
+  # The job's verdict for Oban, and how the cycle ended for telemetry.
   defp run_cycle(integration, job, cycle, opts) do
     case Keyword.get(opts, :provider, integration.provider) do
       provider when provider == integration.provider ->
-        fn ->
-          integration
-          |> cycle.()
-          |> bound(job, opts)
-          |> unless_gone(integration, &SyncHealth.record_outcome(integration, &1))
-          |> tap(&announce_failure(&1, integration))
-          |> for_oban()
-        end
-        |> InvalidEventReport.collect()
-        |> SyncRequest.rerun_if_requested(job)
+        {result, outcome} =
+          InvalidEventReport.collect(fn ->
+            verdict =
+              integration
+              |> cycle.()
+              |> bound(job, opts)
+              |> unless_gone(integration, &SyncHealth.record_outcome(integration, &1))
+              |> tap(&announce_failure(&1, integration))
+
+            {for_oban(verdict), outcome(verdict)}
+          end)
+
+        {SyncRequest.rerun_if_requested(result, job), outcome}
 
       provider ->
         Logger.warning("Sync job names an integration of another provider, discarding",
@@ -113,9 +125,16 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
           worker: job.worker
         )
 
-        {:discard, "Integration is not #{provider}"}
+        {{:discard, "Integration is not #{provider}"}, :provider_mismatch}
     end
   end
+
+  defp outcome(:ok), do: :ok
+  defp outcome({:completed, _notice}), do: :completed_with_notice
+  defp outcome({:snooze, _seconds}), do: :snoozed
+  defp outcome({:error, _reason}), do: :error
+  defp outcome({:discard, @integration_gone}), do: :integration_gone
+  defp outcome({:discard, _reason}), do: :discarded
 
   defp unless_gone(:ok, _integration, record), do: tap(:ok, record)
 

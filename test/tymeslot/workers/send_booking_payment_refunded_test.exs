@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
   alias Ecto.UUID
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
 
   defp insert_payment(attrs \\ %{}) do
@@ -45,6 +46,22 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
         assert email.subject == "Refund Issued - €50.00"
         assert email.text_body =~ "€50.00"
       end)
+    end
+
+    test "reports a delivered email and a discarded one by the worker's own action" do
+      ref = TelemetryCapture.attach([[:tymeslot, :email, :job]])
+      payment = insert_payment()
+
+      assert :ok = perform_job(SendBookingPaymentRefunded, %{"booking_payment_id" => payment.id})
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_booking_payment_refunded", result: :delivered}}
+
+      assert {:discard, _reason} =
+               perform_job(SendBookingPaymentRefunded, %{"booking_payment_id" => UUID.generate()})
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_booking_payment_refunded", result: :discarded}}
     end
 
     test "delivers a partial refund email when amounts differ" do

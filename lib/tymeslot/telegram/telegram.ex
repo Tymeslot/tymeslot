@@ -30,7 +30,15 @@ defmodule Tymeslot.Telegram do
   alias Tymeslot.Repo
   alias Tymeslot.Security.SharedSecret
   alias Tymeslot.Security.Token
-  alias Tymeslot.Telegram.{API, MessageBuilder, TelegramDeliverySchema, TelegramIntegrationSchema}
+
+  alias Tymeslot.Telegram.{
+    API,
+    ChannelReport,
+    MessageBuilder,
+    TelegramDeliverySchema,
+    TelegramIntegrationSchema
+  }
+
   alias Tymeslot.Telegram.TelegramQueries
   alias Tymeslot.Workers.TelegramWorker
 
@@ -81,7 +89,7 @@ defmodule Tymeslot.Telegram do
       with :ok <- Features.check_access(user_id, :automations_allowed),
            :ok <- require_recent_auth(user_id, opts),
            :ok <- maybe_send_test(attrs, opts[:test_first]) do
-        TelegramQueries.create_integration(attrs)
+        attrs |> TelegramQueries.create_integration() |> ChannelReport.created()
       end
     else
       {:error, :feature_disabled}
@@ -157,7 +165,7 @@ defmodule Tymeslot.Telegram do
 
     if status in [:active, :paused] do
       with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
-        TelegramQueries.toggle_integration(integration)
+        integration |> TelegramQueries.toggle_integration() |> ChannelReport.state()
       end
     else
       {:error, :invalid_state}
@@ -169,7 +177,7 @@ defmodule Tymeslot.Telegram do
           | {:error, Ecto.Changeset.t() | Features.access_error()}
   def reenable_integration(integration) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
-      TelegramQueries.enable_integration(integration)
+      integration |> TelegramQueries.enable_integration() |> ChannelReport.state()
     end
   end
 
@@ -179,7 +187,7 @@ defmodule Tymeslot.Telegram do
     do: {:error, :own_bot_mode}
 
   def disconnect_integration(%TelegramIntegrationSchema{} = integration) do
-    TelegramQueries.update_link_state(integration, %{chat_id: nil})
+    integration |> TelegramQueries.update_link_state(%{chat_id: nil}) |> ChannelReport.unlinked()
   end
 
   @doc """
@@ -200,7 +208,9 @@ defmodule Tymeslot.Telegram do
 
     with :ok <- require_recent_auth(integration.user_id, opts),
          {:ok, updated} <-
-           TelegramQueries.update_link_state(integration, %{chat_id: nil, link_token: token}) do
+           integration
+           |> TelegramQueries.update_link_state(%{chat_id: nil, link_token: token})
+           |> ChannelReport.unlinked() do
       {:ok, updated, build_deep_link(token)}
     end
   end
@@ -382,6 +392,8 @@ defmodule Tymeslot.Telegram do
                link_token: nil
              }) do
           {:ok, updated} ->
+            ChannelReport.linked()
+
             Phoenix.PubSub.broadcast(
               Tymeslot.PubSub,
               "telegram_link:#{updated.user_id}",
@@ -427,11 +439,15 @@ defmodule Tymeslot.Telegram do
   @spec auto_disable(TelegramIntegrationSchema.t(), String.t()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def auto_disable(%TelegramIntegrationSchema{} = integration, reason) do
-    TelegramQueries.update_state(integration, %{
-      is_active: false,
-      disabled_at: DateTime.utc_now(),
-      disabled_reason: reason
-    })
+    with {:ok, _disabled} = result <-
+           TelegramQueries.update_state(integration, %{
+             is_active: false,
+             disabled_at: DateTime.utc_now(),
+             disabled_reason: reason
+           }) do
+      ChannelReport.auto_disabled(reason)
+      result
+    end
   end
 
   @doc """

@@ -30,6 +30,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -43,7 +44,10 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
     do: reason in [@payment_gone] or TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id} = args} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_charge_dispute_opened", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id} = args} = job) do
     case BookingPayments.get_payment(booking_payment_id) do
       nil ->
         Logger.warning("Dispute email skipped — booking_payment not found",
@@ -65,7 +69,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
     end
   end
 
-  def perform(%Oban.Job{args: args}) do
+  defp run(%Oban.Job{args: args}) do
     Logger.error("SendChargeDisputeOpened missing booking_payment_id",
       args: LogFormat.reason(args)
     )

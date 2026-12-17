@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   require Logger
@@ -89,9 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     with {:ok, discovered_attrs} <- Discovery.maybe_discover_calendars(attrs),
          {:ok, integration} <- insert_integration(discovered_attrs),
          {:ok, final_integration} <- Defaults.ensure_default_booking_calendar(integration) do
-      :telemetry.execute([:tymeslot, :calendar, :connected], %{count: 1}, %{
-        provider: final_integration.provider
-      })
+      Telemetry.connected(:calendar, final_integration.provider)
 
       {:ok, final_integration}
     else

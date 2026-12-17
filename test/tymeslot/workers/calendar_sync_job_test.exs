@@ -16,6 +16,7 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarSyncJob
 
   setup do
@@ -167,6 +168,87 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
 
     assert :ok = CalendarSyncJob.run(job(integration.id), fn _integration -> :ok end)
     assert failures(integration) == 0
+  end
+
+  describe "the sync span" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :calendar, :sync, :stop]])}
+    end
+
+    for {label, result, outcome} <- [
+          {"a clean cycle", :ok, :ok},
+          {"a cycle that finished with a notice", {:completed, "Partly synced"},
+           :completed_with_notice},
+          {"a cycle that waits", {:snooze, 120}, :snoozed},
+          {"a failed cycle", {:error, :boom}, :error},
+          {"a cycle the provider turned away", {:discard, "No calendars"}, :discarded}
+        ] do
+      test "#{label} ends as #{outcome}", %{ref: ref} do
+        integration = insert(:calendar_integration, provider: "caldav")
+
+        CalendarSyncJob.run(job(integration.id), fn _integration ->
+          unquote(Macro.escape(result))
+        end)
+
+        assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, %{duration: duration},
+                         %{provider: :caldav, outcome: unquote(outcome)} = metadata}
+
+        assert is_integer(duration)
+
+        assert metadata |> Map.keys() |> Enum.sort() == [
+                 :outcome,
+                 :provider,
+                 :telemetry_span_context
+               ]
+
+        refute_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _, _}
+      end
+    end
+
+    test "an integration that is gone has no provider to name", %{ref: ref} do
+      CalendarSyncJob.run(job(-1), fn _integration -> flunk("cycle ran") end)
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :none, outcome: :integration_gone}}
+    end
+
+    test "credentials that no longer decrypt are their own outcome", %{ref: ref} do
+      integration =
+        insert(:calendar_integration,
+          provider: "caldav",
+          needs_reauth: false,
+          username_encrypted: :crypto.strong_rand_bytes(40),
+          password_encrypted: :crypto.strong_rand_bytes(40)
+        )
+
+      CalendarSyncJob.run(job(integration.id), fn _integration -> flunk("cycle ran") end)
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :caldav, outcome: :needs_reencryption}}
+    end
+
+    test "another provider's integration is a mismatch", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "google")
+
+      CalendarSyncJob.run(job(integration.id), fn _integration -> flunk("cycle ran") end,
+        provider: "outlook"
+      )
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :google, outcome: :provider_mismatch}}
+    end
+
+    test "an integration deleted mid-cycle ends as gone", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "caldav")
+
+      CalendarSyncJob.run(job(integration.id), fn loaded ->
+        Repo.delete!(loaded)
+        {:error, :integration_gone}
+      end)
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :caldav, outcome: :integration_gone}}
+    end
   end
 
   describe "telling the organiser's open calendars" do

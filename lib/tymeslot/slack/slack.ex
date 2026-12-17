@@ -29,6 +29,7 @@ defmodule Tymeslot.Slack do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.Telemetry
 
   alias Tymeslot.Slack.{
     AccountCleanup,
@@ -91,6 +92,7 @@ defmodule Tymeslot.Slack do
         attrs
         |> Map.put(:user_id, user_id)
         |> SlackQueries.create_integration()
+        |> report_created()
       end
     else
       {:error, :feature_disabled}
@@ -167,7 +169,7 @@ defmodule Tymeslot.Slack do
 
     if status in [:active, :paused] do
       with :ok <- Features.check_access(integration.user_id, :automations_allowed),
-           do: SlackQueries.toggle_integration(integration)
+           do: integration |> SlackQueries.toggle_integration() |> report_state()
     else
       {:error, :invalid_state}
     end
@@ -178,8 +180,33 @@ defmodule Tymeslot.Slack do
           | {:error, Ecto.Changeset.t() | Features.access_error()}
   def reenable_integration(integration) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed),
-         do: SlackQueries.enable_integration(integration)
+         do: integration |> SlackQueries.enable_integration() |> report_state()
   end
+
+  # A write that leaves the integration sending has connected it; one that
+  # leaves it paused has been the owner switching it off. An integration still
+  # waiting for its channel is neither.
+  defp report_state({:ok, %SlackIntegrationSchema{} = integration} = result) do
+    case SlackIntegrationSchema.status(integration) do
+      :active -> Telemetry.channel_changed(:slack, :connected)
+      :paused -> Telemetry.channel_changed(:slack, :disabled)
+      _pending_or_auto_disabled -> :ok
+    end
+
+    result
+  end
+
+  defp report_state(result), do: result
+
+  # A new integration is connected once it can send; one that is still waiting
+  # for its channel, or created switched off, is not yet.
+  defp report_created({:ok, %SlackIntegrationSchema{} = integration} = result) do
+    if SlackIntegrationSchema.status(integration) == :active,
+      do: report_state(result),
+      else: result
+  end
+
+  defp report_created(result), do: result
 
   # ============================================================================
   # OAuth flow
@@ -246,7 +273,17 @@ defmodule Tymeslot.Slack do
   def set_channel(%SlackIntegrationSchema{} = integration, attrs, opts \\ []) do
     with :ok <- Features.check_access(integration.user_id, :automations_allowed),
          :ok <- require_recent_auth_for_new_destination(integration, attrs, opts),
-         do: SlackQueries.set_channel(integration, attrs)
+         do: set_channel_and_report(integration, attrs)
+  end
+
+  # Picking the channel is what connects a pending integration; moving an
+  # active one to another channel changes nothing about its state.
+  defp set_channel_and_report(integration, attrs) do
+    result = SlackQueries.set_channel(integration, attrs)
+
+    if SlackIntegrationSchema.status(integration) == :pending_oauth,
+      do: report_state(result),
+      else: result
   end
 
   @doc """
@@ -257,8 +294,12 @@ defmodule Tymeslot.Slack do
   @spec disconnect(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()}
           | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
-  def disconnect(%SlackIntegrationSchema{} = integration),
-    do: SlackQueries.disconnect(integration)
+  def disconnect(%SlackIntegrationSchema{} = integration) do
+    with {:ok, _disconnected} = result <- SlackQueries.disconnect(integration) do
+      Telemetry.channel_changed(:slack, :disabled)
+      result
+    end
+  end
 
   @doc """
   Lists channels the bot can post to, paginated transparently across
@@ -411,11 +452,15 @@ defmodule Tymeslot.Slack do
   @spec auto_disable(SlackIntegrationSchema.t(), String.t()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def auto_disable(%SlackIntegrationSchema{} = integration, reason) do
-    SlackQueries.update_state(integration, %{
-      is_active: false,
-      disabled_at: DateTime.utc_now(),
-      disabled_reason: reason
-    })
+    with {:ok, _disabled} = result <-
+           SlackQueries.update_state(integration, %{
+             is_active: false,
+             disabled_at: DateTime.utc_now(),
+             disabled_reason: reason
+           }) do
+      Telemetry.channel_changed(:slack, :disabled, DisableReason.kind(reason))
+      result
+    end
   end
 
   # ============================================================================
