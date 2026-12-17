@@ -6,7 +6,7 @@ defmodule Tymeslot.Auth.Authentication do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth.ErrorFormatter
-  alias Tymeslot.Auth.{RateLimit, UserQueries, Validation, Verification}
+  alias Tymeslot.Auth.{RateLimit, Telemetry, UserQueries, Validation, Verification}
   alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger}
 
   @doc """
@@ -72,6 +72,8 @@ defmodule Tymeslot.Auth.Authentication do
           user_agent: opts[:user_agent]
         })
 
+        Telemetry.login_failed(:user_not_found)
+
         {:error, :not_found, ErrorFormatter.format_auth_error(:not_found)}
 
       {:ok, user} ->
@@ -88,6 +90,7 @@ defmodule Tymeslot.Auth.Authentication do
       authorise_login(user, opts)
     else
       log_auth_attempt(user, :invalid_password, opts)
+      Telemetry.login_failed(:invalid_password)
       record_auth_attempt(user, false, opts)
       {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
     end
@@ -100,6 +103,7 @@ defmodule Tymeslot.Auth.Authentication do
         # counter rather than adding to it.
         record_auth_attempt(user, true, opts)
         log_auth_attempt(user, :oauth_user, opts)
+        Telemetry.login_failed(:oauth_user)
         {:error, :oauth_user, ErrorFormatter.format_auth_error(:oauth_user)}
 
       # Anyone can sign up an unverified account for an address they do not
@@ -109,6 +113,7 @@ defmodule Tymeslot.Auth.Authentication do
       # genuine owner is sent a fresh link instead, which only they can read.
       user.verified_at == nil ->
         log_auth_attempt(user, :email_not_verified, opts)
+        Telemetry.login_failed(:email_not_verified)
         record_auth_attempt(user, false, opts)
         Verification.send_link_after_sign_in(user, opts[:ip])
         {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
@@ -117,9 +122,7 @@ defmodule Tymeslot.Auth.Authentication do
         record_auth_attempt(user, true, opts)
         log_auth_attempt(user, :success, opts)
 
-        :telemetry.execute([:tymeslot, :auth, :login_completed], %{count: 1}, %{
-          method: "password"
-        })
+        Telemetry.login_completed(:password)
 
         {:ok, user, dgettext("auth", "Login successful.")}
     end
@@ -152,6 +155,8 @@ defmodule Tymeslot.Auth.Authentication do
           ip_address: opts[:ip],
           user_agent: opts[:user_agent]
         })
+
+        Telemetry.lockout()
 
       _other ->
         :ok

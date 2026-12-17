@@ -7,6 +7,7 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RateLimiter.Helpers
+  alias Tymeslot.Security.Telemetry
 
   @connection_test_limit 20
   @connection_test_window_ms 600_000
@@ -80,14 +81,21 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
 
     case scope_key(scope) do
       {:ok, key} ->
-        Helpers.check_with_logging(
-          "#{bucket_key}:#{key}",
-          bucket_limit(bucket),
-          @connection_test_window_ms,
-          operation,
-          key,
-          action_label(action)
-        )
+        case Helpers.check_with_logging(
+               "#{bucket_key}:#{key}",
+               bucket_limit(bucket),
+               @connection_test_window_ms,
+               operation,
+               key,
+               action_label(action)
+             ) do
+          {:error, :rate_limited, _message} = refused ->
+            Telemetry.rate_limit_refused(bucket_key)
+            refused
+
+          :ok ->
+            :ok
+        end
 
       :error ->
         Logger.error("Unattributable connection test",

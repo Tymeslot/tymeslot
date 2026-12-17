@@ -50,6 +50,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
   }
 
   alias Tymeslot.Auth.Events
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -80,7 +81,9 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
 
     case schedule(user.id, params, now, Policy.scheduled_at(now)) do
       {:ok, {:scheduled, pending, session_hashes}} ->
-        after_commit(pending, session_hashes, Policy.normalise_feedback(params), opts)
+        feedback = Policy.normalise_feedback(params)
+        after_commit(pending, session_hashes, feedback, opts)
+        Telemetry.account_deletion(:requested, :user, feedback && feedback.reason)
         {:ok, pending}
 
       {:ok, {:already_pending, pending}} ->

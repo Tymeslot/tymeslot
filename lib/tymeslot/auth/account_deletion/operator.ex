@@ -31,7 +31,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Operator do
 
   require Logger
 
-  alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, Session, UserQueries, UserSchema}
+  alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, Session, Telemetry, UserQueries, UserSchema}
   alias Tymeslot.Jobs
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AccountDeletionWorker
@@ -46,6 +46,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Operator do
          {:ok, {pending, session_hashes}} <-
            schedule_now(actor, target_user_id, force?(actor, opts), opts) do
       Session.disconnect_sessions(session_hashes)
+      Telemetry.account_deletion(:requested, :operator)
 
       Logger.info("Account deletion started by an operator",
         event: "operator_account_deletion",
@@ -78,7 +79,10 @@ defmodule Tymeslot.Auth.AccountDeletion.Operator do
              UserQueries.mark_deletion_scheduled(target, target.deletion_requested_at || now, now),
            {_count, nil} <- Jobs.delete_user_jobs(AccountDeletionWorker, target.id),
            {:ok, _job} <-
-             AccountDeletionWorker.schedule(target.id, opts[:job_at] || now, force: force?) do
+             AccountDeletionWorker.schedule(target.id, opts[:job_at] || now,
+               force: force?,
+               trigger: :operator
+             ) do
         {pending, Session.delete_session_rows(pending.id)}
       else
         {:error, reason} -> Repo.rollback(reason)

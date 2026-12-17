@@ -12,6 +12,7 @@ defmodule Tymeslot.Auth.PasswordReset do
     Helpers.AccountLogging,
     RateLimit,
     Session,
+    Telemetry,
     UserSchema,
     Validation
   }
@@ -89,6 +90,7 @@ defmodule Tymeslot.Auth.PasswordReset do
   # an Oban insert, or nothing) is small beside it.
   defp process_password_reset_secure(email, allowance) do
     Password.no_user_verify()
+    Telemetry.password_reset(:requested)
 
     _outcome = answer_mailbox(allowance, email)
 
@@ -244,8 +246,12 @@ defmodule Tymeslot.Auth.PasswordReset do
           {:ok, UserSchema.t(), String.t()} | {:error, atom(), String.t()}
   def verify_token(token) do
     case fetch_reset_token(token) do
-      {:ok, user} -> {:ok, user, dgettext("auth", "Token verified successfully.")}
-      {:error, reason, message} -> {:error, reason, message}
+      {:ok, user} ->
+        {:ok, user, dgettext("auth", "Token verified successfully.")}
+
+      {:error, reason, message} ->
+        report_token_failure(reason)
+        {:error, reason, message}
     end
   end
 
@@ -279,6 +285,7 @@ defmodule Tymeslot.Auth.PasswordReset do
     case consume_and_update(token, new_password, password_confirmation) do
       {:ok, updated_user} ->
         AccountLogging.log_password_reset(updated_user, "completed")
+        Telemetry.password_reset(:completed)
         :ok = invalidate_all_sessions(updated_user)
 
         SecurityLogger.log_password_change(updated_user.id, %{
@@ -294,9 +301,16 @@ defmodule Tymeslot.Auth.PasswordReset do
          )}
 
       {:error, reason, message} ->
+        report_token_failure(reason)
         {:error, reason, message}
     end
   end
+
+  # An unknown, spent or expired token; a rejected password is not one.
+  defp report_token_failure(reason) when reason in [:invalid_token, :token_expired],
+    do: Telemetry.password_reset(:token_invalid)
+
+  defp report_token_failure(_reason), do: :ok
 
   # The lookup + update run inside a single transaction with `FOR UPDATE` on
   # the token row so two concurrent requests can't both pass the

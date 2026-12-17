@@ -118,7 +118,7 @@ defmodule Tymeslot.Release do
              force: force?,
              job_at: fallback_job_at()
            ) do
-      case AccountDeletion.run_scheduled_deletion(user.id, force: force?) do
+      case AccountDeletion.run_scheduled_deletion(user.id, force: force?, trigger: :operator) do
         {:ok, outcome} when outcome in [:deleted, :already_deleted] -> {:ok, :deleted}
         {:ok, outcome} -> {:error, outcome}
         {:snooze, _seconds} -> {:error, :not_due}

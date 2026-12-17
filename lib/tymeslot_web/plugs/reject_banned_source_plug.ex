@@ -39,7 +39,10 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug do
   end
 
   defp enforce(conn) do
-    case Ban.check(ClientIP.get(conn), %{user_agent: ClientIP.get_user_agent(conn)}) do
+    case Ban.check(ClientIP.get(conn), %{
+           user_agent: ClientIP.get_user_agent(conn),
+           surface: :http
+         }) do
       :ok ->
         conn
 

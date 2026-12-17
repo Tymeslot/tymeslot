@@ -17,7 +17,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Restore do
   require Logger
 
   alias Tymeslot.Auth.AccountDeletion.Hook
-  alias Tymeslot.Auth.{UserQueries, UserSchema}
+  alias Tymeslot.Auth.{Telemetry, UserQueries, UserSchema}
   alias Tymeslot.Jobs
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AccountDeletionWorker
@@ -39,6 +39,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Restore do
 
     with {:ok, restored} <- result do
       Hook.restored(restored.id)
+      Telemetry.account_deletion(:restored, :user)
       Logger.info("Account deletion cancelled; account restored", user_id: restored.id)
       {:ok, restored}
     end

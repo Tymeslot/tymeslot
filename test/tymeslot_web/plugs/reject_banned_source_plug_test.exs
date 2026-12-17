@@ -5,6 +5,7 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
   @moduletag :security
 
   alias Tymeslot.Security.Ban
+  alias Tymeslot.Test.TelemetryCapture
 
   @ip "203.0.113.9"
 
@@ -18,6 +19,17 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
     assert conn.status == 429
     assert get_resp_header(conn, "retry-after") == ["600"]
     assert request("198.51.100.7", "/").status != 429
+  end
+
+  test "a refused request is counted as an HTTP enforcement, and a free source's is not" do
+    ref = TelemetryCapture.attach([[:tymeslot, :ban, :enforced]])
+    Ban.ban(@ip, :timer.minutes(10), "test")
+
+    assert request(@ip, "/").status == 429
+    assert_received {[:tymeslot, :ban, :enforced], ^ref, %{count: 1}, %{surface: :http}}
+
+    request("198.51.100.7", "/")
+    refute_received {[:tymeslot, :ban, :enforced], ^ref, _measurements, _metadata}
   end
 
   test "the paths machines call still answer a banned source" do

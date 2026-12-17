@@ -9,6 +9,7 @@ defmodule TymeslotWeb.LiveSocketTest do
   alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.LiveSocket
 
@@ -110,19 +111,26 @@ defmodule TymeslotWeb.LiveSocketTest do
 
   describe "bans" do
     test "refuses a banned source's connect, and no other" do
+      ref = TelemetryCapture.attach([[:tymeslot, :ban, :enforced]])
       Ban.ban("203.0.113.9", :timer.minutes(10), "test")
 
       assert try_connect(behind_proxy("203.0.113.9")) == :error
+      assert_received {[:tymeslot, :ban, :enforced], ^ref, %{count: 1}, %{surface: :live_socket}}
+
       assert {:ok, _state} = try_connect(behind_proxy("198.51.100.7"))
+      refute_received {[:tymeslot, :ban, :enforced], ^ref, _measurements, _metadata}
     end
 
     test "closes a connection whose source is banned while it is open" do
+      ref = TelemetryCapture.attach([[:tymeslot, :ban, :enforced]])
       state = connect(behind_proxy("203.0.113.9"))
       assert {:reply, :ok, _frame, _state} = send_frame(state)
+      refute_received {[:tymeslot, :ban, :enforced], ^ref, _measurements, _metadata}
 
       Ban.ban("203.0.113.9", :timer.minutes(10), "test")
 
       assert {:stop, {:shutdown, :banned}, ^state} = send_frame(state)
+      assert_received {[:tymeslot, :ban, :enforced], ^ref, %{count: 1}, %{surface: :live_socket}}
     end
   end
 

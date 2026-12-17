@@ -37,6 +37,7 @@ defmodule Tymeslot.Auth.Invitations do
     RateLimit,
     RegistrationAnnouncement,
     SocialAuthentication,
+    Telemetry,
     UserQueries,
     UserSchema,
     UserTokenQueries,
@@ -111,7 +112,8 @@ defmodule Tymeslot.Auth.Invitations do
          {:ok, email} <- validate_email(email),
          {:ok, user, token} <- create_invited_account(email) do
       AccountLogging.log_user_created(user, %{source: "invitation"})
-      RegistrationAnnouncement.announce(user)
+      RegistrationAnnouncement.announce(user, :invitation)
+      Telemetry.admin_action(:invite)
       log_invitation(:account_invitation_sent, actor, user)
       deliver(user, token)
     end
@@ -128,6 +130,7 @@ defmodule Tymeslot.Auth.Invitations do
          :ok <- ensure_available(),
          {:ok, user} <- fetch_pending(user_id),
          {:ok, user, token} <- AccountTokens.issue(:invitation, user) do
+      Telemetry.admin_action(:resend_invitation)
       log_invitation(:account_invitation_resent, actor, user)
       deliver(user, token)
     end
@@ -152,6 +155,8 @@ defmodule Tymeslot.Auth.Invitations do
   def revoke(actor, user_id) do
     with :ok <- AdminRoles.authorise(actor),
          {:ok, user} <- revoke_and_delete(actor, user_id) do
+      Telemetry.admin_action(:revoke_invitation)
+
       Logger.info("Account invitation revoked",
         user_id: user.id,
         actor_id: actor_id(actor),
@@ -240,6 +245,7 @@ defmodule Tymeslot.Auth.Invitations do
     case result do
       {:ok, user} ->
         AccountLogging.log_user_verified(user, "invitation")
+        Telemetry.invitation_accepted(:password)
         {:ok, user}
 
       {:error, {:invalid_input, message}} ->
@@ -307,6 +313,7 @@ defmodule Tymeslot.Auth.Invitations do
 
     with {:ok, user} <- result do
       AccountLogging.log_user_verified(user, "invitation", %{provider: to_string(provider)})
+      Telemetry.invitation_accepted(:oauth)
       {:ok, user}
     end
   end

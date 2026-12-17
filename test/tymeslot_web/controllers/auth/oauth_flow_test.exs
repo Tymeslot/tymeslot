@@ -16,15 +16,17 @@ defmodule TymeslotWeb.OAuthFlowTest do
   @moduletag sync: [:meck, :logger, :telemetry, :app_env]
 
   import Ecto.Query
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.OAuthProviderStub
 
   alias Plug.Conn
   alias Plug.Test, as: PlugTest
   alias Req.Test, as: ReqTest
-  alias Tymeslot.Auth.{Session, UserSchema, UserSessionSchema}
+  alias Tymeslot.Auth.{AccountTokens, Invitations, Session, UserSchema, UserSessionSchema}
   alias Tymeslot.Repo
   alias Tymeslot.Security.Token
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias TymeslotWeb.OAuthFlow
   alias TymeslotWeb.OAuthFlow.State
 
@@ -111,7 +113,7 @@ defmodule TymeslotWeb.OAuthFlowTest do
 
       assert {:ok, _conn, :github} = callback(conn, :github, flow.state)
       assert_receive {:login_completed, %{count: 1}, meta}
-      assert meta == %{method: "oauth", provider: "github"}
+      assert meta == %{method: :oauth, provider: :github}
     end
 
     test "an unverified account gets no session" do
@@ -232,6 +234,108 @@ defmodule TymeslotWeb.OAuthFlowTest do
       assert {:error, :email_already_taken, :github, _conn} = result
       assert [%{event_type: "social_auth_failure"}] = social_auth_events()
       assert Repo.get!(UserSchema, google_account.id).github_user_id == nil
+    end
+  end
+
+  describe "oauth_completed telemetry" do
+    @oauth_completed [:tymeslot, :auth, :oauth_completed]
+
+    test "a known user's sign-in is a success with no reason" do
+      insert(:user, provider: "github", github_user_id: "4300")
+      stub_github(%{"id" => 4300}, [])
+      {conn, flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      assert {:ok, _conn, :github} = callback(conn, :github, flow.state)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :success, reason: :none}}
+
+      refute_received {@oauth_completed, ^ref, _measurements, _metadata}
+    end
+
+    test "a visitor sent on to register has still completed the provider's step" do
+      stub_github(%{"id" => 5300, "name" => "Brand New"}, [
+        %{"email" => "new-5300@example.com", "primary" => true, "verified" => true}
+      ])
+
+      {conn, flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      assert {:registration_required, _conn, :github, _data} = callback(conn, :github, flow.state)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :success, reason: :none}}
+    end
+
+    test "an unverified account is a failure that names the reason" do
+      insert(:user, provider: "github", github_user_id: "4301", verified_at: nil)
+      stub_github(%{"id" => 4301}, [])
+      {conn, flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      assert {:verification_required, _conn, :github, :sent} = callback(conn, :github, flow.state)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :failure, reason: :email_not_verified}}
+    end
+
+    test "a state that was not issued is a failure" do
+      {conn, _flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      capture_at_info(fn ->
+        assert {:error, :invalid_state, _conn} = callback(conn, :github, "not-the-real-state")
+      end)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :failure, reason: :invalid_state}}
+    end
+
+    test "an invited account linked to a provider counts the provider's step and the acceptance" do
+      with_scoped_config(:tymeslot, :enable_admin_ui, true)
+      admin = insert(:user, is_admin: true)
+      {:ok, invited} = Invitations.invite(admin, "invited-4303@example.com")
+      {:ok, _invited, token} = AccountTokens.issue(:invitation, invited)
+      stub_github(%{"id" => 4303}, [])
+      {conn, flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed, [:tymeslot, :auth, :invitation_accepted]])
+
+      assert {:ok, _conn, :github} =
+               OAuthFlow.handle_invitation_callback(
+                 conn,
+                 %{code: "provider-code", state: flow.state, provider: :github},
+                 token
+               )
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :success, reason: :none}}
+
+      assert_received {[:tymeslot, :auth, :invitation_accepted], ^ref, %{count: 1},
+                       %{method: :oauth}}
+    end
+
+    test "a refused token exchange and a disabled registration each name their reason" do
+      stub_provider(%{
+        "/login/oauth/access_token" => &Conn.send_resp(&1, 401, ~s({"error":"bad_code"}))
+      })
+
+      {conn, flow} = fresh_flow()
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      capture_at_info(fn -> callback(conn, :github, flow.state) end)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :failure, reason: :oauth_error}}
+
+      with_scoped_config(:tymeslot, :registration_enabled, false)
+      stub_sso(%{"sub" => "sub-4302", "email" => "n4302@example.com", "email_verified" => true})
+      {conn, flow} = fresh_flow()
+
+      capture_at_info(fn -> callback(conn, :oauth, flow.state) end)
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :oauth, result: :failure, reason: :registration_disabled}}
     end
   end
 

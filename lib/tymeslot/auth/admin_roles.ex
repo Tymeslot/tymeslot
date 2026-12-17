@@ -27,7 +27,7 @@ defmodule Tymeslot.Auth.AdminRoles do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings.LockoutPolicy
-  alias Tymeslot.Auth.{AdminUserQueries, UserQueries, UserSchema}
+  alias Tymeslot.Auth.{AdminUserQueries, Telemetry, UserQueries, UserSchema}
   alias Tymeslot.Repo
 
   @type actor :: UserSchema.t() | :cli
@@ -49,31 +49,36 @@ defmodule Tymeslot.Auth.AdminRoles do
           {:ok, UserSchema.t()}
           | {:error, :not_found | :forbidden | :admin_ui_disabled | Ecto.Changeset.t()}
   def promote(actor, target_user_id) do
-    with :ok <- ensure_admin_ui_enabled() do
-      Repo.transaction(fn ->
-        # Locked as in demote/3, so the actor cannot be demoted between the
-        # authorisation check and the promotion it allows.
-        AdminUserQueries.lock_admins()
-        authorise!(actor)
+    with :ok <- ensure_admin_ui_enabled(),
+         {:ok, {outcome, user}} <-
+           Repo.transaction(fn -> promote_in_transaction(actor, target_user_id) end) do
+      if outcome == :promoted, do: Telemetry.admin_action(:promote)
+      {:ok, user}
+    end
+  end
 
-        case UserQueries.get_user(target_user_id) do
-          {:error, :not_found} ->
-            Repo.rollback(:not_found)
+  defp promote_in_transaction(actor, target_user_id) do
+    # Locked as in demote/3, so the actor cannot be demoted between the
+    # authorisation check and the promotion it allows.
+    AdminUserQueries.lock_admins()
+    authorise!(actor)
 
-          {:ok, %UserSchema{is_admin: true} = target} ->
-            target
+    case UserQueries.get_user(target_user_id) do
+      {:error, :not_found} ->
+        Repo.rollback(:not_found)
 
-          {:ok, target} ->
-            case AdminUserQueries.set_admin(target, true) do
-              {:ok, updated} ->
-                log_role_change(:promote, actor, updated.id)
-                updated
+      {:ok, %UserSchema{is_admin: true} = target} ->
+        {:already_admin, target}
 
-              {:error, changeset} ->
-                Repo.rollback(changeset)
-            end
+      {:ok, target} ->
+        case AdminUserQueries.set_admin(target, true) do
+          {:ok, updated} ->
+            log_role_change(:promote, actor, updated.id)
+            {:promoted, updated}
+
+          {:error, changeset} ->
+            Repo.rollback(changeset)
         end
-      end)
     end
   end
 
@@ -109,8 +114,11 @@ defmodule Tymeslot.Auth.AdminRoles do
   def demote(actor, target_user_id, opts \\ []) do
     force? = actor == :cli and Keyword.get(opts, :force, false) == true
 
-    with :ok <- ensure_admin_ui_enabled() do
-      Repo.transaction(fn -> demote_in_transaction(actor, target_user_id, force?) end)
+    with :ok <- ensure_admin_ui_enabled(),
+         {:ok, user} <-
+           Repo.transaction(fn -> demote_in_transaction(actor, target_user_id, force?) end) do
+      Telemetry.admin_action(:demote)
+      {:ok, user}
     end
   end
 

@@ -34,6 +34,7 @@ defmodule Tymeslot.Security.RateLimiter do
   alias Tymeslot.Security.RateLimiter.Helpers
   alias Tymeslot.Security.RateLimiter.Integrations
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Security.Telemetry
 
   require Logger
 
@@ -73,12 +74,19 @@ defmodule Tymeslot.Security.RateLimiter do
   """
   @spec check_bucket(bucket_key(), keyword()) :: result()
   def check_bucket(bucket_key, opts) when is_binary(bucket_key) do
-    Helpers.check_window(
-      bucket_key,
-      Keyword.fetch!(opts, :limit),
-      Keyword.fetch!(opts, :window_ms),
-      opts
-    )
+    case Helpers.check_window(
+           bucket_key,
+           Keyword.fetch!(opts, :limit),
+           Keyword.fetch!(opts, :window_ms),
+           opts
+         ) do
+      {:error, :rate_limited, _message} = refused ->
+        Telemetry.bucket_refused(bucket_key)
+        refused
+
+      result ->
+        result
+    end
   end
 
   @doc """
@@ -118,7 +126,11 @@ defmodule Tymeslot.Security.RateLimiter do
     end
   end
 
+  # A refusal is counted once, here: the auth flows that report it again as
+  # a security event (`Tymeslot.Auth.RateLimit`) only pass on what this saw.
   defp report_refusal(name, entry, ip) do
+    Telemetry.rate_limit_refused(name)
+
     if entry[:scope] == :source and Keyword.get(entry, :ban_evidence, true),
       do: Ban.signal(ip, {:rate_limited, name})
   end

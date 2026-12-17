@@ -6,6 +6,7 @@ defmodule Tymeslot.Onboarding do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Onboarding.OnboardingQueries
+  alias Tymeslot.Onboarding.Telemetry
   alias Tymeslot.Profiles
   alias Tymeslot.ThemeCustomizations
 
@@ -63,12 +64,7 @@ defmodule Tymeslot.Onboarding do
          {:ok, _profile} <- Profiles.ensure_default_username(profile),
          {:ok, outcome, completed} <- stamp_complete(user) do
       # The only analytics path for kept links; Core never client-pushes it.
-      if outcome == :completed do
-        :telemetry.execute([:tymeslot, :onboarding, :link_kept], %{}, %{
-          user_id: user.id,
-          method: method
-        })
-      end
+      if outcome == :completed, do: Telemetry.link_kept(method)
 
       {:ok, completed}
     end
@@ -217,7 +213,10 @@ defmodule Tymeslot.Onboarding do
     if dashboard_tour_seen?(user) do
       {:ok, user}
     else
-      OnboardingQueries.mark_dashboard_tour_seen(user)
+      with {:ok, _user} = marked <- OnboardingQueries.mark_dashboard_tour_seen(user) do
+        Telemetry.dashboard_setup(:tour, :seen)
+        marked
+      end
     end
   end
 
@@ -250,8 +249,13 @@ defmodule Tymeslot.Onboarding do
   """
   @spec toggle_dashboard_setup_item(Ecto.Schema.t(), term()) ::
           {:ok, Ecto.Schema.t()} | {:error, :unknown_item | :not_found}
-  def toggle_dashboard_setup_item(user, key) when key in @manual_dashboard_setup_items,
-    do: OnboardingQueries.toggle_dashboard_setup_done_item(user, key)
+  def toggle_dashboard_setup_item(user, key) when key in @manual_dashboard_setup_items do
+    with {:ok, toggled} = result <- OnboardingQueries.toggle_dashboard_setup_done_item(user, key) do
+      action = if key in toggled.dashboard_setup_done_items, do: :ticked, else: :unticked
+      Telemetry.dashboard_setup(key, action)
+      result
+    end
+  end
 
   def toggle_dashboard_setup_item(_user, _key), do: {:error, :unknown_item}
 
@@ -264,7 +268,10 @@ defmodule Tymeslot.Onboarding do
     if dashboard_setup_dismissed?(user) do
       {:ok, user}
     else
-      OnboardingQueries.mark_dashboard_setup_dismissed(user)
+      with {:ok, _user} = dismissed <- OnboardingQueries.mark_dashboard_setup_dismissed(user) do
+        Telemetry.dashboard_setup(:checklist, :dismissed)
+        dismissed
+      end
     end
   end
 

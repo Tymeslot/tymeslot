@@ -20,22 +20,28 @@ defmodule Tymeslot.Auth.Events do
   @doc """
   Broadcasts a user registration event via PubSub.
 
-  The event names the account and how it signed up, and nothing more: every
+  The event names the account, its provider and how it was created
+  (`method`: `:password`, `:oauth` or `:invitation`), and nothing more: every
   subscriber in the node receives it, so it carries no credentials, contact
   details or request data. Whatever needs the sign-up's metadata gets it from
-  the registration hook instead.
+  the registration hook instead. Without a `method`, one is read from the
+  provider: a social provider is `:oauth`, anything else `:password`.
 
   ## Example
-      Tymeslot.Auth.Events.broadcast_user_registered(user)
+      Tymeslot.Auth.Events.broadcast_user_registered(user, :password)
   """
-  @spec broadcast_user_registered(%{
-          :id => term(),
-          :provider => term(),
-          optional(atom()) => term()
-        }) ::
-          :ok
-  def broadcast_user_registered(%{id: user_id, provider: provider}) do
-    message = {:user_registered, %{user_id: user_id, provider: provider}}
+  @spec broadcast_user_registered(
+          %{
+            :id => term(),
+            :provider => term(),
+            optional(atom()) => term()
+          },
+          :password | :oauth | :invitation | nil
+        ) :: :ok
+  def broadcast_user_registered(%{id: user_id, provider: provider}, method \\ nil) do
+    message =
+      {:user_registered,
+       %{user_id: user_id, provider: provider, method: method || method_of(provider)}}
 
     case Phoenix.PubSub.broadcast(Tymeslot.PubSub, @user_registered_topic, message) do
       :ok ->
@@ -54,7 +60,7 @@ defmodule Tymeslot.Auth.Events do
   Subscribes the calling process to user-registration events.
 
   Every account that completes registration arrives in the caller's mailbox as
-  `{:user_registered, %{user_id: user_id, provider: provider}}`. Returns
+  `{:user_registered, %{user_id: user_id, provider: provider, method: method}}`. Returns
   `{:error, reason}` rather than raising when no PubSub server is running, so
   the caller decides whether a missing subscription is fatal.
   """
@@ -109,4 +115,7 @@ defmodule Tymeslot.Auth.Events do
     do: Phoenix.PubSub.subscribe(Tymeslot.PubSub, account_topic(user_id))
 
   defp account_topic(user_id), do: "auth:account:#{user_id}"
+
+  defp method_of(provider) when provider in [nil, "email"], do: :password
+  defp method_of(_social_provider), do: :oauth
 end

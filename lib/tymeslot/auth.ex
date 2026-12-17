@@ -410,7 +410,7 @@ defmodule Tymeslot.Auth do
   Subscribes the calling process to user-registration events.
 
   Every account that completes registration is delivered to the caller's
-  mailbox as `{:user_registered, %{user_id: user_id, provider: provider}}`. The
+  mailbox as `{:user_registered, %{user_id: user_id, provider: provider, method: method}}`. The
   context owns the topic, so a subscriber never spells one itself. Returns
   `{:error, reason}` rather than raising when no PubSub server is running,
   leaving the caller to decide whether a missing subscription is fatal.
@@ -425,13 +425,15 @@ defmodule Tymeslot.Auth do
   rather than the transport, so the topic stays an implementation detail of
   this context.
   """
-  @spec broadcast_user_registered(%{
-          :id => term(),
-          :provider => term(),
-          optional(atom()) => term()
-        }) ::
-          :ok
-  defdelegate broadcast_user_registered(user), to: Events
+  @spec broadcast_user_registered(
+          %{
+            :id => term(),
+            :provider => term(),
+            optional(atom()) => term()
+          },
+          :password | :oauth | :invitation | nil
+        ) :: :ok
+  defdelegate broadcast_user_registered(user, method \\ nil), to: Events
 
   @doc """
   Generates a fresh verification token for a user and persists it without sending an email.

@@ -32,7 +32,7 @@ defmodule Tymeslot.Auth.AuthenticationTest do
       assert {:ok, _user, _msg} = Authentication.authenticate_user(user.email, password)
 
       assert_received {[:tymeslot, :auth, :login_completed], ^ref, %{count: 1},
-                       %{method: "password"}}
+                       %{method: :password, provider: :none}}
     end
 
     test "an unverified account with the correct password gets the generic failure" do

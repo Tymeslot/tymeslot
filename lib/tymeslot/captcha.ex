@@ -18,6 +18,7 @@ defmodule Tymeslot.Captcha do
   alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Captcha.RecaptchaHelpers
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.Telemetry
   alias Tymeslot.Utils.UrlBuilder
 
   require Logger
@@ -131,12 +132,29 @@ defmodule Tymeslot.Captcha do
   """
   @spec verify(form(), map(), map()) :: :ok | {:error, error()}
   def verify(form, params, metadata) do
-    case provider() do
-      :none -> :ok
-      :recaptcha -> verify_recaptcha(form, params, metadata)
-      :altcha -> if toggle_on?(form), do: verify_altcha(form, params, metadata), else: :ok
+    provider = provider()
+    outcome = check(provider, form, params, metadata)
+    Telemetry.captcha_verified(form, provider, result_tag(outcome))
+
+    case outcome do
+      {:error, _error} = failure -> failure
+      _passed_or_skipped -> :ok
     end
   end
+
+  # What the check came to: `:passed`, `:skipped` (the provider or the form's
+  # toggle is off, so nothing ran) or the error `verify/3` answers.
+  defp check(:none, _form, _params, _metadata), do: :skipped
+  defp check(:recaptcha, form, params, metadata), do: verify_recaptcha(form, params, metadata)
+
+  defp check(:altcha, form, params, metadata),
+    do: if(toggle_on?(form), do: verify_altcha(form, params, metadata), else: :skipped)
+
+  defp result_tag(:passed), do: :passed
+  defp result_tag(:skipped), do: :skipped
+  defp result_tag({:error, :captcha_failed}), do: :failed
+  defp result_tag({:error, :captcha_unavailable}), do: :unavailable
+  defp result_tag({:error, :captcha_insecure_context}), do: :insecure_context
 
   @doc """
   Whether `params` carry an ALTCHA payload for `verify/3` to check, which
@@ -164,7 +182,7 @@ defmodule Tymeslot.Captcha do
         RecaptchaHelpers.verify_failing_open(token, "contact_recaptcha_unavailable", metadata)
       )
     else
-      :ok
+      :skipped
     end
   end
 
@@ -173,12 +191,16 @@ defmodule Tymeslot.Captcha do
       token = params[@recaptcha_field]
       recaptcha_result(token, RecaptchaHelpers.verify(form, token, metadata))
     else
-      :ok
+      :skipped
     end
   end
 
-  defp recaptcha_result(_token, :ok), do: :ok
-  defp recaptcha_result(_token, {:ok, _details}), do: :ok
+  # `RecaptchaHelpers.verify/3` answers `:ok` without a check when the keys are
+  # missing (see `recaptcha_active?/1`).
+  defp recaptcha_result(_token, :ok),
+    do: if(recaptcha_keys_present?(), do: :passed, else: :skipped)
+
+  defp recaptcha_result(_token, {:ok, _details}), do: :passed
 
   defp recaptcha_result(token, {:error, reason}) do
     if reason == :recaptcha_script_blocked or blank?(token),
@@ -191,7 +213,7 @@ defmodule Tymeslot.Captcha do
   defp verify_altcha(form, params, metadata) do
     case Altcha.verify(params[@altcha_field]) do
       :ok ->
-        :ok
+        :passed
 
       {:error, :insecure_context} ->
         SecurityLogger.log_security_event(

@@ -12,7 +12,7 @@ defmodule Tymeslot.Auth.PasswordUpdate do
 
   alias Ecto.Changeset
 
-  alias Tymeslot.Auth.{ErrorFormatter, RateLimit, Session, UserQueries, Validation}
+  alias Tymeslot.Auth.{ErrorFormatter, RateLimit, Session, Telemetry, UserQueries, Validation}
   alias Tymeslot.Repo
   alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger}
 
@@ -103,6 +103,8 @@ defmodule Tymeslot.Auth.PasswordUpdate do
         user_agent: opts[:user_agent],
         sessions_invalidated: true
       })
+
+      Telemetry.password_changed()
 
       {:ok, updated_user}
     else
