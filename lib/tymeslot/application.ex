@@ -45,6 +45,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Jobs
+  alias Tymeslot.Jobs.QueueDepth
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
@@ -57,7 +58,7 @@ defmodule Tymeslot.Application do
 
   # Children the test environment does without: periodic schedulers whose
   # timers would fire into unrelated tests.
-  @not_started_in_test [PoolPressureMonitor]
+  @not_started_in_test [PoolPressureMonitor, QueueDepth]
 
   @impl Application
   def start(_type, _args) do
@@ -109,7 +110,6 @@ defmodule Tymeslot.Application do
 
     # Base children that are always started
     base_children = [
-      TymeslotWeb.Telemetry,
       # Per-fingerprint cap on stored error occurrences; before the Repo so
       # that no report can reach the database unthrottled once it is up.
       Throttle,
@@ -162,7 +162,9 @@ defmodule Tymeslot.Application do
           # Background jobs (manual testing mode in tests)
           {Oban, oban_config()},
           # Alert when queries keep waiting for a database connection
-          PoolPressureMonitor
+          PoolPressureMonitor,
+          # Reports how many jobs wait in each queue, for the metrics
+          QueueDepth
         ],
         &(test? and &1 in @not_started_in_test)
       )

@@ -27,6 +27,7 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -36,8 +37,19 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
 
   test "moves the seat, cancels the emptied old meeting, and updates both calendar events",
        %{old_meeting: old_meeting, mover: mover} do
+    ref =
+      TelemetryCapture.attach([
+        [:tymeslot, :booking, :rescheduled],
+        [:tymeslot, :booking, :cancelled]
+      ])
+
     assert {:ok, %{meeting: new_meeting}} =
              move(mover, new_slot_params())
+
+    # One reschedule by the booker; the emptied slot going with the seat is
+    # part of the move, not a cancellation.
+    assert_received {[:tymeslot, :booking, :rescheduled], ^ref, %{count: 1}, %{by: :booker}}
+    refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
 
     assert new_meeting.id != old_meeting.id
 

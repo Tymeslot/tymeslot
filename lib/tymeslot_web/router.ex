@@ -1,6 +1,8 @@
 defmodule TymeslotWeb.Router do
   use TymeslotWeb, :router
 
+  import Phoenix.LiveDashboard.Router
+
   alias Plug.Conn
   alias TymeslotWeb.Plugs.LocalePlug
 
@@ -392,6 +394,33 @@ defmodule TymeslotWeb.Router do
       live "/general", AdminLive, :general
       live "/users", AdminLive, :users
     end
+  end
+
+  # The metrics dashboard (`Phoenix.LiveDashboard` over
+  # `TymeslotWeb.Telemetry.metrics/0`), behind the same checks as the admin
+  # pages above; its hooks recheck admin status on every event. Its charts
+  # show only what arrives while the page is open. Nothing on it can change
+  # the running system: killing a process is off and no environment variable
+  # is shown. The Ecto stats page needs ecto_psql_extras, which is not
+  # installed, so it is left out.
+  scope "/admin" do
+    pipe_through [
+      :browser,
+      :require_authenticated_user,
+      TymeslotWeb.Plugs.RequireAdminUiEnabled,
+      TymeslotWeb.Plugs.RequireAdmin
+    ]
+
+    live_dashboard "/metrics",
+      metrics: TymeslotWeb.Telemetry,
+      csp_nonce_assign_key: :csp_nonce,
+      on_mount: [
+        {TymeslotWeb.Hooks.AuthLiveSessionHook, :ensure_authenticated},
+        TymeslotWeb.Hooks.EnsureAdminHook
+      ],
+      live_session_name: :admin_metrics,
+      ecto_repos: [],
+      allow_destructive_actions: false
   end
 
   # Onboarding routes. The deployment's additional dashboard gates (plugs and

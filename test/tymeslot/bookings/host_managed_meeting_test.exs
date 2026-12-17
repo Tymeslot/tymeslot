@@ -21,6 +21,7 @@ defmodule Tymeslot.Bookings.HostManagedMeetingTest do
   alias Tymeslot.Meetings.{GuestQueries, Guests, GuestSchema, MeetingSchema}
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -152,6 +153,15 @@ defmodule Tymeslot.Bookings.HostManagedMeetingTest do
   end
 
   describe "HostMove.move/3" do
+    test "counts the move as the host's", ctx do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :rescheduled]])
+      new_start = DateTime.add(ctx.meeting.start_time, 2, :day)
+
+      assert {:ok, _moved} = HostMove.move(ctx.meeting.uid, new_start, ctx.user.id)
+
+      assert_received {[:tymeslot, :booking, :rescheduled], ^ref, %{count: 1}, %{by: :host}}
+    end
+
     test "moves the meeting, keeping its length, and tells the host and every guest", ctx do
       Repo.update_all(
         from(g in GuestSchema, where: g.meeting_id == ^ctx.meeting.id),

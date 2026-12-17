@@ -20,6 +20,25 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   @deletable_states ~w(available scheduled retryable)
 
   @doc """
+  Counts the jobs in each of `states`, per queue, as a map keyed by
+  `{queue, state}`. A queue and state with no jobs is absent from the map.
+  """
+  @spec count_by_queue_and_state([Job.unique_state()]) :: %{
+          {String.t(), Job.unique_state()} => non_neg_integer()
+        }
+  def count_by_queue_and_state(states) when is_list(states) do
+    state_names = Enum.map(states, &Atom.to_string/1)
+
+    from(j in Job,
+      where: j.state in ^state_names,
+      group_by: [j.queue, j.state],
+      select: {j.queue, j.state, count(j.id)}
+    )
+    |> Repo.all()
+    |> Map.new(fn {queue, state, count} -> {{queue, String.to_existing_atom(state)}, count} end)
+  end
+
+  @doc """
   Returns the args currently stored on a job's row, or `nil` when no row exists.
 
   A worker whose uniqueness covers `:executing` with `replace: [:args]` can have
