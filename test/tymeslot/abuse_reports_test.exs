@@ -136,6 +136,15 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.7")
     end
 
+    test "does not count a form the visitor has to correct against the limit", %{
+      profile: profile
+    } do
+      for _attempt <- 1..3,
+          do: assert({:error, %Changeset{}} = submit(profile, %{"details" => "No reason"}))
+
+      assert {:ok, _report} = submit(profile, %{"reason" => "spam"})
+    end
+
     test "runs the bot check the instance runs", %{profile: profile} do
       use_provider(:altcha)
 

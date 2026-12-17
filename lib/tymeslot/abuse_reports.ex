@@ -93,8 +93,9 @@ defmodule Tymeslot.AbuseReports do
   opened for. A poll or meeting that is not the profile's is ignored rather
   than refused: the report still stands against the page.
 
-  The checks run cheapest first. A tripped honeypot returns `:honeypot`,
-  which the form answers with the same thanks a person sees.
+  The checks run cheapest first, so a form the visitor has to correct uses
+  up neither the rate limit nor the bot check. A tripped honeypot returns
+  `:honeypot`, which the form answers with the same thanks a person sees.
   """
   @spec submit(String.t(), map(), keyword()) ::
           {:ok, AbuseReportSchema.t()} | :honeypot | submit_error()
@@ -103,9 +104,9 @@ defmodule Tymeslot.AbuseReports do
     form = AbuseReportSchema.form_changeset(params)
 
     with :ok <- check_enabled(),
-         :ok <- RateLimiter.check(:abuse_report, source),
          :ok <- check_honeypot(params),
          :ok <- check_form(form),
+         :ok <- RateLimiter.check(:abuse_report, source),
          :ok <- Captcha.verify(:contact, params, %{ip: source, form: "abuse_report"}),
          %ProfileSchema{} = profile <-
            Profiles.get_profile_by_username(username) || {:error, :not_found},
