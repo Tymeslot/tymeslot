@@ -61,7 +61,9 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
       ),
       summary("tymeslot.booking_flow.slots_loaded.slots",
         tags: [:read],
-        description: "How many times a visitor's page was offered when it asked"
+        keep: &slots_offered?/1,
+        description:
+          "How many times a visitor's page was offered when it asked, over the reads that came back with an answer (some times or none), not the ones that failed"
       ),
       counter("tymeslot.booking_flow.step_completed.count",
         tags: [:fact, :theme, :embedded],
@@ -76,7 +78,7 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
       counter("tymeslot.meeting_type.changed.count",
         tags: [:action, :shape],
         description:
-          "Meeting types created, copied, switched on or off and deleted, by kind of meeting"
+          "Meeting types created, copied, seeded by onboarding, switched on or off and deleted, by kind of meeting"
       ),
       counter("tymeslot.meeting_type.limit_reached.count",
         tags: [:action],
@@ -125,6 +127,10 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
       description: description <> ", by theme"
     )
   end
+
+  # A read that failed or was refused offered nothing because it never
+  # answered, so it would pull the average down.
+  defp slots_offered?(%{result: result}), do: result in [:available, :empty]
 
   # `key` names the metadata entry holding the theme id; the theme tag is its
   # catalogue key.

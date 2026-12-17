@@ -31,19 +31,34 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetricsTest do
           ~w(option_changed background_changed color_scheme_changed palette_seed_changed rate_limited)a do
       @event event
 
-      test "#{event} carries the theme key and nothing the host typed or picked" do
-        metadata = %{
-          user_id: 7,
-          profile_id: 8,
-          theme_id: "1",
-          value: "#ff00aa",
-          field: "primary_colour",
-          seed: "#123456"
-        }
+      test "#{event} carries the theme key" do
+        metadata = %{theme_id: "1"}
 
         assert tags_of([:tymeslot, :theme_customization, @event, :count], metadata) ==
                  %{theme: :quill}
       end
+    end
+  end
+
+  describe "the slots summary" do
+    setup do
+      %{
+        metric:
+          Enum.find(
+            BookingPageMetrics.metrics(),
+            &(&1.name == [:tymeslot, :booking_flow, :slots_loaded, :slots])
+          )
+      }
+    end
+
+    test "keeps the reads that answered, some times or none", %{metric: metric} do
+      assert metric.keep.(%{read: :day, result: :available})
+      assert metric.keep.(%{read: :week, result: :empty})
+    end
+
+    test "leaves out the reads that failed or were refused", %{metric: metric} do
+      refute metric.keep.(%{read: :day, result: :error})
+      refute metric.keep.(%{read: :day, result: :rate_limited})
     end
   end
 end

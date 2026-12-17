@@ -4,8 +4,9 @@ defmodule TymeslotWeb.Live.Scheduling.Telemetry do
   offers, the steps of the booking they complete, and the embed that frames
   the page.
 
-  Pages that book nothing are not counted: a demo, the organiser's own
-  verified preview, and a page whose URL only claims preview mode.
+  Pages that book nothing, or that the host is looking at, are not counted: a
+  demo, the organiser viewing their own page (through a verified preview or
+  signed in as them), and a page whose URL only claims preview mode.
   """
 
   alias Phoenix.LiveView.Socket
@@ -98,8 +99,13 @@ defmodule TymeslotWeb.Live.Scheduling.Telemetry do
   defp embed_reason(:rejected, _reason), do: :other
   defp embed_reason(_outcome, _reason), do: :none
 
-  defp visitor?(socket) do
-    not (Demo.demo_mode?(socket) or PreviewMode.owner_preview?(socket) or
+  @doc """
+  True when the page's viewer is a visitor whose steps are counted: not a
+  demo, not the organiser of the page, and not a theme preview.
+  """
+  @spec visitor?(Socket.t()) :: boolean()
+  def visitor?(%Socket{} = socket) do
+    not (Demo.demo_mode?(socket) or PreviewMode.organiser_viewing?(socket) or
            socket.assigns[:theme_preview] == true)
   end
 

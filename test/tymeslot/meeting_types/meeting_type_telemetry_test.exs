@@ -41,6 +41,23 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeTelemetryTest do
       refute_received {@changed, _ref, _measurements, _metadata}
     end
 
+    test "a copy of a one-off event is duplicated and keeps its shape", %{user: user} do
+      source =
+        insert(:meeting_type, user: user, fixed_dates: true, one_off: true)
+
+      assert {:ok, _copy} = MeetingTypes.duplicate_meeting_type(source)
+
+      assert_received {@changed, _ref, %{count: 1}, %{action: :duplicated, shape: :one_off}}
+      refute_received {@changed, _ref, _measurements, _metadata}
+    end
+
+    test "the default type of the onboarding is seeded, not created", %{user: user} do
+      assert {:ok, _type} = MeetingTypes.create_default_meeting_type(user.id)
+
+      assert_received {@changed, _ref, %{count: 1}, %{action: :seeded, shape: :one_to_one}}
+      refute_received {@changed, _ref, _measurements, _metadata}
+    end
+
     test "a copy is duplicated, not created", %{user: user} do
       source = insert(:meeting_type, user: user)
 

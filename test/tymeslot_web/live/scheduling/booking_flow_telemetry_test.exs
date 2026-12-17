@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingFlowTelemetryTest do
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.ThemeTestMatrix
+  alias TymeslotWeb.UserAuth
 
   @step [:tymeslot, :booking_flow, :step_completed]
   @slots [:tymeslot, :booking_flow, :slots_loaded]
@@ -63,6 +64,22 @@ defmodule TymeslotWeb.Live.Scheduling.BookingFlowTelemetryTest do
         assert steps |> Enum.map(&Map.take(&1, [:theme, :embedded])) |> Enum.uniq() ==
                  [%{theme: entry.key, embedded: false}]
       end
+    end
+
+    @tag :capture_log
+    test "a time picked again after going back is not counted again", %{conn: conn} do
+      %{profile: profile} = seed_booking_account("1", "steps-repick", @timezone)
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{@timezone}")
+
+      BookingDriver.book(view, until: :attendee)
+      BookingDriver.back(view)
+      BookingDriver.pick_first_slot(view, on: Date.to_iso8601(Date.add(Date.utc_today(), 2)))
+      BookingDriver.continue(view)
+
+      facts = Enum.map(completed_steps(), & &1.fact)
+
+      assert Enum.frequencies(facts)[:slot] == 1
+      assert Page.assigns(view).journey_reported == MapSet.new(Enum.uniq(facts))
     end
 
     @tag :capture_log
@@ -111,6 +128,22 @@ defmodule TymeslotWeb.Live.Scheduling.BookingFlowTelemetryTest do
 
       assert completed_steps() == []
       refute_received {@slots, _ref, _measurements, _metadata}
+      refute Map.has_key?(Page.assigns(view), :journey_reported)
+    end
+
+    @tag :capture_log
+    test "the host walking through their own page reports no step and no read", %{conn: conn} do
+      %{user: user, profile: profile} = seed_booking_account("1", "steps-host", @timezone)
+      {:ok, conn, _token} = conn |> init_test_session(%{}) |> UserAuth.create_session(user)
+
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{@timezone}")
+
+      assert Page.assigns(view)[:viewer_user_id] == user.id
+      BookingDriver.book(view, attendee: @attendee, until: :attendee)
+
+      assert completed_steps() == []
+      refute_received {@slots, _ref, _measurements, _metadata}
+      refute Map.has_key?(Page.assigns(view), :journey_reported)
     end
   end
 

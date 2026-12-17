@@ -23,9 +23,11 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
     5. anything else is `:unhandled`, which `SchedulingLive` logs and drops.
 
   A fact the page collects and the booking needs that becomes known through
-  an event is reported once, as `Telemetry.step_completed/2`, whichever way
-  it was completed (its own event, or Next on a moment that confirms it). A
-  fact forgotten and completed again is reported again.
+  an event is reported as `Telemetry.step_completed/2`, whichever way it
+  was completed (its own event, or Next on a moment that confirms it), once
+  per page view: a fact forgotten and completed again is not counted again
+  (`:journey_reported`). A page that is not a visitor's (a demo, a preview)
+  computes and reports nothing.
 
   A theme's own `theme:<name>` events never reach this module. With
   `Navigators.Paged` only the current moment is visible, so a canonical event
@@ -93,7 +95,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
           fact_event(journey, socket, moment_key, event, data)
       end
 
-    reply |> enter_ready_after() |> report_completed(socket)
+    reply |> enter_ready_after() |> report_completed()
   end
 
   def handle_step_event(_socket, _moment_key, _event, _data), do: :unhandled
@@ -543,12 +545,19 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
 
   defp enter_ready_after(other), do: other
 
-  defp report_completed({:noreply, socket} = reply, before) do
-    for fact <- completed(socket) -- completed(before), do: Telemetry.step_completed(socket, fact)
-    reply
+  defp report_completed({:noreply, socket}) do
+    if Telemetry.visitor?(socket) do
+      reported = socket.assigns[:journey_reported] || MapSet.new()
+      fresh = Enum.reject(completed(socket), &MapSet.member?(reported, &1))
+      Enum.each(fresh, &Telemetry.step_completed(socket, &1))
+
+      {:noreply, assign(socket, :journey_reported, MapSet.union(reported, MapSet.new(fresh)))}
+    else
+      {:noreply, socket}
+    end
   end
 
-  defp report_completed(other, _before), do: other
+  defp report_completed(other), do: other
 
   # The facts the page's moments collect that the booking needs and holds.
   defp completed(%Socket{assigns: %{journey: journey} = assigns}) do

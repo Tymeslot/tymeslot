@@ -27,23 +27,27 @@ defmodule Tymeslot.Meetings.Telemetry do
   Emits `[:tymeslot, :guest, :rsvp]` for a guest answering their invitation
   (`response` is what they answered), with how it ended: `:ok`, `:rate_limited`,
   `:closed` for a meeting that takes no more answers, `:full` for a yes with no
-  seat left, and `:invalid` for a link that matches no invitation.
+  seat left, and `:invalid` for a link that matches no invitation. A refusal
+  by the rate limit, which never reaches the invitation, is reported through
+  `guest_rsvp_rate_limited/1`.
   """
-  @spec guest_rsvp(
-          :accepted | :declined,
-          {:ok, term()} | {:error, term()} | {:error, :rate_limited, term()}
-        ) :: :ok
-  def guest_rsvp(response, result) when response in [:accepted, :declined] do
+  @spec guest_rsvp(:accepted | :declined, {:ok, term()} | {:error, term()}) :: :ok
+  def guest_rsvp(response, result) when response in [:accepted, :declined],
+    do: emit_rsvp(response, rsvp_result(result))
+
+  @doc "Emits `[:tymeslot, :guest, :rsvp]` for an answer the rate limit refused."
+  @spec guest_rsvp_rate_limited(:accepted | :declined) :: :ok
+  def guest_rsvp_rate_limited(response) when response in [:accepted, :declined],
+    do: emit_rsvp(response, :rate_limited)
+
+  defp emit_rsvp(response, result) do
     :telemetry.execute([:tymeslot, :guest, :rsvp], %{count: 1}, %{
       response: response,
-      result: rsvp_result(result)
+      result: result
     })
   end
 
-  @spec rsvp_result({:ok, term()} | {:error, term()} | {:error, :rate_limited, term()}) ::
-          rsvp_result()
   defp rsvp_result({:ok, _guest}), do: :ok
-  defp rsvp_result({:error, :rate_limited, _message}), do: :rate_limited
   defp rsvp_result({:error, :meeting_closed}), do: :closed
   defp rsvp_result({:error, :full}), do: :full
   defp rsvp_result({:error, _not_found_or_invalid}), do: :invalid

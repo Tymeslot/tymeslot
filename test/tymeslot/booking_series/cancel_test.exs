@@ -29,8 +29,10 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.SeriesAutomationWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
   setup :verify_on_exit!
@@ -139,6 +141,24 @@ defmodule Tymeslot.BookingSeries.CancelTest do
                )
 
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts nothing when the cancellation rolls back after cancelling the sessions", %{
+      host: host,
+      series: series
+    } do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      # The host's automation job is inserted once every session is cancelled,
+      # so refusing it undoes the lot.
+      JobRefusal.refuse_inserts(JobRefusal.worker(SeriesAutomationWorker), :queue_not_available)
+
+      assert {:error, :queue_not_available} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+      assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+      assert reload_series(series).cancelled_at == nil
     end
 
     test "the host cancels with the host's wording", %{host: host, series: series} do

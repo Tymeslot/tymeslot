@@ -184,10 +184,11 @@ defmodule Tymeslot.MeetingTypes do
   defp create(attrs, opts, action) do
     with :ok <- check_total(attrs, action),
          {:ok, meeting_type} <- do_create_meeting_type(attrs, opts) do
-      # An event is created inside the transaction that also plans its
+      # A new event is created inside the transaction that also plans its
       # session, which can still roll back: `OneOffEvents.create/1` reports it
-      # once that transaction has committed.
-      if meeting_type.one_off != true, do: Telemetry.changed(action, meeting_type)
+      # once that transaction has committed. A copy stands alone.
+      if action != :created or meeting_type.one_off != true,
+        do: Telemetry.changed(action, meeting_type)
 
       {:ok, meeting_type}
     end
@@ -643,6 +644,6 @@ defmodule Tymeslot.MeetingTypes do
           | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
   def create_default_meeting_type(user_id) when is_integer(user_id) do
     taken = user_id |> get_all_meeting_types() |> MapSet.new(& &1.name)
-    user_id |> Defaults.default_attrs(taken) |> create_meeting_type()
+    user_id |> Defaults.default_attrs(taken) |> create([], :seeded)
   end
 end

@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMoveTest do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Components.Dashboard.Meetings.Helpers
 
@@ -279,6 +280,40 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMoveTest do
     assert unchanged.start_time == foreign.start_time
     assert unchanged.calendar_sync_status == :externally_modified
     refute render(view) =~ "Your calendar now has this meeting at"
+  end
+
+  test "opening and confirming a move emit their result and no ids", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+
+    ref =
+      TelemetryCapture.attach([
+        [:tymeslot, :dashboard, :meetings, :calendar_move, :open],
+        [:tymeslot, :dashboard, :meetings, :calendar_move, :confirm]
+      ])
+
+    view |> element("[phx-click=show_calendar_move_modal]") |> render_click()
+
+    assert_received {[:tymeslot, :dashboard, :meetings, :calendar_move, :open], ^ref, %{}, opened}
+    assert opened == %{result: :ok}
+
+    view |> element("[data-testid=confirm-calendar-move]") |> render_click()
+
+    assert_received {[:tymeslot, :dashboard, :meetings, :calendar_move, :confirm], ^ref, %{},
+                     confirmed}
+
+    assert confirmed == %{result: :ok}
+  end
+
+  test "a refused open emits an error result", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+    ref = TelemetryCapture.attach([[:tymeslot, :dashboard, :meetings, :calendar_move, :open]])
+
+    send_to_component(view, "show_calendar_move_modal", %{"id" => "not-a-uuid"})
+
+    assert_received {[:tymeslot, :dashboard, :meetings, :calendar_move, :open], ^ref, %{},
+                     metadata}
+
+    assert metadata == %{result: :error}
   end
 
   test "a malformed id opens nothing", %{conn: conn} do

@@ -133,7 +133,6 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
       ),
       counter("tymeslot.dashboard.meetings.cancel.confirm.count",
         tags: [:result],
-        tag_values: &result_tag/1,
         description: "Cancellations the host confirmed, and whether they went through"
       ),
       counter("tymeslot.dashboard.meetings.reschedule.open.count",
@@ -144,27 +143,18 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
       ),
       counter("tymeslot.dashboard.meetings.reschedule.confirm.count",
         tags: [:result],
-        tag_values: &result_tag/1,
         description: "Reschedule requests the host sent, and whether they were sent"
       ),
       counter("tymeslot.dashboard.meetings.calendar_move.open.count",
         tags: [:result],
-        tag_values: &result_tag/1,
         description: "Times the host opened the move of a meeting to its calendar time"
       ),
       counter("tymeslot.dashboard.meetings.calendar_move.confirm.count",
         tags: [:result],
-        tag_values: &result_tag/1,
         description: "Moves of a meeting to its calendar time the host confirmed"
       )
     ]
   end
 
   defp refused?(%{reason: reason}), do: reason != :none
-
-  # The dashboard events carry their result as an atom, or as its `inspect/1`
-  # text; everything but a success reads as an error, so a refusal reason
-  # never becomes a series of its own.
-  defp result_tag(%{result: result}) when result in [:ok, ":ok"], do: %{result: :ok}
-  defp result_tag(_other), do: %{result: :error}
 end

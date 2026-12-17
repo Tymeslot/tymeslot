@@ -72,7 +72,7 @@ defmodule TymeslotWeb.GuestRsvpController do
         render_error(conn, full_with_guest(token))
 
       {:error, :rate_limited, _message} = limited ->
-        Telemetry.guest_rsvp(Map.fetch!(@responses, response), limited)
+        Telemetry.guest_rsvp_rate_limited(Map.fetch!(@responses, response))
         render_error(conn, limited)
 
       error ->
