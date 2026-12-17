@@ -238,8 +238,10 @@ if config_env() == :prod do
         ["https://#{host}", "http://#{host}"]
 
       "docker" ->
-        case System.get_env("WS_ALLOWED_ORIGINS") do
-          nil ->
+        # Blank, or nothing but commas, is the same as unset: Phoenix raises on
+        # an empty origin, and an empty list would refuse every browser.
+        case Tymeslot.Infrastructure.EnvValue.list(System.get_env("WS_ALLOWED_ORIGINS")) do
+          [] ->
             Enum.uniq(
               [
                 "https://#{origin_host}",
@@ -249,18 +251,21 @@ if config_env() == :prod do
               ] ++ loopback_origins
             )
 
-          list ->
-            list
-            |> String.split(",")
-            |> Enum.map(&String.trim/1)
+          origins ->
+            origins
         end
     end
 
-  # URL scheme: Cloudron always uses https; Docker can override the default.
+  # URL scheme: Cloudron always uses https; Docker can override the default,
+  # which a set-but-blank URL_SCHEME= keeps.
   url_scheme =
     case deployment_type do
-      "cloudron" -> "https"
-      "docker" -> System.get_env("URL_SCHEME", if(loopback_host?, do: "http", else: "https"))
+      "cloudron" ->
+        "https"
+
+      "docker" ->
+        Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_SCHEME")) ||
+          if(loopback_host?, do: "http", else: "https")
     end
 
   # URL port for generation (what appears in generated URLs)

@@ -68,6 +68,21 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  # Compose passes an empty `KEY=` line in `.env` through as an empty string.
+  describe "a blank URL_SCHEME" do
+    for blank <- ["", "  "] do
+      test "gives the default https links (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "cal.example.com", "URL_SCHEME" => unquote(blank)}) ==
+                 [host: "cal.example.com", port: 443, scheme: "https"]
+      end
+
+      test "gives the default http links on a loopback host (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "localhost", "URL_SCHEME" => unquote(blank)}) ==
+                 [host: "localhost", port: 4000, scheme: "http"]
+      end
+    end
+  end
+
   describe "the accepted WebSocket origins" do
     for host <- ["localhost", "127.0.0.1", "::1"], port <- ["4000", "8080"] do
       test "cover every loopback name on the listening port for PHX_HOST=#{host} PORT=#{port}" do
@@ -98,6 +113,28 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
                "PORT" => "8080",
                "WS_ALLOWED_ORIGINS" => "https://a.example.com, https://b.example.com"
              }) == ["https://a.example.com", "https://b.example.com"]
+    end
+
+    test "ignore empty entries in WS_ALLOWED_ORIGINS" do
+      assert origins(%{
+               "PHX_HOST" => "cal.example.com",
+               "WS_ALLOWED_ORIGINS" => "https://a.example.com,, https://b.example.com,"
+             }) == ["https://a.example.com", "https://b.example.com"]
+    end
+
+    # An empty list would refuse every browser, so commas alone count as blank.
+    for blank <- ["", "  ", ",", " , "] do
+      test "are the default ones when WS_ALLOWED_ORIGINS is #{inspect(blank)}" do
+        assert origins(%{
+                 "PHX_HOST" => "cal.example.com",
+                 "WS_ALLOWED_ORIGINS" => unquote(blank)
+               }) == [
+                 "https://cal.example.com",
+                 "http://cal.example.com",
+                 "http://localhost:4000",
+                 "https://localhost:4000"
+               ]
+      end
     end
   end
 
