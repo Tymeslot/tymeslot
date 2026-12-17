@@ -72,16 +72,16 @@ defmodule Tymeslot.Security.Ban do
   def check(ip, details \\ %{}, now \\ now()) do
     key = scoped(ip)
 
-    guarded(:ok, fn ->
-      case :ets.lookup(@bans, key) do
-        [{^key, until, _strikes, _forget_at, logged_until}] when until > now ->
-          if now >= logged_until, do: log_enforced(key, now, ip, details)
-          {:banned, ceil((until - now) / 1000)}
+    case :ets.lookup(@bans, key) do
+      [{^key, until, _strikes, _forget_at, logged_until}] when until > now ->
+        if now >= logged_until, do: log_enforced(key, now, ip, details)
+        {:banned, ceil((until - now) / 1000)}
 
-        _none_or_over ->
-          :ok
-      end
-    end)
+      _none_or_over ->
+        :ok
+    end
+  rescue
+    error in ArgumentError -> restart_gap(error, __STACKTRACE__)
   end
 
   @doc """
@@ -94,23 +94,22 @@ defmodule Tymeslot.Security.Ban do
   def ban(ip, duration_ms, reason, now \\ now())
       when is_integer(duration_ms) and duration_ms > 0 do
     with {:ok, key} <- bannable(ip) do
-      guarded(:ok, fn ->
-        until = max(now + duration_ms * 1000, banned_until(key, now))
-        impose(key, until, strikes(key, now) + 1, ip, reason, now)
-      end)
+      until = max(now + duration_ms * 1000, banned_until(key, now))
+      impose(key, until, strikes(key, now) + 1, ip, reason, now)
     end
+  rescue
+    error in ArgumentError -> restart_gap(error, __STACKTRACE__)
   end
 
   @doc "Lifts any ban on `ip` and forgets its offences and evidence."
   @spec lift(ip()) :: :ok
   def lift(ip) do
     key = scoped(ip)
-
-    guarded(:ok, fn ->
-      :ets.delete(@bans, key)
-      :ets.delete(@signals, key)
-      :ok
-    end)
+    :ets.delete(@bans, key)
+    :ets.delete(@signals, key)
+    :ok
+  rescue
+    error in ArgumentError -> restart_gap(error, __STACKTRACE__)
   end
 
   @doc """
@@ -121,13 +120,12 @@ defmodule Tymeslot.Security.Ban do
   @spec signal(ip(), signal(), integer()) :: :ok
   def signal(ip, signal, now \\ now()) do
     with {:ok, key} <- bannable(ip) do
-      guarded(:ok, fn ->
-        if banned_until(key, now) <= now, do: record(key, signal, ip, now)
-        :ok
-      end)
+      if banned_until(key, now) <= now, do: record(key, signal, ip, now)
     end
 
     :ok
+  rescue
+    error in ArgumentError -> restart_gap(error, __STACKTRACE__)
   end
 
   defp record(key, signal, ip, now) do
@@ -275,13 +273,10 @@ defmodule Tymeslot.Security.Ban do
 
   defp schedule_clean(clean_period), do: Process.send_after(self(), :clean, clean_period)
 
-  # A missing table is the restart gap, answered with `gap_answer`.
-  defp guarded(gap_answer, operation) do
-    operation.()
-  rescue
-    error in ArgumentError ->
-      if :ets.whereis(@bans) == :undefined or :ets.whereis(@signals) == :undefined,
-        do: gap_answer,
-        else: reraise(error, __STACKTRACE__)
+  # A missing table is the restart gap, in which nothing is banned or recorded.
+  defp restart_gap(error, stacktrace) do
+    if :ets.whereis(@bans) == :undefined or :ets.whereis(@signals) == :undefined,
+      do: :ok,
+      else: reraise(error, stacktrace)
   end
 end
