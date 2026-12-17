@@ -372,7 +372,7 @@ if config_env() == :prod do
   # through to the default/auto-detection below instead of raising as an
   # unrecognised provider name.
   email_adapter_explicit =
-    "EMAIL_ADAPTER" |> System.get_env() |> Tymeslot.Mailer.Providers.blank_to_nil()
+    "EMAIL_ADAPTER" |> System.get_env() |> Tymeslot.Infrastructure.EnvValue.blank_to_nil()
 
   mailer_config =
     cond do
@@ -421,7 +421,7 @@ if config_env() not in [:prod, :test] do
   email_adapter =
     "EMAIL_ADAPTER"
     |> System.get_env()
-    |> Tymeslot.Mailer.Providers.blank_to_nil()
+    |> Tymeslot.Infrastructure.EnvValue.blank_to_nil()
     |> Kernel.||(email_adapter_default)
 
   # A provider whose credentials are absent falls back to the local mailbox at
