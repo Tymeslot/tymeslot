@@ -50,6 +50,12 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       assert url_config(%{"PHX_HOST" => "127.0.0.1", "PORT" => "4100"})[:port] == 4100
     end
 
+    test "refuses to boot on a PORT that is not a port number, naming the variable" do
+      assert_raise ArgumentError, ~r/PORT must be a port number from 1 to 65535/, fn ->
+        url_config(%{"PHX_HOST" => "127.0.0.1", "PORT" => "http"})
+      end
+    end
+
     test "still honours URL_SCHEME=https, on the standard port" do
       assert url_config(%{"PHX_HOST" => "localhost", "URL_SCHEME" => "https"}) ==
                [host: "localhost", port: 443, scheme: "https"]

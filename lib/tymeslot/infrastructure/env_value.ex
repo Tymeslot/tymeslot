@@ -32,4 +32,23 @@ defmodule Tymeslot.Infrastructure.EnvValue do
     |> Enum.map(&String.trim/1)
     |> Enum.reject(&(&1 == ""))
   end
+
+  @doc """
+  The port number in the environment variable `name`'s `value`, or `nil` when
+  it is unset or blank. Raises `ArgumentError`, naming the variable, for
+  anything but a whole number from 1 to 65535.
+  """
+  @spec port!(String.t(), String.t() | nil) :: 1..65_535 | nil
+  def port!(name, value) do
+    with trimmed when is_binary(trimmed) <- blank_to_nil(value) do
+      case Integer.parse(trimmed) do
+        {port, ""} when port in 1..65_535 ->
+          port
+
+        _invalid ->
+          raise ArgumentError,
+                "#{name} must be a port number from 1 to 65535, got #{inspect(value)}"
+      end
+    end
+  end
 end

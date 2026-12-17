@@ -204,7 +204,7 @@ if config_env() == :prod do
       System.get_env("CLOUDRON_APP_DOMAIN") ||
       raise("environment variable PHX_HOST is missing")
 
-  port = String.to_integer(System.get_env("PORT") || "4000")
+  port = Tymeslot.Infrastructure.EnvValue.port!("PORT", System.get_env("PORT")) || 4000
 
   # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
   # the container's port, with no TLS-terminating proxy in front, so its URLs
@@ -230,20 +230,7 @@ if config_env() == :prod do
   # get wrong: a LAN install reached as http://192.168.1.10:4000 with no proxy,
   # or a port mapping whose host side differs from PORT.
   url_port_override =
-    case Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_PORT")) do
-      nil ->
-        nil
-
-      value ->
-        case Integer.parse(value) do
-          {url_port, ""} when url_port in 1..65_535 ->
-            url_port
-
-          _invalid ->
-            raise ArgumentError,
-                  "URL_PORT must be a port number from 1 to 65535, got #{inspect(value)}"
-        end
-    end
+    Tymeslot.Infrastructure.EnvValue.port!("URL_PORT", System.get_env("URL_PORT"))
 
   # URL port for generation (what appears in generated URLs)
   url_port =

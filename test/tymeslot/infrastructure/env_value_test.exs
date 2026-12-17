@@ -36,4 +36,23 @@ defmodule Tymeslot.Infrastructure.EnvValueTest do
       assert Enum.map([nil, "", "  ", ", ,"], &EnvValue.list/1) == [[], [], [], []]
     end
   end
+
+  describe "port!/2" do
+    test "is nil when the value is unset or blank" do
+      assert EnvValue.port!("PORT", nil) == nil
+      assert EnvValue.port!("PORT", "  ") == nil
+    end
+
+    test "parses a port number, trimmed" do
+      assert EnvValue.port!("PORT", " 8080 ") == 8080
+    end
+
+    for invalid <- ["abc", "0", "65536", "-1", "80.5"] do
+      test "raises naming the variable for #{inspect(invalid)}" do
+        assert_raise ArgumentError, ~r/^URL_PORT must be a port number/, fn ->
+          EnvValue.port!("URL_PORT", unquote(invalid))
+        end
+      end
+    end
+  end
 end
