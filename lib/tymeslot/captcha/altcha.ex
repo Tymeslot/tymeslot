@@ -24,7 +24,7 @@ defmodule Tymeslot.Captcha.Altcha do
   `max_concurrent_verifications/0` run at once on a node, each in a task under
   a bounded supervisor, so a flood spread over many addresses cannot exhaust
   memory. A payload arriving while every slot is taken is `{:error, :busy}`
-  and is not spent, so the visitor can submit again.
+  and is left unspent.
 
   ## Replay protection
 

@@ -1,12 +1,16 @@
 defmodule Tymeslot.Test.AltchaHelpers do
   @moduledoc """
   Builds the payloads the ALTCHA widget would submit, solved for real at the
-  test cost (see `config/test.exs`), and deliberately broken variants.
+  test cost (see `config/test.exs`), and deliberately broken variants, and
+  holds the node's verification slots for tests of a full server.
   """
+
+  import ExUnit.Assertions
 
   alias Altcha.V2
   alias Plug.Crypto.KeyGenerator
   alias Tymeslot.Captcha.Altcha
+  alias Tymeslot.Infrastructure.Tasks
 
   @doc "A freshly issued challenge, solved, as the widget's base64 JSON payload."
   @spec solved_payload() :: String.t()
@@ -56,6 +60,43 @@ defmodule Tymeslot.Test.AltchaHelpers do
   @spec rewrite(String.t(), (map() -> map())) :: String.t()
   def rewrite(payload, fun) do
     payload |> Base.decode64!() |> Jason.decode!() |> fun.() |> Jason.encode!() |> Base.encode64()
+  end
+
+  @doc """
+  Occupies every slot of the node's verification supervisor with a task that
+  waits to be released, and returns the tasks for `release_verification_slots/1`.
+  Only for `async: false` modules: every verification on the node finds the
+  slots taken until they are released.
+  """
+  @spec take_every_verification_slot() :: [pid()]
+  def take_every_verification_slot do
+    test = self()
+
+    for _slot <- 1..Altcha.max_concurrent_verifications() do
+      {:ok, pid} =
+        Tasks.start_child(Altcha.verification_supervisor(), fn ->
+          send(test, {:holding, self()})
+
+          receive do
+            :release -> :ok
+          end
+        end)
+
+      assert_receive {:holding, ^pid}
+      pid
+    end
+  end
+
+  @doc "Frees the slots `take_every_verification_slot/0` took, once each task has ended."
+  @spec release_verification_slots([pid()]) :: :ok
+  def release_verification_slots(pids) do
+    for pid <- pids do
+      ref = Process.monitor(pid)
+      send(pid, :release)
+      assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
+    end
+
+    :ok
   end
 
   defp encode(challenge, opts \\ []) do

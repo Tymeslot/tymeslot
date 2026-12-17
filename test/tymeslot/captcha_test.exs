@@ -97,6 +97,30 @@ defmodule Tymeslot.CaptchaTest do
       assert event.meta[:event_type] == "captcha_insecure_context"
     end
 
+    # A full server is the operator's problem, not a failed check: a warning
+    # of its own, and never counted as `captcha_failed`.
+    test "every verification slot taken is :captcha_failed, logged as a captcha_busy warning" do
+      LogCapture.attach()
+      params = %{"altcha" => AltchaHelpers.solved_payload()}
+      blockers = AltchaHelpers.take_every_verification_slot()
+
+      try do
+        assert {:error, :captcha_failed} =
+                 Captcha.verify(:booking, params, %{ip_address: "203.0.113.9"})
+      after
+        AltchaHelpers.release_verification_slots(blockers)
+      end
+
+      event = LogCapture.await_log("Security event")
+      assert event.level == :warning
+      assert event.meta[:event_type] == "captcha_busy"
+      assert event.meta[:reason] == :busy
+      refute Enum.any?(LogCapture.drain(), &(&1.meta[:event_type] == "captcha_failed"))
+
+      # Left unspent, so the same payload verifies once a slot is free.
+      assert :ok = Captcha.verify(:booking, params, %{})
+    end
+
     test "a tampered payload is :captcha_failed" do
       params = %{"altcha" => AltchaHelpers.payload_with(tamper_signature: true)}
       assert {:error, :captcha_failed} = Captcha.verify(:booking, params, %{})

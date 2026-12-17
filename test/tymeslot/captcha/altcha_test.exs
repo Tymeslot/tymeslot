@@ -10,7 +10,6 @@ defmodule Tymeslot.Captcha.AltchaTest do
   alias Tymeslot.AppSettings
   alias Tymeslot.Captcha.Altcha
   alias Tymeslot.Captcha.SpentChallengeSchema
-  alias Tymeslot.Infrastructure.Tasks
 
   describe "verify/1" do
     test "a freshly solved payload verifies once" do
@@ -130,7 +129,7 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert {:error, :busy} = Altcha.verify(payload)
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
 
-      release(blockers)
+      release_verification_slots(blockers)
       assert :ok = Altcha.verify(payload)
     end
 
@@ -301,34 +300,6 @@ defmodule Tymeslot.Captcha.AltchaTest do
       fun.()
     after
       Application.put_env(:tymeslot, Altcha, original)
-    end
-  end
-
-  # Occupies every slot of the verification supervisor with a task that waits
-  # to be released.
-  defp take_every_verification_slot do
-    test = self()
-
-    for _slot <- 1..Altcha.max_concurrent_verifications() do
-      {:ok, pid} =
-        Tasks.start_child(Altcha.verification_supervisor(), fn ->
-          send(test, {:holding, self()})
-
-          receive do
-            :release -> :ok
-          end
-        end)
-
-      assert_receive {:holding, ^pid}
-      pid
-    end
-  end
-
-  defp release(pids) do
-    for pid <- pids do
-      ref = Process.monitor(pid)
-      send(pid, :release)
-      assert_receive {:DOWN, ^ref, :process, ^pid, _reason}
     end
   end
 end
