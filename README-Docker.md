@@ -989,7 +989,7 @@ URL_SCHEME=http         # no proxy terminates TLS
 URL_PORT=4000           # the port in the address bar, so links carry it
 ```
 
-`PHX_HOST` alone makes the pages work, since the host is accepted on `PORT`; without the other two, links in emails point to `https://192.168.1.10` with no port. Plain http also rules out ALTCHA bot protection, which only runs on pages served over HTTPS.
+All three are needed. Without `URL_SCHEME=http`, Tymeslot marks its session cookie `Secure`, which a browser refuses to store from a plain-http address other than `localhost`: pages load, but signing in and every form fail, and live pages keep reloading. Without `URL_PORT`, links in emails point to `http://192.168.1.10` with no port. Plain http also rules out ALTCHA bot protection, which only runs on pages served over HTTPS.
 
 ### OAuth Not Working
 

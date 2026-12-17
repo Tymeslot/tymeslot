@@ -20,6 +20,10 @@ defmodule TymeslotWeb.Endpoint do
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
   # Set :encryption_salt if you would also like to encrypt it.
+  #
+  # No `:secure` here: `SessionPlug` sets it from the configured URL scheme at
+  # request time. Only writing a cookie reads it, so the LiveView socket, which
+  # only reads the session, takes these options as they are.
   @session_options [
     store: :cookie,
     key: "_tymeslot_key",
@@ -28,8 +32,7 @@ defmodule TymeslotWeb.Endpoint do
       Application.compile_env(:tymeslot, [TymeslotWeb.Endpoint, :session_signing_salt]),
     # Lax is required so the session cookie accompanies OAuth callbacks.
     same_site: "Lax",
-    http_only: true,
-    secure: Application.compile_env(:tymeslot, :secure_cookies, false)
+    http_only: true
   ]
 
   # Only the wire protocol the LiveView JavaScript client speaks, which it
@@ -336,7 +339,7 @@ defmodule TymeslotWeb.Endpoint do
 
   plug Plug.MethodOverride
   plug Plug.Head
-  plug Plug.Session, @session_options
+  plug TymeslotWeb.Plugs.SessionPlug, @session_options
 
   defp dynamic_router(conn, _opts) do
     router = AppEnv.get_env(:tymeslot, :router, TymeslotWeb.Router)
