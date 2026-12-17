@@ -174,8 +174,8 @@ A value saved on the admin page before its variable was set is kept, not deleted
 
 ## Metrics dashboard
 
-Admins also get a live metrics dashboard at `/admin/metrics`. Its **Metrics** tab charts request and LiveView timings, database query times, background job durations, outcomes and queue depths, bookings created, cancelled and rescheduled, sign-ins, payments, calendar and video provider calls, email deliveries, and the server's memory and process counts. The other tabs show the running system: processes, ports, ETS tables and applications.
+Admins also get a live metrics dashboard at `/admin/metrics`. Its **Metrics** tab charts request and LiveView timings, database query times, background job durations, outcomes and queue depths, bookings created, cancelled and rescheduled, sign-ins, payments, calendar and video provider calls, email deliveries, and the server's memory and process counts. The other tabs show the running system: processes, ports, sockets, ETS tables and applications. The **Sockets** tab lists the server's open network connections with the address at the far end of each, so where visitors reach Tymeslot directly rather than through a reverse proxy, it shows their IP addresses.
 
-Only signed-in admins can open it. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
+Only signed-in admins can open it, and an admin who loses admin rights while it is open is sent away from it within a few seconds. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
 
 The charts keep no history. Each starts empty when the page opens and shows only what arrives while it stays open; closing the tab or losing the connection clears it. For something that has already happened, look in the logs.
