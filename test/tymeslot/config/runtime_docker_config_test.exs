@@ -155,6 +155,13 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       assert Enum.filter(origins, &(URI.parse(&1).host in [nil, ""])) == []
     end
 
+    test "keep a port written into PHX_HOST outside brackets" do
+      origins = origins(%{"PHX_HOST" => "cal.example.com:8443"})
+
+      assert "https://cal.example.com:8443" in origins
+      refute Enum.any?(origins, &String.contains?(&1, "["))
+    end
+
     test "are WS_ALLOWED_ORIGINS alone when it is set" do
       assert origins(%{
                "PHX_HOST" => "localhost",

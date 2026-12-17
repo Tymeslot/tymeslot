@@ -251,11 +251,13 @@ if config_env() == :prod do
     end
 
   # An IPv6 address needs brackets in an origin; without them it parses to no
-  # host, which Phoenix raises on.
+  # host, which Phoenix raises on. Only an address bracketed: a host carrying a
+  # port (cal.example.com:8443) inside brackets would match no browser's origin.
   origin_host =
-    if String.contains?(host, ":") and not String.starts_with?(host, "["),
-      do: "[#{host}]",
-      else: host
+    case :inet.parse_address(String.to_charlist(host)) do
+      {:ok, address} when tuple_size(address) == 8 -> "[#{host}]"
+      _not_ipv6 -> host
+    end
 
   # Allowed origins for LiveView WebSocket (align with CSP 'connect-src' and site origin)
   # Both Cloudron and Docker build an allow-list from the host
