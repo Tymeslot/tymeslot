@@ -9,7 +9,9 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanupTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Auth.AccountDeletion.ExternalCleanup
+  alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.TelemetryCapture
 
   setup :verify_on_exit!
 
@@ -38,6 +40,17 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanupTest do
     assert ExternalCleanup.run(user) == :ok
     assert_received {:post, "https://oauth2.googleapis.com/revoke"}
     assert_received {:post, "https://slack.com/api/auth.revoke"}
+  end
+
+  test "a host's Stripe account is removed without counting the host disconnecting it" do
+    user = insert(:user)
+    insert(:connect_account, user: user, stripe_account_id: "acct_DELETING")
+    ref = TelemetryCapture.attach([[:tymeslot, :meeting_payments, :connect]])
+
+    assert ExternalCleanup.run(user) == :ok
+
+    refute ConnectAccountQueries.live_for_user(user.id)
+    refute_received {[:tymeslot, :meeting_payments, :connect], ^ref, _measurements, _metadata}
   end
 
   test "a step returning an error is logged and does not raise" do

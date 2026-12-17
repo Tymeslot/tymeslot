@@ -22,10 +22,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
   alias Tymeslot.StripeWebhookFixtures
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
   alias Tymeslot.Workers.SendRefundFailed
 
   @account "acct_TEST_HOST"
+  @refund_event [:tymeslot, :meeting_payments, :refund]
 
   setup :capture_scoped_admin_alerts
 
@@ -146,6 +148,23 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
                      %{refund_id: ^refund_id, failure_code: "refund_failed"}}
 
     assert_enqueued(worker: SendRefundFailed, args: %{refund_id: refund_id})
+  end
+
+  test "a succeeded refund that Stripe fails is counted as failed once, and a replay counts nothing" do
+    payment = refunded_payment()
+    refund = succeeded_refund(payment)
+    failed = stripe_refund(refund, "failed")
+    StripeStub.stub(:retrieve_refund, current(failed, 0))
+    ref = TelemetryCapture.attach([@refund_event])
+
+    assert :ok = RefundUpdated.handle(event_for(failed))
+
+    assert_received {@refund_event, ^ref, %{count: 1}, %{result: :failed}}
+    refute_received {@refund_event, ^ref, _measurements, _metadata}
+
+    assert :ok = RefundUpdated.handle(event_for(failed))
+
+    refute_received {@refund_event, ^ref, _measurements, _metadata}
   end
 
   test "refund.updated for a disputed payment keeps the disputed status" do
@@ -450,6 +469,36 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundUpdatedTest do
 
         refute_enqueued(worker: SendRefundFailed)
       end
+    end
+
+    test "failed at Stripe is counted as a failed refund, once however it is reported",
+         %{payment: payment} do
+      ref = TelemetryCapture.attach([@refund_event])
+
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+
+      assert_received {@refund_event, ^ref, %{count: 1}, %{result: :failed}}
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
+
+      assert :ok = charge_refunded([legacy_refund(payment, "failed")], 1_000)
+      assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
+
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
+    end
+
+    test "naming another payment counts nothing", %{payment: payment} do
+      other =
+        put_in(
+          legacy_refund(payment, "failed"),
+          ["metadata", "booking_payment_id"],
+          UUID.generate()
+        )
+
+      ref = TelemetryCapture.attach([@refund_event])
+
+      assert :ok = deliver(other, 1_000)
+
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
     end
 
     test "replayed is taken off once", %{payment: payment} do

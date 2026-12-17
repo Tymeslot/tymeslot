@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
   alias Oban.Job
   alias Oban.Worker
+  alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
@@ -49,6 +50,17 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       assert_received {@connect_event, ^ref, %{count: 1}, %{stage: :disconnected, reason: :none}}
 
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
+    end
+
+    test "report: false removes the account without counting a disconnect" do
+      user = insert(:user)
+      insert(:connect_account, user: user, stripe_account_id: "acct_QUIET")
+      ref = TelemetryCapture.attach([@connect_event])
+
+      assert {:ok, _result} = MeetingPayments.disconnect(user, report: false)
+
+      refute ConnectAccountQueries.live_for_user(user.id)
       refute_received {@connect_event, ^ref, _measurements, _metadata}
     end
 

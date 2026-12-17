@@ -171,6 +171,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
         )
 
         FailureNotice.deliver(failed, code)
+        Telemetry.refund(:failed)
         {:ok, failed, :settled}
 
       {:error, :not_succeeded} ->
@@ -259,6 +260,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
       )
 
       FailureNotice.deliver(failed, code)
+      Telemetry.refund(:failed)
       {:ok, failed}
     else
       :left -> {:ok, nil}
