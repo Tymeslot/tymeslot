@@ -25,6 +25,7 @@ defmodule Tymeslot.Profiles do
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.FieldValidators.UsernameValidator
   alias Tymeslot.Themes.Catalog
+  alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
 
   @type user_id :: pos_integer()
   @type username :: String.t()
@@ -587,8 +588,16 @@ defmodule Tymeslot.Profiles do
   @spec update_booking_theme(profile, term()) :: result(profile)
   def update_booking_theme(%ProfileSchema{} = profile, theme_id) do
     if Catalog.valid_id?(to_string(theme_id)),
-      do: ProfileQueries.update_theme(profile, %{booking_theme: theme_id}),
+      do: select_theme(profile, theme_id),
       else: {:error, "Invalid theme ID"}
+  end
+
+  defp select_theme(profile, theme_id) do
+    with {:ok, updated} = result <-
+           ProfileQueries.update_theme(profile, %{booking_theme: theme_id}) do
+      ThemeTelemetry.theme_selected(updated.booking_theme, :profile)
+      result
+    end
   end
 
   @doc """

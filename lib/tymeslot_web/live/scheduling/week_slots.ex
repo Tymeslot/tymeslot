@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlots do
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent
   alias TymeslotWeb.Live.Scheduling.SlotReads
+  alias TymeslotWeb.Live.Scheduling.Telemetry
 
   require Logger
 
@@ -151,6 +152,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlots do
   def handle_async({:week_slots, week_start}, result, socket) do
     if socket.assigns[:week_slots_loading] == true and
          week_start == socket.assigns[:week_slots_start] do
+      report(socket, result)
       {:noreply, apply_result(socket, result)}
     else
       {:noreply, socket}
@@ -158,6 +160,13 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlots do
   end
 
   def handle_async(_name, _result, _socket), do: :unhandled
+
+  # A week the visitor is shown, or its failure; a cancelled fetch is neither.
+  defp report(socket, {:ok, outcome}), do: Telemetry.slots_loaded(socket, :week, outcome)
+  defp report(_socket, {:exit, {:shutdown, :cancel}}), do: :ok
+
+  defp report(socket, {:exit, reason}),
+    do: Telemetry.slots_loaded(socket, :week, {:error, reason})
 
   defp apply_result(socket, {:ok, {:ok, week_slots}}),
     do: assign(socket, week_slots: week_slots, week_slots_loading: false, week_slots_error: nil)
@@ -213,6 +222,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlots do
       # The week kept on screen may answer an earlier timezone or length, so
       # a refused read leaves none to pick from.
       {:error, socket} ->
+        Telemetry.slots_loaded(socket, :week, {:error, :rate_limited})
         socket |> assign(week_slots: %{}) |> show_error(:rate_limited)
     end
   end

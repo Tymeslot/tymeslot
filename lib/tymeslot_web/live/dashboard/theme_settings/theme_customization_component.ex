@@ -28,6 +28,15 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.RateLimit
 
+  # The events `panel.telemetry/3` names, and the refusal of an edit.
+  @events [
+    :option_changed,
+    :background_changed,
+    :color_scheme_changed,
+    :palette_seed_changed,
+    :rate_limited
+  ]
+
   @typedoc "Customization applied to the theme"
   @type customization_t :: Tymeslot.ThemeCustomizations.ThemeCustomizationSchema.t()
 
@@ -196,7 +205,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   # Emit telemetry events for monitoring and metrics
   # SECURITY: Telemetry handlers must be properly secured as these events include user_id and profile_id
   @spec emit_telemetry(atom(), Socket.t(), map()) :: :ok
-  defp emit_telemetry(event_name, socket, metadata) do
+  defp emit_telemetry(event_name, socket, metadata) when event_name in @events do
     :telemetry.execute(
       [:tymeslot, :theme_customization, event_name],
       %{count: 1},

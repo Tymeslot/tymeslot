@@ -12,6 +12,7 @@ defmodule Tymeslot.Polls.ConfirmTest do
   alias Tymeslot.Polls
   alias Tymeslot.Polls.Confirm
   alias Tymeslot.Profiles
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   @moduletag :integration
@@ -88,6 +89,28 @@ defmodule Tymeslot.Polls.ConfirmTest do
 
       assert_receive {:poll_updated, broadcast_id}
       assert broadcast_id == poll.id
+    end
+
+    test "a confirmed poll is counted once as a meeting made by the host from a poll",
+         %{user: user, poll: poll, slot: slot} do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+      participant = insert(:poll_participant, poll: poll, name: "Bob", email: "bob@example.com")
+      insert(:poll_vote, participant: participant, time_slot: slot, response: :yes)
+
+      assert {:ok, _meeting} = Confirm.confirm(poll.id, slot.id, user.id)
+
+      assert_received {[:tymeslot, :meeting, :created_by_host], ^ref, %{count: 1}, metadata}
+      assert metadata == %{via: :poll}
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
+    end
+
+    test "a poll that cannot be confirmed makes no meeting to count",
+         %{user: user, poll: poll, slot: slot} do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+
+      assert {:error, :no_participants} = Confirm.confirm(poll.id, slot.id, user.id)
+
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
     end
 
     test "breaks a same-second registration tie deterministically",

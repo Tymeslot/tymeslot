@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.SlotReads
+  alias TymeslotWeb.Live.Scheduling.Telemetry
 
   @doc """
   Fetches available slots for a given date and timezone.
@@ -67,8 +68,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
         ) :: {:ok, Phoenix.LiveView.Socket.t()} | {:error, Phoenix.LiveView.Socket.t()}
   def fetch_available_slots(socket, date, _duration, timezone) do
     case SlotReads.charge(socket, :day) do
-      {:ok, socket} -> read_slots(socket, date, timezone)
-      {:error, socket} -> {:error, assign_failure(socket, :rate_limited)}
+      {:ok, socket} ->
+        read_slots(socket, date, timezone)
+
+      {:error, socket} ->
+        Telemetry.slots_loaded(socket, :day, {:error, :rate_limited})
+        {:error, assign_failure(socket, :rate_limited)}
     end
   end
 
@@ -91,7 +96,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
     # date pick — the one case that must reset it, since the open hour would
     # describe a grid that no longer applies — resets it at the point the
     # booker makes that choice, in `Journey.Facts.Slot`'s `select_date/2`.
-    case Offer.slots_for_date(request, date, duration_to_fetch) do
+    outcome = Offer.slots_for_date(request, date, duration_to_fetch)
+    Telemetry.slots_loaded(socket, :day, outcome)
+
+    case outcome do
       {:ok, slots} ->
         socket =
           socket

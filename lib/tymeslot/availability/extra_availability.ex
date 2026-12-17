@@ -19,6 +19,7 @@ defmodule Tymeslot.Availability.ExtraAvailability do
   alias Tymeslot.Availability
   alias Tymeslot.Availability.{AvailabilityOverrideQueries, AvailabilityOverrideSchema}
   alias Tymeslot.Availability.AvailabilityScheduleSchema
+  alias Tymeslot.Availability.Telemetry
 
   @type_name :extra_hours
   # Plenty for office hours a few times a month for a year or more, and a
@@ -62,6 +63,7 @@ defmodule Tymeslot.Availability.ExtraAvailability do
       changeset
       |> AvailabilityOverrideQueries.insert()
       |> invalidate(schedule)
+      |> Telemetry.configured(:extra_hours_added)
     end
   end
 

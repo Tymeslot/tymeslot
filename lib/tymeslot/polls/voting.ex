@@ -26,7 +26,8 @@ defmodule Tymeslot.Polls.Voting do
     PollParticipantSchema,
     PollQueries,
     PollSchema,
-    PollVoteQueries
+    PollVoteQueries,
+    Telemetry
   }
 
   alias Tymeslot.Repo
@@ -170,7 +171,9 @@ defmodule Tymeslot.Polls.Voting do
   def cast_votes(poll, participant_token, votes_map, opts \\ []) do
     with :ok <- ensure_open(poll),
          {:ok, participant} <- resolve_participant(poll, participant_token) do
-      cast_for_participant(poll, participant, votes_map, Keyword.get(opts, :name))
+      poll
+      |> cast_for_participant(participant, votes_map, Keyword.get(opts, :name))
+      |> Telemetry.activity(:voted)
     end
   end
 

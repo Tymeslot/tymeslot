@@ -34,7 +34,8 @@ defmodule Tymeslot.Polls.Creation do
     PollQueries,
     PollSchema,
     PollTimeSlotQueries,
-    Slots
+    Slots,
+    Telemetry
   }
 
   alias Tymeslot.AccountLimits.AccountTotals
@@ -65,14 +66,17 @@ defmodule Tymeslot.Polls.Creation do
 
       changeset = PollSchema.creation_changeset(%PollSchema{status: :draft}, poll_attrs)
 
-      Repo.transaction(fn ->
-        with {:ok, poll} <- PollQueries.insert(changeset),
-             {:ok, _slots} <- Slots.insert(poll, slots) do
-          PollQueries.get_for_user(poll.id, user_id)
-        else
-          {:error, changeset} -> Repo.rollback(changeset)
-        end
-      end)
+      result =
+        Repo.transaction(fn ->
+          with {:ok, poll} <- PollQueries.insert(changeset),
+               {:ok, _slots} <- Slots.insert(poll, slots) do
+            PollQueries.get_for_user(poll.id, user_id)
+          else
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+        end)
+
+      Telemetry.activity(result, :drafted)
     end
   end
 
@@ -95,6 +99,7 @@ defmodule Tymeslot.Polls.Creation do
            OpenPollLock.with_locked_draft(id, user_id, &publish(&1, attrs, slots)) do
       :ok = EmailScheduler.schedule_poll_deadline_nudge(poll)
       :ok = Invitations.send_invitations(invitations.invited)
+      Telemetry.activity(:created)
       {:ok, PollQueries.get_for_user(poll.id, user_id)}
     end
   end
@@ -255,6 +260,7 @@ defmodule Tymeslot.Polls.Creation do
       {:ok, {poll, invitations}} ->
         :ok = EmailScheduler.schedule_poll_deadline_nudge(poll)
         :ok = Invitations.send_invitations(invitations.invited)
+        Telemetry.activity(:created)
         {:ok, PollQueries.get_for_user(poll.id, user_id)}
 
       {:error, reason} ->

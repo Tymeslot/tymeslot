@@ -10,6 +10,7 @@ defmodule Tymeslot.Availability.Breaks do
   alias Ecto.Changeset
   alias Tymeslot.Availability.AvailabilityBreakQueries
   alias Tymeslot.Availability.AvailabilityBreakSchema
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Availability.WeeklyAvailabilityQueries
   alias Tymeslot.Availability.Window
 
@@ -36,6 +37,7 @@ defmodule Tymeslot.Availability.Breaks do
     |> require_work_hours(work_hours)
     |> validate_no_break_overlap(weekly_availability_id, work_hours)
     |> AvailabilityBreakQueries.insert_changeset()
+    |> Telemetry.configured(:break_added)
   end
 
   @doc """

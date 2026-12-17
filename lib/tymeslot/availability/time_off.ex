@@ -23,6 +23,7 @@ defmodule Tymeslot.Availability.TimeOff do
 
   alias Ecto.Changeset
   alias Tymeslot.Availability
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Availability.TimeOffPeriodQueries
   alias Tymeslot.Availability.TimeOffPeriodSchema
   alias Tymeslot.Meetings
@@ -120,6 +121,7 @@ defmodule Tymeslot.Availability.TimeOff do
       profile_id
       |> TimeOffPeriodQueries.create(attrs, today: today)
       |> invalidate_cache(owner)
+      |> Telemetry.configured(:time_off_added)
     else
       {:error, :limit_reached}
     end

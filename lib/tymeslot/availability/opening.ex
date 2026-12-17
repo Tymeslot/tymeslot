@@ -37,6 +37,7 @@ defmodule Tymeslot.Availability.Opening do
   alias Tymeslot.Availability.AvailabilityScheduleQueries
   alias Tymeslot.Availability.DateOverrides
   alias Tymeslot.Availability.Schedules
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.Availability.Window
   alias Tymeslot.Clock
@@ -121,21 +122,24 @@ defmodule Tymeslot.Availability.Opening do
       ) do
     with {:ok, ctx} <- context(user_id, meeting_type_id, opts),
          {:ok, slot} <- slot(ctx.timezone, start_at, end_at) do
-      atomically(user_id, fn ->
-        row = WeeklySchedule.lock_day_availability(ctx.schedule.id, Date.day_of_week(slot.date))
+      result =
+        atomically(user_id, fn ->
+          row = WeeklySchedule.lock_day_availability(ctx.schedule.id, Date.day_of_week(slot.date))
 
-        with {:ok, current} <- DateOverrides.lock(ctx.profile.id, ctx.schedule.id, slot.date),
-             {:ok, hours} <- cover(once_hours(current, row), slot),
-             {:ok, _override} <- write_once(ctx, slot.date, hours, current) do
-          {:ok,
-           Map.merge(hours, %{
-             kind: :once,
-             schedule_id: ctx.schedule.id,
-             date: slot.date,
-             previous: override_snapshot(current)
-           })}
-        end
-      end)
+          with {:ok, current} <- DateOverrides.lock(ctx.profile.id, ctx.schedule.id, slot.date),
+               {:ok, hours} <- cover(once_hours(current, row), slot),
+               {:ok, _override} <- write_once(ctx, slot.date, hours, current) do
+            {:ok,
+             Map.merge(hours, %{
+               kind: :once,
+               schedule_id: ctx.schedule.id,
+               date: slot.date,
+               previous: override_snapshot(current)
+             })}
+          end
+        end)
+
+      Telemetry.configured(result, :date_override_set)
     end
   end
 
