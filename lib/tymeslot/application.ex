@@ -44,6 +44,7 @@ defmodule Tymeslot.Application do
   alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Telemetry
+  alias Tymeslot.Jobs
   alias Tymeslot.Locales
   alias Tymeslot.Mailer.HealthCheck, as: MailerHealthCheck
   alias Tymeslot.Payments.Webhooks.SecretCheck
@@ -153,6 +154,8 @@ defmodule Tymeslot.Application do
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
+          # Site-wide bans of hostile sources (ETS)
+          Tymeslot.Security.Ban,
           {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
            provider_breakers:
              ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)},
@@ -235,7 +238,7 @@ defmodule Tymeslot.Application do
       # Record jobs a worker discards or cancels, and alert on jobs the
       # Lifeline discards. Oban starts inside the tree, so attaching first
       # misses nothing.
-      ObanOutcomes.attach()
+      ObanOutcomes.attach(&Jobs.workers_by_id/1)
     end
   end
 

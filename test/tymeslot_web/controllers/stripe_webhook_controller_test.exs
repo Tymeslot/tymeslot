@@ -1,298 +1,220 @@
 defmodule TymeslotWeb.StripeWebhookControllerTest do
+  @moduledoc """
+  Which Stripe endpoints Core serves, and the status each outcome of a
+  delivery is answered with.
+
+  The router serves `/webhooks/stripe` only where a platform registry was
+  configured at compile time, which Core by itself does not do, so the platform
+  action is called directly. The Connect events themselves are covered by
+  `TymeslotWeb.StripeConnectWebhookTest`.
+  """
+
   use TymeslotWeb.ConnCase, async: true
+
   @moduletag :payments
+  @moduletag :webhooks
   @moduletag :controllers
 
   import Ecto.Query, only: [from: 2]
-  import Mox
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Factory
 
   alias Tymeslot.Payments.Webhooks.IdempotencyCache
   alias Tymeslot.Payments.Webhooks.StripeEventSchema, as: WebhookEvent
   alias Tymeslot.PaymentTestHelpers
   alias Tymeslot.Repo
+  alias TymeslotWeb.Router
+  alias TymeslotWeb.StripeWebhookController
 
-  @secret "whsec_controller_test"
+  @platform_secret "whsec_controller_platform"
+  @connect_secret "whsec_controller_connect"
 
-  setup :verify_on_exit!
+  defmodule AcceptingHandler do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
 
-  defp deliver(conn, payload) do
+    alias Tymeslot.Payments.Behaviours.WebhookHandler
+
+    @impl WebhookHandler
+    def handle(%{"id" => id}) do
+      send(self(), {:handled, id})
+      :ok
+    end
+  end
+
+  defmodule PlatformRegistry do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    alias Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    @impl WebhookRegistry
+    def handler_for(_event_type), do: AcceptingHandler
+  end
+
+  setup do
+    with_scoped_config(:tymeslot,
+      stripe_webhook_secret: @platform_secret,
+      stripe_connect_webhook_secret: @connect_secret
+    )
+  end
+
+  defp signed(conn, payload, secret) do
     conn
     |> put_req_header("content-type", "application/json")
     |> put_req_header(
       "stripe-signature",
-      PaymentTestHelpers.generate_stripe_signature(payload, @secret)
+      PaymentTestHelpers.generate_stripe_signature(payload, secret)
     )
-    |> assign(:raw_body, payload)
-    |> post("/webhooks/stripe", payload)
   end
 
-  describe "POST /webhooks/stripe" do
-    setup do
-      with_scoped_config(:tymeslot, stripe_webhook_secret: @secret)
+  defp account_updated(object \\ %{"id" => "acct_UNKNOWN"}),
+    do: PaymentTestHelpers.mock_stripe_webhook_event("account.updated", object)
 
-      :ok
+  describe "the endpoints Core serves" do
+    test "there is no platform endpoint: a correctly signed delivery is a 404", %{conn: conn} do
+      # A registry and a secret are in place, so only the missing route can
+      # turn the delivery away.
+      with_scoped_config(:tymeslot, platform_webhook_registry: PlatformRegistry)
+
+      event = account_updated()
+      payload = Jason.encode!(event)
+
+      conn = conn |> signed(payload, @platform_secret) |> post("/webhooks/stripe", payload)
+
+      assert response(conn, 404)
+
+      refute_received {:handled, _event_id}
     end
 
-    test "returns an empty 400 when webhook signature is missing", %{conn: conn} do
-      with_scoped_config(:tymeslot, stripe_webhook_secret: "whsec_test")
+    test "the only Stripe webhook route is the Connect one" do
+      stripe_routes =
+        for %{path: "/webhooks/stripe" <> _rest} = route <- Router.__routes__(),
+            do: {route.verb, route.path}
 
-      payload = ~s({"type":"checkout.session.completed", "id":"evt_123"})
+      assert stripe_routes == [{:post, "/webhooks/stripe/connect"}]
+    end
+  end
+
+  describe "the platform action" do
+    test "answers an empty 200 once the registry's handler has run", %{conn: conn} do
+      with_scoped_config(:tymeslot, platform_webhook_registry: PlatformRegistry)
+
+      %{"id" => event_id} = event = account_updated()
+      payload = Jason.encode!(event)
 
       conn =
         conn
-        |> put_req_header("content-type", "application/json")
+        |> signed(payload, @platform_secret)
         |> assign(:raw_body, payload)
-        |> post("/webhooks/stripe", payload)
+        |> StripeWebhookController.webhook(%{})
+
+      assert response(conn, 200) == ""
+      assert_received {:handled, ^event_id}
+    end
+
+    test "answers an empty 503 without a registry", %{conn: conn} do
+      payload = Jason.encode!(account_updated())
+
+      conn =
+        conn
+        |> signed(payload, @platform_secret)
+        |> assign(:raw_body, payload)
+        |> StripeWebhookController.webhook(%{})
+
+      assert response(conn, 503) == ""
+    end
+  end
+
+  describe "POST /webhooks/stripe/connect" do
+    test "returns an empty 400 when the signature is missing", %{conn: conn} do
+      conn =
+        conn
+        |> put_req_header("content-type", "application/json")
+        |> post("/webhooks/stripe/connect", Jason.encode!(account_updated()))
 
       assert response(conn, 400) == ""
     end
 
-    test "returns an empty 400 when webhook signature is invalid", %{conn: conn} do
-      with_scoped_config(:tymeslot, stripe_webhook_secret: "whsec_test")
-
-      payload = ~s({"type":"checkout.session.completed", "id":"evt_123"})
-
-      # Use a malformed signature that doesn't have t= and v1=
+    test "returns an empty 400 when the signature header is malformed", %{conn: conn} do
       conn =
         conn
         |> put_req_header("content-type", "application/json")
         |> put_req_header("stripe-signature", "invalid_signature")
-        |> assign(:raw_body, payload)
-        |> post("/webhooks/stripe", payload)
+        |> post("/webhooks/stripe/connect", Jason.encode!(account_updated()))
 
       assert response(conn, 400) == ""
     end
 
-    test "returns an empty 400 when webhook signature is valid but for different payload", %{
-      conn: conn
-    } do
-      secret = "whsec_test"
-
-      with_scoped_config(:tymeslot, stripe_webhook_secret: secret)
-
-      payload = ~s({"type":"checkout.session.completed", "id":"evt_123"})
-      different_payload = ~s({"type":"checkout.session.completed", "id":"evt_456"})
-      signature = PaymentTestHelpers.generate_stripe_signature(different_payload, secret)
+    test "returns an empty 400 when the signature is for a different payload", %{conn: conn} do
+      signed_payload = Jason.encode!(account_updated())
+      sent_payload = Jason.encode!(account_updated())
 
       conn =
         conn
-        |> put_req_header("content-type", "application/json")
-        |> put_req_header("stripe-signature", signature)
-        |> assign(:raw_body, payload)
-        |> post("/webhooks/stripe", payload)
+        |> signed(signed_payload, @connect_secret)
+        |> post("/webhooks/stripe/connect", sent_payload)
 
       assert response(conn, 400) == ""
     end
 
-    test "processes valid webhook with checkout.session.completed event", %{conn: conn} do
-      # Create a test session
-      session = PaymentTestHelpers.mock_stripe_checkout_session()
-      event = PaymentTestHelpers.mock_stripe_webhook_event("checkout.session.completed", session)
-
+    test "answers a redelivery with 200 and records the event once" do
+      %{"id" => event_id} = event = account_updated()
       payload = Jason.encode!(event)
 
-      conn =
-        deliver(conn, payload)
+      for _delivery <- 1..2 do
+        conn =
+          build_conn()
+          |> signed(payload, @connect_secret)
+          |> post("/webhooks/stripe/connect", payload)
 
-      # Should return 200 OK (controller returns empty string, not JSON)
-      assert response(conn, 200) == ""
-    end
+        assert response(conn, 200) == ""
+      end
 
-    test "prevents duplicate processing of same event", %{conn: _conn} do
-      session = PaymentTestHelpers.mock_stripe_checkout_session()
-      event = PaymentTestHelpers.mock_stripe_webhook_event("checkout.session.completed", session)
-      event_id = event["id"] || event[:id]
-
-      payload = Jason.encode!(event)
-
-      # Process first time
-      conn1 =
-        deliver(build_conn(), payload)
-
-      assert response(conn1, 200) == ""
-
-      # Process second time - should be rejected as duplicate (halted in plug)
-      conn2 =
-        deliver(build_conn(), payload)
-
-      # The duplicate is answered with a byte-identical `200 ""`, so the response
-      # alone cannot tell the two deliveries apart; the single `webhook_events`
-      # row shows the duplicate was not processed a second time.
-      assert response(conn2, 200) == ""
-
+      # The duplicate's answer is byte-identical, so the single row is what
+      # shows the second delivery was not processed.
       assert Repo.aggregate(
                from(w in WebhookEvent, where: w.stripe_event_id == ^event_id),
-               :count,
-               :id
+               :count
              ) == 1
     end
 
-    test "returns 200 when subscription manager is not configured", %{conn: conn} do
-      with_scoped_config(:tymeslot, subscription_manager: nil)
+    test "returns an empty 503 on a transient failure, and takes the redelivery up again" do
+      account = insert(:connect_account, charges_enabled: false, last_account_event_at: nil)
 
-      session =
-        PaymentTestHelpers.mock_stripe_checkout_session(%{
-          mode: "subscription"
+      event =
+        account_updated(%{
+          "id" => account.stripe_account_id,
+          "charges_enabled" => "not-a-boolean"
         })
 
-      event = PaymentTestHelpers.mock_stripe_webhook_event("checkout.session.completed", session)
       payload = Jason.encode!(event)
 
-      conn =
-        deliver(conn, payload)
+      deliver = fn ->
+        build_conn()
+        |> signed(payload, @connect_secret)
+        |> post("/webhooks/stripe/connect", payload)
+      end
 
-      assert response(conn, 200) == ""
-    end
+      assert response(deliver.(), 503) == ""
 
-    test "returns 503 and allows retry on transient Stripe errors", %{conn: _conn} do
-      # A renewal invoice whose subscription has no completed transaction yet is
-      # the handler's transient case: it returns `:retry_later` so Stripe
-      # redelivers, rather than acknowledging an event it could not process.
-      invoice = %{
-        "id" => "in_test_retry",
-        "subscription" => "sub_test_retry",
-        "billing_reason" => "subscription_cycle",
-        "amount_paid" => 900,
-        "total" => 900,
-        "currency" => "eur",
-        "created" => System.system_time(:second)
-      }
-
-      event = PaymentTestHelpers.mock_stripe_webhook_event("invoice.paid", invoice)
-      payload = Jason.encode!(event)
-
-      conn1 =
-        deliver(build_conn(), payload)
-
-      # Empty body: the retry message is internal and only logged.
-      assert response(conn1, 503) == ""
-
-      # The reservation was released, so the redelivery is processed again
-      # rather than treated as in progress or already processed. Probing it
-      # takes the slot, so give it straight back for the redelivery.
+      # Released rather than left in progress. Probing it takes the slot, so
+      # give it straight back for the redelivery.
       assert IdempotencyCache.reserve(event["id"]) == {:ok, :reserved}
       :ok = IdempotencyCache.release(event["id"])
 
-      conn2 =
-        deliver(build_conn(), payload)
-
-      assert response(conn2, 503) == ""
+      assert response(deliver.(), 503) == ""
     end
 
-    test "returns an empty 503 when the webhook secret is not configured", %{conn: conn} do
-      with_scoped_config(:tymeslot, stripe_webhook_secret: nil)
+    test "acknowledges a permanently unusable event, and its redelivery" do
+      payload = Jason.encode!(account_updated(%{}))
 
-      payload = ~s({"type":"checkout.session.completed", "id":"evt_no_secret"})
+      for _delivery <- 1..2 do
+        conn =
+          build_conn()
+          |> signed(payload, @connect_secret)
+          |> post("/webhooks/stripe/connect", payload)
 
-      conn =
-        conn
-        |> put_req_header("content-type", "application/json")
-        |> put_req_header("stripe-signature", "t=1,v1=abc")
-        |> assign(:raw_body, payload)
-        |> post("/webhooks/stripe", payload)
-
-      # Nothing about the server's configuration reaches the caller.
-      assert response(conn, 503) == ""
-    end
-
-    test "acknowledges and records an event whose handler returns a permanent error",
-         %{conn: conn} do
-      # `TrialWillEndHandler` answers a non-integer `trial_end` with
-      # `{:error, :permanent, :invalid_timestamp}`. It must settle as a
-      # permanent failure: 200, and the event recorded so Stripe stops
-      # redelivering it, rather than leaving the reservation held.
-      subscription = %{
-        "id" => "sub_bad_trial_end",
-        "customer" => "cus_bad_trial_end",
-        "trial_end" => "not-a-timestamp"
-      }
-
-      event =
-        PaymentTestHelpers.mock_stripe_webhook_event(
-          "customer.subscription.trial_will_end",
-          subscription
-        )
-
-      payload = Jason.encode!(event)
-
-      conn =
-        deliver(conn, payload)
-
-      assert response(conn, 200) == ""
-      assert IdempotencyCache.reserve(event["id"]) == {:ok, :already_processed}
-      assert Repo.get_by(WebhookEvent, stripe_event_id: event["id"])
-    end
-
-    test "persists event payload to database on successful processing", %{conn: conn} do
-      session = PaymentTestHelpers.mock_stripe_checkout_session()
-      event = PaymentTestHelpers.mock_stripe_webhook_event("checkout.session.completed", session)
-      event_id = event["id"] || event[:id]
-
-      payload = Jason.encode!(event)
-
-      deliver(conn, payload)
-
-      record = Repo.get_by!(WebhookEvent, stripe_event_id: event_id)
-      assert record.payload["type"] == "checkout.session.completed"
-    end
-
-    test "acknowledges and does not get stuck on a malformed trial_will_end event", %{
-      conn: conn
-    } do
-      subscription = %{
-        "id" => "sub_malformed_trial",
-        "customer" => "cus_malformed_trial",
-        "trial_end" => "not_a_timestamp"
-      }
-
-      event =
-        PaymentTestHelpers.mock_stripe_webhook_event(
-          "customer.subscription.trial_will_end",
-          subscription
-        )
-
-      event_id = event["id"]
-      payload = Jason.encode!(event)
-
-      conn =
-        deliver(conn, payload)
-
-      # A handler that can't process the event must not crash the controller;
-      # Stripe gets a plain 200 so it stops retrying an event that will never
-      # succeed.
-      assert response(conn, 200) == ""
-
-      # And the event is marked processed rather than left "in progress",
-      # so a genuine Stripe retry of the same event is also acknowledged
-      # immediately instead of receiving a 503.
-      conn2 =
-        deliver(build_conn(), payload)
-
-      assert response(conn2, 200) == ""
-
-      assert Repo.aggregate(
-               from(w in WebhookEvent, where: w.stripe_event_id == ^event_id),
-               :count,
-               :id
-             ) == 1
-    end
-
-    test "handles unknown event types gracefully", %{conn: conn} do
-      event =
-        PaymentTestHelpers.mock_stripe_webhook_event("unknown.event.type", %{
-          "id" => "evt_unknown"
-        })
-
-      payload = Jason.encode!(event)
-
-      # We can't easily assert on the Task.start or Logger output without more complex setup,
-      # but we can ensure the request completes successfully.
-      conn =
-        deliver(conn, payload)
-
-      # Should return 200 OK even for unknown events (controller returns empty string, not JSON)
-      assert response(conn, 200) == ""
+        assert response(conn, 200) == ""
+      end
     end
   end
 end

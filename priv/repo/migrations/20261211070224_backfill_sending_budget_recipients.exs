@@ -2,7 +2,7 @@ defmodule Tymeslot.Repo.Migrations.BackfillSendingBudgetRecipients do
   @moduledoc """
   Records the guests of every calendar event already cached as invited to
   it by the account that owns its calendar (`sending_budget_recipients`, see
-  `Tymeslot.Security.SendingBudget`), as if each had been charged.
+  `Tymeslot.AccountLimits.SendingBudget`), as if each had been charged.
 
   Without it the table starts empty, and every notice asked for before it
   existed would be dropped when it goes out: the debounced update and the

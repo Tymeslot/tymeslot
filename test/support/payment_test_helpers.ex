@@ -1,30 +1,7 @@
 defmodule Tymeslot.PaymentTestHelpers do
   @moduledoc """
-  Test helpers for payment-related functionality.
+  Stripe webhook payloads, and the signature a delivery carries.
   """
-
-  alias Tymeslot.Payments.PaymentQueries
-  alias Tymeslot.Repo
-
-  @doc """
-  Creates a test payment transaction.
-  """
-  @spec create_test_transaction(map()) :: Tymeslot.Payments.PaymentTransactionSchema.t()
-  def create_test_transaction(attrs \\ %{}) do
-    defaults = %{
-      user_id: attrs[:user_id] || raise("user_id is required"),
-      amount: 500,
-      status: :pending,
-      stripe_id: "ch_test_#{System.unique_integer([:positive])}",
-      stripe_customer_id: "cus_test_#{System.unique_integer([:positive])}",
-      product_identifier: "pro_monthly",
-      metadata: %{}
-    }
-
-    attrs = Map.merge(defaults, Enum.into(attrs, %{}))
-    {:ok, transaction} = PaymentQueries.create_transaction(attrs)
-    transaction
-  end
 
   @doc """
   Creates a mock Stripe checkout session event.
@@ -72,14 +49,5 @@ defmodule Tymeslot.PaymentTestHelpers do
     signed_payload = "#{timestamp}.#{payload}"
     signature = Base.encode16(:crypto.mac(:hmac, :sha256, secret, signed_payload), case: :lower)
     "t=#{timestamp},v1=#{signature}"
-  end
-
-  @doc """
-  Clears all payment transactions from the database.
-  Useful for test cleanup.
-  """
-  @spec clear_payment_transactions() :: {integer(), nil}
-  def clear_payment_transactions do
-    Repo.delete_all(Tymeslot.Payments.PaymentTransactionSchema)
   end
 end

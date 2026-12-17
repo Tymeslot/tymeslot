@@ -22,8 +22,8 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
 
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video
-  alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.VideoRoomWorker
@@ -80,7 +80,7 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
       talk = insert_meeting(user, insert(:talk_video_integration, user: user, base_url: @server))
 
       assert VideoRoomWorker.creation_timeout_ms(talk) <
-               ProviderConfig.room_creation_budget_ms()
+               ProviderRegistry.room_creation_budget_ms()
     end
 
     test "outlasts every provider when the meeting's integration cannot be resolved", %{
@@ -98,10 +98,10 @@ defmodule Tymeslot.Workers.VideoRoomWorkerCreationTimeoutTest do
                  meeting.organizer_user_id,
                  meeting.video_integration_id
                ) ==
-                 ProviderConfig.room_creation_budget_ms()
+                 ProviderRegistry.room_creation_budget_ms()
 
         assert VideoRoomWorker.creation_timeout_ms(meeting) >
-                 ProviderConfig.room_creation_budget_ms()
+                 ProviderRegistry.room_creation_budget_ms()
       end
     end
   end

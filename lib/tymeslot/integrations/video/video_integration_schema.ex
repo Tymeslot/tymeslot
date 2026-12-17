@@ -368,15 +368,8 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationSchema do
   # Private functions
 
   defp validate_provider_specific_fields(changeset) do
-    with {:ok, provider_type} <- ProviderConfig.parse_known(get_field(changeset, :provider)),
-         module when module != nil <- ProviderConfig.get_provider_module(provider_type) do
-      apply_credential_spec(changeset, module.credential_spec())
-    else
-      _other -> changeset
-    end
-  end
+    spec = ProviderConfig.credential_spec(get_field(changeset, :provider))
 
-  defp apply_credential_spec(changeset, spec) do
     changeset
     |> validate_required(spec.required)
     |> apply_credential_pairs(spec.credential_pairs)

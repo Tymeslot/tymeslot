@@ -25,21 +25,25 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
 
   describe "an info alert" do
     test "creates a digest entry and enqueues no email" do
-      assert :ok = AdminAlerts.send_alert(:refund_processed, %{user_id: 7, total_refunded: 100})
+      assert :ok =
+               AdminAlerts.send_alert(:integration_health_recovery, %{
+                 summary: "Google sync recovered",
+                 integration_id: 7
+               })
 
       assert all_enqueued(worker: EmailWorker) == []
 
       assert [entry] = Repo.all(DigestEntrySchema)
-      assert entry.alert_type == "refund_processed"
-      assert entry.category == "Payment"
-      assert entry.message == "Refund of 100 processed for user 7"
+      assert entry.alert_type == "integration_health_recovery"
+      assert entry.category == "System"
+      assert entry.message == "Google sync recovered"
       assert entry.occurrences == 1
-      assert entry.metadata["user_id"] == 7
+      assert entry.metadata["integration_id"] == 7
     end
 
     test "is still logged at once" do
       LogCapture.with_capture([logger_level: :info], fn ->
-        AdminAlerts.send_alert(:refund_processed, %{user_id: 8, total_refunded: 50})
+        AdminAlerts.send_alert(:integration_health_recovery, %{summary: "Google sync recovered"})
       end)
 
       assert %{level: :info} = LogCapture.await_log("ADMIN ALERT")
@@ -63,17 +67,24 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
   # entry already waiting, counting the repeat instead of adding a row.
   describe "deduplication" do
     test "an identical info alert raises the count of the waiting entry" do
-      metadata = %{user_id: 9, total_refunded: 100}
+      metadata = %{summary: "Google sync recovered"}
 
-      assert :ok = AdminAlerts.send_alert(:refund_processed, metadata)
-      assert :ok = AdminAlerts.send_alert(:refund_processed, metadata)
+      assert :ok = AdminAlerts.send_alert(:integration_health_recovery, metadata)
+      assert :ok = AdminAlerts.send_alert(:integration_health_recovery, metadata)
 
       assert [%{occurrences: 2}] = Repo.all(DigestEntrySchema)
     end
 
     test "info alerts with different dedup keys stay separate entries" do
-      assert :ok = AdminAlerts.send_alert(:refund_processed, %{user_id: 1, total_refunded: 1})
-      assert :ok = AdminAlerts.send_alert(:refund_processed, %{user_id: 2, total_refunded: 1})
+      assert :ok =
+               AdminAlerts.send_alert(:integration_health_recovery, %{
+                 summary: "Integration 1 recovered"
+               })
+
+      assert :ok =
+               AdminAlerts.send_alert(:integration_health_recovery, %{
+                 summary: "Integration 2 recovered"
+               })
 
       assert length(Repo.all(DigestEntrySchema)) == 2
     end
@@ -98,7 +109,10 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
     test "writes nothing when admin alerts are disabled" do
       with_config(:tymeslot, admin_alerts_enabled: false)
 
-      assert :ok = AdminAlerts.send_alert(:refund_processed, %{user_id: 7, total_refunded: 1})
+      assert :ok =
+               AdminAlerts.send_alert(:integration_health_recovery, %{
+                 summary: "Integration 7 recovered"
+               })
 
       assert Repo.all(DigestEntrySchema) == []
     end
@@ -106,7 +120,10 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
     test "writes nothing when no valid recipient is configured" do
       with_config(:tymeslot, admin_alert_email: "not-an-email")
 
-      assert :ok = AdminAlerts.send_alert(:refund_processed, %{user_id: 7, total_refunded: 1})
+      assert :ok =
+               AdminAlerts.send_alert(:integration_health_recovery, %{
+                 summary: "Integration 7 recovered"
+               })
 
       assert Repo.all(DigestEntrySchema) == []
     end
@@ -114,9 +131,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierDigestTest do
 
   test "a warning alert is still emailed at once" do
     assert :ok =
-             AdminAlerts.send_alert(:unhandled_webhook, %{
-               event_type: "charge.failed",
-               event_id: "evt_digest_001"
+             AdminAlerts.send_alert(:invalid_calendar_event, %{
+               summary: "Event evt_digest_001 is invalid"
              })
 
     assert [_job] = all_enqueued(worker: EmailWorker)

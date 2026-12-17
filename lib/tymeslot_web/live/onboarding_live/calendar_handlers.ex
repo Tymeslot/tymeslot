@@ -23,6 +23,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   alias Phoenix.Component
   alias Phoenix.LiveView
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
@@ -32,7 +33,6 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar.OAuth
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Reconnection
-  alias Tymeslot.Security.AccountTotals
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
   alias TymeslotWeb.OnboardingLive.ThemeHandlers

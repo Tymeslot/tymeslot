@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchDeselectTest d
   """
 
   use Tymeslot.DataCase, async: false
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :integrations
   @moduletag :calendar
@@ -19,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchDeselectTest d
   alias Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   setup :verify_on_exit!
 
@@ -63,6 +65,43 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchDeselectTest d
              false
 
     assert Enum.find(refreshed.calendar_list, &(&1.id == "work")).selected == true
+  end
+
+  # The booking calendar may hold the same meetings, which only a sync that
+  # lists it in full finds out.
+  test "asks for a sync when the deleted Google calendar still has cached events" do
+    [with_events, without] =
+      for _n <- 1..2 do
+        insert(:calendar_integration,
+          provider: "google",
+          calendar_list: [
+            %{"id" => "work", "selected" => true, "name" => "Work"},
+            %{"id" => "deleted@example.com", "selected" => true, "name" => "Deleted"}
+          ]
+        )
+      end
+
+    insert(:provider_calendar_event,
+      calendar_integration: with_events,
+      provider_calendar_id: "deleted@example.com"
+    )
+
+    start_time = DateTime.utc_now()
+    end_time = DateTime.add(start_time, 3600, :second)
+
+    for integration <- [with_events, without] do
+      assert {:ok, [_event]} =
+               MultiCalendarFetch.list_events_with_selection(
+                 integration,
+                 start_time,
+                 end_time,
+                 NotFoundAPI
+               )
+    end
+
+    assert [%{args: args}] = all_enqueued(worker: SyncGoogleCalendarWorker)
+    assert %{"list_booking_calendar" => true, "calendar_integration_id" => id} = args
+    assert id == with_events.id
   end
 
   test "still answers when the integration is removed before the de-selection is written" do

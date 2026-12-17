@@ -6,7 +6,7 @@ defmodule Tymeslot.Auth.UserQueriesTest do
   @moduletag :database
   @moduletag :queries
 
-  alias Tymeslot.Auth.UserQueries
+  alias Tymeslot.Auth.{UserQueries, UserSchema}
   alias Tymeslot.Repo
 
   describe "social authentication security" do
@@ -75,6 +75,38 @@ defmodule Tymeslot.Auth.UserQueriesTest do
 
       {:error, changeset} = UserQueries.create_social_user(hijack_attempt)
       assert "has already been taken" in errors_on(changeset).provider
+    end
+  end
+
+  describe "record_detected_locale/2" do
+    test "stores the language on that user alone, without touching their choice" do
+      user = insert(:user, locale: "fr")
+      other = insert(:user)
+
+      assert %{detected_locale: "de", locale: "fr"} =
+               UserQueries.record_detected_locale(user, "de")
+
+      assert %{detected_locale: "de", locale: "fr"} = Repo.reload!(user)
+      assert Repo.reload!(other).detected_locale == nil
+    end
+
+    test "keeps the recorded language for none, or one the interface is not offered in" do
+      user = insert(:user, detected_locale: "de")
+
+      for locale <- [nil, "xx", "nl"] do
+        assert UserQueries.record_detected_locale(user, locale).detected_locale == "de"
+        assert Repo.reload!(user).detected_locale == "de"
+      end
+    end
+
+    test "writes nothing when the language is the one already recorded" do
+      user = insert(:user, detected_locale: "de")
+      # Differs from the struct's value, so a write would show.
+      Repo.update_all(UserSchema, set: [detected_locale: "fr"])
+
+      UserQueries.record_detected_locale(user, "de")
+
+      assert Repo.reload!(user).detected_locale == "fr"
     end
   end
 

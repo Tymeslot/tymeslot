@@ -23,11 +23,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes.{DedupKey, Messages}
 
   @registry %{
-    unhandled_webhook: %{category: "Webhook", severity: :warning},
-    refund_processed: %{category: "Payment", severity: :info},
-    unlinked_refund: %{category: "Payment", severity: :error},
-    dispute_created: %{category: "Dispute", severity: :error},
-    dispute_lost: %{category: "Dispute", severity: :error},
     calendar_sync_error: %{category: "Calendar", severity: :error},
     invalid_calendar_event: %{category: "Calendar", severity: :warning},
     integration_health_failure: %{category: "System", severity: :error},
@@ -55,6 +50,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     group_meeting_release_failed: %{category: "Booking", severity: :error},
     upload_delete_failed: %{category: "System", severity: :warning},
     account_files_delete_failed: %{category: "Account", severity: :error},
+    security_event_burst: %{category: "Security", severity: :warning},
     abuse_report_received: %{category: "Abuse", severity: :warning}
   }
 

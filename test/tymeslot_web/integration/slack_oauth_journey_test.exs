@@ -133,10 +133,8 @@ defmodule TymeslotWeb.Integration.SlackOAuthJourneyTest do
       user = insert(:user)
       {:ok, user} = OnboardingQueries.mark_onboarding_complete(user)
 
-      # Stub subscription and email mocks that the dashboard LiveView needs
-      stub(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, fn _user_id ->
-        true
-      end)
+      # The dashboard LiveView asks the branding policy
+      stub(Tymeslot.Branding.PolicyMock, :should_show_branding?, fn _user_id -> true end)
 
       # Stub the Slack conversations.list API call triggered by the channel-picker
       # async load when the LiveView mounts with ?slack_pending=<id>.

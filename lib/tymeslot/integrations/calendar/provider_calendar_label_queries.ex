@@ -83,6 +83,18 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   end
 
   @doc """
+  Whether the integration `calendar_integration_id` has a row filed under one
+  of `calendar_ids`.
+  """
+  @spec any_filed_under?(pos_integer(), [String.t()]) :: boolean()
+  def any_filed_under?(calendar_integration_id, calendar_ids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.provider_calendar_id in ^calendar_ids)
+    |> Repo.exists?()
+  end
+
+  @doc """
   The rows of the integration `calendar_integration_id` an event removal
   can name: the event with a provider event id in `event_ids`, the
   occurrences of a series with one of them (`recurring_event_id`), and the

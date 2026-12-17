@@ -188,21 +188,6 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderBehaviour do
             ) :: map()
 
   @doc """
-  Declares the provider-specific changeset validation rules used by
-  `VideoIntegrationSchema`. Pure data; the schema interprets it.
-
-    * `:required` — fields that must be present
-    * `:credential_pairs` — `{virtual_field, encrypted_field}` pairs where the
-      virtual field is required only when the encrypted counterpart is absent
-    * `:url_fields` — fields to URL-validate (with `block_private_ips: true`)
-  """
-  @callback credential_spec() :: %{
-              required: [atom()],
-              credential_pairs: [{atom(), atom()}],
-              url_fields: [atom()]
-            }
-
-  @doc """
   Pre-flight phase of the circuit-breaker split for `create_meeting_room/1`
   (see `ProviderAdapter.with_breaker/2`). Runs entirely outside the shared
   breaker.

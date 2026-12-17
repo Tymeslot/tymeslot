@@ -31,7 +31,8 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
 
   ## Parameters
   - provider: The OAuth provider (:github, :google or :oauth)
-  - auth_params: Map containing user authentication parameters
+  - auth_params: Map containing user authentication parameters, and the
+    "detected_locale" to record on a new account
   - profile_params: Profile fields for a new account
   - metadata: The sign-up's metadata, for the registration hook of a new account
 
@@ -153,7 +154,8 @@ defmodule Tymeslot.Auth.OAuth.TransactionalUserCreation do
   defp create_new_user(repo, auth_params) do
     with {:ok, user} <- UserQueries.create_social_user(auth_params, repo),
          {:ok, bootstrapped} <- AdminBootstrap.maybe_promote_first_user(user, repo) do
-      {:ok, {bootstrapped, true}}
+      {:ok,
+       {UserQueries.record_detected_locale(bootstrapped, auth_params["detected_locale"]), true}}
     else
       {:error, %Ecto.Changeset{} = changeset} -> {:error, {:find_or_create, changeset}}
     end

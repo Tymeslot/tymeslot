@@ -26,8 +26,16 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
     )
   end
 
-  defp refund(user_id), do: AdminAlerts.send_alert(:refund_processed, refund_metadata(user_id))
-  defp refund_metadata(user_id), do: %{user_id: user_id, total_refunded: 100}
+  defp recovery(id) do
+    AdminAlerts.send_alert(:integration_health_recovery, %{summary: "Integration #{id} recovered"})
+  end
+
+  defp rejection do
+    AdminAlerts.send_alert(:recipient_email_rejected, %{
+      meeting_id: 3,
+      reason_message: "mailbox inactive"
+    })
+  end
 
   defp digest_jobs do
     Enum.filter(
@@ -38,9 +46,9 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
 
   describe "with waiting entries" do
     test "hands one email carrying every entry to the email worker and empties the table" do
-      refund(1)
-      refund(2)
-      refund(2)
+      recovery(1)
+      recovery(2)
+      recovery(2)
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
 
@@ -51,12 +59,12 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
       messages = Enum.map(job.args["entries"], & &1["message"])
 
       assert Enum.sort(messages) == [
-               "Refund of 100 processed for user 1",
-               "Refund of 100 processed for user 2"
+               "Integration 1 recovered",
+               "Integration 2 recovered"
              ]
 
       assert %{"occurrences" => 2} =
-               Enum.find(job.args["entries"], &(&1["message"] =~ "user 2"))
+               Enum.find(job.args["entries"], &(&1["message"] =~ "Integration 2"))
 
       assert Repo.all(DigestEntrySchema) == []
     end
@@ -64,8 +72,8 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
     test "the handed-off job delivers the digest email to the operator" do
       stub(EmailServiceMock, :send_admin_alert_digest, &EmailService.send_admin_alert_digest/2)
 
-      refund(1)
-      AdminAlerts.send_alert(:integration_health_recovery, %{summary: "Google sync recovered"})
+      recovery(1)
+      rejection()
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
       [job] = digest_jobs()
@@ -75,9 +83,9 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
       assert_received {:email, email}
       assert email.to == [{"Tymeslot Operator", "ops@example.com"}]
       assert email.subject == "[INFO] Tymeslot: daily digest (2 alerts)"
-      assert email.text_body =~ "Refund of 100 processed for user 1"
-      assert email.text_body =~ "Google sync recovered"
-      assert email.html_body =~ "Google sync recovered"
+      assert email.text_body =~ "Integration 1 recovered"
+      assert email.text_body =~ "mailbox inactive"
+      assert email.html_body =~ "mailbox inactive"
     end
 
     test "a failed send retries the job, which still carries every entry" do
@@ -85,12 +93,12 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
         {:error, "SMTP unavailable"}
       end)
 
-      refund(1)
+      recovery(1)
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
       [job] = digest_jobs()
 
       assert {:error, _reason} = perform_job(EmailWorker, job.args)
-      assert [%{"message" => "Refund of 100 processed for user 1"}] = job.args["entries"]
+      assert [%{"message" => "Integration 1 recovered"}] = job.args["entries"]
 
       # The digest retries on the admin alert schedule, not the five quick
       # attempts of an ordinary email.
@@ -108,20 +116,25 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
   # oldest and counts the rest by type, and the table is still emptied: it
   # stays bounded however many alerts arrive.
   test "caps the entries in one email and counts the rest by type" do
-    for user_id <- 1..103, do: refund(user_id)
-    AdminAlerts.send_alert(:integration_health_recovery, %{summary: "Recovered"})
+    for id <- 1..103, do: recovery(id)
+    rejection()
 
     assert :ok = perform_job(AdminAlertDigestWorker, %{})
 
     [job] = digest_jobs()
     assert length(job.args["entries"]) == 100
-    assert job.args["omitted"] == %{"integration_health_recovery" => 1, "refund_processed" => 3}
+
+    assert job.args["omitted"] == %{
+             "integration_health_recovery" => 3,
+             "recipient_email_rejected" => 1
+           }
+
     assert Repo.all(DigestEntrySchema) == []
   end
 
   describe "gating" do
     test "drops waiting entries without an email once alerts are switched off" do
-      refund(1)
+      recovery(1)
       with_scoped_config(:tymeslot, admin_alerts_enabled: false)
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})
@@ -131,7 +144,7 @@ defmodule Tymeslot.Workers.AdminAlertDigestWorkerTest do
     end
 
     test "keeps waiting entries while no valid recipient is configured" do
-      refund(1)
+      recovery(1)
       with_scoped_config(:tymeslot, admin_alert_email: "")
 
       assert :ok = perform_job(AdminAlertDigestWorker, %{})

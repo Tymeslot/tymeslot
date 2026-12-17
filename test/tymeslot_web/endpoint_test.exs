@@ -8,6 +8,7 @@ defmodule TymeslotWeb.EndpointTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Infrastructure.CorrelationId
+  alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Endpoint
 
   describe "request_log_level/1" do
@@ -121,6 +122,24 @@ defmodule TymeslotWeb.EndpointTest do
     test "accepts the 2.0.0 protocol the LiveView client names", %{conn: conn} do
       for path <- ["/live/websocket", "/embed-live/websocket"] do
         assert get(conn, path <> "?vsn=2.0.0").status == 400
+      end
+    end
+
+    test "refuses an address over its connect budget on both sockets", %{conn: conn} do
+      conn = put_req_header(conn, "x-forwarded-for", "203.0.113.9")
+      :ok = RateLimiter.consume(:live_socket_connects, "203.0.113.9", 600)
+
+      for path <- ["/live/websocket", "/embed-live/websocket"] do
+        assert get(conn, path <> "?vsn=2.0.0").status == 403
+      end
+    end
+  end
+
+  describe "LiveView socket transports" do
+    # Long polling takes messages far over the WebSocket size limit.
+    test "offers WebSocket alone", %{conn: conn} do
+      for path <- ["/live/longpoll", "/embed-live/longpoll"] do
+        assert_error_sent 404, fn -> get(conn, path <> "?vsn=2.0.0") end
       end
     end
   end

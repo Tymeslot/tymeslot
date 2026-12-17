@@ -58,16 +58,6 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProviderTest do
     end
   end
 
-  describe "credential_spec/0" do
-    test "stores the key encrypted and names no URL field" do
-      spec = WherebyProvider.credential_spec()
-
-      assert spec[:credential_pairs] == [{:api_key, :api_key_encrypted}]
-      assert spec[:url_fields] == []
-      assert spec[:required] == []
-    end
-  end
-
   describe "perform_connection_test/1" do
     test "sends one authenticated read and accepts a 200" do
       expect(Tymeslot.HTTPClientMock, :get, fn url, headers, _opts ->

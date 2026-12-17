@@ -49,6 +49,7 @@ defmodule Tymeslot.Mailer.Providers do
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Infrastructure.EnvValue
   alias Tymeslot.Mailer.SMTPConfig
 
   @typedoc "Value of the `EMAIL_ADAPTER` environment variable."
@@ -256,25 +257,6 @@ defmodule Tymeslot.Mailer.Providers do
   end
 
   @doc """
-  Normalises a possibly-blank environment variable value: `nil` and
-  whitespace-only strings both collapse to `nil`, everything else is
-  trimmed.
-
-  Used for `EMAIL_ADAPTER` so a blank-but-set `EMAIL_ADAPTER=` falls through
-  to the documented default (smtp, or Cloudron auto-detection) rather than
-  being looked up as an unknown provider name and raising.
-  """
-  @spec blank_to_nil(String.t() | nil) :: String.t() | nil
-  def blank_to_nil(nil), do: nil
-
-  def blank_to_nil(value) when is_binary(value) do
-    case String.trim(value) do
-      "" -> nil
-      trimmed -> trimmed
-    end
-  end
-
-  @doc """
   Whether a provider exists only for development.
 
   Production refuses these: Swoosh's in-memory mailbox is disabled there
@@ -419,7 +401,7 @@ defmodule Tymeslot.Mailer.Providers do
   end
 
   defp env_optional(var) do
-    var |> AppEnv.get_system_env() |> blank_to_nil()
+    var |> AppEnv.get_system_env() |> EnvValue.blank_to_nil()
   end
 
   defp env_tls_verify!(var) do

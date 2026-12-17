@@ -131,6 +131,7 @@ defmodule Tymeslot.GettextAudience.Graph do
     Tymeslot.Integrations.Calendar.CalendarBehaviour,
     Tymeslot.Security.FieldValidators.DefinitionValidator,
     Tymeslot.Security.FieldValidators.FieldValidator,
+    Tymeslot.Security.RateLimiter.Limits.Area,
     TymeslotWeb.Themes.Shared.Journey.Fact,
     TymeslotWeb.Themes.Shared.Journey.Navigator,
     TymeslotWeb.Themes.Shared.Voice
@@ -141,6 +142,7 @@ defmodule Tymeslot.GettextAudience.Graph do
   # the reason. `unclassified_literals/2` reports any app behaviour on neither
   # this map nor `@literal_behaviours`.
   @unfollowed_behaviours %{
+    Tymeslot.Branding.Policy => "a branding policy answers a boolean, never text",
     Tymeslot.Features.CheckerBehaviour =>
       "a feature-access check answers :ok or an error atom, never text",
     Tymeslot.Infrastructure.ExpectedJobOutcome =>

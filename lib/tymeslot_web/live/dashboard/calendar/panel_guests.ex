@@ -62,7 +62,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
 
   @doc """
   Invites `raw` to the event the panel shows, within the organiser's sending
-  budget (`Tymeslot.Security.SendingBudget`): saves the list, then emails them.
+  budget (`Tymeslot.AccountLimits.SendingBudget`): saves the list, then emails them.
   """
   @spec invite(socket(), String.t()) :: socket()
   def invite(socket, raw) when is_binary(raw) do

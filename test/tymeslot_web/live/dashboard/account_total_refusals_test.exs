@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Dashboard.AccountTotalRefusalsTest do
   @moduledoc """
   A host who is already at their total of meeting types, calendar
-  integrations or video integrations (`Tymeslot.Security.AccountTotals`) and
+  integrations or video integrations (`Tymeslot.AccountLimits.AccountTotals`) and
   submits the form that would add one is told why, on the page they are on,
   and nothing is created. Each test lowers the total to what the host already
   holds, so it fails when the form stops surfacing the refusal or when the

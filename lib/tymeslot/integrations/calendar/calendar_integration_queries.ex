@@ -71,10 +71,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Gets all active calendar integrations across all users.
-  Used for health checks and monitoring.
 
-  Credentials are deliberately left encrypted: the sweep only needs the id,
-  user and provider, and decrypting every row would let a single row that no
+  Credentials are deliberately left encrypted: decrypting every row would let a single row that no
   longer decrypts (a changed key, corrupt bytes) abort the whole listing.
   """
   @spec list_all_active() :: list(CalendarIntegrationSchema.t())

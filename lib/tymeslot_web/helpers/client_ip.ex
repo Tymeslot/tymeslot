@@ -174,12 +174,12 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   end
 
   @doc """
-  The client IP of a transport socket (`Phoenix.Socket`), for code running in
-  the connection's own process rather than in a LiveView. Resolved by the same
-  rule as `get_from_mount/1`.
+  The client IP named by a socket connection's `connect_info`, for code
+  running in the connection's own process rather than in a LiveView. Resolved
+  by the same rule as `get_from_mount/1`.
   """
-  @spec get_from_transport(Phoenix.Socket.t()) :: String.t()
-  def get_from_transport(%Phoenix.Socket{private: %{connect_info: connect_info}}) do
+  @spec get_from_transport(map()) :: String.t()
+  def get_from_transport(connect_info) when is_map(connect_info) do
     rule = hop_rule(trust_private_clients?(), configured_trusted_proxies())
     peer_data = connect_info[:peer_data]
 

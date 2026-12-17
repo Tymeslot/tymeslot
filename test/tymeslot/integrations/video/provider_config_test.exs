@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigTest do
   alias Tymeslot.Integrations.Video.Providers.JitsiProvider
   alias Tymeslot.Integrations.Video.Providers.KmeetProvider
   alias Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider
+  alias Tymeslot.Integrations.Video.Providers.ProviderRegistry
 
   describe "parse/1" do
     test "accepts a valid provider atom" do
@@ -145,8 +146,29 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigTest do
     end
 
     test "both resolve to a provider module" do
-      assert ProviderConfig.get_provider_module(:kmeet) == KmeetProvider
-      assert ProviderConfig.get_provider_module(:jitsi) == JitsiProvider
+      assert ProviderRegistry.get_provider_module(:kmeet) == KmeetProvider
+      assert ProviderRegistry.get_provider_module(:jitsi) == JitsiProvider
+    end
+  end
+
+  describe "credential_spec/1" do
+    test "stores Whereby's key encrypted and names no URL field" do
+      assert ProviderConfig.credential_spec(:whereby) == %{
+               required: [],
+               credential_pairs: [api_key: :api_key_encrypted],
+               url_fields: []
+             }
+    end
+
+    test "answers the stored string form as the atom" do
+      assert ProviderConfig.credential_spec("custom").url_fields == [:custom_meeting_url]
+    end
+
+    test "requires nothing of the video-disabled sentinel or an unknown provider" do
+      for provider <- [:none, "none", :unknown, "unknown", nil] do
+        assert ProviderConfig.credential_spec(provider) ==
+                 %{required: [], credential_pairs: [], url_fields: []}
+      end
     end
   end
 
@@ -155,7 +177,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigTest do
     # time or name, so the list and the callback cannot disagree.
     test "is true exactly for the providers whose module can update a room" do
       for provider <- ProviderConfig.known_providers() do
-        module = ProviderConfig.get_provider_module(provider)
+        module = ProviderRegistry.get_provider_module(provider)
         Code.ensure_loaded!(module)
 
         assert ProviderConfig.rooms_updated_on_reschedule?(provider) ==
@@ -184,7 +206,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfigTest do
 
     test "carries its display name and module" do
       assert ProviderConfig.display_name(:nextcloud_talk) == "Nextcloud Talk"
-      assert ProviderConfig.get_provider_module(:nextcloud_talk) == NextcloudTalkProvider
+      assert ProviderRegistry.get_provider_module(:nextcloud_talk) == NextcloudTalkProvider
     end
 
     test "is accepted by the changeset's provider constraint" do

@@ -23,12 +23,12 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
 
   alias Phoenix.Controller
   alias Plug.Conn
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Auth.ErrorFormatter
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Video
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.MicrosoftOAuth

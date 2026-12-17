@@ -34,8 +34,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "logs the alert but does not enqueue an email" do
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Calendar event has no start",
                  event_id: "evt_disabled_001"
                })
 
@@ -58,8 +58,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
         events =
           LogCapture.with_capture([scope: :test], fn ->
             assert :ok =
-                     AdminAlerts.send_alert(:unhandled_webhook, %{
-                       event_type: "charge.failed",
+                     AdminAlerts.send_alert(:invalid_calendar_event, %{
+                       summary: "Calendar event has no start",
                        event_id: "evt_no_recipient_#{unquote(label)}"
                      })
 
@@ -86,33 +86,33 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "enqueues an EmailWorker job with the registry-derived category" do
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Calendar event has no start",
                  event_id: "evt_enq_005"
                })
 
       assert_enqueued(
         worker: EmailWorker,
-        args: %{"action" => "send_admin_alert", "category" => "Webhook"}
+        args: %{"action" => "send_admin_alert", "category" => "Calendar"}
       )
     end
 
     test "enqueued job carries the formatted message" do
       assert :ok =
-               AdminAlerts.report(:dispute_created,
-                 summary: "New dispute created",
-                 reason: {:dispute_created, "fraudulent"},
-                 context: %{dispute_id: "dp_006"}
+               AdminAlerts.report(:connect_revocation_failed,
+                 summary: "Connect revocation failed",
+                 reason: {:api_error, "account closed"},
+                 context: %{stripe_account_id: "acct_006", oban_job_id: 12}
                )
 
       [job] = all_enqueued(worker: EmailWorker)
-      assert job.args["message"] =~ "dp_006 (Reason: fraudulent)"
-      assert job.args["message"] =~ "Manual review"
+      assert job.args["message"] =~ "Stripe account acct_006"
+      assert job.args["message"] =~ "(account closed)"
     end
 
     test "enqueued job carries the registry severity as a string" do
       assert :ok =
-               AdminAlerts.send_alert(:dispute_lost, %{dispute_id: "dp_sev", user_id: 7})
+               AdminAlerts.send_alert(:refund_failed, %{refund_id: "rf_sev"})
 
       [job] = all_enqueued(worker: EmailWorker)
       assert job.args["severity"] == "error"
@@ -120,8 +120,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "metadata is enriched with deployment context" do
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Calendar event has no start",
                  event_id: "evt_enrich_007"
                })
 
@@ -143,8 +143,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
 
     test "deployment context names the domain the instance serves" do
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Calendar event has no start",
                  event_id: "evt_domain_009"
                })
 
@@ -156,8 +156,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
       with_scoped_config(:tymeslot, admin_alert_email: "alerts@example.org")
 
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Calendar event has no start",
                  event_id: "evt_recipient_008"
                })
 
@@ -245,26 +245,24 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
     end
 
     test "Oban uniqueness drops identical alerts within the dedup window" do
-      metadata = %{event_type: "charge.failed", event_id: "evt_dedup_009"}
+      metadata = %{summary: "Event evt_dedup_009 has no start"}
 
-      assert :ok = AdminAlerts.send_alert(:unhandled_webhook, metadata)
+      assert :ok = AdminAlerts.send_alert(:invalid_calendar_event, metadata)
       assert length(all_enqueued(worker: EmailWorker)) == 1
 
-      assert :ok = AdminAlerts.send_alert(:unhandled_webhook, metadata)
+      assert :ok = AdminAlerts.send_alert(:invalid_calendar_event, metadata)
       assert length(all_enqueued(worker: EmailWorker)) == 1
     end
 
     test "different alert content with the same type still enqueues" do
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "charge.failed",
-                 event_id: "evt_diff_a_010"
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Event evt_diff_a_010 has no start"
                })
 
       assert :ok =
-               AdminAlerts.send_alert(:unhandled_webhook, %{
-                 event_type: "invoice.paid",
-                 event_id: "evt_diff_b_010"
+               AdminAlerts.send_alert(:invalid_calendar_event, %{
+                 summary: "Event evt_diff_b_010 has no start"
                })
 
       jobs = all_enqueued(worker: EmailWorker)

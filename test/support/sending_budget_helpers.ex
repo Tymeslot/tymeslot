@@ -1,6 +1,6 @@
 defmodule Tymeslot.SendingBudgetHelpers do
   @moduledoc """
-  The record `Tymeslot.Security.SendingBudget` keeps of the addresses an
+  The record `Tymeslot.AccountLimits.SendingBudget` keeps of the addresses an
   account was charged to email about each calendar event, for tests whose
   events carry guests the test inserted rather than invited through
   Tymeslot.
@@ -12,8 +12,8 @@ defmodule Tymeslot.SendingBudgetHelpers do
   `invited!/3` or `invited_guests!/1`.
   """
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Repo
-  alias Tymeslot.Security.SendingBudget
 
   @doc """
   Charges the account `user` (a user or its id) for inviting `emails` to

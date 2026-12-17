@@ -205,7 +205,11 @@ language the visitor chose explicitly earlier in the session, `Accept-Language`,
 the admin-configured fallback for that surface. Only an explicit `?locale=` choice is
 remembered in the session. LiveViews reuse what the page's first HTTP render resolved.
 
-For **emails**, locale is the *recipient's* stored locale (`attendee_locale`), never the
-current request's. Always wrap email rendering in `Gettext.with_locale/3`.
+For **emails**, locale is the *recipient's* stored locale, never the current request's. For a
+guest that is the booking's `attendee_locale`. For a registered user it is the language they
+chose on the Account page (`users.locale`), else the one their browser or session last asked for
+(`users.detected_locale`), else the admin-configured dashboard fallback;
+`Tymeslot.Emails.RecipientLocale` resolves both. Always wrap email rendering in
+`Gettext.with_locale/3`.
 
 Supported locales are declared once, in `config/config.exs` under `config :tymeslot, :locales`.

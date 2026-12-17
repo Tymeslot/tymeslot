@@ -35,7 +35,7 @@ config :tymeslot, :poll_email_limits,
   per_recipient_day: 1_000,
   link_requests_per_poll_hour: 1_000
 
-# Accounts younger than this are `:new` (Tymeslot.Security.AccountStanding),
+# Accounts younger than this are `:new` (Tymeslot.AccountLimits.AccountStanding),
 # so the suite exercises the tightest sending budget a deployment can set.
 # AccountStandingTest covers the default of none.
 config :tymeslot, :new_account_days, 7
@@ -358,9 +358,6 @@ config :tymeslot, Tymeslot.Security.SubmitTiming, min_ms: 0
 # through in tests; tests of the check turn it on themselves.
 config :tymeslot, refuse_headless_signups: false
 
-# Payment system configuration for tests
-config :tymeslot, :subscription_manager, Tymeslot.Payments.SubscriptionManagerMock
-
 config :tymeslot, :stripe_connect_client_id, "ca_test"
 
 # Stripe calls go to their own Req.Test stub, never retry with a delay, and
@@ -370,7 +367,7 @@ config :tymeslot, Tymeslot.Integrations.Stripe,
   req_options: [plug: {Req.Test, Tymeslot.Integrations.Stripe}],
   tag_requests: true
 
-config :tymeslot, :show_branding, true
+config :tymeslot, show_branding: true, branding_policy: Tymeslot.Branding.PolicyMock
 
 # Browser suite (PhoenixTest.Playwright). otp_app names the app whose
 # ecto_repos the case checks out; it passes the sandbox metadata to the

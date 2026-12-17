@@ -11,7 +11,6 @@ defmodule CredoChecks.FoundationLayerBoundaryTest do
   @moduletag :dev_support
 
   @infrastructure_file "lib/tymeslot/infrastructure/some_helper.ex"
-  @credo_config Path.expand("../../../.credo.exs", __DIR__)
 
   setup_all do
     Application.ensure_all_started(:credo)
@@ -135,51 +134,6 @@ defmodule CredoChecks.FoundationLayerBoundaryTest do
     end
   end
 
-  describe "the :allowed list" do
-    test "allows a listed context in the listed file" do
-      """
-      defmodule Tymeslot.Security.AccountStanding do
-        alias Tymeslot.Auth.UserSchema
-      end
-      """
-      |> to_source_file("lib/tymeslot/security/account_standing.ex")
-      |> run_check(FoundationLayerBoundary,
-        allowed: [{"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]}]
-      )
-      |> refute_issues()
-    end
-
-    test "still flags a context the entry does not list" do
-      """
-      defmodule Tymeslot.Security.AccountStanding do
-        alias Tymeslot.Auth.UserSchema
-        alias Tymeslot.Polls
-      end
-      """
-      |> to_source_file("lib/tymeslot/security/account_standing.ex")
-      |> run_check(FoundationLayerBoundary,
-        allowed: [{"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]}]
-      )
-      |> assert_issue(fn issue -> assert issue.trigger == "Tymeslot.Polls" end)
-    end
-
-    test "reports an entry the file no longer needs" do
-      """
-      defmodule Tymeslot.Security.AccountStanding do
-        alias Tymeslot.Repo
-      end
-      """
-      |> to_source_file("lib/tymeslot/security/account_standing.ex")
-      |> run_check(FoundationLayerBoundary,
-        allowed: [{"lib/tymeslot/security/account_standing.ex", [Tymeslot.Auth]}]
-      )
-      |> assert_issue(fn issue ->
-        assert issue.trigger == "Tymeslot.Auth"
-        assert issue.message =~ "remove it"
-      end)
-    end
-  end
-
   describe "a repo's own foundation" do
     test ":paths and :local_foundation_modules apply the check to another directory" do
       source =
@@ -199,36 +153,5 @@ defmodule CredoChecks.FoundationLayerBoundaryTest do
       )
       |> assert_issue(fn issue -> assert issue.trigger == "TymeslotSaas.Payments" end)
     end
-  end
-
-  describe "the allowlist in .credo.exs" do
-    test "names only files that exist" do
-      entries = configured_allowed()
-
-      assert entries != [], "the allowlist is empty; drop this test along with the param"
-
-      root = Path.dirname(@credo_config)
-
-      missing =
-        for {path, _contexts} <- entries, not File.exists?(Path.join(root, path)), do: path
-
-      assert missing == [],
-             "The FoundationLayerBoundary allowlist names files that no longer exist: " <>
-               "#{inspect(missing)}. Remove their entries."
-    end
-  end
-
-  defp configured_allowed do
-    {config, _bindings} = Code.eval_file(@credo_config)
-
-    config
-    |> Map.fetch!(:configs)
-    |> Enum.find(&(&1.name == "default"))
-    |> Map.fetch!(:checks)
-    |> Map.fetch!(:enabled)
-    |> Enum.find_value([], fn
-      {FoundationLayerBoundary, opts} -> Keyword.get(opts, :allowed, [])
-      _other -> nil
-    end)
   end
 end

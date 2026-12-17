@@ -62,8 +62,22 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesDedupKeyTest do
     {:upload_delete_failed, %{reason_code: :eacces}, "upload_delete_failed:eacces"},
     {:stripe_webhook_secret_missing, %{env_var: "STRIPE_WEBHOOK_SECRET"},
      "stripe_webhook_secret_missing:STRIPE_WEBHOOK_SECRET"},
-    {:refund_processed, %{user_id: 11, total_refunded: "10.00"},
-     "Refund of 10.00 processed for user 11"}
+    {:security_event_burst,
+     %{
+       family: :failed_logins_by_source,
+       source_network: "203.0.113.0/24",
+       detected_at: "2026-12-15T14:05:00Z"
+     }, "security_event_burst:failed_logins_by_source:203.0.113.0/24:2026-12-15T14"},
+    {:security_event_burst,
+     %{
+       family: :failed_logins_by_account,
+       email_masked: "a***@example.com",
+       detected_at: "2026-12-15T14:05:00Z"
+     }, "security_event_burst:failed_logins_by_account:a***@example.com:2026-12-15T14"},
+    {:security_event_burst, %{family: :honeypot_trips, detected_at: "2026-12-15T14:05:00Z"},
+     "security_event_burst:honeypot_trips:2026-12-15T14"},
+    {:user_registered_hook_failed, %{user_id: 11, reason_code: :timeout},
+     "Registration hook failed on its final attempt for user 11; its record is missing (timeout)"}
   ]
 
   # A missing field defaults to "unknown" for most types, but `:new_error`
@@ -89,6 +103,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypesDedupKeyTest do
     {:connect_event_unmatched, "connect_event_unmatched:unknown"},
     {:upload_delete_failed, "upload_delete_failed:unknown"},
     {:stripe_webhook_secret_missing, "stripe_webhook_secret_missing:"},
+    {:security_event_burst, "security_event_burst:unknown"},
     {:invalid_calendar_event, "Invalid calendar event: unknown"},
     {:integration_health_recovery, "Integration health recovered"}
   ]

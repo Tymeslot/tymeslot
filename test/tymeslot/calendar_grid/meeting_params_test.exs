@@ -170,6 +170,41 @@ defmodule Tymeslot.CalendarGrid.MeetingParamsTest do
     end
   end
 
+  test "a guest name is held to 255 codepoints, as its column is" do
+    # 36 family emoji are 252 codepoints and 37 are 259, all well under 255 graphemes.
+    fits = String.duplicate("👨‍👩‍👧‍👦", 36)
+
+    assert {:ok, %{attendee_name: ^fits}} =
+             MeetingParams.build(create(), %{@fields | "guest_name" => fits}, 42)
+
+    too_long = String.duplicate("👨‍👩‍👧‍👦", 37)
+
+    assert MeetingParams.build(create(), %{@fields | "guest_name" => too_long}, 42) ==
+             {:error, :guest_name, :invalid}
+  end
+
+  describe "title" do
+    test "one past the meeting's own limit is refused, with or without a main participant" do
+      draft = create(%{title: String.duplicate("a", 256)})
+      managed = Map.merge(@fields, %{"main_participant" => false, "title" => draft.title})
+
+      assert MeetingParams.build(draft, @fields, 42) == {:error, :title, :too_long}
+      assert MeetingParams.build(draft, managed, 42) == {:error, :title, :too_long}
+
+      longest = String.duplicate("a", 255)
+
+      assert {:ok, %{title: ^longest}} =
+               MeetingParams.build(create(%{title: longest}), @fields, 42)
+    end
+
+    test "its emoji count in codepoints, as its column does" do
+      title = String.duplicate("👨‍👩‍👧‍👦", 37)
+
+      assert MeetingParams.build(create(%{title: title}), @fields, 42) ==
+               {:error, :title, :too_long}
+    end
+  end
+
   test "a language Tymeslot does not offer is refused; none leaves it to the default" do
     assert MeetingParams.build(create(), %{@fields | "locale" => "xx"}, 42) ==
              {:error, :locale, :invalid}

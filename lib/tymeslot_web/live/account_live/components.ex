@@ -127,7 +127,8 @@ defmodule TymeslotWeb.AccountLive.Components do
   Renders the interface-language preference card as a row of flag buttons. Each
   button auto-saves the chosen locale on click (`phx-click="change_language"`)
   and immediately highlights as active; the Automatic button clears the
-  preference so the dashboard follows the browser/session locale.
+  preference so the dashboard, and email to the user, follow the
+  browser/session locale.
   """
   attr :current_user, :map, required: true
   attr :supported_locales, :list, required: true
@@ -141,7 +142,7 @@ defmodule TymeslotWeb.AccountLive.Components do
         <p class="text-sm text-tymeslot-600 mt-1">
           {dgettext(
             "account",
-            "Choose the language for your dashboard. Automatic follows your browser's preference."
+            "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
           )}
         </p>
       </div>

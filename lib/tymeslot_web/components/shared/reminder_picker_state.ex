@@ -142,10 +142,6 @@ defmodule TymeslotWeb.Components.Shared.ReminderPickerState do
     {:ok, %{state | reminders: remaining, reminder_error: nil}}
   end
 
-  @doc "Forgets the confirmation shown after the last reminder was added."
-  @spec clear_confirmation(t()) :: t()
-  def clear_confirmation(state), do: %{state | reminder_confirmation: nil}
-
   # --- Private helpers ---
 
   defp add(state, value, unit) do

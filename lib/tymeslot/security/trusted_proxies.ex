@@ -11,6 +11,8 @@ defmodule Tymeslot.Security.TrustedProxies do
 
   import Bitwise, only: [bsr: 2]
 
+  alias Tymeslot.Infrastructure.EnvValue
+
   @typedoc "A parsed range: its address and prefix length."
   @type block :: {:inet.ip_address(), non_neg_integer()}
 
@@ -27,15 +29,8 @@ defmodule Tymeslot.Security.TrustedProxies do
   instead, failing every request rather than the boot.
   """
   @spec from_env(String.t() | nil) :: [String.t()]
-  def from_env(nil), do: []
-
-  def from_env(value) when is_binary(value) do
-    entries =
-      value
-      |> String.split(",")
-      |> Enum.map(&String.trim/1)
-      |> Enum.reject(&(&1 == ""))
-
+  def from_env(value) do
+    entries = EnvValue.list(value)
     Enum.each(entries, &parse!/1)
     entries
   end

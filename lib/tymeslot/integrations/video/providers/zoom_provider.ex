@@ -207,9 +207,6 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   defdelegate build_config(integration, decrypted, opts), to: OAuthCredentials
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  defdelegate credential_spec, to: OAuthCredentials
-
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def update_meeting_room(room_id, config) when is_binary(room_id) do
     Logger.info("Updating Zoom meeting room", room_ref: Redactor.fingerprint(room_id))
 

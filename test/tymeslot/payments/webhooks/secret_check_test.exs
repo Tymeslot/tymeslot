@@ -5,25 +5,31 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheckTest do
 
   @moduletag :payments
   @moduletag :webhooks
-  @moduletag sync: [:mox_global, :app_env]
+  @moduletag sync: :app_env
 
-  import Mox
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
 
-  alias Tymeslot.Payments.SubscriptionManagerMock
   alias Tymeslot.Payments.Webhooks.SecretCheck
   alias Tymeslot.Test.LogCapture
 
   setup :capture_admin_alerts
-  setup :set_mox_global
 
-  # A fully configured deployment: a real Stripe key, subscriptions, meeting
-  # payments and both webhook secrets. Each test removes one piece.
+  defmodule PlatformRegistry do
+    @behaviour Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    alias Tymeslot.Payments.Behaviours.WebhookRegistry
+
+    @impl WebhookRegistry
+    def handler_for(_event_type), do: :ignore
+  end
+
+  # A fully configured deployment: a real Stripe key, a platform endpoint,
+  # meeting payments and both webhook secrets. Each test removes one piece.
   setup do
     setup_config(:tymeslot,
       stripe_secret_key: "stripe-key-configured",
-      subscription_manager: SubscriptionManagerMock,
+      platform_webhook_registry: PlatformRegistry,
       meeting_payments_enabled: true,
       stripe_webhook_secret: "whsec_platform",
       stripe_connect_webhook_secret: "whsec_connect"
@@ -68,8 +74,8 @@ defmodule Tymeslot.Payments.Webhooks.SecretCheckTest do
     refute_receive {:send_alert, _type, _payload}
   end
 
-  test "a missing platform secret is fine without subscriptions" do
-    setup_config(:tymeslot, :subscription_manager, nil)
+  test "a missing platform secret is fine without a platform registry" do
+    setup_config(:tymeslot, :platform_webhook_registry, nil)
     setup_config(:tymeslot, :stripe_webhook_secret, nil)
 
     assert SecretCheck.check() == []

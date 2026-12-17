@@ -147,6 +147,20 @@ defmodule Tymeslot.Meetings.MeetingSchemaTest do
     end
   end
 
+  describe "title, summary and meeting_type" do
+    test "each takes the 255 codepoints its column holds, and no more" do
+      for field <- [:title, :summary, :meeting_type] do
+        longest = Map.put(@valid_base_attrs, field, String.duplicate("a", 255))
+        assert Meeting.changeset(%Meeting{}, longest).valid?
+
+        too_long = Map.put(@valid_base_attrs, field, String.duplicate("a", 256))
+        cs = Meeting.changeset(%Meeting{}, too_long)
+        assert [{^field, {_message, opts}}] = cs.errors
+        assert %{kind: :max, count: 255} = Map.new(opts)
+      end
+    end
+  end
+
   describe "provider_event_id" do
     test "accepts an id at Google's 1024-character maximum" do
       attrs = Map.put(@valid_base_attrs, :provider_event_id, String.duplicate("a", 1024))

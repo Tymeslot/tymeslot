@@ -1,7 +1,7 @@
 defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLinkCapTest do
   @moduledoc """
   The byte cap on the Google Calendar event's details: long free text gives
-  way so the video link, the custom answers and the free-tier footer arrive
+  way so the video link, the custom answers and the branding footer arrive
   whole.
   """
 
@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLinkCapTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Branding.PolicyMock
   alias Tymeslot.Meetings.CalendarText.EventText
   alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
 
@@ -44,10 +45,10 @@ defmodule Tymeslot.Meetings.CalendarText.GoogleCalendarLinkCapTest do
     with_scoped_config(:tymeslot,
       ics_branding_url: @branding_url,
       show_branding: true,
-      subscription_manager: Tymeslot.Payments.SubscriptionManagerMock
+      branding_policy: PolicyMock
     )
 
-    stub(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, &(&1 == 42))
+    stub(PolicyMock, :should_show_branding?, &(&1 == 42))
     :ok
   end
 

@@ -332,24 +332,6 @@ defmodule Tymeslot.Mailer.ProvidersTest do
     end
   end
 
-  describe "blank_to_nil/1" do
-    test "nil stays nil" do
-      assert Providers.blank_to_nil(nil) == nil
-    end
-
-    test "an empty string collapses to nil" do
-      assert Providers.blank_to_nil("") == nil
-    end
-
-    test "a whitespace-only string collapses to nil" do
-      assert Providers.blank_to_nil("   ") == nil
-    end
-
-    test "a real value is trimmed and kept" do
-      assert Providers.blank_to_nil("  smtp  ") == "smtp"
-    end
-  end
-
   describe "dev_only?/1" do
     test "only the local mailbox is refused in production" do
       assert Providers.dev_only?("local")

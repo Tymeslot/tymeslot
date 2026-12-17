@@ -202,6 +202,20 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     "database_pool_pressure:#{Map.get(metadata, :repo)}:#{hour_bucket(Map.get(metadata, :detected_at))}"
   end
 
+  # `Security.EventBursts` already alerts once a day per source or account, but
+  # on each node and afresh after a restart, so the key only has to fold
+  # together the alerts of one burst. The hour keeps two accounts that share a
+  # masked address apart unless both are attacked within it, and lets the next
+  # day's alert of a sustained attack through the 24-hour window.
+  def dedup_key(:security_event_burst, metadata) do
+    health_key([
+      "security_event_burst",
+      Map.get(metadata, :family),
+      Map.get(metadata, :source_network) || Map.get(metadata, :email_masked),
+      hour_bucket(Map.get(metadata, :detected_at))
+    ])
+  end
+
   def dedup_key(type, metadata), do: Messages.format_message(type, metadata)
 
   defp health_key(parts), do: parts |> Enum.reject(&is_nil/1) |> Enum.join(":")

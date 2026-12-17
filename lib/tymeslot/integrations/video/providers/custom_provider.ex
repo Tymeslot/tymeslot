@@ -223,13 +223,4 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProvider do
       meeting_id: Keyword.get(opts, :meeting_id)
     }
   end
-
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def credential_spec do
-    %{
-      required: [:custom_meeting_url],
-      credential_pairs: [],
-      url_fields: [:custom_meeting_url]
-    }
-  end
 end

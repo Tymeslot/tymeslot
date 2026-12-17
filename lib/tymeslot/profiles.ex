@@ -19,7 +19,6 @@ defmodule Tymeslot.Profiles do
   alias Tymeslot.Profiles.OrganizerContext
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
-  alias Tymeslot.Profiles.ReservedPaths
   alias Tymeslot.Profiles.Scheduling
   alias Tymeslot.Profiles.Timezone
   alias Tymeslot.Profiles.Usernames
@@ -290,11 +289,6 @@ defmodule Tymeslot.Profiles do
   @spec update_booking_languages(profile, map()) :: result(profile)
   defdelegate update_booking_languages(profile, attrs), to: ProfileQueries
 
-  @doc "A changeset for the booking languages form."
-  @spec change_booking_languages(profile, map()) :: Ecto.Changeset.t()
-  def change_booking_languages(%ProfileSchema{} = profile, attrs \\ %{}),
-    do: ProfileSchema.booking_languages_changeset(profile, attrs)
-
   @doc """
   The links at the foot of the organiser's public pages: each legal link is
   the organiser's own, else the instance default (`:booking_legal_notice_url`,
@@ -459,12 +453,6 @@ defmodule Tymeslot.Profiles do
   """
   @spec ensure_default_username(profile()) :: result(profile())
   defdelegate ensure_default_username(profile), to: Usernames, as: :ensure_default
-
-  @doc """
-  Returns a list of reserved paths.
-  """
-  @spec reserved_paths() :: [String.t()]
-  defdelegate reserved_paths, to: ReservedPaths, as: :list
 
   # --- Scheduling Preferences ---
 

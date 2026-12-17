@@ -12,6 +12,18 @@ defmodule Tymeslot.Emails.RecipientLocaleTest do
       assert RecipientLocale.locale_for(%{locale: "de"}) == "de"
     end
 
+    test "uses the detected locale when the user has made no choice" do
+      assert RecipientLocale.locale_for(%{locale: nil, detected_locale: "de"}) == "de"
+    end
+
+    test "prefers the user's choice to the detected locale" do
+      assert RecipientLocale.locale_for(%{locale: "fr", detected_locale: "de"}) == "fr"
+    end
+
+    test "skips a choice the instance no longer supports for the detected locale" do
+      assert RecipientLocale.locale_for(%{locale: "xx", detected_locale: "de"}) == "de"
+    end
+
     test "falls back to the default when the user has made no choice" do
       assert RecipientLocale.locale_for(%{locale: nil}) == "en"
     end
