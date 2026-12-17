@@ -274,27 +274,27 @@ msgstr[1] "não pode exceder %{count} anos a partir de hoje"
 msgid "video server checks"
 msgstr "verificações de servidor de vídeo"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "bookings"
 msgstr "marcações"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "calendar event moves"
 msgstr "alterações de eventos do calendário"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password reset requests"
 msgstr "pedidos de reposição da palavra-passe"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "signup attempts"
 msgstr "tentativas de registo"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "verification emails"
 msgstr "e-mails de verificação"
@@ -814,7 +814,7 @@ msgstr "têm de estar, cada uma, entre %{min} e %{max} minutos"
 msgid "must not repeat a duration"
 msgstr "não pode repetir uma duração"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "meeting moves"
 msgstr "remarcações de reuniões"
@@ -874,7 +874,7 @@ msgstr "As ligações de convite só funcionam com tipos de reunião individuais
 msgid "must be in the future"
 msgstr "tem de ser no futuro"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "ligações de convite"
@@ -944,7 +944,7 @@ msgstr "pode ser, no máximo, %{max} neste ritmo, para que todas as sessões fiq
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
 msgstr "Os tipos de reunião que pedem a quem marca que confirme o e-mail não podem ser marcados como série."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
 msgstr "verificações da conta Stripe"
@@ -1000,12 +1000,12 @@ msgstr[1] "Isso ultrapassaria o seu limite de envio de convites: por agora, só 
 msgid "You have reached your sending limit for invitations. Please try again later."
 msgstr "Atingiu o seu limite de envio de convites. Tente novamente mais tarde."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "new polls"
 msgstr "novas sondagens"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "confirmações de palavra-passe"
@@ -1058,3 +1058,8 @@ msgid "That is more people than your account can invite at once: up to %{count} 
 msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."
 msgstr[0] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoa. Convide menos pessoas."
 msgstr[1] "São mais pessoas do que a sua conta pode convidar de uma só vez: no máximo, %{count} pessoas. Convide menos pessoas."
+
+#: lib/tymeslot/security/rate_limiter/limits.ex
+#, elixir-autogen, elixir-format
+msgid "abuse reports"
+msgstr "denúncias de abuso"

@@ -19,12 +19,15 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   A scan tries hundreds of paths in a row, so only the first probe from a
   source in each window of the `:scanner_probe` limit is logged, as a
   `scanner_probe` security event whose `reason` is the pattern it matched.
+  Every probe is reported to `Tymeslot.Security.Ban` as evidence against its
+  source.
   """
 
   @behaviour Plug
 
   import Plug.Conn
 
+  alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Helpers.ClientIP
@@ -42,7 +45,9 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
         conn
 
       pattern ->
-        log_once_per_window(conn, pattern)
+        ip = ClientIP.get(conn)
+        Ban.signal(ip, :scanner_probe)
+        log_once_per_window(conn, ip, pattern)
 
         conn
         |> send_resp(404, "")
@@ -68,9 +73,7 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   defp segment_pattern(segment),
     do: Enum.find(@script_extensions, &String.ends_with?(segment, &1))
 
-  defp log_once_per_window(conn, pattern) do
-    ip = ClientIP.get(conn)
-
+  defp log_once_per_window(conn, ip, pattern) do
     if RateLimiter.check(:scanner_probe, ip) == :ok do
       SecurityLogger.log_security_event(
         "scanner_probe",

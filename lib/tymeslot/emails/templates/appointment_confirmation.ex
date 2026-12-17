@@ -21,6 +21,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     JoinUrl,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     TemplateHelper,
     Text,
     TextBodyHelper
@@ -38,6 +39,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
           Tymeslot.Emails.EmailService.appointment_details()
         ) :: Swoosh.Email.t()
   def render(:attendee, attendee_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -90,6 +92,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking", "Confirmed"),
           stage_title: dgettext("emails_booking", "You're booked."),
@@ -119,6 +122,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
       |> text_body(
         build_attendee_text_body(appointment_details, meeting_details, locale, payment_receipt)
       )
+      |> ReportLine.put_text(report_url)
       |> attachment(
         IcsGenerator.generate_ics_attachment(
           appointment_details,
@@ -130,6 +134,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
   end
 
   def render(:guest, guest_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     # Guests have no per-guest locale field; they intentionally inherit the
     # booker's locale (`:attendee_locale`) set when the booking was created.
     locale = RecipientLocale.attendee_locale(appointment_details)
@@ -162,6 +167,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking", "You're invited"),
           stage_title: dgettext("emails_booking", "You've been added as a guest"),
@@ -190,6 +196,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
       |> text_body(
         build_guest_text_body(appointment_details, meeting_details, guest_name, locale)
       )
+      |> ReportLine.put_text(report_url)
       |> attachment(
         IcsGenerator.generate_ics_attachment(
           # The calendar entry is where a guest is most likely to click from,

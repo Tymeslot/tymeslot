@@ -65,6 +65,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceMeetingTest do
     assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="de"][selected]|)
   end
 
+  test "the language of its emails starts as the organiser's browser's when they chose none", %{
+    conn: conn,
+    integration: integration
+  } do
+    conn = put_req_header(conn, "accept-language", "de-DE,de;q=0.9")
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+    open_meeting_draft(lv, integration)
+    tick_meeting(lv)
+
+    assert has_element?(lv, ~s|#calendar-panel-meeting-locale option[value="de"][selected]|)
+  end
+
   describe "the language of its emails" do
     test "is one the booking page is offered in, a booking-only one left out until added", %{
       conn: conn,

@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
     MjmlEmail,
     PollHost,
     PollPlace,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -35,6 +36,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
   @spec render(PollSchema.t(), PollParticipantSchema.t(), String.t()) :: Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant, voting_url)
       when is_binary(voting_url) do
+    report_url = ReportLine.for_host(poll.user_id, poll: poll.token)
     locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
     deadline = formatted_deadline(poll, participant, locale)
@@ -51,6 +53,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
             host: host_name,
             title: poll.title
           ),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_polls", "Reminder"),
           stage_title: dgettext("emails_polls", "Your vote is needed"),
@@ -68,6 +71,7 @@ defmodule Tymeslot.Emails.Templates.PollDeadlineReminder do
       |> subject(dgettext("emails_polls", "Reminder: vote on \"%{title}\"", title: poll.title))
       |> html_body(html_body)
       |> text_body(build_text_body(poll, host_name, {deadline, place}, voting_url))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

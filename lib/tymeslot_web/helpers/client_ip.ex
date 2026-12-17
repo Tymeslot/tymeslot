@@ -11,7 +11,9 @@ defmodule TymeslotWeb.Helpers.ClientIP do
 
   ## One resolution rule for both paths
 
-  The conn path is resolved by the endpoint's `RemoteIp` plug: the entries of
+  Forwarded headers count only on a connection from a peer that may forward
+  (`trusted_forwarder?/1`); otherwise the peer itself is the visitor. The conn
+  path is then resolved by the endpoint's `RemoteIp` plug: the entries of
   `X-Forwarded-For` and `X-Real-IP` are read in the order the headers arrived,
   and the rightmost one that is not a proxy hop names the visitor. The socket
   path (`get_from_mount/1`) applies the same rule to the same two headers, so
@@ -95,6 +97,19 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   def remote_ip_proxies, do: configured_trusted_proxies()
 
   @doc """
+  Whether a connection from `address` may name the visitor it forwards for:
+  a loopback or private peer, or one in a `:trusted_proxies` range.
+
+  The conn path's half of the peer rule `get_from_mount/1` and
+  `get_from_transport/1` apply: the endpoint runs `RemoteIp` only for such a
+  peer, so a visitor connecting straight to the app cannot choose its own
+  address with a forwarded header.
+  """
+  @spec trusted_forwarder?(:inet.ip_address() | nil) :: boolean()
+  def trusted_forwarder?(address),
+    do: forwarding_peer?(%{address: address}, hop_rule(false, configured_trusted_proxies()))
+
+  @doc """
   Extracts the client IP address from a Plug.Conn or Phoenix.LiveView.Socket.
 
   IMPORTANT: For LiveViews, this function is safe to call at any time (mount/events),
@@ -132,9 +147,8 @@ defmodule TymeslotWeb.Helpers.ClientIP do
   only during mount/3 of the root LiveView. Typical usage is to read the value
   and immediately store it in socket assigns for later usage.
 
-  IMPORTANT: Checks forwarded headers FIRST (x-forwarded-for and x-real-ip,
-  resolved as the moduledoc describes) before falling back to peer_data. This is critical when behind a reverse proxy like
-  Cloudron, Nginx, etc., where peer_data would return the proxy's internal IP.
+  Forwarded headers from a trusted peer (resolved as the moduledoc describes)
+  win over `peer_data`, which behind a reverse proxy is the proxy's address.
   """
   @spec get_from_mount(Phoenix.LiveView.Socket.t()) :: String.t()
   def get_from_mount(%Phoenix.LiveView.Socket{} = socket) do

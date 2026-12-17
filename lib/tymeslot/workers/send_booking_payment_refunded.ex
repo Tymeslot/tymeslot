@@ -44,6 +44,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.Auth
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Emails.RecipientLocale
+  alias Tymeslot.Emails.Shared.ReportLine
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded
   alias Tymeslot.Emails.Templates.BookingPaymentRefunded.RefundContext
   alias Tymeslot.EmailSending.Sender
@@ -169,7 +170,8 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
       refunded_amount_cents: refunded,
       currency: payment.currency,
       is_full_refund?: refunded >= payment.amount_cents,
-      locale: locale
+      locale: locale,
+      abuse_report_url: ReportLine.for_host(payment.host_user_id, meeting: meeting && meeting.uid)
     }
 
     {:ok, context}

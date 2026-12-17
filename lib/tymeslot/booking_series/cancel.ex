@@ -56,6 +56,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Cancel, as: CancelMeeting
   alias Tymeslot.Bookings.CancelSeat
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Notifications
@@ -378,8 +379,11 @@ defmodule Tymeslot.BookingSeries.Cancel do
   # as usual.
   @told_with_series [emails: false, integrations: false]
 
+  # A one-to-one session cancelled inside this transaction left the slot
+  # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`).
   defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings) do
     Availability.changed(organizer_id)
+    Telemetry.bookings_cancelled(length(meetings))
     Enum.each(meetings, &Events.meeting_cancelled(&1, @told_with_series))
   end
 

@@ -21,7 +21,8 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
           optional(:avatar_url) => String.t() | nil,
           optional(:title) => String.t() | nil,
           optional(:stage_title) => String.t(),
-          optional(:stage_subtitle) => String.t()
+          optional(:stage_subtitle) => String.t(),
+          optional(:report_url) => String.t() | nil
         }
 
   @typedoc """
@@ -78,7 +79,8 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
   Compiles MJML content for system emails into HTML.
 
   `stage` must include `:intent` and `:eyebrow`. Optional keys: `:stage_title`,
-  `:stage_subtitle`.
+  `:stage_subtitle`, and `:report_url`, the abuse report link for the footer
+  of an email to anyone but the host (`Tymeslot.Emails.Shared.ReportLine`).
   """
   @spec compile_system_template(String.t(), String.t(), String.t() | nil, keyword()) ::
           String.t()

@@ -552,3 +552,18 @@ msgstr "Prenotato tramite la tua pagina «%{page}»"
 #, elixir-autogen, elixir-format
 msgid "Opens %{host}"
 msgstr "Si apre su %{host}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? %{report_link}"
+msgstr "Non ti aspettavi questa email? %{report_link}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Received this email unexpectedly? Report it: %{url}"
+msgstr "Non ti aspettavi questa email? Segnalala: %{url}"
+
+#: lib/tymeslot/emails/shared/report_line.ex
+#, elixir-autogen, elixir-format
+msgid "Report it"
+msgstr "Segnalala"

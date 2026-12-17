@@ -80,7 +80,7 @@ If the alert references logs, attach the relevant log lines as well. The more co
 ### Prerequisites
 
 - **Elixir**: ~> 1.20 (with Erlang/OTP 29)
-- **Node.js**: 18+ (for asset compilation)
+- **Node.js**: `^22.13.0 || ^24.0.0 || >=26.0.0` (for JavaScript tests, browser tests and npm tooling; CI uses Node 22). The locked Vitest and jsdom dependencies exclude Node 18, 20 and 25; Node 22.12 is also below the locked jsdom minimum.
 - **PostgreSQL**: 14+
 - **Git**: Latest version
 

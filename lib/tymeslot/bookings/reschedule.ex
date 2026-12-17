@@ -41,6 +41,7 @@ defmodule Tymeslot.Bookings.Reschedule do
     Policy,
     RescheduleGate,
     RescheduleLocation,
+    Telemetry,
     Validation
   }
 
@@ -177,6 +178,7 @@ defmodule Tymeslot.Bookings.Reschedule do
              opts
            ) do
       after_commit(updated, original, pending)
+      Telemetry.booking_rescheduled(if opts[:host_chosen], do: :host, else: :booker)
       {:ok, updated}
     end
   end

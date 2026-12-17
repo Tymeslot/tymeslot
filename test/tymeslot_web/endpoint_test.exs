@@ -178,5 +178,16 @@ defmodule TymeslotWeb.EndpointTest do
       assert cookie.same_site == "Lax"
       assert byte_size(cookie.value) > 0
     end
+
+    # The suite's endpoint URL is http, as on a LAN install reached by address,
+    # where a browser would refuse a Secure cookie.
+    test "is not marked Secure when the configured URL is http", %{conn: conn} do
+      conn = get(conn, ~p"/auth/login")
+
+      assert [set_cookie] =
+               conn |> get_resp_header("set-cookie") |> Enum.filter(&(&1 =~ "_tymeslot_key="))
+
+      refute set_cookie =~ ~r/;\s*secure/i
+    end
   end
 end

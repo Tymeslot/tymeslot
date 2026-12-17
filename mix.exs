@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.61.0",
+      version: "1.62.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -119,6 +119,8 @@ defmodule Tymeslot.MixProject do
       {:idna, "~> 8.0"},
       {:finch, "~> 0.20"},
       {:req, "~> 0.7"},
+      # Reports TymeslotWeb.Telemetry.metrics/0 to admins at /admin/metrics.
+      {:phoenix_live_dashboard, "~> 0.9.1"},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.3"},
       {:gettext, "~> 1.0"},

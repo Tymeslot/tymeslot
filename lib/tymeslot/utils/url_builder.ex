@@ -166,6 +166,17 @@ defmodule Tymeslot.Utils.UrlBuilder do
   end
 
   @doc """
+  Builds the URL of the form that reports `username`'s pages for abuse, with
+  `query` naming the poll (`poll:`) or meeting (`meeting:`) it is about.
+  """
+  @spec abuse_report_url(String.t(), keyword()) :: String.t()
+  def abuse_report_url(username, query \\ []) when is_binary(username) do
+    "/report/#{username}"
+    |> with_query(query)
+    |> build_url()
+  end
+
+  @doc """
   Builds a poll's public voting page URL, with `query` as its query string
   (`p: participant_token` for an invitee's personal link).
   """

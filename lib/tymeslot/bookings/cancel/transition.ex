@@ -1,0 +1,169 @@
+defmodule Tymeslot.Bookings.Cancel.Transition do
+  @moduledoc """
+  The status flip of `Tymeslot.Bookings.Cancel`: a meeting's row cancelled,
+  with the seats still awaiting email verification and its open checkout,
+  and what follows once that has committed.
+
+  It checks no policy and runs none of a cancellation's other side
+  effects: only `Tymeslot.Bookings.Cancel` calls it, and everything else
+  cancels a meeting through that module.
+  """
+
+  require Logger
+
+  alias Tymeslot.Availability
+  alias Tymeslot.Bookings.Telemetry
+  alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.EmailVerification
+  alias Tymeslot.Meetings.MeetingDeliveryQueries
+  alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.Repo
+
+  @doc """
+  Cancels `meeting`'s row, recording `cancellation_reason` (`nil` for
+  none). Without `on_cancelled` the flip commits on its own. With it, the
+  flip and `on_cancelled` (given the cancelled meeting, returning
+  `{:ok, settled}` or `{:error, reason}`, which rolls both back) commit
+  together.
+
+  Once committed, the slot is offered again and the bookings ended
+  counted (`Telemetry.bookings_cancelled/1`); inside a caller's
+  transaction, that caller does both once it commits.
+
+  Returns `{:ok, meeting, settled}`, `settled` being `nil` without a
+  callback, or `{:error, reason}`: `:already_cancelled` when a concurrent
+  request cancelled the row first.
+  """
+  @spec cancel(
+          Meeting.t(),
+          String.t() | nil,
+          (Meeting.t() -> {:ok, term()} | {:error, term()}) | nil
+        ) :: {:ok, Meeting.t(), term()} | {:error, term()}
+  def cancel(meeting, cancellation_reason, nil) do
+    with {:ok, updated_meeting, bookings} <- transition_to_cancelled(meeting, cancellation_reason) do
+      committed(updated_meeting, bookings)
+      {:ok, updated_meeting, nil}
+    end
+  end
+
+  def cancel(meeting, cancellation_reason, on_cancelled)
+      when is_function(on_cancelled, 1) do
+    result =
+      Repo.transaction(fn ->
+        with {:ok, updated_meeting, bookings} <-
+               transition_to_cancelled(meeting, cancellation_reason),
+             {:ok, settled} <- on_cancelled.(updated_meeting) do
+          {updated_meeting, bookings, settled}
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    case result do
+      {:ok, {updated_meeting, bookings, settled}} ->
+        committed(updated_meeting, bookings)
+        {:ok, updated_meeting, settled}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  # Inside a caller's transaction (`Tymeslot.BookingSeries.Cancel`) nothing
+  # has committed yet, and a rollback would leave the slot offered and the
+  # bookings counted for a cancellation that never happened.
+  defp committed(meeting, bookings) do
+    if not MeetingDeliveryQueries.in_transaction?() do
+      Availability.changed(meeting.organizer_user_id)
+      Telemetry.bookings_cancelled(bookings)
+    end
+
+    :ok
+  end
+
+  # The status flip is guarded (see `MeetingTransitionQueries.transition_to_cancelled/2`):
+  # `meeting` may be a copy read before a concurrent cancellation committed,
+  # and only the caller whose write actually cancelled the row goes on to
+  # delete the calendar event and tell everyone. The loser gets
+  # `{:error, :already_cancelled}` and does nothing further. `cancel/3`
+  # offers the slot again and counts the bookings ended once the flip has
+  # committed (`committed/2`).
+  #
+  # A group slot's seats still awaiting email verification go with it, in the
+  # same transaction and after the slot row (the lock order every seat
+  # transition keeps), silently: nobody but each held booker knew of them,
+  # and a seat left live on a cancelled slot could later be confirmed into it.
+  defp transition_to_cancelled(meeting, cancellation_reason) do
+    changes =
+      Enum.reject(
+        [
+          cancelled_at: DateTime.truncate(Clock.utc_now(), :second),
+          cancellation_reason: cancellation_reason
+        ],
+        fn {_key, value} -> is_nil(value) end
+      )
+
+    case cancel_with_held_seats(meeting, changes) do
+      {:ok, {updated_meeting, bookings}} ->
+        Logger.info("Meeting status updated to cancelled",
+          meeting_id: meeting.id,
+          cancellation_reason: cancellation_reason
+        )
+
+        {:ok, updated_meeting, bookings}
+
+      {:error, :already_cancelled} = error ->
+        Logger.info("Meeting was already cancelled by a concurrent request",
+          meeting_id: meeting.id
+        )
+
+        error
+
+      {:error, reason} = error ->
+        Logger.error("Failed to cancel meeting",
+          meeting_id: meeting.id,
+          reason: LogFormat.reason(reason)
+        )
+
+        error
+    end
+  end
+
+  # A booking cancelled while its checkout is open has the checkout closed
+  # by a job committed with the cancellation, so its attendee cannot pay for
+  # it afterwards, and Stripe is not called under these locks. A payment
+  # that completes before the close is refunded in full when it does
+  # (`Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted`).
+  defp cancel_with_held_seats(meeting, changes) do
+    Repo.transaction(fn ->
+      with {:ok, cancelled} <-
+             MeetingTransitionQueries.transition_to_cancelled(meeting.id, changes),
+           bookings = bookings_ended(cancelled),
+           :ok <- EmailVerification.release_all_held(cancelled.id),
+           :ok <- Checkout.schedule_checkout_close(meeting) do
+        {cancelled, bookings}
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  # Counted under the flip's row lock, before anything releases them, as
+  # `Telemetry.booking_created/0` counted them: each seat still booked on a
+  # group meeting, a paid hold in checkout among them, but not one awaiting
+  # email verification, counted only once verified.
+  defp bookings_ended(meeting) do
+    if Meetings.group?(meeting) do
+      ParticipantQueries.count_live_for_meeting(meeting.id) +
+        length(SeatHolds.list_held_for_meeting(meeting.id))
+    else
+      1
+    end
+  end
+end

@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
     JoinUrl,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     TemplateHelper,
     Text,
     TextBodyHelper
@@ -30,6 +31,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
           Tymeslot.Emails.EmailService.appointment_details()
         ) :: Swoosh.Email.t()
   def render(:attendee, attendee_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -59,6 +61,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking", "Reminder"),
           stage_title: dgettext("emails_booking", "Our meeting is coming up"),
@@ -83,10 +86,12 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
       )
       |> html_body(html_body)
       |> text_body(build_attendee_text_body(appointment_details, meeting_details, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 
   def render(:guest, guest_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     # Guests inherit the booker's locale, as their invitation does.
     locale = RecipientLocale.attendee_locale(appointment_details)
 
@@ -122,6 +127,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking", "Reminder"),
           stage_title: dgettext("emails_booking", "The meeting is coming up"),
@@ -149,6 +155,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
       |> text_body(
         build_guest_text_body(appointment_details, meeting_details, guest_name, locale)
       )
+      |> ReportLine.put_text(report_url)
     end)
   end
 

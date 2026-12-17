@@ -41,6 +41,16 @@ defmodule Tymeslot.Security.TrustedProxiesTest do
   # config/runtime.exs calls this to turn TRUSTED_PROXIES into the list the
   # conn and socket paths read. A bad entry has to stop the boot: `RemoteIp`
   # parses `proxies:` on every request and would otherwise raise there.
+  describe "platform_ranges/1" do
+    test "is Railway's edge range on Railway and nothing elsewhere" do
+      assert TrustedProxies.platform_ranges(%{"RAILWAY_ENVIRONMENT_ID" => "env-1"}) ==
+               ["100.64.0.0/10"]
+
+      assert TrustedProxies.platform_ranges(%{"RAILWAY_ENVIRONMENT_ID" => ""}) == []
+      assert TrustedProxies.platform_ranges(%{"DEPLOYMENT_TYPE" => "docker"}) == []
+    end
+  end
+
   describe "from_env/1" do
     test "unset or blank yields no ranges" do
       assert TrustedProxies.from_env(nil) == []

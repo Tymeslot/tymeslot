@@ -16,7 +16,7 @@ defmodule Tymeslot.Emails.Shared.Layouts do
   """
 
   alias Tymeslot.Emails.Branding
-  alias Tymeslot.Emails.Shared.{Frame, MjmlEmail, Sanitise, Stage, Styles, Urls}
+  alias Tymeslot.Emails.Shared.{Frame, MjmlEmail, ReportLine, Sanitise, Stage, Styles, Urls}
 
   use Gettext, backend: TymeslotWeb.Gettext
 
@@ -49,6 +49,8 @@ defmodule Tymeslot.Emails.Shared.Layouts do
   - `:preview` — the inbox preview text
   - `:stage_title` — headline in the stage band (default: the `:title`)
   - `:stage_subtitle` — optional supporting line
+  - `:report_url` — for an email to anyone but the host, the footer's abuse
+    report line (`ReportLine`)
   """
   @spec system_layout(String.t(), keyword()) :: String.t()
   def system_layout(content, opts) do
@@ -74,12 +76,12 @@ defmodule Tymeslot.Emails.Shared.Layouts do
       stage: Stage.stage_band(intent, eyebrow, stage_title, stage_subtitle),
       header: "",
       body: content,
-      footer: system_footer()
+      footer: system_footer(Keyword.get(opts, :report_url))
     })
   end
 
-  @spec system_footer() :: String.t()
-  defp system_footer do
+  @spec system_footer(String.t() | nil) :: String.t()
+  defp system_footer(report_url) do
     """
     <mj-section
       background-color="#{Styles.canvas_soft()}"
@@ -96,6 +98,7 @@ defmodule Tymeslot.Emails.Shared.Layouts do
         >
           © #{Date.utc_today().year} <a href="#{Urls.get_app_url()}" class="wordmark" style="color: #{Styles.ink()}; text-decoration: none; font-weight: 800;">Tymeslot</a> · #{dgettext("emails", "scheduling that respects your time")}
         </mj-text>
+        #{ReportLine.mjml(report_url)}
       </mj-column>
     </mj-section>
     """

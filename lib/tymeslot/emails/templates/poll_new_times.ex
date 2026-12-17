@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
     Formatting,
     MjmlEmail,
     PollHost,
+    ReportLine,
     TemplateHelper,
     Text
   }
@@ -32,6 +33,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
           Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant, slots, voting_url)
       when is_binary(voting_url) do
+    report_url = ReportLine.for_host(poll.user_id, poll: poll.token)
     locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
     timezone = participant.timezone || poll.timezone || "UTC"
@@ -45,6 +47,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
           mjml_content(host_name, times, voting_url),
           headline,
           intro(host_name),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_polls", "Poll"),
           stage_title: headline,
@@ -60,6 +63,7 @@ defmodule Tymeslot.Emails.Templates.PollNewTimes do
       )
       |> html_body(html_body)
       |> text_body(build_text_body(headline, host_name, times, voting_url))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

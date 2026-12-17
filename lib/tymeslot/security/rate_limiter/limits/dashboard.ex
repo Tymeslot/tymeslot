@@ -1,21 +1,25 @@
-defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
+defmodule Tymeslot.Security.RateLimiter.Limits.Dashboard do
   @moduledoc """
   The rate limits for the dashboard's write actions, per organiser: webhooks,
-  integrations, calendar edits, meeting types, polls, uploads, theme and embed
-  settings, the meeting actions, and the organiser's sending budget with the
-  per-address limit that goes with it. `Limits` merges these entries into its
-  own with `merge_disjoint/1`, and its moduledoc describes the shape of an
-  entry.
+  integrations, calendar edits, availability, meeting types, polls, uploads,
+  theme and embed settings, the SMTP test send, payments, the meeting
+  actions, and the organiser's sending budget with the per-address limit that
+  goes with it.
   """
+
+  @behaviour Tymeslot.Security.RateLimiter.Limits.Area
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Security.RateLimiter.Limits.Area
 
   @minute 60_000
   @hour 60 * @minute
   @day 24 * @hour
+
+  @payment_limits Application.compile_env(:tymeslot, :payment_rate_limits, [])
 
   # The account standings `config :tymeslot, :sending_budget` has a budget for.
   @typep standing :: :new | :established | :trusted
@@ -317,19 +321,52 @@ defmodule Tymeslot.Security.RateLimiter.DashboardLimits do
       window_ms: 10 * @minute,
       operation: "Stripe account status check",
       action: dgettext_noop("errors", "Stripe account checks")
+    ],
+    # SMTP tests open an arbitrary public relay and send a message.
+    # Charge the verified owner before connecting, including failures.
+    custom_sender_test: [
+      prefix: "custom_sender_test:user",
+      scope: :user,
+      limit: 5,
+      window_ms: 10 * @minute,
+      operation: "SMTP test send",
+      log: false
+    ],
+    payment_initiation: [
+      prefix: "payment_initiation:user",
+      scope: :user,
+      limit: Keyword.get(@payment_limits, :max_attempts, 5),
+      window_ms: Keyword.get(@payment_limits, :window_ms, 10 * @minute),
+      operation: "payment initiation",
+      log: false
+    ],
+    # Keyed on the schedule being edited.
+    availability_add_break: [
+      prefix: "availability:add_break",
+      scope: :key,
+      limit: 8,
+      window_ms: @minute,
+      operation: "availability break",
+      log: false
+    ],
+    availability_quick_break: [
+      prefix: "availability:quick_break",
+      scope: :key,
+      limit: 8,
+      window_ms: @minute,
+      operation: "availability quick break",
+      log: false
+    ],
+    availability_update_hours: [
+      prefix: "availability:update_hours",
+      scope: :key,
+      limit: 10,
+      window_ms: 10_000,
+      operation: "availability hours update",
+      log: false
     ]
   }
 
-  @doc """
-  `limits` with the dashboard entries added. Raises on a name in both, so a
-  duplicated name fails `Limits`' compilation instead of one entry silently
-  replacing the other.
-  """
-  @spec merge_disjoint(%{atom() => keyword()}) :: %{atom() => keyword()}
-  def merge_disjoint(limits) do
-    case @limits |> Map.take(Map.keys(limits)) |> Map.keys() do
-      [] -> Map.merge(@limits, limits)
-      names -> raise ArgumentError, "rate limits defined twice: #{inspect(names)}"
-    end
-  end
+  @impl Area
+  def limits, do: @limits
 end

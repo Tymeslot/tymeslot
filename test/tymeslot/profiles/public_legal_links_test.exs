@@ -2,12 +2,14 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
   use Tymeslot.DataCase, async: true
 
   @moduledoc """
-  The legal links a booking page shows: the organiser's own, falling back per
-  link to the instance default.
+  The links at the foot of a booking page: the organiser's legal links, falling
+  back per link to the instance default, and the abuse report link while
+  reports are on.
   """
   @moduletag :profiles
   @moduletag :unit
 
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
@@ -34,7 +36,8 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
 
     assert Profiles.public_legal_links(profile) == %{
              legal_notice_url: "https://me.example/impressum",
-             privacy_policy_url: "https://me.example/privacy"
+             privacy_policy_url: "https://me.example/privacy",
+             report_url: nil
            }
   end
 
@@ -44,7 +47,8 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
 
     assert Profiles.public_legal_links(profile) == %{
              legal_notice_url: @default_notice,
-             privacy_policy_url: "https://me.example/privacy"
+             privacy_policy_url: "https://me.example/privacy",
+             report_url: nil
            }
   end
 
@@ -53,7 +57,8 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
 
     assert Profiles.public_legal_links(nil) == %{
              legal_notice_url: @default_notice,
-             privacy_policy_url: @default_privacy
+             privacy_policy_url: @default_privacy,
+             report_url: nil
            }
   end
 
@@ -62,7 +67,17 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
 
     assert Profiles.public_legal_links(build(:profile)) == %{
              legal_notice_url: nil,
-             privacy_policy_url: nil
+             privacy_policy_url: nil,
+             report_url: nil
            }
+  end
+
+  test "carries the profile's abuse report link while reports are on" do
+    set_defaults(nil, nil)
+    enable_abuse_reports()
+
+    assert %{report_url: url} = Profiles.public_legal_links(build(:profile, username: "jo-host"))
+    assert url =~ ~r{/report/jo-host$}
+    assert Profiles.public_legal_links(nil).report_url == nil
   end
 end

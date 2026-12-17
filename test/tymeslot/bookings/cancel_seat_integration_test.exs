@@ -37,6 +37,7 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -194,6 +195,28 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
       worker: CalendarEventWorker,
       args: %{"action" => "update", "meeting_id" => meeting.id}
     )
+  end
+
+  test "each seat given up counts as one cancelled booking, the last one too",
+       %{leaver: leaver, stayer: stayer} do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+    assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+
+    # The last seat takes the meeting with it: one booking ends, not two.
+    assert {:ok, :meeting_cancelled} = CancelSeat.execute(stayer.management_token)
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+  end
+
+  test "a refused seat cancellation is not counted", %{leaver: leaver} do
+    assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+    assert {:error, :already_cancelled} = CancelSeat.execute(leaver.management_token)
+
+    refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
   end
 
   test "a cancelled seat cannot be cancelled twice", %{leaver: leaver} do

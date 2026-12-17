@@ -81,6 +81,25 @@ body.rhythm-theme {
   flex-shrink: 0;
 }
 
+/* The organiser's legal links (shared/components/legal-links.css) are a
+   footer row below the content area that keeps its own gap to the page edge,
+   so the root's bottom padding below it is spent twice; and the content
+   area's bottom padding, now the gap between the box and the footer, needs
+   no more than that same gap. Without them the box keeps its full frame.
+   Only the roomy sizes are touched: the short-screen and phone rules below
+   already pad less than this, and an embed sets its own (iframe.css). */
+.video-background-theme.theme-grid:has(.legal-links) {
+  padding-bottom: 0;
+}
+
+@media (min-width: 480px) and (min-height: 601px) {
+  :where(html:not([data-embedded])) {
+    .video-background-theme.theme-grid:has(.legal-links) .content-area {
+      padding-bottom: var(--space-sm);
+    }
+  }
+}
+
 /* Scheduling Box */
 .scheduling-box {
   container-type: inline-size;

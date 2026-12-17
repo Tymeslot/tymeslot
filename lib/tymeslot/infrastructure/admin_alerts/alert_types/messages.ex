@@ -275,6 +275,22 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
     Map.get(metadata, :summary, "Burst of security events")
   end
 
+  # Counts only: the reporters' own words, free text from the public
+  # internet, are in the context rows, one per quoted report.
+  def format_message(:abuse_report_received, metadata) do
+    count = Map.get(metadata, :report_count, "unknown")
+    pages = Map.get(metadata, :page_count, "unknown")
+    reasons = Map.get(metadata, :reasons, "unknown")
+
+    unquoted =
+      case Map.get(metadata, :unquoted_count) do
+        n when is_integer(n) and n > 0 -> " #{n} more are stored but not quoted below."
+        _none -> ""
+      end
+
+    "#{count} abuse report(s) about #{pages} page(s): #{reasons}.#{unquoted}"
+  end
+
   def format_message(type, _metadata) do
     "Alert: #{type}"
   end

@@ -63,6 +63,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.SlotActivation
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Bookings.Validation
   alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -418,8 +419,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     end
   end
 
-  defp handle_move({:ok, booked}, old_meeting, participant),
-    do: after_commit(old_meeting, participant, booked)
+  defp handle_move({:ok, booked}, old_meeting, participant) do
+    Telemetry.booking_rescheduled(:booker)
+    after_commit(old_meeting, participant, booked)
+  end
 
   defp handle_move({:error, reason}, old_meeting, participant)
        when reason in [:slot_full, :time_conflict],

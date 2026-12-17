@@ -14,11 +14,16 @@ defmodule TymeslotWeb.Endpoint do
   alias Tymeslot.Infrastructure.StaticCompressors
   alias Tymeslot.Media.Uploads
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Plugs.RejectBannedSourcePlug
   alias TymeslotWeb.Plugs.RejectScannerProbesPlug
 
   # The session will be stored in the cookie and signed,
   # this means its contents can be read but not tampered with.
   # Set :encryption_salt if you would also like to encrypt it.
+  #
+  # No `:secure` here: `SessionPlug` sets it from the configured URL scheme at
+  # request time. Only writing a cookie reads it, so the LiveView socket, which
+  # only reads the session, takes these options as they are.
   @session_options [
     store: :cookie,
     key: "_tymeslot_key",
@@ -27,8 +32,7 @@ defmodule TymeslotWeb.Endpoint do
       Application.compile_env(:tymeslot, [TymeslotWeb.Endpoint, :session_signing_salt]),
     # Lax is required so the session cookie accompanies OAuth callbacks.
     same_site: "Lax",
-    http_only: true,
-    secure: Application.compile_env(:tymeslot, :secure_cookies, false)
+    http_only: true
   ]
 
   # Only the wire protocol the LiveView JavaScript client speaks, which it
@@ -214,16 +218,22 @@ defmodule TymeslotWeb.Endpoint do
 
   plug Plug.RequestId
   plug TymeslotWeb.Plugs.CorrelationId
-  # Derive client IP from proxy headers. RemoteIp reads no application config,
-  # so its options belong here. `headers:` narrows its default list to the two
-  # the socket path reads: `forwarded` and `x-client-ip` would let a client that
-  # a proxy does not strip them from name its own rate-limit key. `clients:` and
-  # `proxies:` are MFAs so the `:trust_private_client_ips` flag and the
-  # `:trusted_proxies` ranges are read at runtime.
-  plug RemoteIp,
+  # Derive client IP from proxy headers, on a connection from a loopback,
+  # private or trusted proxy peer only (see `TrustedRemoteIpPlug`). The options
+  # are `RemoteIp`'s, which reads no application config, so they belong here.
+  # `headers:` narrows its default list to the two the socket path reads:
+  # `forwarded` and `x-client-ip` would let a client that a proxy does not strip
+  # them from name its own rate-limit key. `clients:` and `proxies:` are MFAs so
+  # the `:trust_private_client_ips` flag and the `:trusted_proxies` ranges are
+  # read at runtime.
+  plug TymeslotWeb.Plugs.TrustedRemoteIpPlug,
     headers: ~w[x-forwarded-for x-real-ip],
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
+
+  # After RemoteIp, so a ban is enforced on the client's own address, not on
+  # its proxy's.
+  plug RejectBannedSourcePlug
 
   # After RemoteIp, so a probe is logged under the client's own address. Before
   # telemetry, which would write two request log lines per probe, and before
@@ -302,9 +312,9 @@ defmodule TymeslotWeb.Endpoint do
   defp path_prefix?([segment | pattern], [segment | rest]), do: path_prefix?(pattern, rest)
   defp path_prefix?(_pattern, _path_info), do: false
 
-  # Called by RemoteIp on every request. Local functions rather than MFAs
-  # naming `ClientIP` directly, so the plug options add no compile-time
-  # dependency from the endpoint.
+  # Called by RemoteIp on every request it runs for. Local functions rather
+  # than MFAs naming `ClientIP` directly, so the plug options add no
+  # compile-time dependency from the endpoint.
   @doc false
   @spec remote_ip_clients() :: [String.t()]
   def remote_ip_clients, do: ClientIP.remote_ip_clients()
@@ -329,7 +339,7 @@ defmodule TymeslotWeb.Endpoint do
 
   plug Plug.MethodOverride
   plug Plug.Head
-  plug Plug.Session, @session_options
+  plug TymeslotWeb.Plugs.SessionPlug, @session_options
 
   defp dynamic_router(conn, _opts) do
     router = AppEnv.get_env(:tymeslot, :router, TymeslotWeb.Router)

@@ -14,10 +14,10 @@ defmodule Tymeslot.Security.ConnectionPinning do
 
   `pin/3` closes it by connecting to the address that was actually approved.
   The URL's host is replaced with that IP literal and `:hostname` is passed
-  through to Mint, which uses it for TLS SNI, certificate verification and the
-  `Host` header — so a virtual-hosted target behind a CDN still routes, and a
-  certificate is still checked against the name the user typed rather than
-  against an IP.
+  through to Mint, which uses it for TLS SNI and certificate verification, and
+  `Tymeslot.Infrastructure.HTTPClient` sends it as the `Host` header — so a
+  virtual-hosted target behind a CDN still routes, and a certificate is still
+  checked against the name the user typed rather than against an IP.
 
   ## When pinning does not apply
 

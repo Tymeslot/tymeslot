@@ -23,6 +23,8 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   though an explicit `DATABASE_SSL` always takes precedence over it.
   """
 
+  alias Tymeslot.Infrastructure.EnvValue
+
   # Used directly by "cloudron", whose package start.sh never exports DATABASE_POOL_SIZE.
   # "docker" falls back to it on Railway and in a bare release; in the Docker
   # image, DockerImageDefaults sets DATABASE_POOL_SIZE to 10 when it is unset.
@@ -52,7 +54,7 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   end
 
   def build("docker", env) do
-    url = blank_to_nil(env["DATABASE_URL"])
+    url = EnvValue.blank_to_nil(env["DATABASE_URL"])
 
     [
       hostname: Map.get(env, "DATABASE_HOST", "localhost"),
@@ -77,7 +79,7 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   # sobelow_skip ["Config.TLSVerify"]
   defp ssl_opts(env, url) do
     mode =
-      case env |> Map.get("DATABASE_SSL") |> blank_to_nil() do
+      case env |> Map.get("DATABASE_SSL") |> EnvValue.blank_to_nil() do
         nil -> url_ssl_mode(url)
         value -> normalise_ssl_mode(value)
       end
@@ -140,7 +142,7 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
   end
 
   defp cacert_opts(env) do
-    case blank_to_nil(env["DATABASE_SSL_CACERT_FILE"]) do
+    case EnvValue.blank_to_nil(env["DATABASE_SSL_CACERT_FILE"]) do
       nil ->
         true
 
@@ -173,15 +175,6 @@ defmodule Tymeslot.Infrastructure.DatabaseConfig do
       Set POSTGRES_PASSWORD, or set DATABASE_URL to a full connection string
       such as postgres://user:password@host:5432/database
       """
-  end
-
-  defp blank_to_nil(nil), do: nil
-
-  defp blank_to_nil(value) when is_binary(value) do
-    case String.trim(value) do
-      "" -> nil
-      trimmed -> trimmed
-    end
   end
 
   # Shared by every bounded env-var integer (port, pool size) so each caller

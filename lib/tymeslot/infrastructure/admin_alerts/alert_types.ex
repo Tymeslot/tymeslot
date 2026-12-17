@@ -50,7 +50,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     group_meeting_release_failed: %{category: "Booking", severity: :error},
     upload_delete_failed: %{category: "System", severity: :warning},
     account_files_delete_failed: %{category: "Account", severity: :error},
-    security_event_burst: %{category: "Security", severity: :warning}
+    security_event_burst: %{category: "Security", severity: :warning},
+    abuse_report_received: %{category: "Abuse", severity: :warning}
   }
 
   @doc """

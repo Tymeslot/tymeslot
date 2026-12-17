@@ -15,9 +15,6 @@ config :tymeslot, TymeslotWeb.Endpoint,
 # Upload directory
 config :tymeslot, :upload_directory, "/app/data/uploads"
 
-# Enable secure cookies in production
-config :tymeslot, :secure_cookies, true
-
 # Disable Swoosh Local Memory Storage
 config :swoosh, local: false
 

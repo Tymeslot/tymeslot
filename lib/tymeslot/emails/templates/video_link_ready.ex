@@ -20,6 +20,7 @@ defmodule Tymeslot.Emails.Templates.VideoLinkReady do
     JoinUrl,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     TemplateHelper,
     Text,
     TextBodyHelper
@@ -81,6 +82,7 @@ defmodule Tymeslot.Emails.Templates.VideoLinkReady do
   end
 
   defp email(recipient, audience, appointment_details, locale, {intro, video_url}) do
+    report_url = ReportLine.url(appointment_details)
     meeting_details = TemplateHelper.attendee_meeting_details(appointment_details, audience)
 
     mjml_content = """
@@ -95,6 +97,7 @@ defmodule Tymeslot.Emails.Templates.VideoLinkReady do
 
     header =
       TemplateHelper.build_organizer_details(appointment_details,
+        report_url: report_url,
         intent: @intent,
         eyebrow: dgettext("emails_booking", "Video link"),
         stage_title: dgettext("emails_booking", "Your video link is ready."),
@@ -115,6 +118,7 @@ defmodule Tymeslot.Emails.Templates.VideoLinkReady do
     |> subject(subject)
     |> html_body(TemplateHelper.compile_template(mjml_content, header))
     |> text_body(text_body(appointment_details, meeting_details, intro, video_url, locale))
+    |> ReportLine.put_text(report_url)
     |> attachment(
       IcsGenerator.generate_ics_update_attachment(
         appointment_details,

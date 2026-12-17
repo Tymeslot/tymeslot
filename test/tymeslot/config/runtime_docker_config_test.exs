@@ -50,6 +50,12 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       assert url_config(%{"PHX_HOST" => "127.0.0.1", "PORT" => "4100"})[:port] == 4100
     end
 
+    test "refuses to boot on a PORT that is not a port number, naming the variable" do
+      assert_raise ArgumentError, ~r/PORT must be a port number from 1 to 65535/, fn ->
+        url_config(%{"PHX_HOST" => "127.0.0.1", "PORT" => "http"})
+      end
+    end
+
     test "still honours URL_SCHEME=https, on the standard port" do
       assert url_config(%{"PHX_HOST" => "localhost", "URL_SCHEME" => "https"}) ==
                [host: "localhost", port: 443, scheme: "https"]
@@ -68,6 +74,56 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  describe "URL_PORT" do
+    test "puts the listening port in the links of a LAN install with no proxy" do
+      assert url_config(%{
+               "PHX_HOST" => "192.168.1.10",
+               "URL_SCHEME" => "http",
+               "URL_PORT" => "4000"
+             }) == [host: "192.168.1.10", port: 4000, scheme: "http"]
+    end
+
+    test "puts the host side of a port mapping in a loopback host's links" do
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "8080"}) ==
+               [host: "localhost", port: 8080, scheme: "http"]
+    end
+
+    for blank <- ["", "  "] do
+      test "leaves the default port when blank (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "cal.example.com", "URL_PORT" => unquote(blank)}) ==
+                 [host: "cal.example.com", port: 443, scheme: "https"]
+      end
+    end
+
+    test "accepts the ends of the port range" do
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "1"})[:port] == 1
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "65535"})[:port] == 65_535
+    end
+
+    for invalid <- ["abc", "0", "65536", "99999", "-1", "8080x", "80.5"] do
+      test "refuses to boot on #{inspect(invalid)}, naming the variable" do
+        assert_raise ArgumentError, ~r/URL_PORT must be a port number from 1 to 65535/, fn ->
+          url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => unquote(invalid)})
+        end
+      end
+    end
+  end
+
+  # Compose passes an empty `KEY=` line in `.env` through as an empty string.
+  describe "a blank URL_SCHEME" do
+    for blank <- ["", "  "] do
+      test "gives the default https links (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "cal.example.com", "URL_SCHEME" => unquote(blank)}) ==
+                 [host: "cal.example.com", port: 443, scheme: "https"]
+      end
+
+      test "gives the default http links on a loopback host (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "localhost", "URL_SCHEME" => unquote(blank)}) ==
+                 [host: "localhost", port: 4000, scheme: "http"]
+      end
+    end
+  end
+
   describe "the accepted WebSocket origins" do
     for host <- ["localhost", "127.0.0.1", "::1"], port <- ["4000", "8080"] do
       test "cover every loopback name on the listening port for PHX_HOST=#{host} PORT=#{port}" do
@@ -83,13 +139,46 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       end
     end
 
-    test "for any other host are the host itself and localhost:4000" do
+    test "for any other host are the host itself, on the listening port too, and localhost:4000" do
       assert origins(%{"PHX_HOST" => "cal.example.com", "PORT" => "8080"}) == [
                "https://cal.example.com",
                "http://cal.example.com",
+               "http://cal.example.com:8080",
+               "https://cal.example.com:8080",
                "http://localhost:4000",
                "https://localhost:4000"
              ]
+    end
+
+    test "accept a LAN host on its listening port and refuse another host there" do
+      origins = origins(%{"PHX_HOST" => "192.168.1.10", "PORT" => "4000"})
+
+      assert "http://192.168.1.10:4000" in origins
+      refute "http://192.168.1.11:4000" in origins
+      refute Enum.any?(origins, &(URI.parse(&1).host not in ["192.168.1.10", "localhost"]))
+    end
+
+    test "accept the host on URL_PORT" do
+      origins =
+        origins(%{"PHX_HOST" => "localhost", "PORT" => "4000", "URL_PORT" => "8080"})
+
+      assert "http://localhost:8080" in origins
+      assert "http://127.0.0.1:8080" in origins
+    end
+
+    test "put an IPv6 host in brackets" do
+      origins = origins(%{"PHX_HOST" => "fd00::10", "PORT" => "4000"})
+
+      assert "http://[fd00::10]:4000" in origins
+      # Phoenix raises on an origin it can read no host from.
+      assert Enum.filter(origins, &(URI.parse(&1).host in [nil, ""])) == []
+    end
+
+    test "keep a port written into PHX_HOST outside brackets" do
+      origins = origins(%{"PHX_HOST" => "cal.example.com:8443"})
+
+      assert "https://cal.example.com:8443" in origins
+      refute Enum.any?(origins, &String.contains?(&1, "["))
     end
 
     test "are WS_ALLOWED_ORIGINS alone when it is set" do
@@ -98,6 +187,53 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
                "PORT" => "8080",
                "WS_ALLOWED_ORIGINS" => "https://a.example.com, https://b.example.com"
              }) == ["https://a.example.com", "https://b.example.com"]
+    end
+
+    test "ignore empty entries in WS_ALLOWED_ORIGINS" do
+      assert origins(%{
+               "PHX_HOST" => "cal.example.com",
+               "WS_ALLOWED_ORIGINS" => "https://a.example.com,, https://b.example.com,"
+             }) == ["https://a.example.com", "https://b.example.com"]
+    end
+
+    # An empty list would refuse every browser, so commas alone count as blank.
+    for blank <- ["", "  ", ",", " , "] do
+      test "are the default ones when WS_ALLOWED_ORIGINS is #{inspect(blank)}" do
+        assert origins(%{
+                 "PHX_HOST" => "cal.example.com",
+                 "WS_ALLOWED_ORIGINS" => unquote(blank)
+               }) == [
+                 "https://cal.example.com",
+                 "http://cal.example.com",
+                 "http://cal.example.com:4000",
+                 "https://cal.example.com:4000",
+                 "http://localhost:4000",
+                 "https://localhost:4000"
+               ]
+      end
+    end
+  end
+
+  describe "the trusted proxy ranges" do
+    test "are TRUSTED_PROXIES alone off Railway" do
+      assert docker_config(%{
+               "PHX_HOST" => "cal.example.com",
+               "TRUSTED_PROXIES" => "173.245.48.0/20"
+             })[
+               :trusted_proxies
+             ] == ["173.245.48.0/20"]
+
+      assert docker_config(%{"PHX_HOST" => "cal.example.com"})[:trusted_proxies] == []
+    end
+
+    test "add Railway's edge range on Railway, alongside TRUSTED_PROXIES" do
+      railway = %{"PHX_HOST" => "cal.example.com", "RAILWAY_ENVIRONMENT_ID" => "env-1"}
+
+      assert docker_config(railway)[:trusted_proxies] == ["100.64.0.0/10"]
+
+      assert docker_config(Map.put(railway, "TRUSTED_PROXIES", "173.245.48.0/20"))[
+               :trusted_proxies
+             ] == ["173.245.48.0/20", "100.64.0.0/10"]
     end
   end
 
