@@ -9,6 +9,7 @@ defmodule Tymeslot.Captcha.AltchaTest do
   alias Altcha.V2
   alias Tymeslot.AppSettings
   alias Tymeslot.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha.Verifications
   alias Tymeslot.Captcha.SpentChallengeSchema
 
   describe "verify/1" do
@@ -234,6 +235,33 @@ defmodule Tymeslot.Captcha.AltchaTest do
       end
     end
 
+    test "a verification slot count that is not a positive integer raises" do
+      for bad <- [0, -1, 2.0, "12", :infinity] do
+        with_altcha_setting(:max_concurrent_verifications, bad, fn ->
+          assert_raise ArgumentError, ~r/max_concurrent_verifications/, fn ->
+            Altcha.max_concurrent_verifications()
+          end
+        end)
+      end
+    end
+
+    # The supervisor starts with the application, so a bad setting stops the
+    # node at boot instead of failing every challenge once it serves.
+    test "the verification supervisor refuses to start on a bad memory cost or slot count" do
+      with_memory_cost(12_000, fn ->
+        assert_raise ArgumentError, ~r/memory_cost/, fn -> Verifications.child_spec([]) end
+      end)
+
+      with_altcha_setting(:max_concurrent_verifications, 0, fn ->
+        assert_raise ArgumentError, ~r/max_concurrent_verifications/, fn ->
+          Verifications.child_spec([])
+        end
+      end)
+
+      assert %{start: {Task.Supervisor, :start_link, [opts]}} = Verifications.child_spec([])
+      assert opts[:max_children] == 64
+    end
+
     test "the challenge expires in the documented lifetime" do
       expires_at = Altcha.create_challenge().parameters.expires_at
       now = System.os_time(:second)
@@ -292,9 +320,11 @@ defmodule Tymeslot.Captcha.AltchaTest do
     end
   end
 
-  defp with_memory_cost(kib, fun) do
+  defp with_memory_cost(kib, fun), do: with_altcha_setting(:memory_cost, kib, fun)
+
+  defp with_altcha_setting(key, value, fun) do
     original = Application.get_env(:tymeslot, Altcha)
-    Application.put_env(:tymeslot, Altcha, Keyword.put(original, :memory_cost, kib))
+    Application.put_env(:tymeslot, Altcha, Keyword.put(original, key, value))
 
     try do
       fun.()

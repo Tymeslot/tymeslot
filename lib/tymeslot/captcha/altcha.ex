@@ -131,7 +131,8 @@ defmodule Tymeslot.Captcha.Altcha do
   KiB of memory each Argon2id derivation takes, on the visitor's device per
   attempt and on the server per verification. Overridable through
   `config :tymeslot, #{inspect(__MODULE__)}, memory_cost: ...`, which must be a
-  power of two of at least #{@min_memory_cost}; anything else raises.
+  power of two of at least #{@min_memory_cost}; anything else raises, here and
+  when `Tymeslot.Captcha.Altcha.Verifications` starts at boot.
   """
   @spec memory_cost() :: pos_integer()
   def memory_cost do
@@ -149,13 +150,21 @@ defmodule Tymeslot.Captcha.Altcha do
   @doc """
   How many verifications may derive at once on this node, the size of the
   supervisor `Tymeslot.Captcha.Altcha.Verifications` starts. Overridable through
-  `config :tymeslot, #{inspect(__MODULE__)}, max_concurrent_verifications: ...`;
-  read once, at boot.
+  `config :tymeslot, #{inspect(__MODULE__)}, max_concurrent_verifications: ...`,
+  which must be a positive integer; anything else raises. Read once, at boot.
   """
   @spec max_concurrent_verifications() :: pos_integer()
   def max_concurrent_verifications do
-    AppEnv.get_env(:tymeslot, __MODULE__, [])[:max_concurrent_verifications] ||
-      @default_max_concurrent_verifications
+    case AppEnv.get_env(:tymeslot, __MODULE__, [])[:max_concurrent_verifications] ||
+           @default_max_concurrent_verifications do
+      slots when is_integer(slots) and slots > 0 ->
+        slots
+
+      other ->
+        raise ArgumentError,
+              "ALTCHA max_concurrent_verifications must be a positive integer, " <>
+                "got: #{inspect(other)}"
+    end
   end
 
   @doc "The name of the supervisor verifications derive under."
