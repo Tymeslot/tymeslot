@@ -10,7 +10,13 @@ defmodule Tymeslot.Repo.Migrations.CreateAbuseReports do
 
   def change do
     create table(:abuse_reports) do
-      add(:profile_id, references(:profiles, on_delete: :delete_all), null: false)
+      # The host as reported. Deleting the profile clears `profile_id`, and
+      # `host_user_id` is a bare integer with no foreign key, so a report
+      # outlives the account it is about, as payment records do, until the
+      # data retention worker prunes it.
+      add(:profile_id, references(:profiles, on_delete: :nilify_all))
+      add(:host_user_id, :integer, null: false)
+      add(:username, :string, null: false)
       add(:poll_id, references(:polls, type: :binary_id, on_delete: :nilify_all))
       add(:meeting_id, references(:meetings, type: :binary_id, on_delete: :nilify_all))
       add(:reason, :string, null: false)

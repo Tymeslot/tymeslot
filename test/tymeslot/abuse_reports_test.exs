@@ -9,6 +9,7 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Ecto.Changeset
   alias Tymeslot.AbuseReports
   alias Tymeslot.AbuseReports.AbuseReportSchema
+  alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Repo
@@ -204,6 +205,19 @@ defmodule Tymeslot.AbuseReportsTest do
 
       assert {1, nil} = AbuseReports.prune_older_than(365)
       assert Enum.map(reports(), & &1.id) == [recent.id]
+    end
+  end
+
+  describe "an account that is reported and then deleted" do
+    test "leaves its reports, with the host they were made against", %{profile: profile} do
+      assert {:ok, report} = submit(profile, %{"reason" => "phishing"})
+
+      assert {:ok, _deleted} = AccountDeletion.delete_account(profile.user)
+
+      assert [%AbuseReportSchema{} = kept] = reports()
+
+      assert {kept.id, kept.profile_id, kept.host_user_id, kept.username} ==
+               {report.id, nil, profile.user_id, profile.username}
     end
   end
 

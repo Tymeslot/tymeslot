@@ -17,6 +17,8 @@ defmodule Tymeslot.AbuseReports do
   valid `:admin_alert_email`), since the reporter is told the report will be
   looked into. While it is off no page or email offers the link and the form
   is not served.
+
+  A report outlives the account it is about (`AbuseReportSchema`).
   """
 
   alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
@@ -143,6 +145,8 @@ defmodule Tymeslot.AbuseReports do
   defp target(profile, opts) do
     %{
       profile_id: profile.id,
+      host_user_id: profile.user_id,
+      username: profile.username,
       poll_id: owned_poll_id(Keyword.get(opts, :poll), profile.user_id),
       meeting_id: owned_meeting_id(Keyword.get(opts, :meeting), profile.user_id)
     }
