@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           verify_ssl: boolean(),
           is_active: boolean(),
           all_events_busy: boolean(),
+          use_for_contacts: boolean(),
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
@@ -119,6 +120,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
     # cache directly; no other provider honours it.
     field(:all_events_busy, :boolean, default: false)
+    # Whether this connection's address books suggest contacts wherever the
+    # owner types in whom to invite (`Tymeslot.Contacts`). CalDAV family
+    # only; read over CardDAV from the same server.
+    field(:use_for_contacts, :boolean, default: false)
     # A subscription saved before its feed's redirects were held to the port
     # rule, which `Ics.Feed` therefore follows to any port; the private
     # address checks still apply. Set only by the migration that introduced
@@ -260,6 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       :verify_ssl,
       :is_active,
       :all_events_busy,
+      :use_for_contacts,
       :provider_account_id,
       :provider_account_email,
       :provider_tenant_id,
