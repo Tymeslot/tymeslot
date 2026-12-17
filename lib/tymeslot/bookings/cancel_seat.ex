@@ -38,7 +38,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
 
   A seat-availability broadcast and an availability-cache invalidation are
   published after commit in both cases, and the seat is counted as one
-  cancelled booking (`Tymeslot.Bookings.Telemetry.booking_cancelled/0`),
+  cancelled booking (`Tymeslot.Bookings.Telemetry.booking_cancelled/1`),
   whether or not it empties the meeting.
 
   A seat of a series is also the series' last seat to come when its booker
@@ -124,12 +124,14 @@ defmodule Tymeslot.Bookings.CancelSeat do
   `meeting.cancelled` for integrations. `emails: false` schedules no email,
   for the seat or for a meeting it emptied, for a caller that tells both
   sides itself, and `integrations: false` tells no integration, for a
-  caller that tells them itself (`Tymeslot.BookingSeries.Cancel`).
+  caller that tells them itself (`Tymeslot.BookingSeries.Cancel`). `by:`
+  (`:booker`, the default, or `:host`) says who gave the seat up, for the
+  count of cancelled bookings.
   """
   @spec finish(released(), keyword()) :: :ok
   def finish(%{meeting: meeting, participant: participant, outcome: outcome}, opts \\ []) do
     publish_seat_change(meeting)
-    Telemetry.booking_cancelled()
+    Telemetry.booking_cancelled(Keyword.get(opts, :by, :booker))
     told = Keyword.take(opts, [:emails, :integrations])
 
     case outcome do
@@ -244,7 +246,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   # `MeetingEmails`.
   defp after_commit(meeting, cancelled) do
     publish_seat_change(meeting)
-    Telemetry.booking_cancelled()
+    Telemetry.booking_cancelled(:booker)
 
     case SeatRelease.release(meeting) do
       {:ok, :meeting_cancelled} ->

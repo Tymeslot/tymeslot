@@ -101,6 +101,46 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert %DateTime{} = reload_series(series).cancelled_at
     end
 
+    test "counts each session cancelled once, by whoever cancelled the series", %{
+      host: host,
+      series: series
+    } do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3, _s4]}} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      for _session <- 1..4 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts a booker's cancel-all as cancelled by the booker", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3, _s4]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      for _session <- 1..4 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      end
+    end
+
+    test "counts nothing when a cancel-all is refused", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+      intruder = host("other-host")
+
+      assert {:error, :not_found} =
+               BookingSeries.cancel_remaining(series,
+                 caller: :organizer,
+                 acting_user: intruder.user
+               )
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
     test "the host cancels with the host's wording", %{host: host, series: series} do
       assert {:ok, %{cancelled: [_first, _second, _third, _fourth]}} =
                BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
@@ -228,15 +268,32 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert %DateTime{} = reload_series(series).cancelled_at
     end
 
-    test "counts each seat given up as one cancelled booking", %{series: series} do
+    test "counts each seat given up as one cancelled booking, by the booker", %{series: series} do
       ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
 
       assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
                BookingSeries.cancel_remaining(series, caller: :attendee)
 
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      for _seat <- 1..3 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts each seat the host gives up as cancelled by the host", %{
+      host: host,
+      series: series
+    } do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      for _seat <- 1..3 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
 

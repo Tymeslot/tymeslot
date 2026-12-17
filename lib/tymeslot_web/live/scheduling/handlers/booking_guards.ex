@@ -56,6 +56,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Captcha
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -112,6 +113,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
     Logger.info("Honeypot triggered in booking form - simulating success")
 
     socket
+    |> record_blocked(:honeypot)
     |> assign(:submitting, false)
     |> assign(:name, string_param(params, "name"))
     |> assign(:email, string_param(params, "email"))
@@ -125,6 +127,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
       value when is_binary(value) -> String.trim(value)
       _other -> ""
     end
+  end
+
+  @doc """
+  Counts a submission of the booking form that stopped before the booking
+  domain (`Tymeslot.Bookings.Telemetry.submission_blocked/1`), unless it is an
+  owner preview or a demo, which create nothing and are not counted.
+  """
+  @spec record_blocked(socket(), Telemetry.blocked_reason()) :: socket()
+  def record_blocked(socket, reason) do
+    if real_submission?(socket), do: Telemetry.submission_blocked(reason)
+    socket
   end
 
   @doc """
@@ -146,8 +159,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
       Logger.warning("Duplicate submission attempt detected")
 
       socket =
-        Flash.put_flash(
-          socket,
+        socket
+        |> record_blocked(:duplicate)
+        |> Flash.put_flash(
           :warning,
           dgettext("booking", "Your booking is already being processed. Please wait...")
         )
@@ -184,6 +198,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
   defp submitted_too_fast(socket) do
     socket
+    |> record_blocked(:too_fast)
     |> release_submission()
     |> Flash.put_flash(:error, SubmitTiming.message())
   end
@@ -201,7 +216,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
     case RateLimiter.check(:booking_submit, client_ip) do
       :ok -> {:ok, socket}
-      {:error, :rate_limited, _message} -> {:error, too_many_attempts(socket)}
+      {:error, :rate_limited, _message} -> {:error, too_many_attempts(socket, :rate_limited)}
     end
   end
 
@@ -227,12 +242,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
           limit_type: "recipient"
         )
 
-        {:error, too_many_attempts(socket)}
+        {:error, too_many_attempts(socket, :recipient_limit)}
     end
   end
 
   defp check_host_rate_limit(socket) do
-    if host_cap_applies?(socket), do: enforce_host_rate_limit(socket), else: {:ok, socket}
+    if real_submission?(socket), do: enforce_host_rate_limit(socket), else: {:ok, socket}
   end
 
   # Only checks that the host's cap has room; `charge_host_cap/1` spends it
@@ -256,10 +271,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
           :warning
         )
 
-        {:error, too_many_attempts(socket)}
+        {:error, too_many_attempts(socket, :host_cap)}
 
       # A page whose organiser is not a user (a pseudo-organiser that
-      # `host_cap_applies?/1` does not know) is refused rather than crashing
+      # `real_submission?/1` does not know) is refused rather than crashing
       # the submit.
       {:error, reason} ->
         Logger.error("Booking host cap could not be read",
@@ -267,7 +282,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
           limit_type: "host_page"
         )
 
-        {:error, too_many_attempts(socket)}
+        {:error, too_many_attempts(socket, :host_cap)}
     end
   end
 
@@ -281,7 +296,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   """
   @spec charge_host_cap(socket()) :: :ok
   def charge_host_cap(socket) do
-    if host_cap_applies?(socket) do
+    if real_submission?(socket) do
       _charged = RateLimiter.consume(:booking_host_page, socket.assigns.organizer_user_id, 1)
     end
 
@@ -289,15 +304,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   end
 
   # An owner preview and a demo page create nothing and send nothing, so the
-  # cap has nothing to protect there; a demo's organiser is not a user either.
-  defp host_cap_applies?(socket),
+  # cap has nothing to protect there and there is nothing to count; a demo's
+  # organiser is not a user either.
+  defp real_submission?(socket),
     do: not (preview_submission?(socket) or Demo.demo_mode?(socket))
 
   # Deliberately the same wording for every rate limit: a distinguishable
   # message would tell an attacker which limit they hit and so which axis to
   # vary.
-  defp too_many_attempts(socket) do
+  defp too_many_attempts(socket, reason) do
     socket
+    |> record_blocked(reason)
     |> release_submission()
     |> Flash.put_flash(
       :error,
@@ -317,7 +334,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
 
     case Captcha.verify(:booking, raw_params, metadata) do
       :ok -> {:ok, socket}
-      {:error, reason} -> {:error, captcha_error(socket, reason)}
+      {:error, reason} -> {:error, socket |> record_blocked(reason) |> captcha_error(reason)}
     end
   end
 

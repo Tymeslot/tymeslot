@@ -28,6 +28,7 @@ defmodule Tymeslot.BookingSeries.CreateTest do
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -500,6 +501,96 @@ defmodule Tymeslot.BookingSeries.CreateTest do
     assert {:error, :availability_unverifiable} = book_series(host, type, weekly(today, 4))
     assert meeting_count() == 0
     assert series_count() == 0
+  end
+
+  describe "telemetry" do
+    setup do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :submit, :stop],
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking_series, :created]
+        ])
+
+      %{ref: ref}
+    end
+
+    defp submit_series(host, type, today, count) do
+      Orchestrator.submit_booking(
+        %{form_data: form_data(), meeting_params: params(host, type, weekly(today, count))},
+        organizer_user_id: host.user.id
+      )
+    end
+
+    test "a booked series counts its sessions once each, and itself once", %{
+      host: host,
+      today: today,
+      ref: ref
+    } do
+      type = series_type(host)
+
+      assert {:ok, %{meetings: [_first, _second, _third]}} = submit_series(host, type, today, 3)
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, %{duration: _duration},
+                       metadata}
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{kind: :series, outcome: :confirmed, reason: :none}
+
+      for _session <- 1..3 do
+        assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                         %{kind: :series, gate: :none}}
+      end
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+
+      assert_received {[:tymeslot, :booking_series, :created], ^ref, %{count: 1},
+                       %{mode: :recurring, frequency: :weekly}}
+
+      refute_received {[:tymeslot, :booking_series, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a series held for approval is gated and awaits it", %{
+      host: host,
+      today: today,
+      ref: ref
+    } do
+      type = series_type(host, requires_approval: true)
+
+      assert {:ok, %{meetings: [_first, _second]}} = submit_series(host, type, today, 2)
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{kind: :series, outcome: :awaiting_approval, reason: :none}
+
+      for _session <- 1..2 do
+        assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                         %{kind: :series, gate: :approval}}
+      end
+    end
+
+    test "a refused series counts nothing as created", %{host: host, today: today, ref: ref} do
+      type = series_type(host, allow_guests: true)
+
+      params =
+        host
+        |> params(type, weekly(today, 3))
+        |> Map.put(:guest_emails, ["gus@example.com"])
+
+      assert {:error, :guests_not_allowed_on_series} =
+               Orchestrator.submit_booking(%{form_data: form_data(), meeting_params: params},
+                 organizer_user_id: host.user.id
+               )
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{kind: :series, outcome: :refused, reason: :guests_not_allowed_on_series}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+      refute_received {[:tymeslot, :booking_series, :created], ^ref, _measurements, _metadata}
+    end
   end
 
   defp single(host, type, today) do

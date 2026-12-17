@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
 
@@ -118,6 +119,21 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
         worker: CalendarEventWorker,
         args: %{"action" => "create", "meeting_id" => session.id}
       )
+    end
+
+    test "a session the host plans is counted once, as a planned session", ctx do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+
+      assert {:ok, _session} =
+               PlannedSessions.add(ctx.meeting_type, ctx.user.id, at(5, ~T[18:00:00]), [])
+
+      assert_received {[:tymeslot, :meeting, :created_by_host], ^ref, %{count: 1}, metadata}
+      assert metadata == %{via: :planned_session}
+
+      assert {:error, _reason} =
+               PlannedSessions.add(ctx.meeting_type, ctx.user.id, at(-1, ~T[18:00:00]), [])
+
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
     end
 
     test "refuses a type without fixed dates, a start in the past and a bad deadline", ctx do

@@ -17,6 +17,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.Scheduling
+  alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.Profiles.ProfileQueries
@@ -71,6 +72,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
     with {:ok, meeting, pending} <- execute_deferred(params) do
       :ok = Activation.after_commit(pending)
       Availability.changed(meeting.organizer_user_id)
+      Telemetry.created_by_host(:ad_hoc)
       {:ok, meeting}
     end
   end

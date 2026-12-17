@@ -475,7 +475,7 @@ defmodule Tymeslot.Bookings.CreateTest do
       on_exit(fn -> :telemetry.detach("test-booking-created") end)
 
       assert {:ok, _meeting} = Create.execute(meeting_params, form_data)
-      assert_received {:telemetry, %{count: 1}, %{}}
+      assert_received {:telemetry, %{count: 1}, %{kind: :one_to_one, gate: :none}}
     end
   end
 

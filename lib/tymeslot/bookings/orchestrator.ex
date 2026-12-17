@@ -8,7 +8,17 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   @behaviour Tymeslot.Bookings.Submitter
 
-  alias Tymeslot.Bookings.{Create, Errors, Policy, Refusal, Reschedule, RescheduleSeat, Submitter}
+  alias Tymeslot.Bookings.{
+    Create,
+    Errors,
+    Policy,
+    Refusal,
+    Reschedule,
+    RescheduleSeat,
+    Submitter,
+    Telemetry
+  }
+
   alias Tymeslot.BookingSeries
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
@@ -65,38 +75,9 @@ defmodule Tymeslot.Bookings.Orchestrator do
              }}
           | {:error, Errors.classified_error()}
   def submit_booking(params, opts \\ []) do
-    %{
-      form_data: form_data,
-      meeting_params: meeting_params,
-      is_rescheduling: is_rescheduling,
-      reschedule_uid: reschedule_uid,
-      reschedule_seat_token: reschedule_seat_token,
-      organizer_user_id: organizer_user_id
-    } = normalize_params(params, opts)
+    normalized = normalize_params(params, opts)
 
-    case submit_action(
-           reschedule_seat_token,
-           is_rescheduling,
-           reschedule_uid,
-           meeting_params,
-           form_data,
-           organizer_user_id
-         ) do
-      {:ok, :payment_required, _payload} = payment_tuple ->
-        payment_tuple
-
-      {:ok, meeting} ->
-        {:ok, meeting}
-
-      {:error, reason} when is_atom(reason) or Refusal.is_refusal(reason) ->
-        {:error, reason}
-
-      {:error, {:occurrences_unavailable, _occurrences}} = unavailable ->
-        unavailable
-
-      {:error, _reason} ->
-        {:error, :booking_failed}
-    end
+    Telemetry.submit(submission_kind(normalized), fn -> submit_normalized(normalized) end)
   end
 
   @doc """
@@ -123,6 +104,46 @@ defmodule Tymeslot.Bookings.Orchestrator do
   end
 
   # Private functions
+
+  # What the submission asks for, from the same fields `submit_action/6`
+  # dispatches on.
+  defp submission_kind(%{reschedule_seat_token: token}) when is_binary(token), do: :reschedule
+  defp submission_kind(%{is_rescheduling: true}), do: :reschedule
+  defp submission_kind(%{meeting_params: %{series: series}}) when is_map(series), do: :series
+  defp submission_kind(_new_booking), do: :new
+
+  defp submit_normalized(%{
+         form_data: form_data,
+         meeting_params: meeting_params,
+         is_rescheduling: is_rescheduling,
+         reschedule_uid: reschedule_uid,
+         reschedule_seat_token: reschedule_seat_token,
+         organizer_user_id: organizer_user_id
+       }) do
+    case submit_action(
+           reschedule_seat_token,
+           is_rescheduling,
+           reschedule_uid,
+           meeting_params,
+           form_data,
+           organizer_user_id
+         ) do
+      {:ok, :payment_required, _payload} = payment_tuple ->
+        payment_tuple
+
+      {:ok, meeting} ->
+        {:ok, meeting}
+
+      {:error, reason} when is_atom(reason) or Refusal.is_refusal(reason) ->
+        {:error, reason}
+
+      {:error, {:occurrences_unavailable, _occurrences}} = unavailable ->
+        unavailable
+
+      {:error, _reason} ->
+        {:error, :booking_failed}
+    end
+  end
 
   defp normalize_params(params, opts) do
     %{

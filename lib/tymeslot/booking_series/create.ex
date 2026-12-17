@@ -238,15 +238,19 @@ defmodule Tymeslot.BookingSeries.Create do
   # back and booked again whole. A paid series is confirmed or requested
   # once paid for, by the payment webhook.
   defp schedule_confirmation(series, booking_data) do
+    case gate(booking_data) do
+      :payment -> :ok
+      :approval -> settle_scheduled(SeriesApproval.request_in_transaction(series))
+      :none -> settle_scheduled(Notifications.schedule_series_confirmation(series))
+    end
+  end
+
+  # What holds the series back from standing once it is booked.
+  defp gate(booking_data) do
     cond do
-      Prepare.paid?(booking_data) ->
-        :ok
-
-      Approval.required?(booking_data.meeting_type) ->
-        settle_scheduled(SeriesApproval.request_in_transaction(series))
-
-      true ->
-        settle_scheduled(Notifications.schedule_series_confirmation(series))
+      Prepare.paid?(booking_data) -> :payment
+      Approval.required?(booking_data.meeting_type) -> :approval
+      true -> :none
     end
   end
 
@@ -349,7 +353,9 @@ defmodule Tymeslot.BookingSeries.Create do
     announce_change(booking_data.meeting_type, series, meetings)
 
     with {:ok, result} <- booked_result(series, meetings, seats, booking_data) do
-      Enum.each(booked, fn _booked -> Telemetry.booking_created() end)
+      gate = gate(booking_data)
+      Enum.each(booked, fn _booked -> Telemetry.booking_created(:series, gate) end)
+      Telemetry.series_created(series.mode, series.frequency)
       result
     end
   end

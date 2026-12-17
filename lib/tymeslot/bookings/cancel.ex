@@ -53,6 +53,9 @@ defmodule Tymeslot.Bookings.Cancel do
       for a caller that cancels several sessions of it in one transaction
       and closes it once itself (`Tymeslot.BookingSeries.Cancel`). Defaults
       to `true`.
+    * `:count` - `false` leaves the cancellation uncounted
+      (`Tymeslot.Bookings.Telemetry.booking_cancelled/1`), for a caller that
+      counts it once its own transaction has committed. Defaults to `true`.
   Returns {:ok, meeting} or {:error, reason}. `{:error, :already_cancelled}`
   means the meeting was cancelled already, whether `meeting` says so or a
   concurrent request cancelled it after `meeting` was read; whoever cancelled
@@ -186,8 +189,14 @@ defmodule Tymeslot.Bookings.Cancel do
       with {:ok, released} <- withdraw_held_request(meeting, announce?),
            do: {:ok, released, nil}
     else
-      cancel_confirmed_meeting(meeting, announce?, on_cancelled)
+      cancel_confirmed_meeting(meeting, announce?, on_cancelled, counted_by(opts))
     end
+  end
+
+  # Who the cancellation is counted as made by, or `nil` for one the caller
+  # counts itself (`:count`).
+  defp counted_by(opts) do
+    if Keyword.get(opts, :count, true), do: Telemetry.cancelled_by(opts[:caller])
   end
 
   defp maybe_announce(meeting, true), do: send_cancellation_notifications(meeting)
@@ -217,12 +226,12 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled) do
+  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, by) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
-    with {:ok, updated_meeting, settled} <- cancel_row(meeting, nil, on_cancelled),
+    with {:ok, updated_meeting, settled} <- cancel_row(meeting, nil, on_cancelled, by),
          :ok <- ProviderRelease.release_event_and_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?) do
       {:ok, updated_meeting, settled}
@@ -232,15 +241,15 @@ defmodule Tymeslot.Bookings.Cancel do
   # Without a callback the status flip commits on its own, as it always
   # has. With one, the flip and the callback commit together, and the
   # slot is offered again only once they have.
-  defp cancel_row(meeting, cancellation_reason, nil) do
+  defp cancel_row(meeting, cancellation_reason, nil, by) do
     with {:ok, updated_meeting} <- transition_to_cancelled(meeting, cancellation_reason) do
       Availability.changed(updated_meeting.organizer_user_id)
-      Telemetry.booking_cancelled()
+      if by, do: Telemetry.booking_cancelled(by)
       {:ok, updated_meeting, nil}
     end
   end
 
-  defp cancel_row(meeting, cancellation_reason, on_cancelled)
+  defp cancel_row(meeting, cancellation_reason, on_cancelled, by)
        when is_function(on_cancelled, 1) do
     result =
       Repo.transaction(fn ->
@@ -255,7 +264,7 @@ defmodule Tymeslot.Bookings.Cancel do
     case result do
       {:ok, {updated_meeting, settled}} ->
         Availability.changed(updated_meeting.organizer_user_id)
-        Telemetry.booking_cancelled()
+        if by, do: Telemetry.booking_cancelled(by)
         {:ok, updated_meeting, settled}
 
       {:error, _reason} = error ->
@@ -445,7 +454,12 @@ defmodule Tymeslot.Bookings.Cancel do
     )
 
     with {:ok, updated_meeting, settled} <-
-           cancel_row(meeting, @external_cancellation_reason, settle_seats_external(meeting)),
+           cancel_row(
+             meeting,
+             @external_cancellation_reason,
+             settle_seats_external(meeting),
+             :external_calendar
+           ),
          :ok <- abandon_seat_checkouts(updated_meeting, released_holds(settled)),
          :ok <- ProviderRelease.release_room(updated_meeting),
          :ok <- announce(updated_meeting, seat_refund: seat_refund_external(settled)) do

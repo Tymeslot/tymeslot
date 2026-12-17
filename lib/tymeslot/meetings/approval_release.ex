@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   require Logger
 
   alias Tymeslot.Availability
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.Approval
@@ -164,6 +165,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   # in one cannot stop the next; none of them may fail the transition, which
   # has already been committed and cannot be undone.
   defp after_release(%Meeting{status: status} = meeting) do
+    Telemetry.request_answered(answer(status))
     clear_released_request(meeting)
 
     CommittedStep.run(meeting, "refund unapproved request", fn ->
@@ -189,6 +191,9 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
 
     ProviderRelease.release_event_and_room(meeting)
   end
+
+  defp answer(:expired), do: :expired
+  defp answer(_declined), do: :declined
 
   defp announce_release(meeting, :expired), do: Events.meeting_request_expired(meeting)
   defp announce_release(meeting, _declined), do: Events.meeting_declined(meeting)

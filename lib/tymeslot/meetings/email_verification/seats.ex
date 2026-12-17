@@ -101,7 +101,8 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
     EmailVerificationJobs.cancel_seat(verified)
     GuestBudget.spend(slot, verified)
     :ok = Activation.after_commit(pending)
-    Telemetry.booking_created()
+    Telemetry.booking_created(:group_seat, :email_verification)
+    Telemetry.email_verification(:verified)
     SeatEffects.broadcast_and_invalidate(slot)
     Logger.info("Seat email verified", meeting_id: slot.id, participant_id: verified.id)
 
@@ -192,7 +193,16 @@ defmodule Tymeslot.Meetings.EmailVerification.Seats do
   """
   @spec expire_seat(Participant.t()) ::
           {:ok, Participant.t()} | {:error, :not_awaiting_verification}
-  def expire_seat(%Participant{} = seat), do: release_held(seat, "Unverified seat released")
+  def expire_seat(%Participant{} = seat) do
+    case release_held(seat, "Unverified seat released") do
+      {:ok, _expired} = released ->
+        Telemetry.email_verification(:expired)
+        released
+
+      {:error, _reason} = refused ->
+        refused
+    end
+  end
 
   @doc """
   Releases a held seat its booker says they never made ("This wasn't me").

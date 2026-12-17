@@ -56,6 +56,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Cancel, as: CancelMeeting
   alias Tymeslot.Bookings.CancelSeat
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Notifications
@@ -294,7 +295,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
     case Repo.transaction(fn -> cancel_in_transaction(series, caller, refund_plan) end) do
       {:ok, {cancelled, refund}} ->
         Logger.info("Series cancelled", series_id: series.id, sessions: length(cancelled))
-        after_commit(cancelled)
+        after_commit(cancelled, caller)
         {:ok, %{cancelled: occurrences(cancelled), refund: refund}}
 
       {:error, reason} = error ->
@@ -355,7 +356,12 @@ defmodule Tymeslot.BookingSeries.Cancel do
   # The series is closed once, by `cancel_in_transaction/3`, not by each
   # session's cancellation.
   defp cancel_occurrence(%Meeting{} = meeting, caller) do
-    case CancelMeeting.execute(meeting, caller: caller, announce: false, close_series: false) do
+    case CancelMeeting.execute(meeting,
+           caller: caller,
+           announce: false,
+           close_series: false,
+           count: false
+         ) do
       {:ok, cancelled} -> cancelled
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -378,13 +384,21 @@ defmodule Tymeslot.BookingSeries.Cancel do
   # as usual.
   @told_with_series [emails: false, integrations: false]
 
-  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings) do
+  # The sessions are counted here, once the transaction that cancelled them
+  # has committed (a seat is counted by `CancelSeat.finish/2`).
+  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings, caller) do
     Availability.changed(organizer_id)
-    Enum.each(meetings, &Events.meeting_cancelled(&1, @told_with_series))
+
+    Enum.each(meetings, fn meeting ->
+      Telemetry.booking_cancelled(Telemetry.cancelled_by(caller))
+      Events.meeting_cancelled(meeting, @told_with_series)
+    end)
   end
 
-  defp after_commit(released_seats),
-    do: Enum.each(released_seats, &CancelSeat.finish(&1, @told_with_series))
+  defp after_commit(released_seats, caller) do
+    told = [by: Telemetry.cancelled_by(caller)] ++ @told_with_series
+    Enum.each(released_seats, &CancelSeat.finish(&1, told))
+  end
 
   # Refund
 

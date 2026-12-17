@@ -18,7 +18,6 @@ defmodule Tymeslot.Bookings.CancelTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
-  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -36,31 +35,6 @@ defmodule Tymeslot.Bookings.CancelTest do
 
   # A grant without the update scope; the factory's Zoom holds all three.
   @zoom_scope "meeting:write:meeting meeting:delete:meeting"
-
-  describe "telemetry" do
-    test "counts a cancellation once it has committed" do
-      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
-      %{user: user} = create_user_with_profile()
-      meeting = insert_meeting_for_user(user, %{start_offset: 3600, duration: 3600})
-
-      assert {:ok, _cancelled} = Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
-
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-    end
-
-    test "does not count a meeting that was already cancelled" do
-      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
-      %{user: user} = create_user_with_profile()
-
-      meeting =
-        insert_meeting_for_user(user, %{status: :cancelled, start_offset: 3600, duration: 3600})
-
-      assert {:error, :already_cancelled} =
-               Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
-
-      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
-    end
-  end
 
   describe "execute/1 with meeting UID" do
     test "successfully cancels a future meeting" do

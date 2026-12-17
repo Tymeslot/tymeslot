@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.Guests do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Seats
+  alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Security.FieldValidators.EmailValidator
   alias Tymeslot.Validation.Constraints
@@ -316,12 +317,19 @@ defmodule Tymeslot.Meetings.Guests do
           | {:error,
              :not_found | :meeting_closed | :full | :invalid_response | Ecto.Changeset.t()}
   def record_rsvp(token, response) when response in [:accepted, :declined] do
-    with {:ok, guest} <- get_open_invitation(token),
-         {:ok, updated} <- update_response(guest, response) do
-      broadcast_rsvp_update(updated.meeting)
-      if seat_changed?(guest, updated), do: SeatEffects.broadcast_and_invalidate(updated.meeting)
-      {:ok, updated}
-    end
+    result =
+      with {:ok, guest} <- get_open_invitation(token),
+           {:ok, updated} <- update_response(guest, response) do
+        broadcast_rsvp_update(updated.meeting)
+
+        if seat_changed?(guest, updated),
+          do: SeatEffects.broadcast_and_invalidate(updated.meeting)
+
+        {:ok, updated}
+      end
+
+    Telemetry.guest_rsvp(response, result)
+    result
   end
 
   def record_rsvp(_token, _response), do: {:error, :invalid_response}

@@ -202,11 +202,11 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
     ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
 
     assert {:ok, :seat_cancelled} = CancelSeat.execute(leaver.management_token)
-    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
 
     # The last seat takes the meeting with it: one booking ends, not two.
     assert {:ok, :meeting_cancelled} = CancelSeat.execute(stayer.management_token)
-    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
     refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
   end
 

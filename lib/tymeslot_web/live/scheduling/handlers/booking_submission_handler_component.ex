@@ -165,6 +165,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
           socket =
             socket
+            |> BookingGuards.record_blocked(:invalid_form)
             |> assign(:form, Component.to_form(booking_params))
             |> assign(:validation_errors, errors)
             |> Flash.put_flash(:error, dgettext("booking", "Please correct the errors below."))
@@ -314,6 +315,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
         socket =
           socket
+          |> BookingGuards.record_blocked(:custom_field_errors)
           |> assign(:validation_errors, %{custom_fields: field_errors})
           |> Flash.put_flash(:error, dgettext("booking", "Please correct the errors below."))
 
@@ -449,6 +451,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
     socket =
       socket
+      |> BookingGuards.record_blocked(:preview_expired)
       |> BookingGuards.release_submission()
       |> Flash.put_flash(
         :error,

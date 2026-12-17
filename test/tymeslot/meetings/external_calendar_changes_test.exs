@@ -61,6 +61,54 @@ defmodule Tymeslot.Meetings.ExternalCalendarChangesTest do
     assert is_nil(reloaded.cancellation_reason)
   end
 
+  describe "telemetry" do
+    setup do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :external_change],
+          [:tymeslot, :booking, :cancelled]
+        ])
+
+      %{ref: ref}
+    end
+
+    test "a deleted event is counted once, with the cancellation it caused", %{
+      meeting: meeting,
+      ref: ref
+    } do
+      assert :ok = ExternalCalendarChanges.apply_change_to_meeting(meeting, :deleted)
+
+      assert_received {[:tymeslot, :booking, :external_change], ^ref, %{count: 1}, metadata}
+      assert metadata == %{kind: :externally_deleted}
+
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, metadata}
+      assert metadata == %{by: :external_calendar}
+
+      # The same deletion read again changes nothing and counts nothing.
+      assert {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
+      assert :ok = ExternalCalendarChanges.apply_change_to_meeting(reloaded, :deleted)
+
+      refute_received {[:tymeslot, :booking, :external_change], ^ref, _measurements, _metadata}
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "a moved or edited event is counted once as modified, and cancels nothing", %{
+      meeting: meeting,
+      ref: ref
+    } do
+      assert :ok = ExternalCalendarChanges.apply_change_to_meeting(meeting, :modified)
+
+      assert_received {[:tymeslot, :booking, :external_change], ^ref, %{count: 1}, metadata}
+      assert metadata == %{kind: :externally_modified}
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+
+      assert {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
+      assert :ok = ExternalCalendarChanges.apply_change_to_meeting(reloaded, :modified)
+
+      refute_received {[:tymeslot, :booking, :external_change], ^ref, _measurements, _metadata}
+    end
+  end
+
   # Runs in the calling process. Once the external deletion is recorded, the
   # auto-cancel re-reads the meeting and then writes; a concurrent
   # cancellation committing between that read and that write is the race.
