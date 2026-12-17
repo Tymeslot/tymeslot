@@ -176,17 +176,17 @@ msgstr "В електронній адресі бракує частини пе�
 msgid "Enter a full address starting with https://, for example https://example.com"
 msgstr "Введіть повну адресу, що починається з https://, наприклад https://example.com"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name is required"
 msgstr "Потрібно вказати назву інтеграції"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be 100 characters or less"
 msgstr "Назва інтеграції має містити не більше 100 символів"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be text"
 msgstr "Назва інтеграції має бути текстом"

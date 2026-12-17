@@ -1,6 +1,7 @@
 defmodule Tymeslot.Mocks.Subscription do
   @moduledoc """
-  SaaS subscription manager mocks.
+  Stubs for what depends on a user's subscription: the branding policy, and
+  whatever a deployment layered on Core adds.
 
   See `Tymeslot.TestMocks` for the public API (`setup_subscription_mocks/1`).
   """
@@ -11,23 +12,7 @@ defmodule Tymeslot.Mocks.Subscription do
   def setup(opts \\ []) do
     show_branding = Keyword.get(opts, :show_branding, true)
 
-    stub(Tymeslot.Payments.SubscriptionManagerMock, :should_show_branding?, fn _user_id ->
-      show_branding
-    end)
-
-    # No subscription is recorded unless a test says otherwise, as for Core
-    # standalone.
-    stub(Tymeslot.Payments.SubscriptionManagerMock, :get_subscription_by_customer_id, fn _id ->
-      nil
-    end)
-
-    stub(
-      Tymeslot.Payments.SubscriptionManagerMock,
-      :get_subscription_by_subscription_id,
-      fn _id ->
-        nil
-      end
-    )
+    stub(Tymeslot.Branding.PolicyMock, :should_show_branding?, fn _user_id -> show_branding end)
 
     run_extra_stubs(opts)
   end

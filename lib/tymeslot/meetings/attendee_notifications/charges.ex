@@ -1,6 +1,6 @@
 defmodule Tymeslot.Meetings.AttendeeNotifications.Charges do
   @moduledoc """
-  The sending budget (`Tymeslot.Security.SendingBudget`) on attendee
+  The sending budget (`Tymeslot.AccountLimits.SendingBudget`) on attendee
   notices.
 
   Every email `Tymeslot.Meetings.AttendeeNotifications` sends goes from the
@@ -23,8 +23,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Charges do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
-  alias Tymeslot.Security.SendingBudget
 
   @doc """
   Charges the organiser `owner_user_id` for telling `attendees` about

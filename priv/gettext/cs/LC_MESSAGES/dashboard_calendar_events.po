@@ -515,3 +515,8 @@ msgstr "Váš kalendář nedokázal potvrdit, zda tato událost ještě existuje
 #, elixir-autogen, elixir-format
 msgid "Microsoft Teams could not be added to this event because it is in a shared calendar, so the video link was not changed."
 msgstr "Microsoft Teams se k této události nepodařilo přidat, protože je uložena ve sdíleném kalendáři, a proto odkaz na videoschůzku nebyl změněn."
+
+#: lib/tymeslot_web/live/dashboard/calendar/panel_meeting.ex
+#, elixir-autogen, elixir-format
+msgid "The title is too long for a meeting. Keep it to 255 characters or fewer."
+msgstr "Název je pro schůzku příliš dlouhý. Použijte nejvýše 255 znaků."

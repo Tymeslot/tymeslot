@@ -46,7 +46,6 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.Payments.PaymentTransactionSchema
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
   alias Tymeslot.Telegram.TelegramDeliverySchema
@@ -55,7 +54,25 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
   alias Tymeslot.Webhooks.WebhookDeliverySchema
   alias Tymeslot.Webhooks.WebhookSchema
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+
+  defmodule RetentionProbe do
+    @behaviour Tymeslot.FinancialRetention.Provider
+
+    alias Tymeslot.Auth.UserSchema
+    alias Tymeslot.FinancialRetention.Provider
+    alias Tymeslot.Repo
+
+    @impl Provider
+    def anonymise_host(user_id, _now) do
+      send(self(), {:anonymise_host, user_id, Repo.get(UserSchema, user_id) != nil})
+      :ok
+    end
+
+    @impl Provider
+    def purge_before(_cutoff), do: %{}
+  end
 
   describe "delete_user/1 full cascade" do
     test "deletes user-keyed rows, retains payment records anonymised, isolates other users" do
@@ -71,13 +88,10 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
       webhook = insert(:webhook, user: user)
       meeting = insert(:meeting, organizer_user: user, organizer_email: user.email)
 
-      # Retention rows: FKs flipped to :nilify_all so the rows survive the
-      # user delete and are anonymised by Tymeslot.FinancialRetention
+      # Retention rows: no FK deletes them, so the rows survive the user
+      # delete and are anonymised by Tymeslot.FinancialRetention
       # before the user row is destroyed (EU/Swiss tax-record retention,
       # GDPR Art. 17(3)(b) carve-out).
-      payment_transaction =
-        insert(:payment_transaction, user: user, host_email: user.email, host_name: "Host")
-
       booking_payment =
         insert(:booking_payment,
           host_user_id: user.id,
@@ -157,7 +171,6 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
       assert Repo.get(TelegramIntegrationSchema, telegram_integration.id)
       assert Repo.get(WebhookSchema, webhook.id)
       assert Repo.get(WebhookDeliverySchema, webhook_delivery.id)
-      assert Repo.get(PaymentTransactionSchema, payment_transaction.id)
       assert Repo.get(BookingPaymentSchema, booking_payment.id)
       assert Repo.get(ConnectAccountSchema, connect_account.id)
       assert Repo.get(MeetingSchema, meeting.id)
@@ -199,22 +212,6 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
 
       refute Repo.get(WebhookSchema, webhook.id),
              "webhook: expected delete-cascade"
-
-      # payment_transaction: FK on user_id flipped to :nilify_all in
-      # 20260508164247_add_retention_columns_to_payment_transactions.exs
-      # so the row survives the user delete and stands alone as a tax
-      # record. Tymeslot.Payments.DataRetention.anonymise_host/2
-      # nilifies user_id and stamps host_deleted_at; host_email is
-      # snapshotted to retain counterparty identity. EU/Swiss tax law
-      # requires up-to-ten-year retention (GDPR Art. 17(3)(b) carve-out).
-      retained_pt = Repo.get(PaymentTransactionSchema, payment_transaction.id)
-
-      assert retained_pt,
-             "payment_transaction: expected retention (row preserved past user delete)"
-
-      assert retained_pt.user_id == nil, "payment_transaction.user_id should be nilified"
-      assert retained_pt.host_deleted_at != nil, "payment_transaction.host_deleted_at must be set"
-      assert retained_pt.host_email == user.email, "host_email snapshot must be retained"
 
       # booking_payment: host_user_id is a bare integer (no FK) so it is
       # unaffected by the user delete. The retention pass scrubs attendee
@@ -294,27 +291,14 @@ defmodule Tymeslot.Auth.AccountDeletionCascadeTest do
              "availability_break: expected transitive delete-cascade through its weekly_availability"
     end
 
-    test "payment_transactions FK nilifies (not deletes) a row missed by the retention pass" do
-      # Safety net independent of delete_user/1's ordering. FinancialRetention
-      # nilifies user_id before the user row is removed, so the normal path
-      # never relies on the FK's on_delete. But if a row is ever missed — a
-      # new code path, a reordering — the FK must NILIFY, not DELETE, or a
-      # tax record is silently destroyed. Delete the user row directly here
-      # to bypass the retention pass and exercise the FK behaviour alone.
-      user = insert(:user)
+    test "a deployment's own retention provider runs before the user row goes" do
+      with_scoped_config(:tymeslot, financial_retention_providers: [RetentionProbe])
+      %{id: user_id} = user = insert(:user)
 
-      payment_transaction =
-        insert(:payment_transaction, user: user, host_email: user.email, host_name: "Host")
+      assert {:ok, _deleted} = AccountDeletion.delete_account(user)
 
-      assert {:ok, _deleted} = Repo.delete(user)
-
-      survived = Repo.get(PaymentTransactionSchema, payment_transaction.id)
-
-      assert survived,
-             "payment_transaction must survive a user delete via :nilify_all FK, " <>
-               "even without the retention pre-pass"
-
-      assert survived.user_id == nil, "user_id must be nilified by the FK, not the row deleted"
+      assert_received {:anonymise_host, ^user_id, true}
+      refute Repo.get(UserSchema, user_id)
     end
 
     test "deletes an invitation-only type's invitations with the meeting booked through one" do

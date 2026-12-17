@@ -161,6 +161,21 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       assert redirected_to(login) == "/dashboard"
     end
 
+    test "the account records the language of the browser the form was filled in" do
+      stub_github(%{"id" => 6051, "email" => nil, "name" => "Klara"}, [])
+
+      build_conn()
+      |> put_req_header("accept-language", "de")
+      |> sign_in("github")
+      |> complete("klara@example.com")
+
+      # The link is opened in a browser that names no language.
+      post(build_conn(), ~p"/auth/oauth/confirm/#{confirmation_link("klara@example.com")}")
+
+      assert %{detected_locale: "de", locale: nil} =
+               Repo.get_by!(UserSchema, github_user_id: "6051")
+    end
+
     test "a taken address is indistinguishable from a free one, now and at the next sign-in" do
       insert(:user, email: "taken-journey@example.com")
 

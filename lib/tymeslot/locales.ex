@@ -206,20 +206,25 @@ defmodule Tymeslot.Locales do
 
   @doc """
   The language to write to a guest the host invites directly, from the host's
-  own account setting.
+  own language.
 
   A booking page resolves its visitor's language from the request; a meeting
   the host creates from the dashboard has no visitor to ask, so the host's own
-  choice stands in. `users.locale` is nullable, and a host who has never chosen
-  falls back to the language public booking pages use rather than the
-  dashboard's fallback: the reader here is a guest, not an admin.
+  language stands in: the one they chose (`users.locale`), else the one their
+  browser last asked for (`users.detected_locale`). A host with neither falls
+  back to the language public booking pages use rather than the dashboard's
+  fallback: the reader here is a guest, not an admin.
 
   Only the *default* a form offers. Which language a given guest was actually
   written to is stored on the meeting.
   """
   @spec guest_default_locale(map() | nil) :: String.t()
-  def guest_default_locale(%{locale: locale}) do
-    if acceptable?(locale, :booking), do: locale, else: booking_default_locale()
+  def guest_default_locale(%{} = user) do
+    resolve(
+      [Map.get(user, :locale), Map.get(user, :detected_locale)],
+      booking_default_locale(),
+      :booking
+    )
   end
 
   def guest_default_locale(_user), do: booking_default_locale()

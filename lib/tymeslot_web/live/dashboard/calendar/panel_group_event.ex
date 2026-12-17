@@ -25,11 +25,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGroupEvent do
   import Phoenix.Component, only: [assign: 3]
 
   alias Ecto.Changeset
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.CalendarGrid.MeetingParams
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.InputValidation
   alias Tymeslot.MeetingTypes.OneOffEvents
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.ChangesetErrors
   alias Tymeslot.Utils.UrlBuilder
   alias Tymeslot.Validation.Constraints

@@ -40,7 +40,12 @@ defmodule TymeslotWeb.Router do
   scope "/webhooks", TymeslotWeb do
     pipe_through :webhook
 
-    post "/stripe", StripeWebhookController, :webhook, metadata: %{raw_body: true}
+    # Only a deployment that handles its own Stripe account's events has this
+    # endpoint; see `Tymeslot.Payments.Webhooks.Ingress`.
+    if Application.compile_env(:tymeslot, :platform_webhook_registry) do
+      post "/stripe", StripeWebhookController, :webhook, metadata: %{raw_body: true}
+    end
+
     post "/stripe/connect", StripeWebhookController, :connect, metadata: %{raw_body: true}
   end
 

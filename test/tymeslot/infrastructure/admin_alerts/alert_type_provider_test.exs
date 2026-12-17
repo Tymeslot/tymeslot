@@ -37,7 +37,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     alias Tymeslot.Infrastructure.AdminAlerts.AlertTypeProvider
 
     @impl AlertTypeProvider
-    def registered_types, do: %{dispute_created: %{category: "Overlay", severity: :info}}
+    def registered_types, do: %{refund_failed: %{category: "Overlay", severity: :info}}
 
     @impl AlertTypeProvider
     def format_message(type, _metadata), do: "clash #{type}"
@@ -69,7 +69,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     test "is registered with the provider's category and severity" do
       assert AlertTypes.get(:overlay_stalled) == %{category: "Overlay", severity: :error}
       assert Map.has_key?(AlertTypes.registered_types(), :overlay_stalled)
-      assert Map.has_key?(AlertTypes.registered_types(), :dispute_created)
+      assert Map.has_key?(AlertTypes.registered_types(), :refund_failed)
     end
 
     test "is formatted and keyed by the provider" do
@@ -90,8 +90,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
   end
 
   test "Core's own types are not routed to a provider" do
-    assert AlertTypes.format_message(:dispute_lost, %{dispute_id: "dp_1", user_id: 3}) =~
-             "Dispute lost: dp_1 for user 3"
+    assert AlertTypes.format_message(:stripe_webhook_secret_missing, %{env_var: "SOME_SECRET"}) =~
+             "SOME_SECRET is not set"
 
     assert AlertTypes.dedup_key(:new_error, %{error_id: 42}) == "new_error:42"
   end
@@ -133,7 +133,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypeProviderTest do
     test "refuses a provider that redefines one of Core's types" do
       with_scoped_config(:tymeslot, admin_alert_type_providers: [OverlayAlerts, ClashingAlerts])
 
-      assert_raise ArgumentError, ~r/ClashingAlerts registers \[:dispute_created\]/, fn ->
+      assert_raise ArgumentError, ~r/ClashingAlerts registers \[:refund_failed\]/, fn ->
         AlertTypes.validate_providers!()
       end
     end

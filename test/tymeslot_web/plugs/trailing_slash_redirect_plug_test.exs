@@ -44,7 +44,7 @@ defmodule TymeslotWeb.Plugs.TrailingSlashRedirectPlugTest do
     end
 
     test "unsafe methods, which would lose their body" do
-      refute run(:post, "/webhooks/stripe/").halted
+      refute run(:post, "/webhooks/stripe/connect/").halted
     end
 
     test "a path that would redirect off-site as a protocol-relative URL" do

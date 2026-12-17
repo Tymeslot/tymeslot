@@ -2,8 +2,8 @@ defmodule TymeslotWeb.StripeWebhookController do
   @moduledoc """
   Receives Stripe webhooks on two endpoints with distinct signing secrets:
 
-    * `webhook/2` (`/webhooks/stripe`): platform events such as
-      subscriptions and invoices, verified with `STRIPE_WEBHOOK_SECRET`.
+    * `webhook/2` (`/webhooks/stripe`): events of the platform's own Stripe
+      account, routed only where `:platform_webhook_registry` is configured.
     * `connect/2` (`/webhooks/stripe/connect`): Connect events for booking
       payments, verified with `STRIPE_CONNECT_WEBHOOK_SECRET`.
 

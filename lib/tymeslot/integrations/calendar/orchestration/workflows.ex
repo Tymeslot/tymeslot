@@ -12,7 +12,9 @@ defmodule Tymeslot.Integrations.Calendar.Orchestration.Workflows do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.Discovery
+  alias Tymeslot.Integrations.Calendar.Google.CopyHandover
   alias Tymeslot.Integrations.Calendar.Management
+  alias Tymeslot.Integrations.Calendar.RemovedCalendars
   alias Tymeslot.Integrations.Calendar.Selection
 
   @type user_id :: pos_integer()
@@ -48,7 +50,9 @@ defmodule Tymeslot.Integrations.Calendar.Orchestration.Workflows do
               # Merged with the selection as it stands once discovery is
               # back, so refreshing never un-selects calendars the user enabled.
               case Selection.persist_discovered(integration, calendars) do
-                {:ok, {_integration, merged}} ->
+                {:ok, {updated, merged}} ->
+                  hand_over_removed(updated, integration.calendar_list, merged)
+
                   send(
                     parent,
                     {:calendar_list_refreshed, component_id, integration_id, merged}
@@ -89,6 +93,11 @@ defmodule Tymeslot.Integrations.Calendar.Orchestration.Workflows do
           send(parent, {:calendar_list_refreshed, component_id, integration_id, []})
       end
     end)
+  end
+
+  defp hand_over_removed(integration, previous, merged) do
+    removed = RemovedCalendars.removed(previous, merged)
+    CopyHandover.request(integration, Enum.map(removed, & &1.id))
   end
 
   @doc """

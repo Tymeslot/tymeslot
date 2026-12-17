@@ -181,6 +181,19 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
     )
   end
 
+  @doc """
+  The language the visitor asked for: the one they picked, else their
+  browser's first acceptable one, else `nil`.
+
+  Never the surface's fallback, unlike `:locale` and `:ambient_locale`: a
+  caller storing this must not store the instance's default as if the visitor
+  had asked for it. Takes a conn this plug has run on, or a LiveView socket
+  `TymeslotWeb.Hooks.LocaleHook` has.
+  """
+  @spec detected_locale(Plug.Conn.t() | Phoenix.LiveView.Socket.t()) :: String.t() | nil
+  def detected_locale(%{assigns: assigns}),
+    do: assigns[:locale_choice] || List.first(assigns[:browser_locales] || [])
+
   defp week_start_string(nil), do: nil
   defp week_start_string(week_start), do: Atom.to_string(week_start)
 

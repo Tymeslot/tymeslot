@@ -63,6 +63,25 @@ defmodule TymeslotWeb.InvitationJourneyTest do
     assert Flash.get(again.assigns.flash, :error) =~ "no longer valid"
   end
 
+  test "the account records the invitee's browser language, not the admin's", %{conn: conn} do
+    {:ok, lv, _html} = conn |> put_req_header("accept-language", "fr") |> live(~p"/admin/users")
+
+    lv
+    |> form("#invite-user-form", invite: %{email: "klara@example.com"})
+    |> render_submit()
+
+    assert Auth.get_user_by_email("klara@example.com").detected_locale == nil
+    path = URI.parse(deliver_invitation()).path
+
+    build_conn()
+    |> put_req_header("accept-language", "de")
+    |> post(path, %{
+      "invitation" => %{"password" => @password, "password_confirmation" => @password}
+    })
+
+    assert %{detected_locale: "de", locale: nil} = Auth.get_user_by_email("klara@example.com")
+  end
+
   test "with public registration closed, the invitee still accepts and is signed in", %{
     conn: conn
   } do

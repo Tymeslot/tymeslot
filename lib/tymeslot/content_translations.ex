@@ -122,11 +122,6 @@ defmodule Tymeslot.ContentTranslations do
     }
   end
 
-  @doc "Whether `record` is one whose texts can be translated."
-  @spec translatable?(term()) :: boolean()
-  def translatable?(%module{}), do: Map.has_key?(field_table(), module)
-  def translatable?(_record), do: false
-
   @doc """
   Every translatable text of `record`, in display order: its top-level
   fields, then (for a meeting type) each question's texts in question order

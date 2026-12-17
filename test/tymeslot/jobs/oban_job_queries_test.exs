@@ -22,32 +22,6 @@ defmodule Tymeslot.Jobs.ObanJobQueriesTest do
 
   @worker "Tymeslot.Workers.SomeMaintenanceWorker"
 
-  describe "count_active_maintenance_jobs/1" do
-    test "counts a suspended job as active" do
-      insert_job(%{worker: @worker, state: "suspended"})
-
-      assert ObanJobQueries.count_active_maintenance_jobs(@worker) == 1
-    end
-
-    # A run waiting to retry has not finished either; counting it as absent
-    # let a second run be scheduled behind it.
-    test "counts every incomplete job, retryable included" do
-      for state <- ~w(available scheduled executing retryable suspended) do
-        insert_job(%{worker: @worker, state: state})
-      end
-
-      assert ObanJobQueries.count_active_maintenance_jobs(@worker) == 5
-    end
-
-    test "ignores terminal jobs" do
-      for state <- ~w(completed discarded cancelled) do
-        insert_job(%{worker: @worker, state: state})
-      end
-
-      assert ObanJobQueries.count_active_maintenance_jobs(@worker) == 0
-    end
-  end
-
   describe "user_ids_with_pending_jobs_for_actions/2" do
     test "treats a suspended job as pending" do
       insert_job(%{

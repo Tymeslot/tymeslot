@@ -37,11 +37,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.MeetingParams
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.Guests
-  alias Tymeslot.Security.SendingBudget
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Utils.TextLength
   alias TymeslotWeb.Dashboard.Calendar.Creation
   alias TymeslotWeb.Dashboard.Calendar.PanelMeetingReminders
   alias TymeslotWeb.Dashboard.Calendar.PanelNew
@@ -229,6 +231,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
         "Add a title. A meeting without a main participant is known by its title."
       )
 
+  # An event's title may run past a meeting's limit
+  # (`MeetingSchema.title_max_length/0`).
+  def refusal_message(:title, :too_long),
+    do:
+      dgettext(
+        "dashboard_calendar_events",
+        "The title is too long for a meeting. Keep it to 255 characters or fewer."
+      )
+
   # A language the organiser stopped offering while the panel was open.
   def refusal_message(:locale, :invalid),
     do:
@@ -276,20 +287,20 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelMeeting do
 
   # An untitled meeting is named after its guest, which is what the
   # organiser will recognise it by. Without a main participant there is
-  # no such guest, and the meeting needs a title of its own.
+  # no such guest, and the meeting needs a title of its own. A long name can
+  # take the title built here past a meeting's limit, so it is cut to fit; a
+  # title the organiser typed is refused instead (`MeetingParams`).
   defp titled(%{"main_participant" => false} = form), do: form
 
   defp titled(form) do
     name = String.trim(form["guest_name"] || "")
 
-    if String.trim(form["title"] || "") == "" and name != "",
-      do:
-        Map.put(
-          form,
-          "title",
-          dgettext("dashboard_calendar_events", "Meeting with %{name}", name: name)
-        ),
-      else: form
+    if String.trim(form["title"] || "") == "" and name != "" do
+      title = dgettext("dashboard_calendar_events", "Meeting with %{name}", name: name)
+      Map.put(form, "title", TextLength.cut(title, MeetingSchema.title_max_length()))
+    else
+      form
+    end
   end
 
   defp refuse(socket, panel, message),

@@ -8,7 +8,7 @@ defmodule Tymeslot.Notifications.Email.EmailSendingEmails do
   The decision to send is made where the job is inserted (the failure
   transition in `Tymeslot.EmailSending.DeliveryStatus`, a committed change in
   `Tymeslot.EmailSending`, the daily claim in
-  `Tymeslot.Security.SendingBudget.RefusedBookings`), so these handlers only
+  `Tymeslot.AccountLimits.SendingBudget.RefusedBookings`), so these handlers only
   look up the owner and send.
   """
 

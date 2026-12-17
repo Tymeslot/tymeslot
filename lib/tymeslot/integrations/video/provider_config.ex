@@ -3,11 +3,14 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   Centralized configuration for video providers.
 
   This module is the single source of truth for what each provider is: its
-  module (`@modules`), family, display name, dashboard metadata and room
-  behaviour (`@specs`). It also supports switching providers off via config; the switch
-  applies only where something new starts (`parse/1`, `all_providers/0`),
-  never to a provider's existing integrations (`parse_known/1`,
-  `get_provider/1`).
+  family, display name, dashboard metadata, credentials and room behaviour
+  (`@specs`). It names no provider module, since the providers and the
+  integration schema both read it; `Providers.ProviderRegistry` is the table
+  from provider to module.
+
+  It also supports switching providers off via config; the switch applies
+  only where something new starts (`parse/1`, `all_providers/0`), never to a
+  provider's existing integrations (`parse_known/1`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -15,7 +18,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Integrations.Shared.{ProviderConfigHelper, ProviderToggle}
   alias Tymeslot.Integrations.Shared.Providers.Families
-  alias Tymeslot.Integrations.Video.Providers
 
   @providers [
     :mirotalk,
@@ -30,6 +32,21 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   ]
   @dev_only_providers []
 
+  @typedoc """
+  The provider-specific changeset rules `VideoIntegrationSchema` applies:
+
+    * `:required` — fields that must be present;
+    * `:credential_pairs` — `{virtual_field, encrypted_field}` pairs where the
+      virtual field is required only when the encrypted counterpart is absent;
+    * `:url_fields` — addresses the organiser types, validated as URLs and
+      refused a private address unless the operator allows them.
+  """
+  @type credential_spec :: %{
+          required: [atom()],
+          credential_pairs: [{atom(), atom()}],
+          url_fields: [atom()]
+        }
+
   # Compile-time lookup from the provider's string form to its atom, covering
   # every statically known provider regardless of runtime toggles. Parsing
   # through this table keeps the string entry points total: no
@@ -37,24 +54,22 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   # the atom happens to have been loaded yet.
   @provider_atoms Map.new(@providers ++ @dev_only_providers, &{Atom.to_string(&1), &1})
 
-  # Each provider's `Tymeslot.Integrations.Video.Providers.ProviderBehaviour`
-  # implementation, kept out of `@specs`: the lists below are worked out from
-  # `@specs` while this module compiles, and a module named there would make
-  # every provider a compile-time dependency of this one.
-  @modules %{
-    mirotalk: Providers.MiroTalkProvider,
-    google_meet: Providers.GoogleMeetProvider,
-    teams: Providers.TeamsProvider,
-    zoom: Providers.ZoomProvider,
-    kmeet: Providers.KmeetProvider,
-    jitsi: Providers.JitsiProvider,
-    nextcloud_talk: Providers.NextcloudTalkProvider,
-    whereby: Providers.WherebyProvider,
-    custom: Providers.CustomProvider
+  # Nothing the user must give: a provider with a fixed host, and the answer
+  # for the `:none` sentinel or a provider not known here.
+  @no_credentials %{required: [], credential_pairs: [], url_fields: []}
+
+  # An access token and its refresh token, and nothing else.
+  @oauth_credentials %{
+    required: [],
+    credential_pairs: [
+      access_token: :access_token_encrypted,
+      refresh_token: :refresh_token_encrypted
+    ],
+    url_fields: []
   }
 
   # Everything known about each provider, the one place to add one (with its
-  # module above):
+  # module in `Providers.ProviderRegistry`):
   #
   #   * `family` — how it connects, in the shared vocabulary of
   #     `Tymeslot.Integrations.Shared.Providers.Families`;
@@ -72,12 +87,19 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   #         Teams meeting not attached to its event), so it has to move and go
   #         with its event, and only a record of it can find it again;
   #       - `:updated_on_reschedule`: the room holds the meeting's time or
-  #         name on the provider's side, so a reschedule is sent to it.
+  #         name on the provider's side, so a reschedule is sent to it;
+  #   * `credentials` — what an integration with it must hold
+  #     (`t:credential_spec/0`).
   @specs %{
     mirotalk: %{
       probe_on_create: true,
       family: :other,
       display_name: "MiroTalk P2P",
+      credentials: %{
+        required: [:base_url],
+        credential_pairs: [api_key: :api_key_encrypted],
+        url_fields: [:base_url]
+      },
       rooms: [],
       icon: "mirotalk",
       description: dgettext_noop("integrations_video", "Self-hosted peer-to-peer video meetings"),
@@ -88,6 +110,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     google_meet: %{
       family: :oauth,
       display_name: "Google Meet",
+      credentials: @oauth_credentials,
       rooms: [],
       icon: "google_meet",
       description:
@@ -102,6 +125,14 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     teams: %{
       family: :oauth,
       display_name: "Microsoft Teams",
+      credentials: %{
+        required: [],
+        credential_pairs: [
+          tenant_id: :tenant_id_encrypted,
+          teams_user_id: :teams_user_id_encrypted
+        ],
+        url_fields: []
+      },
       rooms: [:held_as_calendar_event, :updated_on_reschedule],
       icon: "teams",
       description:
@@ -116,6 +147,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     zoom: %{
       family: :oauth,
       display_name: "Zoom",
+      credentials: @oauth_credentials,
       rooms: [:updated_on_reschedule],
       icon: "zoom",
       description:
@@ -130,6 +162,7 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     kmeet: %{
       family: :other,
       display_name: "kMeet",
+      credentials: @no_credentials,
       rooms: [],
       icon: "kmeet",
       description:
@@ -141,6 +174,10 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     jitsi: %{
       family: :other,
       display_name: "Jitsi Meet",
+      # The App ID and secret are not listed: `credential_pairs` makes a
+      # credential mandatory, and these are optional. The schema encrypts
+      # `client_id` and `client_secret` whenever they are present regardless.
+      credentials: %{required: [:base_url], credential_pairs: [], url_fields: [:base_url]},
       rooms: [],
       icon: "jitsi",
       description: dgettext_noop("integrations_video", "Your own Jitsi Meet server"),
@@ -152,6 +189,14 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       probe_on_create: true,
       family: :other,
       display_name: "Nextcloud Talk",
+      credentials: %{
+        required: [:base_url],
+        credential_pairs: [
+          client_id: :client_id_encrypted,
+          client_secret: :client_secret_encrypted
+        ],
+        url_fields: [:base_url]
+      },
       rooms: [:deleted_after_meeting, :updated_on_reschedule],
       icon: "nextcloud_talk",
       description:
@@ -167,6 +212,11 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       probe_on_create: true,
       family: :other,
       display_name: "Whereby",
+      credentials: %{
+        required: [],
+        credential_pairs: [api_key: :api_key_encrypted],
+        url_fields: []
+      },
       rooms: [:deleted_after_meeting],
       icon: "whereby",
       description:
@@ -181,6 +231,11 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
     custom: %{
       family: :other,
       display_name: "Custom Video Link",
+      credentials: %{
+        required: [:custom_meeting_url],
+        credential_pairs: [],
+        url_fields: [:custom_meeting_url]
+      },
       rooms: [],
       icon: "custom",
       description:
@@ -474,11 +529,18 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
   end
 
   @doc """
-  Gets the provider module for a given provider type.
+  What an integration with `provider` must hold. Accepts the atom or the
+  stored string form, whether or not the provider is enabled; one not known
+  here, the `:none` sentinel included, requires nothing.
   """
-  @spec get_provider_module(atom()) :: module() | nil
-  def get_provider_module(provider) do
-    Map.get(@modules, provider)
+  @spec credential_spec(atom() | String.t() | any()) :: credential_spec()
+  def credential_spec(provider) do
+    with {:ok, type} <- parse_known(provider),
+         {:ok, spec} <- Map.fetch(@specs, type) do
+      spec.credentials
+    else
+      _unknown -> @no_credentials
+    end
   end
 
   @doc """
@@ -491,43 +553,6 @@ defmodule Tymeslot.Integrations.Video.ProviderConfig do
       {:ok, spec} -> Map.get(spec, :probe_on_create, false)
       :error -> false
     end
-  end
-
-  @doc """
-  The provider module for `provider`, whether or not the provider is enabled:
-  an integration connected before a provider was switched off keeps working
-  until it is disconnected. Only starting something new (connecting, the
-  provider picker) honours the switch.
-  """
-  @spec get_provider(atom()) :: {:ok, module()} | {:error, String.t()}
-  def get_provider(provider) do
-    case get_provider_module(provider) do
-      nil -> {:error, "Unknown video provider type: #{provider}"}
-      module -> {:ok, module}
-    end
-  end
-
-  @doc """
-  How long room creation on `provider` can wait on the network, in
-  milliseconds: the `room_creation_budget_ms/0` it declares, or 0 for a
-  provider that builds its room without a network call.
-
-  Without a provider, or for one not known here, the largest budget any
-  provider declares.
-  """
-  @spec room_creation_budget_ms(atom() | nil) :: non_neg_integer()
-  def room_creation_budget_ms(provider \\ nil) do
-    case get_provider(provider) do
-      {:ok, module} -> declared_budget_ms(module)
-      {:error, _unknown} -> Enum.max(Enum.map(known_providers(), &room_creation_budget_ms/1))
-    end
-  end
-
-  defp declared_budget_ms(module) do
-    if Code.ensure_loaded?(module) and function_exported?(module, :room_creation_budget_ms, 0),
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      do: apply(module, :room_creation_budget_ms, []),
-      else: 0
   end
 
   @doc """

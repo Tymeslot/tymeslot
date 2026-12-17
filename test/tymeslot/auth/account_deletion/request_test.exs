@@ -107,6 +107,22 @@ defmodule Tymeslot.Auth.AccountDeletion.RequestTest do
     )
   end
 
+  test "the notice job carries the detected language of an owner who chose none" do
+    user = insert(:user, detected_locale: "de")
+
+    assert {:ok, _pending} =
+             AccountDeletion.request_account_deletion(
+               user,
+               %{"current_password" => @password},
+               @opts
+             )
+
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{"action" => "send_account_deletion_notice", "locale" => "de"}
+    )
+  end
+
   test "a wrong password schedules nothing" do
     user = insert(:user)
 

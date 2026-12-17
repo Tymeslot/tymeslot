@@ -7,7 +7,7 @@ defmodule Tymeslot.Integrations.Shared.InputValidators do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Security.FieldValidators.IntegrationNameValidator
+  alias Tymeslot.Integrations.Shared.IntegrationNameValidator
   alias Tymeslot.Security.{InputProcessor, UniversalSanitizer, UrlValidation}
 
   # See IntegrationNameValidator for the rationale behind this character set.

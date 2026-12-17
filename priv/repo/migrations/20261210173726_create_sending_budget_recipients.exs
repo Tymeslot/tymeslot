@@ -1,7 +1,7 @@
 defmodule Tymeslot.Repo.Migrations.CreateSendingBudgetRecipients do
   @moduledoc """
   One row per address an account has been charged to email about a
-  calendar event (`Tymeslot.Security.SendingBudget`), so that a later
+  calendar event (`Tymeslot.AccountLimits.SendingBudget`), so that a later
   update or cancellation about that event to the same address is not
   charged again, while one to an address the account never paid to invite
   to it is.

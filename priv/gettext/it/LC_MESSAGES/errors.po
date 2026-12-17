@@ -269,27 +269,27 @@ msgstr[1] "deve rientrare entro %{count} anni"
 msgid "video server checks"
 msgstr "verifiche del server video"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "bookings"
 msgstr "prenotazioni"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "calendar event moves"
 msgstr "spostamenti di eventi del calendario"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password reset requests"
 msgstr "richieste di reimpostazione della password"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "signup attempts"
 msgstr "tentativi di registrazione"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "verification emails"
 msgstr "email di verifica"
@@ -809,7 +809,7 @@ msgstr "devono essere ciascuna tra %{min} e %{max} minuti"
 msgid "must not repeat a duration"
 msgstr "non deve ripetere una durata"
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "meeting moves"
 msgstr "spostamenti di riunioni"
@@ -869,7 +869,7 @@ msgstr "I link di invito funzionano solo con i tipi di riunione individuali."
 msgid "must be in the future"
 msgstr "deve essere nel futuro"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "invitation links"
 msgstr "link di invito"
@@ -939,7 +939,7 @@ msgstr "non può superare %{max} con questa cadenza, in modo che ogni sessione c
 msgid "Meeting types that ask invitees to confirm their email cannot be booked as a series."
 msgstr "I tipi di riunione che chiedono agli invitati di confermare la loro email non possono essere prenotati come serie."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "Stripe account checks"
 msgstr "verifiche dell'account Stripe"
@@ -976,78 +976,78 @@ msgstr "può essere impostato solo su un'integrazione Exchange"
 msgid "is your own mailbox"
 msgstr "è la tua casella di posta"
 
-#: lib/tymeslot/security/sending_budget.ex
+#: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "%{emails} has been sent too many invitations recently. Please try again later."
 msgid_plural "%{emails} have been sent too many invitations recently. Please try again later."
 msgstr[0] "L'indirizzo %{emails} ha ricevuto troppi inviti di recente. Riprova più tardi."
 msgstr[1] "Gli indirizzi %{emails} hanno ricevuto troppi inviti di recente. Riprova più tardi."
 
-#: lib/tymeslot/security/sending_budget.ex
+#: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That would pass your sending limit for invitations: you can invite %{count} more person for now."
 msgid_plural "That would pass your sending limit for invitations: you can invite %{count} more people for now."
 msgstr[0] "Così supereresti il tuo limite di invio per gli inviti: per ora puoi invitare ancora %{count} persona."
 msgstr[1] "Così supereresti il tuo limite di invio per gli inviti: per ora puoi invitare ancora %{count} persone."
 
-#: lib/tymeslot/security/sending_budget.ex
+#: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "You have reached your sending limit for invitations. Please try again later."
 msgstr "Hai raggiunto il tuo limite di invio per gli inviti. Riprova più tardi."
 
-#: lib/tymeslot/security/rate_limiter/dashboard_limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/dashboard.ex
 #, elixir-autogen, elixir-format
 msgid "new polls"
 msgstr "nuovi sondaggi"
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/accounts.ex
 #, elixir-autogen, elixir-format
 msgid "password confirmations"
 msgstr "conferme della password"
 
-#: lib/tymeslot/security/account_totals.ex
+#: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} calendar integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} calendar integrations, and you have reached that. Remove some to connect another."
 msgstr[0] "Un account può avere al massimo %{count} integrazione di calendario e hai raggiunto il limite. Rimuovila per collegarne un'altra."
 msgstr[1] "Un account può avere al massimo %{count} integrazioni di calendario e hai raggiunto il limite. Rimuovine qualcuna per collegarne un'altra."
 
-#: lib/tymeslot/security/account_totals.ex
+#: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} meeting type, and you have reached that. Delete some to create another."
 msgid_plural "An account can have at most %{count} meeting types, and you have reached that. Delete some to create another."
 msgstr[0] "Un account può avere al massimo %{count} tipo di riunione e hai raggiunto il limite. Eliminalo per crearne un altro."
 msgstr[1] "Un account può avere al massimo %{count} tipi di riunione e hai raggiunto il limite. Eliminane qualcuno per crearne un altro."
 
-#: lib/tymeslot/security/account_totals.ex
+#: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} poll open or in draft, and you have reached that. Cancel or delete some to start another."
 msgid_plural "An account can have at most %{count} polls open or in draft, and you have reached that. Cancel or delete some to start another."
 msgstr[0] "Un account può avere al massimo %{count} sondaggio aperto o in bozza e hai raggiunto il limite. Annullalo o eliminalo per avviarne un altro."
 msgstr[1] "Un account può avere al massimo %{count} sondaggi aperti o in bozza e hai raggiunto il limite. Annullane o eliminane qualcuno per avviarne un altro."
 
-#: lib/tymeslot/security/account_totals.ex
+#: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} unused invitation link, and you have reached that. Revoke some to create another."
 msgid_plural "An account can have at most %{count} unused invitation links, and you have reached that. Revoke some to create another."
 msgstr[0] "Un account può avere al massimo %{count} link di invito non utilizzato e hai raggiunto il limite. Revocalo per crearne un altro."
 msgstr[1] "Un account può avere al massimo %{count} link di invito non utilizzati e hai raggiunto il limite. Revocane qualcuno per crearne un altro."
 
-#: lib/tymeslot/security/account_totals.ex
+#: lib/tymeslot/account_limits/account_totals.ex
 #, elixir-autogen, elixir-format
 msgid "An account can have at most %{count} video integration, and you have reached that. Remove some to connect another."
 msgid_plural "An account can have at most %{count} video integrations, and you have reached that. Remove some to connect another."
 msgstr[0] "Un account può avere al massimo %{count} integrazione video e hai raggiunto il limite. Rimuovila per collegarne un'altra."
 msgstr[1] "Un account può avere al massimo %{count} integrazioni video e hai raggiunto il limite. Rimuovine qualcuna per collegarne un'altra."
 
-#: lib/tymeslot/security/sending_budget.ex
+#: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than a new account can invite at once: up to %{count} person. Invite fewer people, or try again once your account is older."
 msgid_plural "That is more people than a new account can invite at once: up to %{count} people. Invite fewer people, or try again once your account is older."
 msgstr[0] "Sono più persone di quante un nuovo account possa invitare in una volta sola: al massimo %{count} persona. Invita meno persone o riprova quando il tuo account sarà attivo da più tempo."
 msgstr[1] "Sono più persone di quante un nuovo account possa invitare in una volta sola: al massimo %{count} persone. Invita meno persone o riprova quando il tuo account sarà attivo da più tempo."
 
-#: lib/tymeslot/security/sending_budget.ex
+#: lib/tymeslot/account_limits/sending_budget.ex
 #, elixir-autogen, elixir-format
 msgid "That is more people than your account can invite at once: up to %{count} person. Invite fewer people."
 msgid_plural "That is more people than your account can invite at once: up to %{count} people. Invite fewer people."

@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.Guests do
   `subscribe_to_rsvp_updates/1`.
   """
 
+  alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Auth
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Clock
@@ -33,7 +34,6 @@ defmodule Tymeslot.Meetings.Guests do
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Repo
   alias Tymeslot.Security.FieldValidators.EmailValidator
-  alias Tymeslot.Security.SendingBudget
   alias Tymeslot.Validation.Constraints
 
   @pubsub Tymeslot.PubSub
@@ -180,7 +180,7 @@ defmodule Tymeslot.Meetings.Guests do
   is already at `max_guests/0`, counted across the guests it already has, and
   `{:error, {:sending_limit, message}}`, adding no one, when the new guests'
   invitations do not fit the organiser's sending budget
-  (`Tymeslot.Security.SendingBudget`); `message` says why, for the organiser.
+  (`Tymeslot.AccountLimits.SendingBudget`); `message` says why, for the organiser.
 
   The meeting row is locked for the duration, so two additions cannot both
   read the same count and overshoot the cap, and the invitation job is

@@ -2,6 +2,7 @@ defmodule Tymeslot.MeetingTypes do
   @moduledoc """
   Context for managing meeting types.
   """
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Availability
   alias Tymeslot.BookingPage.Publication
   alias Tymeslot.Clock
@@ -26,7 +27,6 @@ defmodule Tymeslot.MeetingTypes do
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Venues
 
@@ -173,7 +173,7 @@ defmodule Tymeslot.MeetingTypes do
 
   An owner already holding their total of unarchived meeting types is refused
   with `{:error, {:total_reached, :meeting_types}}`
-  (`Tymeslot.Security.AccountTotals`).
+  (`Tymeslot.AccountLimits.AccountTotals`).
   """
   @spec create_meeting_type(map(), keyword()) ::
           {:ok, Ecto.Schema.t()}

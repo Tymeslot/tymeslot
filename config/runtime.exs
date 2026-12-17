@@ -20,6 +20,11 @@ if config_env() != :test do
     end
 
   Tymeslot.Infrastructure.DotenvLoader.load(dotenv_paths)
+
+  # After the files, so that a value in one of them wins over the image's own.
+  System.get_env()
+  |> Tymeslot.Infrastructure.DockerImageDefaults.missing()
+  |> System.put_env()
 end
 
 # Helper to parse IP addresses using Erlang's built-in parser
@@ -201,42 +206,33 @@ if config_env() == :prod do
 
   port = String.to_integer(System.get_env("PORT") || "4000")
 
-  # Allowed origins for LiveView WebSocket (align with CSP 'connect-src' and site origin)
-  # Both Cloudron and Docker build an allow-list from the host
-  check_origin_config =
-    case deployment_type do
-      "cloudron" ->
-        ["https://#{host}", "http://#{host}"]
-
-      "docker" ->
-        case System.get_env("WS_ALLOWED_ORIGINS") do
-          nil ->
-            [
-              "https://#{host}",
-              "http://#{host}",
-              "http://localhost:4000",
-              "https://localhost:4000"
-            ]
-
-          list ->
-            list
-            |> String.split(",")
-            |> Enum.map(&String.trim/1)
-        end
-    end
-
   # A loopback host (the quick start's PHX_HOST=localhost) is reached directly on
-  # the container's port, with no TLS-terminating proxy in front, so it defaults
-  # to http on that port. Any other host is assumed to sit behind a reverse proxy
-  # (nginx, Caddy, Traefik, ...) on the standard ports, so it defaults to https
-  # and its generated URLs carry no port (https://example.com, not :443).
+  # the container's port, with no TLS-terminating proxy in front, so its URLs
+  # default to http on that port. Any other host is assumed to sit behind a
+  # reverse proxy (nginx, Caddy, Traefik, ...) on the standard ports, so it
+  # defaults to https and its generated URLs carry no port (https://example.com,
+  # not :443).
   loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
 
-  # URL scheme: Cloudron always uses https; Docker can override the default.
+  # URL scheme: Cloudron always uses https; Docker can override the default,
+  # which a set-but-blank URL_SCHEME= keeps.
   url_scheme =
     case deployment_type do
-      "cloudron" -> "https"
-      "docker" -> System.get_env("URL_SCHEME", if(loopback_host?, do: "http", else: "https"))
+      "cloudron" ->
+        "https"
+
+      "docker" ->
+        Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_SCHEME")) ||
+          if(loopback_host?, do: "http", else: "https")
+    end
+
+  # URL_PORT pins the port generated links carry, for an address the defaults
+  # get wrong: a LAN install reached as http://192.168.1.10:4000 with no proxy,
+  # or a port mapping whose host side differs from PORT.
+  url_port_override =
+    case Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_PORT")) do
+      nil -> nil
+      value -> String.to_integer(value)
     end
 
   # URL port for generation (what appears in generated URLs)
@@ -247,9 +243,59 @@ if config_env() == :prod do
 
       "docker" ->
         cond do
+          url_port_override -> url_port_override
           url_scheme == "https" -> 443
           loopback_host? -> port
           true -> 80
+        end
+    end
+
+  # An IPv6 address needs brackets in an origin; without them it parses to no
+  # host, which Phoenix raises on.
+  origin_host =
+    if String.contains?(host, ":") and not String.starts_with?(host, "["),
+      do: "[#{host}]",
+      else: host
+
+  # Allowed origins for LiveView WebSocket (align with CSP 'connect-src' and site origin)
+  # Both Cloudron and Docker build an allow-list from the host
+  check_origin_config =
+    case deployment_type do
+      "cloudron" ->
+        ["https://#{host}", "http://#{host}"]
+
+      "docker" ->
+        # Blank, or nothing but commas, is the same as unset: Phoenix raises on
+        # an empty origin, and an empty list would refuse every browser.
+        case Tymeslot.Infrastructure.EnvValue.list(System.get_env("WS_ALLOWED_ORIGINS")) do
+          [] ->
+            # A browser sends its origin with the port, so the host is accepted
+            # on the standard ports, on the listening port (a LAN address
+            # reached with no proxy in front) and on URL_PORT. A loopback host
+            # is accepted by any of its names. Port 4000 on localhost stays
+            # accepted whatever PORT says, for a container published there
+            # through a port mapping. Other hosts stay refused, which is what
+            # stops another site from opening an authenticated socket.
+            names =
+              if loopback_host?,
+                do: Enum.uniq([origin_host, "localhost", "127.0.0.1", "[::1]"]),
+                else: [origin_host]
+
+            ports = Enum.uniq([port | List.wrap(url_port_override)])
+
+            Enum.uniq(
+              ["https://#{origin_host}", "http://#{origin_host}"] ++
+                for(
+                  name <- names,
+                  origin_port <- ports,
+                  scheme <- ["http", "https"],
+                  do: "#{scheme}://#{name}:#{origin_port}"
+                ) ++
+                ["http://localhost:4000", "https://localhost:4000"]
+            )
+
+          origins ->
+            origins
         end
     end
 
@@ -341,13 +387,14 @@ if config_env() == :prod do
   # Configure mailer based on EMAIL_ADAPTER setting. `Tymeslot.Mailer.Providers`
   # owns the list of supported values and the variables each one reads; an
   # unrecognised value raises rather than silently discarding every email.
-  # Default to smtp for self-hosted deployments.
+  # Default to smtp for self-hosted deployments, bar the Docker image, whose own
+  # default DockerImageDefaults has set by now.
   # On Cloudron: auto-detect sendmail addon when EMAIL_ADAPTER is not explicitly set.
   # A set-but-blank EMAIL_ADAPTER= is treated the same as unset, so it falls
   # through to the default/auto-detection below instead of raising as an
   # unrecognised provider name.
   email_adapter_explicit =
-    "EMAIL_ADAPTER" |> System.get_env() |> Tymeslot.Mailer.Providers.blank_to_nil()
+    "EMAIL_ADAPTER" |> System.get_env() |> Tymeslot.Infrastructure.EnvValue.blank_to_nil()
 
   mailer_config =
     cond do
@@ -396,7 +443,7 @@ if config_env() not in [:prod, :test] do
   email_adapter =
     "EMAIL_ADAPTER"
     |> System.get_env()
-    |> Tymeslot.Mailer.Providers.blank_to_nil()
+    |> Tymeslot.Infrastructure.EnvValue.blank_to_nil()
     |> Kernel.||(email_adapter_default)
 
   # A provider whose credentials are absent falls back to the local mailbox at
@@ -491,18 +538,7 @@ if config_env() == :prod do
   if stripe_secret_key do
     config :tymeslot, :stripe_secret_key, stripe_secret_key
 
-    # Stripe webhook secret (optional)
-    stripe_webhook_secret = System.get_env("STRIPE_WEBHOOK_SECRET")
-
-    if stripe_webhook_secret do
-      config :tymeslot, :stripe_webhook_secret, stripe_webhook_secret
-    else
-      Logger.warning(
-        "STRIPE_WEBHOOK_SECRET not set: /webhooks/stripe refuses every delivery with a 503"
-      )
-    end
-
-    # Stripe Connect webhook secret (separate from the platform webhook secret)
+    # Stripe Connect webhook secret
     stripe_connect_webhook_secret = System.get_env("STRIPE_CONNECT_WEBHOOK_SECRET")
 
     if stripe_connect_webhook_secret do
@@ -595,8 +631,6 @@ end
 # Development/test environment Stripe configuration
 if config_env() in [:dev, :test] do
   config :tymeslot, :stripe_secret_key, System.get_env("STRIPE_SECRET_KEY", "sk_test_fake")
-
-  config :tymeslot, :stripe_webhook_secret, System.get_env("STRIPE_WEBHOOK_SECRET")
 
   config :tymeslot,
          :stripe_connect_webhook_secret,

@@ -6,8 +6,6 @@ defmodule Tymeslot.Meetings.HostManaged do
   a guest like everyone else, so they are sent no booking emails and the
   public cancel and reschedule pages refuse it; the host moves it from the
   dashboard instead (`Tymeslot.Bookings.HostMove.move/3`).
-
-  The schema delegates `managed_by_host?/1` here.
   """
 
   @doc "Whether only the host manages `meeting`."

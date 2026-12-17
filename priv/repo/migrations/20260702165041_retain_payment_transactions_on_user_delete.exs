@@ -9,7 +9,7 @@ defmodule Tymeslot.Repo.Migrations.RetainPaymentTransactionsOnUserDelete do
   drift — which quietly re-armed a hard delete of tax records.
 
   This re-asserts :nilify_all with a nullable column. Deletion survival is
-  still guaranteed primarily by DataRetention.anonymise_host/1 nilifying
+  still guaranteed primarily by FinancialRetention.anonymise_host/1 nilifying
   user_id before the user row is removed; the FK is the DB-level safety net
   for any row that pre-pass misses or a future reordering, so a missed row is
   orphaned (recoverable) rather than destroyed.

@@ -86,7 +86,7 @@ defmodule Tymeslot.TestMocks do
       setup_email_mocks()  # Default: all emails succeed
       setup_email_mocks(send_result: {:error, "SMTP error"})
 
-  ### 3. Subscription Manager (SaaS)
+  ### 3. Branding Policy
 
       setup_subscription_mocks()  # Default: show branding
       setup_subscription_mocks(show_branding: false)
@@ -161,7 +161,8 @@ defmodule Tymeslot.TestMocks do
   defdelegate setup_email_mocks(opts \\ []), to: Mocks.Email, as: :setup
 
   @doc """
-  Sets up Subscription Manager mocks.
+  Stubs the branding policy, and any hooks under
+  `:test_subscription_mock_hooks`.
   """
   @spec setup_subscription_mocks(keyword()) :: term()
   defdelegate setup_subscription_mocks(opts \\ []), to: Mocks.Subscription, as: :setup

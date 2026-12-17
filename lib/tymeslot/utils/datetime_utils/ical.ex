@@ -1,8 +1,6 @@
 defmodule Tymeslot.Utils.DateTimeUtils.ICal do
   @moduledoc "iCal/CalDAV datetime formatting and parsing."
 
-  alias Tymeslot.Utils.DateTimeUtils
-
   @doc """
   Parses an iCal datetime string (various formats supported).
 
@@ -42,29 +40,6 @@ defmodule Tymeslot.Utils.DateTimeUtils.ICal do
         {:error, "Unrecognized datetime format"}
     end
   end
-
-  @doc """
-  Parses an iCal datetime with timezone information.
-  Supports both DateTime and Date (all-day) formats.
-  """
-  @spec parse_datetime_with_timezone(
-          %{required(:value) => String.t(), optional(:timezone) => String.t() | nil}
-          | nil
-        ) :: {:ok, DateTime.t() | Date.t()} | {:error, term()}
-  def parse_datetime_with_timezone(%{value: datetime_str, timezone: timezone}) do
-    case parse_ical_datetime(datetime_str) do
-      {:ok, %NaiveDateTime{} = naive_dt} ->
-        DateTimeUtils.convert_to_utc(naive_dt, timezone)
-
-      {:ok, %Date{} = date} ->
-        {:ok, date}
-
-      {:error, _parse_error} = error ->
-        error
-    end
-  end
-
-  def parse_datetime_with_timezone(nil), do: {:error, "No datetime provided"}
 
   defp parse_basic_datetime(datetime_str) do
     case Regex.run(~r/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/, datetime_str) do

@@ -261,15 +261,6 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     }
   end
 
-  @impl ProviderBehaviour
-  def credential_spec do
-    %{
-      required: [],
-      credential_pairs: [{:api_key, :api_key_encrypted}],
-      url_fields: []
-    }
-  end
-
   # No `update_meeting_room/2`: the room holds neither the meeting's time nor
   # its name, so a reschedule has nothing to send.
   @doc """

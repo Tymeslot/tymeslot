@@ -201,9 +201,6 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     |> unique_participant()
   end
 
-  @spec valid_statuses() :: [status()]
-  def valid_statuses, do: @valid_statuses
-
   @doc """
   The statuses in which the host still holds some of the attendee's money.
 

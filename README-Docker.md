@@ -373,7 +373,7 @@ Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table abo
 
 ### Behind a CDN or load balancer
 
-Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes) on the visitor address it reads from `X-Forwarded-For` and `X-Real-IP`. Private proxy addresses are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor: every visitor routed through one edge then resolves to that edge and shares its rate limits.
+Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes, live page connections) on the visitor address it reads from `X-Forwarded-For` and `X-Real-IP`. Private proxy addresses are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor: every visitor routed through one edge then resolves to that edge and shares its rate limits. Once they open more than 600 live page connections a minute between them, further pages load but do not respond to clicks until a retry gets through.
 
 Set `TRUSTED_PROXIES` to the proxy's published ranges so they are skipped too:
 
@@ -972,6 +972,20 @@ sudo lsof -i :4000
 # Either stop the conflicting service or change PORT in .env
 PORT=8080  # Use a different port
 ```
+
+With `docker run`, change both sides of the port mapping along with it: `-p 8080:8080 -e PORT=8080`. Mapping only the host side (`-p 8080:4000`) leaves the container unaware of the port in your browser's address bar, so the pages load but nothing on them responds, and links point to port 4000. If you need such a mapping, set `URL_PORT=8080` as well: links then carry that port, and pages opened on it work.
+
+### Reaching Tymeslot by LAN address without a proxy
+
+A home-server install opened as `http://192.168.1.10:4000`, with `-p 4000:4000` and no reverse proxy in front, needs three variables:
+
+```bash
+PHX_HOST=192.168.1.10   # the address in your browser's address bar
+URL_SCHEME=http         # no proxy terminates TLS
+URL_PORT=4000           # the port in the address bar, so links carry it
+```
+
+`PHX_HOST` alone makes the pages work, since the host is accepted on `PORT`; without the other two, links in emails point to `https://192.168.1.10` with no port. Plain http also rules out ALTCHA bot protection, which only runs on pages served over HTTPS.
 
 ### OAuth Not Working
 

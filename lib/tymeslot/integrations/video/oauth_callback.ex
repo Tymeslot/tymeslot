@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
 
   require Logger
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Integrations.Shared.GoogleConfig
   alias Tymeslot.Integrations.Shared.OAuth.AccountMatch
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
@@ -25,7 +26,6 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Integrations.Video.Zoom.ZoomOAuthHelper
-  alias Tymeslot.Security.AccountTotals
 
   # Every helper exchanges with the same `(code, redirect_uri, opts)` shape;
   # the state and its flow are verified here, before the code is spent.

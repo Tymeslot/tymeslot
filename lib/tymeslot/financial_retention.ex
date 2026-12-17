@@ -4,32 +4,20 @@ defmodule Tymeslot.FinancialRetention do
   the financial records that commercial law requires us to keep, and for
   deleting those records once that period has ended.
 
-  The records belong to two contexts, booking payments and Connect accounts
-  to `Tymeslot.MeetingPayments` and subscription payments and invoices to
-  `Tymeslot.Payments`; each applies its own half
-  (`Tymeslot.MeetingPayments.DataRetention`,
-  `Tymeslot.Payments.DataRetention`), and this module runs both halves in
-  one transaction so a host is never left half-anonymised.
+  Core's records are booking payments and Connect accounts
+  (`Tymeslot.MeetingPayments.DataRetention`). A deployment that keeps
+  financial records of its own adds a `Tymeslot.FinancialRetention.Provider`
+  under `:financial_retention_providers`. This module runs all of them in one
+  transaction, so a host is never left half-anonymised.
 
-  `anonymise_host/1` runs four writes inside that transaction:
+  Inside that transaction `anonymise_host/1` calls each provider and runs two
+  writes of its own:
 
     * `BookingPaymentQueries.anonymise_for_host/2` — scrubs attendee PII
       (`attendee_email`, `attendee_name`, `meeting_type_name`,
       `booking_theme_id`) on every booking_payment for the host while
       retaining the host snapshot fields (`host_email`, `host_name`,
       `host_user_id`).
-    * `PaymentQueries.anonymise_for_host/2` — nilifies `user_id` on
-      `payment_transactions` and stamps `host_deleted_at`. Host snapshot
-      fields (`host_email`, `host_name`) are retained as the
-      counterparty identity required by tax law.
-    * `SubscriptionInvoiceQueries.anonymise_for_host/2` — nilifies `user_id`
-      and stamps `host_deleted_at` on every `subscription_invoices` row
-      captured for the host. An invoice is itself a VAT document, so it is
-      retained rather than deleted, but unlike `payment_transactions` the
-      link is not fully broken: `subscription_id`, `hosted_invoice_url` and
-      `invoice_pdf_url` are kept, since the retained document is only useful
-      for its tax purpose while those remain. See the query's own docs for
-      the full rationale.
     * `ConnectAccountQueries.soft_delete_for_user/2` — marks the host's
       Stripe Connect account row as `deleted`, nilifies `user_id`, and
       records `deleted_at`. It also schedules the revocation of Tymeslot's
@@ -53,14 +41,12 @@ defmodule Tymeslot.FinancialRetention do
   (default 1, the calendar year) sets where that year begins.
 
   A record is dated by its own financial event, not by when its host was
-  deleted: a booking payment by `paid_at` (or `inserted_at` if never paid), a
-  payment transaction by `inserted_at`, an invoice by `issued_at` (or
-  `inserted_at`).
+  deleted: a booking payment by `paid_at` (or `inserted_at` if never paid).
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Clock
   alias Tymeslot.MeetingPayments.DataRetention, as: MeetingPaymentsRetention
-  alias Tymeslot.Payments.DataRetention, as: PaymentsRetention
   alias Tymeslot.Repo
 
   @retention Application.compile_env(:tymeslot, :payments, [])[:retention] || []
@@ -79,11 +65,11 @@ defmodule Tymeslot.FinancialRetention do
             inspect(@financial_year_start_month)
   end
 
+  @typedoc "Core's counts, merged with those of each provider."
   @type purge_counts :: %{
-          booking_payments_deleted: non_neg_integer(),
-          booking_payment_attendees_scrubbed: non_neg_integer(),
-          payment_transactions_deleted: non_neg_integer(),
-          subscription_invoices_deleted: non_neg_integer()
+          required(:booking_payments_deleted) => non_neg_integer(),
+          required(:booking_payment_attendees_scrubbed) => non_neg_integer(),
+          optional(atom()) => non_neg_integer()
         }
 
   @spec anonymise_host(integer()) :: :ok | {:error, term()}
@@ -93,7 +79,7 @@ defmodule Tymeslot.FinancialRetention do
     result =
       Repo.transaction(fn ->
         :ok = MeetingPaymentsRetention.anonymise_host(user_id, now)
-        :ok = PaymentsRetention.anonymise_host(user_id, now)
+        Enum.each(providers(), fn provider -> :ok = provider.anonymise_host(user_id, now) end)
       end)
 
     case result do
@@ -106,9 +92,8 @@ defmodule Tymeslot.FinancialRetention do
   Applies the end of the statutory retention period to every financial record
   dated before `retention_cutoff/1` for `now`'s date.
 
-    * Deleted hosts' booking payments, payment transactions and captured
-      invoices are deleted. For an invoice that removes only Tymeslot's copy;
-      the document Stripe hosts is untouched.
+    * Deleted hosts' booking payments are deleted, and whatever each provider
+      keeps for them.
     * Booking payments of hosts who still exist keep their row, but lose the
       attendee's name and email.
 
@@ -120,12 +105,15 @@ defmodule Tymeslot.FinancialRetention do
     updated_at = DateTime.truncate(now, :second)
 
     Repo.transaction(fn ->
-      Map.merge(
+      Enum.reduce(
+        providers(),
         MeetingPaymentsRetention.purge_before(cutoff, updated_at),
-        PaymentsRetention.purge_before(cutoff)
+        &Map.merge(&2, &1.purge_before(cutoff))
       )
     end)
   end
+
+  defp providers, do: AppEnv.get_env(:tymeslot, :financial_retention_providers, [])
 
   @doc """
   The instant before which a financial record's retention period has ended on

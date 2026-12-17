@@ -36,11 +36,11 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
   import Tymeslot.Factory
   import Tymeslot.BookingTestHelpers
 
+  alias Tymeslot.AccountLimits.AccountStanding
   alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountStanding
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix

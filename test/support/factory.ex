@@ -26,7 +26,6 @@ defmodule Tymeslot.Factory do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
-  alias Tymeslot.Payments.PaymentTransactionSchema
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Security.Encryption
@@ -434,18 +433,6 @@ defmodule Tymeslot.Factory do
     %BookingPageMeetingTypeSchema{
       booking_page: build(:booking_page),
       meeting_type: build(:meeting_type)
-    }
-  end
-
-  @spec payment_transaction_factory() :: Tymeslot.Payments.PaymentTransactionSchema.t()
-  def payment_transaction_factory do
-    %PaymentTransactionSchema{
-      user: build(:user),
-      amount: 1000,
-      product_identifier: "pro_plan",
-      status: :pending,
-      metadata: %{},
-      stripe_id: sequence(:stripe_id, &"sess_#{&1}")
     }
   end
 end

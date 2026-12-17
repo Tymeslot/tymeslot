@@ -172,14 +172,6 @@ defmodule Tymeslot.Integrations.Video.Providers.JitsiProvider do
     }
   end
 
-  # The credential pair is deliberately not listed: `credential_pairs` makes a
-  # credential mandatory, and these are optional. The schema encrypts
-  # `client_id` and `client_secret` whenever they are present regardless.
-  @impl ProviderBehaviour
-  def credential_spec do
-    %{required: [:base_url], credential_pairs: [], url_fields: [:base_url]}
-  end
-
   # Checked at validation time as well as in `LinkRoom.build_room/2`, so a
   # server URL carrying a query string or fragment is refused when the
   # integration is set up rather than at the first booking.

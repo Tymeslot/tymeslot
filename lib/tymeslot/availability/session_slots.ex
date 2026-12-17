@@ -71,15 +71,9 @@ defmodule Tymeslot.Availability.SessionSlots do
     )
   end
 
-  @doc "Whether `meeting_type` has a session anyone can still sign up for."
-  @spec any_open?(map(), DateTime.t()) :: boolean()
-  def any_open?(meeting_type, now \\ Clock.utc_now()),
-    do: open_sessions(meeting_type, "Etc/UTC", now) != []
-
   @doc """
   The ids of those `meeting_types` that have a session anyone can still
-  sign up for (`any_open?/2` for each), in two queries whatever their
-  number.
+  sign up for, in two queries whatever their number.
   """
   @spec open_type_ids([map()], DateTime.t()) :: MapSet.t(integer())
   def open_type_ids(meeting_types, now \\ Clock.utc_now()) do

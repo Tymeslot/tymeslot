@@ -511,6 +511,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
   @doc "The longest note an organiser may leave for the guest; see `Tymeslot.Meetings.MeetingRules`."
   defdelegate organizer_note_max_length, to: MeetingRules
 
+  @doc "The longest title a meeting may have; see `Tymeslot.Meetings.MeetingRules`."
+  defdelegate title_max_length, to: MeetingRules
+
   @doc """
   Changeset for a solo meeting, and for updates to any meeting.
 
@@ -618,7 +621,4 @@ defmodule Tymeslot.Meetings.MeetingSchema do
   """
   @spec group?(t()) :: boolean
   def group?(%__MODULE__{capacity: capacity}), do: capacity > 1
-
-  @doc "Whether only the host manages the meeting; see `Tymeslot.Meetings.HostManaged`."
-  defdelegate managed_by_host?(meeting), to: Tymeslot.Meetings.HostManaged, as: :managed?
 end

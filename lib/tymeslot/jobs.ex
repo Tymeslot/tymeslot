@@ -43,14 +43,6 @@ defmodule Tymeslot.Jobs do
   defdelegate earlier_job_executing?(worker, meeting_id, job), to: ObanJobQueries
 
   @doc """
-  Counts maintenance worker jobs in active states.
-
-  A worker calls this with its own module before enqueuing, so a scheduled run
-  cannot pile up behind one that has not finished.
-  """
-  defdelegate count_active_maintenance_jobs(worker_module), to: ObanJobQueries
-
-  @doc """
   User ids that already have a pending job for any of `actions` on `worker_module`.
   """
   defdelegate user_ids_with_pending_jobs_for_actions(worker_module, actions), to: ObanJobQueries

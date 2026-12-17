@@ -28,8 +28,8 @@ defmodule Tymeslot.Polls do
     Voting
   }
 
+  alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Repo
-  alias Tymeslot.Security.AccountTotals
   alias Tymeslot.Security.EncryptedString
 
   @pubsub Tymeslot.PubSub
@@ -72,7 +72,7 @@ defmodule Tymeslot.Polls do
   the voting page stays closed until they have one.
 
   A host already holding their total of drafts and open polls is refused with
-  `{:error, {:total_reached, :open_polls}}` (`Tymeslot.Security.AccountTotals`),
+  `{:error, {:total_reached, :open_polls}}` (`Tymeslot.AccountLimits.AccountTotals`),
   and one creating polls too fast with `{:error, {:throttled, message}}`.
   """
   @spec create_poll(integer(), map()) ::

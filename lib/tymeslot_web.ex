@@ -64,6 +64,7 @@ defmodule TymeslotWeb do
         # After LocalePlug, so a stale token's retry flash is in the visitor's
         # language. The plugs above only read the session or tidy it.
         plug :protect_from_forgery
+        plug TymeslotWeb.Plugs.RecordDetectedLocalePlug
       end
 
       # The token pages a guest opens from a link: one in an email (booking

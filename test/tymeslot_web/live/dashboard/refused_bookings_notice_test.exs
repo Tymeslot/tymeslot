@@ -12,8 +12,8 @@ defmodule TymeslotWeb.Dashboard.RefusedBookingsNoticeTest do
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Security.RateLimiter
-  alias Tymeslot.Security.SendingBudget.RefusedBookings
 
   setup %{conn: conn} do
     user = insert(:user, onboarding_completed_at: DateTime.utc_now(:second))

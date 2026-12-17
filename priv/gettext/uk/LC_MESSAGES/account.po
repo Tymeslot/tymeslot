@@ -178,11 +178,6 @@ msgstr "your.new@email.com"
 msgid "Never"
 msgstr "Ніколи"
 
-#: lib/tymeslot_web/live/account_live/components.ex
-#, elixir-autogen, elixir-format
-msgid "Choose the language for your dashboard. Automatic follows your browser's preference."
-msgstr "Виберіть мову панелі керування. Опція «Автоматично» використовує налаштування вашого браузера."
-
 #: lib/tymeslot_web/live/account_live/handlers.ex
 #, elixir-autogen, elixir-format
 msgid "Could not save language preference."
@@ -424,6 +419,11 @@ msgstr "Ваш обліковий запис не має пароля, а сер
 #, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "Ваш пароль"
+
+#: lib/tymeslot_web/live/account_live/components.ex
+#, elixir-autogen, elixir-format
+msgid "Choose the language for your dashboard and the emails you receive. Automatic follows your browser's preference."
+msgstr "Виберіть мову панелі керування та листів, які ви отримуєте. Опція «Автоматично» використовує налаштування вашого браузера."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format

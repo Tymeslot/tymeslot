@@ -20,37 +20,6 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
   logged raw.
   """
   @spec format_message(atom(), map()) :: String.t()
-  def format_message(:unhandled_webhook, metadata) do
-    type = Map.get(metadata, :event_type, "unknown")
-    id = Map.get(metadata, :event_id, "unknown")
-    "Unhandled Stripe webhook event: #{type} (ID: #{id})"
-  end
-
-  # Call sites pass :total_refunded; :amount is accepted as a fallback for
-  # callers that pass the older key.
-  def format_message(:refund_processed, metadata) do
-    user_id = Map.get(metadata, :user_id, "unknown")
-    amount = Map.get(metadata, :total_refunded, Map.get(metadata, :amount, "unknown"))
-    "Refund of #{amount} processed for user #{user_id}"
-  end
-
-  def format_message(:unlinked_refund, metadata) do
-    charge_id = Map.get(metadata, :charge_id, "unknown")
-    amount = Map.get(metadata, :total_refunded, Map.get(metadata, :amount, "unknown"))
-    "Unlinked refund of #{amount} received for charge #{charge_id}"
-  end
-
-  def format_message(:dispute_created, metadata) do
-    id = Map.get(metadata, :dispute_id, "unknown")
-    "New dispute created: #{id} (Reason: #{reason_text(metadata)}) — Manual review required"
-  end
-
-  def format_message(:dispute_lost, metadata) do
-    id = Map.get(metadata, :dispute_id, "unknown")
-    user_id = Map.get(metadata, :user_id, "unknown")
-    "Dispute lost: #{id} for user #{user_id} — Consider manual access revocation"
-  end
-
   def format_message(:calendar_sync_error, metadata) do
     email = Map.get(metadata, :owner_email_masked, "unknown")
     "Calendar sync error for #{email}: #{reason_text(metadata)}"
@@ -299,6 +268,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
 
     "Uploaded files of deleted profile #{profile_id} could not be removed after every retry; " <>
       "delete #{paths} by hand (#{reason_text(metadata)})"
+  end
+
+  # Each family of events (`Security.EventBursts`) words its own summary.
+  def format_message(:security_event_burst, metadata) do
+    Map.get(metadata, :summary, "Burst of security events")
   end
 
   def format_message(type, _metadata) do

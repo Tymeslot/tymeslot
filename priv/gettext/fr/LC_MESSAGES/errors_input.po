@@ -176,17 +176,17 @@ msgstr "Il manque la partie avant le @ dans l’adresse e-mail"
 msgid "Enter a full address starting with https://, for example https://example.com"
 msgstr "Saisissez l’adresse complète en commençant par https://, par exemple https://example.com"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name is required"
 msgstr "Le nom de l’intégration est requis"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be 100 characters or less"
 msgstr "Le nom de l’intégration doit comporter 100 caractères au maximum"
 
-#: lib/tymeslot/security/field_validators/integration_name_validator.ex
+#: lib/tymeslot/integrations/shared/integration_name_validator.ex
 #, elixir-autogen, elixir-format
 msgid "Integration name must be text"
 msgstr "Le nom de l’intégration doit être un texte"
