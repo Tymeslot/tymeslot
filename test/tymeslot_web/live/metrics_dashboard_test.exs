@@ -10,6 +10,8 @@ defmodule TymeslotWeb.MetricsDashboardTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Auth.AdminRoles
+
   describe "as an admin" do
     setup :admin_conn
 
@@ -23,6 +25,46 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       with_scoped_config(:tymeslot, enable_admin_ui: false)
 
       assert conn |> get("/admin/metrics") |> response(404)
+    end
+  end
+
+  # Demotion leaves the admin's socket open: only the dashboard's own hooks
+  # (`EnsureAdminHook`) stop it showing them more.
+  describe "once the admin is demoted" do
+    setup :admin_conn
+
+    test "a patch to another page sends them to their dashboard", %{conn: conn, admin: admin} do
+      {:ok, view, _html} = live(conn, "/admin/metrics/home")
+      {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
+
+      assert {:error, {:live_redirect, %{to: "/dashboard"}}} =
+               render_patch(view, "/admin/metrics/metrics?nav=tymeslot")
+    end
+
+    test "a message the page receives once the recheck is due sends them to their dashboard",
+         %{conn: conn, admin: admin} do
+      with_scoped_config(:tymeslot, admin_recheck_interval_ms: 0)
+      {:ok, view, _html} = live(conn, "/admin/metrics/home")
+      {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
+
+      send(view.pid, :refresh)
+
+      assert %{"error" => "Your admin access has been revoked."} =
+               assert_redirect(view, "/dashboard")
+    end
+
+    # The metrics page receives a message per telemetry event it charts, so
+    # messages recheck at most once per interval (five seconds by default).
+    test "a message before the recheck is due leaves the page open", %{
+      conn: conn,
+      admin: admin
+    } do
+      {:ok, view, _html} = live(conn, "/admin/metrics/home")
+      {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
+
+      send(view.pid, :refresh)
+
+      assert render(view) =~ "Phoenix LiveDashboard"
     end
   end
 
