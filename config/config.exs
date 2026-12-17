@@ -235,6 +235,13 @@ config :tymeslot,
   # for a downstream overlay that raises alert types of its own.
   admin_alert_type_providers: [],
 
+  # Abuse reports (`Tymeslot.AbuseReports`): the "Report this page" link on
+  # booking and poll pages and in guest emails, and the form behind it. Off
+  # by default: on an instance whose only host is its operator, a report
+  # would only reach the person reported. Set ABUSE_REPORTS_ENABLED=true to
+  # offer it; reports reach the admin alert recipient.
+  abuse_reports_enabled: false,
+
   # Repos whose connection pool `PoolPressureMonitor` watches. A downstream
   # overlay with its own repo adds it here.
   pool_pressure_repos: [Tymeslot.Repo],

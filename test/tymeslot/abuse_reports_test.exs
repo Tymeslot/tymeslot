@@ -1,0 +1,208 @@
+defmodule Tymeslot.AbuseReportsTest do
+  use Tymeslot.DataCase, async: true
+
+  import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.Test.CaptchaTestHelpers
+  import Tymeslot.ConfigTestHelpers
+
+  alias Ecto.Changeset
+  alias Tymeslot.AbuseReports
+  alias Tymeslot.AbuseReports.AbuseReportSchema
+  alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
+  alias Tymeslot.Repo
+  alias Tymeslot.Test.AltchaHelpers
+
+  @moduletag :security
+
+  @source "203.0.113.40"
+
+  setup :capture_scoped_admin_alerts
+
+  setup do
+    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    use_provider(:none)
+
+    profile = insert(:profile, username: "host-#{System.unique_integer([:positive])}")
+    %{profile: profile}
+  end
+
+  defp submit(profile, params, opts \\ []),
+    do: AbuseReports.submit(profile.username, params, Keyword.put_new(opts, :source, @source))
+
+  defp reports, do: Repo.all(AbuseReportSchema)
+
+  describe "submit/3" do
+    test "stores the report and raises one alert carrying it", %{profile: profile} do
+      assert {:ok, report} =
+               submit(profile, %{"reason" => "phishing", "details" => "Asks for my bank login"})
+
+      assert [%AbuseReportSchema{id: id, reason: :phishing, profile_id: profile_id}] = reports()
+      assert {id, profile_id} == {report.id, profile.id}
+      assert report.details == "Asks for my bank login"
+
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert payload.profile_id == profile.id
+      assert payload.username == profile.username
+      assert payload.reason == :phishing
+      assert payload.recent_count == 1
+      assert payload.details == "Asks for my bank login"
+      refute_receive {:send_alert, _type, _payload}
+    end
+
+    test "counts the page's earlier reports in the alert", %{profile: profile} do
+      assert {:ok, _first} = submit(profile, %{"reason" => "spam"})
+      assert_receive {:send_alert, :abuse_report_received, %{recent_count: 1}}
+
+      assert {:ok, _second} = submit(profile, %{"reason" => "spam"}, source: "203.0.113.41")
+      assert_receive {:send_alert, :abuse_report_received, %{recent_count: 2}}
+    end
+
+    test "names the profile's own poll and meeting", %{profile: profile} do
+      poll = insert(:poll, user: profile.user)
+      meeting = insert(:meeting, organizer_user_id: profile.user_id)
+
+      assert {:ok, report} =
+               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.uid)
+
+      assert {report.poll_id, report.meeting_id} == {poll.id, meeting.id}
+    end
+
+    test "ignores a poll or meeting belonging to someone else", %{profile: profile} do
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+      poll = insert(:poll, user: other.user)
+      meeting = insert(:meeting, organizer_user_id: other.user_id)
+
+      assert {:ok, report} =
+               submit(profile, %{"reason" => "spam"}, poll: poll.token, meeting: meeting.uid)
+
+      assert {report.profile_id, report.poll_id, report.meeting_id} == {profile.id, nil, nil}
+    end
+
+    test "refuses everything while reports are off", %{profile: profile} do
+      with_scoped_config(:tymeslot, :abuse_reports_enabled, false)
+
+      assert {:error, :disabled} = submit(profile, %{"reason" => "spam"})
+      assert reports() == []
+      refute_receive {:send_alert, _type, _payload}
+    end
+
+    test "answers a tripped honeypot as a success and stores nothing", %{profile: profile} do
+      assert :honeypot = submit(profile, %{"reason" => "spam", "website" => "http://bot.example"})
+      assert reports() == []
+      refute_receive {:send_alert, _type, _payload}
+    end
+
+    test "requires a known reason", %{profile: profile} do
+      assert {:error, %Ecto.Changeset{} = missing} = submit(profile, %{"details" => "x"})
+      assert %{reason: [_required]} = errors_on(missing)
+
+      assert {:error, %Ecto.Changeset{} = unknown} = submit(profile, %{"reason" => "boredom"})
+      assert %{reason: [_invalid]} = errors_on(unknown)
+      assert reports() == []
+    end
+
+    test "caps the details", %{profile: profile} do
+      too_long = String.duplicate("a", AbuseReports.details_max_length() + 1)
+
+      assert {:error, changeset} = submit(profile, %{"reason" => "other", "details" => too_long})
+      assert %{details: [_too_long]} = errors_on(changeset)
+
+      fits = String.duplicate("a", AbuseReports.details_max_length())
+      assert {:ok, _report} = submit(profile, %{"reason" => "other", "details" => fits})
+    end
+
+    test "strips null bytes from the details", %{profile: profile} do
+      assert {:ok, report} = submit(profile, %{"reason" => "other", "details" => "a\x00b"})
+      assert report.details == "ab"
+    end
+
+    test "refuses an unknown page", %{profile: profile} do
+      assert {:error, :not_found} =
+               AbuseReports.submit(profile.username <> "-gone", %{"reason" => "spam"},
+                 source: @source
+               )
+
+      assert reports() == []
+    end
+
+    test "refuses a flood from one source, and not from another", %{profile: profile} do
+      for _attempt <- 1..3, do: assert({:ok, _report} = submit(profile, %{"reason" => "spam"}))
+
+      assert {:error, :rate_limited, message} = submit(profile, %{"reason" => "spam"})
+      assert message =~ "3 abuse reports"
+      assert length(reports()) == 3
+
+      assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.7")
+    end
+
+    test "runs the bot check the instance runs", %{profile: profile} do
+      use_provider(:altcha)
+
+      assert {:error, :captcha_unavailable} = submit(profile, %{"reason" => "spam"})
+      assert reports() == []
+
+      assert {:ok, _report} =
+               submit(profile, %{"reason" => "spam", "altcha" => AltchaHelpers.solved_payload()})
+    end
+  end
+
+  describe "report_url/2" do
+    test "is nil while reports are off", %{profile: profile} do
+      with_scoped_config(:tymeslot, :abuse_reports_enabled, false)
+      assert AbuseReports.report_url(profile) == nil
+    end
+
+    test "is nil for no profile or one without an address" do
+      assert AbuseReports.report_url(nil) == nil
+      assert AbuseReports.report_url(%{username: nil}) == nil
+    end
+
+    test "names the page, and the poll or meeting when given", %{profile: profile} do
+      assert AbuseReports.report_url(profile) =~ ~r{/report/#{profile.username}$}
+
+      assert AbuseReports.report_url(profile, poll: "tok", meeting: nil) =~
+               ~r{/report/#{profile.username}\?poll=tok$}
+    end
+  end
+
+  describe "prune_older_than/1" do
+    test "deletes only the reports older than the window", %{profile: profile} do
+      {:ok, old} = submit(profile, %{"reason" => "spam"})
+      {:ok, recent} = submit(profile, %{"reason" => "spam"})
+
+      a_year_ago = Clock.utc_now() |> DateTime.add(-366, :day) |> DateTime.truncate(:second)
+      Repo.update!(Changeset.change(old, inserted_at: a_year_ago))
+
+      assert {1, nil} = AbuseReports.prune_older_than(365)
+      assert Enum.map(reports(), & &1.id) == [recent.id]
+    end
+  end
+
+  describe "the admin alert" do
+    test "reads as one line with the reporter's words last" do
+      message =
+        AlertTypes.format_message(:abuse_report_received, %{
+          username: "bob",
+          profile_id: 7,
+          poll_id: "p-1",
+          meeting_id: nil,
+          reason: :phishing,
+          recent_count: 3,
+          recent_days: 30,
+          report_id: 42,
+          details: "fake login"
+        })
+
+      assert message ==
+               "Abuse report (phishing) about /bob (profile 7, poll p-1): 3 report(s) against " <>
+                 "this page in the last 30 days, stored as abuse report 42. Details: fake login"
+    end
+
+    test "is deduplicated per page, not per report" do
+      key = AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 7, report_id: 1})
+      assert key == AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 7, report_id: 2})
+      refute key == AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 8, report_id: 1})
+    end
+  end
+end

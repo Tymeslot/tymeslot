@@ -360,6 +360,17 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
               window_ms: 10 * @minute,
               operation: "booking email verification"
             ],
+            # The public form that reports a host's page for abuse
+            # (`Tymeslot.AbuseReports.submit/3`). A person reports a page once;
+            # a few more cover a mistyped form, and the day's cap keeps one
+            # source from filling the operator's inbox or the table.
+            abuse_report: [
+              prefix: "abuse_report",
+              scope: :source,
+              tiers: [{"10m", 3, 10 * @minute}, {"1d", 10, @day}],
+              operation: "abuse report",
+              action: dgettext_noop("errors", "abuse reports")
+            ],
             # "Resend email" on the booking page's check-your-inbox step. Each
             # booking allows three resends (`EmailVerification.resend/1`); this
             # bounds one client across the bookings it makes, with the same

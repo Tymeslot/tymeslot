@@ -46,7 +46,11 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     # A volume that refuses deletes fails every one of them for the same
     # reason, so key on the reason rather than the path: one alert per cause.
     upload_delete_failed: {:reason_code, "unknown"},
-    stripe_webhook_secret_missing: {:env_var, nil}
+    stripe_webhook_secret_missing: {:env_var, nil},
+    # Reports against one page arrive in runs, and each alert carries the
+    # page's recent count, so one alert per page is enough to act on; every
+    # report is stored whether it is alerted or not.
+    abuse_report_received: {:profile_id, "unknown"}
   }
 
   @doc """

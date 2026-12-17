@@ -54,7 +54,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     user_registered_hook_failed: %{category: "System", severity: :error},
     group_meeting_release_failed: %{category: "Booking", severity: :error},
     upload_delete_failed: %{category: "System", severity: :warning},
-    account_files_delete_failed: %{category: "Account", severity: :error}
+    account_files_delete_failed: %{category: "Account", severity: :error},
+    abuse_report_received: %{category: "Abuse", severity: :warning}
   }
 
   @doc """

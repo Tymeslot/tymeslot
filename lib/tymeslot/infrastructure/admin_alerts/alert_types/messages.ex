@@ -301,6 +301,30 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "delete #{paths} by hand (#{reason_text(metadata)})"
   end
 
+  # The reporter's own words come last: they are free text from the public
+  # internet, so nothing the operator needs to read follows them.
+  def format_message(:abuse_report_received, metadata) do
+    username = Map.get(metadata, :username, "unknown")
+    reason = Map.get(metadata, :reason, "unknown")
+    count = Map.get(metadata, :recent_count, "unknown")
+    days = Map.get(metadata, :recent_days, "unknown")
+
+    about =
+      [poll: Map.get(metadata, :poll_id), meeting: Map.get(metadata, :meeting_id)]
+      |> Enum.reject(fn {_kind, id} -> is_nil(id) end)
+      |> Enum.map_join(fn {kind, id} -> ", #{kind} #{id}" end)
+
+    details =
+      case Map.get(metadata, :details) do
+        text when is_binary(text) and text != "" -> " Details: #{text}"
+        _none -> ""
+      end
+
+    "Abuse report (#{reason}) about /#{username} (profile #{Map.get(metadata, :profile_id, "unknown")}" <>
+      "#{about}): #{count} report(s) against this page in the last #{days} days, " <>
+      "stored as abuse report #{Map.get(metadata, :report_id, "unknown")}.#{details}"
+  end
+
   def format_message(type, _metadata) do
     "Alert: #{type}"
   end
