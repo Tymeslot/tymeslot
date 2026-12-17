@@ -174,8 +174,16 @@ A value saved on the admin page before its variable was set is kept, not deleted
 
 ## Metrics dashboard
 
-Admins also get a live metrics dashboard at `/admin/metrics`. Its **Metrics** tab charts request and LiveView timings, database query times, background job durations, outcomes and queue depths, bookings created, cancelled and rescheduled, sign-ins, payments, calendar and video provider calls, email deliveries, and the server's memory and process counts. The other tabs show the running system: processes, ports, ETS tables and applications.
+Admins also get a live metrics dashboard at `/admin/metrics`. Its menu has these pages:
 
-Only signed-in admins can open it. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
+- **Home**: the Elixir and Phoenix versions, uptime, and the server's memory use and system limits.
+- **OS Data**: listed but greyed out, since Tymeslot does not run Erlang's `os_mon` application.
+- **Memory Allocators**: how the VM's memory is spread across its allocators.
+- **Metrics**: the application's charts, one tab per area: Accounts, BookingPages, Bookings, Integrations, Jobs, Notifications, Payments, Platform (requests, LiveViews, caches, database query times and the VM's memory and process counts) and Security.
+- **Applications**, **Processes**, **Ports**, **Sockets** and **ETS**: the running system. Sockets lists each open network connection with its remote address, which is a visitor's IP address when no reverse proxy sits in front of Tymeslot.
+
+There is no Request Logger page and no Ecto Stats page.
+
+Only signed-in admins can open it, and when the admin UI is switched off (`config :tymeslot, enable_admin_ui: false`) it is not found, like the rest of `/admin`. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
 
 The charts keep no history. Each starts empty when the page opens and shows only what arrives while it stays open; closing the tab or losing the connection clears it. For something that has already happened, look in the logs.
