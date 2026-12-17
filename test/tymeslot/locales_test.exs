@@ -40,8 +40,16 @@ defmodule Tymeslot.LocalesTest do
       assert Locales.guest_default_locale(%{locale: "de"}) == "de"
     end
 
+    test "is the language the host's browser asked for when they have chosen none" do
+      assert Locales.guest_default_locale(%{locale: nil, detected_locale: "de"}) == "de"
+    end
+
+    test "is the host's chosen language over the one their browser asked for" do
+      assert Locales.guest_default_locale(%{locale: "en", detected_locale: "de"}) == "en"
+    end
+
     test "falls back to the booking pages' language, not the dashboard's" do
-      for host <- [%{locale: nil}, %{locale: "kl"}, nil] do
+      for host <- [%{locale: nil}, %{locale: "kl", detected_locale: "kl"}, nil] do
         assert Locales.guest_default_locale(host) == "fr"
       end
     end
