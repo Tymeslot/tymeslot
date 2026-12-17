@@ -68,6 +68,28 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  describe "URL_PORT" do
+    test "puts the listening port in the links of a LAN install with no proxy" do
+      assert url_config(%{
+               "PHX_HOST" => "192.168.1.10",
+               "URL_SCHEME" => "http",
+               "URL_PORT" => "4000"
+             }) == [host: "192.168.1.10", port: 4000, scheme: "http"]
+    end
+
+    test "puts the host side of a port mapping in a loopback host's links" do
+      assert url_config(%{"PHX_HOST" => "localhost", "URL_PORT" => "8080"}) ==
+               [host: "localhost", port: 8080, scheme: "http"]
+    end
+
+    for blank <- ["", "  "] do
+      test "leaves the default port when blank (#{inspect(blank)})" do
+        assert url_config(%{"PHX_HOST" => "cal.example.com", "URL_PORT" => unquote(blank)}) ==
+                 [host: "cal.example.com", port: 443, scheme: "https"]
+      end
+    end
+  end
+
   # Compose passes an empty `KEY=` line in `.env` through as an empty string.
   describe "a blank URL_SCHEME" do
     for blank <- ["", "  "] do
@@ -98,13 +120,39 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
       end
     end
 
-    test "for any other host are the host itself and localhost:4000" do
+    test "for any other host are the host itself, on the listening port too, and localhost:4000" do
       assert origins(%{"PHX_HOST" => "cal.example.com", "PORT" => "8080"}) == [
                "https://cal.example.com",
                "http://cal.example.com",
+               "http://cal.example.com:8080",
+               "https://cal.example.com:8080",
                "http://localhost:4000",
                "https://localhost:4000"
              ]
+    end
+
+    test "accept a LAN host on its listening port and refuse another host there" do
+      origins = origins(%{"PHX_HOST" => "192.168.1.10", "PORT" => "4000"})
+
+      assert "http://192.168.1.10:4000" in origins
+      refute "http://192.168.1.11:4000" in origins
+      refute Enum.any?(origins, &(URI.parse(&1).host not in ["192.168.1.10", "localhost"]))
+    end
+
+    test "accept the host on URL_PORT" do
+      origins =
+        origins(%{"PHX_HOST" => "localhost", "PORT" => "4000", "URL_PORT" => "8080"})
+
+      assert "http://localhost:8080" in origins
+      assert "http://127.0.0.1:8080" in origins
+    end
+
+    test "put an IPv6 host in brackets" do
+      origins = origins(%{"PHX_HOST" => "fd00::10", "PORT" => "4000"})
+
+      assert "http://[fd00::10]:4000" in origins
+      # Phoenix raises on an origin it can read no host from.
+      assert Enum.filter(origins, &(URI.parse(&1).host in [nil, ""])) == []
     end
 
     test "are WS_ALLOWED_ORIGINS alone when it is set" do
@@ -131,6 +179,8 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
                }) == [
                  "https://cal.example.com",
                  "http://cal.example.com",
+                 "http://cal.example.com:4000",
+                 "https://cal.example.com:4000",
                  "http://localhost:4000",
                  "https://localhost:4000"
                ]

@@ -214,21 +214,48 @@ if config_env() == :prod do
   # not :443).
   loopback_host? = host in ["localhost", "127.0.0.1", "::1"]
 
+  # URL scheme: Cloudron always uses https; Docker can override the default,
+  # which a set-but-blank URL_SCHEME= keeps.
+  url_scheme =
+    case deployment_type do
+      "cloudron" ->
+        "https"
+
+      "docker" ->
+        Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_SCHEME")) ||
+          if(loopback_host?, do: "http", else: "https")
+    end
+
+  # URL_PORT pins the port generated links carry, for an address the defaults
+  # get wrong: a LAN install reached as http://192.168.1.10:4000 with no proxy,
+  # or a port mapping whose host side differs from PORT.
+  url_port_override =
+    case Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_PORT")) do
+      nil -> nil
+      value -> String.to_integer(value)
+    end
+
+  # URL port for generation (what appears in generated URLs)
+  url_port =
+    case deployment_type do
+      "cloudron" ->
+        443
+
+      "docker" ->
+        cond do
+          url_port_override -> url_port_override
+          url_scheme == "https" -> 443
+          loopback_host? -> port
+          true -> 80
+        end
+    end
+
   # An IPv6 address needs brackets in an origin; without them it parses to no
   # host, which Phoenix raises on.
-  origin_host = if host == "::1", do: "[::1]", else: host
-
-  # A browser sends its origin with the port, so a loopback host is accepted on
-  # the listening port, by any of its names. Port 4000 stays accepted whatever
-  # PORT says, for a container published there through a port mapping.
-  loopback_origins =
-    if loopback_host? do
-      for name <- ["localhost", "127.0.0.1", "[::1]"], scheme <- ["http", "https"] do
-        "#{scheme}://#{name}:#{port}"
-      end
-    else
-      []
-    end
+  origin_host =
+    if String.contains?(host, ":") and not String.starts_with?(host, "["),
+      do: "[#{host}]",
+      else: host
 
   # Allowed origins for LiveView WebSocket (align with CSP 'connect-src' and site origin)
   # Both Cloudron and Docker build an allow-list from the host
@@ -242,43 +269,33 @@ if config_env() == :prod do
         # an empty origin, and an empty list would refuse every browser.
         case Tymeslot.Infrastructure.EnvValue.list(System.get_env("WS_ALLOWED_ORIGINS")) do
           [] ->
+            # A browser sends its origin with the port, so the host is accepted
+            # on the standard ports, on the listening port (a LAN address
+            # reached with no proxy in front) and on URL_PORT. A loopback host
+            # is accepted by any of its names. Port 4000 on localhost stays
+            # accepted whatever PORT says, for a container published there
+            # through a port mapping. Other hosts stay refused, which is what
+            # stops another site from opening an authenticated socket.
+            names =
+              if loopback_host?,
+                do: Enum.uniq([origin_host, "localhost", "127.0.0.1", "[::1]"]),
+                else: [origin_host]
+
+            ports = Enum.uniq([port | List.wrap(url_port_override)])
+
             Enum.uniq(
-              [
-                "https://#{origin_host}",
-                "http://#{origin_host}",
-                "http://localhost:4000",
-                "https://localhost:4000"
-              ] ++ loopback_origins
+              ["https://#{origin_host}", "http://#{origin_host}"] ++
+                for(
+                  name <- names,
+                  origin_port <- ports,
+                  scheme <- ["http", "https"],
+                  do: "#{scheme}://#{name}:#{origin_port}"
+                ) ++
+                ["http://localhost:4000", "https://localhost:4000"]
             )
 
           origins ->
             origins
-        end
-    end
-
-  # URL scheme: Cloudron always uses https; Docker can override the default,
-  # which a set-but-blank URL_SCHEME= keeps.
-  url_scheme =
-    case deployment_type do
-      "cloudron" ->
-        "https"
-
-      "docker" ->
-        Tymeslot.Infrastructure.EnvValue.blank_to_nil(System.get_env("URL_SCHEME")) ||
-          if(loopback_host?, do: "http", else: "https")
-    end
-
-  # URL port for generation (what appears in generated URLs)
-  url_port =
-    case deployment_type do
-      "cloudron" ->
-        443
-
-      "docker" ->
-        cond do
-          url_scheme == "https" -> 443
-          loopback_host? -> port
-          true -> 80
         end
     end
 
