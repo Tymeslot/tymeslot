@@ -199,6 +199,15 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
       assert_received {:send_alert, :refund_stuck, %{refund_id: ^refund_id}}
     end
 
+    test "is reported as stuck, not as retrying", %{stuck: refund} do
+      ref = TelemetryCapture.attach([@refund_event])
+
+      assert {:snooze, 900} = perform_job(ExecuteRefund, %{refund_id: refund.id})
+
+      assert_received {@refund_event, ^ref, %{count: 1}, %{result: :stuck}}
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
+    end
+
     test "waits twice as long each time, up to a day", %{stuck: refund} do
       waits =
         for waited <- [1, 2, 6, 7, 20] do

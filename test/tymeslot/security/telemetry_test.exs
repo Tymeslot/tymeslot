@@ -64,27 +64,29 @@ defmodule Tymeslot.Security.TelemetryTest do
       refute_received {@refused, ^ref, _measurements, _metadata}
     end
 
-    test "a caller's own bucket is counted by the name its key starts with", %{ref: ref} do
-      opts = [limit: 1, window_ms: 60_000, operation: "test", log: false]
-
-      assert RateLimiter.check_bucket("telemetry_probe:visitor-1", opts) == :ok
-
-      assert {:error, :rate_limited, _message} =
-               RateLimiter.check_bucket("telemetry_probe:visitor-1", opts)
-
-      assert_received {@refused, ^ref, %{count: 1}, %{limit: "telemetry_probe"}}
-    end
-
-    test "a bucket key that is not a plain name is counted as other, never by the key", %{
-      ref: ref
-    } do
-      opts = [limit: 1, window_ms: 60_000, operation: "test", log: false]
+    test "a caller's own bucket is counted by its label, never by its key", %{ref: ref} do
+      opts = [limit: 1, window_ms: 60_000, label: :telemetry_probe, operation: "test", log: false]
       key = "Visitor 203.0.113.9/1"
 
       assert RateLimiter.check_bucket(key, opts) == :ok
+      refute_received {@refused, ^ref, _measurements, _metadata}
+
       assert {:error, :rate_limited, _message} = RateLimiter.check_bucket(key, opts)
 
-      assert_received {@refused, ^ref, %{count: 1}, %{limit: "other"}}
+      assert_received {@refused, ^ref, %{count: 1}, metadata}
+      assert metadata == %{limit: :telemetry_probe}
+    end
+
+    test "a caller's own bucket needs an atom label", %{ref: ref} do
+      opts = [limit: 1, window_ms: 60_000, operation: "test", log: false]
+
+      assert_raise KeyError, fn -> RateLimiter.check_bucket("telemetry_probe:a", opts) end
+
+      assert_raise ArgumentError, ~r/:label atom/, fn ->
+        RateLimiter.check_bucket("telemetry_probe:a", [label: "telemetry_probe"] ++ opts)
+      end
+
+      refute_received {@refused, ^ref, _measurements, _metadata}
     end
 
     test "each login bucket counts under its own name", %{ref: ref} do

@@ -40,15 +40,26 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       assert {:ok, %{cancelled_count: 0}} = ConnectAccountRetirement.disconnect(user)
     end
 
-    test "is reported as disconnected only when there was an account to remove" do
+    test "is reported as disconnected only when there was a Stripe account to remove" do
       user = insert(:user)
-      {:ok, _placeholder} = ConnectAccountQueries.insert_placeholder(user.id)
+      insert(:connect_account, user: user, stripe_account_id: "acct_TEL")
       ref = TelemetryCapture.attach([@connect_event])
 
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
       assert_received {@connect_event, ^ref, %{count: 1}, %{stage: :disconnected, reason: :none}}
 
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
+    end
+
+    test "removing the placeholder of an onboarding that never finished is not reported" do
+      user = insert(:user)
+      {:ok, _placeholder} = ConnectAccountQueries.insert_placeholder(user.id)
+      ref = TelemetryCapture.attach([@connect_event])
+
+      assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+
+      refute ConnectAccountQueries.live_for_user(user.id)
       refute_received {@connect_event, ^ref, _measurements, _metadata}
     end
 

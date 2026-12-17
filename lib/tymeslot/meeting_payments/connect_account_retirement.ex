@@ -124,10 +124,15 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
            user.id
            |> retire(pending, &schedule_revocation/1)
            |> announce_after_commit() do
-      if account, do: Telemetry.connect(:disconnected)
+      if connected?(account), do: Telemetry.connect(:disconnected)
       {:ok, %{cancelled_count: cancelled_count, outstanding_refunds_count: outstanding.count}}
     end
   end
+
+  # The placeholder row a started onboarding leaves has no Stripe account yet;
+  # removing it is not a host disconnecting one.
+  defp connected?(%ConnectAccountSchema{stripe_account_id: id}), do: is_binary(id)
+  defp connected?(nil), do: false
 
   @doc """
   Retires the live account of `stripe_account_id` after its host removed

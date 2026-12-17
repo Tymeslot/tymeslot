@@ -417,7 +417,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
     RefundQueries.release(refund)
     FailureNotice.stuck(refund)
-    Telemetry.refund(:retrying)
+    Telemetry.refund(:stuck)
     {:stuck, refund}
   end
 

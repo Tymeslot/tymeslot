@@ -68,12 +68,16 @@ defmodule Tymeslot.Security.RateLimiter do
   this application that cannot add to `Limits`.
 
   Options: `:limit` and `:window_ms` (required, by name, so they cannot be
-  swapped), `:operation` (required, the English name the log line carries),
+  swapped), `:label` (required, an atom naming the limit: refusals are
+  counted under it, never under the bucket key, which names who was refused),
+  `:operation` (required, the English name the log line carries),
   `:identifier` (what the log line names, masked when address-shaped),
   `:action` (the localised plural the refusal reads) and `log: false`.
   """
   @spec check_bucket(bucket_key(), keyword()) :: result()
   def check_bucket(bucket_key, opts) when is_binary(bucket_key) do
+    label = fetch_label!(opts)
+
     case Helpers.check_window(
            bucket_key,
            Keyword.fetch!(opts, :limit),
@@ -81,11 +85,21 @@ defmodule Tymeslot.Security.RateLimiter do
            opts
          ) do
       {:error, :rate_limited, _message} = refused ->
-        Telemetry.bucket_refused(bucket_key)
+        Telemetry.rate_limit_refused(label)
         refused
 
       result ->
         result
+    end
+  end
+
+  defp fetch_label!(opts) do
+    case Keyword.fetch!(opts, :label) do
+      label when is_atom(label) and label not in [nil, true, false] ->
+        label
+
+      other ->
+        raise ArgumentError, "check_bucket/2 needs a :label atom, got: #{inspect(other)}"
     end
   end
 

@@ -179,6 +179,7 @@ defmodule Tymeslot.AnalyticsTest do
         RateLimiter.check_bucket(bucket_key,
           limit: limit,
           window_ms: window_ms,
+          label: :test,
           operation: "test"
         )
       end

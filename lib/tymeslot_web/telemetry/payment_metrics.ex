@@ -81,7 +81,8 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
     [
       counter("tymeslot.meeting_payments.refund.count",
         tags: [:result],
-        description: "Refunds that Stripe made or refused, and attempts left to retry"
+        description:
+          "Refunds that Stripe made or refused, attempts left to retry, and refunds stuck because Stripe's refunds for the charge could not be listed"
       )
     ]
   end

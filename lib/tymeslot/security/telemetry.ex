@@ -20,31 +20,19 @@ defmodule Tymeslot.Security.Telemetry do
   @type captcha_provider :: :none | :recaptcha | :altcha
   @type captcha_result :: :passed | :skipped | :failed | :unavailable | :insecure_context
 
-  @bucket_label ~r/\A[a-z][a-z_]{0,39}\z/
-
   @doc """
   Emits `[:tymeslot, :rate_limit, :refused]` for a refusal by the named limit
-  (`Tymeslot.Security.RateLimiter.Limits`), or by one of the login buckets
-  and connection-test buckets, which are not in that table. Counts nothing
-  for the log gates.
+  (`Tymeslot.Security.RateLimiter.Limits`), by the label a caller gave its own
+  bucket (`Tymeslot.Security.RateLimiter.check_bucket/2`), or by one of the
+  login buckets and connection-test buckets, which are not in that table.
+  Counts nothing for the log gates. The limit is always a name written in
+  code, never a bucket key, which names who was refused.
   """
   @spec rate_limit_refused(Limits.name() | String.t()) :: :ok
   def rate_limit_refused(limit) when limit in @log_gates, do: :ok
 
   def rate_limit_refused(limit) when is_atom(limit) or is_binary(limit) do
     :telemetry.execute([:tymeslot, :rate_limit, :refused], %{count: 1}, %{limit: limit})
-  end
-
-  @doc """
-  Emits `[:tymeslot, :rate_limit, :refused]` for a refusal by a bucket the
-  caller defined (`Tymeslot.Security.RateLimiter.check_bucket/2`). The limit
-  is the bucket key up to its first colon, which callers write as a literal
-  name followed by who it counts; a key of any other shape is `"other"`.
-  """
-  @spec bucket_refused(String.t()) :: :ok
-  def bucket_refused(bucket_key) when is_binary(bucket_key) do
-    [name | _rest] = String.split(bucket_key, ":", parts: 2)
-    rate_limit_refused(if Regex.match?(@bucket_label, name), do: name, else: "other")
   end
 
   @doc """

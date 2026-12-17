@@ -1,10 +1,8 @@
 defmodule Tymeslot.Payments.Webhooks.IngressTelemetryTest do
-  # async: false: the handler registry is read from application env.
-  use Tymeslot.DataCase, async: false
+  use Tymeslot.DataCase, async: true
 
   @moduletag :payments
   @moduletag :webhooks
-  @moduletag sync: :app_env
 
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers

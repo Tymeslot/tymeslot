@@ -383,6 +383,7 @@ defmodule TymeslotWeb.AccountLiveTest do
         RateLimiter.check_bucket("login:#{user.email}",
           limit: 50,
           window_ms: 1_800_000,
+          label: :test,
           operation: "test"
         )
       end)

@@ -24,7 +24,9 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
       `:disconnected` or `:deauthorized`, and `reason` is `:none` or why a
       step was refused.
     * `[:tymeslot, :meeting_payments, :refund]` — the outcome of a refund
-      attempt: `:refunded`, `:failed` or `:retrying`.
+      attempt: `:refunded`, `:failed`, `:retrying` or `:stuck` (Stripe's
+      refunds for the charge could not be listed, so the attempt cannot tell
+      whether one was made).
 
   This module never queries the database itself; it just shapes telemetry
   payloads. Call sites pass the data they already have.
@@ -102,7 +104,7 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
           | :other
 
   @typedoc "How an attempt at a refund ended."
-  @type refund_result :: :refunded | :failed | :retrying
+  @type refund_result :: :refunded | :failed | :retrying | :stuck
 
   @doc "Telemetry event prefix for webhook handlers."
   @spec webhook_event() :: [atom()]
@@ -200,7 +202,7 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
 
   @doc "Emits `[:tymeslot, :meeting_payments, :refund]` with the outcome of one attempt."
   @spec refund(refund_result()) :: :ok
-  def refund(result) when result in [:refunded, :failed, :retrying] do
+  def refund(result) when result in [:refunded, :failed, :retrying, :stuck] do
     :telemetry.execute(@refund_event, %{count: 1}, %{result: result})
   end
 
