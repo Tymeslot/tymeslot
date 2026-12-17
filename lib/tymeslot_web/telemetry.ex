@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Telemetry do
 
   import Telemetry.Metrics
 
+  alias Telemetry.Metrics.Counter
   alias Tymeslot.AppEnv
 
   @calendar_operations ~w(calendar_get_events_range calendar_create_event calendar_update_event
@@ -24,17 +25,26 @@ defmodule TymeslotWeb.Telemetry do
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    phoenix_metrics() ++
-      live_view_metrics() ++
-      repo_metrics() ++
-      job_metrics() ++
-      booking_metrics() ++
-      account_metrics() ++
-      payment_metrics() ++
-      integration_metrics() ++
-      email_metrics() ++
-      vm_metrics()
+    (phoenix_metrics() ++
+       live_view_metrics() ++
+       repo_metrics() ++
+       job_metrics() ++
+       booking_metrics() ++
+       account_metrics() ++
+       payment_metrics() ++
+       integration_metrics() ++
+       email_metrics() ++
+       vm_metrics())
+    |> Enum.map(&count_every_event/1)
   end
+
+  # A counter counts events whatever they measure, but the dashboard plots an
+  # event only when its measurements hold the counter's key, and the Phoenix,
+  # Oban and Swoosh events carry no `:count`.
+  defp count_every_event(%Counter{} = metric), do: %{metric | measurement: &one/1}
+  defp count_every_event(metric), do: metric
+
+  defp one(_measurements), do: 1
 
   defp phoenix_metrics do
     [

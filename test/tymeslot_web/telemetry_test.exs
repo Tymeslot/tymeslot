@@ -6,6 +6,8 @@ defmodule TymeslotWeb.TelemetryTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Phoenix.LiveDashboard.TelemetryListener
+  alias Telemetry.Metrics.Counter
   alias TymeslotWeb.Telemetry
 
   # Values that are unique to a person, a booking or a request. Each distinct
@@ -50,6 +52,18 @@ defmodule TymeslotWeb.TelemetryTest do
       events = MapSet.new(Telemetry.metrics(), & &1.event_name)
 
       assert MapSet.member?(events, [:tymeslot, :repo, :query])
+    end
+
+    test "plots every counter on the dashboard, whatever its event measures" do
+      counters = for %Counter{} = metric <- Telemetry.metrics(), do: %{metric | tags: []}
+
+      unplotted =
+        for metric <- counters,
+            TelemetryListener.extract_datapoint_for_metric(metric, %{duration: 5}, %{}) == nil,
+            do: metric.name
+
+      assert counters != []
+      assert unplotted == []
     end
 
     test "groups responses by status class" do
