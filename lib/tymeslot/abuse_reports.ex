@@ -12,8 +12,11 @@ defmodule Tymeslot.AbuseReports do
 
   Off unless `config :tymeslot, :abuse_reports_enabled` is true (the
   `ABUSE_REPORTS_ENABLED` variable): on an instance whose only host is its
-  operator, a report would only reach the person reported. While it is off
-  no page or email offers the link and the form is not served.
+  operator, a report would only reach the person reported. It also stays off
+  while admin alerts cannot reach anyone (`:admin_alerts_enabled` and a
+  valid `:admin_alert_email`), since the reporter is told the report will be
+  looked into. While it is off no page or email offers the link and the form
+  is not served.
   """
 
   alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
@@ -42,9 +45,12 @@ defmodule Tymeslot.AbuseReports do
           | {:error, Captcha.error()}
           | {:error, :not_found}
 
-  @doc "Whether this instance takes abuse reports."
+  @doc "Whether this instance takes abuse reports: switched on, with an admin alert recipient."
   @spec enabled?() :: boolean()
-  def enabled?, do: AppEnv.get_env(:tymeslot, :abuse_reports_enabled, false) == true
+  def enabled? do
+    AppEnv.get_env(:tymeslot, :abuse_reports_enabled, false) == true and
+      AdminAlerts.enabled?() and AdminAlerts.valid_email?(AdminAlerts.recipient())
+  end
 
   @doc "Whether reports are on and `username` is a profile's, so its page can be reported."
   @spec reportable?(String.t()) :: boolean()

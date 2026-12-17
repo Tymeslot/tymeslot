@@ -9,6 +9,7 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
   @moduletag :profiles
   @moduletag :unit
 
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
@@ -73,7 +74,7 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
 
   test "carries the profile's abuse report link while reports are on" do
     set_defaults(nil, nil)
-    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    enable_abuse_reports()
 
     assert %{report_url: url} = Profiles.public_legal_links(build(:profile, username: "jo-host"))
     assert url =~ ~r{/report/jo-host$}

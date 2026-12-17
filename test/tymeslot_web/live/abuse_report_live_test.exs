@@ -11,6 +11,7 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
   @moduletag :live
 
   import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.Test.CaptchaTestHelpers
@@ -21,7 +22,7 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
   setup :capture_scoped_admin_alerts
 
   setup do
-    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    enable_abuse_reports()
     use_provider(:none)
     %{profile: insert(:profile, username: "reported-#{System.unique_integer([:positive])}")}
   end

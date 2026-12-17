@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
@@ -32,7 +33,7 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
     |> stub(:get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
     |> stub(:get_booking_integration_info, fn _user_id -> {:error, :no_integration} end)
 
-    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    enable_abuse_reports()
     :ok
   end
 

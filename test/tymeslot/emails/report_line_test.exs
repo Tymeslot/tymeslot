@@ -11,7 +11,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
   @moduletag :emails
   @moduletag :security
 
-  import Tymeslot.ConfigTestHelpers
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.Factory
   import Tymeslot.MeetingTestHelpers
 
@@ -57,7 +57,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
     end
 
     test "names the host's page and the poll while reports are on" do
-      with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+      enable_abuse_reports()
       %{user: user} = create_user_with_profile(%{username: "poll-host"})
 
       assert ReportLine.for_host(user.id, poll: "tok") =~ ~r{/report/poll-host\?poll=tok$}
@@ -67,7 +67,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
 
   describe "meeting emails" do
     test "the attendee's confirmation carries the line naming the meeting" do
-      with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+      enable_abuse_reports()
       {meeting, details} = booked("line-host")
 
       assert details.abuse_report_url =~ ~r{/report/line-host\?meeting=#{meeting.uid}$}
@@ -80,7 +80,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
     end
 
     test "the host's own confirmation carries no line" do
-      with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+      enable_abuse_reports()
       {_meeting, details} = booked("own-copy-host")
 
       email = AppointmentConfirmation.render(:organizer, "host@example.com", details)
@@ -102,7 +102,7 @@ defmodule Tymeslot.Emails.ReportLineTest do
   end
 
   test "a poll invitation carries the line naming the poll" do
-    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    enable_abuse_reports()
     %{user: user} = create_user_with_profile(%{username: "inviting-host"})
     poll = insert(:poll, user: user)
     insert(:poll_time_slot, poll: poll)

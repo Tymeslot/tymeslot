@@ -239,7 +239,8 @@ config :tymeslot,
   # booking and poll pages and in guest emails, and the form behind it. Off
   # by default: on an instance whose only host is its operator, a report
   # would only reach the person reported. Set ABUSE_REPORTS_ENABLED=true to
-  # offer it; reports reach the admin alert recipient.
+  # offer it; it stays off until admin alerts are on with a recipient, who
+  # receives the reports.
   abuse_reports_enabled: false,
 
   # Repos whose connection pool `PoolPressureMonitor` watches. A downstream

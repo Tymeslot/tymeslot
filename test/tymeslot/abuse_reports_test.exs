@@ -3,6 +3,7 @@ defmodule Tymeslot.AbuseReportsTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Test.CaptchaTestHelpers
+  import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
@@ -20,7 +21,7 @@ defmodule Tymeslot.AbuseReportsTest do
   setup :capture_scoped_admin_alerts
 
   setup do
-    with_scoped_config(:tymeslot, :abuse_reports_enabled, true)
+    enable_abuse_reports()
     use_provider(:none)
 
     profile = insert(:profile, username: "host-#{System.unique_integer([:positive])}")
@@ -85,6 +86,19 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {:error, :disabled} = submit(profile, %{"reason" => "spam"})
       assert reports() == []
       refute_receive {:send_alert, _type, _payload}
+    end
+
+    test "refuses everything while admin alerts cannot reach anyone", %{profile: profile} do
+      with_scoped_config(:tymeslot, :admin_alert_email, nil)
+      assert {:error, :disabled} = submit(profile, %{"reason" => "spam"})
+
+      with_scoped_config(:tymeslot,
+        admin_alert_email: "operator@example.com",
+        admin_alerts_enabled: false
+      )
+
+      assert {:error, :disabled} = submit(profile, %{"reason" => "spam"})
+      assert reports() == []
     end
 
     test "answers a tripped honeypot as a success and stores nothing", %{profile: profile} do
@@ -159,6 +173,11 @@ defmodule Tymeslot.AbuseReportsTest do
   describe "report_url/2" do
     test "is nil while reports are off", %{profile: profile} do
       with_scoped_config(:tymeslot, :abuse_reports_enabled, false)
+      assert AbuseReports.report_url(profile) == nil
+    end
+
+    test "is nil while admin alerts cannot reach anyone", %{profile: profile} do
+      with_scoped_config(:tymeslot, :admin_alerts_enabled, false)
       assert AbuseReports.report_url(profile) == nil
     end
 
