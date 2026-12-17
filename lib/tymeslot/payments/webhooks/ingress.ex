@@ -49,6 +49,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   alias Tymeslot.Integrations.Stripe
   alias Tymeslot.Integrations.Stripe.WebhookSignature
   alias Tymeslot.MeetingPayments.Webhooks.WebhookRegistry, as: ConnectRegistry
+  alias Tymeslot.Payments.Telemetry
   alias Tymeslot.Payments.Webhooks.Idempotency
 
   @type endpoint :: :platform | :connect
@@ -82,6 +83,10 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   @spec process(endpoint(), binary(), String.t() | nil) :: result()
   def process(endpoint, raw_body, signature)
       when is_map_key(@endpoints, endpoint) and is_binary(raw_body) do
+    Telemetry.span_webhook(endpoint, fn -> deliver(endpoint, raw_body, signature) end)
+  end
+
+  defp deliver(endpoint, raw_body, signature) do
     spec = Map.fetch!(@endpoints, endpoint)
 
     with {:ok, registry} <- fetch_registry(endpoint),

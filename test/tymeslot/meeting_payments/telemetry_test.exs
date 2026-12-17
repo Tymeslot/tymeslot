@@ -9,6 +9,21 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Test.TelemetryCapture
 
+  describe "connect/2" do
+    test "a refusal reason outside the set the connect code returns is reported as other" do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting_payments, :connect]])
+
+      assert :ok = PaymentsTelemetry.connect(:refused, {:unexpected, "detail"})
+      assert :ok = PaymentsTelemetry.connect(:refused, :already_connected)
+
+      assert_received {[:tymeslot, :meeting_payments, :connect], ^ref, %{count: 1},
+                       %{stage: :refused, reason: :other}}
+
+      assert_received {[:tymeslot, :meeting_payments, :connect], ^ref, %{count: 1},
+                       %{stage: :refused, reason: :already_connected}}
+    end
+  end
+
   describe "emit_status_changed/3" do
     test "emits a telemetry event when from and to differ" do
       ref = TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])
@@ -149,6 +164,42 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
       assert metadata == %{currency: "usd", has_video: false}
       refute Map.has_key?(metadata, :user_id)
       refute Map.has_key?(metadata, :amount)
+    end
+
+    test "a payment in a currency outside the allowlist is reported as other" do
+      meeting = insert(:meeting, status: :awaiting_payment)
+
+      _bp =
+        insert(:booking_payment,
+          stripe_account_id: "acct_TEL_HOST",
+          meeting: meeting,
+          status: :pending,
+          currency: "jpy",
+          stripe_checkout_session_id: "cs_TEL_JPY"
+        )
+
+      ref =
+        TelemetryCapture.attach([[:tymeslot, :meeting_payments, :booking_payment, :succeeded]])
+
+      event = %{
+        "id" => "evt_TEL_JPY",
+        "account" => "acct_TEL_HOST",
+        "data" => %{
+          "object" => %{
+            "id" => "cs_TEL_JPY",
+            "client_reference_id" => meeting.id,
+            "payment_intent" => "pi_TEL_JPY",
+            "payment_status" => "paid",
+            "amount_total" => 5000,
+            "currency" => "jpy"
+          }
+        }
+      }
+
+      assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert_received {[:tymeslot, :meeting_payments, :booking_payment, :succeeded], ^ref,
+                       %{count: 1}, %{currency: "other", has_video: false}}
     end
 
     test "emits :idempotent_replay processed metadata on a replay" do

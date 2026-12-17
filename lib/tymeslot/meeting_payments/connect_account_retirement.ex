@@ -27,6 +27,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.MeetingPayments.Currency
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHolds
@@ -123,6 +124,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
            user.id
            |> retire(pending, &schedule_revocation/1)
            |> announce_after_commit() do
+      if account, do: Telemetry.connect(:disconnected)
       {:ok, %{cancelled_count: cancelled_count, outstanding_refunds_count: outstanding.count}}
     end
   end
@@ -162,7 +164,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  defp deauthorized_result({:ok, _cancelled_count}), do: :ok
+  defp deauthorized_result({:ok, _cancelled_count}), do: Telemetry.connect(:deauthorized)
   defp deauthorized_result({:error, :superseded}), do: :ok
   defp deauthorized_result({:error, _reason} = error), do: error
 

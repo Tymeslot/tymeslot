@@ -15,6 +15,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.AccountDeauthorizedTest do
   alias Tymeslot.Profiles
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.TelemetryCapture
+
+  @connect_event [:tymeslot, :meeting_payments, :connect]
 
   @connected_at ~U[2026-11-01 10:00:00Z]
 
@@ -85,6 +88,22 @@ defmodule Tymeslot.MeetingPayments.Webhooks.AccountDeauthorizedTest do
     refute_received {:expired_at_stripe, _id}
     assert_receive :expired
     refute_enqueued(worker: DeauthorizeConnectAccount)
+  end
+
+  test "a removal is reported as deauthorized once, and not for a replay or a stale event" do
+    {_user, account} = connected_host()
+    ref = TelemetryCapture.attach([@connect_event])
+
+    before_reconnect = DateTime.add(@connected_at, -60, :second)
+    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id, before_reconnect))
+    refute_received {@connect_event, ^ref, _measurements, _metadata}
+
+    event = event(account.stripe_account_id)
+    assert :ok = AccountDeauthorized.handle(event)
+    assert_received {@connect_event, ^ref, %{count: 1}, %{stage: :deauthorized, reason: :none}}
+
+    assert :ok = AccountDeauthorized.handle(event)
+    refute_received {@connect_event, ^ref, _measurements, _metadata}
   end
 
   test "a replayed event is harmless" do

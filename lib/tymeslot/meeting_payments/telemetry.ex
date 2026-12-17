@@ -2,7 +2,7 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
   @moduledoc """
   Telemetry helpers for the meeting-payments context.
 
-  Two event families are emitted from this module so dashboards and
+  These event families are emitted from this module so dashboards and
   log aggregators have a stable contract:
 
     * `[:tymeslot, :meeting_payments, :webhook, :received, :start | :stop | :exception]`
@@ -15,15 +15,47 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
       — emitted whenever a `booking_payment` row's `status` field actually
       changes value. Carries the previous and new status atoms plus a
       coarse `reason` so dashboards can attribute funnel transitions.
+    * `[:tymeslot, :meeting_payments, :booking_payment, :succeeded]`
+      — a booking was paid. Carries the payment `currency` (one of
+      `Currency.allowlist/0`, else `"other"`) and whether the meeting has a
+      video room.
+    * `[:tymeslot, :meeting_payments, :connect]` — a step of a host's Stripe
+      Connect lifecycle: `stage` is `:started`, `:connected`, `:refused`,
+      `:disconnected` or `:deauthorized`, and `reason` is `:none` or why a
+      step was refused.
+    * `[:tymeslot, :meeting_payments, :refund]` — the outcome of a refund
+      attempt: `:refunded`, `:failed` or `:retrying`.
 
   This module never queries the database itself; it just shapes telemetry
   payloads. Call sites pass the data they already have.
   """
 
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.MeetingPayments.Currency
 
   @webhook_event [:tymeslot, :meeting_payments, :webhook, :received]
   @status_changed_event [:tymeslot, :meeting_payments, :booking_payment, :status_changed]
+  @succeeded_event [:tymeslot, :meeting_payments, :booking_payment, :succeeded]
+  @connect_event [:tymeslot, :meeting_payments, :connect]
+  @refund_event [:tymeslot, :meeting_payments, :refund]
+
+  @connect_refusals [
+    :feature_disabled,
+    :insufficient_plan,
+    :feature_access_checker_failed,
+    :oauth_not_configured,
+    :reauthentication_required,
+    :already_connected,
+    :invalid_state,
+    :expired_state,
+    :user_mismatch,
+    :state_already_used,
+    :invalid_grant,
+    :oauth_failed,
+    :account_already_linked,
+    :unsupported_currency,
+    :cancelled
+  ]
 
   @typedoc "Reason for a booking_payment status transition."
   @type status_change_reason ::
@@ -45,6 +77,32 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
 
   @typedoc "Webhook processing outcome surfaced as telemetry metadata."
   @type webhook_processed :: :ok | :idempotent_replay | :skipped | :error
+
+  @typedoc "A step of a host's Stripe Connect lifecycle."
+  @type connect_stage :: :started | :connected | :refused | :disconnected | :deauthorized
+
+  @typedoc "Why a Connect step was refused; `:none` for every other stage."
+  @type connect_reason ::
+          :none
+          | :feature_disabled
+          | :insufficient_plan
+          | :feature_access_checker_failed
+          | :oauth_not_configured
+          | :reauthentication_required
+          | :already_connected
+          | :invalid_state
+          | :expired_state
+          | :user_mismatch
+          | :state_already_used
+          | :invalid_grant
+          | :oauth_failed
+          | :account_already_linked
+          | :unsupported_currency
+          | :cancelled
+          | :other
+
+  @typedoc "How an attempt at a refund ended."
+  @type refund_result :: :refunded | :failed | :retrying
 
   @doc "Telemetry event prefix for webhook handlers."
   @spec webhook_event() :: [atom()]
@@ -96,4 +154,57 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
       :ok
     end
   end
+
+  @doc """
+  Emits `[:tymeslot, :meeting_payments, :booking_payment, :succeeded]` for a
+  paid booking. A currency outside `Currency.allowlist/0` (an account opened
+  before the allowlist was enforced) is reported as `"other"`, so a stray
+  code never becomes a series of its own.
+  """
+  @spec payment_succeeded(String.t() | nil, boolean()) :: :ok
+  def payment_succeeded(currency, has_video?) when is_boolean(has_video?) do
+    currency = if Currency.allowed?(currency), do: currency, else: "other"
+
+    :telemetry.execute(@succeeded_event, %{count: 1}, %{currency: currency, has_video: has_video?})
+  end
+
+  @doc """
+  Emits `[:tymeslot, :meeting_payments, :connect]` for `stage`. `reason` says
+  why a `:refused` step was refused and is `:none` otherwise; a reason outside
+  the set the Connect code returns is reported as `:other`.
+  """
+  @spec connect(connect_stage(), term()) :: :ok
+  def connect(stage, reason \\ :none)
+      when stage in [:started, :connected, :refused, :disconnected, :deauthorized] do
+    :telemetry.execute(@connect_event, %{count: 1}, %{
+      stage: stage,
+      reason: connect_reason(reason)
+    })
+  end
+
+  @doc """
+  Emits the Connect event for the result of a step that can succeed or be
+  refused: `stage` when it returned `{:ok, _}`, otherwise `:refused` with the
+  error's reason. Returns `result` untouched.
+  """
+  @spec connect_result(result, :started | :connected) :: result when result: term()
+  def connect_result({:ok, _value} = result, stage) do
+    connect(stage)
+    result
+  end
+
+  def connect_result({:error, reason} = result, _stage) do
+    connect(:refused, reason)
+    result
+  end
+
+  @doc "Emits `[:tymeslot, :meeting_payments, :refund]` with the outcome of one attempt."
+  @spec refund(refund_result()) :: :ok
+  def refund(result) when result in [:refunded, :failed, :retrying] do
+    :telemetry.execute(@refund_event, %{count: 1}, %{result: result})
+  end
+
+  defp connect_reason(:none), do: :none
+  defp connect_reason(reason) when reason in @connect_refusals, do: reason
+  defp connect_reason(_reason), do: :other
 end

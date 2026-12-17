@@ -139,13 +139,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   defp paid_status(_status), do: :paid
 
   @spec emit_payment_succeeded(BookingPaymentSchema.t(), MeetingSchema.t()) :: :ok
-  def emit_payment_succeeded(paid, meeting) do
-    :telemetry.execute(
-      [:tymeslot, :meeting_payments, :booking_payment, :succeeded],
-      %{count: 1},
-      %{currency: paid.currency, has_video: not is_nil(meeting.video_integration_id)}
-    )
-  end
+  def emit_payment_succeeded(paid, meeting),
+    do: Telemetry.payment_succeeded(paid.currency, not is_nil(meeting.video_integration_id))
 
   @doc """
   The outcome of bringing an expired booking back for a late payment
