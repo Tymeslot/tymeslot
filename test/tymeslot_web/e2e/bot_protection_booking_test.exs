@@ -206,7 +206,7 @@ defmodule TymeslotWeb.E2E.BotProtectionBookingTest do
       return performance.getEntriesByType("resource").map((entry) => entry.name);
       """)
 
-    assert Enum.any?(names, &String.contains?(&1, "/assets/altcha-pbkdf2-worker")),
+    assert Enum.any?(names, &String.contains?(&1, "/assets/altcha-argon2id-worker")),
            "The ALTCHA worker was never fetched: #{inspect(names)}"
 
     conn

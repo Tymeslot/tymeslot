@@ -31,7 +31,7 @@ const SCRIPT_SRC = '/assets/altcha.js';
 const scriptSelector = `script[src="${SCRIPT_SRC}"]`;
 const CSS_HREF = '/assets/altcha-0123abcd.css';
 const linkSelector = `link[rel="stylesheet"][href="${CSS_HREF}"]`;
-const WORKER_SRC = '/assets/altcha-pbkdf2-worker-0123abcd.js';
+const WORKER_SRC = '/assets/altcha-argon2id-worker-0123abcd.js';
 
 class FakeWidget extends HTMLElement {
   constructor() {

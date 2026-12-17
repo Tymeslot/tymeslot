@@ -21,8 +21,9 @@ defmodule Tymeslot.Test.AltchaHelpers do
     * `:expires_at`: the expiry to sign (unix seconds, or `nil` for none)
     * `:tamper_signature`: when `true`, flips the signature after solving
     * `:tamper_solution`: when `true`, replaces the derived key with zeros
-    * `:memory_cost`: a memory cost (KiB) to sign into the parameters, which
-      PBKDF2 ignores when solving but a server must not accept
+    * `:memory_cost`: the memory cost (KiB) to sign and solve at, in place of
+      the one the server issues
+    * `:parallelism`: the lanes to sign and solve with, in place of one
   """
   @spec payload_with(keyword()) :: String.t()
   def payload_with(opts) do
@@ -30,10 +31,13 @@ defmodule Tymeslot.Test.AltchaHelpers do
 
     challenge =
       V2.create_challenge(%V2.CreateChallengeOptions{
-        algorithm: "PBKDF2/SHA-256",
+        algorithm: "ARGON2ID",
         cost: 1,
+        key_prefix: "0",
         expires_at: expires_at,
-        memory_cost: Keyword.get(opts, :memory_cost),
+        memory_cost: Keyword.get(opts, :memory_cost, Altcha.memory_cost()),
+        parallelism: Keyword.get(opts, :parallelism, 1),
+        derive_key_fn: &Altcha.derive_key/3,
         hmac_signature_secret: secret()
       })
 
@@ -55,7 +59,11 @@ defmodule Tymeslot.Test.AltchaHelpers do
   end
 
   defp encode(challenge, opts \\ []) do
-    solution = V2.solve_challenge(%V2.SolveChallengeOptions{challenge: challenge})
+    solution =
+      V2.solve_challenge(%V2.SolveChallengeOptions{
+        challenge: challenge,
+        derive_key_fn: &Altcha.derive_key/3
+      })
 
     solution =
       if opts[:tamper_solution],

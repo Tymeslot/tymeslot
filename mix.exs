@@ -124,6 +124,9 @@ defmodule Tymeslot.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:altcha, "~> 2.3"},
+      # Argon2id key derivation for ALTCHA's memory-hard challenges
+      # (`Tymeslot.Captcha.Altcha`), which the library leaves to the caller.
+      {:argon2_elixir, "~> 5.0"},
       {:joken, "~> 2.6"},
       {:bandit, "~> 1.8"},
       {:tz, "~> 0.28"},

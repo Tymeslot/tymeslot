@@ -480,7 +480,7 @@ config :esbuild,
   # already allows.
   altcha: [
     args:
-      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
+      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-argon2id-worker=vendor/altcha/argon2id-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ]

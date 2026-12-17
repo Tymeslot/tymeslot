@@ -9,7 +9,7 @@ defmodule Tymeslot.Captcha do
   `active?/1` and never name a provider.
 
   Callers rate-limit before calling `verify/3`: an ALTCHA check costs one
-  PBKDF2 derivation per attempt.
+  Argon2id derivation per attempt, in time and memory.
   """
 
   alias Tymeslot.AppEnv

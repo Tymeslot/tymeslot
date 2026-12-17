@@ -129,7 +129,8 @@ defmodule Tymeslot.Application do
       # Bounded, so a crash storm cannot spawn one database writer per crash
       {Task.Supervisor,
        name: ErrorTracking.task_supervisor(),
-       max_children: AppEnv.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)}
+       max_children: AppEnv.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)},
+      Tymeslot.Captcha.Altcha.Verifications
     ]
 
     # Services the request path and background jobs both rely on. One list

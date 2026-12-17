@@ -166,7 +166,7 @@ defmodule TymeslotWeb.Dev.CaptchaControllerTest do
       request(%{"cost" => "default"})
 
       assert Application.get_env(:tymeslot, Altcha)[:costs] == nil
-      assert Altcha.cost("standard") == 5_000
+      assert Altcha.cost("standard") == 2
     end
 
     test "default with no override before it changes nothing" do

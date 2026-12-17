@@ -9,7 +9,7 @@ defmodule TymeslotWeb.AltchaChallengeControllerTest do
     body = json_response(conn, 200)
 
     assert get_resp_header(conn, "cache-control") == ["no-store"]
-    assert body["parameters"]["algorithm"] == "PBKDF2/SHA-256"
+    assert body["parameters"]["algorithm"] == "ARGON2ID"
     assert is_integer(body["parameters"]["expiresAt"])
     assert byte_size(body["signature"]) > 0
   end
