@@ -15,6 +15,7 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Test.ReservingDemoProvider
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
   @moduletag :security
@@ -176,6 +177,14 @@ defmodule Tymeslot.AbuseReportsTest do
     test "is nil while admin alerts cannot reach anyone", %{profile: profile} do
       with_scoped_config(:tymeslot, :admin_alerts_enabled, false)
       assert AbuseReports.report_url(profile) == nil
+    end
+
+    test "is nil for a demo persona's page, which has no account to report" do
+      with_scoped_config(:tymeslot, :demo_provider, ReservingDemoProvider)
+      demo = %{username: ReservingDemoProvider.reserved_username()}
+
+      assert AbuseReports.report_url(demo) == nil
+      assert AbuseReports.report_url(%{username: "a-real-host"}) =~ ~r{/report/a-real-host$}
     end
 
     test "is nil for no profile or one without an address" do

@@ -26,6 +26,7 @@ defmodule Tymeslot.AbuseReports do
   alias Tymeslot.AppEnv
   alias Tymeslot.Captcha
   alias Tymeslot.Clock
+  alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Meetings
   alias Tymeslot.Polls
@@ -66,7 +67,9 @@ defmodule Tymeslot.AbuseReports do
 
   @doc """
   The address of the form that reports `profile`'s pages, or nil while
-  reports are off or the profile has no public address. `opts` names the
+  reports are off or the profile has no public address. A demo persona's
+  page (`Tymeslot.Demo.demo_username?/1`) has no account behind it to
+  report, so it gets nil too. `opts` names the
   poll (`poll:`, its public token) or meeting (`meeting:`, its uid) the
   report is about, which the form passes back on submit.
   """
@@ -75,7 +78,7 @@ defmodule Tymeslot.AbuseReports do
   def report_url(profile, opts \\ [])
 
   def report_url(%{username: username}, opts) when is_binary(username) and username != "" do
-    if enabled?() do
+    if enabled?() and not Demo.demo_username?(username) do
       UrlBuilder.abuse_report_url(
         username,
         Enum.reject(opts, fn {_key, value} -> value in [nil, ""] end)
