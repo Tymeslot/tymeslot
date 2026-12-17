@@ -33,6 +33,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     SeriesSessions,
     Styles,
@@ -92,6 +93,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
   end
 
   def render(:attendee, attendee_email, details) do
+    report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -108,6 +110,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
 
       organizer_details =
         TemplateHelper.build_organizer_details(details,
+          report_url: report_url,
           intent: :alert,
           eyebrow: dgettext("emails_booking_series", "Request sent"),
           stage_title: attendee_subject(details),
@@ -124,6 +127,7 @@ defmodule Tymeslot.Emails.Templates.SeriesRequest do
       |> subject(attendee_subject(details))
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(attendee_text(details, rule, intro, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

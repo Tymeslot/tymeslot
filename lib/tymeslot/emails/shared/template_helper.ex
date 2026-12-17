@@ -21,7 +21,8 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
           optional(:avatar_url) => String.t() | nil,
           optional(:title) => String.t() | nil,
           optional(:stage_title) => String.t(),
-          optional(:stage_subtitle) => String.t()
+          optional(:stage_subtitle) => String.t(),
+          optional(:report_url) => String.t() | nil
         }
 
   @typedoc """

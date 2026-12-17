@@ -21,6 +21,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   alias Tymeslot.Emails.Shared.{
     Buttons,
     MjmlEmail,
+    ReportLine,
     SeriesSessions,
     TemplateHelper,
     Text,
@@ -35,6 +36,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   @spec render(:attendee | :organizer, String.t(), Tymeslot.Emails.SeriesBuilder.t()) ::
           Swoosh.Email.t()
   def render(:attendee, attendee_email, details) do
+    report_url = ReportLine.url(details)
     locale = RecipientLocale.attendee_locale(details)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -51,6 +53,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_series", "Cancelled"),
           stage_title: attendee_subject(details),
@@ -67,6 +70,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
       |> subject(attendee_subject(details))
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(attendee_text(details, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(
         IcsGenerator.generate_series_cancel_attachment(
           details.sessions,

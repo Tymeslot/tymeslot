@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Styles,
     TemplateHelper,
     Text,
@@ -36,6 +37,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
   end
 
   defp render_current(%Meeting{reschedule_url: url} = meeting) when is_binary(url) do
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
@@ -83,6 +85,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
             "Hi %{name}, I need to reschedule our upcoming meeting. Could you please select a new time that works for you?",
             name: meeting.attendee_name
           ),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_requests", "Reschedule"),
           stage_title: dgettext("emails_booking_requests", "Let's find a new time"),
@@ -106,6 +109,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequest do
       )
       |> html_body(html_body)
       |> text_body(build_text_body(meeting, meeting_details, locale))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

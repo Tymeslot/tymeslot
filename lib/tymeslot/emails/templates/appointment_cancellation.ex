@@ -23,6 +23,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     TemplateHelper,
     Text,
     TextBodyHelper,
@@ -46,6 +47,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
         ) ::
           Swoosh.Email.t()
   def render(:attendee, attendee_email, %{seat_given_up: true} = appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     appointment_details = Formatting.without_location_note(appointment_details)
     locale = RecipientLocale.attendee_locale(appointment_details)
 
@@ -65,6 +67,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_changes", "Cancelled"),
           stage_title: dgettext("emails_booking_changes", "Spot cancelled"),
@@ -88,11 +91,13 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
       )
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(text_body_seat_given_up(appointment_details, meeting_details, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(cancel_ics_attachment(appointment_details, locale))
     end)
   end
 
   def render(:attendee, attendee_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     appointment_details = Formatting.without_location_note(appointment_details)
 
     locale = RecipientLocale.attendee_locale(appointment_details)
@@ -116,6 +121,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_changes", "Cancelled"),
           stage_title: dgettext("emails_booking_changes", "Meeting cancelled"),
@@ -143,11 +149,13 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
       )
       |> html_body(html_body)
       |> text_body(text_body_attendee(appointment_details, meeting_details, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(cancel_ics_attachment(appointment_details, locale))
     end)
   end
 
   def render(:guest, guest_email, appointment_details) do
+    report_url = ReportLine.url(appointment_details)
     appointment_details = Formatting.without_location_note(appointment_details)
 
     # Guests inherit the booker's locale, as their invitation does.
@@ -168,6 +176,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
       organizer_details =
         TemplateHelper.build_organizer_details(appointment_details,
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_changes", "Cancelled"),
           stage_title: dgettext("emails_booking_changes", "Meeting cancelled"),
@@ -194,6 +203,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
       )
       |> html_body(html_body)
       |> text_body(text_body_guest(appointment_details, meeting_details, guest_name, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(cancel_ics_attachment(appointment_details, locale))
     end)
   end

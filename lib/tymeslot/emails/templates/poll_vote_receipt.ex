@@ -16,6 +16,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
     Formatting,
     MjmlEmail,
     PollHost,
+    ReportLine,
     TemplateHelper,
     Text
   }
@@ -36,6 +37,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
   @spec render(PollSchema.t(), PollParticipantSchema.t(), String.t()) :: Swoosh.Email.t()
   def render(%PollSchema{} = poll, %PollParticipantSchema{} = participant, voting_url)
       when is_binary(voting_url) do
+    report_url = ReportLine.for_host(poll.user_id, poll: poll.token)
     locale = Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale()
     host_name = PollHost.display_name(poll)
 
@@ -47,6 +49,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
           mjml_content(poll, responses, voting_url),
           dgettext("emails_polls", "Your responses to %{title}", title: poll.title),
           dgettext("emails_polls", "Your responses to %{title} count now.", title: poll.title),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_polls", "Poll"),
           stage_title: dgettext("emails_polls", "Thanks for voting"),
@@ -64,6 +67,7 @@ defmodule Tymeslot.Emails.Templates.PollVoteReceipt do
       |> subject(dgettext("emails_polls", "Your responses to \"%{title}\"", title: poll.title))
       |> html_body(html_body)
       |> text_body(build_text_body(poll, responses, voting_url))
+      |> ReportLine.put_text(report_url)
     end)
   end
 

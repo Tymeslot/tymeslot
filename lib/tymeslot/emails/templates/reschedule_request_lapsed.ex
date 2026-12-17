@@ -24,6 +24,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
     Formatting,
     MeetingComponents,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -42,6 +43,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
 
   @spec render(Meeting.t()) :: Swoosh.Email.t()
   def render(%Meeting{} = meeting) do
+    report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
     booking_page_url = MeetingLinks.booking_page_url(meeting)
 
@@ -78,6 +80,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
           mjml_content,
           headline(),
           preheader(meeting),
+          report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_requests", "No longer held"),
           stage_title: headline(),
@@ -96,6 +99,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
       )
       |> html_body(html_body)
       |> text_body(text_body_for(meeting, details, booking_page_url, locale))
+      |> ReportLine.put_text(report_url)
       |> attachment(cancellation_ics(meeting, locale))
     end)
   end

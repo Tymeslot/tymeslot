@@ -15,6 +15,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
   alias Tymeslot.Emails.Shared.{
     Formatting,
     MjmlEmail,
+    ReportLine,
     Sanitise,
     Styles,
     TemplateHelper,
@@ -65,7 +66,9 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
       :currency,
       :is_full_refund?,
       :locale,
-      :email_sender
+      :email_sender,
+      # The booking's abuse report link (`ReportLine`), nil while reports are off.
+      :abuse_report_url
     ]
 
     @type t :: %__MODULE__{
@@ -123,7 +126,8 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
               do: dgettext("emails_booking_changes", "Your payment was refunded."),
               else: dgettext("emails_booking_changes", "A partial refund was issued.")
             ),
-          stage_subtitle: refund_subtitle(context, refunded_amount)
+          stage_subtitle: refund_subtitle(context, refunded_amount),
+          report_url: context.abuse_report_url
         )
 
       html_body = TemplateHelper.compile_template(mjml_content, organizer_details)
@@ -146,6 +150,7 @@ defmodule Tymeslot.Emails.Templates.BookingPaymentRefunded do
       )
       |> html_body(html_body)
       |> text_body(text_body(context, refunded_amount, original_amount, has_name?, host_name))
+      |> ReportLine.put_text(context.abuse_report_url)
     end)
   end
 
