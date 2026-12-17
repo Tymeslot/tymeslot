@@ -54,9 +54,11 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
   @doc """
   Runs the deletion of `user_id` if it is pending and due. `force: true`
   skips the last-admin check, for a release-shell deletion forced past it.
-  `trigger: :operator` says an operator started the deletion, rather than the
-  account's grace period running out (`:grace_elapsed`, the default); it is
-  only what the deletion is reported as.
+  `trigger` says who started the deletion: `:user` (the account holder asked
+  for it), `:operator`, `:invitation_revoked` (an admin cancelled a pending
+  invitation) or `:grace_elapsed`, the grace period running out. A job queued
+  without a trigger reads as `:grace_elapsed`, which is also the default here.
+  It is only what the deletion is reported as.
   """
   @spec run(integer(), keyword()) :: outcome()
   def run(user_id, opts \\ []) when is_integer(user_id) do

@@ -111,7 +111,40 @@ defmodule Tymeslot.Security.TelemetryTest do
       assert {:error, :rate_limited, _message} =
                RateLimiter.check_connection_test_rate_limit(:custom, {:user, 7})
 
-      assert_received {@refused, ^ref, %{count: 1}, %{limit: "custom_video_connection"}}
+      assert_received {@refused, ^ref, %{count: 1}, %{limit: :custom_video_connection}}
+    end
+
+    test "every connection-test bucket counts under an atom label" do
+      buckets = [
+        caldav: :caldav_connection,
+        nextcloud: :nextcloud_connection,
+        mirotalk: :mirotalk_connection,
+        whereby: :whereby_connection,
+        custom: :custom_video_connection,
+        kmeet: :kmeet_connection,
+        jitsi: :jitsi_connection,
+        nextcloud_talk: :nextcloud_talk_connection,
+        ics_url: :ics_url_connection,
+        oauth: :oauth_connection,
+        discovery: :calendar_discovery
+      ]
+
+      for {bucket, label} <- buckets do
+        scope = {:user, System.unique_integer([:positive])}
+        ref = TelemetryCapture.attach([@refused])
+
+        refusal =
+          Enum.find_value(1..40, fn _attempt ->
+            case RateLimiter.check_connection_test_rate_limit(bucket, scope) do
+              {:error, :rate_limited, _message} = refused -> refused
+              :ok -> nil
+            end
+          end)
+
+        assert {:error, :rate_limited, _message} = refusal
+        assert_received {@refused, ^ref, %{count: 1}, %{limit: ^label}}
+        refute_received {@refused, ^ref, _measurements, _metadata}
+      end
     end
 
     test "an auth flow that logs the refusal again does not count it a second time", %{ref: ref} do
@@ -264,6 +297,25 @@ defmodule Tymeslot.Security.TelemetryTest do
 
       assert_received {@captcha, ^ref, %{count: 1},
                        %{form: :booking, provider: :recaptcha, result: :unavailable}}
+    end
+
+    test "a Google outage lets signup, booking and contact through, counted as unchecked",
+         %{ref: ref} do
+      CaptchaTestHelpers.use_provider(:recaptcha, booking_enabled: true, signup_enabled: true)
+      params = CaptchaTestHelpers.booking_captcha_params(:recaptcha)
+
+      for form <- [:booking, :signup, :contact] do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+          {:error, %Req.TransportError{reason: :nxdomain}}
+        end)
+
+        assert Captcha.verify(form, params, %{}) == :ok
+
+        assert_received {@captcha, ^ref, %{count: 1},
+                         %{form: ^form, provider: :recaptcha, result: :unchecked}}
+      end
+
+      refute_received {@captcha, ^ref, _measurements, _metadata}
     end
 
     test "reCAPTCHA with its toggle on but no keys runs no check", %{ref: ref} do

@@ -123,7 +123,9 @@ defmodule Tymeslot.Captcha do
   Verifies the token in `params` for `form`.
 
   `params` is the map that holds the token field. Returns `:ok` when the
-  check is off or passes, `{:error, :captcha_failed}` when the check ran and
+  check is off or passes (or, under reCAPTCHA, when Google could not be reached
+  and the submission is let through, which the telemetry counts as
+  `:unchecked`), `{:error, :captcha_failed}` when the check ran and
   failed (a payload replayed, or an ALTCHA widget that could not fetch a
   challenge and asks the visitor to try again), `{:error, :captcha_unavailable}`
   when the visitor's browser could not run it (script blocked, no payload), and
@@ -143,7 +145,9 @@ defmodule Tymeslot.Captcha do
   end
 
   # What the check came to: `:passed`, `:skipped` (the provider or the form's
-  # toggle is off, so nothing ran) or the error `verify/3` answers.
+  # toggle is off, so nothing ran), `:unchecked` (reCAPTCHA's verdict service
+  # could not be reached, and the submission was let through) or the error
+  # `verify/3` answers.
   defp check(:none, _form, _params, _metadata), do: :skipped
   defp check(:recaptcha, form, params, metadata), do: verify_recaptcha(form, params, metadata)
 
@@ -152,6 +156,7 @@ defmodule Tymeslot.Captcha do
 
   defp result_tag(:passed), do: :passed
   defp result_tag(:skipped), do: :skipped
+  defp result_tag(:unchecked), do: :unchecked
   defp result_tag({:error, :captcha_failed}), do: :failed
   defp result_tag({:error, :captcha_unavailable}), do: :unavailable
   defp result_tag({:error, :captcha_insecure_context}), do: :insecure_context
@@ -189,16 +194,19 @@ defmodule Tymeslot.Captcha do
   defp verify_recaptcha(form, params, metadata) do
     if toggle_on?(form) do
       token = params[@recaptcha_field]
-      recaptcha_result(token, RecaptchaHelpers.verify(form, token, metadata))
+      recaptcha_result(token, RecaptchaHelpers.verify_reporting_outage(form, token, metadata))
     else
       :skipped
     end
   end
 
-  # `RecaptchaHelpers.verify/3` answers `:ok` without a check when the keys are
-  # missing (see `recaptcha_active?/1`).
+  # `RecaptchaHelpers.verify_reporting_outage/3` answers `:ok` without a check
+  # when the keys are missing (see `recaptcha_active?/1`).
   defp recaptcha_result(_token, :ok),
     do: if(recaptcha_keys_present?(), do: :passed, else: :skipped)
+
+  # Google could not be reached and the submission went through unchecked.
+  defp recaptcha_result(_token, {:ok, :service_unavailable}), do: :unchecked
 
   defp recaptcha_result(_token, {:ok, _details}), do: :passed
 

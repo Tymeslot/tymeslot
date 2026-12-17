@@ -21,7 +21,7 @@ defmodule Tymeslot.Auth.TelemetryTest do
   alias Tymeslot.Auth.OAuth.UserRegistration
   alias Tymeslot.Auth.{Registration, UserTokenQueries}
   alias Tymeslot.Security.{Password, RateLimiter, Token}
-  alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.Test.{JobRefusal, TelemetryCapture}
 
   @password "Password123!"
   @signed_up [:tymeslot, :auth, :signed_up]
@@ -166,7 +166,9 @@ defmodule Tymeslot.Auth.TelemetryTest do
       assert {:ok, :reset_initiated, _message} = PasswordReset.initiate_reset(user.email, opts)
       assert_received {@password_reset, ^ref, %{count: 1}, %{stage: :requested}}
 
-      assert {:error, :invalid_token, _message} = PasswordReset.verify_token("not-a-token")
+      assert {:error, :invalid_token, _message} =
+               PasswordReset.reset_password("not-a-token", "NewPass456!", "NewPass456!", opts)
+
       assert_received {@password_reset, ^ref, %{count: 1}, %{stage: :token_invalid}}
 
       {:ok, _user, token} = AccountTokens.issue(:reset, user)
@@ -177,6 +179,19 @@ defmodule Tymeslot.Auth.TelemetryTest do
                PasswordReset.reset_password(token, "NewPass456!", "NewPass456!", opts)
 
       assert_received {@password_reset, ^ref, %{count: 1}, %{stage: :completed}}
+    end
+
+    test "checking a link counts nothing, however often the page re-checks it" do
+      user = insert(:user)
+      {:ok, _user, token} = AccountTokens.issue(:reset, user)
+      ref = TelemetryCapture.attach([@password_reset])
+
+      for _render <- 1..3 do
+        assert {:error, :invalid_token, _message} = PasswordReset.verify_token("not-a-token")
+        assert {:ok, _user, _message} = PasswordReset.verify_token(token)
+      end
+
+      refute_received {@password_reset, ^ref, _measurements, _metadata}
     end
 
     test "a rejected new password completes nothing and is not an invalid link" do
@@ -314,6 +329,18 @@ defmodule Tymeslot.Auth.TelemetryTest do
       {:ok, other} = Invitations.invite(admin, "second-#{n}@example.com")
       assert {:ok, _revoked} = Invitations.revoke(admin, other.id)
       assert_received {@admin_action, ^ref, %{count: 1}, %{action: :revoke_invitation}}
+    end
+
+    test "a resend whose email cannot be queued is not counted", %{admin: admin} do
+      {:ok, user} =
+        Invitations.invite(admin, "unsent-#{System.unique_integer([:positive])}@example.com")
+
+      ref = TelemetryCapture.attach([@admin_action])
+
+      JobRefusal.refuse_inserts(JobRefusal.action("send_account_invitation"))
+
+      assert {:error, :email_not_sent} = Invitations.resend(admin, user.id)
+      refute_received {@admin_action, ^ref, _measurements, _metadata}
     end
 
     test "a refused invitation counts nothing" do

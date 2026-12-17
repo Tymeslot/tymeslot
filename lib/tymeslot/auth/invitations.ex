@@ -130,9 +130,12 @@ defmodule Tymeslot.Auth.Invitations do
          :ok <- ensure_available(),
          {:ok, user} <- fetch_pending(user_id),
          {:ok, user, token} <- AccountTokens.issue(:invitation, user) do
-      Telemetry.admin_action(:resend_invitation)
       log_invitation(:account_invitation_resent, actor, user)
-      deliver(user, token)
+
+      with {:ok, user} <- deliver(user, token) do
+        Telemetry.admin_action(:resend_invitation)
+        {:ok, user}
+      end
     end
   end
 

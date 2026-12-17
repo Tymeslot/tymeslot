@@ -236,7 +236,9 @@ defmodule Tymeslot.Auth.PasswordReset do
   end
 
   @doc """
-  Verifies a password reset token without consuming it.
+  Verifies a password reset token without consuming it. Emits no telemetry:
+  the page re-checks the link on every render and reconnect, so only a
+  submitted reset counts an unusable link.
 
   ## Returns
     - {:ok, user, message} on success
@@ -246,12 +248,8 @@ defmodule Tymeslot.Auth.PasswordReset do
           {:ok, UserSchema.t(), String.t()} | {:error, atom(), String.t()}
   def verify_token(token) do
     case fetch_reset_token(token) do
-      {:ok, user} ->
-        {:ok, user, dgettext("auth", "Token verified successfully.")}
-
-      {:error, reason, message} ->
-        report_token_failure(reason)
-        {:error, reason, message}
+      {:ok, user} -> {:ok, user, dgettext("auth", "Token verified successfully.")}
+      {:error, reason, message} -> {:error, reason, message}
     end
   end
 
