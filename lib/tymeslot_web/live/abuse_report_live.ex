@@ -10,7 +10,8 @@ defmodule TymeslotWeb.AbuseReportLive do
   back to `Tymeslot.AbuseReports.submit/3`, which keeps them only when they
   belong to the page.
 
-  Served only while reports are on; otherwise the address is a 404.
+  Served only while reports are on and for a username that is a profile's;
+  otherwise the address is a 404.
   """
 
   use TymeslotWeb, :live_view
@@ -29,8 +30,6 @@ defmodule TymeslotWeb.AbuseReportLive do
 
   @impl Phoenix.LiveView
   def mount(%{"username" => username}, _session, socket) do
-    unless AbuseReports.enabled?(), do: raise(NotFoundError)
-
     {:ok,
      assign(socket,
        page_title: dgettext("booking_manage", "Report this page"),
@@ -43,8 +42,11 @@ defmodule TymeslotWeb.AbuseReportLive do
   end
 
   @impl Phoenix.LiveView
-  def handle_params(params, _uri, socket),
-    do: {:noreply, assign(socket, poll: params["poll"], meeting: params["meeting"])}
+  def handle_params(params, _uri, socket) do
+    unless AbuseReports.reportable?(socket.assigns.username), do: raise(NotFoundError)
+
+    {:noreply, assign(socket, poll: params["poll"], meeting: params["meeting"])}
+  end
 
   @impl Phoenix.LiveView
   def handle_event("validate", %{@param_root => params}, socket),

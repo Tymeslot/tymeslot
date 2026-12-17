@@ -46,6 +46,11 @@ defmodule Tymeslot.AbuseReports do
   @spec enabled?() :: boolean()
   def enabled?, do: AppEnv.get_env(:tymeslot, :abuse_reports_enabled, false) == true
 
+  @doc "Whether reports are on and `username` is a profile's, so its page can be reported."
+  @spec reportable?(String.t()) :: boolean()
+  def reportable?(username) when is_binary(username),
+    do: enabled?() and Profiles.get_profile_by_username(username) != nil
+
   @doc "The reasons a report can give, in the order the form offers them."
   @spec reasons() :: [AbuseReportSchema.reason()]
   defdelegate reasons, to: AbuseReportSchema

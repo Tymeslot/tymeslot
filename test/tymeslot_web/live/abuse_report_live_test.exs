@@ -88,8 +88,14 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
     assert Repo.all(AbuseReportSchema) == []
   end
 
-  test "says so when the page does not exist", %{conn: conn} do
-    {:ok, view, _html} = live(conn, ~p"/report/nobody-here-at-all")
+  test "is not found for a username that is no profile's", %{conn: conn} do
+    assert_raise TymeslotWeb.NotFoundError, fn -> live(conn, ~p"/report/nobody-here-at-all") end
+  end
+
+  test "says so when the page is gone by the time the report is sent",
+       %{conn: conn, profile: profile} do
+    {:ok, view, _html} = live(conn, ~p"/report/#{profile.username}")
+    Repo.delete!(profile)
 
     assert submit(view, %{reason: "spam"}) =~ "There is no page at this address to report."
     assert Repo.all(AbuseReportSchema) == []
