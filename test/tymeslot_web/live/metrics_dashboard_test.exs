@@ -21,6 +21,13 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       assert html =~ "tymeslot.booking.created.count"
     end
 
+    # The endpoint carries no request logger plug for the page to read.
+    test "offers no Request Logger page", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/admin/metrics/home")
+
+      refute html =~ "Request Logger"
+    end
+
     test "is not found when the admin UI is switched off", %{conn: conn} do
       with_scoped_config(:tymeslot, enable_admin_ui: false)
 

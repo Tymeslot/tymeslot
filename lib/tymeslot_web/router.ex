@@ -408,11 +408,13 @@ defmodule TymeslotWeb.Router do
 
   # The metrics dashboard (`Phoenix.LiveDashboard` over
   # `TymeslotWeb.Telemetry.metrics/0`), behind the same checks as the admin
-  # pages above; its hooks recheck admin status on every event. Its charts
-  # show only what arrives while the page is open. Nothing on it can change
-  # the running system: killing a process is off and no environment variable
-  # is shown. The Ecto stats page needs ecto_psql_extras, which is not
-  # installed, so it is left out.
+  # pages above; its hooks keep rechecking admin status once it is open
+  # (`TymeslotWeb.Hooks.EnsureAdminHook`). Its charts show only what
+  # arrives while the page is open. Nothing on it can change the running
+  # system: killing a process is off and no environment variable is shown.
+  # The Ecto stats page needs ecto_psql_extras, which is not installed, and
+  # the Request Logger page needs its plug in the endpoint, which is not
+  # there, so both are left out.
   scope "/admin" do
     pipe_through [
       :browser,
@@ -430,6 +432,7 @@ defmodule TymeslotWeb.Router do
       ],
       live_session_name: :admin_metrics,
       ecto_repos: [],
+      request_logger: false,
       allow_destructive_actions: false
   end
 
