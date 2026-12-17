@@ -215,13 +215,15 @@ defmodule TymeslotWeb.Endpoint do
 
   plug Plug.RequestId
   plug TymeslotWeb.Plugs.CorrelationId
-  # Derive client IP from proxy headers. RemoteIp reads no application config,
-  # so its options belong here. `headers:` narrows its default list to the two
-  # the socket path reads: `forwarded` and `x-client-ip` would let a client that
-  # a proxy does not strip them from name its own rate-limit key. `clients:` and
-  # `proxies:` are MFAs so the `:trust_private_client_ips` flag and the
-  # `:trusted_proxies` ranges are read at runtime.
-  plug RemoteIp,
+  # Derive client IP from proxy headers, on a connection from a loopback,
+  # private or trusted proxy peer only (see `TrustedRemoteIpPlug`). The options
+  # are `RemoteIp`'s, which reads no application config, so they belong here.
+  # `headers:` narrows its default list to the two the socket path reads:
+  # `forwarded` and `x-client-ip` would let a client that a proxy does not strip
+  # them from name its own rate-limit key. `clients:` and `proxies:` are MFAs so
+  # the `:trust_private_client_ips` flag and the `:trusted_proxies` ranges are
+  # read at runtime.
+  plug TymeslotWeb.Plugs.TrustedRemoteIpPlug,
     headers: ~w[x-forwarded-for x-real-ip],
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
@@ -307,9 +309,9 @@ defmodule TymeslotWeb.Endpoint do
   defp path_prefix?([segment | pattern], [segment | rest]), do: path_prefix?(pattern, rest)
   defp path_prefix?(_pattern, _path_info), do: false
 
-  # Called by RemoteIp on every request. Local functions rather than MFAs
-  # naming `ClientIP` directly, so the plug options add no compile-time
-  # dependency from the endpoint.
+  # Called by RemoteIp on every request it runs for. Local functions rather
+  # than MFAs naming `ClientIP` directly, so the plug options add no
+  # compile-time dependency from the endpoint.
   @doc false
   @spec remote_ip_clients() :: [String.t()]
   def remote_ip_clients, do: ClientIP.remote_ip_clients()

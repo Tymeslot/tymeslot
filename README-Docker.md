@@ -373,7 +373,11 @@ Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table abo
 
 ### Behind a CDN or load balancer
 
-Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes, live page connections) on the visitor address it reads from `X-Forwarded-For` and `X-Real-IP`. Private proxy addresses are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor: every visitor routed through one edge then resolves to that edge and shares its rate limits. Once they open more than 600 live page connections a minute between them, further pages load but do not respond to clicks until a retry gets through.
+Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes, live page connections) and its site-wide ban on the visitor's address. A source that sends five scanner probes (requests for `/.env`, `/wp-admin` and the like) in ten minutes, or trips three different rate limits, is refused on every page with `429 Too Many Requests` for ten minutes, twice as long with each repeat, up to an hour.
+
+Tymeslot reads the visitor's address from `X-Forwarded-For` and `X-Real-IP` only on a connection from a loopback or private address (a reverse proxy on the same host or Docker network) or from a range in `TRUSTED_PROXIES`. A connection from anywhere else, such as a visitor reaching a port you published straight to the internet, counts as coming from its own address, so nobody can claim someone else's address by sending those headers.
+
+Private proxy addresses in the headers are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor. Without `TRUSTED_PROXIES`, every visitor routed through one edge resolves to that edge's address, and they share more than its rate limits: one scanner probing your site through that edge gets the edge banned, and every real visitor behind it is refused along with the scanner. Once they open more than 600 live page connections a minute between them, further pages also load but do not respond to clicks until a retry gets through. Behind a CDN, listing its ranges is therefore required, not an optimisation.
 
 Set `TRUSTED_PROXIES` to the proxy's published ranges so they are skipped too:
 
@@ -383,7 +387,7 @@ Set `TRUSTED_PROXIES` to the proxy's published ranges so they are skipped too:
 TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,2400:cb00::/32
 ```
 
-- Unset or empty (the default) trusts no public range.
+- Unset or empty (the default) trusts no public range. On Railway, whose edge connects from `100.64.0.0/10`, that range is trusted automatically.
 - Tymeslot refuses to start if an entry is not a valid address or range.
 - List only ranges that belong to your proxy provider: anything that can connect from a listed range can name an arbitrary visitor address.
 

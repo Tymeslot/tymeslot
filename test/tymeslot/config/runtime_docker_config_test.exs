@@ -188,6 +188,29 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  describe "the trusted proxy ranges" do
+    test "are TRUSTED_PROXIES alone off Railway" do
+      assert docker_config(%{
+               "PHX_HOST" => "cal.example.com",
+               "TRUSTED_PROXIES" => "173.245.48.0/20"
+             })[
+               :trusted_proxies
+             ] == ["173.245.48.0/20"]
+
+      assert docker_config(%{"PHX_HOST" => "cal.example.com"})[:trusted_proxies] == []
+    end
+
+    test "add Railway's edge range on Railway, alongside TRUSTED_PROXIES" do
+      railway = %{"PHX_HOST" => "cal.example.com", "RAILWAY_ENVIRONMENT_ID" => "env-1"}
+
+      assert docker_config(railway)[:trusted_proxies] == ["100.64.0.0/10"]
+
+      assert docker_config(Map.put(railway, "TRUSTED_PROXIES", "173.245.48.0/20"))[
+               :trusted_proxies
+             ] == ["173.245.48.0/20", "100.64.0.0/10"]
+    end
+  end
+
   # What a `docker exec` shell has on an install that sets none of these: the
   # image's own ENV lines, and no entrypoint exports.
   describe "in the Docker image with no host or email variables" do

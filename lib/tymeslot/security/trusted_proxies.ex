@@ -13,6 +13,8 @@ defmodule Tymeslot.Security.TrustedProxies do
 
   alias Tymeslot.Infrastructure.EnvValue
 
+  @railway_edge ["100.64.0.0/10"]
+
   @typedoc "A parsed range: its address and prefix length."
   @type block :: {:inet.ip_address(), non_neg_integer()}
 
@@ -34,6 +36,22 @@ defmodule Tymeslot.Security.TrustedProxies do
     Enum.each(entries, &parse!/1)
     entries
   end
+
+  @doc """
+  The ranges the hosting platform's own edge proxy connects from, given the
+  process environment, added to `TRUSTED_PROXIES` by `config/runtime.exs`.
+
+  Railway's edge names the visitor in `X-Real-IP` and connects from the
+  shared address space `100.64.0.0/10`, which Railway does not publish as a
+  contract but is where its edge addresses are observed. The range is not a
+  private one, so without it every visitor would resolve to the edge: one
+  rate-limit allowance for all of them and, once a scanner got that address
+  banned, all of them refused. Railway sets `RAILWAY_ENVIRONMENT_ID` on every
+  deployment; elsewhere this is `[]`.
+  """
+  @spec platform_ranges(%{optional(String.t()) => String.t()}) :: [String.t()]
+  def platform_ranges(%{"RAILWAY_ENVIRONMENT_ID" => id}) when id != "", do: @railway_edge
+  def platform_ranges(_env), do: []
 
   @doc """
   Parses one entry into a `t:block/0`, raising `ArgumentError` if it is not an

@@ -345,10 +345,14 @@ if config_env() == :prod do
   # are proxy hops rather than visitors. Like the flag above, this one key drives
   # the LiveView socket path and, through `ClientIP.remote_ip_proxies/0`, the
   # `RemoteIp` plug. An entry that does not parse stops the release here rather
-  # than raising inside `RemoteIp` on every request.
+  # than raising inside `RemoteIp` on every request. The ranges a hosting
+  # platform's own edge connects from are added to the operator's list.
   config :tymeslot,
          :trusted_proxies,
-         Tymeslot.Security.TrustedProxies.from_env(System.get_env("TRUSTED_PROXIES"))
+         Enum.uniq(
+           Tymeslot.Security.TrustedProxies.from_env(System.get_env("TRUSTED_PROXIES")) ++
+             Tymeslot.Security.TrustedProxies.platform_ranges(System.get_env())
+         )
 
   # Configure Oban for production
   # Queue definitions in config.exs are loaded at runtime by application.ex
