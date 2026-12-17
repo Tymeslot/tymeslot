@@ -1,0 +1,182 @@
+defmodule Tymeslot.AbuseReports.Alerting do
+  @moduledoc """
+  Tells the operator about abuse reports in bundles: at most one
+  `:abuse_report_received` admin alert an hour for the whole instance, each
+  carrying every report not yet sent, about however many pages.
+
+  A report stored more than an hour after the last alert is sent at once.
+  One stored sooner waits for `Tymeslot.Workers.AbuseReportAlertWorker`,
+  queued once for the end of that hour, which sends everything still unsent.
+  `alerted_at` marks the reports an alert carried, so none is sent twice,
+  and any left behind (a lost job, say) goes out with the next alert. Every
+  decision is taken under one advisory lock, so two reports stored together
+  cannot both open a new hour.
+  """
+
+  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
+  alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Repo
+  alias Tymeslot.Workers.AbuseReportAlertWorker
+
+  # The shortest time between two alerts.
+  @interval_minutes 60
+  # How far back each page's count of reports looks.
+  @recent_days 30
+  # How many reports an alert quotes; the rest are counted.
+  @quoted 25
+  # How much of each reporter's text it quotes.
+  @details_length 300
+  # How many pages the alert's summary names.
+  @summary_pages 5
+  # The context keys of the quoted reports, `report_01` onwards, so the rows
+  # sort in the order the reports came in.
+  @quote_keys Enum.map(
+                1..@quoted,
+                &:"report_#{String.pad_leading(Integer.to_string(&1), 2, "0")}"
+              )
+
+  @doc """
+  Sends the waiting reports now if the last alert is at least an hour old,
+  else makes sure the end of that hour is queued. Called in the transaction
+  that stores a report, so the report and the decision commit together.
+  """
+  @spec report_stored() :: :ok
+  def report_stored do
+    under_lock(fn now ->
+      case next_alert_at(now) do
+        :now -> send_unsent(now)
+        due -> queue(due)
+      end
+    end)
+  end
+
+  @doc "Sends every report not yet sent, in one alert; nothing when there is none."
+  @spec send_unsent() :: :ok
+  def send_unsent, do: under_lock(&send_unsent/1)
+
+  defp under_lock(fun) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        :ok = AbuseReportQueries.lock_alerting()
+        fun.(Clock.utc_now())
+      end)
+
+    :ok
+  end
+
+  defp next_alert_at(now) do
+    with %DateTime{} = last <- AbuseReportQueries.last_alerted_at(),
+         due = DateTime.add(last, @interval_minutes, :minute),
+         true <- DateTime.after?(due, now) do
+      due
+    else
+      _no_alert_this_hour -> :now
+    end
+  end
+
+  defp queue(due) do
+    {:ok, _job} = AbuseReportAlertWorker.schedule(due)
+    :ok
+  end
+
+  defp send_unsent(now) do
+    case AbuseReportQueries.unalerted() do
+      [] ->
+        :ok
+
+      reports ->
+        :ok = AbuseReportQueries.mark_alerted(Enum.map(reports, & &1.id), now)
+        alert(reports, now)
+    end
+  end
+
+  defp alert([first | _rest] = reports, now) do
+    pages = pages(reports)
+    since = DateTime.add(now, -@recent_days, :day)
+    recent = AbuseReportQueries.count_by_host_since(Enum.map(pages, & &1.host_user_id), since)
+    {quoted, unquoted} = Enum.split(reports, @quoted)
+
+    AdminAlerts.report(:abuse_report_received,
+      summary: summary(reports, pages),
+      context:
+        Map.merge(
+          %{
+            report_count: length(reports),
+            page_count: length(pages),
+            first_report_id: first.id,
+            report_ids: Enum.map(reports, & &1.id),
+            reasons: reasons(reports),
+            pages: Enum.map_join(pages, "; ", &page_line(&1, recent)),
+            unquoted_count: length(unquoted),
+            recent_days: @recent_days
+          },
+          quotes(quoted)
+        )
+    )
+  end
+
+  # One entry per host, in the order their first waiting report came in,
+  # under the username of their latest report.
+  defp pages(reports) do
+    reports
+    |> Enum.group_by(& &1.host_user_id)
+    |> Enum.map(fn {host_user_id, [first | _rest] = host_reports} ->
+      latest = List.last(host_reports)
+
+      %{
+        host_user_id: host_user_id,
+        username: latest.username,
+        profile_id: latest.profile_id,
+        count: length(host_reports),
+        first_at: first.inserted_at
+      }
+    end)
+    |> Enum.sort_by(& &1.first_at, DateTime)
+  end
+
+  defp summary(reports, pages) do
+    named = pages |> Enum.take(@summary_pages) |> Enum.map_join(", ", &"/#{&1.username}")
+    others = length(pages) - @summary_pages
+    more = if others > 0, do: " and #{others} more", else: ""
+
+    "#{length(reports)} abuse report(s) about #{named}#{more}"
+  end
+
+  defp reasons(reports) do
+    reports
+    |> Enum.frequencies_by(& &1.reason)
+    |> Enum.sort_by(fn {reason, count} -> {-count, reason} end)
+    |> Enum.map_join(", ", fn {reason, count} -> "#{count} #{reason}" end)
+  end
+
+  defp page_line(page, recent) do
+    profile = if page.profile_id, do: "profile #{page.profile_id}", else: "account deleted"
+
+    "/#{page.username} (user #{page.host_user_id}, #{profile}): #{page.count} new, " <>
+      "#{Map.get(recent, page.host_user_id, 0)} in the last #{@recent_days} days"
+  end
+
+  # One context row per quoted report. The reporter's words come last in
+  # the row: they are free text from the public internet.
+  defp quotes(reports),
+    do:
+      @quote_keys
+      |> Enum.zip(reports)
+      |> Map.new(fn {key, report} -> {key, quote_line(report)} end)
+
+  defp quote_line(%AbuseReportSchema{} = report) do
+    about =
+      [poll: report.poll_id, meeting: report.meeting_id]
+      |> Enum.reject(fn {_kind, id} -> is_nil(id) end)
+      |> Enum.map_join(fn {kind, id} -> ", #{kind} #{id}" end)
+
+    details =
+      case report.details do
+        text when is_binary(text) and text != "" -> ": " <> String.slice(text, 0, @details_length)
+        _none -> ""
+      end
+
+    "##{report.id} /#{report.username}, #{report.reason}#{about}#{details}"
+  end
+end

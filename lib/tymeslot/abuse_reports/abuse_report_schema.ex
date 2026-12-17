@@ -35,6 +35,7 @@ defmodule Tymeslot.AbuseReports.AbuseReportSchema do
           meeting_id: Ecto.UUID.t() | nil,
           reason: reason() | nil,
           details: String.t() | nil,
+          alerted_at: DateTime.t() | nil,
           inserted_at: DateTime.t() | nil
         }
 
@@ -46,6 +47,7 @@ defmodule Tymeslot.AbuseReports.AbuseReportSchema do
     belongs_to(:meeting, MeetingSchema, type: :binary_id)
     field(:reason, Ecto.Enum, values: @reasons)
     field(:details, :string)
+    field(:alerted_at, :utc_datetime)
 
     timestamps(type: :utc_datetime, updated_at: false)
   end

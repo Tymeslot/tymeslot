@@ -1,5 +1,6 @@
 defmodule Tymeslot.AbuseReportsTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Test.CaptchaTestHelpers
@@ -14,6 +15,7 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
+  alias Tymeslot.Workers.AbuseReportAlertWorker
 
   @moduletag :security
 
@@ -35,7 +37,7 @@ defmodule Tymeslot.AbuseReportsTest do
   defp reports, do: Repo.all(AbuseReportSchema)
 
   describe "submit/3" do
-    test "stores the report and raises one alert carrying it", %{profile: profile} do
+    test "stores the report and alerts it at once", %{profile: profile} do
       assert {:ok, report} =
                submit(profile, %{"reason" => "phishing", "details" => "Asks for my bank login"})
 
@@ -44,20 +46,14 @@ defmodule Tymeslot.AbuseReportsTest do
       assert report.details == "Asks for my bank login"
 
       assert_receive {:send_alert, :abuse_report_received, payload}
-      assert payload.profile_id == profile.id
-      assert payload.username == profile.username
-      assert payload.reason == :phishing
-      assert payload.recent_count == 1
-      assert payload.details == "Asks for my bank login"
+      assert {payload.report_count, payload.report_ids} == {1, [report.id]}
+      assert payload.pages =~ "/#{profile.username} (user #{profile.user_id}"
+
+      assert payload.report_01 ==
+               "##{report.id} /#{profile.username}, phishing: Asks for my bank login"
+
       refute_receive {:send_alert, _type, _payload}
-    end
-
-    test "counts the page's earlier reports in the alert", %{profile: profile} do
-      assert {:ok, _first} = submit(profile, %{"reason" => "spam"})
-      assert_receive {:send_alert, :abuse_report_received, %{recent_count: 1}}
-
-      assert {:ok, _second} = submit(profile, %{"reason" => "spam"}, source: "203.0.113.41")
-      assert_receive {:send_alert, :abuse_report_received, %{recent_count: 2}}
+      assert %AbuseReportSchema{alerted_at: %DateTime{}} = Repo.reload!(report)
     end
 
     test "names the profile's own poll and meeting", %{profile: profile} do
@@ -208,6 +204,80 @@ defmodule Tymeslot.AbuseReportsTest do
     end
   end
 
+  describe "alerting" do
+    setup %{profile: profile} do
+      assert {:ok, first} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.1")
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: [_first]}}
+      %{first: first}
+    end
+
+    test "holds the reports of the next hour, about any page, for one alert", %{profile: profile} do
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+
+      assert {:ok, second} = submit(profile, %{"reason" => "phishing"}, source: "198.51.100.2")
+      assert {:ok, third} = submit(other, %{"reason" => "spam"}, source: "198.51.100.3")
+      refute_receive {:send_alert, _type, _payload}
+
+      assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(due, Clock.utc_now(), :minute), 60, 1
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert {payload.report_ids, payload.page_count} == {[second.id, third.id], 2}
+      assert payload.reasons == "1 phishing, 1 spam"
+
+      assert payload.pages =~
+               "/#{profile.username} (user #{profile.user_id}, profile #{profile.id}): 1 new, 2 in the last 30 days"
+
+      assert payload.pages =~
+               "/#{other.username} (user #{other.user_id}, profile #{other.id}): 1 new, 1 in the last 30 days"
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      refute_receive {:send_alert, _type, _payload}
+    end
+
+    test "sends at once after the hour, with any report left waiting", %{profile: profile} do
+      assert {:ok, waiting} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+      refute_receive {:send_alert, _type, _payload}
+
+      an_hour_ago = DateTime.truncate(DateTime.add(Clock.utc_now(), -61, :minute), :second)
+      Repo.update_all(AbuseReportSchema, set: [alerted_at: an_hour_ago])
+
+      Repo.update_all(from(r in AbuseReportSchema, where: r.id == ^waiting.id),
+        set: [alerted_at: nil]
+      )
+
+      assert {:ok, latest} = submit(profile, %{"reason" => "other"}, source: "198.51.100.3")
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [waiting.id, latest.id]
+    end
+
+    test "quotes the first 25 reports and counts the rest", %{profile: profile} do
+      for n <- 1..26 do
+        assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
+      end
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert {payload.report_count, payload.unquoted_count} == {26, 1}
+      assert Map.has_key?(payload, :report_25)
+      refute Map.has_key?(payload, :report_26)
+
+      assert AlertTypes.format_message(:abuse_report_received, payload) ==
+               "26 abuse report(s) about 1 page(s): 26 spam. 1 more are stored but not quoted below."
+    end
+
+    test "still sends a report whose account is deleted before the alert", %{profile: profile} do
+      assert {:ok, waiting} = submit(profile, %{"reason" => "phishing"}, source: "198.51.100.2")
+      assert {:ok, _deleted} = AccountDeletion.delete_account(profile.user)
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert payload.report_ids == [waiting.id]
+      assert payload.pages =~ "/#{profile.username} (user #{profile.user_id}, account deleted)"
+    end
+  end
+
   describe "an account that is reported and then deleted" do
     test "leaves its reports, with the host they were made against", %{profile: profile} do
       assert {:ok, report} = submit(profile, %{"reason" => "phishing"})
@@ -222,29 +292,27 @@ defmodule Tymeslot.AbuseReportsTest do
   end
 
   describe "the admin alert" do
-    test "reads as one line with the reporter's words last" do
+    test "reads as one line of counts, without the reporters' words" do
       message =
         AlertTypes.format_message(:abuse_report_received, %{
-          username: "bob",
-          profile_id: 7,
-          poll_id: "p-1",
-          meeting_id: nil,
-          reason: :phishing,
-          recent_count: 3,
-          recent_days: 30,
-          report_id: 42,
-          details: "fake login"
+          report_count: 3,
+          page_count: 2,
+          reasons: "2 phishing, 1 spam",
+          unquoted_count: 0,
+          report_01: "#1 /bob, phishing: fake login"
         })
 
-      assert message ==
-               "Abuse report (phishing) about /bob (profile 7, poll p-1): 3 report(s) against " <>
-                 "this page in the last 30 days, stored as abuse report 42. Details: fake login"
+      assert message == "3 abuse report(s) about 2 page(s): 2 phishing, 1 spam."
     end
 
-    test "is deduplicated per page, not per report" do
-      key = AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 7, report_id: 1})
-      assert key == AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 7, report_id: 2})
-      refute key == AlertTypes.dedup_key(:abuse_report_received, %{profile_id: 8, report_id: 1})
+    test "is deduplicated per bundle, so no bundle hides another" do
+      key = AlertTypes.dedup_key(:abuse_report_received, %{first_report_id: 1, page_count: 1})
+
+      assert key ==
+               AlertTypes.dedup_key(:abuse_report_received, %{first_report_id: 1, page_count: 2})
+
+      refute key ==
+               AlertTypes.dedup_key(:abuse_report_received, %{first_report_id: 2, page_count: 1})
     end
   end
 end

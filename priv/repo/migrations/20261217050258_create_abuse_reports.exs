@@ -21,6 +21,8 @@ defmodule Tymeslot.Repo.Migrations.CreateAbuseReports do
       add(:meeting_id, references(:meetings, type: :binary_id, on_delete: :nilify_all))
       add(:reason, :string, null: false)
       add(:details, :text)
+      # Set when an admin alert carries the report (`Tymeslot.AbuseReports.Alerting`).
+      add(:alerted_at, :utc_datetime)
 
       timestamps(type: :utc_datetime, updated_at: false)
     end
@@ -31,9 +33,11 @@ defmodule Tymeslot.Repo.Migrations.CreateAbuseReports do
       )
     )
 
-    create(index(:abuse_reports, [:profile_id, :inserted_at]))
+    create(index(:abuse_reports, [:profile_id]))
+    create(index(:abuse_reports, [:host_user_id, :inserted_at]))
     create(index(:abuse_reports, [:poll_id]))
     create(index(:abuse_reports, [:meeting_id]))
     create(index(:abuse_reports, [:inserted_at]))
+    create(index(:abuse_reports, [:alerted_at]))
   end
 end

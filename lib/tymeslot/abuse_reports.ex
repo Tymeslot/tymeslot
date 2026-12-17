@@ -6,8 +6,9 @@ defmodule Tymeslot.AbuseReports do
   A booking page or poll shows owner-written content to anyone with the link,
   and its emails go out under the instance's sender, so the people who see
   phishing or spam are the ones who can tell the operator about it. Each
-  report is stored and raises an `:abuse_report_received` admin alert; a
-  report never changes the page by itself, and nothing about it ever reaches
+  report is stored and sent to the operator in an admin alert, bundled with
+  the others of its hour (`Tymeslot.AbuseReports.Alerting`); a report never
+  changes the page by itself, and nothing about it ever reaches
   the page's owner, who may be the one doing the harm.
 
   Off unless `config :tymeslot, :abuse_reports_enabled` is true (the
@@ -21,7 +22,7 @@ defmodule Tymeslot.AbuseReports do
   A report outlives the account it is about (`AbuseReportSchema`).
   """
 
-  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
+  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema, Alerting}
   alias Tymeslot.AppEnv
   alias Tymeslot.Captcha
   alias Tymeslot.Clock
@@ -30,13 +31,9 @@ defmodule Tymeslot.AbuseReports do
   alias Tymeslot.Polls
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
+  alias Tymeslot.Repo
   alias Tymeslot.Security.{Honeypot, RateLimiter}
   alias Tymeslot.Utils.UrlBuilder
-
-  # How far back the alert counts earlier reports against the same page.
-  @recent_days 30
-  # How much of the reporter's text the alert quotes.
-  @alert_details_length 500
 
   @type target_opts :: [poll: String.t() | nil, meeting: String.t() | nil]
 
@@ -118,14 +115,15 @@ defmodule Tymeslot.AbuseReports do
          :ok <- Captcha.verify(:contact, params, %{ip: source, form: "abuse_report"}),
          %ProfileSchema{} = profile <-
            Profiles.get_profile_by_username(username) || {:error, :not_found},
-         {:ok, report} <-
-           AbuseReportQueries.insert(
-             AbuseReportSchema.create_changeset(form, target(profile, opts))
-           ) do
-      alert(report, profile)
-      {:ok, report}
-    end
+         do: record(form, target(profile, opts))
   end
+
+  @doc """
+  Sends every report not yet sent to the operator, in one alert, for
+  `Tymeslot.Workers.AbuseReportAlertWorker`.
+  """
+  @spec send_unsent_alerts() :: :ok
+  defdelegate send_unsent_alerts, to: Alerting, as: :send_unsent
 
   @doc """
   Deletes the reports made more than `days` days ago, for
@@ -141,6 +139,21 @@ defmodule Tymeslot.AbuseReports do
 
   defp check_form(%Ecto.Changeset{valid?: true}), do: :ok
   defp check_form(changeset), do: {:error, Map.put(changeset, :action, :insert)}
+
+  # The report and the decision to alert it commit together, so a stored
+  # report is always either sent or waiting for the next alert.
+  defp record(form, target) do
+    Repo.transaction(fn ->
+      case AbuseReportQueries.insert(AbuseReportSchema.create_changeset(form, target)) do
+        {:ok, report} ->
+          :ok = Alerting.report_stored()
+          report
+
+        {:error, changeset} ->
+          Repo.rollback(changeset)
+      end
+    end)
+  end
 
   defp target(profile, opts) do
     %{
@@ -169,23 +182,4 @@ defmodule Tymeslot.AbuseReports do
   end
 
   defp owned_meeting_id(_uid, _user_id), do: nil
-
-  defp alert(report, profile) do
-    since = DateTime.add(Clock.utc_now(), -@recent_days, :day)
-
-    AdminAlerts.report(:abuse_report_received,
-      summary: "Abuse report about /#{profile.username}",
-      context: %{
-        report_id: report.id,
-        profile_id: profile.id,
-        username: profile.username,
-        reason: report.reason,
-        poll_id: report.poll_id,
-        meeting_id: report.meeting_id,
-        recent_count: AbuseReportQueries.count_for_profile_since(profile.id, since),
-        recent_days: @recent_days,
-        details: report.details && String.slice(report.details, 0, @alert_details_length)
-      }
-    )
-  end
 end

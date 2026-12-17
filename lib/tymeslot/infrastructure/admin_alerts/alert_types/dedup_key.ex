@@ -47,10 +47,10 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     # reason, so key on the reason rather than the path: one alert per cause.
     upload_delete_failed: {:reason_code, "unknown"},
     stripe_webhook_secret_missing: {:env_var, nil},
-    # Reports against one page arrive in runs, and each alert carries the
-    # page's recent count, so one alert per page is enough to act on; every
-    # report is stored whether it is alerted or not.
-    abuse_report_received: {:profile_id, "unknown"}
+    # `Tymeslot.AbuseReports.Alerting` already bundles reports into at most
+    # one alert an hour, and each carries only reports no alert has carried:
+    # none is a repeat, so the key is the bundle's first report.
+    abuse_report_received: {:first_report_id, "unknown"}
   }
 
   @doc """

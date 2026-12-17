@@ -65,8 +65,8 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
              Repo.all(AbuseReportSchema)
 
     assert report.profile_id == profile.id
-    assert_receive {:send_alert, :abuse_report_received, %{profile_id: profile_id}}
-    assert profile_id == profile.id
+    assert_receive {:send_alert, :abuse_report_received, %{report_ids: report_ids}}
+    assert report_ids == [report.id]
   end
 
   test "keeps the poll the link was given for", %{conn: conn, profile: profile} do
