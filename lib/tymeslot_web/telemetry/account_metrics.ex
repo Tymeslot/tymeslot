@@ -6,11 +6,11 @@ defmodule TymeslotWeb.Telemetry.AccountMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       sign_in_metrics() ++
         account_change_metrics() ++ onboarding_metrics() ++ admin_metrics() ++ analytics_metrics(),
       "accounts"

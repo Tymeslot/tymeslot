@@ -6,7 +6,7 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   # The `error.type` values Stripe documents, and `api_connection_error`, which
   # the Stripe client reports when no response arrived.
@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       payment_metrics() ++
         webhook_metrics() ++ connect_metrics() ++ refund_metrics() ++ stripe_metrics(),
       "payments"

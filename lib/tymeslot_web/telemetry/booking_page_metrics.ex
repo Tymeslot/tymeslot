@@ -7,11 +7,11 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
   import Telemetry.Metrics
 
   alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       page_metrics() ++
         availability_metrics() ++
         visitor_metrics() ++

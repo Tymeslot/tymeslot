@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @calendar_operations ~w(calendar_get_events_range calendar_create_event calendar_update_event
                           calendar_delete_event calendar_fetch_event calendar_find_moved_event)a
@@ -17,7 +17,7 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       lifecycle_metrics() ++
         sync_metrics() ++
         provider_operation_metrics() ++

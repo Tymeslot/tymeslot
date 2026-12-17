@@ -9,11 +9,11 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       lifecycle() ++ submissions() ++ requests() ++ host_made() ++ dashboard(),
       "bookings"
     )

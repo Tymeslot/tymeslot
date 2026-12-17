@@ -5,11 +5,11 @@ defmodule TymeslotWeb.Telemetry.NotificationMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       [
         summary("swoosh.deliver.stop.duration", unit: {:native, :millisecond}),
         counter("swoosh.deliver.stop.count",

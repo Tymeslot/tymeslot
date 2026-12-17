@@ -7,14 +7,14 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
   import Telemetry.Metrics
 
   alias Tymeslot.AppEnv
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
     phoenix_metrics() ++
       live_view_metrics() ++
       cache_metrics() ++
-      Telemetry.tab(repo_metrics(), "database") ++
+      Dashboard.tab(repo_metrics(), "database") ++
       vm_metrics()
   end
 

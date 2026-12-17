@@ -14,7 +14,7 @@ defmodule TymeslotWeb.MetricsDashboardTest do
     setup :admin_conn
 
     test "shows the application metrics", %{conn: conn} do
-      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=tymeslot")
+      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=bookings")
 
       assert html =~ "tymeslot.booking.created.count"
     end

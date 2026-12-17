@@ -5,11 +5,11 @@ defmodule TymeslotWeb.Telemetry.SecurityMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       sign_in_metrics() ++ rate_limit_metrics() ++ ban_metrics() ++ captcha_metrics(),
       "security"
     )

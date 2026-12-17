@@ -5,11 +5,11 @@ defmodule TymeslotWeb.Telemetry.JobMetrics do
 
   import Telemetry.Metrics
 
-  alias TymeslotWeb.Telemetry
+  alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    Telemetry.tab(
+    Dashboard.tab(
       [
         summary("oban.job.stop.duration",
           tags: [:queue, :worker],
