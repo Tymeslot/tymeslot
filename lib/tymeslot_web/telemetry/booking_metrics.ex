@@ -7,7 +7,8 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
   dashboard's meetings list, whose events the host triggers.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 
@@ -28,7 +29,8 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
       ),
       counter("tymeslot.booking.cancelled.count",
         tags: [:by],
-        description: "Cancellations by the host, by the booker or by deleting the calendar event"
+        description:
+          "Cancellations by the host, by the booker or by deleting the calendar event. A group meeting counts once per seat, as bookings made do"
       ),
       counter("tymeslot.booking.rescheduled.count",
         tags: [:by],
@@ -49,14 +51,15 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
   defp submissions do
     [
       summary("tymeslot.booking.submit.stop.duration",
-        tags: [:kind],
+        tags: [:submission],
         unit: {:native, :millisecond},
-        description: "How long the booker waits for the booking form to be processed"
+        description:
+          "How long the booker waits for the booking form to be processed, by what it asked for: a new booking, a series or a reschedule"
       ),
       counter("tymeslot.booking.submit.stop.count",
-        tags: [:kind, :outcome],
+        tags: [:submission, :outcome],
         description:
-          "Booking form submissions that reached the booking rules, by what they asked for and how they ended"
+          "Booking form submissions that reached the booking rules, by what they asked for (a new booking, a series or a reschedule) and how they ended"
       ),
       counter("tymeslot.booking.submit_refused.count",
         event_name: "tymeslot.booking.submit.stop",

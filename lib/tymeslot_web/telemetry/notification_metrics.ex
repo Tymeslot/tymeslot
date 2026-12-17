@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Telemetry.NotificationMetrics do
   Email delivery, and the notifications sent to hosts' automation channels.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 
@@ -11,13 +12,18 @@ defmodule TymeslotWeb.Telemetry.NotificationMetrics do
   def metrics do
     Dashboard.tab(
       [
-        summary("swoosh.deliver.stop.duration", unit: {:native, :millisecond}),
+        summary("swoosh.deliver.stop.duration",
+          unit: {:native, :millisecond},
+          description: "Time the mail provider took to accept an email"
+        ),
         counter("swoosh.deliver.stop.count",
           tags: [:result],
           tag_values: &delivery_result/1,
           description: "Emails handed to the mail provider, by outcome"
         ),
-        counter("swoosh.deliver.exception.count"),
+        counter("swoosh.deliver.exception.count",
+          description: "Email deliveries that raised before the mail provider answered"
+        ),
         counter("tymeslot.email.job.count",
           tags: [:action, :result],
           description:

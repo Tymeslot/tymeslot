@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Telemetry.AccountMetrics do
   admin's user management. Failed sign-ins are in `SecurityMetrics`.
   """
 
-  import Telemetry.Metrics
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 

@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Telemetry.SecurityMetrics do
   Abuse signals: refused requests, bans, failed sign-ins and captcha results.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 
@@ -67,7 +68,7 @@ defmodule TymeslotWeb.Telemetry.SecurityMetrics do
       counter("tymeslot.captcha.verified.count",
         tags: [:form, :provider, :result],
         description:
-          "Bot checks on public forms, by form, provider and result. Skipped means no check ran; a reCAPTCHA outage that lets a submission through counts as passed."
+          "Bot checks on public forms, by form, provider and result. Skipped means no check ran; unchecked means the captcha service could not be reached and the submission was let through."
       )
     ]
   end

@@ -2,11 +2,14 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
   @moduledoc """
   Calendar and video providers: connecting and losing them, their syncs,
   operations and health checks, the outbound HTTP behind them and the circuit
-  breakers around them. These events measure their own durations in
+  breakers around them. The calendar sync span measures its duration in
+  native time units, like any span; the provider operations, health checks,
+  connection tests, outbound requests and parser report theirs in
   milliseconds.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 
@@ -30,7 +33,11 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
             description:
               "Circuit breaker transitions, by what the breaker guards. Never by the breaker's name, which can hold a host"
           ),
-          summary("tymeslot.parser.performance.duration", tags: [:parser], unit: :millisecond)
+          summary("tymeslot.parser.performance.duration",
+            tags: [:parser],
+            unit: :millisecond,
+            description: "Time to parse iCalendar data, by parser"
+          )
         ],
       "integrations"
     )
@@ -100,7 +107,11 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
 
     Enum.flat_map(operations, fn event ->
       [
-        summary(event ++ [:duration], tags: [:provider, :status], unit: :millisecond),
+        summary(event ++ [:duration],
+          tags: [:provider, :status],
+          unit: :millisecond,
+          description: "Time a call to the provider took, by whether it succeeded"
+        ),
         counter(event ++ [:count],
           tags: [:provider, :status],
           description: "Calls to the provider, by whether they succeeded"
@@ -113,7 +124,8 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
     [
       summary("tymeslot.integration.health_check.duration",
         tags: [:type, :provider, :success],
-        unit: :millisecond
+        unit: :millisecond,
+        description: "Time a scheduled health check of an integration took"
       ),
       counter("tymeslot.integration.health_check.count",
         tags: [:type, :provider, :success],
@@ -140,7 +152,8 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
       summary("tymeslot.http.request.duration",
         tags: [:method, :status_class],
         tag_values: &request_tags/1,
-        unit: :millisecond
+        unit: :millisecond,
+        description: "Time an outbound request took, by method and status class"
       ),
       counter("tymeslot.http.request.count",
         tags: [:status_class],

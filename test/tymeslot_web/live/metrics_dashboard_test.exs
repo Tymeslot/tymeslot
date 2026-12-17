@@ -19,6 +19,21 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       assert html =~ "tymeslot.booking.created.count"
     end
 
+    test "files the platform metrics under one tab of their own", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=platform")
+
+      assert html =~ "tymeslot.crash_reporter.dropped.count"
+      assert html =~ "tymeslot.cache.lookup.count"
+      assert html =~ "vm.memory.total"
+      assert html =~ "phoenix.endpoint.stop.duration"
+    end
+
+    test "has no request logger page", %{conn: conn} do
+      assert_raise Phoenix.LiveDashboard.PageNotFound, fn ->
+        get(conn, "/admin/metrics/request_logger")
+      end
+    end
+
     test "is not found when the admin UI is switched off", %{conn: conn} do
       with_scoped_config(:tymeslot, enable_admin_ui: false)
 

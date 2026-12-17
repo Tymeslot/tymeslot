@@ -1,21 +1,22 @@
 defmodule TymeslotWeb.Telemetry.PlatformMetrics do
   @moduledoc """
-  Requests, LiveViews, database queries and the VM. The VM measurements come
-  from `:telemetry_poller`'s default poller.
+  Requests, LiveViews, caches, database queries and the VM. The VM
+  measurements come from `:telemetry_poller`'s default poller.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias Tymeslot.AppEnv
   alias TymeslotWeb.Telemetry, as: Dashboard
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics do
-    phoenix_metrics() ++
-      live_view_metrics() ++
-      cache_metrics() ++
-      Dashboard.tab(repo_metrics(), "database") ++
-      vm_metrics()
+    Dashboard.tab(
+      phoenix_metrics() ++
+        live_view_metrics() ++ cache_metrics() ++ repo_metrics() ++ vm_metrics(),
+      "platform"
+    )
   end
 
   defp phoenix_metrics do
@@ -31,10 +32,17 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       ),
       summary("phoenix.router_dispatch.stop.duration",
         tags: [:route],
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time the matched route took to answer, by route"
       ),
-      counter("phoenix.router_dispatch.exception.count", tags: [:route]),
-      summary("phoenix.socket_connected.duration", unit: {:native, :millisecond}),
+      counter("phoenix.router_dispatch.exception.count",
+        tags: [:route],
+        description: "Requests whose route raised, by route"
+      ),
+      summary("phoenix.socket_connected.duration",
+        unit: {:native, :millisecond},
+        description: "Time to accept or refuse a socket connection"
+      ),
       counter("phoenix.socket_connected.count",
         tags: [:result, :transport],
         description: "Socket connection attempts, accepted or refused, by transport"
@@ -43,7 +51,10 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
         tags: [:status],
         description: "Error pages rendered, by HTTP status"
       ),
-      counter("tymeslot.crash_reporter.dropped.count")
+      counter("tymeslot.crash_reporter.dropped.count",
+        description:
+          "Crashes the error tracker did not record because every one of its reporting tasks was busy"
+      )
     ]
   end
 
@@ -64,26 +75,31 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       summary("phoenix.live_view.mount.stop.duration",
         tags: [:view],
         tag_values: &live_view/1,
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time a LiveView took to mount, by view"
       ),
       summary("phoenix.live_view.handle_params.stop.duration",
         tags: [:view],
         tag_values: &live_view/1,
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time a LiveView took to handle its params, by view"
       ),
       summary("phoenix.live_view.handle_event.stop.duration",
         tags: [:view],
         tag_values: &live_view/1,
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time a LiveView took to handle an event, by view"
       ),
       summary("phoenix.live_component.handle_event.stop.duration",
         tags: [:component],
         tag_values: &live_component/1,
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time a LiveComponent took to handle an event, by component"
       ),
       counter("phoenix.live_view.handle_event.exception.count",
         tags: [:view],
-        tag_values: &live_view/1
+        tag_values: &live_view/1,
+        description: "LiveViews that crashed handling an event"
       ),
       counter("phoenix.live_view.mount.exception.count",
         tags: [:view],
@@ -119,23 +135,45 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
           unit: {:native, :millisecond},
           description: "Wait for a pool connection"
         ),
-        summary(prefix ++ [:query_time], tags: [:source], unit: {:native, :millisecond})
+        summary(prefix ++ [:query_time],
+          tags: [:source],
+          unit: {:native, :millisecond},
+          description: "Time the database spent on a query, without the wait for a connection"
+        )
       ]
     end)
   end
 
   defp vm_metrics do
     [
-      summary("vm.memory.total", unit: {:byte, :megabyte}),
-      summary("vm.memory.processes", unit: {:byte, :megabyte}),
-      summary("vm.memory.binary", unit: {:byte, :megabyte}),
-      summary("vm.memory.ets", unit: {:byte, :megabyte}),
-      summary("vm.total_run_queue_lengths.total"),
-      summary("vm.total_run_queue_lengths.cpu"),
-      summary("vm.total_run_queue_lengths.io"),
-      last_value("vm.system_counts.process_count"),
-      last_value("vm.system_counts.atom_count"),
-      last_value("vm.system_counts.port_count")
+      summary("vm.memory.total",
+        unit: {:byte, :megabyte},
+        description: "Memory the VM has allocated"
+      ),
+      summary("vm.memory.processes",
+        unit: {:byte, :megabyte},
+        description: "Memory held by processes"
+      ),
+      summary("vm.memory.binary",
+        unit: {:byte, :megabyte},
+        description: "Memory held by binaries"
+      ),
+      summary("vm.memory.ets",
+        unit: {:byte, :megabyte},
+        description: "Memory held by ETS tables"
+      ),
+      summary("vm.total_run_queue_lengths.total",
+        description: "Processes waiting to run, across every scheduler"
+      ),
+      summary("vm.total_run_queue_lengths.cpu",
+        description: "Processes waiting for a CPU scheduler"
+      ),
+      summary("vm.total_run_queue_lengths.io",
+        description: "Processes waiting for a dirty IO scheduler"
+      ),
+      last_value("vm.system_counts.process_count", description: "Processes running"),
+      last_value("vm.system_counts.atom_count", description: "Atoms in the atom table"),
+      last_value("vm.system_counts.port_count", description: "Open ports and sockets")
     ]
   end
 

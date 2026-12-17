@@ -4,7 +4,8 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
   on one, and what computing its times costs.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
   alias TymeslotWeb.Telemetry, as: Dashboard
@@ -28,7 +29,12 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
         tag_values: &theme_from_id(&1, :theme),
         description: "Booking pages that went live, by theme"
       ),
-      counter("tymeslot.analytics.page_view.count", tags: [:outcome]),
+      counter("tymeslot.analytics.page_view.count",
+        tags: [:outcome],
+        description:
+          "Booking page views offered to the page analytics, by whether they were recorded, " <>
+            "left out (analytics off, the page's owner, a bot or a rate limit) or failed to save"
+      ),
       counter("tymeslot.embed.render.count",
         tags: [:outcome, :reason],
         description:
@@ -43,7 +49,7 @@ defmodule TymeslotWeb.Telemetry.BookingPageMetrics do
         tags: [:entry, :source],
         unit: {:native, :millisecond},
         description:
-          "Time to compute the times a booking page offers, by question (day, range, week, days, starts) and source"
+          "Time to compute the times a booking page offers, by question (date, range, week, days, starts) and source"
       ),
       counter("tymeslot.availability.compute.stop.count",
         tags: [:entry, :result],

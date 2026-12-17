@@ -4,7 +4,8 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
   Connect accounts, refunds and the Stripe API calls behind them.
   """
 
-  import Telemetry.Metrics
+  import Telemetry.Metrics, except: [counter: 1, counter: 2]
+  import TymeslotWeb.Telemetry, only: [counter: 2]
 
   alias TymeslotWeb.Telemetry, as: Dashboard
 
@@ -27,7 +28,9 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
   defp payment_metrics do
     [
       counter("tymeslot.meeting_payments.booking_payment.status_changed.count",
-        tags: [:to, :reason]
+        tags: [:to, :reason],
+        description:
+          "Booking payments that moved to a new status, by the status reached and what moved them there"
       ),
       counter("tymeslot.meeting_payments.booking_payment.succeeded.count",
         tags: [:currency, :has_video],
@@ -40,7 +43,9 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
     [
       summary("tymeslot.meeting_payments.webhook.received.stop.duration",
         tags: [:event_type, :processed],
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description:
+          "Time to handle a Connect webhook event, by event type and how the handler ended"
       ),
       counter("tymeslot.meeting_payments.webhook.received.stop.count",
         tags: [:event_type, :processed],
@@ -58,7 +63,8 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
       ),
       summary("tymeslot.payments.webhook.stop.duration",
         tags: [:endpoint],
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time to answer a Stripe webhook delivery, by endpoint"
       ),
       counter("tymeslot.payments.webhook.exception.count",
         tags: [:endpoint],
@@ -82,7 +88,9 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
       counter("tymeslot.meeting_payments.refund.count",
         tags: [:result],
         description:
-          "Refunds that Stripe made or refused, attempts left to retry, and refunds stuck because Stripe's refunds for the charge could not be listed"
+          "Refund attempts by outcome: made, refused by Stripe, left to retry, or stuck because Stripe's refunds for the charge could not be listed. " <>
+            "A refund Stripe first reports as failed and later makes counts under both failed and refunded; " <>
+            "one an admin settles by hand counts as refunded"
       )
     ]
   end
@@ -91,14 +99,18 @@ defmodule TymeslotWeb.Telemetry.PaymentMetrics do
     [
       summary("tymeslot.integrations.stripe.request.stop.duration",
         tags: [:operation],
-        unit: {:native, :millisecond}
+        unit: {:native, :millisecond},
+        description: "Time a Stripe API call took, by operation"
       ),
       counter("tymeslot.integrations.stripe.request.stop.count",
         tags: [:operation, :error_type],
         tag_values: &stripe_request_tags/1,
         description: "Stripe API calls by operation, and the Stripe error type of a failed one"
       ),
-      counter("tymeslot.integrations.stripe.request.exception.count", tags: [:operation])
+      counter("tymeslot.integrations.stripe.request.exception.count",
+        tags: [:operation],
+        description: "Stripe API calls that raised instead of returning, by operation"
+      )
     ]
   end
 

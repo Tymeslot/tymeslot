@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Telemetry do
   and neither does a value a client chooses, such as a LiveView event name.
   """
 
+  alias Telemetry.Metrics
   alias TymeslotWeb.Telemetry.AccountMetrics
   alias TymeslotWeb.Telemetry.BookingMetrics
   alias TymeslotWeb.Telemetry.BookingPageMetrics
@@ -35,6 +36,22 @@ defmodule TymeslotWeb.Telemetry do
 
   @spec metrics() :: [Telemetry.Metrics.t()]
   def metrics, do: Enum.flat_map(@areas, & &1.metrics())
+
+  @doc """
+  `Telemetry.Metrics.counter/2`, counting one per event unless `options`
+  name a `:measurement`. LiveDashboard charts a counter only from an event
+  carrying its measurement, which by default is the last segment of the
+  metric's name (`:count`); a span's stop event measures only `duration` and
+  `monotonic_time`, and many events measure nothing, so with the default
+  most counters would never chart. The area modules use this in place of
+  `Telemetry.Metrics.counter/2`.
+  """
+  @spec counter(Metrics.metric_name(), Metrics.metric_options()) :: Metrics.Counter.t()
+  def counter(name, options) do
+    Metrics.counter(name, Keyword.put_new(options, :measurement, &one/1))
+  end
+
+  defp one(_measurements), do: 1
 
   @doc """
   Files `metrics` under the dashboard tab `nav`. Without one, LiveDashboard

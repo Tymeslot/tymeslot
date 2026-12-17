@@ -6,6 +6,8 @@ defmodule TymeslotWeb.TelemetryTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Phoenix.LiveDashboard.TelemetryListener
+  alias Telemetry.Metrics.Counter
   alias TymeslotWeb.Telemetry
 
   # Values that are unique to a person, a booking or a request. Each distinct
@@ -32,6 +34,17 @@ defmodule TymeslotWeb.TelemetryTest do
             do: event
 
       assert unemitted == []
+    end
+
+    test "gives every metric its own name" do
+      names = Enum.map(Telemetry.metrics(), & &1.name)
+
+      assert names -- Enum.uniq(names) == []
+    end
+
+    test "describes every metric" do
+      assert for(metric <- Telemetry.metrics(), metric.description in [nil, ""], do: metric.name) ==
+               []
     end
 
     test "tags no metric with a per-person or per-request value" do
@@ -65,6 +78,46 @@ defmodule TymeslotWeb.TelemetryTest do
       assert metric.tag_values.(%{error: :timeout}) == %{result: :error}
       assert metric.tag_values.(%{mailer: Tymeslot.Mailer}) == %{result: :ok}
     end
+  end
+
+  # LiveDashboard reads a counter's measurement from the event and drops the
+  # event when it is missing, so a counter measured by a key charts nothing
+  # from an event that lacks that key.
+  describe "the counters" do
+    test "count one per event, whatever the event measures" do
+      counters = for %Counter{} = metric <- Telemetry.metrics(), do: metric
+
+      assert counters != []
+      assert Enum.reject(counters, &is_function(&1.measurement, 1)) == []
+    end
+
+    test "chart an Oban job that returned, whose stop event measures only time" do
+      metadata = %{
+        job: %Oban.Job{queue: "emails", worker: "Tymeslot.Workers.EmailWorker"},
+        state: :success,
+        result: :ok
+      }
+
+      assert %{measurement: 1, label: "emails Tymeslot.Workers.EmailWorker success"} =
+               datapoint([:oban, :job, :stop, :count], metadata)
+    end
+
+    test "chart a booking submission, whose stop event measures only time" do
+      metadata = %{submission: :new, outcome: :confirmed, reason: :none}
+
+      assert %{measurement: 1, label: "new confirmed"} =
+               datapoint([:tymeslot, :booking, :submit, :stop, :count], metadata)
+    end
+  end
+
+  defp datapoint(name, metadata) do
+    metric = Enum.find(Telemetry.metrics(), &(&1.name == name))
+
+    TelemetryListener.extract_datapoint_for_metric(
+      metric,
+      %{duration: 1, monotonic_time: 1},
+      metadata
+    )
   end
 
   # An event counts as emitted when a file that emits telemetry names its last
