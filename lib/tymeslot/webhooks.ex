@@ -130,8 +130,17 @@ defmodule Tymeslot.Webhooks do
   @spec delete_webhook(integer(), integer()) ::
           {:ok, WebhookSchema.t()} | {:error, :not_found | Ecto.Changeset.t()}
   def delete_webhook(user_id, id) do
-    with_webhook(user_id, id, &WebhookQueries.delete_webhook/1)
+    user_id
+    |> with_webhook(id, &WebhookQueries.delete_webhook/1)
+    |> report_removed()
   end
+
+  defp report_removed({:ok, %WebhookSchema{}} = result) do
+    Telemetry.channel_changed(:webhook, :removed)
+    result
+  end
+
+  defp report_removed(result), do: result
 
   @doc """
   Pauses or resumes one of `user_id`'s webhooks.

@@ -6,8 +6,10 @@ defmodule Tymeslot.Integrations.Video.NeedsReauthTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Video.NeedsReauth
+  alias Tymeslot.Integrations.Video.Providers.ZoomProvider.Reauth, as: ZoomReauth
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
   describe "flag/2" do
@@ -92,6 +94,56 @@ defmodule Tymeslot.Integrations.Video.NeedsReauthTest do
                )
 
       assert Repo.reload!(integration).sync_error == "Second diagnosis."
+    end
+
+    test "counts a new flag under the cause the caller gave" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
+      %{config: config} = setup_integration_config()
+
+      assert :ok =
+               NeedsReauth.flag(config,
+                 label: "Zoom",
+                 event: "zoom_token_revoked",
+                 cause: :expired_grant,
+                 message: "Zoom access was revoked."
+               )
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :video, provider: :zoom, cause: :expired_grant}}
+    end
+
+    test "counts a flag whose caller gave no cause as other" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
+      %{config: config} = setup_integration_config()
+
+      assert :ok =
+               NeedsReauth.flag(config,
+                 label: "Zoom",
+                 event: "zoom_token_revoked",
+                 message: "Zoom access was revoked."
+               )
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :video, provider: :zoom, cause: :other}}
+    end
+
+    test "Zoom reports a revoked grant and a missing scope under their own causes" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
+      %{integration: revoked, config: revoked_config} = setup_integration_config()
+
+      assert :ok = ZoomReauth.flag_revoked_token(revoked_config)
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :video, provider: :zoom, cause: :expired_grant}}
+
+      assert Repo.reload!(revoked).needs_reauth
+
+      %{config: scope_config} = setup_integration_config()
+
+      assert :ok = ZoomReauth.flag_missing_scope(scope_config, :write)
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :video, provider: :zoom, cause: :missing_scope}}
     end
 
     test "does nothing when the integration cannot be found" do

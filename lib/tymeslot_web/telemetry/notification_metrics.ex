@@ -31,7 +31,8 @@ defmodule TymeslotWeb.Telemetry.NotificationMetrics do
         ),
         counter("tymeslot.automation.channel_changed.count",
           tags: [:channel, :change, :reason],
-          description: "Automation channels connected or disabled, and why a channel was disabled"
+          description:
+            "Automation channels connected, disabled or deleted, and why a channel was disabled"
         )
       ],
       "notifications"

@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerBootstrapTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
   setup :verify_on_exit!
@@ -20,6 +21,8 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerBootstrapTest do
 
   describe "perform/1 - booking calendar no longer exists (HTTP 404)" do
     test "flags the integration for reconnection and discards on incremental 404" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
+
       integration =
         insert(:calendar_integration,
           provider: "google",
@@ -38,6 +41,9 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerBootstrapTest do
       {:ok, refreshed} = CalendarIntegrationQueries.get(integration.id)
       assert refreshed.needs_reauth == true
       assert refreshed.sync_error =~ "no longer exists"
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :google, cause: :calendar_gone}}
     end
 
     test "flags the integration for reconnection and discards on bootstrap 404" do
@@ -94,6 +100,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerBootstrapTest do
     end
 
     test "flags for reconnection, emails the owner and discards on bootstrap" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
       integration = insert(:calendar_integration, provider: "google", google_sync_token: nil)
 
       expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
@@ -112,6 +119,9 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerBootstrapTest do
       {:ok, refreshed} = CalendarIntegrationQueries.get(integration.id)
       assert refreshed.needs_reauth == true
       assert refreshed.sync_error =~ "doesn't have Google Calendar enabled"
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :google, cause: :calendar_disabled}}
 
       assert_enqueued(
         worker: Tymeslot.Workers.EmailWorker,

@@ -64,7 +64,8 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
       ),
       counter("tymeslot.integration.encryption_key_missing.count",
         tags: [:kind, :provider],
-        description: "Integrations whose credentials are under an encryption key that is missing"
+        description:
+          "Sync attempts that met credentials under an encryption key that is missing. One integration counts again on every attempt, so this is not a count of integrations"
       ),
       counter("tymeslot.calendar.push_received.count",
         tags: [:provider, :type, :result],
@@ -83,6 +84,11 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetrics do
       counter("tymeslot.calendar.sync.stop.count",
         tags: [:provider, :outcome],
         description: "Calendar sync cycles, by how they ended"
+      ),
+      counter("tymeslot.calendar.sync.exception.count",
+        tags: [:kind],
+        description:
+          "Calendar sync cycles that raised, threw or exited before reaching a verdict, by the kind of failure"
       )
     ]
   end

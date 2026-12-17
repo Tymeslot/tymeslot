@@ -63,7 +63,12 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Reauth do
   @spec flag_missing_scope(config(), Scopes.operation()) :: :ok
   def flag_missing_scope(config, operation) do
     if Scopes.requestable?(operation) do
-      flag_for_reauth(config, "zoom_missing_scope", Scopes.reauth_message(operation))
+      flag_for_reauth(
+        config,
+        "zoom_missing_scope",
+        :missing_scope,
+        Scopes.reauth_message(operation)
+      )
     else
       Logger.error(
         "Zoom app does not request a scope Tymeslot needs; reconnecting cannot fix this",
@@ -86,6 +91,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Reauth do
     flag_for_reauth(
       config,
       "zoom_token_revoked",
+      :expired_grant,
       dgettext_noop(
         "integrations_video",
         "Zoom access was revoked. Please reconnect your Zoom account."
@@ -93,7 +99,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider.Reauth do
     )
   end
 
-  defp flag_for_reauth(config, event, message) do
-    NeedsReauth.flag(config, label: "Zoom", event: event, message: message)
+  defp flag_for_reauth(config, event, cause, message) do
+    NeedsReauth.flag(config, label: "Zoom", event: event, cause: cause, message: message)
   end
 end

@@ -124,7 +124,7 @@ defmodule Tymeslot.Workers.TelegramWorkerTelemetryTest do
       assert {:discard, "Bot blocked"} = deliver(integration, meeting)
 
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
-                       %{channel: :telegram, change: :disabled, reason: :other}}
+                       %{channel: :telegram, change: :disabled, reason: :bot_blocked}}
 
       assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
                        %{channel: :telegram, result: :discarded}}

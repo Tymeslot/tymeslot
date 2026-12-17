@@ -259,7 +259,12 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   A new flag is counted once it has committed, under the `t:cause/0` the
   caller diagnosed; a caller that passes none is counted as `:other`.
   """
-  @spec flag_and_notify(IntegrationTypes.kind(), struct(), String.t(), atom()) ::
+  @spec flag_and_notify(
+          IntegrationTypes.kind(),
+          struct(),
+          String.t(),
+          Telemetry.reauth_cause()
+        ) ::
           {:ok, struct()} | {:error, :not_found | :notification_failed}
   def flag_and_notify(kind, integration, message, cause \\ :other) do
     result =

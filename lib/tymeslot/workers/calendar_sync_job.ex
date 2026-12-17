@@ -135,6 +135,7 @@ defmodule Tymeslot.Workers.CalendarSyncJob do
   defp outcome({:error, _reason}), do: :error
   defp outcome({:discard, @integration_gone}), do: :integration_gone
   defp outcome({:discard, _reason}), do: :discarded
+  defp outcome(_verdict), do: :other
 
   defp unless_gone(:ok, _integration, record), do: tap(:ok, record)
 

@@ -75,6 +75,25 @@ defmodule Tymeslot.Webhooks.ChannelChangedTest do
                        %{channel: :webhook, change: :connected, reason: :none}}
     end
 
+    test "deleting a webhook is removed", %{user: user, ref: ref} do
+      webhook = new_webhook(user)
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}
+
+      assert {:ok, _deleted} = Webhooks.delete_webhook(user.id, webhook.id)
+
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
+                       %{channel: :webhook, change: :removed, reason: :none}}
+    end
+
+    test "deleting a webhook that is not the user's reports nothing", %{user: user, ref: ref} do
+      webhook = new_webhook(user)
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}
+
+      assert {:error, :not_found} = Webhooks.delete_webhook(insert(:user).id, webhook.id)
+
+      refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+    end
+
     test "reaching the failure limit disables it for that reason, once", %{user: user, ref: ref} do
       webhook = new_webhook(user)
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}

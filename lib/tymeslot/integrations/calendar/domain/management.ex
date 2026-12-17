@@ -253,7 +253,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   events. Retrying the write cannot help, and the owner would otherwise never
   hear that bookings are missing from their calendar.
 
-  The owner is emailed once per flag (`ReauthHandling.flag_and_notify/3`), so
+  The owner is emailed once per flag (`ReauthHandling.flag_and_notify/4`), so
   every booking refused while the integration awaits reconnection adds no
   further mail. Flagging also takes the integration out of booking, so later
   bookings go to another working calendar when there is one. Best-effort:
@@ -265,7 +265,11 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     case BookingIntegrationResolver.resolve(meeting) do
       %CalendarIntegrationSchema{} = integration ->
         :calendar
-        |> ReauthHandling.flag_and_notify(integration, @write_unauthorized_message)
+        |> ReauthHandling.flag_and_notify(
+          integration,
+          @write_unauthorized_message,
+          :write_unauthorized
+        )
         |> log_write_unauthorized_flag(integration)
 
       _none ->
@@ -279,7 +283,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
   end
 
-  # `flag_and_notify/3` has already logged the missing row.
+  # `flag_and_notify/4` has already logged the missing row.
   defp log_write_unauthorized_flag({:error, :not_found}, _integration), do: :ok
 
   defp log_write_unauthorized_flag({:error, reason}, integration) do

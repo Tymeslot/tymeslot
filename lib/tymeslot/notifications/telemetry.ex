@@ -9,10 +9,10 @@ defmodule Tymeslot.Notifications.Telemetry do
       a webhook, Slack or Telegram channel, tagged with the `channel`, the
       meeting `event_type` and the `result`;
     * `[:tymeslot, :automation, :channel_changed]` when a channel is
-      switched on or off, with the `reason` it was switched off.
+      switched on, off or deleted, with the `reason` it was switched off.
 
   Tags come from fixed sets: an action or event type that is not one of the
-  known ones is `:other`.
+  known ones is `"other"`, and any other value outside its set is `:other`.
   """
 
   alias Tymeslot.Notifications.EmailActions
@@ -28,6 +28,13 @@ defmodule Tymeslot.Notifications.Telemetry do
 
   @type channel :: :webhook | :slack | :telegram
 
+  @typedoc """
+  What happened to a channel: `:connected` (created or switched on),
+  `:disabled` (switched off, by its owner or the system) or `:removed`
+  (deleted).
+  """
+  @type change :: :connected | :disabled | :removed
+
   @typedoc "Why a channel was switched off; `:none` when its owner did it."
   @type disable_reason ::
           :none
@@ -36,6 +43,7 @@ defmodule Tymeslot.Notifications.Telemetry do
           | :account_inactive
           | :channel_not_found
           | :webhook_url_revoked
+          | :bot_blocked
           | :other
 
   # Mail sent by jobs that are not `Tymeslot.Workers.EmailWorker` actions,
@@ -44,14 +52,15 @@ defmodule Tymeslot.Notifications.Telemetry do
                          send_connect_account_restricted send_charge_dispute_opened)
 
   @channels [:webhook, :slack, :telegram]
-  @changes [:connected, :disabled]
+  @changes [:connected, :disabled, :removed]
   @disable_reasons [
     :none,
     :failure_limit,
     :token_revoked,
     :account_inactive,
     :channel_not_found,
-    :webhook_url_revoked
+    :webhook_url_revoked,
+    :bot_blocked
   ]
 
   @doc """
@@ -84,11 +93,11 @@ defmodule Tymeslot.Notifications.Telemetry do
 
   @doc """
   Emits `[:tymeslot, :automation, :channel_changed]` for a channel that was
-  `:connected` (created, switched back on) or `:disabled`. `reason` says why
-  it was disabled; `:none` is the owner's own doing, and `:other` any reason
-  outside the known set.
+  `:connected` (created, switched back on), `:disabled` or `:removed`.
+  `reason` says why it was disabled; `:none` is the owner's own doing, and
+  `:other` any reason outside the known set.
   """
-  @spec channel_changed(channel(), :connected | :disabled, atom()) :: :ok
+  @spec channel_changed(channel(), change(), atom()) :: :ok
   def channel_changed(channel, change, reason \\ :none)
       when channel in @channels and change in @changes do
     reason = if reason in @disable_reasons, do: reason, else: :other
@@ -99,6 +108,17 @@ defmodule Tymeslot.Notifications.Telemetry do
       reason: reason
     })
   end
+
+  @doc """
+  Reports the status a write left an integration of `channel` in: one that
+  is sending (`:active`) has been connected, one that is `:paused` has been
+  switched off by its owner, and any other status (waiting for its channel or
+  chat, or disabled by the system) is neither.
+  """
+  @spec channel_status(channel(), atom()) :: :ok
+  def channel_status(channel, :active), do: channel_changed(channel, :connected)
+  def channel_status(channel, :paused), do: channel_changed(channel, :disabled)
+  def channel_status(_channel, _status), do: :ok
 
   defp tracked(job, event, tags, normalise, fun) do
     result =
@@ -134,14 +154,14 @@ defmodule Tymeslot.Notifications.Telemetry do
   defp email_action(action) when is_binary(action) do
     if action in @standalone_actions or match?({:ok, _handler}, EmailActions.handler(action)),
       do: action,
-      else: :other
+      else: "other"
   end
 
-  defp email_action(_action), do: :other
+  defp email_action(_action), do: "other"
 
   defp event_type(event_type) when is_binary(event_type) do
-    if event_type in EventTypes.all(), do: event_type, else: :other
+    if event_type in EventTypes.all(), do: event_type, else: "other"
   end
 
-  defp event_type(_event_type), do: :other
+  defp event_type(_event_type), do: "other"
 end

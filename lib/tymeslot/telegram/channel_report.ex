@@ -1,7 +1,7 @@
 defmodule Tymeslot.Telegram.ChannelReport do
   @moduledoc """
-  Reports a Telegram integration being connected or switched off as an
-  automation `channel_changed` event, from the result of the write that
+  Reports a Telegram integration being connected, switched off or deleted as
+  an automation `channel_changed` event, from the result of the write that
   changed it. Each function hands the result back unchanged, so it ends a
   pipeline.
   """
@@ -18,11 +18,10 @@ defmodule Tymeslot.Telegram.ChannelReport do
   """
   @spec state(result()) :: result()
   def state({:ok, %TelegramIntegrationSchema{} = integration} = result) do
-    case TelegramIntegrationSchema.derive_status(integration).status do
-      :active -> Telemetry.channel_changed(:telegram, :connected)
-      :paused -> Telemetry.channel_changed(:telegram, :disabled)
-      _pending_or_auto_disabled -> :ok
-    end
+    Telemetry.channel_status(
+      :telegram,
+      TelegramIntegrationSchema.derive_status(integration).status
+    )
 
     result
   end
@@ -39,14 +38,24 @@ defmodule Tymeslot.Telegram.ChannelReport do
 
   def created(result), do: result
 
-  @doc "Unlinking the chat leaves the integration sending nothing until one is linked again."
-  @spec unlinked(result()) :: result()
-  def unlinked({:ok, _integration} = result) do
+  @doc """
+  Unlinking the chat leaves the integration sending nothing until one is
+  linked again, so it counts as switched off when `previous`, the integration
+  before the write, had a chat. Unlinking one that had none changes nothing.
+  """
+  @spec unlinked(result(), TelegramIntegrationSchema.t()) :: result()
+  def unlinked(result, %TelegramIntegrationSchema{chat_id: nil}), do: result
+
+  def unlinked({:ok, _integration} = result, %TelegramIntegrationSchema{}) do
     Telemetry.channel_changed(:telegram, :disabled)
     result
   end
 
-  def unlinked(result), do: result
+  def unlinked(result, %TelegramIntegrationSchema{}), do: result
+
+  @doc "The integration was deleted."
+  @spec removed() :: :ok
+  def removed, do: Telemetry.channel_changed(:telegram, :removed)
 
   @doc "A chat was linked through the bot."
   @spec linked() :: :ok
@@ -54,12 +63,20 @@ defmodule Tymeslot.Telegram.ChannelReport do
 
   @doc """
   The integration was switched off by the system for `reason`. Only the
-  failure limit is a reason the other channels share; the rest are Telegram's
-  own refusals.
+  failure limit is a reason the other channels share; a revoked token and an
+  unreachable chat (kicked, or gone) are counted as Slack's equivalents, and
+  a user who blocked the bot is Telegram's own.
   """
   @spec auto_disabled(String.t()) :: :ok
-  def auto_disabled("too_many_failures"),
-    do: Telemetry.channel_changed(:telegram, :disabled, :failure_limit)
+  def auto_disabled(reason),
+    do: Telemetry.channel_changed(:telegram, :disabled, disable_reason(reason))
 
-  def auto_disabled(_reason), do: Telemetry.channel_changed(:telegram, :disabled, :other)
+  defp disable_reason("too_many_failures"), do: :failure_limit
+  defp disable_reason("invalid_token"), do: :token_revoked
+
+  defp disable_reason(reason) when reason in ["chat_unreachable", "bot_kicked"],
+    do: :channel_not_found
+
+  defp disable_reason("bot_blocked"), do: :bot_blocked
+  defp disable_reason(_reason), do: :other
 end

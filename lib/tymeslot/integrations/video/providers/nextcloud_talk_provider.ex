@@ -499,6 +499,7 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
     NeedsReauth.flag(config,
       label: "Nextcloud Talk",
       event: "nextcloud_talk_credentials_rejected",
+      cause: :rejected_credentials,
       message:
         dgettext_noop(
           "integrations_video",

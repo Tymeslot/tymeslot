@@ -158,7 +158,10 @@ defmodule Tymeslot.Slack do
   @spec delete_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def delete_integration(integration) do
-    SlackQueries.delete_integration(integration)
+    with {:ok, _deleted} = result <- SlackQueries.delete_integration(integration) do
+      Telemetry.channel_changed(:slack, :removed)
+      result
+    end
   end
 
   @spec toggle_integration(SlackIntegrationSchema.t()) ::
@@ -183,16 +186,8 @@ defmodule Tymeslot.Slack do
          do: integration |> SlackQueries.enable_integration() |> report_state()
   end
 
-  # A write that leaves the integration sending has connected it; one that
-  # leaves it paused has been the owner switching it off. An integration still
-  # waiting for its channel is neither.
   defp report_state({:ok, %SlackIntegrationSchema{} = integration} = result) do
-    case SlackIntegrationSchema.status(integration) do
-      :active -> Telemetry.channel_changed(:slack, :connected)
-      :paused -> Telemetry.channel_changed(:slack, :disabled)
-      _pending_or_auto_disabled -> :ok
-    end
-
+    Telemetry.channel_status(:slack, SlackIntegrationSchema.status(integration))
     result
   end
 

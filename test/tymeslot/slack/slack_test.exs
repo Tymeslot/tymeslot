@@ -328,6 +328,15 @@ defmodule Tymeslot.SlackTest do
                        %{channel: :slack, change: :disabled, reason: :none}}
     end
 
+    test "deleting an integration is removed", %{ref: ref} do
+      integration = insert(:slack_integration)
+
+      assert {:ok, _deleted} = Slack.delete_integration(integration)
+
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
+                       %{channel: :slack, change: :removed, reason: :none}}
+    end
+
     for {error, kind} <- [
           {"token_revoked", :token_revoked},
           {"account_inactive", :account_inactive},

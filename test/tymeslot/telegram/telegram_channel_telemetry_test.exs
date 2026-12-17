@@ -117,12 +117,39 @@ defmodule Tymeslot.TelegramChannelTelemetryTest do
                      %{channel: :telegram, change: :disabled, reason: :none}}
   end
 
+  test "unlinking an integration that has no chat reports nothing", %{ref: ref} do
+    integration = insert(:telegram_integration, bot_mode: :shared, chat_id: nil)
+
+    assert {:ok, _updated} = Telegram.disconnect_integration(integration)
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
+  test "reconnecting reports nothing until the new chat is linked", %{ref: ref} do
+    integration = insert(:telegram_integration, bot_mode: :shared, chat_id: "123456")
+
+    assert {:ok, _updated, _deep_link} =
+             Telegram.reconnect_integration(integration, recent_auth(integration.user_id))
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
+  test "deleting an integration is removed", %{ref: ref} do
+    integration = insert(:telegram_integration)
+
+    assert {:ok, _deleted} = Telegram.delete_integration(integration)
+
+    assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
+                     %{channel: :telegram, change: :removed, reason: :none}}
+  end
+
   for {reason, tag} <- [
         {"too_many_failures", :failure_limit},
-        {"invalid_token", :other},
-        {"bot_blocked", :other},
-        {"bot_kicked", :other},
-        {"chat_unreachable", :other}
+        {"invalid_token", :token_revoked},
+        {"bot_blocked", :bot_blocked},
+        {"bot_kicked", :channel_not_found},
+        {"chat_unreachable", :channel_not_found},
+        {"an_error_nobody_listed", :other}
       ] do
     test "auto-disabling for #{reason} is reported as #{tag}", %{ref: ref} do
       integration = insert(:telegram_integration)

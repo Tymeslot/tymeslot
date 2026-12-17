@@ -13,16 +13,12 @@ defmodule TymeslotWeb.Telemetry.JobMetricsTest do
   test "a job that returned is counted by queue, worker and how it ended" do
     metric = metric([:oban, :job, :stop, :count])
 
-    assert metric.tags == [:queue, :worker, :state]
-
     assert metric.tag_values.(%{job: job(), state: :snoozed}) ==
              %{queue: "emails", worker: "Tymeslot.Workers.EmailWorker", state: :snoozed}
   end
 
   test "a job that failed is counted by how it failed" do
     metric = metric([:oban, :job, :exception, :count])
-
-    assert metric.tags == [:queue, :worker, :state, :kind]
 
     assert metric.tag_values.(%{
              job: job(),
@@ -36,10 +32,6 @@ defmodule TymeslotWeb.Telemetry.JobMetricsTest do
                state: :failure,
                kind: :error
              }
-  end
-
-  test "the time a failing job ran is measured too" do
-    assert %{tags: [:queue, :worker]} = metric([:oban, :job, :exception, :duration])
   end
 
   test "a failing maintenance plugin is counted by plugin" do

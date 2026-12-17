@@ -59,14 +59,17 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
           :ok | {:error, :not_found | :invalid_token | :rate_limited | :enqueue_failed}
   def handle_google_notification(channel_id, channel_token)
       when is_binary(channel_id) and is_binary(channel_token) do
-    with {:ok, integration} <-
-           CalendarIntegrationWebhookQueries.get_by_google_channel_id(channel_id),
-         :ok <- verify_google_token(integration, channel_id, channel_token),
-         :ok <- check_rate_limit(integration, "Google Calendar webhook rate limited"),
-         :ok <- enqueue_google_sync(integration) do
-      touch_notification_at(integration, :last_google_notification_at)
-    end
-    |> record_push(:google, :notification)
+    result =
+      with {:ok, integration} <-
+             CalendarIntegrationWebhookQueries.get_by_google_channel_id(channel_id),
+           :ok <- verify_google_token(integration, channel_id, channel_token),
+           :ok <- check_rate_limit(integration, "Google Calendar webhook rate limited"),
+           :ok <- enqueue_google_sync(integration) do
+        touch_notification_at(integration, :last_google_notification_at)
+      end
+
+    record_push(result, :google, :notification)
+    result
   end
 
   @doc """
@@ -251,10 +254,8 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   # Shared
 
   # One count per notification, whichever way its handler ended.
-  defp record_push(result, provider, type) do
-    Telemetry.push_received(provider, type, if(result == :ok, do: :accepted, else: :rejected))
-    result
-  end
+  defp record_push(result, provider, type),
+    do: Telemetry.push_received(provider, type, if(result == :ok, do: :accepted, else: :rejected))
 
   # Graph sends a list of notification objects, each naming its subscription.
   # The endpoints are public, so anything else can arrive too, and every

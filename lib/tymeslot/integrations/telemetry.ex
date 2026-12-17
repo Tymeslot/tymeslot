@@ -35,7 +35,9 @@ defmodule Tymeslot.Integrations.Telemetry do
 
   @typedoc """
   Why an integration needs reconnecting: a `t:Tymeslot.Integrations.Shared.ReauthHandling.cause/0`,
-  or `:other` for a flag raised without one.
+  a failure a sync worker or a booking write met (`:calendar_gone`,
+  `:calendar_disabled`, `:no_calendar`, `:no_mailbox`, `:missing_scope`,
+  `:write_unauthorized`), or `:other` for a flag raised without one.
   """
   @type reauth_cause ::
           :credentials_undecryptable
@@ -43,6 +45,12 @@ defmodule Tymeslot.Integrations.Telemetry do
           | :rejected_credentials
           | :refused_api_key
           | :rejected_subscription_url
+          | :calendar_gone
+          | :calendar_disabled
+          | :no_calendar
+          | :no_mailbox
+          | :missing_scope
+          | :write_unauthorized
           | :other
 
   @typedoc """
@@ -59,6 +67,7 @@ defmodule Tymeslot.Integrations.Telemetry do
           | :integration_gone
           | :needs_reencryption
           | :provider_mismatch
+          | :other
 
   @kinds [:calendar, :video]
   @pause_triggers [:sustained_hard_failures, :prolonged_unhealthy, :both]
@@ -67,7 +76,13 @@ defmodule Tymeslot.Integrations.Telemetry do
     :expired_grant,
     :rejected_credentials,
     :refused_api_key,
-    :rejected_subscription_url
+    :rejected_subscription_url,
+    :calendar_gone,
+    :calendar_disabled,
+    :no_calendar,
+    :no_mailbox,
+    :missing_scope,
+    :write_unauthorized
   ]
   @sync_outcomes [
     :ok,
@@ -77,7 +92,8 @@ defmodule Tymeslot.Integrations.Telemetry do
     :discarded,
     :integration_gone,
     :needs_reencryption,
-    :provider_mismatch
+    :provider_mismatch,
+    :other
   ]
   @push_providers [:google, :outlook]
   @push_types [:notification, :lifecycle]
@@ -133,7 +149,7 @@ defmodule Tymeslot.Integrations.Telemetry do
   Emits `[:tymeslot, :integration, :reauth_required]` for an integration newly
   flagged for reconnection. A `cause` outside the known set is `:other`.
   """
-  @spec reauth_required(kind(), String.t(), atom()) :: :ok
+  @spec reauth_required(kind(), String.t(), reauth_cause()) :: :ok
   def reauth_required(kind, provider, cause) when kind in @kinds do
     cause = if cause in @reauth_causes, do: cause, else: :other
     lifecycle(:reauth_required, kind, provider, %{cause: cause})
@@ -161,14 +177,15 @@ defmodule Tymeslot.Integrations.Telemetry do
   `fun` returns `{result, provider, outcome}`: what to hand back, the stored
   provider name of the integration (`nil` when the cycle never found one) and
   how the cycle ended. The stop event carries `provider` (`:none` for `nil`)
-  and `outcome`.
+  and `outcome`, which is `:other` for a verdict outside the known set, so a
+  telemetry slip never fails the job being timed.
   """
   @spec calendar_sync((-> {result, String.t() | nil, sync_outcome()})) :: result
         when result: term()
   def calendar_sync(fun) when is_function(fun, 0) do
     :telemetry.span([:tymeslot, :calendar, :sync], %{}, fn ->
       {result, provider, outcome} = fun.()
-      true = outcome in @sync_outcomes
+      outcome = if outcome in @sync_outcomes, do: outcome, else: :other
       {result, %{provider: sync_provider(provider), outcome: outcome}}
     end)
   end

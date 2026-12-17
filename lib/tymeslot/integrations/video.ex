@@ -260,9 +260,6 @@ defmodule Tymeslot.Integrations.Video do
         if provider_already_connected?(changeset),
           do: {:error, :provider_already_connected},
           else: error
-
-      result ->
-        result
     end
   end
 

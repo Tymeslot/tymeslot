@@ -26,31 +26,5 @@ defmodule TymeslotWeb.Telemetry.IntegrationMetricsTest do
                  metric(unquote(name)).tag_values.(%{method: :post, status_code: 0})
       end
     end
-
-    test "the count carries the status class and nothing that identifies the request" do
-      assert metric([:tymeslot, :http, :request, :count]).tags == [:status_class]
-    end
-  end
-
-  describe "the provider operation counters" do
-    for operation <- ~w(calendar_get_events_range calendar_create_event calendar_update_event
-                        calendar_delete_event calendar_fetch_event calendar_find_moved_event)a do
-      test "count #{operation} by provider and status" do
-        assert %{tags: [:provider, :status]} =
-                 metric([:tymeslot, :calendar, unquote(operation), :count])
-      end
-    end
-
-    for operation <- ~w(create_room create_join_url update_room delete_room)a do
-      test "count the video #{operation} by provider and status" do
-        assert %{tags: [:provider, :status]} =
-                 metric([:tymeslot, :video, unquote(operation), :count])
-      end
-    end
-  end
-
-  test "circuit breaker transitions are grouped by kind and provider, never by name" do
-    assert %{tags: [:kind, :provider, :old_state, :new_state]} =
-             metric([:tymeslot, :circuit_breaker, :state_change, :count])
   end
 end

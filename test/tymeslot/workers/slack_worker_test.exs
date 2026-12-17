@@ -481,7 +481,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       deliver(integration, meeting, "meeting.something_new")
 
       assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
-                       %{channel: :slack, event_type: :other}}
+                       %{channel: :slack, event_type: "other"}}
     end
 
     for reason <- ~w(token_revoked account_inactive channel_not_found) do
@@ -508,7 +508,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
       assert {:discard, "Missing required parameters"} = perform_job(SlackWorker, %{})
 
       assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
-                       %{channel: :slack, event_type: :other, result: :discarded}}
+                       %{channel: :slack, event_type: "other", result: :discarded}}
     end
   end
 

@@ -154,7 +154,10 @@ defmodule Tymeslot.Telegram do
   @spec delete_integration(TelegramIntegrationSchema.t()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def delete_integration(integration) do
-    TelegramQueries.delete_integration(integration)
+    with {:ok, _deleted} = result <- TelegramQueries.delete_integration(integration) do
+      ChannelReport.removed()
+      result
+    end
   end
 
   @spec toggle_integration(TelegramIntegrationSchema.t()) ::
@@ -187,7 +190,9 @@ defmodule Tymeslot.Telegram do
     do: {:error, :own_bot_mode}
 
   def disconnect_integration(%TelegramIntegrationSchema{} = integration) do
-    integration |> TelegramQueries.update_link_state(%{chat_id: nil}) |> ChannelReport.unlinked()
+    integration
+    |> TelegramQueries.update_link_state(%{chat_id: nil})
+    |> ChannelReport.unlinked(integration)
   end
 
   @doc """
@@ -208,9 +213,7 @@ defmodule Tymeslot.Telegram do
 
     with :ok <- require_recent_auth(integration.user_id, opts),
          {:ok, updated} <-
-           integration
-           |> TelegramQueries.update_link_state(%{chat_id: nil, link_token: token})
-           |> ChannelReport.unlinked() do
+           TelegramQueries.update_link_state(integration, %{chat_id: nil, link_token: token}) do
       {:ok, updated, build_deep_link(token)}
     end
   end

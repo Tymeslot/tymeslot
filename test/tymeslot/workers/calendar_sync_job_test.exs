@@ -205,6 +205,18 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
       end
     end
 
+    test "a verdict outside the known set ends as other", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "caldav")
+
+      assert {:cancel, "Stopped"} =
+               CalendarSyncJob.run(job(integration.id), fn _integration ->
+                 {:cancel, "Stopped"}
+               end)
+
+      assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
+                       %{provider: :caldav, outcome: :other}}
+    end
+
     test "an integration that is gone has no provider to name", %{ref: ref} do
       CalendarSyncJob.run(job(-1), fn _integration -> flunk("cycle ran") end)
 
@@ -248,6 +260,36 @@ defmodule Tymeslot.Workers.CalendarSyncJobTest do
 
       assert_received {[:tymeslot, :calendar, :sync, :stop], ^ref, _,
                        %{provider: :caldav, outcome: :integration_gone}}
+    end
+  end
+
+  describe "a cycle that raises" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :calendar, :sync, :exception]])}
+    end
+
+    test "re-raises and emits the exception event with the kind of failure", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "caldav")
+
+      assert_raise RuntimeError, "cycle blew up", fn ->
+        CalendarSyncJob.run(job(integration.id), fn _integration -> raise "cycle blew up" end)
+      end
+
+      assert_received {[:tymeslot, :calendar, :sync, :exception], ^ref, %{duration: duration},
+                       %{kind: :error}}
+
+      assert is_integer(duration)
+      refute_received {[:tymeslot, :calendar, :sync, :exception], ^ref, _, _}
+    end
+
+    test "a thrown value is reported under its own kind", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "caldav")
+
+      assert catch_throw(
+               CalendarSyncJob.run(job(integration.id), fn _integration -> throw(:abort) end)
+             ) == :abort
+
+      assert_received {[:tymeslot, :calendar, :sync, :exception], ^ref, _, %{kind: :throw}}
     end
   end
 

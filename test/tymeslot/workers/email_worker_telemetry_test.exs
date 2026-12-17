@@ -90,12 +90,12 @@ defmodule Tymeslot.Workers.EmailWorkerTelemetryTest do
       assert {:discard, _reason} = run_job(%{"action" => "an-address-or-anything@example.com"})
 
       assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
-                       %{action: :other, result: :discarded}}
+                       %{action: "other", result: :discarded}}
 
       assert {:discard, "Missing action parameter"} = run_job(%{"meeting_id" => 123})
 
       assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
-                       %{action: :other, result: :discarded}}
+                       %{action: "other", result: :discarded}}
     end
   end
 end
