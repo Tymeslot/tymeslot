@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Endpoint do
   alias Tymeslot.Infrastructure.StaticCompressors
   alias Tymeslot.Media.Uploads
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Plugs.RejectBannedSourcePlug
   alias TymeslotWeb.Plugs.RejectScannerProbesPlug
 
   # The session will be stored in the cookie and signed,
@@ -224,6 +225,10 @@ defmodule TymeslotWeb.Endpoint do
     headers: ~w[x-forwarded-for x-real-ip],
     clients: {__MODULE__, :remote_ip_clients, []},
     proxies: {__MODULE__, :remote_ip_proxies, []}
+
+  # After RemoteIp, so a ban is enforced on the client's own address, not on
+  # its proxy's.
+  plug RejectBannedSourcePlug
 
   # After RemoteIp, so a probe is logged under the client's own address. Before
   # telemetry, which would write two request log lines per probe, and before

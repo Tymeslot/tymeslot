@@ -6,6 +6,7 @@ defmodule TymeslotWeb.LiveSocketTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Phoenix.Socket.V2.JSONSerializer
+  alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Endpoint
@@ -104,6 +105,24 @@ defmodule TymeslotWeb.LiveSocketTest do
 
       assert_received {:captured_log, %{meta: %{event_type: "liveview_event_flood"} = meta}}
       assert meta.ip_address == "198.51.100.0/24"
+    end
+  end
+
+  describe "bans" do
+    test "refuses a banned source's connect, and no other" do
+      Ban.ban("203.0.113.9", :timer.minutes(10), "test")
+
+      assert try_connect(behind_proxy("203.0.113.9")) == :error
+      assert {:ok, _state} = try_connect(behind_proxy("198.51.100.7"))
+    end
+
+    test "closes a connection whose source is banned while it is open" do
+      state = connect(behind_proxy("203.0.113.9"))
+      assert {:reply, :ok, _frame, _state} = send_frame(state)
+
+      Ban.ban("203.0.113.9", :timer.minutes(10), "test")
+
+      assert {:stop, {:shutdown, :banned}, ^state} = send_frame(state)
     end
   end
 

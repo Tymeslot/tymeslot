@@ -47,12 +47,20 @@ defmodule TymeslotWeb.LiveSocket do
   once a minute for each address (`:live_socket_connect_log`), since a client
   needs no login to cause one.
 
+  ## Bans
+
+  Sockets bypass `TymeslotWeb.Plugs.RejectBannedSourcePlug`, so a source
+  `Tymeslot.Security.Ban` has banned is refused here: at connect, and on its
+  next frame if the ban came while it held a connection.
+
   The size of a frame is bounded where the sockets are declared, in
   `TymeslotWeb.Endpoint`.
   """
 
   use Phoenix.LiveView.Socket
 
+  alias Phoenix.Socket
+  alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
   alias TymeslotWeb.Helpers.ClientIP
@@ -63,9 +71,12 @@ defmodule TymeslotWeb.LiveSocket do
   def connect(_params, socket, connect_info) do
     ip = ClientIP.get_from_transport(connect_info)
 
-    case RateLimiter.consume(:live_socket_connects, ip, 1) do
-      :ok ->
-        {:ok, socket}
+    with :ok <- Ban.check(ip, %{user_agent: connect_info[:user_agent]}),
+         :ok <- RateLimiter.consume(:live_socket_connects, ip, 1) do
+      {:ok, Socket.assign(socket, :client_ip, ip)}
+    else
+      {:banned, _retry_after_ms} ->
+        :error
 
       {:error, {:rate_limited, _remaining}} ->
         if RateLimiter.consume(:live_socket_connect_log, ip, 1) == :ok,
@@ -81,13 +92,15 @@ defmodule TymeslotWeb.LiveSocket do
   # by the function they are attributed to.
   @spec handle_in({binary(), keyword()}, {map(), Phoenix.Socket.t()}) ::
           {:ok, tuple()} | {:reply, atom(), tuple(), tuple()} | {:stop, term(), tuple()}
-  def handle_in({payload, opts} = message, state) do
-    case charge(opts[:opcode], payload) do
-      :ok ->
-        super(message, state)
+  def handle_in({payload, opts} = message, {_transport_state, socket} = state) do
+    with :ok <- Ban.check(socket.assigns.client_ip),
+         :ok <- charge(opts[:opcode], payload) do
+      super(message, state)
+    else
+      {:banned, _retry_after_ms} ->
+        {:stop, {:shutdown, :banned}, state}
 
       {:error, :rate_limited, _message} ->
-        {_transport_state, socket} = state
         log_flood("liveview_event_flood", socket.private.connect_info)
         {:stop, {:shutdown, :event_flood}, state}
     end

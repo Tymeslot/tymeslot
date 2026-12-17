@@ -22,8 +22,13 @@ defmodule Tymeslot.Security.RateLimiter do
   message tells the person which limit stopped them and for how long. A
   `:user`-scoped limit given anything but a positive integer answers
   `{:error, :invalid_user_id}`, and an `:id`-scoped one `{:error, :invalid_id}`.
+
+  A refusal by a limit keyed on the source is reported to
+  `Tymeslot.Security.Ban` as evidence, unless the entry says
+  `ban_evidence: false`.
   """
 
+  alias Tymeslot.Security.Ban
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter.Auth
   alias Tymeslot.Security.RateLimiter.Helpers
@@ -46,7 +51,14 @@ defmodule Tymeslot.Security.RateLimiter do
     entry = Limits.fetch!(name)
 
     with {:ok, suffix, identifier} <- scope_key(entry[:scope], key, entry[:operation]) do
-      charge("#{entry[:prefix]}:#{suffix}", identifier, entry)
+      case charge("#{entry[:prefix]}:#{suffix}", identifier, entry) do
+        {:error, :rate_limited, _message} = refused ->
+          report_refusal(name, entry, key)
+          refused
+
+        result ->
+          result
+      end
     end
   end
 
@@ -91,6 +103,8 @@ defmodule Tymeslot.Security.RateLimiter do
           :ok
 
         {:deny, remaining} ->
+          report_refusal(name, entry, key)
+
           if Keyword.get(entry, :log, true) do
             Logger.warning(
               "Rate limit exceeded",
@@ -102,6 +116,11 @@ defmodule Tymeslot.Security.RateLimiter do
           {:error, {:rate_limited, remaining}}
       end
     end
+  end
+
+  defp report_refusal(name, entry, ip) do
+    if entry[:scope] == :source and Keyword.get(entry, :ban_evidence, true),
+      do: Ban.signal(ip, {:rate_limited, name})
   end
 
   # Only a user id is logged; an address or source never is.

@@ -154,6 +154,8 @@ defmodule Tymeslot.Application do
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
+          # Site-wide bans of hostile sources (ETS)
+          Tymeslot.Security.Ban,
           {Tymeslot.Infrastructure.CircuitBreakerSupervisor,
            provider_breakers:
              ProviderBreakers.child_specs(:calendar) ++ ProviderBreakers.child_specs(:video)},

@@ -42,6 +42,11 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     the per-host booking cap and the LiveView socket's caps, whose refusals
     the booking guard and `TymeslotWeb.LiveSocket` log as security events; and
     the scanner probe limit, which exists to keep a scan to one log line.
+  - `:ban_evidence`: `false` on a `:source`-scoped limit whose refusal is no
+    evidence against the source (`Tymeslot.Security.Ban`): the caps on
+    endpoints that providers and calendar clients call from shared
+    addresses, the limits that only throttle a log line, analytics, and
+    the LiveView socket connects every open page repeats after a deploy.
   """
 
   alias Tymeslot.Security.RateLimiter.Limits.Accounts

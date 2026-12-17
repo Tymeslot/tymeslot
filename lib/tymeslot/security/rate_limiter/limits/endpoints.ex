@@ -22,7 +22,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 100,
       window_ms: 10 * @minute,
       operation: "Telegram webhook",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     zoom_deauth: [
       prefix: "zoom_deauth",
@@ -30,7 +31,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 100,
       window_ms: 10 * @minute,
       operation: "Zoom deauthorisation webhook",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # Stripe delivers every event from a small published pool of addresses,
     # so a bucket as tight as `:telegram_webhook` would refuse a burst and delay the
@@ -42,7 +44,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 1_000,
       window_ms: @minute,
       operation: "Stripe webhook",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # Google and Microsoft Graph deliver every tenant's notifications from a
     # small pool of their own addresses, so one key here aggregates the whole
@@ -56,7 +59,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 1_000,
       window_ms: @minute,
       operation: "calendar push",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # Reads of a Google or Outlook series' master by the sync, one GET each
     # (`Tymeslot.Integrations.Calendar.SeriesRules`), charged before every
@@ -83,7 +87,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 60,
       window_ms: @minute,
       operation: "free/busy feed",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     meeting_ics: [
       prefix: "meeting_ics",
@@ -91,7 +96,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 60,
       window_ms: @minute,
       operation: "meeting calendar feed",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     healthcheck: [
       prefix: "healthcheck",
@@ -99,7 +105,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 30,
       window_ms: @minute,
       operation: "healthcheck",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # Not a cap: the first hit in a window is the one
     # `TymeslotWeb.Plugs.RejectScannerProbesPlug` logs.
@@ -109,7 +116,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 1,
       window_ms: @hour,
       operation: "scanner probe",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # ALTCHA challenges: one booking needs one, but many visitors share an
     # address behind one NAT (an office, a carrier-grade NAT), and issuing a
@@ -140,7 +148,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 300,
       window_ms: @minute,
       operation: "analytics event",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     live_socket_frames: [
       prefix: "live_socket_frames",
@@ -161,7 +170,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 600,
       window_ms: @minute,
       operation: "LiveView socket connects",
-      log: false
+      log: false,
+      ban_evidence: false
     ],
     # Not a limit on the client: how often its refused connects are
     # logged.
@@ -171,7 +181,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Endpoints do
       limit: 1,
       window_ms: @minute,
       operation: "LiveView socket connect refusal log",
-      log: false
+      log: false,
+      ban_evidence: false
     ]
   }
 
