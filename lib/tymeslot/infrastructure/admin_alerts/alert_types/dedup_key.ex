@@ -50,7 +50,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     # `Tymeslot.AbuseReports.Alerting` already bundles reports into at most
     # one alert an hour, and each carries only reports no alert has carried:
     # none is a repeat, so the key is the bundle's first report.
-    abuse_report_received: {:first_report_id, "unknown"}
+    abuse_report_received: {:first_report_id, "unknown"},
+    # Raised for every refused report: one digest entry per host, counting them.
+    abuse_report_page_limited: {:user_id, "unknown"}
   }
 
   @doc """

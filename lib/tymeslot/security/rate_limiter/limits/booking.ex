@@ -142,6 +142,20 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Booking do
       operation: "abuse report",
       action: dgettext_noop("errors", "abuse reports")
     ],
+    # The limit above is keyed on the source, so reports spread over many
+    # addresses stay under it. This one is keyed on the host whose page is
+    # reported, whatever the source: it keeps a flood from filling the table
+    # or making an innocent page look heavily reported. Charged only for a
+    # report about to be stored, so refused ones cannot keep a page closed
+    # to reports, and a refusal tells the operator
+    # (`Tymeslot.AbuseReports.Alerting.report_refused/1`).
+    abuse_report_page: [
+      prefix: "abuse_report_page",
+      scope: :user,
+      tiers: [{"1h", 20, @hour}, {"1d", 100, @day}],
+      operation: "abuse reports about one host",
+      log: false
+    ],
     # "Resend email" on the booking page's check-your-inbox step. Each
     # booking allows three resends (`EmailVerification.resend/1`); this
     # bounds one client across the bookings it makes, with the same

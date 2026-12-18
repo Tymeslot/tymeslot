@@ -6,13 +6,17 @@ defmodule Tymeslot.AbuseReportsTest do
   import Tymeslot.Test.CaptchaTestHelpers
   import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.AbuseReports
   alias Tymeslot.AbuseReports.AbuseReportSchema
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
+  alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
+  alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.FailingAdminAlertNotifier
@@ -44,6 +48,9 @@ defmodule Tymeslot.AbuseReportsTest do
   defp fail_alerts,
     do: with_scoped_config(:tymeslot, :admin_alerts_impl, FailingAdminAlertNotifier)
 
+  defp minutes_pass(minutes),
+    do: freeze_clock(DateTime.add(Clock.utc_now(), minutes, :minute))
+
   defp unsent?(report), do: Repo.reload!(report).alerted_at == nil
 
   describe "submit/3" do
@@ -64,6 +71,29 @@ defmodule Tymeslot.AbuseReportsTest do
 
       refute_receive {:send_alert, _type, _payload}
       assert %AbuseReportSchema{alerted_at: %DateTime{}} = Repo.reload!(report)
+    end
+
+    test "says where the full text is when the alert masks an address", %{profile: profile} do
+      details = "It asks me to write to refunds@scam-example.com"
+      assert {:ok, report} = submit(profile, %{"reason" => "phishing", "details" => details})
+      assert report.details == details
+
+      assert_receive {:send_alert, :abuse_report_received, payload}
+
+      assert PIIScrubber.scrub(payload).report_01 ==
+               "##{report.id} /#{profile.username}, phishing " <>
+                 "(address masked, see abuse_reports.details): " <>
+                 "It asks me to write to r***@scam-example.com"
+    end
+
+    test "masks an address the quote cuts short", %{profile: profile} do
+      details = String.duplicate("a", 285) <> " refunds@scam-example.com"
+      assert {:ok, _report} = submit(profile, %{"reason" => "phishing", "details" => details})
+
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert payload.report_01 =~ "(address masked, see abuse_reports.details)"
+      assert payload.report_01 =~ "a r***@scam-exa"
+      refute payload.report_01 =~ "refunds"
     end
 
     test "names the profile's own poll and meeting", %{profile: profile} do
@@ -155,6 +185,32 @@ defmodule Tymeslot.AbuseReportsTest do
       assert length(reports()) == 3
 
       assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.7")
+    end
+
+    test "refuses a flood about one host from many sources, and tells the operator", %{
+      profile: profile
+    } do
+      for n <- 1..20 do
+        assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
+      end
+
+      assert_receive {:send_alert, :abuse_report_received, _payload}
+      refute_receive {:send_alert, _type, _payload}
+
+      with_scoped_config(:tymeslot, :admin_alerts_impl, EmailNotifier)
+
+      for n <- 21..22 do
+        assert {:error, :page_limited} =
+                 submit(profile, %{"reason" => "phishing"}, source: "192.0.2.#{n}")
+      end
+
+      assert length(reports()) == 20
+      assert [entry] = Repo.all(DigestEntrySchema)
+      assert {entry.alert_type, entry.occurrences} == {"abuse_report_page_limited", 2}
+      assert entry.message =~ "/#{profile.username} (user #{profile.user_id})"
+
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+      assert {:ok, _report} = submit(other, %{"reason" => "spam"}, source: "192.0.2.21")
     end
 
     test "does not count a form the visitor has to correct against the limit", %{
@@ -265,6 +321,7 @@ defmodule Tymeslot.AbuseReportsTest do
       assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
       assert_in_delta DateTime.diff(due, Clock.utc_now(), :minute), 60, 1
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert {payload.report_ids, payload.page_count} == {[second.id, third.id], 2}
@@ -296,11 +353,44 @@ defmodule Tymeslot.AbuseReportsTest do
       assert ids == [waiting.id, latest.id]
     end
 
+    test "keeps to one alert an hour when the queued job runs late", %{profile: profile} do
+      minutes_pass(10)
+      assert {:ok, second} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+
+      # The job is due at 60 minutes, but the queue has not got to it yet.
+      minutes_pass(55)
+      assert {:ok, third} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.3")
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [second.id, third.id]
+      sent_at = Clock.utc_now()
+
+      minutes_pass(5)
+      assert {:ok, fourth} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.4")
+
+      assert %{success: 1, failure: 0} =
+               Oban.drain_queue(queue: :default, with_scheduled: Clock.utc_now())
+
+      refute_receive {:send_alert, _type, _payload}
+      assert unsent?(fourth)
+
+      assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(due, sent_at, :second), 60 * 60, 1
+
+      minutes_pass(56)
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [fourth.id]
+    end
+
     test "quotes the first 25 reports and counts the rest", %{profile: profile} do
-      for n <- 1..26 do
-        assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+
+      for n <- 1..13, {reported, net} <- [{profile, "192.0.2"}, {other, "198.51.100"}] do
+        assert {:ok, _report} =
+                 submit(reported, %{"reason" => "spam"}, source: "#{net}.#{100 + n}")
       end
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert {payload.report_count, payload.unquoted_count} == {26, 1}
@@ -308,7 +398,78 @@ defmodule Tymeslot.AbuseReportsTest do
       refute Map.has_key?(payload, :report_26)
 
       assert AlertTypes.format_message(:abuse_report_received, payload) ==
-               "26 abuse report(s) about 1 page(s): 26 spam. 1 more are stored but not quoted below."
+               "26 abuse report(s) about 2 page(s): 26 spam. 1 more are stored but not quoted below."
+    end
+
+    test "carries 200 reports in one alert and the rest in the next" do
+      minutes_pass(61)
+      stored_at = DateTime.truncate(Clock.utc_now(), :second)
+
+      rows =
+        for n <- 1..203 do
+          %{
+            host_user_id: 900_000 + rem(n, 30),
+            username: "flooded-#{rem(n, 30)}",
+            reason: :spam,
+            inserted_at: stored_at
+          }
+        end
+
+      {203, inserted} = Repo.insert_all(AbuseReportSchema, rows, returning: [:id])
+      ids = inserted |> Enum.map(& &1.id) |> Enum.sort()
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert {payload.report_count, payload.waiting_count} == {200, 3}
+      assert {payload.report_ids, payload.unquoted_count} == {Enum.take(ids, 25), 175}
+      assert payload.page_count == 30
+      assert payload.pages |> String.split("; ") |> length() == 26
+
+      assert String.ends_with?(
+               payload.pages,
+               "; and 5 more: /flooded-26, /flooded-27, /flooded-28, /flooded-29, /flooded-0"
+             )
+
+      assert AlertTypes.format_message(:abuse_report_received, payload) =~
+               "175 more are stored but not quoted below. 3 more wait for the next alert."
+
+      assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(due, Clock.utc_now(), :second), 60 * 60, 1
+
+      minutes_pass(61)
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, rest}
+      assert {rest.report_ids, rest.waiting_count} == {Enum.take(ids, -3), 0}
+    end
+
+    test "lists the most reported page first, and names the pages it has no line for" do
+      minutes_pass(61)
+      stored_at = DateTime.truncate(Clock.utc_now(), :second)
+      quiet = for n <- 1..26, do: {900_000 + n, "quiet-#{n}"}
+      busy = List.duplicate({900_100, "busy"}, 3)
+
+      rows =
+        for {host_user_id, username} <- quiet ++ busy do
+          %{
+            host_user_id: host_user_id,
+            username: username,
+            reason: :spam,
+            inserted_at: stored_at
+          }
+        end
+
+      {29, nil} = Repo.insert_all(AbuseReportSchema, rows)
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert String.starts_with?(payload.summary, "29 abuse report(s) about /busy, /quiet-1,")
+
+      assert String.starts_with?(
+               payload.pages,
+               "/busy (user 900100, account deleted): 3 new, 3 in the last 30 days; /quiet-1 "
+             )
+
+      assert String.ends_with?(payload.pages, "; and 2 more: /quiet-25, /quiet-26")
     end
 
     test "keeps a report whose end-of-hour alert cannot be queued", %{profile: profile} do
@@ -320,7 +481,8 @@ defmodule Tymeslot.AbuseReportsTest do
       assert all_enqueued(worker: AbuseReportAlertWorker) == []
       LogCapture.await_log("Abuse report alert could not be queued")
 
-      assert :ok = AbuseReports.send_unsent_alerts()
+      minutes_pass(61)
+      assert :ok = AbuseReports.send_due_alert()
       assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
       assert ids == [waiting.id]
     end
@@ -328,6 +490,7 @@ defmodule Tymeslot.AbuseReportsTest do
     test "leaves the reports unsent while the alert fails, and sends them on a later run",
          %{profile: profile} do
       assert {:ok, waiting} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+      minutes_pass(61)
       fail_alerts()
 
       assert {:error, {:alert, %RuntimeError{}}} = perform_job(AbuseReportAlertWorker, %{})
@@ -345,6 +508,7 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {:ok, waiting} = submit(profile, %{"reason" => "phishing"}, source: "198.51.100.2")
       assert {:ok, _deleted} = AccountDeletion.delete_account(profile.user)
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert payload.report_ids == [waiting.id]

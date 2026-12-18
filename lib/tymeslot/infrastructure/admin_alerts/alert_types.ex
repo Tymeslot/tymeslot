@@ -51,7 +51,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     upload_delete_failed: %{category: "System", severity: :warning},
     account_files_delete_failed: %{category: "Account", severity: :error},
     security_event_burst: %{category: "Security", severity: :warning},
-    abuse_report_received: %{category: "Abuse", severity: :warning}
+    abuse_report_received: %{category: "Abuse", severity: :warning},
+    abuse_report_page_limited: %{category: "Abuse", severity: :info}
   }
 
   @doc """

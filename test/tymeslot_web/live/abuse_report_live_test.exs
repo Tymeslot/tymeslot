@@ -19,6 +19,7 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
 
   alias Tymeslot.AbuseReports.AbuseReportSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.FailingAdminAlertNotifier
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -127,6 +128,19 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
 
     assert submit(view, %{reason: "spam"}) =~ "Too many reports from your connection."
     assert length(Repo.all(AbuseReportSchema)) == 3
+  end
+
+  test "says the report was not sent when the host has drawn too many",
+       %{conn: conn, profile: profile} do
+    room = RateLimiter.remaining(:abuse_report_page, profile.user_id)
+    :ok = RateLimiter.consume(:abuse_report_page, profile.user_id, room)
+    {:ok, view, _html} = live(conn, ~p"/report/#{profile.username}")
+
+    assert submit(view, %{reason: "spam"}) =~ "Your report could not be sent."
+    refute has_element?(view, "[data-testid='report-sent']")
+    assert Repo.all(AbuseReportSchema) == []
+    assert_receive {:send_alert, :abuse_report_page_limited, %{user_id: user_id}}
+    assert user_id == profile.user_id
   end
 
   test "thanks a bot that filled the honeypot without storing anything",

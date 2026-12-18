@@ -2,15 +2,24 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @moduledoc """
   Tells the operator about abuse reports in bundles: at most one
   `:abuse_report_received` admin alert an hour for the whole instance, each
-  carrying every report not yet sent, about however many pages.
+  carrying the reports not yet sent, about however many pages. One alert
+  carries at most 200, the oldest; the rest go out in the next, an hour
+  later, so a flood of reports cannot grow an alert without bound.
 
   A report stored more than an hour after the last alert is sent at once.
   One stored sooner waits for `Tymeslot.Workers.AbuseReportAlertWorker`,
-  queued once for the end of that hour, which sends everything still unsent.
+  queued once for the end of that hour, which sends the reports still
+  unsent, up to the same 200. The job checks the hour itself: one run late,
+  after a newly stored report has already sent the next alert, queues the
+  end of the new hour instead.
   `alerted_at` marks the reports an alert carried, so none is sent twice,
   and any left behind (a lost job, say) goes out with the next alert. Every
   decision is taken under one advisory lock, so two reports stored together
   cannot both open a new hour.
+
+  Reports refused because their host's pages drew too many
+  (`report_refused/1`) are not stored, so no alert carries them: they are
+  counted in the daily digest instead.
 
   An alert that fails leaves its reports unmarked, and the worker retries
   it. The decision runs after the report has committed, in a transaction of
@@ -22,7 +31,8 @@ defmodule Tymeslot.AbuseReports.Alerting do
   alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.{EmailMasker, LogFormat}
+  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -30,8 +40,12 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @interval_minutes 60
   # How far back each page's count of reports looks.
   @recent_days 30
-  # How many reports an alert quotes; the rest are counted.
+  # How many reports one alert carries; the rest wait for the next.
+  @carried 200
+  # How many of those it quotes, by id and text; the rest are counted.
   @quoted 25
+  # How many pages it gives a line each; the rest are only named.
+  @listed_pages 25
   # How much of each reporter's text it quotes.
   @details_length 300
   # How many pages the alert's summary names.
@@ -62,12 +76,31 @@ defmodule Tymeslot.AbuseReports.Alerting do
   end
 
   @doc """
-  Sends every report not yet sent, in one alert; nothing when there is none.
-  If the alert fails, the reports stay unsent and the error is returned, for
-  the worker to retry. Never called inside a transaction.
+  Sends the reports not yet sent, as many as one alert carries, or makes sure
+  the end of the hour is queued while the last alert is less than an hour old;
+  nothing when no report waits. If the alert fails, the reports stay unsent
+  and the error is returned, for the worker to retry. Never called inside a
+  transaction.
   """
-  @spec send_unsent() :: :ok | {:error, {:alert, term()}}
-  def send_unsent, do: under_lock(&send_unsent/1)
+  @spec send_due() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
+  def send_due, do: under_lock(&send_or_queue/1)
+
+  @doc """
+  Tells the operator that a report about `profile` was refused because its
+  pages drew too many: an info alert, which the daily digest lists once per
+  host with how many were refused. Without it, the cap would hide a wave of
+  genuine reports about an abusive page.
+  """
+  @spec report_refused(ProfileSchema.t()) :: :ok
+  def report_refused(%ProfileSchema{user_id: user_id, username: username}) do
+    _sent =
+      AdminAlerts.report(:abuse_report_page_limited,
+        summary: "Abuse reports about /#{username} refused: too many",
+        context: %{user_id: user_id, username: username}
+      )
+
+    :ok
+  end
 
   # Runs `fun` under the alerting lock, in a transaction rolled back when
   # `fun` fails, so a failed alert leaves its reports unmarked. Inside
@@ -83,9 +116,10 @@ defmodule Tymeslot.AbuseReports.Alerting do
   end
 
   defp send_or_queue(now) do
-    case next_alert_at(now) do
-      :now -> send_unsent(now)
-      due -> queue(due)
+    case {AbuseReportQueries.count_unalerted(), next_alert_at(now)} do
+      {0, _at} -> :ok
+      {_waiting, :now} -> send_unsent(now)
+      {_waiting, due} -> queue(due)
     end
   end
 
@@ -117,24 +151,32 @@ defmodule Tymeslot.AbuseReports.Alerting do
   end
 
   defp send_unsent(now) do
-    case AbuseReportQueries.unalerted() do
+    case AbuseReportQueries.unalerted(@carried) do
       [] ->
         :ok
 
       reports ->
         :ok = AbuseReportQueries.mark_alerted(Enum.map(reports, & &1.id), now)
 
-        case alert(reports, now) do
+        left = AbuseReportQueries.count_unalerted()
+        :ok = queue_rest(left, now)
+
+        case alert(reports, left, now) do
           :ok -> :ok
           {:error, reason} -> {:error, {:alert, reason}}
         end
     end
   end
 
-  defp alert([first | _rest] = reports, now) do
+  # The reports an alert had no room for go out an hour after it, whether or
+  # not another report comes in.
+  defp queue_rest(0, _now), do: :ok
+
+  defp queue_rest(_left, now),
+    do: now |> DateTime.add(@interval_minutes, :minute) |> queue() |> log_unqueued()
+
+  defp alert([first | _rest] = reports, left, now) do
     pages = pages(reports)
-    since = DateTime.add(now, -@recent_days, :day)
-    recent = AbuseReportQueries.count_by_host_since(Enum.map(pages, & &1.host_user_id), since)
     {quoted, unquoted} = Enum.split(reports, @quoted)
 
     AdminAlerts.report(:abuse_report_received,
@@ -145,10 +187,11 @@ defmodule Tymeslot.AbuseReports.Alerting do
             report_count: length(reports),
             page_count: length(pages),
             first_report_id: first.id,
-            report_ids: Enum.map(reports, & &1.id),
+            report_ids: Enum.map(quoted, & &1.id),
             reasons: reasons(reports),
-            pages: Enum.map_join(pages, "; ", &page_line(&1, recent)),
+            pages: page_lines(pages, now),
             unquoted_count: length(unquoted),
+            waiting_count: left,
             recent_days: @recent_days
           },
           quotes(quoted)
@@ -156,8 +199,8 @@ defmodule Tymeslot.AbuseReports.Alerting do
     )
   end
 
-  # One entry per host, in the order their first waiting report came in,
-  # under the username of their latest report.
+  # One entry per host, the most reported first, under the username of
+  # their latest report.
   defp pages(reports) do
     reports
     |> Enum.group_by(& &1.host_user_id)
@@ -169,10 +212,10 @@ defmodule Tymeslot.AbuseReports.Alerting do
         username: latest.username,
         profile_id: latest.profile_id,
         count: length(host_reports),
-        first_at: first.inserted_at
+        first_report_id: first.id
       }
     end)
-    |> Enum.sort_by(& &1.first_at, DateTime)
+    |> Enum.sort_by(&{-&1.count, &1.first_report_id})
   end
 
   defp summary(reports, pages) do
@@ -188,6 +231,21 @@ defmodule Tymeslot.AbuseReports.Alerting do
     |> Enum.frequencies_by(& &1.reason)
     |> Enum.sort_by(fn {reason, count} -> {-count, reason} end)
     |> Enum.map_join(", ", fn {reason, count} -> "#{count} #{reason}" end)
+  end
+
+  # Every page is at least named: its reports are marked as sent, so no later
+  # alert would mention them.
+  defp page_lines(pages, now) do
+    {listed, unlisted} = Enum.split(pages, @listed_pages)
+    since = DateTime.add(now, -@recent_days, :day)
+    recent = AbuseReportQueries.count_by_host_since(Enum.map(listed, & &1.host_user_id), since)
+    lines = Enum.map_join(listed, "; ", &page_line(&1, recent))
+
+    if unlisted == [] do
+      lines
+    else
+      "#{lines}; and #{length(unlisted)} more: #{Enum.map_join(unlisted, ", ", &"/#{&1.username}")}"
+    end
   end
 
   defp page_line(page, recent) do
@@ -211,12 +269,21 @@ defmodule Tymeslot.AbuseReports.Alerting do
       |> Enum.reject(fn {_kind, id} -> is_nil(id) end)
       |> Enum.map_join(fn {kind, id} -> ", #{kind} #{id}" end)
 
-    details =
-      case report.details do
-        text when is_binary(text) and text != "" -> ": " <> String.slice(text, 0, @details_length)
-        _none -> ""
-      end
-
-    "##{report.id} /#{report.username}, #{report.reason}#{about}#{details}"
+    "##{report.id} /#{report.username}, #{report.reason}#{about}#{details(report.details)}"
   end
+
+  # Every admin alert masks the email addresses it carries, since it is logged
+  # and queued as well as emailed. An address can be the evidence a report is
+  # about, so a row that lost one says where the full text is. Masked before
+  # the cut, which could otherwise leave part of an address no mask recognises.
+  defp details(text) when is_binary(text) and text != "" do
+    masked = text |> EmailMasker.mask_emails() |> quoted()
+    note = if masked == quoted(text), do: "", else: " (address masked, see abuse_reports.details)"
+
+    "#{note}: #{masked}"
+  end
+
+  defp details(_none), do: ""
+
+  defp quoted(text), do: String.slice(text, 0, @details_length)
 end
