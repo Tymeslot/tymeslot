@@ -171,3 +171,25 @@ msgstr "Agrega una hora"
 #, elixir-autogen, elixir-format
 msgid "Couldn't copy. Your browser blocked the clipboard."
 msgstr "No se pudo copiar. Tu navegador bloqueó el portapapeles."
+
+#: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
+#, elixir-autogen, elixir-format
+msgid "Access from your network is paused"
+msgstr "El acceso desde tu red está en pausa"
+
+#: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
+#, elixir-autogen, elixir-format
+msgid "Access paused for a while"
+msgstr "Acceso en pausa temporalmente"
+
+#: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
+#, elixir-autogen, elixir-format
+msgid "The pause ends by itself in about %{count} minute. Please try again then."
+msgid_plural "The pause ends by itself in about %{count} minutes. Please try again then."
+msgstr[0] "La pausa terminará por sí sola en aproximadamente %{count} minuto. Inténtalo de nuevo pasado ese tiempo."
+msgstr[1] "La pausa terminará por sí sola en aproximadamente %{count} minutos. Inténtalo de nuevo pasado ese tiempo."
+
+#: lib/tymeslot_web/plugs/reject_banned_source_plug/page.ex
+#, elixir-autogen, elixir-format
+msgid "We noticed unusual traffic from your network, so we have paused access from it for a while. Someone else may have caused it: offices, universities and mobile providers often share one connection between many people."
+msgstr "Detectamos tráfico inusual desde tu red, así que pausamos el acceso desde ella por un tiempo. Es posible que lo haya causado otra persona: en oficinas, universidades y redes de telefonía móvil, muchas personas suelen compartir una misma conexión."
