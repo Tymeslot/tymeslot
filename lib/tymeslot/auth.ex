@@ -431,9 +431,9 @@ defmodule Tymeslot.Auth do
             :provider => term(),
             optional(atom()) => term()
           },
-          :password | :oauth | :invitation | nil
+          :password | :oauth | :invitation
         ) :: :ok
-  defdelegate broadcast_user_registered(user, method \\ nil), to: Events
+  defdelegate broadcast_user_registered(user, method), to: Events
 
   @doc """
   Generates a fresh verification token for a user and persists it without sending an email.

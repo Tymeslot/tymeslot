@@ -24,8 +24,7 @@ defmodule Tymeslot.Auth.Events do
   (`method`: `:password`, `:oauth` or `:invitation`), and nothing more: every
   subscriber in the node receives it, so it carries no credentials, contact
   details or request data. Whatever needs the sign-up's metadata gets it from
-  the registration hook instead. Without a `method`, one is read from the
-  provider: a social provider is `:oauth`, anything else `:password`.
+  the registration hook instead.
 
   ## Example
       Tymeslot.Auth.Events.broadcast_user_registered(user, :password)
@@ -36,12 +35,11 @@ defmodule Tymeslot.Auth.Events do
             :provider => term(),
             optional(atom()) => term()
           },
-          :password | :oauth | :invitation | nil
+          :password | :oauth | :invitation
         ) :: :ok
-  def broadcast_user_registered(%{id: user_id, provider: provider}, method \\ nil) do
-    message =
-      {:user_registered,
-       %{user_id: user_id, provider: provider, method: method || method_of(provider)}}
+  def broadcast_user_registered(%{id: user_id, provider: provider}, method)
+      when method in [:password, :oauth, :invitation] do
+    message = {:user_registered, %{user_id: user_id, provider: provider, method: method}}
 
     case Phoenix.PubSub.broadcast(Tymeslot.PubSub, @user_registered_topic, message) do
       :ok ->
@@ -115,7 +113,4 @@ defmodule Tymeslot.Auth.Events do
     do: Phoenix.PubSub.subscribe(Tymeslot.PubSub, account_topic(user_id))
 
   defp account_topic(user_id), do: "auth:account:#{user_id}"
-
-  defp method_of(provider) when provider in [nil, "email"], do: :password
-  defp method_of(_social_provider), do: :oauth
 end

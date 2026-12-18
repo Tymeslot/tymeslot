@@ -158,9 +158,9 @@ defmodule Tymeslot.AuthTest do
       user = insert(:user, provider: "google")
       user_id = user.id
 
-      assert :ok = Auth.broadcast_user_registered(user)
+      assert :ok = Auth.broadcast_user_registered(user, :oauth)
 
-      assert_receive {:user_registered, %{user_id: ^user_id, provider: "google"}}
+      assert_receive {:user_registered, %{user_id: ^user_id, provider: "google", method: :oauth}}
     end
 
     # Subscribers outside this context must not be able to spell the topic or
