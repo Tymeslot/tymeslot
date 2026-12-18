@@ -1,15 +1,17 @@
 defmodule Tymeslot.EmailSendingTestHelpers do
-  @moduledoc "Shared SMTP dashboard setup actions and encrypted settings fixtures."
+  @moduledoc "Shared custom sender dashboard setup actions and encrypted settings fixtures."
 
   use TymeslotWeb, :verified_routes
 
   import Phoenix.ConnTest
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 2]
   import Tymeslot.DashboardTestHelpers, only: [setup_dashboard_user: 2]
   import Tymeslot.Factory, only: [insert: 2]
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
 
@@ -69,6 +71,72 @@ defmodule Tymeslot.EmailSendingTestHelpers do
     |> put_credentials(Map.fetch!(attrs, "username"), Map.fetch!(attrs, "password"))
     |> Repo.insert!()
   end
+
+  @doc """
+  ExUnit `setup` callback: offers sending through Microsoft to the calling
+  test alone, with an OAuth client, and routes its HTTP requests through
+  `Tymeslot.Test.OAuthProviderStub`.
+  """
+  @spec offer_microsoft_sending(map()) :: :ok
+  def offer_microsoft_sending(_context \\ %{}) do
+    with_scoped_config(:tymeslot,
+      custom_sender_enabled: true,
+      custom_sender_microsoft_enabled: true,
+      outlook_oauth: [
+        client_id: "microsoft-client",
+        client_secret: "microsoft-secret",
+        state_secret: "microsoft-state-secret"
+      ],
+      http_client_module: HTTPClient,
+      req_test_plug: {Req.Test, :tymeslot_http}
+    )
+
+    :ok
+  end
+
+  @doc """
+  Inserts a tested, enabled Microsoft identity. `access_token:` and
+  `refresh_token:` set the plaintext tokens; every other override is a column.
+  """
+  @spec saved_microsoft_identity(UserSchema.t(), keyword()) :: SendingIdentitySchema.t()
+  def saved_microsoft_identity(user, overrides \\ []) do
+    {tokens, columns} = Keyword.split(overrides, [:access_token, :refresh_token])
+
+    identity =
+      struct!(
+        %SendingIdentitySchema{
+          user_id: user.id,
+          method: :microsoft,
+          provider_account_id: "microsoft-account-#{user.id}",
+          provider_account_email: "host@example.com",
+          oauth_scope: "https://graph.microsoft.com/Mail.Send",
+          token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
+          from_address: "host@example.com",
+          from_name: "Contoso host",
+          enabled: true,
+          revision: 1,
+          tested_revision: 1,
+          tested_at: DateTime.utc_now()
+        },
+        columns
+      )
+
+    identity
+    |> struct!(
+      access_token_encrypted:
+        encrypted_token(identity, :access_token, tokens[:access_token] || "stored-access-token"),
+      refresh_token_encrypted:
+        encrypted_token(
+          identity,
+          :refresh_token,
+          tokens[:refresh_token] || "stored-refresh-token"
+        )
+    )
+    |> Repo.insert!()
+  end
+
+  defp encrypted_token(identity, field, token),
+    do: Encryption.encrypt(token, SendingIdentitySchema.token_context(identity, field))
 
   @doc """
   `identity` with both credential columns encrypted under the context the
