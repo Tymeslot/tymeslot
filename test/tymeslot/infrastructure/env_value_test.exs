@@ -37,6 +37,28 @@ defmodule Tymeslot.Infrastructure.EnvValueTest do
     end
   end
 
+  describe "boolean!/3" do
+    test "is the default when the value is unset or blank" do
+      for default <- [true, false], value <- [nil, "", "  "] do
+        assert EnvValue.boolean!("FLAG", value, default) == default
+      end
+    end
+
+    test "reads either spelling of a boolean, trimmed and in any case" do
+      assert Enum.map(["true", "1", "yes", " TRUE "], &EnvValue.boolean!("FLAG", &1, false)) ==
+               [true, true, true, true]
+
+      assert Enum.map(["false", "0", "no", " False "], &EnvValue.boolean!("FLAG", &1, true)) ==
+               [false, false, false, false]
+    end
+
+    test "raises naming the variable for anything else" do
+      assert_raise ArgumentError, ~r/^FLAG must be true or false, got "flase"/, fn ->
+        EnvValue.boolean!("FLAG", "flase", true)
+      end
+    end
+  end
+
   describe "port!/2" do
     test "is nil when the value is unset or blank" do
       assert EnvValue.port!("PORT", nil) == nil

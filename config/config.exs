@@ -826,6 +826,15 @@ config :tymeslot, :trust_private_client_ips, false
 # `proxies:` list from it for the conn path.
 config :tymeslot, :trusted_proxies, []
 
+# Whether a connection from a private address may name the visitor it forwards
+# for. On, because a reverse proxy on the same host or container network
+# connects from one. An operator who publishes the container port straight to
+# visitors sets TRUST_PRIVATE_PEERS=false, which config/runtime.exs turns into
+# this key: Docker's userland proxy connects from the private bridge gateway as
+# well, and relays forwarded headers the visitor made up. Loopback and
+# :trusted_proxies peers may forward either way.
+config :tymeslot, :trust_private_peers, true
+
 # Slack notifications — credentials supplied via env at runtime
 config :tymeslot,
   slack_notifications_allowed: false,

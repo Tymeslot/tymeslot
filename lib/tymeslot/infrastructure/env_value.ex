@@ -34,6 +34,28 @@ defmodule Tymeslot.Infrastructure.EnvValue do
   end
 
   @doc """
+  The boolean in the environment variable `name`'s `value`, or `default` when
+  it is unset or blank. Accepts `true`, `1`, `yes`, `false`, `0` and `no` in any
+  case, and raises `ArgumentError`, naming the variable, for anything else.
+
+  For a switch where a misspelt value must not silently leave the default in
+  force.
+  """
+  @spec boolean!(String.t(), String.t() | nil, boolean()) :: boolean()
+  def boolean!(name, value, default) when is_boolean(default) do
+    case blank_to_nil(value) do
+      nil -> default
+      trimmed -> parse_boolean!(name, String.downcase(trimmed))
+    end
+  end
+
+  defp parse_boolean!(_name, value) when value in ~w[true 1 yes], do: true
+  defp parse_boolean!(_name, value) when value in ~w[false 0 no], do: false
+
+  defp parse_boolean!(name, value),
+    do: raise(ArgumentError, "#{name} must be true or false, got #{inspect(value)}")
+
+  @doc """
   The port number in the environment variable `name`'s `value`, or `nil` when
   it is unset or blank. Raises `ArgumentError`, naming the variable, for
   anything but a whole number from 1 to 65535.

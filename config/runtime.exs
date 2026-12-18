@@ -353,6 +353,17 @@ if config_env() == :prod do
              Tymeslot.Security.TrustedProxies.platform_ranges(System.get_env())
          )
 
+  # Whether a private peer may name the visitor it forwards for (the default).
+  # A value that is neither true nor false stops the release, since a misspelt
+  # `false` would otherwise leave forged headers trusted.
+  config :tymeslot,
+         :trust_private_peers,
+         Tymeslot.Infrastructure.EnvValue.boolean!(
+           "TRUST_PRIVATE_PEERS",
+           System.get_env("TRUST_PRIVATE_PEERS"),
+           true
+         )
+
   # Configure Oban for production
   # Queue definitions in config.exs are loaded at runtime by application.ex
   # This allows SaaS to extend Core queues via :oban_additional_queues config

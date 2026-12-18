@@ -237,6 +237,22 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  describe "TRUST_PRIVATE_PEERS" do
+    test "leaves private peers trusted unless it is turned off" do
+      assert docker_config(%{"PHX_HOST" => "cal.example.com"})[:trust_private_peers] == true
+
+      assert docker_config(%{"PHX_HOST" => "cal.example.com", "TRUST_PRIVATE_PEERS" => "false"})[
+               :trust_private_peers
+             ] == false
+    end
+
+    test "stops the boot on a misspelt value" do
+      assert_raise ArgumentError, ~r/TRUST_PRIVATE_PEERS/, fn ->
+        docker_config(%{"PHX_HOST" => "cal.example.com", "TRUST_PRIVATE_PEERS" => "flase"})
+      end
+    end
+  end
+
   # What a `docker exec` shell has on an install that sets none of these: the
   # image's own ENV lines, and no entrypoint exports.
   describe "in the Docker image with no host or email variables" do

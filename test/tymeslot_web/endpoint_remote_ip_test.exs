@@ -117,6 +117,16 @@ defmodule TymeslotWeb.EndpointRemoteIpTest do
                {203, 0, 113, 9}
     end
 
+    test "is ignored from a private peer with TRUST_PRIVATE_PEERS off" do
+      with_scoped_config(:tymeslot, :trust_private_peers, false)
+
+      assert remote_ip_from({172, 17, 0, 1}, [{"x-forwarded-for", "203.0.113.9"}]) ==
+               {172, 17, 0, 1}
+
+      assert remote_ip_from({127, 0, 0, 1}, [{"x-forwarded-for", "203.0.113.9"}]) ==
+               {203, 0, 113, 9}
+    end
+
     test "cannot get another visitor banned by naming them" do
       victim = "203.0.113.9"
       attacker = {198, 51, 100, 20}

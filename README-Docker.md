@@ -52,6 +52,8 @@ docker run -d \
   luka1thb/tymeslot:latest
 ```
 
+On a server reachable from the internet, put a reverse proxy in front and publish the port on the loopback address only, with `-p 127.0.0.1:4000:4000`: see [Publishing the port safely](#publishing-the-port-safely).
+
 A long `-e` list gets unwieldy. Compose reads a `.env` next to it (see below), and `docker run` has two alternatives: `--env-file ./my-env` on the host, or a `.env` file inside the `/app/data` volume, which the app reads at boot and which survives image updates because the volume does. Values passed with `-e` or `--env-file` win over that file, so it works as the defaults layer under one-off overrides. Five keys are the exception and are ignored in that file with a warning at boot: `POSTGRES_USER`, `POSTGRES_DB`, `DATABASE_URL`, `DATABASE_HOST` and `DATABASE_PORT`. They decide which database the container uses and which role the embedded cluster is created with, so they are container settings (`-e`, `--env-file` or Compose), and earlier releases never read them from that file, so a stale copy left there would otherwise point an upgraded install at an empty database or an unreachable host. `POSTGRES_PASSWORD` is honoured, and the embedded cluster's role is brought in line with it on every start. Copy [`.env.example`](.env.example) as your starting point; it documents every variable.
 
 You do not need to generate any secrets. On its first start the container creates a `SECRET_KEY_BASE` (signs sessions) and a `DATA_ENCRYPTION_KEY` (encrypts stored credentials) and keeps them on the `tymeslot_data` volume, in `/app/data/.secret_key_base` and `/app/data/.data_encryption_key`, so you can remove the container and run the same command again. Back that volume up together with the database: without the two files, stored calendar and video credentials cannot be decrypted. A value you set yourself always wins over the kept one and is not copied to the volume. To update, see [Updating a `docker run` install](#updating-a-docker-run-install).
@@ -241,7 +243,7 @@ Wait 30-60 seconds for initialization, then visit:
 
 - **URL**: `http://localhost:4000`
 
-For production deployment with SSL/HTTPS, configure your reverse proxy (Nginx, Caddy, Traefik, etc.) separately — see the [Reverse Proxy Setup](https://tymeslot.app/docs/reverse-proxy) guide for full Nginx and Caddy walkthroughs.
+For production deployment with SSL/HTTPS, configure your reverse proxy (Nginx, Caddy, Traefik, etc.) separately — see the [Reverse Proxy Setup](https://tymeslot.app/docs/reverse-proxy) guide for full Nginx and Caddy walkthroughs. With a proxy on the same host, change the port mapping to `"127.0.0.1:${PORT:-4000}:${PORT:-4000}"` so that nobody can reach the container around it: see [Publishing the port safely](#publishing-the-port-safely).
 
 ### 5. Becoming an admin
 
@@ -375,7 +377,7 @@ Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table abo
 
 Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes, live page connections) and its site-wide ban on the visitor's address. A source that sends five scanner probes (requests for `/.env`, `/wp-admin` and the like) in ten minutes, or trips three different rate limits, is refused on every page with `429 Too Many Requests` for ten minutes, twice as long with each repeat, up to an hour.
 
-Tymeslot reads the visitor's address from `X-Forwarded-For` and `X-Real-IP` only on a connection from a loopback or private address (a reverse proxy on the same host or Docker network) or from a range in `TRUSTED_PROXIES`. A connection from anywhere else, such as a visitor reaching a port you published straight to the internet, counts as coming from its own address, so nobody can claim someone else's address by sending those headers.
+Tymeslot reads the visitor's address from `X-Forwarded-For` and `X-Real-IP` only on a connection from a loopback or private address (a reverse proxy on the same host or Docker network) or from a range in `TRUSTED_PROXIES`. A connection from a public address outside those ranges counts as coming from that address, whatever the headers say. A port published straight to the internet needs more care, because Docker can make a visitor look like a private address: see [Publishing the port safely](#publishing-the-port-safely).
 
 Private proxy addresses in the headers are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor. Without `TRUSTED_PROXIES`, every visitor routed through one edge resolves to that edge's address, and they share more than its rate limits: one scanner probing your site through that edge gets the edge banned, and every real visitor behind it is refused along with the scanner. Once they open more than 600 live page connections a minute between them, further pages also load but do not respond to clicks until a retry gets through. Behind a CDN, listing its ranges is therefore required, not an optimisation.
 
@@ -392,6 +394,18 @@ TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,2400:cb00::/32
 - List only ranges that belong to your proxy provider: anything that can connect from a listed range can name an arbitrary visitor address.
 
 Details are in `.env.example`, next to `TRUST_PRIVATE_CLIENT_IPS`.
+
+### Publishing the port safely
+
+Docker does not always show the container who connected. It relays some connections to a published port through its own proxy process, and those arrive from the Docker network's gateway (`172.17.0.1` on the default bridge), a private address. This happens to IPv6 visitors when the port is published with `-p 4000:4000` and the container network has no IPv6, which is Docker's default, and to every visitor under rootless Docker's default port driver. Tymeslot cannot tell that gateway from your own reverse proxy, so it believes the `X-Forwarded-For` such a visitor sends: they can evade the rate limits by changing it, or get somebody else's address banned.
+
+Which setting closes this depends on what visitors connect to:
+
+- **A reverse proxy on the same host (recommended).** Publish the port on the loopback address, `-p 127.0.0.1:4000:4000` or `"127.0.0.1:${PORT:-4000}:${PORT:-4000}"` in Compose, so that only the proxy can reach it. Leave `TRUST_PRIVATE_PEERS` alone: the proxy's own connections also arrive from the gateway address.
+- **A reverse proxy in a container on the same Docker network.** Remove the `ports:` entry from Tymeslot. The proxy reaches it by container name, and nobody else can.
+- **The published port itself, with no proxy.** Set `TRUST_PRIVATE_PEERS=false`. Forwarded headers then count only on a connection from loopback or from a range in `TRUSTED_PROXIES`. Visitors Docker relays share the gateway's address, and so one rate-limit allowance; enabling IPv6 on the container network gives IPv6 visitors their own address back.
+
+With `TRUST_PRIVATE_PEERS=false`, a reverse proxy on a private address has to be listed in `TRUSTED_PROXIES`, or every visitor resolves to the proxy. Never list the Docker gateway there while the port is published beyond loopback: that trusts the relayed visitors again.
 
 ### HTTP Proxy Configuration
 
