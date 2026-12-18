@@ -81,10 +81,17 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   # pools do not change it.
   @default_pool_timeout_ms 5_000
 
+  # How many times a request may wait to connect: once per address family.
+  # Mint does it for a hostname (`FinchPool.default_options/0`), and
+  # `ConnectionPinning.request/4` for a pinned address, checking out of a second
+  # pool as it does.
+  @connect_attempts 2
+
   @doc """
   How long a single request sent with `method` and `options` may wait on its
   pool and the network, in milliseconds: checking a connection out of the pool,
-  connecting, and waiting for the response, as `request/5` applies them.
+  connecting, and waiting for the response, as `request/5` applies them. The
+  first two count twice, since a server may be tried over IPv6 and IPv4 in turn.
 
   The connect timeout is the request's `connect_options: [timeout: ms]`, or the
   one the shared pool connects with (`Tymeslot.Infrastructure.FinchPool`).
@@ -103,8 +110,10 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   """
   @spec request_budget_ms(atom(), keyword()) :: pos_integer()
   def request_budget_ms(method, options \\ []) when is_atom(method) do
-    finite_ms(Keyword.get(options, :pool_timeout, @default_pool_timeout_ms)) +
-      finite_ms(connect_timeout_ms(options)) + finite_ms(response_timeout_ms(method, options))
+    pool_timeout_ms = Keyword.get(options, :pool_timeout, @default_pool_timeout_ms)
+
+    @connect_attempts * (finite_ms(pool_timeout_ms) + finite_ms(connect_timeout_ms(options))) +
+      finite_ms(response_timeout_ms(method, options))
   end
 
   # Only finite timeouts add up to a budget; an `:infinity` has none to give.
@@ -338,10 +347,9 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
           |> Keyword.drop([:ssrf_protect, :ssrf_allow_private])
           |> Keyword.put(:redirect, false)
 
-        {pinned_url, pinned_options} =
-          ConnectionPinning.pin_request(url, addresses, safe_options)
-
-        do_request(method, pinned_url, body, headers, pinned_options)
+        ConnectionPinning.request(url, addresses, safe_options, fn pinned_url, pinned_options ->
+          do_request(method, pinned_url, body, headers, pinned_options)
+        end)
 
       # The host resolved to nothing, so there was no address to judge and
       # nothing was sent. That is the transport error the connect would have

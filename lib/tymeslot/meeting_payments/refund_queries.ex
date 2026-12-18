@@ -11,7 +11,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   alias Tymeslot.Repo
 
   # Far longer than any one attempt can take (the client's largest deadline
-  # is 20 s, which it may overrun by one connect timeout), so a stalled
+  # is 20 s, which it may overrun by two connect timeouts), so a stalled
   # process is not mistaken for a dead one.
   @lease_seconds 300
 

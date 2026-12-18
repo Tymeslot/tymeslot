@@ -47,12 +47,36 @@ defmodule Tymeslot.Security.ConnectionPinning do
   when none does. `Tymeslot.Infrastructure.HTTPClient` honours it rather than
   re-deriving anything from the rewritten URL. An unpinned request keeps its
   original hostname, so the client's own evaluation of it is still correct.
+
+  ## Falling back to the other address family
+
+  A pinned URL names one address, and an IP literal is only ever reached over
+  its own family, so a host with no IPv4 route cannot reach a dual-stack server
+  pinned to its IPv4 address. `request/4` therefore tries a second address, of
+  the other family, when the first connection could not be opened.
+
+  Both addresses come from the list the one SSRF verdict approved, and both
+  attempts are pinned alike: the hostname is never resolved again, which would
+  reopen the rebinding window.
+
+  Only a reason that says no connection was opened counts
+  (`t:Req.TransportError.t/0` with `:econnrefused`, `:enetunreach` or
+  `:ehostunreach`). `:timeout` is not one: Req reports a connect that timed out
+  and a server that accepted the request but was slow to answer identically, and
+  repeating the second would deliver a webhook or create an event twice.
   """
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.ProxyConfig
 
   @type address :: :inet.ip_address()
+
+  # The connection was never opened, so nothing of the request was sent.
+  @not_connected [:econnrefused, :enetunreach, :ehostunreach]
+
+  # This machine has no way to reach the address: no route to it, or no
+  # support for or address of its family.
+  @no_route [:enetunreach, :ehostunreach, :eaddrnotavail, :eafnosupport]
 
   @doc """
   Returns `{:ok, pinned_url, request_options}` when the request can be pinned
@@ -95,11 +119,50 @@ defmodule Tymeslot.Security.ConnectionPinning do
   end
 
   @doc """
-  Applies `pin/3` to a request, returning the URL to call and the options to
-  call it with.
+  Sends a request pinned to one of `addresses`, calling `send_request` with the
+  URL and options to send it with, and returns that function's result.
 
-  Convenience for the two call sites that already hold the caller's option
-  list: an unpinnable request comes back unchanged, so neither has to branch.
+  `send_request` is called a second time, for the first approved address of the
+  other family, when the first call's connection could not be opened (see the
+  moduledoc). It is called at most twice, and only once when the request cannot
+  be pinned.
+
+  When the second address is out of this machine's reach the first error is
+  returned: on a host with IPv4 only, that a server refused the connection says
+  more than that the host has no IPv6.
+  """
+  @spec request(String.t(), [address()], keyword(), (String.t(), keyword() -> result)) :: result
+        when result: {:ok, term()} | {:error, term()}
+  def request(url, addresses, options, send_request) do
+    case attempts(url, addresses, options) do
+      [{url, options}] ->
+        send_request.(url, options)
+
+      [{url, options}, {fallback_url, fallback_options}] ->
+        with {:error, %{reason: reason}} = error when reason in @not_connected <-
+               send_request.(url, options),
+             {:error, %{reason: reason}} when reason in @no_route <-
+               send_request.(fallback_url, fallback_options) do
+          error
+        end
+    end
+  end
+
+  # The first address of each family, as the request to send to it. A request
+  # that cannot be pinned comes out the same for every address, and is one
+  # attempt.
+  defp attempts(url, [], options), do: [{url, options}]
+
+  defp attempts(url, addresses, options) do
+    addresses
+    |> Enum.uniq_by(&tuple_size/1)
+    |> Enum.map(&pin_request(url, [&1], options))
+    |> Enum.uniq()
+  end
+
+  @doc """
+  Applies `pin/3` to a request, returning the URL to call and the options to
+  call it with. An unpinnable request comes back unchanged.
 
   `:connect_options` is merged one level deeper than the rest. It is a keyword
   list several callers already populate for reasons of their own — the

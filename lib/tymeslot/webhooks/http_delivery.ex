@@ -148,26 +148,19 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   defp normalise_port(_scheme, port), do: port
 
   defp perform_http_request(url, addresses, :post, body, headers) do
-    {pinned_url, opts} = pin(url, addresses)
-
-    pinned_url
-    |> Config.http_client_module().post(body, headers, opts)
-    |> normalise_http_result()
+    send_pinned(url, addresses, &Config.http_client_module().post(&1, body, headers, &2))
   end
 
   defp perform_http_request(url, addresses, :get, _body, headers) do
-    {pinned_url, opts} = pin(url, addresses)
-
-    pinned_url
-    |> Config.http_client_module().get(headers, opts)
-    |> normalise_http_result()
+    send_pinned(url, addresses, &Config.http_client_module().get(&1, headers, &2))
   end
 
-  defp pin(url, addresses) do
-    ConnectionPinning.pin_request(url, addresses,
-      receive_timeout: @delivery_timeout_ms,
-      redirect: false
-    )
+  defp send_pinned(url, addresses, send_request) do
+    options = [receive_timeout: @delivery_timeout_ms, redirect: false]
+
+    url
+    |> ConnectionPinning.request(addresses, options, send_request)
+    |> normalise_http_result()
   end
 
   defp normalise_http_result({:ok, response}) do

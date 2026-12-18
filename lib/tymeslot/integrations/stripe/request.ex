@@ -15,8 +15,9 @@ defmodule Tymeslot.Integrations.Stripe.Request do
   `deadline_ms` bounds the whole call, retries and waits included; the
   client caps each attempt's waits at the time left (see
   `Tymeslot.Integrations.Stripe.RetryPolicy.attempt_timeouts/2`). The
-  connect timeout is fixed per connection pool and not capped, so a call may
-  overrun its deadline by up to one `connect_timeout`.
+  connect timeout is fixed per connection pool, applies to IPv6 and IPv4 in
+  turn and is not capped, so a call may overrun its deadline by up to two
+  `connect_timeout`s.
   """
 
   alias Tymeslot.Integrations.Stripe.FormEncoder

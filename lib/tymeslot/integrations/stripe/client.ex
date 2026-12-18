@@ -16,10 +16,10 @@ defmodule Tymeslot.Integrations.Stripe.Client do
   The request's `deadline_ms` is measured from before a pooled connection is
   leased to the last response. Each attempt's receive and pool checkout waits
   are capped at the time left, and no attempt starts once it is gone. Two waits
-  are not capped: the connect timeout, which is fixed per pool, so a call may
-  overrun its deadline by up to one `connect_timeout`; and the lease from
-  `FinchPool`'s janitor, which counts against the deadline but is bounded only
-  by the janitor's own timeout.
+  are not capped: the connect timeout, which is fixed per pool and applies to
+  IPv6 and IPv4 in turn, so a call may overrun its deadline by up to two
+  `connect_timeout`s; and the lease from `FinchPool`'s janitor, which counts
+  against the deadline but is bounded only by the janitor's own timeout.
 
   The whole call is one telemetry span, `[:tymeslot, :integrations, :stripe,
   :request]`, with metadata `operation`, `method`, `connect?` and, on stop,

@@ -46,12 +46,18 @@ defmodule Tymeslot.Infrastructure.FinchPool do
   at its `:infinity` default. The transport timeout caps the TCP connect
   handshake at 10s, so an unreachable endpoint fails there rather than at the
   OS-level TCP timeout of 75-120s.
+
+  `inet6: true` makes Mint connect to a hostname over IPv6 first and over IPv4
+  when that fails, each within the transport timeout. Without it Mint resolves
+  IPv4 addresses only, and a host with no IPv4 route reaches nothing. It does
+  not apply to a URL naming an IP address, which a pinned request's does:
+  `Tymeslot.Security.ConnectionPinning` falls back between families itself.
   """
   @spec default_options() :: keyword()
   def default_options do
     [size: 50, count: 1, conn_max_idle_time: 30_000]
     |> Keyword.merge(AppEnv.get_env(:tymeslot, :finch_default_pool, []))
-    |> Keyword.put(:conn_opts, transport_opts: [timeout: 10_000])
+    |> Keyword.put(:conn_opts, transport_opts: [timeout: 10_000, inet6: true])
   end
 
   @doc """

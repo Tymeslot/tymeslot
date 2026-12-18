@@ -148,6 +148,12 @@ defmodule Tymeslot.Infrastructure.FinchPoolTest do
       assert FinchPool.default_options()[:conn_opts][:transport_opts][:timeout] == 10_000
     end
 
+    test "connects over IPv6 as well as IPv4" do
+      # Mint resolves a hostname to IPv4 addresses alone unless told otherwise,
+      # which leaves a host with no IPv4 route unable to connect anywhere.
+      assert FinchPool.default_options()[:conn_opts][:transport_opts][:inet6] == true
+    end
+
     test "evicts idle connections rather than tearing the pool down" do
       options = FinchPool.default_options()
 
@@ -175,6 +181,7 @@ defmodule Tymeslot.Infrastructure.FinchPoolTest do
       assert conn_opts[:hostname] == "exchange.example.com"
       assert conn_opts[:transport_opts][:verify] == :verify_none
       assert conn_opts[:transport_opts][:timeout] == 10_000
+      assert conn_opts[:transport_opts][:inet6] == true
     end
   end
 
