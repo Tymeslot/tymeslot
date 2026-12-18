@@ -125,9 +125,9 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
   says the organiser's calendars could not all be read.
 
   Wraps the availability path's fetch results, where every error, a timeout or
-  a crashed fetch included, left the guest with nothing to book. Recording never fails the
-  caller: a refusal that cannot be written is logged and dropped, because the
-  visitor's page matters more than the operator's count.
+  a crashed fetch included, left the guest with nothing to book. Recording
+  never fails the caller: a refusal that cannot be written is logged and
+  dropped, because the visitor's page matters more than the operator's count.
   """
   @spec track_availability(result, pos_integer() | nil) :: result when result: term()
   def track_availability({:error, _reason} = result, user_id) when is_integer(user_id) do

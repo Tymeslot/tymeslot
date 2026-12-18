@@ -15,9 +15,11 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       subscription re-registration (`reauthorizationRequired`), or only the
       re-registration (`subscriptionRemoved`).
 
-  Each notification is counted as received (`Telemetry.push_received/3`),
-  `:accepted` when it led to work and `:rejected` when it was dropped or its
-  work could not be queued.
+  Each notification handled is counted as received
+  (`Telemetry.push_received/3`), `:accepted` when it led to work and
+  `:rejected` when it was dropped or its work could not be queued. The entries
+  of a Graph batch that are never looked at are not: those past the batch
+  limit, and a lifecycle batch's repeats of one subscription.
 
   Unknown, unverifiable and rate-limited notifications are dropped without
   side effects. The callers acknowledge every notification regardless of the
@@ -253,7 +255,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
 
   # Shared
 
-  # One count per notification, whichever way its handler ended.
+  # One count per notification handled, whichever way that ended.
   defp record_push(result, provider, type),
     do: Telemetry.push_received(provider, type, if(result == :ok, do: :accepted, else: :rejected))
 

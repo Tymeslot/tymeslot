@@ -140,8 +140,9 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
   end
 
   @doc """
-  The telemetry event for a confirmed move that answered `result`. Needs no socket, so a move run off the LiveView's process (the
-  calendar's) records it where it ran, even once the host has left.
+  The telemetry event for a confirmed move that answered `result`. Needs no
+  socket, so a move run off the LiveView's process (the calendar's) records it
+  where it ran, even once the host has left.
   """
   @spec emit_confirm({:ok, term()} | {:error, term()}) :: :ok
   def emit_confirm({:ok, _moved}), do: emit(:confirm, :ok)

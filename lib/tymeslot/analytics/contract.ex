@@ -6,7 +6,7 @@ defmodule Tymeslot.Analytics.Contract do
   guard that fails the registry test if someone tries to *declare* a bad key.
 
   Core declares its client-side (push) events here; SaaS declares its own
-  server-side events and calls `validate_with!/3` with the shared validator.
+  server-side events and calls `validate_with!/4` with the shared validator.
 
   A prop whose values form a closed set also declares that set
   (`allowed_values/2`), and a value outside it is a violation like an

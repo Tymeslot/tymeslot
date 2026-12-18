@@ -6,24 +6,23 @@ defmodule Tymeslot.MeetingPayments.Telemetry do
   log aggregators have a stable contract:
 
     * `[:tymeslot, :meeting_payments, :webhook, :received, :start | :stop | :exception]`
-      — wraps every Connect webhook handler. The `:processed` metadata key
+      wraps every Connect webhook handler. The `:processed` metadata key
       on `:stop` distinguishes successful processing, idempotent replays,
       deliberately skipped events (e.g. an unpaid checkout session still
-      settling) — which all still emit telemetry rather than short-circuit
-      silently — and failures.
+      settling) and failures: all of them emit telemetry.
     * `[:tymeslot, :meeting_payments, :booking_payment, :status_changed]`
-      — emitted whenever a `booking_payment` row's `status` field actually
+      is emitted whenever a `booking_payment` row's `status` field actually
       changes value. Carries the previous and new status atoms plus a
       coarse `reason` so dashboards can attribute funnel transitions.
     * `[:tymeslot, :meeting_payments, :booking_payment, :succeeded]`
-      — a booking was paid. Carries the payment `currency` (one of
+      is a booking that was paid. Carries the payment `currency` (one of
       `Currency.allowlist/0`, else `"other"`) and whether the meeting has a
       video room.
-    * `[:tymeslot, :meeting_payments, :connect]` — a step of a host's Stripe
+    * `[:tymeslot, :meeting_payments, :connect]` is a step of a host's Stripe
       Connect lifecycle: `stage` is `:started`, `:connected`, `:refused`,
       `:disconnected` or `:deauthorized`, and `reason` is `:none` or why a
       step was refused.
-    * `[:tymeslot, :meeting_payments, :refund]` — the outcome of a refund
+    * `[:tymeslot, :meeting_payments, :refund]` is the outcome of a refund
       attempt: `:refunded`, `:failed`, `:retrying` or `:stuck` (Stripe's
       refunds for the charge could not be listed, so the attempt cannot tell
       whether one was made).
