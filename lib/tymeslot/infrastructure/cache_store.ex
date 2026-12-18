@@ -86,19 +86,16 @@ defmodule Tymeslot.Infrastructure.CacheStore do
       leading the computation; the cache GenServer only decides who that is.
       See the `Tymeslot.Infrastructure.CacheStore` moduledoc.
 
+      Every call is counted as a `[:tymeslot, :cache, :lookup]` event, see
+      `Tymeslot.Infrastructure.CacheStore.fetch/6`.
+
       Pass `cache_errors: false` in `opts` to skip storing an `{:error, _}`
       result: the next call recomputes instead of replaying a stale failure
       for the rest of the TTL. Off by default so existing callers keep their
       current semantics.
       """
       def get_or_compute(key, fun, ttl \\ @default_ttl, opts \\ []) do
-        case CacheStore.lookup(@table_name, key) do
-          {:ok, value} ->
-            value
-
-          :miss ->
-            CacheStore.compute_coalesced(__MODULE__, @table_name, key, fun, ttl, opts)
-        end
+        CacheStore.fetch(__MODULE__, @table_name, key, fun, ttl, opts)
       end
 
       @doc """
@@ -200,12 +197,44 @@ defmodule Tymeslot.Infrastructure.CacheStore do
   end
 
   @doc false
+  # Emits one `[:tymeslot, :cache, :lookup]` event per call, tagged with the
+  # cache's table name and how the call was answered: `:hit` from the table,
+  # `:miss` by running `fun`, or `:coalesced` by taking the value of a
+  # computation another caller led (which includes a value that arrived
+  # between the table read and joining). Raw `:telemetry` rather than a
+  # telemetry module, since every cache compiles against what this module
+  # names (see `compute/3`).
+  @spec fetch(module(), atom(), any(), (-> any()), integer(), keyword()) :: any()
+  def fetch(server, table_name, key, fun, ttl, opts) do
+    case lookup(table_name, key) do
+      {:ok, value} ->
+        record_lookup(table_name, :hit)
+        value
+
+      :miss ->
+        compute_coalesced(server, table_name, key, fun, ttl, opts)
+    end
+  end
+
+  @doc false
   @spec compute_coalesced(module(), atom(), any(), (-> any()), integer(), keyword()) :: any()
   def compute_coalesced(server, table_name, key, fun, ttl, opts) do
     case GenServer.call(server, {:join_computation, key}, @compute_timeout) do
-      {:lead, token} -> lead_computation(server, table_name, key, token, fun, ttl, opts)
-      {:value, value} -> value
+      {:lead, token} ->
+        record_lookup(table_name, :miss)
+        lead_computation(server, table_name, key, token, fun, ttl, opts)
+
+      {:value, value} ->
+        record_lookup(table_name, :coalesced)
+        value
     end
+  end
+
+  defp record_lookup(table_name, result) do
+    :telemetry.execute([:tymeslot, :cache, :lookup], %{count: 1}, %{
+      cache: table_name,
+      result: result
+    })
   end
 
   # Runs in the leading caller, not in the cache. The result is handed to the

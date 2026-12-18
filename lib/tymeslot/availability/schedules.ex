@@ -16,6 +16,7 @@ defmodule Tymeslot.Availability.Schedules do
   alias Tymeslot.Availability.AvailabilityScheduleQueries
   alias Tymeslot.Availability.AvailabilityScheduleSchema
   alias Tymeslot.Availability.Breaks
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Availability.WeeklyAvailabilityQueries
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.OfferedTimes
@@ -101,17 +102,20 @@ defmodule Tymeslot.Availability.Schedules do
       |> normalise_attrs()
       |> Map.merge(%{profile_id: profile_id, is_default: false})
 
-    Repo.transaction(fn ->
-      # Counted inside the transaction so two concurrent creates cannot both
-      # read a count below the cap and each insert past it.
-      with :ok <- check_limit(profile_id),
-           {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs),
-           {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id) do
-        schedule
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    result =
+      Repo.transaction(fn ->
+        # Counted inside the transaction so two concurrent creates cannot both
+        # read a count below the cap and each insert past it.
+        with :ok <- check_limit(profile_id),
+             {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs),
+             {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id) do
+          schedule
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    Telemetry.configured(result, :schedule_created)
   end
 
   @doc """
@@ -183,7 +187,7 @@ defmodule Tymeslot.Availability.Schedules do
         end
       end)
 
-    invalidate_cache(copy, source)
+    copy |> invalidate_cache(source) |> Telemetry.configured(:schedule_duplicated)
   end
 
   @doc """

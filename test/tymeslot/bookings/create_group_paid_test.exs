@@ -25,6 +25,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.EnqueuedJobs
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SlackWorker
@@ -113,6 +114,23 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   defp expect_checkout, do: expect_checkout(:ok)
 
   defp hold_for(email), do: Repo.get_by!(SeatHoldSchema, email: email)
+
+  test "a held paid seat is counted once as a group seat gated by payment, and not on failure",
+       ctx do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+
+    expect_checkout(:error)
+    assert {:error, :checkout_failed} = execute(ctx, "failed@example.com")
+    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+
+    expect_checkout()
+    assert {:ok, :payment_required, _held} = execute(ctx, "one@example.com")
+
+    assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                     %{kind: :group_seat, gate: :payment}}
+
+    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+  end
 
   test "booking a paid group slot returns a checkout and holds the seats", ctx do
     expect_checkout()

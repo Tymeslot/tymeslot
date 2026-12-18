@@ -89,10 +89,10 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     case recorded do
       {:ok, {settled, %RefundSchema{status: :failed} = failed}} ->
         failure_reversed(failed, settled)
-        {:ok, settled, :settled}
+        made(settled)
 
       {:ok, {settled, _pending}} ->
-        {:ok, settled, :settled}
+        made(settled)
 
       {:error, :not_pending} ->
         already_settled(refund)
@@ -121,6 +121,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     case RefundQueries.settle_pending(refund, attrs) do
       {:ok, failed} ->
         FailureNotice.deliver(failed, code)
+        Telemetry.refund(:failed)
         {:ok, failed, :settled}
 
       {:error, :not_pending} ->
@@ -170,6 +171,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
         )
 
         FailureNotice.deliver(failed, code)
+        Telemetry.refund(:failed)
         {:ok, failed, :settled}
 
       {:error, :not_succeeded} ->
@@ -258,6 +260,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
       )
 
       FailureNotice.deliver(failed, code)
+      Telemetry.refund(:failed)
       {:ok, failed}
     else
       :left -> {:ok, nil}
@@ -446,6 +449,13 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   defp carry_out(_payment, {:duplicate, refund, stripe_refund}) do
     FailureNotice.duplicated(refund, stripe_refund)
     {:ok, refund}
+  end
+
+  # Reported once the settling transaction has committed: only the settlement
+  # that wrote the row counts, whichever path made it.
+  defp made(settled) do
+    Telemetry.refund(:refunded)
+    {:ok, settled, :settled}
   end
 
   defp already_settled(%RefundSchema{id: id}) do

@@ -25,6 +25,7 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
   alias TymeslotWeb.OnboardingLive.MeetingHandlers
   alias TymeslotWeb.OnboardingLive.ProfileHandlers
   alias TymeslotWeb.OnboardingLive.StepConfig
+  alias TymeslotWeb.OnboardingLive.StepTelemetry
 
   @doc """
   Records that the host kept their booking link on the last step, by one of
@@ -275,14 +276,17 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
 
     socket
     |> then(fn socket ->
-      if returning?,
-        do: socket,
-        else: Analytics.push(socket, "onboarding_step_completed", %{step: to_string(step)})
+      if returning?, do: socket, else: step_completed(socket, step)
     end)
     |> go_to_step(next)
     |> LiveView.clear_flash()
     |> then(&if(next == :ready, do: enter_share_step(&1), else: &1))
     |> then(&if(next == :meeting, do: MeetingHandlers.ensure_loaded(&1, true), else: &1))
+  end
+
+  defp step_completed(socket, step) do
+    StepTelemetry.track(socket, step, :completed)
+    Analytics.push(socket, "onboarding_step_completed", %{step: to_string(step)})
   end
 
   # Records which variant of the share step the host sees. Reloading
@@ -312,6 +316,8 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
   """
   @spec enter_step(Phoenix.LiveView.Socket.t(), atom()) :: Phoenix.LiveView.Socket.t()
   def enter_step(socket, step) do
+    StepTelemetry.track(socket, step, :viewed)
+
     socket
     |> Component.assign(:current_step, step)
     |> Analytics.push("onboarding_step_viewed", %{step: Atom.to_string(step)})
@@ -518,7 +524,7 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
           socket
           |> Component.assign(:profile, profile)
           |> Component.assign(:booking_url, booking_url)
-          |> Analytics.push("onboarding_step_completed", %{step: "profile"})
+          |> step_completed(:profile)
           |> go_to_step(:connect_calendar)
           |> LiveView.clear_flash()
 

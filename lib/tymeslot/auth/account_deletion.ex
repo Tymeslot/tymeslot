@@ -11,6 +11,7 @@ defmodule Tymeslot.Auth.AccountDeletion do
   """
 
   alias Tymeslot.Auth.AccountDeletion.{Operator, Policy, Purge, Request, Restore, Runner}
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Auth.UserSchema
 
   @doc "Days between a deletion request and the deletion (0: straight away)."
@@ -65,7 +66,13 @@ defmodule Tymeslot.Auth.AccountDeletion do
   """
   @spec delete_account_now(Operator.actor(), pos_integer(), keyword()) ::
           {:ok, UserSchema.t()} | {:error, Operator.error()}
-  defdelegate delete_account_now(actor, user_id, opts \\ []), to: Operator, as: :delete_now
+  def delete_account_now(actor, user_id, opts \\ []) do
+    with {:ok, pending} <- Operator.delete_now(actor, user_id, opts) do
+      Telemetry.account_deletion(:requested, :operator)
+      Telemetry.admin_action(:delete_user)
+      {:ok, pending}
+    end
+  end
 
   @doc """
   Deletes a user account.

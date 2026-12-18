@@ -115,10 +115,14 @@ defmodule Tymeslot.MeetingPayments do
 
   @doc """
   Soft-deletes the host's Stripe Connect account row.
+
+  `report: false` keeps the disconnect out of telemetry, for a caller
+  disconnecting on the host's behalf; see
+  `Tymeslot.MeetingPayments.ConnectAccountRetirement.disconnect/2`.
   """
-  @spec disconnect(user :: %{id: integer()}) ::
+  @spec disconnect(user :: %{id: integer()}, opts :: [report: boolean()]) ::
           {:ok, disconnect_result()} | {:error, term()}
-  defdelegate disconnect(user), to: ConnectAccountRetirement
+  defdelegate disconnect(user, opts \\ []), to: ConnectAccountRetirement
 
   @doc """
   Expires the host's open Stripe Checkout sessions and cancels their pending

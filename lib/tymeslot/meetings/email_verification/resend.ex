@@ -22,6 +22,7 @@ defmodule Tymeslot.Meetings.EmailVerification.Resend do
 
   require Logger
 
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -105,6 +106,8 @@ defmodule Tymeslot.Meetings.EmailVerification.Resend do
   end
 
   defp outcome({:ok, counted}, _hold, _now) do
+    Telemetry.email_verification(:resent)
+
     Logger.info(
       "Verification email resent",
       log_ids(counted) ++ [send: counted.verification_emails_sent]

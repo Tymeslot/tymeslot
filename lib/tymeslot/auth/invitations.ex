@@ -37,6 +37,7 @@ defmodule Tymeslot.Auth.Invitations do
     RateLimit,
     RegistrationAnnouncement,
     SocialAuthentication,
+    Telemetry,
     UserQueries,
     UserSchema,
     UserTokenQueries,
@@ -111,7 +112,8 @@ defmodule Tymeslot.Auth.Invitations do
          {:ok, email} <- validate_email(email),
          {:ok, user, token} <- create_invited_account(email) do
       AccountLogging.log_user_created(user, %{source: "invitation"})
-      RegistrationAnnouncement.announce(user)
+      RegistrationAnnouncement.announce(user, :invitation)
+      Telemetry.admin_action(:invite)
       log_invitation(:account_invitation_sent, actor, user)
       deliver(user, token)
     end
@@ -129,7 +131,11 @@ defmodule Tymeslot.Auth.Invitations do
          {:ok, user} <- fetch_pending(user_id),
          {:ok, user, token} <- AccountTokens.issue(:invitation, user) do
       log_invitation(:account_invitation_resent, actor, user)
-      deliver(user, token)
+
+      with {:ok, user} <- deliver(user, token) do
+        Telemetry.admin_action(:resend_invitation)
+        {:ok, user}
+      end
     end
   end
 
@@ -152,6 +158,8 @@ defmodule Tymeslot.Auth.Invitations do
   def revoke(actor, user_id) do
     with :ok <- AdminRoles.authorise(actor),
          {:ok, user} <- revoke_and_delete(actor, user_id) do
+      Telemetry.admin_action(:revoke_invitation)
+
       Logger.info("Account invitation revoked",
         user_id: user.id,
         actor_id: actor_id(actor),
@@ -167,7 +175,10 @@ defmodule Tymeslot.Auth.Invitations do
   # role change): only a still pending invitation is cancelled, and its link
   # stops working in the same commit.
   defp revoke_and_delete(actor, user_id) do
-    Operator.delete_now(actor, user_id, on_target: &revoke_pending/1)
+    Operator.delete_now(actor, user_id,
+      on_target: &revoke_pending/1,
+      trigger: :invitation_revoked
+    )
   end
 
   defp revoke_pending(user) do
@@ -240,6 +251,7 @@ defmodule Tymeslot.Auth.Invitations do
     case result do
       {:ok, user} ->
         AccountLogging.log_user_verified(user, "invitation")
+        Telemetry.invitation_accepted(:password)
         {:ok, user}
 
       {:error, {:invalid_input, message}} ->
@@ -307,6 +319,7 @@ defmodule Tymeslot.Auth.Invitations do
 
     with {:ok, user} <- result do
       AccountLogging.log_user_verified(user, "invitation", %{provider: to_string(provider)})
+      Telemetry.invitation_accepted(:oauth)
       {:ok, user}
     end
   end

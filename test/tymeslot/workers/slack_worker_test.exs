@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
   alias Oban.Job
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Slack.{SlackDeliverySchema, SlackIntegrationSchema}
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.{SlackWorker, TelegramWorker}
 
   setup :verify_on_exit!
@@ -395,6 +396,119 @@ defmodule Tymeslot.Workers.SlackWorkerTest do
 
       delivery = Repo.one(SlackDeliverySchema)
       assert delivery.error_message =~ "transport_error"
+    end
+  end
+
+  describe "perform/1 — telemetry" do
+    setup do
+      user = insert(:user)
+
+      %{
+        integration: insert(:slack_integration, user: user),
+        meeting: insert(:meeting, organizer_user_id: user.id),
+        ref:
+          TelemetryCapture.attach([
+            [:tymeslot, :automation, :delivery],
+            [:tymeslot, :automation, :channel_changed]
+          ])
+      }
+    end
+
+    defp deliver(integration, meeting, event_type \\ "meeting.created", opts \\ []) do
+      perform_job(
+        SlackWorker,
+        %{
+          "integration_id" => integration.id,
+          "event_type" => event_type,
+          "meeting_id" => meeting.id
+        },
+        opts
+      )
+    end
+
+    defp reply(body) do
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %{status: 200, body: body}}
+      end)
+    end
+
+    test "a delivered message is counted by channel and event", %{
+      integration: integration,
+      meeting: meeting,
+      ref: ref
+    } do
+      reply(~s({"ok":true,"ts":"1.2"}))
+
+      assert :ok = deliver(integration, meeting, "meeting.cancelled")
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :slack, event_type: "meeting.cancelled", result: :delivered}}
+    end
+
+    test "an error with attempts left is a retry", %{
+      integration: integration,
+      meeting: meeting,
+      ref: ref
+    } do
+      reply(~s({"ok":false,"error":"internal_error"}))
+
+      assert {:error, "internal_error"} = deliver(integration, meeting)
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :slack, event_type: "meeting.created", result: :retrying}}
+    end
+
+    test "a rate limit is a retry, not a failure", %{
+      integration: integration,
+      meeting: meeting,
+      ref: ref
+    } do
+      reply(~s({"ok":false,"error":"ratelimited"}))
+
+      assert {:snooze, _seconds} = deliver(integration, meeting)
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :slack, result: :retrying}}
+    end
+
+    test "an event type that is not a known one is counted as other", %{
+      integration: integration,
+      meeting: meeting,
+      ref: ref
+    } do
+      reply(~s({"ok":true,"ts":"1.2"}))
+
+      deliver(integration, meeting, "meeting.something_new")
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :slack, event_type: "other"}}
+    end
+
+    for reason <- ~w(token_revoked account_inactive channel_not_found) do
+      test "Slack answering #{reason} is a discard and disables the channel for that reason", %{
+        integration: integration,
+        meeting: meeting,
+        ref: ref
+      } do
+        reply(~s({"ok":false,"error":"#{unquote(reason)}"}))
+
+        assert {:discard, unquote(reason)} = deliver(integration, meeting)
+
+        assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
+                         %{channel: :slack, change: :disabled, reason: reason_tag}}
+
+        assert reason_tag == String.to_existing_atom(unquote(reason))
+
+        assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                         %{channel: :slack, result: :discarded}}
+      end
+    end
+
+    test "a job whose parameters are missing is discarded", %{ref: ref} do
+      assert {:discard, "Missing required parameters"} = perform_job(SlackWorker, %{})
+
+      assert_received {[:tymeslot, :automation, :delivery], ^ref, %{count: 1},
+                       %{channel: :slack, event_type: "other", result: :discarded}}
     end
   end
 

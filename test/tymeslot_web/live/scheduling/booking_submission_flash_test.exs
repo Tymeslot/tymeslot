@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -221,6 +222,89 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       view = navigate_to_booking_form(conn, profile, event_type)
 
       assert_retry_succeeds(view, "unaffected-booker@example.com")
+    end
+  end
+
+  describe "telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :booking, :submission_blocked]])}
+    end
+
+    defp assert_blocked(ref, reason) do
+      assert_received {[:tymeslot, :booking, :submission_blocked], ^ref, %{count: 1}, metadata}
+      assert metadata == %{reason: reason}
+      refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
+    end
+
+    test "a submission over the per-client limit is counted as rate limited", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_booking_rate_limit(client_ip_for(view))
+
+      assert submit_booking(view, "blocked-ip@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :rate_limited)
+    end
+
+    test "a submission to an overused mailbox is counted as over the recipient limit", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_booking_recipient("blocked-mailbox@example.com")
+
+      assert submit_booking(view, "blocked-mailbox@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :recipient_limit)
+    end
+
+    test "a submission to a host whose cap is spent is counted as over the host cap", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_host_cap(profile.user_id)
+
+      assert submit_booking(view, "blocked-host@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :host_cap)
+    end
+
+    test "a submission without its bot check is counted as captcha unavailable", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      assert submit_booking(view, "blocked-captcha@example.com") =~
+               "Security verification is currently unavailable"
+
+      assert_blocked(ref, :captcha_unavailable)
+    end
+
+    test "a booking that goes through is not a blocked submission", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      submit_booking(view, "unblocked@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
     end
   end
 

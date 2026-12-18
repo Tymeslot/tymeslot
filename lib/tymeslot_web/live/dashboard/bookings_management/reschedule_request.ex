@@ -40,20 +40,12 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
 
     case ModalMeeting.fetch(user_id, params, policy) do
       {:ok, meeting} ->
-        :telemetry.execute(
-          [:tymeslot, :dashboard, :meetings, :reschedule, :open],
-          %{},
-          %{user_id: user_id, meeting_id: meeting.id}
-        )
+        :telemetry.execute([:tymeslot, :dashboard, :meetings, :reschedule, :open], %{}, %{})
 
         open(socket, meeting)
 
       {:error, :policy_blocked, reason} ->
-        :telemetry.execute(
-          [:tymeslot, :dashboard, :meetings, :reschedule, :blocked],
-          %{},
-          %{user_id: user_id, reason: inspect(reason)}
-        )
+        :telemetry.execute([:tymeslot, :dashboard, :meetings, :reschedule, :blocked], %{}, %{})
 
         Flash.error(ModalMeeting.refusal_message(reason))
         socket
@@ -93,11 +85,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
           Phoenix.LiveView.Socket.t()
   def send(socket, meeting, reload) when is_function(reload, 1) do
     socket = assign(socket, :sending_reschedule, meeting.id)
-    user_id = socket.assigns.current_user.id
 
     case Meetings.send_reschedule_request(meeting) do
       :ok ->
-        emit(user_id, meeting.id, result: :ok)
+        emit(:ok)
 
         Flash.info(sent_message(meeting))
 
@@ -107,12 +98,12 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
         |> ModalHook.hide_modal(:reschedule_request)
 
       {:error, reason} when Refusal.is_refusal(reason) ->
-        emit(user_id, meeting.id, result: :error, reason: inspect(reason))
+        emit(:error)
         Flash.error(BookingErrorMessage.message(reason))
         assign(socket, :sending_reschedule, nil)
 
       {:error, reason} ->
-        emit(user_id, meeting.id, result: :error, reason: inspect(reason))
+        emit(:error)
 
         Logger.error("send_reschedule_request_failed",
           reason: LogFormat.reason(reason),
@@ -147,11 +138,6 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
     end
   end
 
-  defp emit(user_id, meeting_id, extra) do
-    :telemetry.execute(
-      @event,
-      %{},
-      Enum.into(extra, %{user_id: user_id, meeting_id: meeting_id})
-    )
-  end
+  defp emit(result) when result in [:ok, :error],
+    do: :telemetry.execute(@event, %{}, %{result: result})
 end

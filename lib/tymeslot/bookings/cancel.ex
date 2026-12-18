@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Cancel.Transition
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -39,7 +40,7 @@ defmodule Tymeslot.Bookings.Cancel do
   5. Closing the meeting's series when nothing of it is left to come
      (`BookingSeries.maybe_close/1`)
 
-  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/3`, which says
+  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/4`, which says
   what follows once it commits, and what a caller cancelling inside its
   own transaction owes.
 
@@ -53,6 +54,7 @@ defmodule Tymeslot.Bookings.Cancel do
       for a caller that cancels several sessions of it in one transaction
       and closes it once itself (`Tymeslot.BookingSeries.Cancel`). Defaults
       to `true`.
+
   Returns {:ok, meeting} or {:error, reason}. `{:error, :already_cancelled}`
   means the meeting was cancelled already, whether `meeting` says so or a
   concurrent request cancelled it after `meeting` was read; whoever cancelled
@@ -186,7 +188,7 @@ defmodule Tymeslot.Bookings.Cancel do
       with {:ok, released} <- withdraw_held_request(meeting, announce?),
            do: {:ok, released, nil}
     else
-      cancel_confirmed_meeting(meeting, announce?, on_cancelled)
+      cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts[:caller])
     end
   end
 
@@ -217,12 +219,14 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled) do
+  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, caller) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
-    with {:ok, updated_meeting, settled} <- Transition.cancel(meeting, nil, on_cancelled),
+    by = Telemetry.cancelled_by(caller)
+
+    with {:ok, updated_meeting, settled} <- Transition.cancel(meeting, nil, on_cancelled, by),
          :ok <- ProviderRelease.release_event_and_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?) do
       {:ok, updated_meeting, settled}
@@ -414,7 +418,8 @@ defmodule Tymeslot.Bookings.Cancel do
            Transition.cancel(
              meeting,
              @external_cancellation_reason,
-             settle_seats_external(meeting)
+             settle_seats_external(meeting),
+             :external_calendar
            ),
          :ok <- abandon_seat_checkouts(updated_meeting, released_holds(settled)),
          :ok <- ProviderRelease.release_room(updated_meeting),

@@ -43,6 +43,7 @@ defmodule Tymeslot.Security.Ban do
   alias Tymeslot.Security.PrivateIPv6
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.Telemetry
   alias Tymeslot.Security.TrustedProxies
 
   @bans Module.concat(__MODULE__, Bans)
@@ -66,7 +67,9 @@ defmodule Tymeslot.Security.Ban do
 
   @doc """
   Whether `ip` is banned: `:ok`, or `{:banned, retry_after_ms}`. A refusal is
-  logged at most once a minute per ban, with the `:user_agent` in `details`.
+  logged at most once a minute per ban, with the `:user_agent` in `details`,
+  and counted every time, by the `:surface` in `details` (`:http` or
+  `:live_socket`).
   """
   @spec check(ip(), map(), integer()) :: :ok | {:banned, pos_integer()}
   def check(ip, details \\ %{}, now \\ now()) do
@@ -75,6 +78,7 @@ defmodule Tymeslot.Security.Ban do
     case :ets.lookup(@bans, key) do
       [{^key, until, _strikes, _forget_at, logged_until}] when until > now ->
         if now >= logged_until, do: log_enforced(key, now, ip, details)
+        Telemetry.ban_enforced(details[:surface])
         {:banned, ceil((until - now) / 1000)}
 
       _none_or_over ->
@@ -95,7 +99,7 @@ defmodule Tymeslot.Security.Ban do
       when is_integer(duration_ms) and duration_ms > 0 do
     with {:ok, key} <- bannable(ip) do
       until = max(now + duration_ms * 1000, banned_until(key, now))
-      impose(key, until, strikes(key, now) + 1, ip, reason, now)
+      impose(key, until, strikes(key, now) + 1, ip, {:operator, reason}, now)
     end
   rescue
     error in ArgumentError -> restart_gap(error, __STACKTRACE__)
@@ -143,10 +147,10 @@ defmodule Tymeslot.Security.Ban do
       nil ->
         :ok
 
-      reason ->
+      {_signal, _reason} = earned ->
         strikes = strikes(key, now) + 1
         duration_ms = min(@first_ban_ms * 2 ** (strikes - 1), @longest_ban_ms)
-        impose(key, now + duration_ms * 1000, strikes, ip, reason, now)
+        impose(key, now + duration_ms * 1000, strikes, ip, earned, now)
     end
   end
 
@@ -158,10 +162,10 @@ defmodule Tymeslot.Security.Ban do
 
     cond do
       Enum.count(items, &match?({:scanner_probe, _id}, &1)) >= @probes_for_ban ->
-        "scanner probes"
+        {:scanner_probes, "scanner probes"}
 
       length(limits) >= @limits_for_ban ->
-        "refused by #{Enum.join(Enum.sort(limits), ", ")}"
+        {:rate_limits, "refused by #{Enum.join(Enum.sort(limits), ", ")}"}
 
       true ->
         nil
@@ -171,9 +175,10 @@ defmodule Tymeslot.Security.Ban do
   defp forget_evidence(key),
     do: :ets.select_delete(@signals, [{{{key, :_}, :_}, [], [true]}])
 
-  defp impose(key, until, strikes, ip, reason, now) do
+  defp impose(key, until, strikes, ip, {signal, reason}, now) do
     :ets.insert(@bans, {key, until, strikes, until + @strike_memory_us, now})
     forget_evidence(key)
+    Telemetry.ban_imposed(signal, div(until - now, 1000))
 
     SecurityLogger.log_security_event(
       "source_banned",

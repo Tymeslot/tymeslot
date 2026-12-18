@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Notifications.EmailHandlers
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
 
@@ -118,6 +119,21 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
         worker: CalendarEventWorker,
         args: %{"action" => "create", "meeting_id" => session.id}
       )
+    end
+
+    test "a session the host plans is counted once, as a planned session", ctx do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+
+      assert {:ok, _session} =
+               PlannedSessions.add(ctx.meeting_type, ctx.user.id, at(5, ~T[18:00:00]), [])
+
+      assert_received {[:tymeslot, :meeting, :created_by_host], ^ref, %{count: 1}, metadata}
+      assert metadata == %{via: :planned_session}
+
+      assert {:error, _reason} =
+               PlannedSessions.add(ctx.meeting_type, ctx.user.id, at(-1, ~T[18:00:00]), [])
+
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
     end
 
     test "refuses a type without fixed dates, a start in the past and a bad deadline", ctx do
@@ -267,6 +283,34 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
 
       assert [%{amount_cents: 2000, source: :cancellation}] =
                RefundQueries.list_for_payment(ctx.payment.id)
+    end
+  end
+
+  describe "the host cancelling a session, in the count of cancelled bookings" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])}
+    end
+
+    test "counts each seat booked on it", %{ref: ref} = ctx do
+      session = plan!(ctx.meeting_type, at(5, ~T[18:00:00]))
+      insert(:participant, meeting: session, email: "ada@example.com")
+      insert(:participant, meeting: session, email: "bob@example.com")
+
+      assert {:ok, _cancelled} = PlannedSessions.cancel(session, ctx.user.id)
+
+      for _seat <- 1..2 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts nothing for a session nobody signed up for", %{ref: ref} = ctx do
+      session = plan!(ctx.meeting_type, at(5, ~T[18:00:00]))
+
+      assert {:ok, %{status: :cancelled}} = PlannedSessions.cancel(session, ctx.user.id)
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
   end
 

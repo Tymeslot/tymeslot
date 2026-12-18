@@ -85,18 +85,18 @@ defmodule Tymeslot.Infrastructure.Metrics do
   Tracks circuit breaker state changes.
 
   `detail` is merged into the event metadata; a transition to `:open`
-  carries the breaker's `:failure_count` and `:last_error` there.
+  carries the breaker's `:failure_count` and `:last_error` there, and every
+  breaker its `:kind` and `:provider` labels (`:other` for a breaker started
+  without them), which are what a metric groups the transitions by.
   """
   @spec track_circuit_breaker_state(any(), atom(), atom(), map()) :: :ok
   def track_circuit_breaker_state(breaker_name, old_state, new_state, detail \\ %{}) do
     :telemetry.execute(
       [:tymeslot, :circuit_breaker, :state_change],
       %{},
-      Map.merge(detail, %{
-        breaker: breaker_name,
-        old_state: old_state,
-        new_state: new_state
-      })
+      %{kind: :other, provider: :other}
+      |> Map.merge(detail)
+      |> Map.merge(%{breaker: breaker_name, old_state: old_state, new_state: new_state})
     )
   end
 
@@ -182,6 +182,8 @@ defmodule Tymeslot.Infrastructure.Metrics do
            optional(:breaker) => any(),
            optional(:old_state) => atom(),
            optional(:new_state) => atom(),
+           optional(:kind) => atom(),
+           optional(:provider) => atom(),
            optional(:failure_count) => non_neg_integer(),
            optional(:last_error) => String.t() | nil,
            optional(:incident_started_at) => DateTime.t() | nil

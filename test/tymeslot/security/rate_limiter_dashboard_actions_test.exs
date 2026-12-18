@@ -175,6 +175,7 @@ defmodule Tymeslot.Security.RateLimiterDashboardActionsTest do
         RateLimiter.check_bucket("embed_domain_update:#{user_id}",
           limit: 10,
           window_ms: 3_600_000,
+          label: :test,
           operation: "test"
         )
       end

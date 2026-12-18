@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
 
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings.MeetingCalendarQueries
@@ -392,7 +393,9 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
           new_status: new_status
         )
 
-        apply_signal_continuation(signal, meeting, updated_meeting)
+        signal
+        |> apply_signal_continuation(meeting, updated_meeting)
+        |> count_change(new_status)
 
       {:ok, :already_set} ->
         :ok
@@ -407,6 +410,15 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
         {:error, reason}
     end
   end
+
+  # A change counts once its consequence went through: a deletion whose
+  # cancellation failed is reverted and read again by the next sync.
+  defp count_change(:ok, status) do
+    Telemetry.external_change(status)
+    :ok
+  end
+
+  defp count_change({:error, _reason} = failed, _status), do: failed
 
   @spec apply_signal_continuation(signal(), Meeting.t(), Meeting.t()) :: :ok | {:error, term()}
   defp apply_signal_continuation(:deleted, meeting, updated_meeting),

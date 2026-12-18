@@ -25,6 +25,7 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
   alias Tymeslot.Test.EnqueuedJobs
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.CalendarEventWorker
@@ -82,6 +83,31 @@ defmodule Tymeslot.Bookings.CreateGroupBookingTest do
       Map.merge(ctx.meeting_params, extra_params),
       form_data(email)
     )
+  end
+
+  test "each seat booked is counted as one group seat, none gated", ctx do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+
+    assert {:ok, _meeting} = execute(ctx, "one@example.com")
+    assert {:ok, _meeting} = execute(ctx, "two@example.com")
+
+    for _seat <- 1..2 do
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :group_seat, gate: :none}}
+    end
+
+    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+  end
+
+  test "a seat refused for want of room is not counted", ctx do
+    assert {:ok, _meeting} = execute(ctx, "one@example.com")
+    assert {:ok, _meeting} = execute(ctx, "two@example.com")
+
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+
+    assert {:error, :slot_taken} = execute(ctx, "three@example.com")
+
+    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
   end
 
   test "first group booking creates the meeting, participant, and a calendar create job",

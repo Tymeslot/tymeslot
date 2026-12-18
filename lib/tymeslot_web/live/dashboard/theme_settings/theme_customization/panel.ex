@@ -48,9 +48,9 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Panel do
               ThemeCustomizationSchema.t()
             ) :: {:ui, ui()} | {:set, field :: String.t(), value :: String.t()} | :ignore
 
-  @doc "The telemetry event name, rate-limit label and metadata of a write."
+  @doc "The telemetry event name of a write."
   @callback telemetry(OptionGroup.group(), field :: String.t(), value :: String.t()) ::
-              {atom(), String.t(), map()}
+              atom()
 
   @doc false
   defmacro __using__(_opts) do
@@ -64,8 +64,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Panel do
       def handle_ui(_event, _params, _group, _ui, _customization), do: :ignore
 
       @impl unquote(__MODULE__)
-      def telemetry(group, field, value),
-        do: {:option_changed, Atom.to_string(group.key), %{field: field, value: value}}
+      def telemetry(_group, _field, _value),
+        do: :option_changed
 
       defoverridable ui: 3, handle_ui: 5, telemetry: 3
     end

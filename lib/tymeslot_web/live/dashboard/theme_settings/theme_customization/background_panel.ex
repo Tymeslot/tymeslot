@@ -129,8 +129,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.BackgroundPanel
   def handle_ui(_event, _params, _group, _ui, _customization), do: :ignore
 
   @impl Panel
-  def telemetry(_group, kind, value),
-    do: {:background_changed, "background", %{type: kind, value: value}}
+  def telemetry(_group, _kind, _value), do: :background_changed
 
   defp kind_names(%{kinds: kinds}), do: Enum.map(kinds, &Atom.to_string/1)
 

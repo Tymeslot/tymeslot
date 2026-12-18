@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingMove do
   `TymeslotWeb.Dashboard.BookingsManagement.CalendarMove.show/3` (scoped to
   the signed-in organiser, with its refusals and telemetry), and the outcome
   is told with that page's messages (`CalendarMove.announce/3`) and
-  telemetry (`CalendarMove.emit_confirm/3`).
+  telemetry (`CalendarMove.emit_confirm/1`).
 
   What differs is where the move runs: off the process, like the calendar's
   other writes (`Tymeslot.CalendarGrid.WriteTask`). The booking is drawn at
@@ -152,7 +152,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingMove do
   # move whose LiveView is gone by the time it answers is still recorded.
   defp move(meeting_id, user_id, offer) do
     result = Meetings.move_to_calendar_time(meeting_id, user_id, offer)
-    :ok = CalendarMove.emit_confirm(user_id, meeting_id, result)
+    :ok = CalendarMove.emit_confirm(result)
     result
   end
 

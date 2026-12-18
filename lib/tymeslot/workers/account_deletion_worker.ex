@@ -23,6 +23,8 @@ defmodule Tymeslot.Workers.AccountDeletionWorker do
     max_attempts: 5,
     unique: [period: :infinity, keys: [:user_id], states: :incomplete]
 
+  @started_by [:user, :operator, :invitation_revoked]
+
   @exhausted_summary "Account deletion failed after every retry"
   @stripe_refused_summary "Account deletion refused by Stripe; it will keep retrying until the cause is fixed"
 
@@ -32,7 +34,10 @@ defmodule Tymeslot.Workers.AccountDeletionWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"user_id" => user_id} = args} = job) when is_integer(user_id) do
-    case AccountDeletion.run_scheduled_deletion(user_id, force: Map.get(args, "force") == true) do
+    case AccountDeletion.run_scheduled_deletion(user_id,
+           force: Map.get(args, "force") == true,
+           trigger: trigger(args)
+         ) do
       {:ok, _outcome} ->
         :ok
 
@@ -58,18 +63,33 @@ defmodule Tymeslot.Workers.AccountDeletionWorker do
   @doc """
   Queues the deletion of `user_id` for `at`. `force: true` carries a
   release-shell deletion forced past the last-admin rule into the job, so a
-  forced deletion that falls back to the job is not held.
+  forced deletion that falls back to the job is not held. `trigger` (`:user`,
+  `:operator` or `:invitation_revoked`) carries who started the deletion into
+  the job, for the telemetry it ends in; a job without one reads as the grace
+  period running out.
   """
   @spec schedule(pos_integer(), DateTime.t(), keyword()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def schedule(user_id, %DateTime{} = at, opts \\ []) do
     %{"user_id" => user_id}
     |> put_force(Keyword.get(opts, :force, false))
+    |> put_trigger(Keyword.get(opts, :trigger))
     |> new(scheduled_at: at)
     |> Oban.insert()
   end
 
   defp put_force(args, true), do: Map.put(args, "force", true)
   defp put_force(args, _not_forced), do: args
+
+  defp put_trigger(args, trigger) when trigger in @started_by,
+    do: Map.put(args, "trigger", Atom.to_string(trigger))
+
+  defp put_trigger(args, _grace_elapsed), do: args
+
+  defp trigger(%{"trigger" => name}) when is_binary(name) do
+    Enum.find(@started_by, :grace_elapsed, &(Atom.to_string(&1) == name))
+  end
+
+  defp trigger(_args), do: :grace_elapsed
 
   # Retrying cannot fix a refusal Stripe will repeat, so the operator hears
   # at once; the deletion is still retried, never cancelled.

@@ -86,6 +86,24 @@ defmodule Tymeslot.Captcha.RecaptchaHelpers do
   @spec verify(:booking | :signup, String.t() | nil, map()) ::
           :ok | {:error, :recaptcha_failed} | {:error, :recaptcha_script_blocked}
   def verify(form, token, metadata) when form in [:booking, :signup] do
+    case verify_reporting_outage(form, token, metadata) do
+      {:ok, :service_unavailable} -> :ok
+      result -> result
+    end
+  end
+
+  @doc """
+  Verifies a form's token as `verify/3` does, but reports a submission
+  accepted because Google could not be reached as `{:ok, :service_unavailable}`
+  instead of folding it into `:ok`, for a caller that records that no check
+  ran.
+  """
+  @spec verify_reporting_outage(:booking | :signup, String.t() | nil, map()) ::
+          :ok
+          | {:ok, :service_unavailable}
+          | {:error, :recaptcha_failed}
+          | {:error, :recaptcha_script_blocked}
+  def verify_reporting_outage(form, token, metadata) when form in [:booking, :signup] do
     if keys_present?() do
       verify_form_token(form, token, metadata)
     else
@@ -179,7 +197,7 @@ defmodule Tymeslot.Captcha.RecaptchaHelpers do
 
     case verify_failing_open(token, logs.unavailable, metadata, opts) do
       {:ok, :service_unavailable} ->
-        :ok
+        {:ok, :service_unavailable}
 
       {:ok, %{score: score, action: action, hostname: hostname}} ->
         Logger.info(passed_message,

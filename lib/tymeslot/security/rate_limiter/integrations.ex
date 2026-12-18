@@ -7,6 +7,7 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RateLimiter.Helpers
+  alias Tymeslot.Security.Telemetry
 
   @connection_test_limit 20
   @connection_test_window_ms 600_000
@@ -76,18 +77,25 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
   @spec check_connection_test(connection_bucket(), connection_scope() | nil, connection_action()) ::
           :ok | {:error, :rate_limited, String.t()} | {:error, :unattributable}
   def check_connection_test(bucket, scope, action) do
-    {bucket_key, operation} = bucket_info(bucket)
+    {bucket_key, label, operation} = bucket_info(bucket)
 
     case scope_key(scope) do
       {:ok, key} ->
-        Helpers.check_with_logging(
-          "#{bucket_key}:#{key}",
-          bucket_limit(bucket),
-          @connection_test_window_ms,
-          operation,
-          key,
-          action_label(action)
-        )
+        case Helpers.check_with_logging(
+               "#{bucket_key}:#{key}",
+               bucket_limit(bucket),
+               @connection_test_window_ms,
+               operation,
+               key,
+               action_label(action)
+             ) do
+          {:error, :rate_limited, _message} = refused ->
+            Telemetry.rate_limit_refused(label)
+            refused
+
+          :ok ->
+            :ok
+        end
 
       :error ->
         Logger.error("Unattributable connection test",
@@ -109,20 +117,37 @@ defmodule Tymeslot.Security.RateLimiter.Integrations do
   defp action_label(:calendar_setup), do: dgettext("errors", "calendar server checks")
   defp action_label(:discovery), do: dgettext("errors", "calendar lookups")
 
-  defp bucket_info(:caldav), do: {"caldav_connection", "CalDAV connection test"}
-  defp bucket_info(:nextcloud), do: {"nextcloud_connection", "Nextcloud connection test"}
-  defp bucket_info(:mirotalk), do: {"mirotalk_connection", "MiroTalk connection test"}
-  defp bucket_info(:whereby), do: {"whereby_connection", "Whereby connection test"}
-  defp bucket_info(:custom), do: {"custom_video_connection", "Custom video connection test"}
-  defp bucket_info(:kmeet), do: {"kmeet_connection", "kMeet connection test"}
-  defp bucket_info(:jitsi), do: {"jitsi_connection", "Jitsi connection test"}
+  # The bucket key string, the label a refusal is counted under (a fixed atom,
+  # never derived from the key) and the operation the log line names.
+  defp bucket_info(:caldav),
+    do: {"caldav_connection", :caldav_connection, "CalDAV connection test"}
+
+  defp bucket_info(:nextcloud),
+    do: {"nextcloud_connection", :nextcloud_connection, "Nextcloud connection test"}
+
+  defp bucket_info(:mirotalk),
+    do: {"mirotalk_connection", :mirotalk_connection, "MiroTalk connection test"}
+
+  defp bucket_info(:whereby),
+    do: {"whereby_connection", :whereby_connection, "Whereby connection test"}
+
+  defp bucket_info(:custom),
+    do: {"custom_video_connection", :custom_video_connection, "Custom video connection test"}
+
+  defp bucket_info(:kmeet), do: {"kmeet_connection", :kmeet_connection, "kMeet connection test"}
+  defp bucket_info(:jitsi), do: {"jitsi_connection", :jitsi_connection, "Jitsi connection test"}
 
   defp bucket_info(:nextcloud_talk),
-    do: {"nextcloud_talk_connection", "Nextcloud Talk connection test"}
+    do:
+      {"nextcloud_talk_connection", :nextcloud_talk_connection, "Nextcloud Talk connection test"}
 
-  defp bucket_info(:ics_url), do: {"ics_url_connection", "Calendar subscription test"}
-  defp bucket_info(:oauth), do: {"oauth_connection", "OAuth connection test"}
-  defp bucket_info(:discovery), do: {"calendar_discovery", "calendar discovery"}
+  defp bucket_info(:ics_url),
+    do: {"ics_url_connection", :ics_url_connection, "Calendar subscription test"}
+
+  defp bucket_info(:oauth), do: {"oauth_connection", :oauth_connection, "OAuth connection test"}
+
+  defp bucket_info(:discovery),
+    do: {"calendar_discovery", :calendar_discovery, "calendar discovery"}
 
   defp bucket_limit(:custom), do: @arbitrary_host_connection_test_limit
   defp bucket_limit(:jitsi), do: @arbitrary_host_connection_test_limit

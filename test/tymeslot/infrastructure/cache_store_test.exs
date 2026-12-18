@@ -18,6 +18,7 @@ defmodule Tymeslot.Infrastructure.CacheStoreTest do
 
   alias Tymeslot.Infrastructure.CacheStore
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
 
   @moduletag :infrastructure
   @moduletag sync: [:logger, :global_state]
@@ -95,6 +96,65 @@ defmodule Tymeslot.Infrastructure.CacheStoreTest do
     assert Task.await(leader) == :from_leader
     assert Enum.map(waiters, &Task.await/1) == List.duplicate(:from_leader, 4)
     refute_received :waiter_computed
+  end
+
+  describe "lookup telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :cache, :lookup]])}
+    end
+
+    test "a first call is a miss and the next a hit, named by cache", %{ref: ref} do
+      assert TestCache.get_or_compute("lookup", fn -> :value end) == :value
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :miss}}
+
+      refute_received {[:tymeslot, :cache, :lookup], ^ref, _, _}
+
+      assert TestCache.get_or_compute("lookup", fn -> :other end) == :value
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :hit}}
+
+      refute_received {[:tymeslot, :cache, :lookup], ^ref, _, _}
+    end
+
+    test "callers that wait on the leader's computation are coalesced, the leader is the miss",
+         %{ref: ref} do
+      key = "lookup-stampede"
+
+      {leader, leader_pid} = claim_lead(key)
+
+      waiters =
+        for _index <- 1..2 do
+          Task.async(fn -> TestCache.get_or_compute(key, fn -> :from_waiter end) end)
+        end
+
+      await_waiters(key, 2)
+      send(leader_pid, {:finish, fn -> :from_leader end})
+
+      assert Task.await(leader) == :from_leader
+      Enum.each(waiters, &Task.await/1)
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :miss}}
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :coalesced}}
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :coalesced}}
+
+      refute_received {[:tymeslot, :cache, :lookup], ^ref, _, _}
+    end
+
+    test "a computation that fails is still a miss", %{ref: ref} do
+      assert TestCache.get_or_compute("lookup-fails", fn -> raise "boom" end) ==
+               {:error, :computation_failed}
+
+      assert_received {[:tymeslot, :cache, :lookup], ^ref, %{count: 1},
+                       %{cache: :test_cache, result: :miss}}
+    end
   end
 
   test "the leader stores the value before returning, so the next call is a hit" do

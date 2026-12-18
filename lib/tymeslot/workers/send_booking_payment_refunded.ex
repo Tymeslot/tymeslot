@@ -55,6 +55,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.BookingTitle
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
@@ -72,7 +73,10 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_booking_payment_refunded", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
     case BookingPayments.get_payment(booking_payment_id) do
       nil ->
         Logger.warning("Refund email skipped — booking_payment not found",
@@ -94,7 +98,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
     end
   end
 
-  def perform(%Oban.Job{args: args}) do
+  defp run(%Oban.Job{args: args}) do
     Logger.error("SendBookingPaymentRefunded missing booking_payment_id",
       args: LogFormat.reason(args)
     )

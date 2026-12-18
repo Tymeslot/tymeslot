@@ -31,6 +31,7 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.RefundSchema
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -49,7 +50,10 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   def new_for(%RefundSchema{id: id}), do: new(%{refund_id: id})
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"refund_id" => id}} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_refund_failed", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: %{"refund_id" => id}} = job) do
     with %RefundSchema{} = refund <- MeetingPayments.get_refund(id),
          %BookingPaymentSchema{} = payment <-
            BookingPayments.get_payment(refund.booking_payment_id) do

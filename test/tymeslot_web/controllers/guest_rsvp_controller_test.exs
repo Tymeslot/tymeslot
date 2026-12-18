@@ -9,6 +9,7 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Profiles
+  alias Tymeslot.Test.TelemetryCapture
 
   setup do
     meeting = Factory.insert(:meeting)
@@ -101,6 +102,16 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
       assert reloaded.status == :declined
     end
 
+    test "an answer is counted once", %{conn: conn, guest: guest} do
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+
+      post(conn, ~p"/guest/#{guest.rsvp_token}/accept")
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :accepted, result: :ok}
+      refute_received {[:tymeslot, :guest, :rsvp], ^ref, _measurements, _metadata}
+    end
+
     test "an unknown token shows the invalid page", %{conn: conn} do
       conn = post(conn, ~p"/guest/nope-not-a-token/accept")
 
@@ -182,6 +193,37 @@ defmodule TymeslotWeb.GuestRsvpControllerTest do
 
       assert html_response(conn, 429) =~ "Too many attempts"
       assert {:ok, %{status: :pending}} = GuestQueries.get_by_token(guest.rsvp_token)
+    end
+  end
+
+  describe "rate limiting telemetry" do
+    test "an answer turned away for want of patience is counted as rate limited", %{
+      conn: conn,
+      guest: guest
+    } do
+      for _attempt <- 1..60 do
+        assert build_conn() |> get(~p"/guest/#{guest.rsvp_token}/accept") |> html_response(200)
+      end
+
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+
+      assert html_response(post(conn, ~p"/guest/#{guest.rsvp_token}/decline"), 429)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :declined, result: :rate_limited}
+      refute_received {[:tymeslot, :guest, :rsvp], ^ref, _measurements, _metadata}
+    end
+
+    test "a landing page turned away is not an answer", %{conn: conn, guest: guest} do
+      for _attempt <- 1..60 do
+        assert build_conn() |> get(~p"/guest/#{guest.rsvp_token}/accept") |> html_response(200)
+      end
+
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+
+      assert html_response(get(conn, ~p"/guest/#{guest.rsvp_token}/accept"), 429)
+
+      refute_received {[:tymeslot, :guest, :rsvp], ^ref, _measurements, _metadata}
     end
   end
 

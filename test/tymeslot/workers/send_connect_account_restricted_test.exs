@@ -8,6 +8,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
   alias Ecto.UUID
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.Profiles
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendConnectAccountRestricted
 
   defp insert_account(attrs \\ %{}, user_attrs \\ %{}) do
@@ -43,6 +44,30 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                  "stripe_account_id" => account.stripe_account_id,
                  "disabled_reason" => "requirements.past_due"
                })
+    end
+
+    test "reports a delivered email and a discarded one by the worker's own action" do
+      ref = TelemetryCapture.attach([[:tymeslot, :email, :job]])
+      account = insert_account()
+
+      assert :ok =
+               perform_job(SendConnectAccountRestricted, %{
+                 "connect_account_id" => account.id,
+                 "user_id" => account.user_id,
+                 "stripe_account_id" => account.stripe_account_id,
+                 "disabled_reason" => "requirements.past_due"
+               })
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_connect_account_restricted", result: :delivered}}
+
+      assert {:discard, _reason} =
+               perform_job(SendConnectAccountRestricted, %{
+                 "connect_account_id" => UUID.generate()
+               })
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_connect_account_restricted", result: :discarded}}
     end
 
     test "writes the delivered alert in the host's own language" do

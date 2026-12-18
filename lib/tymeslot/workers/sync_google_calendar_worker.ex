@@ -127,7 +127,8 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
         "integrations_calendar",
         "The booking calendar no longer exists on Google. Please reconnect the integration and choose a different calendar."
       ),
-      @calendar_gone
+      @calendar_gone,
+      :calendar_gone
     )
   end
 
@@ -150,7 +151,8 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
         "integrations_calendar",
         "Google rejected the stored credentials. Please reconnect the integration."
       ),
-      @credentials_rejected
+      @credentials_rejected,
+      :rejected_credentials
     )
   end
 
@@ -170,7 +172,8 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorker do
         "integrations_calendar",
         "This Google account doesn't have Google Calendar enabled. Turn on Google Calendar for the account (a Google Workspace administrator may need to do this), or connect a different Google account."
       ),
-      @calendar_disabled
+      @calendar_disabled,
+      :calendar_disabled
     )
   end
 end

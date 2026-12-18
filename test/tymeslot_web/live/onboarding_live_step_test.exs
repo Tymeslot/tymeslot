@@ -24,6 +24,7 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
   alias Tymeslot.Onboarding.MeetingSetup
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Utils.QrCode
   alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Live.Scheduling.PreviewMode
@@ -197,7 +198,7 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
     # `phone` is claimed by the handoff page alone ("the phone handoff" below).
     for method <- Onboarding.keep_methods() -- ["phone"] do
       test "#{method} completes onboarding and stamps the share", %{view: view, user: user} do
-        :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+        ref = TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
 
         render_hook(view, "keep_link", %{"method" => unquote(method)})
 
@@ -205,10 +206,8 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
         assert %DateTime{} = first_shared_at(user)
         refute has_element?(view, "#onboarding-finish[aria-disabled]")
 
-        user_id = user.id
-
-        assert_received {[:tymeslot, :onboarding, :link_kept], _ref, %{},
-                         %{user_id: ^user_id, method: unquote(method)}}
+        assert_received {[:tymeslot, :onboarding, :link_kept], ^ref, %{count: 1},
+                         %{method: unquote(method)}}
 
         refute_push_event view, "ts:analytics", %{name: "booking_link_kept"}
       end
@@ -234,7 +233,7 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
       assert has_element?(view, ~s([data-role="stage-announcement"]), "Message copied")
     end
 
-    test "the share sheet confirms as sent, the mail app as opened", %{view: view, user: user} do
+    test "the share sheet confirms as sent, the mail app as opened", %{view: view} do
       render_hook(view, "keep_link", %{"method" => "share_sheet"})
       assert has_element?(view, "#onboarding-kept", "Sent")
 
@@ -242,16 +241,14 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
       # first-person keep, but nothing has been sent yet. The share sheet
       # already completed onboarding, so this second keep is not counted
       # again.
-      :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+      ref = TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
       render_hook(view, "keep_link", %{"method" => "first_person", "via" => "mail"})
 
       assert has_element?(view, "#onboarding-kept", "Opened in your email app")
       refute has_element?(view, "#onboarding-kept", "Sent")
       assert has_element?(view, ~s([data-role="stage-announcement"]), "Opened in your email app")
 
-      user_id = user.id
-
-      refute_received {[:tymeslot, :onboarding, :link_kept], _ref, %{}, %{user_id: ^user_id}}
+      refute_received {[:tymeslot, :onboarding, :link_kept], ^ref, _measurements, _metadata}
     end
 
     test "an unknown via confirms as a plain first-person keep", %{view: view} do
@@ -493,14 +490,13 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
       path = PreviewMode.owner_path(username, user.id, handoff: true)
       assert path =~ "handoff=1"
 
-      :telemetry_test.attach_event_handlers(self(), [[:tymeslot, :onboarding, :link_kept]])
+      ref = TelemetryCapture.attach([[:tymeslot, :onboarding, :link_kept]])
       {:ok, _page, _html} = live(build_conn(), path)
 
       assert kept_on?(view, "onboarding-keep-phone", "Opened on your phone")
-      user_id = user.id
 
-      assert_received {[:tymeslot, :onboarding, :link_kept], _ref, %{},
-                       %{user_id: ^user_id, method: "phone"}}
+      assert_received {[:tymeslot, :onboarding, :link_kept], ^ref, %{count: 1},
+                       %{method: "phone"}}
 
       assert has_element?(view, ~s([data-role="stage-announcement"]), "Opened on your phone")
       assert %DateTime{} = completed_at(user)

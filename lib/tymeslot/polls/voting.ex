@@ -26,7 +26,8 @@ defmodule Tymeslot.Polls.Voting do
     PollParticipantSchema,
     PollQueries,
     PollSchema,
-    PollVoteQueries
+    PollVoteQueries,
+    Telemetry
   }
 
   alias Tymeslot.Repo
@@ -407,7 +408,9 @@ defmodule Tymeslot.Polls.Voting do
   defp cast_for_participant(poll, participant, votes_map, name) do
     with :ok <- validate_slots(poll, votes_map),
          {:ok, vote_maps} <- build_vote_maps(participant, votes_map) do
-      persist(poll, participant, vote_maps, name)
+      poll
+      |> persist(participant, vote_maps, name)
+      |> Telemetry.activity(:voted)
     end
   end
 

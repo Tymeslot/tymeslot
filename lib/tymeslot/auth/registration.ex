@@ -367,7 +367,7 @@ defmodule Tymeslot.Auth.Registration do
         Logger.info("Created profile", user_id: user.id)
 
         # Notify apps about the completed registration
-        RegistrationAnnouncement.announce(user)
+        RegistrationAnnouncement.announce(user, :password)
         :ok
 
       {:error, reason} ->

@@ -9,6 +9,7 @@ defmodule Tymeslot.Security.RateLimiter.Auth do
 
   alias Tymeslot.Security.RateLimiter.Helpers
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.Telemetry
 
   require Logger
 
@@ -46,24 +47,39 @@ defmodule Tymeslot.Security.RateLimiter.Auth do
     downcased_email = normalise_email(email)
     pair = login_pair(downcased_email, ip)
 
-    with :ok <- check_failed_logins(pair),
+    with :ok <- counted(check_failed_logins(pair), :login_throttle),
          :ok <-
-           Helpers.check_window("login:#{pair}", @login_pair_limit, @login_window_ms,
-             operation: "authentication",
-             identifier: downcased_email,
-             log: false
+           counted(
+             Helpers.check_window("login:#{pair}", @login_pair_limit, @login_window_ms,
+               operation: "authentication",
+               identifier: downcased_email,
+               log: false
+             ),
+             :login_pair
            ),
          :ok <-
-           Helpers.check_window(
-             "login:#{downcased_email}",
-             @login_email_ceiling,
-             @login_window_ms,
-             operation: "authentication (account)",
-             identifier: downcased_email,
-             log: false
+           counted(
+             Helpers.check_window(
+               "login:#{downcased_email}",
+               @login_email_ceiling,
+               @login_window_ms,
+               operation: "authentication (account)",
+               identifier: downcased_email,
+               log: false
+             ),
+             :login_account
            ) do
       check_auth_ip_bucket(ip)
     end
+  end
+
+  # Each bucket counts its own refusals, as the named limits do: these four
+  # are the ones `RateLimiter.Limits` cannot express.
+  defp counted(:ok, _limit), do: :ok
+
+  defp counted({:error, :rate_limited, _message} = refused, limit) do
+    Telemetry.rate_limit_refused(limit)
+    refused
   end
 
   @spec record_attempt(String.t(), String.t() | nil, boolean()) ::
@@ -112,10 +128,13 @@ defmodule Tymeslot.Security.RateLimiter.Auth do
     do: "#{downcased_email}|#{Helpers.source_key(ip)}"
 
   defp check_auth_ip_bucket(ip) when is_binary(ip) and ip != "" do
-    Helpers.check_window("login_ip:#{Helpers.source_key(ip)}", 50, 1_800_000,
-      operation: "authentication (ip)",
-      identifier: ip,
-      log: false
+    counted(
+      Helpers.check_window("login_ip:#{Helpers.source_key(ip)}", 50, 1_800_000,
+        operation: "authentication (ip)",
+        identifier: ip,
+        log: false
+      ),
+      :login_ip
     )
   end
 

@@ -28,6 +28,7 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -120,6 +121,16 @@ defmodule Tymeslot.Bookings.CreateEmailVerificationTest do
     assert meeting.approval_requested_at == nil
     assert meeting.approval_deadline_at == nil
     assert email_actions() == ["send_booking_email_verification"]
+  end
+
+  test "a booking held for verification is not counted as created until it is verified",
+       %{user: user} do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+    type = gated_type(user)
+
+    assert {:ok, %{status: :awaiting_verification}} = book(user, type)
+
+    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
   end
 
   test "a gated booking fires no webhook", %{user: user} do

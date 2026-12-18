@@ -27,6 +27,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.MeetingPayments.Currency
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHolds
@@ -62,6 +63,10 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   Returns `{:ok, %{cancelled_count: n, outstanding_refunds_count: m}}` on
   success, `{:error, reason}` if the transaction fails.
+
+  The disconnect is counted in telemetry (`connect` stage `:disconnected`)
+  unless `report: false`, for a caller disconnecting on the host's behalf
+  rather than at the host's request, as account deletion does.
 
   ## Outstanding refunds
 
@@ -108,11 +113,11 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   does for a currency change, would destroy that state for the far more common
   case of a temporary disconnect.
   """
-  @spec disconnect(user :: %{id: integer()}) ::
+  @spec disconnect(user :: %{id: integer()}, opts :: [report: boolean()]) ::
           {:ok,
            %{cancelled_count: non_neg_integer(), outstanding_refunds_count: non_neg_integer()}}
           | {:error, term()}
-  def disconnect(user) do
+  def disconnect(user, opts \\ []) do
     pending = BookingPaymentQueries.list_pending_for_host(user.id)
     outstanding = OutstandingRefundQueries.outstanding_refunds_summary_for_host(user.id)
     account = ConnectAccountQueries.live_for_user(user.id)
@@ -123,9 +128,17 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
            user.id
            |> retire(pending, &schedule_revocation/1)
            |> announce_after_commit() do
+      if Keyword.get(opts, :report, true) and connected?(account),
+        do: Telemetry.connect(:disconnected)
+
       {:ok, %{cancelled_count: cancelled_count, outstanding_refunds_count: outstanding.count}}
     end
   end
+
+  # The placeholder row a started onboarding leaves has no Stripe account yet;
+  # removing it is not a host disconnecting one.
+  defp connected?(%ConnectAccountSchema{stripe_account_id: id}), do: is_binary(id)
+  defp connected?(nil), do: false
 
   @doc """
   Retires the live account of `stripe_account_id` after its host removed
@@ -162,7 +175,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  defp deauthorized_result({:ok, _cancelled_count}), do: :ok
+  defp deauthorized_result({:ok, _cancelled_count}), do: Telemetry.connect(:deauthorized)
   defp deauthorized_result({:error, :superseded}), do: :ok
   defp deauthorized_result({:error, _reason} = error), do: error
 

@@ -148,7 +148,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
          {:ok, url} <- checkout_or_release(meeting, hold) do
       # A held seat is the booking; its payment completing must not count it
       # again.
-      Telemetry.booking_created()
+      Telemetry.booking_created(:group_seat, :payment)
       SeatEffects.broadcast_and_invalidate(meeting)
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}}
     else
@@ -334,7 +334,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   # A held seat is not a booking yet; it is counted when it is verified.
   defp record_booking(participant) do
-    if not ParticipantSchema.unverified?(participant), do: Telemetry.booking_created()
+    if not ParticipantSchema.unverified?(participant),
+      do: Telemetry.booking_created(:group_seat, :none)
+
     :ok
   end
 

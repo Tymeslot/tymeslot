@@ -45,6 +45,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SessionMove
+  alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
 
@@ -162,6 +163,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
            |> Scheduling.create_group_meeting_with_conflict_check(enforce_booking_limits: false) do
       :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
+      Telemetry.created_by_host(:planned_session)
       {:ok, session}
     end
   end

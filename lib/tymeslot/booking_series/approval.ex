@@ -48,6 +48,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Auth.UserSchema, as: User
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Cancel, as: SeriesCancel
   alias Tymeslot.BookingSeries.Notifications
@@ -321,6 +322,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   defp settle_approval({:ok, confirmed}, series) do
     Logger.info("Series request approved", series_id: series.id, sessions: length(confirmed))
     Availability.changed(series.organizer_user_id)
+    Telemetry.request_answered(:approved)
 
     Enum.each(confirmed, fn {meeting, pending} ->
       MeetingApproval.activate_confirmed(meeting, pending)
@@ -406,6 +408,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   # `meeting.series_request_expired`), as they heard of its request; the
   # booker reads one email.
   defp announce_outcome(series, released, variant) when variant in [:declined, :expired] do
+    Telemetry.request_answered(variant)
     announce_release_to_automations(series, released, variant)
     Notifications.schedule_series_request_outcome(series, released, variant)
   end

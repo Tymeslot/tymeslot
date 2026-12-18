@@ -35,6 +35,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -62,6 +63,7 @@ defmodule Tymeslot.Integrations.Video.Reconnect do
         UserRecovery.mark_user_recovered(:video, updated.id)
         if was_flagged?, do: catch_up_rooms(updated)
         create_missing_rooms(updated)
+        Telemetry.reconnected(:video, updated.provider)
         {:ok, updated}
 
       {:error, _changeset} = error ->

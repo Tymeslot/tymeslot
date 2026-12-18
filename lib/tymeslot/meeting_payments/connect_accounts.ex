@@ -24,6 +24,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.MeetingPayments.Currency
   alias Tymeslot.MeetingPayments.StripeConnectOAuth
+  alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
@@ -74,6 +75,10 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
              | :already_connected
              | term()}
   def start_onboarding(user, opts) do
+    user |> begin_onboarding(opts) |> Telemetry.connect_result(:started)
+  end
+
+  defp begin_onboarding(user, opts) do
     with :ok <- Features.meeting_payments_access(user.id),
          :ok <- check_oauth_configured(),
          :ok <- Auth.require_recent_authentication(user.id, opts[:session_token]),
@@ -116,6 +121,10 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
              | :unsupported_currency
              | term()}
   def complete_oauth_callback(user, code, state) do
+    user |> connect_from_callback(code, state) |> Telemetry.connect_result(:connected)
+  end
+
+  defp connect_from_callback(user, code, state) do
     # Stamped before the exchange: a revocation landing between the exchange
     # and the save is then dated after the stamp, and not ignored as older.
     connected_at = DateTime.utc_now(:second)
@@ -140,7 +149,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   @spec cancel_oauth(user :: %{id: integer()}, state :: String.t()) :: :ok
   def cancel_oauth(user, state) do
     with {:ok, nonce} <- verify_state_for(user.id, state),
-         do: claim_nonce(user.id, nonce)
+         :ok <- claim_nonce(user.id, nonce) do
+      Telemetry.connect(:refused, :cancelled)
+    end
 
     :ok
   end

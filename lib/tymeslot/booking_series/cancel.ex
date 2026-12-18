@@ -295,7 +295,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
     case Repo.transaction(fn -> cancel_in_transaction(series, caller, refund_plan) end) do
       {:ok, {cancelled, refund}} ->
         Logger.info("Series cancelled", series_id: series.id, sessions: length(cancelled))
-        after_commit(cancelled)
+        after_commit(cancelled, caller)
         {:ok, %{cancelled: occurrences(cancelled), refund: refund}}
 
       {:error, reason} = error ->
@@ -336,7 +336,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   end
 
   # One `meeting.series_cancelled` for the host's automations, in place of
-  # a `meeting.cancelled` per session (`after_commit/1`).
+  # a `meeting.cancelled` per session (`after_commit/2`).
   defp schedule_automation(series, cancelled) do
     series
     |> Automation.cancelled_job(Enum.map(cancelled, & &1.id))
@@ -380,15 +380,18 @@ defmodule Tymeslot.BookingSeries.Cancel do
   @told_with_series [emails: false, integrations: false]
 
   # A one-to-one session cancelled inside this transaction left the slot
-  # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`).
-  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings) do
+  # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`); a seat is
+  # counted by `CancelSeat.finish/2`.
+  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings, caller) do
     Availability.changed(organizer_id)
-    Telemetry.bookings_cancelled(length(meetings))
+    Telemetry.booking_cancelled(Telemetry.cancelled_by(caller), length(meetings))
     Enum.each(meetings, &Events.meeting_cancelled(&1, @told_with_series))
   end
 
-  defp after_commit(released_seats),
-    do: Enum.each(released_seats, &CancelSeat.finish(&1, @told_with_series))
+  defp after_commit(released_seats, caller) do
+    told = [by: Telemetry.cancelled_by(caller)] ++ @told_with_series
+    Enum.each(released_seats, &CancelSeat.finish(&1, told))
+  end
 
   # Refund
 

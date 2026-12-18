@@ -32,6 +32,7 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Notifications.EmailHandlers
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.Bounded
@@ -96,7 +97,11 @@ defmodule Tymeslot.Workers.EmailWorker do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"action" => action} = args, attempt: attempt} = job) do
+  def perform(%Oban.Job{args: args} = job) do
+    Telemetry.track_email_job(job, args["action"], fn -> run(job) end)
+  end
+
+  defp run(%Oban.Job{args: %{"action" => action} = args, attempt: attempt} = job) do
     # `user_id` in the args is already Logger metadata and error context:
     # `Tymeslot.Infrastructure.ObanLogger` sets it at job start.
     Logger.metadata(job_id: job.id, attempt: attempt)
@@ -113,7 +118,7 @@ defmodule Tymeslot.Workers.EmailWorker do
     end
   end
 
-  def perform(%Oban.Job{args: args, attempt: attempt} = job) do
+  defp run(%Oban.Job{args: args, attempt: attempt} = job) do
     Logger.metadata(job_id: job.id, attempt: attempt)
 
     Logger.error("EmailWorker job missing action parameter",

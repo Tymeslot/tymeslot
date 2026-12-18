@@ -125,11 +125,16 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     for provider <- providers(kind) do
       name = Map.fetch!(@static_names, {kind, provider})
 
-      Supervisor.child_spec({CircuitBreaker, name: name, config: config(kind, provider)},
+      Supervisor.child_spec(
+        {CircuitBreaker,
+         name: name, config: config(kind, provider), labels: labels(kind, provider)},
         id: name
       )
     end
   end
+
+  # What every breaker of `provider` reports its state changes under.
+  defp labels(kind, provider), do: [kind: kind, provider: provider]
 
   @doc """
   The registered name of `provider`'s breaker, or of its breaker for `host`.
@@ -296,6 +301,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
          [
            name: name,
            config: config(kind, provider),
+           labels: labels(kind, provider),
            idle_timeout: CircuitBreaker.default_idle_timeout()
          ] ++ owner()}
       )

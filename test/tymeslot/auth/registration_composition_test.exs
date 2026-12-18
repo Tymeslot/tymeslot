@@ -134,7 +134,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
       # tests registering users at the same time.
       user_id = user.id
       assert_received {:user_registered, %{user_id: ^user_id} = payload}
-      assert payload == %{user_id: user_id, provider: user.provider}
+      assert payload == %{user_id: user_id, provider: user.provider, method: :password}
     end
   end
 

@@ -62,12 +62,12 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
       {:ok, meeting} ->
         open(socket, meeting)
 
-      {:error, :validation_failed, reason} ->
-        emit_error(user_id, reason, :validation_failed)
+      {:error, :validation_failed, _reason} ->
+        emit_refusal(:validation_failed)
         socket
 
       {:error, :policy_blocked, reason} ->
-        emit_error(user_id, reason, :blocked)
+        emit_refusal(:blocked)
         Flash.error(ModalMeeting.refusal_message(reason))
         socket
 
@@ -84,7 +84,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   @spec open(Phoenix.LiveView.Socket.t(), MeetingSchema.t()) :: Phoenix.LiveView.Socket.t()
   def open(socket, meeting) do
     user_id = socket.assigns.current_user.id
-    emit_open(user_id, meeting.id)
+    emit_open()
 
     socket
     |> assign(dialog_assigns())
@@ -242,7 +242,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
         seat_payment_ids: Enum.map(paid.cancel_seat_payments, & &1.id)
       )
 
-    emit_confirm(user_id, meeting.id, result)
+    emit_confirm(result)
 
     case result do
       {:error, {:payments_changed, _seats}} -> {:changed, payments_for(meeting, user_id)}
@@ -333,38 +333,17 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   defp settle(socket, _kept_open, _reload), do: assign(socket, :cancelling_meeting, nil)
 
   # Records that the host opened the cancel dialog.
-  defp emit_open(user_id, meeting_id) do
-    :telemetry.execute(
-      @event_prefix ++ [:open],
-      %{},
-      %{user_id: user_id, meeting_id: meeting_id}
-    )
-  end
+  defp emit_open, do: :telemetry.execute(@event_prefix ++ [:open], %{}, %{})
 
   # Records a cancellation the host was not allowed to make: `:validation_failed`
-  # for a malformed request, anything else for one the domain refused.
-  defp emit_error(user_id, reason, tag) do
-    event = if tag == :validation_failed, do: :validation_failed, else: :blocked
+  # for a malformed request, `:blocked` for one the domain refused.
+  defp emit_refusal(event) when event in [:validation_failed, :blocked],
+    do: :telemetry.execute(@event_prefix ++ [event], %{}, %{})
 
-    :telemetry.execute(
-      @event_prefix ++ [event],
-      %{},
-      %{user_id: user_id, reason: inspect(reason)}
-    )
-  end
-
-  # Records the outcome of a confirmed cancellation.
-  defp emit_confirm(user_id, meeting_id, result) do
-    measurements = %{user_id: user_id, meeting_id: meeting_id}
-
-    metadata =
-      case result do
-        {:ok, _cancelled} -> Map.put(measurements, :result, :ok)
-        {:ok, _cancelled, :refund_pending} -> Map.put(measurements, :result, :ok)
-        {:error, reason} -> Map.merge(measurements, %{result: :error, reason: inspect(reason)})
-      end
-
-    :telemetry.execute(@event_prefix ++ [:confirm], %{}, metadata)
+  # Records the outcome of a confirmed cancellation: `:ok` or `:error`.
+  defp emit_confirm(result) do
+    outcome = if match?({:error, _reason}, result), do: :error, else: :ok
+    :telemetry.execute(@event_prefix ++ [:confirm], %{}, %{result: outcome})
   end
 
   # The refund choice as submitted, to render the dialog with again;

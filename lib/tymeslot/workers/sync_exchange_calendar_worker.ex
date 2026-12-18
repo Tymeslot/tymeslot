@@ -135,7 +135,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
         "integrations_calendar",
         "The Exchange server rejected the stored credentials. Please reconnect the integration."
       ),
-      @credentials_rejected
+      @credentials_rejected,
+      :rejected_credentials
     )
   end
 
@@ -149,7 +150,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
         "integrations_calendar",
         "Tymeslot needs the mailbox's email address to read its free/busy time. Please reconnect the integration and provide it."
       ),
-      @no_mailbox
+      @no_mailbox,
+      :no_mailbox
     )
   end
 

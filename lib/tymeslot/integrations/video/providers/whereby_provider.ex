@@ -415,6 +415,7 @@ defmodule Tymeslot.Integrations.Video.Providers.WherebyProvider do
     NeedsReauth.flag(config,
       label: "Whereby",
       event: "whereby_api_key_rejected",
+      cause: :refused_api_key,
       message:
         dgettext_noop(
           "integrations_video",

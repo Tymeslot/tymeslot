@@ -221,7 +221,7 @@ defmodule Tymeslot.Bookings.Create do
           create_meeting: &Persist.create_meeting/1,
           create_guests: &Persist.create_guests/2,
           classify_error: &Errors.classify_creation_error(&1, booking_data),
-          on_created: &Telemetry.booking_created/0
+          on_created: fn -> Telemetry.booking_created(:one_to_one, :payment) end
         )
 
       EmailVerification.required?(Map.get(booking_data, :meeting_type)) ->
@@ -266,10 +266,13 @@ defmodule Tymeslot.Bookings.Create do
   defp map_transaction_result({:ok, {meeting, pending_integrations}}, _booking_data) do
     :ok = Activation.after_commit(pending_integrations)
     Availability.changed(meeting.organizer_user_id)
-    Telemetry.booking_created()
+    Telemetry.booking_created(:one_to_one, created_gate(meeting))
     {:ok, meeting}
   end
 
   defp map_transaction_result({:error, reason}, booking_data),
     do: {:error, Errors.classify_creation_error(reason, booking_data)}
+
+  defp created_gate(%{status: :awaiting_approval}), do: :approval
+  defp created_gate(_confirmed), do: :none
 end

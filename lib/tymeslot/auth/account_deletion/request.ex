@@ -50,6 +50,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
   }
 
   alias Tymeslot.Auth.Events
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -80,7 +81,9 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
 
     case schedule(user.id, params, now, Policy.scheduled_at(now)) do
       {:ok, {:scheduled, pending, session_hashes}} ->
-        after_commit(pending, session_hashes, Policy.normalise_feedback(params), opts)
+        feedback = Policy.normalise_feedback(params)
+        after_commit(pending, session_hashes, feedback, opts)
+        Telemetry.account_deletion(:requested, :user, feedback && feedback.reason)
         {:ok, pending}
 
       {:ok, {:already_pending, pending}} ->
@@ -141,7 +144,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Request do
   # advisory-lock contention), and not proof it is missing either: the sweep
   # is the safety net, so it is only logged.
   defp queue_deletion(pending) do
-    case AccountDeletionWorker.schedule(pending.id, pending.deletion_scheduled_at) do
+    case AccountDeletionWorker.schedule(pending.id, pending.deletion_scheduled_at, trigger: :user) do
       {:ok, %Oban.Job{conflict?: true}} ->
         Logger.info("Account deletion job not queued: one is already queued or running",
           user_id: pending.id

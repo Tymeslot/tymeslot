@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Utils.UriUtils
 
@@ -286,6 +287,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       # refuse the reconnected integration until it times out.
       {:ok, updated} ->
         Connection.reset_host_breaker(updated)
+        Telemetry.reconnected(:calendar, updated.provider)
         {:ok, updated}
 
       {:error, %Ecto.Changeset{} = cs} ->

@@ -89,7 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
     end
 
     test "schedules a refresh for an integration flagged for reconnection so its refresh token doesn't lapse" do
-      # An integration flagged via flag_for_reconnection/3 for a reason that
+      # An integration flagged via flag_for_reconnection/4 for a reason that
       # has nothing to do with its OAuth grant (no calendar selected, a
       # deleted booking calendar) must still have its token refreshed.
       # Microsoft in particular lapses a refresh token after ~90 days of

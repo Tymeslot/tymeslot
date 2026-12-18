@@ -80,9 +80,9 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.PanelStateTest 
                )
     end
 
-    test "names its writes as before" do
+    test "names its writes" do
       assert BackgroundPanel.telemetry(@background, "color", "#123456") ==
-               {:background_changed, "background", %{type: "color", value: "#123456"}}
+               :background_changed
     end
   end
 
@@ -118,12 +118,12 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.PanelStateTest 
              ) == {:ui, %{palette_picker_open: false}}
     end
 
-    test "names its writes as before" do
+    test "names its writes" do
       assert PalettePanel.telemetry(@palette, "seed", "#aabbcc") ==
-               {:palette_seed_changed, "palette_seed", %{seed: "#aabbcc"}}
+               :palette_seed_changed
 
       assert PalettePanel.telemetry(@palette, "scheme", "ocean") ==
-               {:color_scheme_changed, "color_scheme", %{scheme_id: "ocean"}}
+               :color_scheme_changed
     end
   end
 

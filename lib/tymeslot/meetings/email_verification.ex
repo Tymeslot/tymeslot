@@ -249,7 +249,8 @@ defmodule Tymeslot.Meetings.EmailVerification do
     GuestBudget.spend(verified)
     :ok = Activation.after_commit(pending)
     Availability.changed(verified.organizer_user_id)
-    Telemetry.booking_created()
+    Telemetry.booking_created(:one_to_one, :email_verification)
+    Telemetry.email_verification(:verified)
     Logger.info("Booking email verified", meeting_id: verified.id, status: verified.status)
 
     {:ok, :verified, verified}
@@ -368,8 +369,20 @@ defmodule Tymeslot.Meetings.EmailVerification do
   @spec expire(Meeting.t()) :: {:ok, Meeting.t()} | {:error, :not_awaiting_verification}
   def expire(%Meeting{} = meeting) do
     ended_at = MeetingState.lapsed_at(meeting.verification_deadline_at, Clock.utc_now())
-    release_hold(meeting, :expired, ended_at, "Unverified booking released")
+
+    meeting
+    |> release_hold(:expired, ended_at, "Unverified booking released")
+    |> count_expiry()
   end
+
+  # Only a hold that lapsed counts as expired; one the attendee disowned
+  # (`release/1`) is a different ending.
+  defp count_expiry({:ok, _released} = released) do
+    Telemetry.email_verification(:expired)
+    released
+  end
+
+  defp count_expiry({:error, _reason} = refused), do: refused
 
   @disowned "Unverified booking disowned by its attendee"
 

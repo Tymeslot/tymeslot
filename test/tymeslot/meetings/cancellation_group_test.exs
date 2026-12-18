@@ -258,9 +258,9 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
     assert {:ok, _cancelled} =
              Meetings.cancel_meeting_with_refund(ctx.session, ctx.host.id, :none)
 
-    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+    assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
     refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
   end
 

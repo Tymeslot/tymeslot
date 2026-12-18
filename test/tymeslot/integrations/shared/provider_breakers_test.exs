@@ -98,6 +98,30 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
         assert %{status: :closed} = ProviderBreakers.status(@kind, @host_provider, host)
       end
 
+      test "report a tripped breaker by kind and provider, never by its host" do
+        host = unique_host()
+        id = {:breaker_labels, make_ref()}
+        parent = self()
+
+        :telemetry.attach(
+          id,
+          [:tymeslot, :circuit_breaker, :state_change],
+          fn _event, _measurements, metadata, _config ->
+            if inspect(metadata.breaker) =~ host, do: send(parent, {:state_change, metadata})
+          end,
+          nil
+        )
+
+        on_exit(fn -> :telemetry.detach(id) end)
+
+        trip(@kind, @host_provider, host)
+
+        assert_receive {:state_change, metadata}
+
+        assert %{kind: @kind, provider: @host_provider, old_state: :closed, new_state: :open} =
+                 metadata
+      end
+
       test "report a host breaker that was never started as not found" do
         assert {:error, :breaker_not_found} =
                  ProviderBreakers.status(@kind, @host_provider, unique_host())

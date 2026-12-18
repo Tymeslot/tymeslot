@@ -69,6 +69,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   alias Tymeslot.MeetingPayments.Refunds.FailureNotice
   alias Tymeslot.MeetingPayments.Refunds.Settlement
   alias Tymeslot.MeetingPayments.RefundSchema
+  alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
 
   # One page; a booking payment sees nowhere near this many refunds.
@@ -416,6 +417,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
     RefundQueries.release(refund)
     FailureNotice.stuck(refund)
+    Telemetry.refund(:stuck)
     {:stuck, refund}
   end
 
@@ -456,6 +458,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
     case RefundQueries.settle_claimed(claimed, attrs) do
       {:ok, failed} ->
         FailureNotice.deliver(failed, code)
+        Telemetry.refund(:failed)
         {:error, :refund_failed}
 
       {:error, :stripe_refund_taken} ->
@@ -468,6 +471,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
   defp retry_later(refund, opts, seconds \\ 0) do
     unless opts[:from_job], do: ExecuteRefund.reschedule(refund.id, in: seconds)
+    Telemetry.refund(:retrying)
     {:pending, refund}
   end
 

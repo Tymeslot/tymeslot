@@ -64,7 +64,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreakerSupervisor do
       # Circuit breaker for email service (Postmark)
       Supervisor.child_spec(
         {Tymeslot.Infrastructure.CircuitBreaker,
-         name: @email_breaker_name, config: @email_breaker_config},
+         name: @email_breaker_name,
+         config: @email_breaker_config,
+         labels: [kind: :email, provider: :transactional]},
         id: @email_breaker_name
       )
     ]

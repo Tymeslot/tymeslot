@@ -26,6 +26,7 @@ defmodule Tymeslot.MeetingTypes do
   alias Tymeslot.MeetingTypes.PublicListing
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.Slugs
+  alias Tymeslot.MeetingTypes.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Venues
@@ -178,15 +179,30 @@ defmodule Tymeslot.MeetingTypes do
   @spec create_meeting_type(map(), keyword()) ::
           {:ok, Ecto.Schema.t()}
           | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
-  def create_meeting_type(attrs, opts \\ []) do
-    with :ok <- check_total(attrs), do: do_create_meeting_type(attrs, opts)
+  def create_meeting_type(attrs, opts \\ []), do: create(attrs, opts, :created)
+
+  defp create(attrs, opts, action) do
+    with :ok <- check_total(attrs, action),
+         {:ok, meeting_type} <- do_create_meeting_type(attrs, opts) do
+      # A new event is created inside the transaction that also plans its
+      # session, which can still roll back: `OneOffEvents.create/1` reports it
+      # once that transaction has committed. A copy stands alone.
+      if action != :created or meeting_type.one_off != true,
+        do: Telemetry.changed(action, meeting_type)
+
+      {:ok, meeting_type}
+    end
   end
 
   # Attributes without an owner are left to the changeset to refuse.
-  defp check_total(%{user_id: user_id}) when is_integer(user_id),
-    do: AccountTotals.check(:meeting_types, user_id)
+  defp check_total(%{user_id: user_id}, action) when is_integer(user_id) do
+    with {:error, _refusal} = refused <- AccountTotals.check(:meeting_types, user_id) do
+      Telemetry.limit_reached(action)
+      refused
+    end
+  end
 
-  defp check_total(_attrs), do: :ok
+  defp check_total(_attrs, _action), do: :ok
 
   defp do_create_meeting_type(attrs, opts) do
     {translations, opts} = Keyword.pop(opts, :translations)
@@ -229,9 +245,10 @@ defmodule Tymeslot.MeetingTypes do
     attrs = Duplication.copy_attrs(source)
 
     with :ok <- FormValidation.check(user_id, attrs) do
-      create_meeting_type(
+      create(
         attrs,
-        [translations: Duplication.translations(source)] ++ FormMapper.payment_opts(user_id)
+        [translations: Duplication.translations(source)] ++ FormMapper.payment_opts(user_id),
+        :duplicated
       )
     end
   end
@@ -305,9 +322,17 @@ defmodule Tymeslot.MeetingTypes do
   def toggle_meeting_type_status(meeting_type, attrs) do
     with {:ok, updated} <- MeetingTypeQueries.toggle_meeting_type_status(meeting_type, attrs) do
       Publication.maybe_publish(updated.user_id)
+      report_status_change(meeting_type, updated)
       {:ok, updated}
     end
   end
+
+  defp report_status_change(%{is_active: same}, %{is_active: same}), do: :ok
+
+  defp report_status_change(_before, %{is_active: true} = updated),
+    do: Telemetry.changed(:activated, updated)
+
+  defp report_status_change(_before, updated), do: Telemetry.changed(:deactivated, updated)
 
   @doc """
   Deletes a meeting type.
@@ -321,8 +346,10 @@ defmodule Tymeslot.MeetingTypes do
   @spec delete_meeting_type(Ecto.Schema.t()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}
   def delete_meeting_type(meeting_type) do
-    with :ok <- cancel_planned_sessions(meeting_type) do
-      MeetingTypeQueries.delete_meeting_type(meeting_type)
+    with :ok <- cancel_planned_sessions(meeting_type),
+         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+      Telemetry.changed(:deleted, deleted)
+      {:ok, deleted}
     end
   end
 
@@ -617,6 +644,6 @@ defmodule Tymeslot.MeetingTypes do
           | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
   def create_default_meeting_type(user_id) when is_integer(user_id) do
     taken = user_id |> get_all_meeting_types() |> MapSet.new(& &1.name)
-    user_id |> Defaults.default_attrs(taken) |> create_meeting_type()
+    user_id |> Defaults.default_attrs(taken) |> create([], :seeded)
   end
 end

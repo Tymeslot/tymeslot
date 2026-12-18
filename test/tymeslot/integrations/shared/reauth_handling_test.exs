@@ -16,7 +16,51 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes
+  alias Tymeslot.Test.TelemetryCapture
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
+
+  describe "reauth telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])}
+    end
+
+    test "a newly flagged integration is reported with the cause", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :google, cause: :expired_grant}}
+    end
+
+    test "a video integration is reported under its own kind", %{ref: ref} do
+      integration = insert(:video_integration, provider: "zoom")
+
+      assert :ok = ReauthHandling.flag(:video, integration, :rejected_credentials)
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :video, provider: :zoom, cause: :rejected_credentials}}
+    end
+
+    test "an integration that is already flagged is not reported again", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, _, _}
+
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+      refute_received {[:tymeslot, :integration, :reauth_required], ^ref, _, _}
+    end
+
+    test "a row that has gone is not reported", %{ref: ref} do
+      integration = insert(:calendar_integration, provider: "google")
+      Repo.delete!(integration)
+
+      assert {:error, :not_found} = ReauthHandling.flag(:calendar, integration, :expired_grant)
+
+      refute_received {[:tymeslot, :integration, :reauth_required], ^ref, _, _}
+    end
+  end
 
   describe "flag/2" do
     test "logs a warning, persists the flag, and returns :ok" do
@@ -111,7 +155,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   @factories %{calendar: :calendar_integration, video: :video_integration}
 
-  describe "flag_and_notify/3" do
+  describe "flag_and_notify/4" do
     # Each flagger decides from the struct it loaded, and two that loaded the
     # row before either wrote both see `needs_reauth: false`. Only the row
     # knows which write was the transition. (The email job's own uniqueness

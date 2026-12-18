@@ -10,6 +10,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   @moduledoc """
@@ -107,6 +108,21 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
     # Should NOT create a meeting
     assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+  end
+
+  test "a honeypot submission is counted as blocked, though the booker is shown success", %{
+    conn: conn,
+    profile: profile,
+    event_type: event_type
+  } do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :submission_blocked]])
+    view = navigate_to_booking_form(conn, profile, event_type)
+
+    honeypot_booking_form(view, "http://bot.example")
+
+    assert_received {[:tymeslot, :booking, :submission_blocked], ^ref, %{count: 1}, metadata}
+    assert metadata == %{reason: :honeypot}
+    refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
   end
 
   test "honeypot submission with whitespace-only value is dropped", %{

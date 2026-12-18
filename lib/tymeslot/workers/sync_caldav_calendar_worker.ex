@@ -181,7 +181,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       ReauthOutcome.flag_for_reconnection(
         integration,
         rejected_credentials_reason(integration.provider),
-        @credentials_rejected
+        @credentials_rejected,
+        :rejected_credentials
       )
     else
       Logger.warning("CalDAV sync unauthorised; not flagging for reauth yet",
@@ -208,7 +209,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         "integrations_calendar",
         "The booking calendar no longer exists on the CalDAV server. Please reconnect the integration and select a different calendar."
       ),
-      @calendar_gone
+      @calendar_gone,
+      :calendar_gone
     )
   end
 
@@ -230,7 +232,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         "integrations_calendar",
         "No calendar is selected for this integration, so nothing can be synced. Please reconnect the integration and select a calendar."
       ),
-      @no_calendar
+      @no_calendar,
+      :no_calendar
     )
   end
 

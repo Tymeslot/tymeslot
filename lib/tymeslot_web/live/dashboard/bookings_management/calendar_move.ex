@@ -10,7 +10,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
   flash. The reload is passed in because the list belongs to the component. The
   calendar's preview (`TymeslotWeb.Dashboard.Calendar.BookingMove`) opens its
   moves here and tells their outcome with `announce/3`, running the move itself
-  off its process and emitting `emit_confirm/3` there.
+  off its process and emitting `emit_confirm/1` there.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
         end
 
       {:error, reason} ->
-        emit(user_id, requested_id(params), :open, reason)
+        emit(:open, :error)
         Flash.error(refusal_message(reason))
         reload.(socket)
     end
@@ -56,11 +56,11 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
   defp open(socket, meeting_id, user_id) do
     with {:ok, meeting} <- Meetings.get_meeting_for_organizer(meeting_id, user_id),
          {:ok, offer} <- Meetings.calendar_move_offer(meeting) do
-      emit(user_id, meeting.id, :open, :ok)
+      emit(:open, :ok)
       {:ok, ModalHook.show_modal(socket, :calendar_move, %{meeting: meeting, offer: offer})}
     else
       {:error, reason} ->
-        emit(user_id, meeting_id, :open, reason)
+        emit(:open, :error)
         Flash.error(refusal_message(reason))
         {:error, ModalHook.hide_modal(socket, :calendar_move)}
     end
@@ -129,27 +129,23 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
 
   @doc """
   Tells the host how a move of `meeting_id` ended, with a flash and a
-  telemetry event (`emit_confirm/3` then `announce/3`), and answers which
+  telemetry event (`emit_confirm/1` then `announce/3`), and answers which
   way it went.
   """
   @spec report(Phoenix.LiveView.Socket.t(), Ecto.UUID.t(), {:ok, term()} | {:error, term()}) ::
           :moved | :offer_changed | :refused
   def report(socket, meeting_id, result) do
-    :ok = emit_confirm(socket.assigns.current_user.id, meeting_id, result)
+    :ok = emit_confirm(result)
     announce(socket, meeting_id, result)
   end
 
   @doc """
-  The telemetry event for a confirmed move of `meeting_id` that answered
-  `result`. Needs no socket, so a move run off the LiveView's process (the
+  The telemetry event for a confirmed move that answered `result`. Needs no socket, so a move run off the LiveView's process (the
   calendar's) records it where it ran, even once the host has left.
   """
-  @spec emit_confirm(integer(), Ecto.UUID.t(), {:ok, term()} | {:error, term()}) :: :ok
-  def emit_confirm(user_id, meeting_id, {:ok, _moved}),
-    do: emit(user_id, meeting_id, :confirm, :ok)
-
-  def emit_confirm(user_id, meeting_id, {:error, reason}),
-    do: emit(user_id, meeting_id, :confirm, reason)
+  @spec emit_confirm({:ok, term()} | {:error, term()}) :: :ok
+  def emit_confirm({:ok, _moved}), do: emit(:confirm, :ok)
+  def emit_confirm({:error, _reason}), do: emit(:confirm, :error)
 
   @doc """
   The flash for a move of `meeting_id` that answered `result`, and which
@@ -188,9 +184,6 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
       socket.assigns.time_format
     )
   end
-
-  defp requested_id(%{"id" => id}) when is_binary(id), do: id
-  defp requested_id(_params), do: nil
 
   defp cast_id(%{"id" => id}) when is_binary(id) do
     case UUID.cast(String.trim(id)) do
@@ -235,11 +228,6 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.CalendarMove do
     )
   end
 
-  defp emit(user_id, meeting_id, step, result) do
-    :telemetry.execute(
-      @event ++ [step],
-      %{},
-      %{user_id: user_id, meeting_id: meeting_id, result: inspect(result)}
-    )
-  end
+  defp emit(step, result) when step in [:open, :confirm] and result in [:ok, :error],
+    do: :telemetry.execute(@event ++ [step], %{}, %{result: result})
 end

@@ -16,7 +16,7 @@ defmodule TymeslotWeb.MetricsDashboardTest do
     setup :admin_conn
 
     test "shows the application metrics", %{conn: conn} do
-      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=tymeslot")
+      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=bookings")
 
       assert html =~ "tymeslot.booking.created.count"
     end
@@ -26,6 +26,21 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       {:ok, _view, html} = live(conn, "/admin/metrics/home")
 
       refute html =~ "Request Logger"
+    end
+
+    test "files the platform metrics under one tab of their own", %{conn: conn} do
+      {:ok, _view, html} = live(conn, "/admin/metrics/metrics?nav=platform")
+
+      assert html =~ "tymeslot.crash_reporter.dropped.count"
+      assert html =~ "tymeslot.cache.lookup.count"
+      assert html =~ "vm.memory.total"
+      assert html =~ "phoenix.endpoint.stop.duration"
+    end
+
+    test "has no request logger page", %{conn: conn} do
+      assert_raise Phoenix.LiveDashboard.PageNotFound, fn ->
+        get(conn, "/admin/metrics/request_logger")
+      end
     end
 
     test "is not found when the admin UI is switched off", %{conn: conn} do
@@ -45,7 +60,7 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
 
       assert {:error, {:live_redirect, %{to: "/dashboard"}}} =
-               render_patch(view, "/admin/metrics/metrics?nav=tymeslot")
+               render_patch(view, "/admin/metrics/metrics?nav=platform")
     end
 
     test "a message the page receives once the recheck is due sends them to their dashboard",

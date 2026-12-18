@@ -289,6 +289,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
     NeedsReauth.flag(config,
       label: "Google Meet",
       event: "google_meet_missing_scope",
+      cause: :missing_scope,
       message:
         dgettext_noop(
           "integrations_video",
@@ -361,6 +362,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
     NeedsReauth.flag(config,
       label: "Google Meet",
       event: "google_meet_token_revoked",
+      cause: :expired_grant,
       message:
         dgettext_noop(
           "integrations_video",

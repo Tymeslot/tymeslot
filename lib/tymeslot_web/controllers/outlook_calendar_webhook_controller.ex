@@ -32,6 +32,7 @@ defmodule TymeslotWeb.OutlookCalendarWebhookController do
   use TymeslotWeb, :controller
 
   alias Tymeslot.Integrations.Calendar.Webhooks, as: CalendarWebhooks
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
 
@@ -40,19 +41,29 @@ defmodule TymeslotWeb.OutlookCalendarWebhookController do
   """
   @spec notification(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def notification(conn, params),
-    do: handle(conn, params, &CalendarWebhooks.handle_outlook_notifications/1)
+    do: handle(conn, params, :notification, &CalendarWebhooks.handle_outlook_notifications/1)
 
   @doc """
   Receives a Microsoft Graph lifecycle notification or validation challenge.
   """
   @spec lifecycle(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def lifecycle(conn, params),
-    do: handle(conn, params, &CalendarWebhooks.handle_outlook_lifecycle_notifications/1)
+    do:
+      handle(
+        conn,
+        params,
+        :lifecycle,
+        &CalendarWebhooks.handle_outlook_lifecycle_notifications/1
+      )
 
-  defp handle(conn, params, handle_notifications) do
+  defp handle(conn, params, type, handle_notifications) do
     case RateLimiter.check(:calendar_push, ClientIP.get(conn)) do
-      :ok -> respond(conn, params, handle_notifications)
-      {:error, :rate_limited, _message} -> conn |> send_resp(429, "") |> halt()
+      :ok ->
+        respond(conn, params, handle_notifications)
+
+      {:error, :rate_limited, _message} ->
+        Telemetry.push_received(:outlook, type, :rejected)
+        conn |> send_resp(429, "") |> halt()
     end
   end
 

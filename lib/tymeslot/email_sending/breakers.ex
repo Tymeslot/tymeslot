@@ -64,6 +64,7 @@ defmodule Tymeslot.EmailSending.Breakers do
              {CircuitBreaker,
               name: breaker,
               config: CircuitBreakerSupervisor.email_breaker_config(),
+              labels: [kind: :email, provider: :custom_sender],
               idle_timeout: CircuitBreaker.default_idle_timeout()}
            ) do
         {:ok, _pid} -> :ok

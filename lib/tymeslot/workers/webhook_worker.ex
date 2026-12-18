@@ -43,6 +43,7 @@ defmodule Tymeslot.Workers.WebhookWorker do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Webhooks
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.MeetingNotificationJob
@@ -84,17 +85,21 @@ defmodule Tymeslot.Workers.WebhookWorker do
   def expected_outcome?(reason), do: reason in @refused_destinations
 
   @impl Oban.Worker
-  def perform(
-        %Oban.Job{
-          args:
-            %{
-              "webhook_id" => webhook_id,
-              "event_type" => event_type,
-              "meeting_id" => meeting_id
-            } = args,
-          attempt: attempt
-        } = job
-      ) do
+  def perform(%Oban.Job{args: args} = job) do
+    Telemetry.track_automation_delivery(job, :webhook, args["event_type"], fn -> run(job) end)
+  end
+
+  defp run(
+         %Oban.Job{
+           args:
+             %{
+               "webhook_id" => webhook_id,
+               "event_type" => event_type,
+               "meeting_id" => meeting_id
+             } = args,
+           attempt: attempt
+         } = job
+       ) do
     Logger.metadata(job_id: job.id, attempt: attempt)
 
     with {:ok, webhook} <- WebhookQueries.get_webhook(webhook_id),
@@ -108,7 +113,7 @@ defmodule Tymeslot.Workers.WebhookWorker do
     end
   end
 
-  def perform(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
+  defp run(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
     Logger.metadata(job_id: job_id, attempt: attempt)
 
     Logger.error("WebhookWorker job missing required parameters",

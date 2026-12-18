@@ -94,6 +94,7 @@ defmodule Tymeslot.Meetings.Approval do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CalendarJobs
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -276,6 +277,7 @@ defmodule Tymeslot.Meetings.Approval do
       {:ok, {confirmed, pending}} ->
         Logger.info("Booking request approved", meeting_id: confirmed.id)
         Availability.changed(confirmed.organizer_user_id)
+        Telemetry.request_answered(:approved)
         activate_confirmed(confirmed, pending)
 
         {:ok, confirmed}

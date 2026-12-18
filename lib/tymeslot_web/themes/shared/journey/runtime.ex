@@ -22,6 +22,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
        forgotten (`clear/2`), so the page moves back to them;
     5. anything else is `:unhandled`, which `SchedulingLive` logs and drops.
 
+  A fact the page collects and the booking needs that becomes known through
+  an event is reported as `Telemetry.step_completed/2`, whichever way it
+  was completed (its own event, or Next on a moment that confirms it), once
+  per page view: a fact forgotten and completed again is not counted again
+  (`:journey_reported`). A page that is not a visitor's (a demo, a preview)
+  computes and reports nothing.
+
   A theme's own `theme:<name>` events never reach this module. With
   `Navigators.Paged` only the current moment is visible, so a canonical event
   sent from another step is dropped. A page without a journey (the meeting and
@@ -53,6 +60,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
   alias Phoenix.LiveView.Socket
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings.SeatHolds
+  alias TymeslotWeb.Live.Scheduling.Telemetry
   alias TymeslotWeb.Themes.Shared.ChoicesInUrl
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
@@ -87,7 +95,11 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
           fact_event(journey, socket, moment_key, event, data)
       end
 
-    enter_ready_after(reply)
+    changed? = reply != {:noreply, socket}
+    reply = enter_ready_after(reply)
+
+    # An event that changed nothing completes nothing, so it reports nothing.
+    if changed?, do: report_completed(reply), else: reply
   end
 
   def handle_step_event(_socket, _moment_key, _event, _data), do: :unhandled
@@ -536,6 +548,34 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
     do: {:noreply, socket |> refresh_shown() |> enter_ready() |> follow_url()}
 
   defp enter_ready_after(other), do: other
+
+  # A step that reports nothing new leaves the socket untouched, so an event
+  # that changes nothing still answers with the socket it was given.
+  defp report_completed({:noreply, socket}) do
+    reported = socket.assigns[:journey_reported] || MapSet.new()
+
+    case Telemetry.visitor?(socket) &&
+           Enum.reject(completed(socket), &MapSet.member?(reported, &1)) do
+      fresh when is_list(fresh) and fresh != [] ->
+        Enum.each(fresh, &Telemetry.step_completed(socket, &1))
+        {:noreply, assign(socket, :journey_reported, MapSet.union(reported, MapSet.new(fresh)))}
+
+      _nothing_new ->
+        {:noreply, socket}
+    end
+  end
+
+  defp report_completed(other), do: other
+
+  # The facts the page's moments collect that the booking needs and holds.
+  defp completed(%Socket{assigns: %{journey: journey} = assigns}) do
+    journey.moments
+    |> Enum.flat_map(& &1.collects)
+    |> Enum.uniq()
+    |> Enum.map(&Journey.fact!/1)
+    |> Enum.filter(&(&1.required?(assigns) and &1.known?(assigns)))
+    |> Enum.map(& &1.key())
+  end
 
   defp opened(socket), do: socket.assigns[:journey_opened] || MapSet.new()
 

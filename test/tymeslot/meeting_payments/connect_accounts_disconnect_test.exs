@@ -11,6 +11,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
   alias Oban.Job
   alias Oban.Worker
+  alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
@@ -21,6 +22,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.TelemetryCapture
+
+  @connect_event [:tymeslot, :meeting_payments, :connect]
 
   describe "disconnect/1" do
     test "soft-deletes the live account" do
@@ -35,6 +39,40 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
     test "is a noop when no account exists" do
       user = insert(:user)
       assert {:ok, %{cancelled_count: 0}} = ConnectAccountRetirement.disconnect(user)
+    end
+
+    test "is reported as disconnected only when there was a Stripe account to remove" do
+      user = insert(:user)
+      insert(:connect_account, user: user, stripe_account_id: "acct_TEL")
+      ref = TelemetryCapture.attach([@connect_event])
+
+      assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+      assert_received {@connect_event, ^ref, %{count: 1}, %{stage: :disconnected, reason: :none}}
+
+      assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
+    end
+
+    test "report: false removes the account without counting a disconnect" do
+      user = insert(:user)
+      insert(:connect_account, user: user, stripe_account_id: "acct_QUIET")
+      ref = TelemetryCapture.attach([@connect_event])
+
+      assert {:ok, _result} = MeetingPayments.disconnect(user, report: false)
+
+      refute ConnectAccountQueries.live_for_user(user.id)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
+    end
+
+    test "removing the placeholder of an onboarding that never finished is not reported" do
+      user = insert(:user)
+      {:ok, _placeholder} = ConnectAccountQueries.insert_placeholder(user.id)
+      ref = TelemetryCapture.attach([@connect_event])
+
+      assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
+
+      refute ConnectAccountQueries.live_for_user(user.id)
+      refute_received {@connect_event, ^ref, _measurements, _metadata}
     end
 
     test "does not overwrite a payment that was concurrently transitioned to paid" do

@@ -24,6 +24,7 @@ defmodule TymeslotWeb.OAuthFlow do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.Invitations
   alias Tymeslot.Auth.OAuth.Providers
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthFlow.State
@@ -111,7 +112,13 @@ defmodule TymeslotWeb.OAuthFlow do
   """
   @spec handle_invitation_callback(Plug.Conn.t(), oauth_callback_params(), String.t()) ::
           invitation_result()
-  def handle_invitation_callback(conn, %{code: code, state: state, provider: provider}, token) do
+  def handle_invitation_callback(conn, %{provider: provider} = params, token) do
+    result = accept_invitation(conn, params, token)
+    report_callback(result, provider)
+    result
+  end
+
+  defp accept_invitation(conn, %{code: code, state: state, provider: provider}, token) do
     with {:ok, conn, code_verifier} <- validate_oauth_state(conn, state, provider) do
       opts = [detected_locale: LocalePlug.detected_locale(conn)] ++ ClientIP.request_opts(conn)
 
@@ -158,7 +165,13 @@ defmodule TymeslotWeb.OAuthFlow do
     sign-ups are closed.
   """
   @spec handle_oauth_callback(Plug.Conn.t(), oauth_callback_params()) :: flow_result()
-  def handle_oauth_callback(conn, %{code: code, state: state, provider: provider}) do
+  def handle_oauth_callback(conn, %{provider: provider} = params) do
+    result = resolve_callback(conn, params)
+    report_callback(result, provider)
+    result
+  end
+
+  defp resolve_callback(conn, %{code: code, state: state, provider: provider}) do
     with {:ok, conn, code_verifier} <- validate_oauth_state(conn, state, provider) do
       provider
       |> Auth.resolve_social_callback(
@@ -187,6 +200,25 @@ defmodule TymeslotWeb.OAuthFlow do
     |> Auth.admit_social_user(provider, ClientIP.request_opts(conn))
     |> carry(conn, provider)
   end
+
+  # One count per provider callback, sign-in or invitation. A callback that
+  # sends the visitor on to register succeeded as far as the provider is
+  # concerned; one that finds an unverified account is refused a session.
+  defp report_callback(result, provider) do
+    {outcome, reason} = callback_outcome(result)
+    Telemetry.oauth_completed(provider, outcome, reason)
+  end
+
+  defp callback_outcome({:ok, _conn, _provider}), do: {:success, :none}
+
+  defp callback_outcome({:registration_required, _conn, _provider, _pending}),
+    do: {:success, :none}
+
+  defp callback_outcome({:verification_required, _conn, _provider, _delivery}),
+    do: {:failure, :email_not_verified}
+
+  defp callback_outcome({:error, :invalid_state, _conn}), do: {:failure, :invalid_state}
+  defp callback_outcome({:error, reason, _provider, _conn}), do: {:failure, reason}
 
   defp carry({:sign_in, user}, conn, provider), do: create_user_session(conn, user, provider)
 
@@ -240,12 +272,7 @@ defmodule TymeslotWeb.OAuthFlow do
   defp create_user_session(conn, user, provider) do
     case UserAuth.create_session(conn, %{id: user.id}) do
       {:ok, session_conn, _token} ->
-        # Funnel: count OAuth logins alongside password logins. Categorical only
-        # (method + provider) - never any user identifier.
-        :telemetry.execute([:tymeslot, :auth, :login_completed], %{count: 1}, %{
-          method: "oauth",
-          provider: to_string(provider)
-        })
+        Telemetry.login_completed(:oauth, provider)
 
         # Map.get/2 rather than user.email: an audit line must never be the
         # thing that fails an otherwise successful login.

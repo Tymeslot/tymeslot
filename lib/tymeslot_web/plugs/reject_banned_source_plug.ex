@@ -45,7 +45,10 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug do
   defp exempt?(path_info), do: Enum.any?(@exempt_prefixes, &List.starts_with?(path_info, &1))
 
   defp enforce(conn) do
-    case Ban.check(ClientIP.get(conn), %{user_agent: ClientIP.get_user_agent(conn)}) do
+    case Ban.check(ClientIP.get(conn), %{
+           user_agent: ClientIP.get_user_agent(conn),
+           surface: :http
+         }) do
       :ok ->
         conn
 

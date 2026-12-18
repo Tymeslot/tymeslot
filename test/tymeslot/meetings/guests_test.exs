@@ -8,6 +8,7 @@ defmodule Tymeslot.Meetings.GuestsTest do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
   describe "sanitize_emails/3" do
@@ -423,6 +424,62 @@ defmodule Tymeslot.Meetings.GuestsTest do
 
       assert {:error, :meeting_closed} = Guests.record_rsvp(guest.rsvp_token, :declined)
       assert {:ok, %{status: :pending}} = GuestQueries.get_by_token(guest.rsvp_token)
+    end
+
+    test "an answer is counted once, by the response and its outcome", %{guest: guest} do
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+
+      assert {:ok, _updated} = Guests.record_rsvp(guest.rsvp_token, :accepted)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :accepted, result: :ok}
+
+      assert {:ok, _updated} = Guests.record_rsvp(guest.rsvp_token, :declined)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :declined, result: :ok}
+      refute_received {[:tymeslot, :guest, :rsvp], ^ref, _measurements, _metadata}
+    end
+
+    test "an answer to a closed meeting or an unknown link is counted as refused" do
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+      closed = guest_for(status: :cancelled)
+
+      assert {:error, :meeting_closed} = Guests.record_rsvp(closed.rsvp_token, :accepted)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :accepted, result: :closed}
+
+      assert {:error, :not_found} = Guests.record_rsvp("nope", :declined)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :declined, result: :invalid}
+    end
+
+    test "a response that is neither yes nor no is not counted", %{guest: guest} do
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+
+      assert {:error, :invalid_response} = Guests.record_rsvp(guest.rsvp_token, "maybe")
+
+      refute_received {[:tymeslot, :guest, :rsvp], ^ref, _measurements, _metadata}
+    end
+
+    test "a declined seat taken meanwhile is counted as full" do
+      ref = TelemetryCapture.attach([[:tymeslot, :guest, :rsvp]])
+      meeting = insert(:meeting, capacity: 2)
+      participant = insert(:participant, meeting: meeting)
+
+      {:ok, [guest]} =
+        Guests.create_for_participant(meeting.id, participant.id, ["g@example.com"])
+
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      insert(:participant, meeting: meeting)
+
+      assert {:error, :full} = Guests.record_rsvp(guest.rsvp_token, :accepted)
+
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, %{response: :declined}}
+      assert_received {[:tymeslot, :guest, :rsvp], ^ref, %{count: 1}, metadata}
+      assert metadata == %{response: :accepted, result: :full}
     end
 
     test "notifies the organiser's subscribers" do

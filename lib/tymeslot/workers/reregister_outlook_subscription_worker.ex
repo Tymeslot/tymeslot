@@ -98,7 +98,8 @@ defmodule Tymeslot.Workers.ReregisterOutlookSubscriptionWorker do
         "integrations_calendar",
         "Microsoft rejected the stored credentials. Please reconnect the integration."
       ),
-      @credentials_rejected
+      @credentials_rejected,
+      :rejected_credentials
     )
   end
 
