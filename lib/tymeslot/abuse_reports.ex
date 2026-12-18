@@ -104,8 +104,9 @@ defmodule Tymeslot.AbuseReports do
   The checks run cheapest first, so a form the visitor has to correct uses
   up neither the rate limit nor the bot check. The limit on reports about one
   host, whatever their source, comes last and answers `:page_limited`; the
-  operator is told of it, since the report is not stored. A tripped honeypot returns
-  `:honeypot`, which the form answers with the same thanks a person sees.
+  operator is told of it, since the report is not stored. A tripped honeypot
+  returns `:honeypot`, which the form answers with the same thanks a person
+  sees.
   """
   @spec submit(String.t(), map(), keyword()) ::
           {:ok, AbuseReportSchema.t()} | :honeypot | submit_error()

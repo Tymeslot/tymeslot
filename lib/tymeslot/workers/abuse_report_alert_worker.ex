@@ -5,10 +5,9 @@ defmodule Tymeslot.Workers.AbuseReportAlertWorker do
   One job for the whole instance: while it waits, later reports queue
   nothing more, and one stored while it runs queues the next. A job that runs
   late, within an hour of an alert sent meanwhile, queues the next one
-  instead of sending. An alert that
-  fails is returned as the job's error, so Oban retries it with the reports
-  still unsent; `Alerting` also queues it at once when the alert it sends
-  for a newly stored report fails.
+  instead of sending. An alert that fails is returned as the job's error, so
+  Oban retries it with the reports still unsent; `Alerting` also queues it
+  at once when the alert it sends for a newly stored report fails.
   """
 
   use Oban.Worker,

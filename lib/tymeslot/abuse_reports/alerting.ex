@@ -8,9 +8,10 @@ defmodule Tymeslot.AbuseReports.Alerting do
 
   A report stored more than an hour after the last alert is sent at once.
   One stored sooner waits for `Tymeslot.Workers.AbuseReportAlertWorker`,
-  queued once for the end of that hour, which sends everything still unsent.
-  The job checks the hour itself: one run late, after a newly stored report
-  has already sent the next alert, queues the end of the new hour instead.
+  queued once for the end of that hour, which sends the reports still
+  unsent, up to the same 200. The job checks the hour itself: one run late,
+  after a newly stored report has already sent the next alert, queues the
+  end of the new hour instead.
   `alerted_at` marks the reports an alert carried, so none is sent twice,
   and any left behind (a lost job, say) goes out with the next alert. Every
   decision is taken under one advisory lock, so two reports stored together
@@ -77,8 +78,9 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @doc """
   Sends the reports not yet sent, as many as one alert carries, or makes sure
   the end of the hour is queued while the last alert is less than an hour old;
-  nothing when no report waits. If the alert fails, the reports stay unsent and the error
-  is returned, for the worker to retry. Never called inside a transaction.
+  nothing when no report waits. If the alert fails, the reports stay unsent
+  and the error is returned, for the worker to retry. Never called inside a
+  transaction.
   """
   @spec send_due() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
   def send_due, do: under_lock(&send_or_queue/1)
