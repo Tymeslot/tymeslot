@@ -1087,7 +1087,7 @@ msgstr[0] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count}
 msgstr[1] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osoby. Pozvěte méně lidí."
 msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count} osob. Pozvěte méně lidí."
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "hlášení zneužití"
