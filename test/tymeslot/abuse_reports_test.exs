@@ -6,6 +6,7 @@ defmodule Tymeslot.AbuseReportsTest do
   import Tymeslot.Test.CaptchaTestHelpers
   import Tymeslot.AbuseReportTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.AbuseReports
@@ -42,6 +43,9 @@ defmodule Tymeslot.AbuseReportsTest do
 
   defp fail_alerts,
     do: with_scoped_config(:tymeslot, :admin_alerts_impl, FailingAdminAlertNotifier)
+
+  defp minutes_pass(minutes),
+    do: freeze_clock(DateTime.add(Clock.utc_now(), minutes, :minute))
 
   defp unsent?(report), do: Repo.reload!(report).alerted_at == nil
 
@@ -238,6 +242,7 @@ defmodule Tymeslot.AbuseReportsTest do
       assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
       assert_in_delta DateTime.diff(due, Clock.utc_now(), :minute), 60, 1
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert {payload.report_ids, payload.page_count} == {[second.id, third.id], 2}
@@ -269,11 +274,41 @@ defmodule Tymeslot.AbuseReportsTest do
       assert ids == [waiting.id, latest.id]
     end
 
+    test "keeps to one alert an hour when the queued job runs late", %{profile: profile} do
+      minutes_pass(10)
+      assert {:ok, second} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+
+      # The job is due at 60 minutes, but the queue has not got to it yet.
+      minutes_pass(55)
+      assert {:ok, third} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.3")
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [second.id, third.id]
+      sent_at = Clock.utc_now()
+
+      minutes_pass(5)
+      assert {:ok, fourth} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.4")
+
+      assert %{success: 1, failure: 0} =
+               Oban.drain_queue(queue: :default, with_scheduled: Clock.utc_now())
+
+      refute_receive {:send_alert, _type, _payload}
+      assert unsent?(fourth)
+
+      assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(due, sent_at, :second), 60 * 60, 1
+
+      minutes_pass(56)
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
+      assert ids == [fourth.id]
+    end
+
     test "quotes the first 25 reports and counts the rest", %{profile: profile} do
       for n <- 1..26 do
         assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
       end
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert {payload.report_count, payload.unquoted_count} == {26, 1}
@@ -293,7 +328,8 @@ defmodule Tymeslot.AbuseReportsTest do
       assert all_enqueued(worker: AbuseReportAlertWorker) == []
       LogCapture.await_log("Abuse report alert could not be queued")
 
-      assert :ok = AbuseReports.send_unsent_alerts()
+      minutes_pass(61)
+      assert :ok = AbuseReports.send_due_alert()
       assert_receive {:send_alert, :abuse_report_received, %{report_ids: ids}}
       assert ids == [waiting.id]
     end
@@ -301,6 +337,7 @@ defmodule Tymeslot.AbuseReportsTest do
     test "leaves the reports unsent while the alert fails, and sends them on a later run",
          %{profile: profile} do
       assert {:ok, waiting} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.2")
+      minutes_pass(61)
       fail_alerts()
 
       assert {:error, {:alert, %RuntimeError{}}} = perform_job(AbuseReportAlertWorker, %{})
@@ -318,6 +355,7 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {:ok, waiting} = submit(profile, %{"reason" => "phishing"}, source: "198.51.100.2")
       assert {:ok, _deleted} = AccountDeletion.delete_account(profile.user)
 
+      minutes_pass(61)
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, payload}
       assert payload.report_ids == [waiting.id]

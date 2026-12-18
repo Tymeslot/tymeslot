@@ -121,11 +121,13 @@ defmodule Tymeslot.AbuseReports do
 
   @doc """
   Sends every report not yet sent to the operator, in one alert, for
-  `Tymeslot.Workers.AbuseReportAlertWorker`. A failed alert leaves the
-  reports unsent and returns the error, so the job is retried.
+  `Tymeslot.Workers.AbuseReportAlertWorker`. While the last alert is less
+  than an hour old it queues the job for the end of that hour instead. A
+  failed alert leaves the reports unsent and returns the error, so the job
+  is retried.
   """
-  @spec send_unsent_alerts() :: :ok | {:error, {:alert, term()}}
-  defdelegate send_unsent_alerts, to: Alerting, as: :send_unsent
+  @spec send_due_alert() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
+  defdelegate send_due_alert, to: Alerting, as: :send_due
 
   @doc """
   Deletes the reports made more than `days` days ago, for

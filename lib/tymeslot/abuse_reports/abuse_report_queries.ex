@@ -44,6 +44,11 @@ defmodule Tymeslot.AbuseReports.AbuseReportQueries do
     )
   end
 
+  @doc "How many reports no alert has carried yet."
+  @spec count_unalerted() :: non_neg_integer()
+  def count_unalerted,
+    do: Repo.one(from(r in AbuseReportSchema, where: is_nil(r.alerted_at), select: count(r.id)))
+
   @doc "Records that an alert sent at `at` carried the reports `ids`."
   @spec mark_alerted([integer()], DateTime.t()) :: :ok
   def mark_alerted(ids, %DateTime{} = at) when is_list(ids) do
