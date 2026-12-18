@@ -17,8 +17,13 @@ defmodule Tymeslot.Mailer.SMTPResult do
           | :ambiguous_timeout
           | :delivery_failed
 
-  @doc "Whether a raw SMTP transaction permanently rejected its destination."
+  @doc """
+  Whether a raw SMTP transaction permanently rejected its destination, or
+  `Tymeslot.Mailer.SMTPAdapter` refused to send to it at all.
+  """
   @spec permanent_rejection?(term()) :: boolean()
+  def permanent_rejection?(:invalid_recipient), do: true
+
   def permanent_rejection?({:send, {:permanent_failure, _host, message}})
       when is_binary(message),
       do: message =~ @permanent_recipient

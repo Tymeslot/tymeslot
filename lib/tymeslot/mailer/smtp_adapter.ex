@@ -26,7 +26,8 @@ defmodule Tymeslot.Mailer.SMTPAdapter do
 
   The message is encoded before the session is opened, so one that cannot be
   encoded safely (a line break in an address would inject SMTP commands) is
-  returned as an error without contacting the relay.
+  returned as an error without contacting the relay: `:invalid_recipient` when
+  the address is one it is sent to, which no retry can deliver.
 
   `require_auth: true` refuses a relay without AUTH. User-configured SMTP
   must set this option; trusted deployment relays retain the legacy fallback.
@@ -56,7 +57,7 @@ defmodule Tymeslot.Mailer.SMTPAdapter do
   def deliver(%Email{} = email, config) do
     options = SMTP.gen_smtp_config(config)
 
-    with {:ok, body} <- Helpers.safe_body(email, config),
+    with {:ok, body} <- encode(email, config),
          {:ok, client} <- open_session(options, config) do
       notify_session_opened(config)
       message = {Helpers.sender(email), recipients(email), body}
@@ -72,6 +73,12 @@ defmodule Tymeslot.Mailer.SMTPAdapter do
       after
         :gen_smtp_client.close(client)
       end
+    end
+  end
+
+  defp encode(email, config) do
+    with {:error, {:invalid_address, address}} = error <- Helpers.safe_body(email, config) do
+      if address in recipients(email), do: {:error, :invalid_recipient}, else: error
     end
   end
 

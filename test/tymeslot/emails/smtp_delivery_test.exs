@@ -145,14 +145,30 @@ defmodule Tymeslot.Emails.SMTPDeliveryTest do
   end
 
   describe "an address that would inject SMTP commands" do
-    test "is refused without opening a session", %{breaker: breaker} do
+    @injected "guest@example.com>\r\nRCPT TO:<victim@example.com"
+
+    # No retry can deliver to it, and it says nothing about the relay.
+    test "is a permanently rejected recipient, without opening a session or counting towards the breaker",
+         %{breaker: breaker} do
       relay = FakeSmtpRelay.start()
       use_relay(relay)
-      address = "guest@example.com>\r\nRCPT TO:<victim@example.com"
-      email = Email.to(email("Injected recipient"), {"Guest", address})
+      email = Email.to(email("Injected recipient"), {"Guest", @injected})
 
-      assert {:error, {:invalid_address, ^address}} = Delivery.deliver(email, breaker: breaker)
+      assert {:error, {:recipient_rejected, %{reason: :invalid_recipient}}} =
+               Delivery.deliver(email, breaker: breaker)
+
       refute_received {:smtp_relay, _event}
+      assert CircuitBreaker.status(breaker).failure_count == 0
+    end
+
+    test "stays an ordinary failure when it is the sender's", %{breaker: breaker} do
+      relay = FakeSmtpRelay.start()
+      use_relay(relay)
+      email = Email.from(email("Injected sender"), {"Host", @injected})
+
+      assert {:error, {:invalid_address, @injected}} = Delivery.deliver(email, breaker: breaker)
+      refute_received {:smtp_relay, _event}
+      assert CircuitBreaker.status(breaker).failure_count == 1
     end
   end
 
