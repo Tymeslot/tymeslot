@@ -59,24 +59,15 @@ defmodule Tymeslot.Security.ConnectionPinning do
   attempts are pinned alike: the hostname is never resolved again, which would
   reopen the rebinding window.
 
-  Only a reason that says no connection was opened counts
-  (`t:Req.TransportError.t/0` with `:econnrefused`, `:enetunreach` or
-  `:ehostunreach`). `:timeout` is not one: Req reports a connect that timed out
-  and a server that accepted the request but was slow to answer identically, and
-  repeating the second would deliver a webhook or create an event twice.
+  Which failures allow the second attempt, and which error is reported when
+  both fail, is `Tymeslot.Infrastructure.AddressFamilyFallback`'s.
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Infrastructure.AddressFamilyFallback
   alias Tymeslot.Infrastructure.ProxyConfig
 
   @type address :: :inet.ip_address()
-
-  # The connection was never opened, so nothing of the request was sent.
-  @not_connected [:econnrefused, :enetunreach, :ehostunreach]
-
-  # This machine has no way to reach the address: no route to it, or no
-  # support for or address of its family.
-  @no_route [:enetunreach, :ehostunreach, :eaddrnotavail, :eafnosupport]
 
   @doc """
   Returns `{:ok, pinned_url, request_options}` when the request can be pinned
@@ -126,10 +117,6 @@ defmodule Tymeslot.Security.ConnectionPinning do
   other family, when the first call's connection could not be opened (see the
   moduledoc). It is called at most twice, and only once when the request cannot
   be pinned.
-
-  When the second address is out of this machine's reach the first error is
-  returned: on a host with IPv4 only, that a server refused the connection says
-  more than that the host has no IPv6.
   """
   @spec request(String.t(), [address()], keyword(), (String.t(), keyword() -> result)) :: result
         when result: {:ok, term()} | {:error, term()}
@@ -139,11 +126,12 @@ defmodule Tymeslot.Security.ConnectionPinning do
         send_request.(url, options)
 
       [{url, options}, {fallback_url, fallback_options}] ->
-        with {:error, %{reason: reason}} = error when reason in @not_connected <-
-               send_request.(url, options),
-             {:error, %{reason: reason}} when reason in @no_route <-
-               send_request.(fallback_url, fallback_options) do
-          error
+        first = send_request.(url, options)
+
+        if AddressFamilyFallback.never_connected?(first) do
+          AddressFamilyFallback.reported(first, send_request.(fallback_url, fallback_options))
+        else
+          first
         end
     end
   end
@@ -188,9 +176,9 @@ defmodule Tymeslot.Security.ConnectionPinning do
     end)
   end
 
-  # Whether `host` is already an IP address rather than a name.
+  @doc "Whether `host`, as a URL writes it, is already an IP address rather than a name."
   @spec ip_literal?(String.t()) :: boolean()
-  defp ip_literal?(host) do
+  def ip_literal?(host) do
     unbracketed = host |> String.trim_leading("[") |> String.trim_trailing("]")
 
     case :inet.parse_address(to_charlist(unbracketed)) do

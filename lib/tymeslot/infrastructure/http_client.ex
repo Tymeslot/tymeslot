@@ -1,25 +1,3 @@
-defmodule Tymeslot.Infrastructure.ResponseTooLargeError do
-  @moduledoc """
-  Returned by `Tymeslot.Infrastructure.HTTPClient` when a response body exceeds
-  the request's byte budget. The transfer is aborted at the chunk that crosses
-  the budget, so the oversized body is never fully held in memory.
-  """
-
-  alias Tymeslot.Infrastructure.HTTPClient
-
-  # `message/1` reduces the URL to an origin, but a caller logging this struct
-  # with `inspect/1` bypasses `message/1` entirely and would print the whole
-  # URL, secrets in the path included.
-  @derive {Inspect, except: [:url]}
-  defexception [:url, :max_bytes]
-
-  @impl Exception
-  def message(%__MODULE__{url: url, max_bytes: max_bytes}) do
-    origin = HTTPClient.log_safe_origin(url)
-    "response from #{origin} exceeded the #{max_bytes} byte limit"
-  end
-end
-
 defmodule Tymeslot.Infrastructure.HTTPClient do
   @moduledoc """
   Standardized HTTP client for the application.
@@ -41,6 +19,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   alias Tymeslot.Infrastructure.{
+    AddressFamilyFallback,
     CorrelationId,
     FinchPool,
     Metrics,
@@ -81,17 +60,19 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   # pools do not change it.
   @default_pool_timeout_ms 5_000
 
-  # How many times a request may wait to connect: once per address family.
-  # Mint does it for a hostname (`FinchPool.default_options/0`), and
-  # `ConnectionPinning.request/4` for a pinned address, checking out of a second
-  # pool as it does.
+  # How many times a request may wait to connect: once per address family, each
+  # checking out of a pool of its own. `send_by_hostname/4` does it for a
+  # hostname and `ConnectionPinning.request/4` for a pinned address.
   @connect_attempts 2
+
+  # Mint's options for a hostname's IPv6 addresses and no others.
+  @ipv6_only [inet6: true, inet4: false]
 
   @doc """
   How long a single request sent with `method` and `options` may wait on its
   pool and the network, in milliseconds: checking a connection out of the pool,
   connecting, and waiting for the response, as `request/5` applies them. The
-  first two count twice, since a server may be tried over IPv6 and IPv4 in turn.
+  first two count twice, since a server may be tried over IPv4 and IPv6 in turn.
 
   The connect timeout is the request's `connect_options: [timeout: ms]`, or the
   one the shared pool connects with (`Tymeslot.Infrastructure.FinchPool`).
@@ -259,9 +240,12 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     {req_options, connect_options} = build_req_options(method, url, body, headers, options)
 
     result =
-      with_connect_options(req_options, url, connect_options, fn req_options ->
-        track_request(method, url, fn -> Req.request(req_options) end)
-      end)
+      if connects_by_hostname?(url, req_options, connect_options) do
+        send_by_hostname(method, url, req_options, connect_options)
+      else
+        {result, _redirected?} = send_request(method, url, req_options, connect_options)
+        result
+      end
 
     # Metrics are recorded first so an oversized response still reports the
     # status and duration the server actually produced.
@@ -270,6 +254,43 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     else
       finish_capped_body(result, url, max_response_bytes(options))
     end
+  end
+
+  # IPv4 first, then IPv6 when no connection could be opened
+  # (`AddressFamilyFallback`). A request that followed a redirect is not sent
+  # again: the server that redirected it has received it.
+  defp send_by_hostname(method, url, req_options, connect_options) do
+    {first, redirected?} = send_request(method, url, req_options, connect_options)
+
+    if AddressFamilyFallback.never_connected?(first) and not redirected? do
+      {second, _redirected?} =
+        send_request(method, url, req_options, over_ipv6(connect_options))
+
+      AddressFamilyFallback.reported(first, second)
+    else
+      first
+    end
+  end
+
+  # Whether the socket opens to an address looked up from the URL's own host:
+  # not to a pinned address, an IP literal or a proxy, nor to a test plug.
+  defp connects_by_hostname?(url, req_options, connect_options) do
+    Keyword.has_key?(req_options, :finch) and
+      not Keyword.has_key?(connect_options, :hostname) and
+      not Keyword.has_key?(connect_options, :proxy) and
+      not ConnectionPinning.ip_literal?(URI.parse(url).host || "")
+  end
+
+  defp over_ipv6(connect_options) do
+    Keyword.update(connect_options, :transport_opts, @ipv6_only, &Keyword.merge(&1, @ipv6_only))
+  end
+
+  # The result, and whether a redirect was followed on the way to it.
+  defp send_request(method, url, req_options, connect_options) do
+    with_connect_options(req_options, url, connect_options, fn req_options ->
+      {request, result} = track_request(method, url, fn -> Req.run(req_options) end)
+      {tagged(result), Request.get_private(request, :req_redirect_count, 0) > 0}
+    end)
   end
 
   @spec max_response_bytes(keyword()) :: pos_integer()
@@ -597,19 +618,19 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     end
   end
 
-  @spec track_request(atom(), String.t(), (-> {:ok, Response.t()} | {:error, Exception.t()})) ::
-          {:ok, Response.t()} | {:error, Exception.t()}
+  @spec track_request(atom(), String.t(), (-> {Request.t(), Response.t() | Exception.t()})) ::
+          {Request.t(), Response.t() | Exception.t()}
   defp track_request(method, url, request_fn) when is_atom(method) do
     start_time = System.monotonic_time()
 
-    result = request_fn.()
+    {_request, outcome} = result = request_fn.()
 
     duration = System.monotonic_time() - start_time
     duration_ms = System.convert_time_unit(duration, :native, :millisecond)
 
     status_code =
-      case result do
-        {:ok, %{status: code}} -> code
+      case outcome do
+        %Response{status: code} -> code
         _error -> 0
       end
 
@@ -617,4 +638,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
 
     result
   end
+
+  defp tagged(%Response{} = response), do: {:ok, response}
+  defp tagged(exception), do: {:error, exception}
 end
