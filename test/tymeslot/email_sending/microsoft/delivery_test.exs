@@ -16,6 +16,7 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
   import Tymeslot.Test.DirectEmailSends
   import Tymeslot.Test.OAuthProviderStub, only: [stub_provider: 1]
 
+  alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Swoosh.{Attachment, Email}
   alias Tymeslot.Emails.Delivery
@@ -44,9 +45,9 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
 
     stub_provider(%{
       @send_path => fn conn ->
-        content_type = Plug.Conn.get_req_header(conn, "content-type")
+        content_type = Conn.get_req_header(conn, "content-type")
         send(test_pid, {:message, content_type, conn.assigns.raw_body})
-        Plug.Conn.send_resp(conn, 202, "")
+        Conn.send_resp(conn, 202, "")
       end
     })
 
@@ -128,7 +129,7 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     stub_provider(%{
       @token_path => @fresh_tokens,
       @send_path => fn conn ->
-        case Plug.Conn.get_req_header(conn, "authorization") do
+        case Conn.get_req_header(conn, "authorization") do
           ["Bearer fresh-access-token"] -> accept(conn)
           _stale -> refuse(conn, 401, %{"error" => %{"code" => "InvalidAuthenticationToken"}})
         end
@@ -262,7 +263,7 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     with_scoped_config(:tymeslot, custom_sender_microsoft_enabled: false)
 
     assert {:ok, %Sender{kind: :platform}} = EmailSending.resolve_booking_sender(resource)
-    assert {:error, :feature_disabled} = EmailSending.delivery_credentials(sender)
+    assert {:error, :method_unavailable} = EmailSending.delivery_credentials(sender)
     assert identity(owner).enabled
   end
 
@@ -289,10 +290,10 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
 
   defp status(owner), do: identity(owner).last_error || :healthy
 
-  defp accept(conn), do: Plug.Conn.send_resp(conn, 202, "")
+  defp accept(conn), do: Conn.send_resp(conn, 202, "")
 
   defp refuse(conn, status, body),
-    do: conn |> Plug.Conn.put_status(status) |> ReqTest.json(body)
+    do: conn |> Conn.put_status(status) |> ReqTest.json(body)
 
   defp email(sender) do
     Email.new()

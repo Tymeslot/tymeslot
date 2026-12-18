@@ -796,16 +796,6 @@ msgstr "Un administrateur a créé un compte Tymeslot pour vous. Acceptez l’in
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
 msgstr "Votre compte Tymeslot est prêt. Acceptez l’invitation pour vous connecter."
 
-#: lib/tymeslot/email_sending/test_message.ex
-#, elixir-autogen, elixir-format
-msgid "SMTP sending test"
-msgstr "Test d’envoi SMTP"
-
-#: lib/tymeslot/email_sending/test_message.ex
-#, elixir-autogen, elixir-format
-msgid "Your SMTP server accepted this test message."
-msgstr "Votre serveur SMTP a accepté ce message de test."
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Email sending"
@@ -856,11 +846,6 @@ msgstr "L’expéditeur personnalisé de vos e-mails de réservation a été act
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was updated on %{date}."
 msgstr "L’expéditeur personnalisé de vos e-mails de réservation a été mis à jour le %{date}."
-
-#: lib/tymeslot/emails/templates/custom_sender_failing.ex
-#, elixir-autogen, elixir-format
-msgid "Tymeslot could not send your booking emails through your email server (%{reason})."
-msgstr "Tymeslot n’a pas pu envoyer vos e-mails de réservation via votre serveur de messagerie (%{reason})."
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -991,3 +976,38 @@ msgstr "La limite tient compte des invitations envoyées au cours de la dernièr
 #, elixir-autogen, elixir-format
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
 msgstr "Tant que votre limite n’a pas retrouvé de la place, les réservations avec invités sont refusées. Celles sans invités ne sont pas concernées."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
+msgstr "Par mesure de sécurité, l’administrateur de cette instance Tymeslot a supprimé l’accès enregistré au compte Microsoft qui envoie vos e-mails de réservation."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
+msgstr "Ouvrez Profil > Envoi d’e-mails et reconnectez votre compte, ou désactivez l’envoi personnalisé pour utiliser l’expéditeur de Tymeslot."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
+msgstr "Par précaution, retirez Tymeslot des applications autorisées à accéder à votre compte Microsoft, puis reconnectez ce compte. Si vous utilisez le même compte pour des calendriers ou des réunions Teams dans Tymeslot, reconnectez-les également."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your Microsoft account was disconnected from sending"
+msgstr "Votre compte Microsoft a été déconnecté de l’envoi d’e-mails"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider is not accepting messages at the moment"
+msgstr "votre fournisseur n’accepte pas de messages pour le moment"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider no longer accepts Tymeslot's access"
+msgstr "votre fournisseur n’accepte plus l’accès de Tymeslot"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not send your booking emails through your email provider (%{reason})."
+msgstr "Tymeslot n’a pas pu envoyer vos e-mails de réservation via votre fournisseur de messagerie (%{reason})."

@@ -737,3 +737,23 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr ""
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Microsoft account"
+msgstr ""
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
+msgstr ""
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Microsoft account."
+msgstr ""
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Microsoft account for sending."
+msgstr ""

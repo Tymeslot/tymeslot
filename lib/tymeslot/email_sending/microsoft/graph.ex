@@ -13,8 +13,8 @@ defmodule Tymeslot.EmailSending.Microsoft.Graph do
 
   alias Swoosh.Adapters.SMTP.Helpers
   alias Swoosh.Email
-  alias Tymeslot.Infrastructure.{AddressFamilyFallback, Config}
   alias Tymeslot.EmailSending.Microsoft.Tokens
+  alias Tymeslot.Infrastructure.{AddressFamilyFallback, Config}
 
   require Logger
 

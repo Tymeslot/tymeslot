@@ -36,14 +36,17 @@ defmodule Tymeslot.EmailSending.Changes do
 
   @doc """
   Which change a tested save makes: `nil` for a display-name-only edit, or a
-  save that changes nothing.
+  save that changes nothing. Connecting an account always counts, even the
+  one already connected, since it brings new tokens.
   """
   @spec saved_change(SendingIdentitySchema.t(), Changeset.t()) :: change()
   def saved_change(%SendingIdentitySchema{id: nil}, _changeset), do: "added"
 
   def saved_change(_settings, changeset) do
     notified = SendingIdentitySchema.fields() -- @silent_fields
-    if Enum.any?(notified, &Changeset.changed?(changeset, &1)), do: "updated"
+    connected? = Changeset.get_field(changeset, :method) != :smtp
+
+    if connected? or Enum.any?(notified, &Changeset.changed?(changeset, &1)), do: "updated"
   end
 
   @doc """

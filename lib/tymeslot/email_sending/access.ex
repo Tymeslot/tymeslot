@@ -62,9 +62,9 @@ defmodule Tymeslot.EmailSending.Access do
   end
 
   @doc "`method_available?/1` as a step of a `with`."
-  @spec require_method(:smtp | :microsoft) :: :ok | {:error, :feature_disabled}
+  @spec require_method(:smtp | :microsoft) :: :ok | {:error, :method_unavailable}
   def require_method(method) do
-    if method_available?(method), do: :ok, else: {:error, :feature_disabled}
+    if method_available?(method), do: :ok, else: {:error, :method_unavailable}
   end
 
   @doc "The id of a stored account."

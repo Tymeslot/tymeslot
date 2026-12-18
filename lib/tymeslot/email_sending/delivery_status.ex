@@ -34,6 +34,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
     :settings_changed,
     :invalid_sender,
     :feature_disabled,
+    :method_unavailable,
     :owner_not_found
   ]
 

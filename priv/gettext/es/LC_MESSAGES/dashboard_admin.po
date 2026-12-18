@@ -737,3 +737,23 @@ msgstr "Los usuarios ya pueden enviar los correos de reservas desde su propio se
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Color de acento de los correos automáticos: botones, enlaces, el banner de confirmación y el fondo de las insignias. Los tonos más oscuros y más claros de la gama se calculan a partir de este color. El ámbar y el rojo no cambian, porque indican «requiere atención» y «reunión cancelada». Con otro color, una cancelación podría parecer una confirmación. Cuando un anfitrión elige un color personalizado para su página de reservas, sus correos de reservas usan ese color en lugar de este. Déjalo vacío para usar el turquesa predeterminado."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Microsoft account"
+msgstr "Permitir que los usuarios envíen correos a través de su cuenta de Microsoft"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
+msgstr "Los usuarios pueden conectar una cuenta de Outlook.com o Microsoft 365 en lugar de introducir datos SMTP. Se usa la aplicación de Microsoft configurada para los calendarios, que antes necesita el permiso Mail.Send y la dirección de redirección /auth/outlook/sending/callback. Si la aplicación no está configurada, esta opción no se ofrece a los usuarios."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Microsoft account."
+msgstr "Los usuarios ya no pueden enviar correos a través de una cuenta de Microsoft."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Microsoft account for sending."
+msgstr "Los usuarios ya pueden conectar una cuenta de Microsoft para enviar correos."

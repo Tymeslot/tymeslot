@@ -737,3 +737,23 @@ msgstr "Тепер користувачі можуть надсилати лис
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Акцентний колір, який використовується в транзакційних листах: кнопки, посилання, банер підтвердження та тло позначок. Темніші та світліші відтінки цієї гами походять від нього. Бурштиновий і червоний не змінюються: вони позначають «потребує уваги» та «скасовано», і їх перефарбування зробило б скасування схожим на підтвердження. Якщо організатор вибере власний колір для своєї сторінки бронювання, у листах про його бронювання натомість використовуватиметься цей колір. Залиште порожнім, щоб використати стандартний бірюзовий."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Microsoft account"
+msgstr "Дозволити користувачам надсилати листи через свій обліковий запис Microsoft"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
+msgstr "Користувачі можуть підключити обліковий запис Outlook.com або Microsoft 365 замість того, щоб вводити дані SMTP. Використовується застосунок Microsoft, налаштований для календарів; спочатку йому потрібно надати дозвіл Mail.Send і додати адресу переспрямування /auth/outlook/sending/callback. Якщо застосунок не налаштовано, користувачам ця можливість не пропонується."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Microsoft account."
+msgstr "Користувачі більше не можуть надсилати листи через обліковий запис Microsoft."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Microsoft account for sending."
+msgstr "Тепер користувачі можуть підключити обліковий запис Microsoft для надсилання листів."

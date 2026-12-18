@@ -796,16 +796,6 @@ msgstr "Ein Administrator hat ein Tymeslot-Konto für Sie erstellt. Nehmen Sie d
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
 msgstr "Ihr Tymeslot-Konto ist bereit. Nehmen Sie die Einladung an, um sich anzumelden."
 
-#: lib/tymeslot/email_sending/test_message.ex
-#, elixir-autogen, elixir-format
-msgid "SMTP sending test"
-msgstr "SMTP-Versandtest"
-
-#: lib/tymeslot/email_sending/test_message.ex
-#, elixir-autogen, elixir-format
-msgid "Your SMTP server accepted this test message."
-msgstr "Ihr SMTP-Server hat diese Testnachricht angenommen."
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Email sending"
@@ -856,11 +846,6 @@ msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktivier
 #, elixir-autogen, elixir-format
 msgid "The custom sender for your booking emails was updated on %{date}."
 msgstr "Der eigene Absender für Ihre Buchungs-E-Mails wurde am %{date} aktualisiert."
-
-#: lib/tymeslot/emails/templates/custom_sender_failing.ex
-#, elixir-autogen, elixir-format
-msgid "Tymeslot could not send your booking emails through your email server (%{reason})."
-msgstr "Tymeslot konnte Ihre Buchungs-E-Mails nicht über Ihren E-Mail-Server versenden (%{reason})."
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -991,3 +976,38 @@ msgstr "Das Limit zählt die Einladungen, die innerhalb der letzten Stunde und d
 #, elixir-autogen, elixir-format
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
 msgstr "Bis Ihr Limit wieder Spielraum bietet, werden Buchungen mit Gästen abgewiesen. Buchungen ohne Gäste sind nicht betroffen."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
+msgstr "Aus Sicherheitsgründen hat der Betreiber dieser Tymeslot-Instanz den gespeicherten Zugriff auf das Microsoft-Konto entfernt, über das Ihre Buchungs-E-Mails gesendet werden."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
+msgstr "Öffnen Sie Profil > E-Mail-Versand und verbinden Sie Ihr Konto erneut, oder deaktivieren Sie den eigenen Versand, damit wieder der Absender von Tymeslot verwendet wird."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
+msgstr "Entfernen Sie Tymeslot sicherheitshalber aus den Apps, die auf Ihr Microsoft-Konto zugreifen können, und verbinden Sie das Konto anschließend erneut. Wenn Sie dasselbe Konto in Tymeslot für Kalender oder Teams-Meetings verwenden, verbinden Sie auch diese erneut."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your Microsoft account was disconnected from sending"
+msgstr "Ihr Microsoft-Konto wurde vom E-Mail-Versand getrennt"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider is not accepting messages at the moment"
+msgstr "Ihr Anbieter nimmt derzeit keine Nachrichten an"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider no longer accepts Tymeslot's access"
+msgstr "Ihr Anbieter akzeptiert den Zugriff von Tymeslot nicht mehr"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not send your booking emails through your email provider (%{reason})."
+msgstr "Tymeslot konnte Ihre Buchungs-E-Mails nicht über Ihren E-Mail-Anbieter versenden (%{reason})."

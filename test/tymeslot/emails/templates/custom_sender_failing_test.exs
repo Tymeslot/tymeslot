@@ -31,7 +31,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailingTest do
       end
 
       assert email.text_body =~
-               "Tymeslot could not send your booking emails through your email server (the server refused the username or password)."
+               "Tymeslot could not send your booking emails through your email provider (the server refused the username or password)."
 
       assert email.text_body =~
                "your guests will not receive confirmations, reminders or cancellations"

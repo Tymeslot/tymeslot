@@ -1,7 +1,7 @@
 defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
   @moduledoc """
-  Tells an organiser that their own email server stopped sending their booking
-  emails. A failing custom sender has no fallback to the platform sender, so
+  Tells an organiser that their own email server or connected account stopped
+  sending their booking emails. A failing custom sender has no fallback to the platform sender, so
   until the owner acts their guests receive nothing.
 
   The reason is one of `Tymeslot.EmailSending.DeliveryStatus`'s fixed codes,
@@ -33,7 +33,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
 
   @intent :cancelled
 
-  # One phrase per fixed status code, completing "through your email server (...)".
+  # One phrase per fixed status code, completing "through your email provider (...)".
   @reasons %{
     "authentication_failed" =>
       dgettext_noop("emails_account", "the server refused the username or password"),
@@ -79,7 +79,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
       body:
         dgettext(
           "emails_account",
-          "Tymeslot could not send your booking emails through your email server (%{reason}).",
+          "Tymeslot could not send your booking emails through your email provider (%{reason}).",
           reason: reason(category)
         ),
       impact:

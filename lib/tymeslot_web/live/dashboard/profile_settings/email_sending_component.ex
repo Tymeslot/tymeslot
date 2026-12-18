@@ -1,6 +1,7 @@
 defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   @moduledoc """
-  Manages the authenticated owner's tested SMTP sending identity.
+  Manages the authenticated owner's tested sending identity: an SMTP server,
+  or a Microsoft account where the instance offers it.
 
   Initial settings are loaded by the connected dashboard. Later actions use
   owner-scoped domain APIs and the version held on the server. Credentials
@@ -21,6 +22,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   on again once confirmed, so a passwordless owner, who confirms by signing
   in again and leaves the page, does so before typing anything.
 
+  A Microsoft account is connected on Microsoft's own page: the component only
+  sends the owner there, and `OAuthCallbackHandler` brings them back with the
+  account saved and switched on, or with the reason it was not. Either method
+  replaces the other, so the picker chooses what to set up next and changes
+  nothing by itself.
+
   An owner who may not send from their own server (their plan or the instance
   does not offer it) but still has a saved identity sees only what the domain
   allows them without access: switching that identity off and deleting it.
@@ -35,14 +42,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.Settings
+  alias Tymeslot.EmailSending.{Microsoft, Settings}
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Profiles
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
-  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{ErrorMessages, FormInput, View}
+
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{
+    ErrorMessages,
+    FormInput,
+    Outcomes,
+    View
+  }
+
   alias TymeslotWeb.Helpers.FormErrors
   alias TymeslotWeb.Hooks.ModalHook
-  alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   @impl Phoenix.LiveComponent
   def mount(socket) do
@@ -56,6 +69,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        initialized_owner_id: nil,
        settings_loaded: false,
        available: false,
+       microsoft_offered: false,
+       method: :smtp,
        settings: nil,
        form_values: FormInput.values(nil),
        from_address_edited: false,
@@ -106,7 +121,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         |> assign(
           initialized_owner_id: owner_id,
           settings_loaded: true,
-          available: Map.get(assigns, :available, false) == true
+          available: Map.get(assigns, :available, false) == true,
+          microsoft_offered: Microsoft.offered?()
         )
         |> apply_settings(settings)
 
@@ -126,6 +142,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   def handle_event("disable_smtp", _params, socket),
     do: with_ready(socket, &switch_off_enabled/1, owner_only: true)
+
+  def handle_event("choose_sending_method", %{"method" => method}, socket),
+    do: with_ready(socket, &choose_method(&1, method), [])
+
+  def handle_event("connect_microsoft", _params, socket),
+    do: with_ready(socket, &connect_microsoft/1, recheck: true)
 
   # The checkbox carries no value; the server holds whether it is ticked.
   def handle_event("custom_sending_acknowledgement_change", _params, socket) do
@@ -179,31 +201,32 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     case EmailSending.change_settings(socket.assigns.current_user, attrs) do
       {:ok, changeset} ->
         errors =
-          FormValidationHelpers.clear_target_error(
+          FormInput.clear_corrected(
             socket.assigns.form_errors,
             target,
-            FormInput.fields()
+            suggest_from_address?(socket)
           )
-
-        # Changing a source field also corrects the public field it derives:
-        # the security picker owns the port, and a new username can fill From.
-        errors =
-          cond do
-            target == ["smtp", "security"] ->
-              Map.delete(errors, :port)
-
-            target == ["smtp", "username"] and
-              is_nil(socket.assigns.settings) and not socket.assigns.from_address_edited ->
-              Map.delete(errors, :from_address)
-
-            true ->
-              errors
-          end
 
         assign(socket, form_values: FormInput.values(changeset), form_errors: errors)
 
       {:error, reason} ->
         failed(socket, reason, quiet: true)
+    end
+  end
+
+  defp choose_method(%{assigns: %{microsoft_offered: true}} = socket, method)
+       when method in ["microsoft", "smtp"] do
+    method = if method == "microsoft", do: :microsoft, else: :smtp
+    assign(socket, method: method, notice: nil, error_message: nil)
+  end
+
+  defp choose_method(socket, _unoffered), do: socket
+
+  defp connect_microsoft(socket) do
+    case Microsoft.start(socket.assigns.current_user, session_opts(socket)) do
+      {:ok, url} -> redirect(socket, external: url)
+      {:error, :not_acknowledged} -> not_acknowledged(socket)
+      {:error, reason} -> failed(socket, reason)
     end
   end
 
@@ -337,8 +360,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  defp recheck_access(socket),
-    do: assign(socket, :available, EmailSending.available?(user_id(socket.assigns.current_user)))
+  defp recheck_access(socket) do
+    assign(socket,
+      available: EmailSending.available?(user_id(socket.assigns.current_user)),
+      microsoft_offered: Microsoft.offered?()
+    )
+  end
 
   defp user_id(%UserSchema{id: id}), do: id
   defp user_id(_user), do: nil
@@ -349,7 +376,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp form_attributes(socket, params, target) do
     attrs = FormInput.attributes(params)
 
-    if is_nil(socket.assigns.settings) and not socket.assigns.from_address_edited and
+    if suggest_from_address?(socket) and
          (target == ["smtp", "username"] or
             (target == :submit and attrs["from_address"] in [nil, ""])) do
       FormInput.default_from_address(attrs)
@@ -357,6 +384,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       attrs
     end
   end
+
+  defp suggest_from_address?(socket),
+    do:
+      is_nil(FormInput.smtp_settings(socket.assigns.settings)) and
+        not socket.assigns.from_address_edited
 
   defp test_and_save(socket, attrs) do
     user = socket.assigns.current_user
@@ -435,13 +467,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       {:ok, enabled} ->
         socket
         |> apply_settings(enabled)
-        |> assign(
-          :notice,
-          dgettext(
-            "dashboard_email_sending",
-            "The SMTP server accepted the test and your sending identity is now active. Acceptance does not confirm inbox delivery."
-          )
-        )
+        |> assign(:notice, Outcomes.tested())
         |> Flash.put_flash(
           :info,
           dgettext(
@@ -458,14 +484,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp test_result(socket, {:ok, {:error, %Changeset{} = changeset}}),
     do: invalid_form(socket, changeset)
 
-  defp test_result(socket, {:ok, {:error, :not_acknowledged}}) do
-    socket
-    |> failed(:not_acknowledged)
-    |> open_acknowledgement()
-  end
+  defp test_result(socket, {:ok, {:error, :not_acknowledged}}), do: not_acknowledged(socket)
 
   defp test_result(socket, {:ok, {:error, reason}}), do: failed(socket, reason)
   defp test_result(socket, _unexpected), do: failed(socket, :unexpected_failure)
+
+  defp not_acknowledged(socket),
+    do: socket |> failed(:not_acknowledged) |> open_acknowledgement()
 
   defp disable_identity(socket) do
     socket = cancel_pending(socket)
@@ -478,7 +503,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         socket
         |> apply_settings(settings)
         |> assign(:custom_smtp_open, false)
-        |> Flash.put_flash(:info, switched_off_message(socket.assigns.available))
+        |> Flash.put_flash(:info, Outcomes.switched_off(settings, socket.assigns.available))
 
       {:error, reason} ->
         failed(socket, reason)
@@ -487,19 +512,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   defp delete_settings(%{assigns: %{delete_custom_sender_modal_data: {_id, _revision}}} = socket) do
     version = socket.assigns.delete_custom_sender_modal_data
+    deleted = socket.assigns.settings
 
     case EmailSending.delete_settings(socket.assigns.current_user, version) do
       :ok ->
         socket
         |> apply_settings(nil)
         |> focus_after_delete()
-        |> Flash.put_flash(
-          :info,
-          dgettext(
-            "dashboard_email_sending",
-            "The saved SMTP identity and credentials were deleted."
-          )
-        )
+        |> Flash.put_flash(:info, Outcomes.deleted(deleted))
 
       {:error, reason} ->
         failed(socket, reason)
@@ -514,16 +534,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     do: push_event(socket, "focus", %{id: "use-custom-smtp"})
 
   defp focus_after_delete(socket), do: socket
-
-  defp switched_off_message(true = _available),
-    do: dgettext("dashboard_email_sending", "Scheduling emails now use the platform sender.")
-
-  defp switched_off_message(false = _available) do
-    dgettext(
-      "dashboard_email_sending",
-      "The saved SMTP identity is switched off and stays off if sending from your own server becomes available again."
-    )
-  end
 
   defp cancel_pending(%{assigns: %{pending: %{key: key}}} = socket) do
     socket |> cancel_async(key) |> assign(:pending, nil)
@@ -546,15 +556,18 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   end
 
   defp apply_settings(socket, settings) do
+    smtp_settings = FormInput.smtp_settings(settings)
+
     socket
     |> ModalHook.hide_modal(:delete_custom_sender)
     |> assign(
       settings: settings,
+      method: method(settings, socket.assigns),
       custom_smtp_open:
         match?(%Settings{enabled: true}, settings) or
           (settings != nil and socket.assigns.custom_smtp_open),
-      form_values: FormInput.values(settings, Profiles.display_name(socket.assigns.profile)),
-      from_address_edited: settings != nil,
+      form_values: FormInput.values(smtp_settings, Profiles.display_name(socket.assigns.profile)),
+      from_address_edited: smtp_settings != nil,
       form_errors: %{},
       form_generation: socket.assigns.form_generation + 1,
       notice: nil,
@@ -562,8 +575,16 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     )
   end
 
+  # What setup shows: the saved identity's method, or without one the method
+  # last chosen; only ever one the instance offers.
+  defp method(_settings, %{microsoft_offered: false}), do: :smtp
+  defp method(%Settings{method: method}, _assigns), do: method
+  defp method(nil, %{method: chosen}), do: chosen
+
   # `quiet: true` keeps the error inline without a toast, for validation.
   defp failed(socket, reason, opts \\ []) do
+    message = ErrorMessages.message(reason, socket.assigns.method)
+
     socket =
       cond do
         reason in [:stale, :invalid_version, :settings_changed, :not_found] ->
@@ -572,6 +593,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         reason == :feature_disabled ->
           socket |> close_acknowledgement() |> assign(:available, false)
 
+        reason == :method_unavailable ->
+          assign(socket, microsoft_offered: false, method: :smtp)
+
         reason == :reauthentication_required ->
           ConfirmIdentityComponent.request()
           socket
@@ -579,8 +603,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
         true ->
           socket
       end
-
-    message = ErrorMessages.message(reason)
 
     if Keyword.get(opts, :quiet, false),
       do: assign(socket, error_message: message, notice: nil),
@@ -594,7 +616,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       form_errors: FormErrors.to_map(changeset),
       form_generation: socket.assigns.form_generation + 1
     )
-    |> show_error(ErrorMessages.message(:invalid_settings))
+    |> show_error(ErrorMessages.message(:invalid_settings, :smtp))
   end
 
   # The toast announces the error; the inline copy stays for reference and
@@ -605,11 +627,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     |> Flash.put_flash(:error, message)
   end
 
-  defp mode(%{settings_loaded: false}), do: :hidden
-  defp mode(%{available: true}), do: :full
-  defp mode(%{settings: %Settings{}}), do: :withdrawn
-  defp mode(_assigns), do: :hidden
-
   defp session_opts(socket), do: [session_token: socket.assigns.session_token]
 
   defp version(nil), do: :new
@@ -617,7 +634,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
-    mode = mode(assigns)
+    mode = View.mode(assigns)
 
     # Which reason the withdrawn card gives: the instance or the account.
     assigns =
