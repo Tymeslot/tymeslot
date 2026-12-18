@@ -170,14 +170,10 @@ defmodule Tymeslot.BookingSeries.Create do
     if Timezones.valid?(timezone), do: {:ok, timezone}, else: {:error, :invalid_datetime}
   end
 
-  # Every session is judged; the host's calendars are read strictly. A
-  # series brings no guests (`refuse_guests/1`), so each seat is the
-  # booker's alone.
+  # Every session is judged. A series brings no guests (`refuse_guests/1`),
+  # so each seat is the booker's alone.
   defp check(plan, booking_data) do
-    Check.check(plan,
-      booker_email: booking_data.form_data["email"],
-      strict_calendar: true
-    )
+    Check.check(plan, booker_email: booking_data.form_data["email"])
   end
 
   defp all_available(occurrences) do

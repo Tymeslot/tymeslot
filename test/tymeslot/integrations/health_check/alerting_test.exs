@@ -122,7 +122,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
   end
 
   describe "track_availability/2" do
-    test "records only the unreadable-calendar refusals and passes every result through",
+    test "records every failed read, whatever its reason, and passes every result through",
          %{user: user} do
       assert {:error, :some_calendars_unavailable} =
                Alerting.track_availability({:error, :some_calendars_unavailable}, user.id)
@@ -130,7 +130,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
       assert {:ok, []} = Alerting.track_availability({:ok, []}, user.id)
       assert {:error, :timeout} = Alerting.track_availability({:error, :timeout}, user.id)
 
-      assert [%{user_id: user_id, refusals: 1}] = Repo.all(AvailabilityRefusalSchema)
+      assert [%{user_id: user_id, refusals: 2}] = Repo.all(AvailabilityRefusalSchema)
       assert user_id == user.id
     end
 

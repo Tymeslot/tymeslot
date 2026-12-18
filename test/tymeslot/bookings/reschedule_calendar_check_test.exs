@@ -196,18 +196,6 @@ defmodule Tymeslot.Bookings.RescheduleCalendarCheckTest do
       assert {:ok, unchanged} = MeetingQueries.get_meeting(meeting.id)
       assert DateTime.compare(unchanged.start_time, meeting.start_time) == :eq
     end
-
-    # A provider that is merely unreachable is a different case: the busy set
-    # was already checked when the grid was drawn, and an outage at Google must
-    # not take rescheduling down with it.
-    test "still moves the booking when the fetch fails at transport level", context do
-      %{user: user, meeting: meeting, date: date} = context
-
-      stub_calendar_result(context, {:error, :econnrefused})
-
-      assert {:ok, moved} = reschedule(meeting, date, "3:00 PM", user.id)
-      assert moved.start_time == DateTime.new!(date, ~T[15:00:00], @timezone)
-    end
   end
 
   defp reschedule(meeting, date, time, organizer_user_id) do

@@ -496,9 +496,9 @@ defmodule Tymeslot.BookingSeries.CreateTest do
 
     type = series_type(host)
 
-    # The preview reads an unreachable calendar as free, as a single
-    # booking does; booking the series does not.
-    assert {:ok, _occurrences} = BookingSeries.preview(type, at(today, 7), count: 4)
+    assert {:error, :availability_unverifiable} =
+             BookingSeries.preview(type, at(today, 7), count: 4)
+
     assert {:error, :availability_unverifiable} = book_series(host, type, weekly(today, 4))
     assert meeting_count() == 0
     assert series_count() == 0

@@ -109,13 +109,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series.Preview do
     meeting_type = socket.assigns.meeting_type
     first_or_starts = if choice.mode == :recurring, do: hd(choice.starts), else: choice.starts
 
-    # Strict, as the booking is: a calendar out of reach is said to be,
-    # rather than read as free and refused only on submit.
     opts = [
       count: choice.count,
       booker_tz: socket.assigns[:user_timezone] || "Etc/UTC",
-      duration_minutes: AvailabilityHelpers.duration_minutes(socket),
-      strict_calendar: true
+      duration_minutes: AvailabilityHelpers.duration_minutes(socket)
     ]
 
     case charge_read(socket) do
