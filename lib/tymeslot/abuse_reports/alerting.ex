@@ -43,7 +43,7 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @carried 200
   # How many of those it quotes, by id and text; the rest are counted.
   @quoted 25
-  # How many pages it gives a line each; the rest are counted.
+  # How many pages it gives a line each; the rest are only named.
   @listed_pages 25
   # How much of each reporter's text it quotes.
   @details_length 300
@@ -197,8 +197,8 @@ defmodule Tymeslot.AbuseReports.Alerting do
     )
   end
 
-  # One entry per host, in the order their first waiting report came in,
-  # under the username of their latest report.
+  # One entry per host, the most reported first, under the username of
+  # their latest report.
   defp pages(reports) do
     reports
     |> Enum.group_by(& &1.host_user_id)
@@ -210,10 +210,10 @@ defmodule Tymeslot.AbuseReports.Alerting do
         username: latest.username,
         profile_id: latest.profile_id,
         count: length(host_reports),
-        first_at: first.inserted_at
+        first_report_id: first.id
       }
     end)
-    |> Enum.sort_by(& &1.first_at, DateTime)
+    |> Enum.sort_by(&{-&1.count, &1.first_report_id})
   end
 
   defp summary(reports, pages) do
@@ -231,13 +231,19 @@ defmodule Tymeslot.AbuseReports.Alerting do
     |> Enum.map_join(", ", fn {reason, count} -> "#{count} #{reason}" end)
   end
 
+  # Every page is at least named: its reports are marked as sent, so no later
+  # alert would mention them.
   defp page_lines(pages, now) do
     {listed, unlisted} = Enum.split(pages, @listed_pages)
     since = DateTime.add(now, -@recent_days, :day)
     recent = AbuseReportQueries.count_by_host_since(Enum.map(listed, & &1.host_user_id), since)
     lines = Enum.map_join(listed, "; ", &page_line(&1, recent))
 
-    if unlisted == [], do: lines, else: "#{lines}; and #{length(unlisted)} more page(s)"
+    if unlisted == [] do
+      lines
+    else
+      "#{lines}; and #{length(unlisted)} more: #{Enum.map_join(unlisted, ", ", &"/#{&1.username}")}"
+    end
   end
 
   defp page_line(page, recent) do

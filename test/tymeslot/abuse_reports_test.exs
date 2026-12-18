@@ -397,7 +397,11 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {payload.report_ids, payload.unquoted_count} == {Enum.take(ids, 25), 175}
       assert payload.page_count == 30
       assert payload.pages |> String.split("; ") |> length() == 26
-      assert payload.pages =~ ~r/; and 5 more page\(s\)$/
+
+      assert String.ends_with?(
+               payload.pages,
+               "; and 5 more: /flooded-26, /flooded-27, /flooded-28, /flooded-29, /flooded-0"
+             )
 
       assert AlertTypes.format_message(:abuse_report_received, payload) =~
                "175 more are stored but not quoted below. 3 more wait for the next alert."
@@ -409,6 +413,36 @@ defmodule Tymeslot.AbuseReportsTest do
       assert :ok = perform_job(AbuseReportAlertWorker, %{})
       assert_receive {:send_alert, :abuse_report_received, rest}
       assert {rest.report_ids, rest.waiting_count} == {Enum.take(ids, -3), 0}
+    end
+
+    test "lists the most reported page first, and names the pages it has no line for" do
+      minutes_pass(61)
+      stored_at = DateTime.truncate(Clock.utc_now(), :second)
+      quiet = for n <- 1..26, do: {900_000 + n, "quiet-#{n}"}
+      busy = List.duplicate({900_100, "busy"}, 3)
+
+      rows =
+        for {host_user_id, username} <- quiet ++ busy do
+          %{
+            host_user_id: host_user_id,
+            username: username,
+            reason: :spam,
+            inserted_at: stored_at
+          }
+        end
+
+      {29, nil} = Repo.insert_all(AbuseReportSchema, rows)
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert String.starts_with?(payload.summary, "29 abuse report(s) about /busy, /quiet-1,")
+
+      assert String.starts_with?(
+               payload.pages,
+               "/busy (user 900100, account deleted): 3 new, 3 in the last 30 days; /quiet-1 "
+             )
+
+      assert String.ends_with?(payload.pages, "; and 2 more: /quiet-25, /quiet-26")
     end
 
     test "keeps a report whose end-of-hour alert cannot be queued", %{profile: profile} do
