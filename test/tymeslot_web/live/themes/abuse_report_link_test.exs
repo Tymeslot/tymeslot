@@ -3,9 +3,9 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   The faint "Report this page" link on every shipped theme, while abuse
   reports are on: it leads to the host's report form, naming the poll on a
   poll's page. A booking page shows it on what the visitor lands on and
-  drops it past that, whether they came through the overview or by a meeting
-  type's own link, and no page shows it while reports are off or for a host
-  the instance's page link policy leaves out.
+  drops it past that, whether that is the overview, a meeting type's own link
+  or an address copied partway through a booking, and no page shows it while
+  reports are off or for a host the instance's page link policy leaves out.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -62,6 +62,18 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   defp open_details(conn, profile) do
     {:ok, view, _html} = live(conn, ~p"/#{profile.username}/quick-chat")
     BookingDriver.book(view, until: :attendee)
+
+    {:ok, view, _html} = live(build_conn(), BookingTestHelpers.last_patched_url(view))
+    view
+  end
+
+  # The address the page gives a visitor who chose the meeting type on the
+  # overview and reached the calendar, opened afresh.
+  defp open_calendar_via_overview(conn, profile) do
+    {:ok, view, _html} = live(conn, ~p"/#{profile.username}")
+    BookingDriver.choose_meeting_type(view, "quick-chat")
+    BookingDriver.continue(view)
+    refute has_element?(view, @link)
 
     {:ok, view, _html} = live(build_conn(), BookingTestHelpers.last_patched_url(view))
     view
@@ -156,6 +168,26 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
       test "#{theme.slug} keeps the link off the details a reconnect lands on",
            %{conn: conn, profile: profile} do
         assigns = conn |> open_details(profile) |> live_assigns()
+
+        assert landed(assigns, 0)
+        refute landed(assigns, 1)
+      end
+
+      test "#{theme.slug} shows the link on an overview visit's address opened further on",
+           %{conn: conn, profile: profile} do
+        view = open_calendar_via_overview(conn, profile)
+
+        assert live_assigns(view).entered_via_overview
+        assert has_element?(view, "[data-fact='date']")
+        assert has_element?(view, @link)
+
+        BookingDriver.book(view, until: :attendee)
+        refute has_element?(view, @link)
+      end
+
+      test "#{theme.slug} keeps the link off the calendar an overview visit reconnects on",
+           %{conn: conn, profile: profile} do
+        assigns = conn |> open_calendar_via_overview(profile) |> live_assigns()
 
         assert landed(assigns, 0)
         refute landed(assigns, 1)

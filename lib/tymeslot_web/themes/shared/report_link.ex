@@ -4,20 +4,23 @@ defmodule TymeslotWeb.Themes.Shared.ReportLink do
   on what the visitor lands on, and not once they move past it, so the link
   stays off the steps where they are deciding to book.
 
-  A visit through the overview shows it on the journey's first moment that
-  asks for something. A meeting type's own link opens further on, on a moment
-  the address decides: the calendar, the length of a type offering several,
-  or the details when the address carries a day and a time. `assign_landing/1`
-  records how far that is, and the link shows until the visitor is past it.
+  The address decides where that is: the overview, the calendar of a meeting
+  type's own link, the length of a type offering several, or, for an address
+  copied partway through a booking, wherever that booking was.
+  `assign_landing/1` records how far on the page opened, and the link shows
+  until the visitor is past it. The journey's first moment that asks for
+  something always shows it, so a visitor who goes back to the overview finds
+  it there.
 
   How far a page is counts the details as a place of their own, since a
   journey may ask for them on the moment that picks the time.
 
   The page's address follows the visitor's choices, so a socket that
-  reconnects mounts on an address it wrote itself: a rejoin with a time
-  already picked has no landing, or the link would come back beside the
-  details. Opening such an address afresh is a landing like any other, since
-  it may have been shared.
+  reconnects mounts on an address it wrote itself. Such a rejoin has no
+  landing on a visit through the overview, nor with a time already picked, or
+  the link would come back where the visitor had left it behind. Opening the
+  same address afresh is a landing like any other, since it may have been
+  shared.
   """
 
   import Phoenix.Component, only: [assign_new: 3]
@@ -36,7 +39,9 @@ defmodule TymeslotWeb.Themes.Shared.ReportLink do
     do: assign_new(socket, :report_link_landing, fn -> landing(socket) end)
 
   defp landing(%{assigns: assigns} = socket) do
-    if SubmitClock.rejoined?(socket) and slot_known?(assigns), do: nil, else: position(assigns)
+    if SubmitClock.rejoined?(socket) and (via_overview?(assigns) or slot_known?(assigns)),
+      do: nil,
+      else: position(assigns)
   end
 
   @doc """
@@ -45,7 +50,7 @@ defmodule TymeslotWeb.Themes.Shared.ReportLink do
   """
   @spec show?(map()) :: boolean()
   def show?(%{journey: %Journey{}} = assigns),
-    do: first_asking?(assigns) or (not via_overview?(assigns) and at_landing?(assigns))
+    do: first_asking?(assigns) or at_landing?(assigns)
 
   def show?(_no_journey), do: true
 
