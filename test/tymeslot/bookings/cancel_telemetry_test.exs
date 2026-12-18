@@ -12,6 +12,7 @@ defmodule Tymeslot.Bookings.CancelTelemetryTest do
   import Mox
   import Tymeslot.MeetingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Test.TelemetryCapture
@@ -100,6 +101,42 @@ defmodule Tymeslot.Bookings.CancelTelemetryTest do
                end)
 
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "does not count a booking cancelled before it was paid for" do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          status: :awaiting_payment,
+          start_offset: 3600,
+          duration: 3600
+        })
+
+      assert {:ok, %{status: :cancelled}} =
+               Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid), caller: :organizer)
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts a booking paid for since the caller read it" do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+      %{user: user} = create_user_with_profile()
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          status: :awaiting_payment,
+          start_offset: 3600,
+          duration: 3600
+        })
+
+      unpaid_copy = Repo.get_by!(MeetingSchema, uid: meeting.uid)
+      unpaid_copy |> Changeset.change(status: :confirmed) |> Repo.update!()
+
+      assert {:ok, %{status: :cancelled}} = Cancel.execute(unpaid_copy, caller: :organizer)
+
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
     end
 
     test "does not count a meeting that was already cancelled" do

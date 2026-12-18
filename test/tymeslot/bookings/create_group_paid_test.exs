@@ -17,11 +17,15 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
+  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Meetings.Seats
+  alias Tymeslot.Meetings.Workers.ExpireSeatHolds
+  alias Tymeslot.SeatCheckoutTestHelpers
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.Test.EnqueuedJobs
@@ -113,23 +117,91 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
 
   defp expect_checkout, do: expect_checkout(:ok)
 
+  # Books a seat as far as its open checkout, and returns its pending payment.
+  defp open_checkout(ctx) do
+    expect_checkout()
+
+    assert {:ok, :payment_required, %{seat_hold: hold}} = execute(ctx, "one@example.com")
+    SeatPaymentQueries.by_seat_hold_id(hold.id)
+  end
+
+  defp checkout_event(event_id, payment, object) do
+    event_id
+    |> SeatCheckoutTestHelpers.completed_event(payment, object)
+    |> Map.put("account", "acct_HOST")
+  end
+
   defp hold_for(email), do: Repo.get_by!(SeatHoldSchema, email: email)
 
-  test "a held paid seat is counted once as a group seat gated by payment, and not on failure",
-       ctx do
-    ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+  describe "booking telemetry" do
+    setup do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking, :cancelled]
+        ])
 
-    expect_checkout(:error)
-    assert {:error, :checkout_failed} = execute(ctx, "failed@example.com")
-    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+      %{ref: ref}
+    end
 
-    expect_checkout()
-    assert {:ok, :payment_required, _held} = execute(ctx, "one@example.com")
+    test "a seat is counted as a booking once paid for, not when held", %{ref: ref} = ctx do
+      payment = open_checkout(ctx)
+      refute_received {_event, ^ref, _measurements, _metadata}
 
-    assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
-                     %{kind: :group_seat, gate: :payment}}
+      event = checkout_event("evt_paid", payment, %{})
+      assert :ok = CheckoutSessionCompleted.handle(event)
+      assert :ok = CheckoutSessionCompleted.handle(event)
 
-    refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :group_seat, gate: :payment}}
+
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
+
+    test "a checkout that expires is counted neither as created nor as cancelled",
+         %{ref: ref} = ctx do
+      payment = open_checkout(ctx)
+
+      event =
+        "evt_expired"
+        |> checkout_event(payment, %{"payment_status" => "unpaid", "status" => "expired"})
+        |> Map.put("type", "checkout.session.expired")
+
+      assert :ok = CheckoutSessionExpired.handle(event)
+
+      assert SeatHolds.get(payment.seat_hold_id).status == :released
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
+
+    test "a hold the sweeper releases is counted neither as created nor as cancelled",
+         %{ref: ref} = ctx do
+      payment = open_checkout(ctx)
+
+      payment.seat_hold_id
+      |> SeatHolds.get()
+      |> Changeset.change(expires_at: DateTime.add(DateTime.utc_now(:second), -10, :minute))
+      |> Repo.update!()
+
+      StripeStub.expect(
+        :retrieve_checkout_session,
+        StripeFixtures.object("checkout_session_payment", %{
+          "id" => payment.stripe_checkout_session_id,
+          "status" => "expired",
+          "payment_status" => "unpaid"
+        })
+      )
+
+      assert {:ok, %{reconciled: 1}} = perform_job(ExpireSeatHolds, %{})
+
+      assert SeatHolds.get(payment.seat_hold_id).status == :released
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
+
+    test "a checkout that cannot be opened is not counted", %{ref: ref} = ctx do
+      expect_checkout(:error)
+      assert {:error, :checkout_failed} = execute(ctx, "failed@example.com")
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
   end
 
   test "booking a paid group slot returns a checkout and holds the seats", ctx do

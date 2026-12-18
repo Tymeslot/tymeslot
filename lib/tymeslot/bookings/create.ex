@@ -220,8 +220,7 @@ defmodule Tymeslot.Bookings.Create do
         PaidBooking.create(meeting_attrs, booking_data,
           create_meeting: &Persist.create_meeting/1,
           create_guests: &Persist.create_guests/2,
-          classify_error: &Errors.classify_creation_error(&1, booking_data),
-          on_created: fn -> Telemetry.booking_created(:one_to_one, :payment) end
+          classify_error: &Errors.classify_creation_error(&1, booking_data)
         )
 
       EmailVerification.required?(Map.get(booking_data, :meeting_type)) ->

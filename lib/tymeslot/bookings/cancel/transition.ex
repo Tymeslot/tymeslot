@@ -19,10 +19,11 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.MeetingDeliveryQueries
+  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
   alias Tymeslot.Meetings.ParticipantQueries
-  alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Repo
 
   @doc """
@@ -143,9 +144,11 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   # (`Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted`).
   defp cancel_with_held_seats(meeting, changes) do
     Repo.transaction(fn ->
+      unpaid? = locked_awaiting_payment?(meeting.id)
+
       with {:ok, cancelled} <-
              MeetingTransitionQueries.transition_to_cancelled(meeting.id, changes),
-           bookings = bookings_ended(cancelled),
+           bookings = bookings_ended(cancelled, unpaid?),
            :ok <- EmailVerification.release_all_held(cancelled.id),
            :ok <- Checkout.schedule_checkout_close(meeting) do
         {cancelled, bookings}
@@ -155,16 +158,24 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
     end)
   end
 
-  # Counted under the flip's row lock, before anything releases them, as
-  # `Telemetry.booking_created/2` counted them: each seat still booked on a
-  # group meeting, a paid hold in checkout among them, but not one awaiting
-  # email verification, counted only once verified.
-  defp bookings_ended(meeting) do
-    if Meetings.group?(meeting) do
-      ParticipantQueries.count_live_for_meeting(meeting.id) +
-        length(SeatHolds.list_held_for_meeting(meeting.id))
-    else
-      1
+  # Read from the row under its lock: the caller's copy may predate a payment
+  # that has since confirmed the booking, and the flip overwrites the status.
+  defp locked_awaiting_payment?(meeting_id) do
+    case MeetingQueries.get_meeting_for_update(meeting_id) do
+      {:ok, locked} -> MeetingState.awaiting_payment?(locked)
+      {:error, :not_found} -> false
+    end
+  end
+
+  # Counted under the row lock, as `Telemetry.booking_created/2` counted
+  # them: each seat still booked on a group meeting, but neither a paid hold
+  # in checkout nor a seat awaiting email verification, counted only once
+  # paid or verified; and a one-to-one meeting unless it is still unpaid.
+  defp bookings_ended(meeting, unpaid?) do
+    cond do
+      Meetings.group?(meeting) -> ParticipantQueries.count_live_for_meeting(meeting.id)
+      unpaid? -> 0
+      true -> 1
     end
   end
 end

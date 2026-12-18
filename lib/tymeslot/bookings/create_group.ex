@@ -105,7 +105,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
   returned. Nothing is enqueued for a hold: the seat's jobs and emails
   follow its payment. The checkout is opened once the hold has committed,
   never inside the seat transaction, which holds the organiser's schedule
-  lock; a checkout that cannot be opened releases the hold at once.
+  lock; a checkout that cannot be opened releases the hold at once. Nor is a
+  hold counted as a booking: its payment counts it
+  (`Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted`).
 
   On a type requiring email verification (`EmailVerification.required?/1`)
   the seat is held instead: it takes its place, so it counts against the
@@ -146,9 +148,6 @@ defmodule Tymeslot.Bookings.CreateGroup do
   defp create_paid(meeting_attrs, booking_data) do
     with {:ok, %{meeting: meeting, seat_hold: hold}} <- hold_seats(meeting_attrs, booking_data),
          {:ok, url} <- checkout_or_release(meeting, hold) do
-      # A held seat is the booking; its payment completing must not count it
-      # again.
-      Telemetry.booking_created(:group_seat, :payment)
       SeatEffects.broadcast_and_invalidate(meeting)
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}}
     else

@@ -47,6 +47,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.GuestBudget
+  alias Tymeslot.Bookings.Telemetry, as: BookingTelemetry
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
@@ -216,6 +217,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted do
     GuestBudget.spend(meeting)
     PaymentCompletion.backfill_charge_id(paid, object)
     PaymentCompletion.emit_payment_succeeded(paid, meeting)
+    BookingTelemetry.booking_created(:one_to_one, :payment)
     HeldMeetings.broadcast(meeting.id, :paid)
     Availability.changed(meeting.organizer_user_id)
     Activation.after_commit(pending)

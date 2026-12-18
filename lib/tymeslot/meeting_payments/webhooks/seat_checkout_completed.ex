@@ -47,6 +47,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   alias Tymeslot.Bookings.GuestBudget
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
+  alias Tymeslot.Bookings.Telemetry, as: BookingTelemetry
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Refunds
@@ -239,6 +240,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     GuestBudget.spend(booking.meeting, booking.participant)
     PaymentCompletion.backfill_charge_id(paid, object)
     PaymentCompletion.emit_payment_succeeded(paid, booking.meeting)
+    BookingTelemetry.booking_created(:group_seat, :payment)
     :ok = Activation.after_commit(booking.on_booked_result)
     SeatEffects.broadcast_and_invalidate(booking.meeting)
     SeatHolds.broadcast(paid.seat_hold_id, {:paid, booking.participant.id})

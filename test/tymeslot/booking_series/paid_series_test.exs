@@ -35,6 +35,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SeriesAnnouncementWorker
@@ -203,6 +204,45 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
     assert length(calendar_creates()) == 3
     assert [_announcement] = all_enqueued(worker: SeriesAnnouncementWorker)
     assert late_refunds(payment) == []
+  end
+
+  describe "booking telemetry" do
+    setup do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking, :cancelled],
+          [:tymeslot, :booking_series, :created]
+        ])
+
+      %{ref: ref}
+    end
+
+    test "a series is counted once paid for, not when held", %{ref: ref, host: host, type: type} do
+      {series, _payment} = book_three(host, type)
+      refute_received {_event, ^ref, _measurements, _metadata}
+
+      pay(series)
+      pay(series)
+
+      for _session <- 1..3 do
+        assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                         %{kind: :series, gate: :payment}}
+      end
+
+      mode = series.mode
+      assert_received {[:tymeslot, :booking_series, :created], ^ref, %{count: 1}, %{mode: ^mode}}
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
+
+    test "a series whose checkout expires is never counted", %{ref: ref, host: host, type: type} do
+      {series, _payment} = book_three(host, type)
+
+      lapse(series)
+
+      assert statuses() == [:expired, :expired, :expired]
+      refute_received {_event, ^ref, _measurements, _metadata}
+    end
   end
 
   test "a late payment with one slot taken refunds in full and reinstates nothing", %{

@@ -353,9 +353,7 @@ defmodule Tymeslot.BookingSeries.Create do
     announce_change(booking_data.meeting_type, series, meetings)
 
     with {:ok, result} <- booked_result(series, meetings, seats, booking_data) do
-      gate = gate(booking_data)
-      Enum.each(booked, fn _booked -> Telemetry.booking_created(:series, gate) end)
-      Telemetry.series_created(series.mode, series.frequency)
+      count_series(series, length(booked), gate(booking_data))
       result
     end
   end
@@ -379,6 +377,11 @@ defmodule Tymeslot.BookingSeries.Create do
 
   defp map_result({:error, reason}, _plan, _occurrences, booking_data),
     do: {:error, Errors.classify_creation_error(reason, booking_data)}
+
+  # A series held for its payment is no booking yet: the payment counts it
+  # (`Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted`).
+  defp count_series(_series, _sessions, :payment), do: :ok
+  defp count_series(series, sessions, gate), do: Telemetry.series_booked(series, sessions, gate)
 
   # The transaction stops at the first session it finds taken, but whatever
   # took it (most often a rival series that won the lock) may have taken

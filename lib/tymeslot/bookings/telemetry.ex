@@ -117,8 +117,12 @@ defmodule Tymeslot.Bookings.Telemetry do
   `kind` and the `gate` it passed: `:payment` for one held for its payment,
   `:approval` for one held for the host's answer, `:email_verification` for
   one held until the booker confirmed their address, `:none` for one that
-  stood at once. It fires when the booking counts, so a gated booking is
-  counted by the step that opens it, not by the one that held it.
+  stood at once.
+
+  It fires when the booking counts. One held for its payment or for its
+  booker's email verification counts once paid or verified, so a checkout
+  abandoned or a hold left unverified is never counted. A request held for
+  the host's answer counts when it is made.
   """
   @spec booking_created(kind(), gate()) :: :ok
   def booking_created(kind, gate)
@@ -132,10 +136,11 @@ defmodule Tymeslot.Bookings.Telemetry do
   cancelled bookings, once the cancellation has committed, counting what
   `booking_created/2` counts: a one-to-one meeting is one booking, and a
   group meeting is one for each seat booked on it, so a group meeting with
-  no seat left counts none. A seat given up on its own counts one, including
-  the last seat, whose leaving cancels the meeting. `by` is `:host`,
-  `:booker` or, for a booking its calendar event's deletion cancelled,
-  `:external_calendar`.
+  no seat left counts none. A one-to-one meeting or a seat still held for
+  its payment counts none either. A seat given up on its own counts one,
+  including the last seat, whose leaving cancels the meeting. `by` is
+  `:host`, `:booker` or, for a booking its calendar event's deletion
+  cancelled, `:external_calendar`.
   """
   @spec booking_cancelled(cancelled_by(), non_neg_integer()) :: :ok
   def booking_cancelled(by, bookings \\ 1)
@@ -256,6 +261,21 @@ defmodule Tymeslot.Bookings.Telemetry do
       mode: allowed(mode, [:recurring, :flexible]),
       frequency: allowed(frequency || :none, [:daily, :weekly, :monthly, :none])
     })
+  end
+
+  @doc """
+  Counts a series of `sessions` sessions, once it counts as booked: one
+  `booking_created/2` of kind `:series` for each session, with the `gate` the
+  series passed, and one `series_created/2`.
+  """
+  @spec series_booked(
+          %{:mode => atom(), :frequency => atom() | nil, optional(atom()) => term()},
+          pos_integer(),
+          gate()
+        ) :: :ok
+  def series_booked(%{mode: mode, frequency: frequency}, sessions, gate) do
+    for _session <- 1..sessions//1, do: booking_created(:series, gate)
+    series_created(mode, frequency)
   end
 
   defp allowed(value, values), do: if(value in values, do: value, else: :other)
