@@ -18,6 +18,7 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Tymeslot.Test.FailingAdminAlertNotifier
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.ReportLinkForOneUser
   alias Tymeslot.Test.ReservingDemoProvider
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -205,6 +206,32 @@ defmodule Tymeslot.AbuseReportsTest do
 
       assert AbuseReports.report_url(profile, poll: "tok", meeting: nil) =~
                ~r{/report/#{profile.username}\?poll=tok$}
+    end
+  end
+
+  describe "page_report_url/1" do
+    test "is the report URL on every host's pages by default", %{profile: profile} do
+      assert AbuseReports.page_report_url(profile) == AbuseReports.report_url(profile)
+      assert AbuseReports.page_report_url(profile) =~ ~r{/report/#{profile.username}$}
+    end
+
+    test "asks the page link policy about the profile's user", %{profile: profile} do
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+      with_scoped_config(:tymeslot, :abuse_report_link_policy, ReportLinkForOneUser)
+      with_scoped_config(:tymeslot, :test_report_link_user_id, profile.user_id)
+
+      assert AbuseReports.page_report_url(profile) =~ ~r{/report/#{profile.username}$}
+      assert AbuseReports.page_report_url(other) == nil
+      assert AbuseReports.report_url(other) =~ ~r{/report/#{other.username}$}
+    end
+
+    test "is nil while reports are off, whatever the policy", %{profile: profile} do
+      with_scoped_config(:tymeslot, :abuse_reports_enabled, false)
+      assert AbuseReports.page_report_url(profile) == nil
+    end
+
+    test "is nil for no profile" do
+      assert AbuseReports.page_report_url(nil) == nil
     end
   end
 

@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   The faint "Report this page" link on every shipped theme, while abuse
   reports are on: it leads to the host's report form, naming the poll on a
   poll's page. A booking page shows it on the journey's first moment only,
-  and no page shows it while reports are off.
+  and no page shows it while reports are off or for a host the instance's
+  page link policy leaves out.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -17,6 +18,7 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Test.ReportLinkForOneUser
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -97,6 +99,17 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
         BookingDriver.book(view, until: :attendee)
 
         assert has_element?(view, "form[data-fact='attendee']")
+        refute has_element?(view, @link)
+      end
+
+      test "#{theme.slug} offers no link on a host the page link policy leaves out",
+           %{conn: conn, user: user, profile: profile} do
+        with_scoped_config(:tymeslot, :abuse_report_link_policy, ReportLinkForOneUser)
+        with_scoped_config(:tymeslot, :test_report_link_user_id, user.id + 1)
+
+        {:ok, view, _html} = live(conn, ~p"/#{profile.username}")
+
+        assert has_element?(view, "[data-booker-root]")
         refute has_element?(view, @link)
       end
 

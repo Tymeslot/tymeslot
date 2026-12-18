@@ -76,7 +76,9 @@ defmodule Tymeslot.Profiles.PublicLegalLinksTest do
     set_defaults(nil, nil)
     enable_abuse_reports()
 
-    assert %{report_url: url} = Profiles.public_legal_links(build(:profile, username: "jo-host"))
+    profile = build(:profile, username: "jo-host", user_id: System.unique_integer([:positive]))
+
+    assert %{report_url: url} = Profiles.public_legal_links(profile)
     assert url =~ ~r{/report/jo-host$}
     assert Profiles.public_legal_links(nil).report_url == nil
   end

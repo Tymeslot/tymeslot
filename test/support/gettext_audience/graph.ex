@@ -142,6 +142,7 @@ defmodule Tymeslot.GettextAudience.Graph do
   # the reason. `unclassified_literals/2` reports any app behaviour on neither
   # this map nor `@literal_behaviours`.
   @unfollowed_behaviours %{
+    Tymeslot.AbuseReports.PageLinkPolicy => "a page link policy answers a boolean, never text",
     Tymeslot.Branding.Policy => "a branding policy answers a boolean, never text",
     Tymeslot.Features.CheckerBehaviour =>
       "a feature-access check answers :ok or an error atom, never text",

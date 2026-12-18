@@ -19,10 +19,13 @@ defmodule Tymeslot.AbuseReports do
   looked into. While it is off no page or email offers the link and the form
   is not served.
 
+  Which hosts' pages offer the link is the instance's
+  `Tymeslot.AbuseReports.PageLinkPolicy` (`page_report_url/1`).
+
   A report outlives the account it is about (`AbuseReportSchema`).
   """
 
-  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema, Alerting}
+  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema, Alerting, EveryPage}
   alias Tymeslot.AppEnv
   alias Tymeslot.Captcha
   alias Tymeslot.Clock
@@ -87,6 +90,23 @@ defmodule Tymeslot.AbuseReports do
 
   def report_url(_profile, _opts), do: nil
 
+  @doc """
+  The report link `profile`'s public pages show: `report_url/2`'s, while the
+  instance's `Tymeslot.AbuseReports.PageLinkPolicy` (`:abuse_report_link_policy`)
+  offers it for the profile's user, else nil.
+  """
+  @spec page_report_url(ProfileSchema.t() | nil) :: String.t() | nil
+  def page_report_url(%{user_id: user_id} = profile) when is_integer(user_id) do
+    with url when is_binary(url) <- report_url(profile),
+         true <- page_link_policy().show_page_link?(user_id) do
+      url
+    else
+      _hidden -> nil
+    end
+  end
+
+  def page_report_url(_profile), do: nil
+
   @doc "An empty report, for the form."
   @spec change(map()) :: Ecto.Changeset.t()
   def change(params \\ %{}), do: AbuseReportSchema.form_changeset(params)
@@ -134,6 +154,9 @@ defmodule Tymeslot.AbuseReports do
   @spec prune_older_than(pos_integer()) :: {non_neg_integer(), nil}
   def prune_older_than(days) when is_integer(days) and days > 0,
     do: AbuseReportQueries.delete_before(DateTime.add(Clock.utc_now(), -days, :day))
+
+  defp page_link_policy,
+    do: AppEnv.get_env(:tymeslot, :abuse_report_link_policy, EveryPage)
 
   defp check_enabled, do: if(enabled?(), do: :ok, else: {:error, :disabled})
 
