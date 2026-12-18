@@ -14,6 +14,7 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
+  alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Repo
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.FailingAdminAlertNotifier
@@ -67,6 +68,29 @@ defmodule Tymeslot.AbuseReportsTest do
 
       refute_receive {:send_alert, _type, _payload}
       assert %AbuseReportSchema{alerted_at: %DateTime{}} = Repo.reload!(report)
+    end
+
+    test "says where the full text is when the alert masks an address", %{profile: profile} do
+      details = "It asks me to write to refunds@scam-example.com"
+      assert {:ok, report} = submit(profile, %{"reason" => "phishing", "details" => details})
+      assert report.details == details
+
+      assert_receive {:send_alert, :abuse_report_received, payload}
+
+      assert PIIScrubber.scrub(payload).report_01 ==
+               "##{report.id} /#{profile.username}, phishing " <>
+                 "(address masked, see abuse_reports.details): " <>
+                 "It asks me to write to r***@scam-example.com"
+    end
+
+    test "masks an address the quote cuts short", %{profile: profile} do
+      details = String.duplicate("a", 285) <> " refunds@scam-example.com"
+      assert {:ok, _report} = submit(profile, %{"reason" => "phishing", "details" => details})
+
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert payload.report_01 =~ "(address masked, see abuse_reports.details)"
+      assert payload.report_01 =~ "a r***@scam-exa"
+      refute payload.report_01 =~ "refunds"
     end
 
     test "names the profile's own poll and meeting", %{profile: profile} do

@@ -24,7 +24,7 @@ defmodule Tymeslot.AbuseReports.Alerting do
   alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema}
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts
-  alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.{EmailMasker, LogFormat}
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -215,12 +215,21 @@ defmodule Tymeslot.AbuseReports.Alerting do
       |> Enum.reject(fn {_kind, id} -> is_nil(id) end)
       |> Enum.map_join(fn {kind, id} -> ", #{kind} #{id}" end)
 
-    details =
-      case report.details do
-        text when is_binary(text) and text != "" -> ": " <> String.slice(text, 0, @details_length)
-        _none -> ""
-      end
-
-    "##{report.id} /#{report.username}, #{report.reason}#{about}#{details}"
+    "##{report.id} /#{report.username}, #{report.reason}#{about}#{details(report.details)}"
   end
+
+  # Every admin alert masks the email addresses it carries, since it is logged
+  # and queued as well as emailed. An address can be the evidence a report is
+  # about, so a row that lost one says where the full text is. Masked before
+  # the cut, which could otherwise leave part of an address no mask recognises.
+  defp details(text) when is_binary(text) and text != "" do
+    masked = text |> EmailMasker.mask_emails() |> quoted()
+    note = if masked == quoted(text), do: "", else: " (address masked, see abuse_reports.details)"
+
+    "#{note}: #{masked}"
+  end
+
+  defp details(_none), do: ""
+
+  defp quoted(text), do: String.slice(text, 0, @details_length)
 end
