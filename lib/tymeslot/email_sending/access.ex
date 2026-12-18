@@ -1,7 +1,7 @@
 defmodule Tymeslot.EmailSending.Access do
   @moduledoc """
-  Who may send from their own address: the instance's setting, the owner's
-  grant, and the state of the owner's account. `Tymeslot.EmailSending` checks
+  Who may send from their own address, and how: the instance's settings, the
+  owner's grant, and the state of the owner's account. `Tymeslot.EmailSending` checks
   these before every step towards sending, always against the stored account,
   since a page may outlive a change made in another tab.
   """
@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.Access do
   alias Tymeslot.Auth
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Features
+  alias Tymeslot.Integrations.Shared.MicrosoftConfig
 
   @max_id 9_223_372_036_854_775_807
 
@@ -43,6 +44,27 @@ defmodule Tymeslot.EmailSending.Access do
   @spec require_available(pos_integer()) :: :ok | {:error, :feature_disabled}
   def require_available(user_id) do
     if available?(user_id), do: :ok, else: {:error, :feature_disabled}
+  end
+
+  @doc """
+  Whether the instance offers sending by `method`. SMTP comes with the feature
+  itself. Microsoft has a switch of its own, `:custom_sender_microsoft_enabled`
+  (pinned by `CUSTOM_SENDER_MICROSOFT_ENABLED`), besides needing the OAuth app:
+  calendars use the same app, so its being configured does not say that it may
+  send email.
+  """
+  @spec method_available?(:smtp | :microsoft) :: boolean()
+  def method_available?(:smtp), do: true
+
+  def method_available?(:microsoft) do
+    AppEnv.get_env(:tymeslot, :custom_sender_microsoft_enabled, false) == true and
+      MicrosoftConfig.configured?()
+  end
+
+  @doc "`method_available?/1` as a step of a `with`."
+  @spec require_method(:smtp | :microsoft) :: :ok | {:error, :feature_disabled}
+  def require_method(method) do
+    if method_available?(method), do: :ok, else: {:error, :feature_disabled}
   end
 
   @doc "The id of a stored account."

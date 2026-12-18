@@ -1,6 +1,6 @@
 defmodule Tymeslot.EmailSending.Sender do
   @moduledoc """
-  A notification execution's sending identity, without SMTP credentials.
+  A notification execution's sending identity, without its credentials.
 
   This runtime value freezes the selected From and configuration version
   across recipient copies. It is never written to job arguments. Credentials
@@ -10,10 +10,11 @@ defmodule Tymeslot.EmailSending.Sender do
   alias Tymeslot.AppEnv
 
   @enforce_keys [:kind, :from_name, :from_address]
-  defstruct [:kind, :owner_id, :settings_id, :revision, :from_name, :from_address]
+  defstruct [:kind, :method, :owner_id, :settings_id, :revision, :from_name, :from_address]
 
   @type t :: %__MODULE__{
           kind: :platform | :custom_sender,
+          method: :smtp | :microsoft | nil,
           owner_id: pos_integer() | nil,
           settings_id: pos_integer() | nil,
           revision: pos_integer() | nil,
@@ -39,6 +40,7 @@ defmodule Tymeslot.EmailSending.Sender do
   def from_settings(settings) do
     %__MODULE__{
       kind: :custom_sender,
+      method: settings.method,
       owner_id: settings.user_id,
       settings_id: settings.id,
       revision: settings.revision,

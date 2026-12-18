@@ -1,6 +1,6 @@
 defmodule Tymeslot.Test.OAuthProviderStub do
   @moduledoc """
-  Scripts a social sign-in provider's HTTP endpoints through `Req.Test`.
+  Scripts an OAuth provider's HTTP endpoints through `Req.Test`.
 
   `stub_provider/1` takes the JSON body each request path should answer with.
   Every request is also reported to the calling test as
@@ -122,7 +122,8 @@ defmodule Tymeslot.Test.OAuthProviderStub do
   @doc """
   Answers each request path with its JSON body, or hands the conn to a
   one-argument function for anything else (an error status, a transport
-  failure); any other path gets a 404.
+  failure), with the request's body, already read, in `conn.assigns.raw_body`;
+  any other path gets a 404.
   """
   @spec stub_provider(%{String.t() => term() | (Plug.Conn.t() -> Plug.Conn.t())}) :: :ok
   def stub_provider(responses) do
@@ -135,7 +136,7 @@ defmodule Tymeslot.Test.OAuthProviderStub do
       send(test_pid, {:provider_request, conn.method, conn.request_path, params, authorization})
 
       case Map.fetch(responses, conn.request_path) do
-        {:ok, respond} when is_function(respond, 1) -> respond.(conn)
+        {:ok, respond} when is_function(respond, 1) -> respond.(assign(conn, :raw_body, body))
         {:ok, response} -> ReqTest.json(conn, response)
         :error -> send_resp(conn, 404, "not found")
       end

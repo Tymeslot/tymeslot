@@ -1,6 +1,7 @@
 defmodule Tymeslot.EmailSending do
   @moduledoc """
-  User-owned SMTP identities. A successful send to the verified account owner
+  User-owned sending identities: an SMTP server, or a connected Microsoft
+  account (`Tymeslot.EmailSending.Microsoft`). A successful send to the verified account owner
   is required before saving and enabling a configuration. Booking notifications
   snapshot the public sender once and load credentials separately at delivery.
 
@@ -74,8 +75,8 @@ defmodule Tymeslot.EmailSending do
   is refused with `{:error, :owner_not_found}`, so a caller that never
   established the owner cannot bypass the owner's own server.
 
-  An owner whose instance or plan does not allow their own server sends from
-  the platform. When the feature checker fails for an owner with an enabled
+  An owner whose instance or plan does not allow their own server, or whose
+  instance does not offer the method they chose, sends from the platform. When the feature checker fails for an owner with an enabled
   identity, the result is `{:error, :feature_access_checker_failed}`: that
   says nothing about their plan, so their mail waits rather than leaving from
   the platform.
@@ -120,6 +121,7 @@ defmodule Tymeslot.EmailSending do
          %SendingIdentitySchema{} = settings <-
            SendingIdentityQueries.get_for_user(sender.owner_id),
          true <- current_sender?(settings, sender),
+         :ok <- Access.require_method(settings.method),
          :ok <- tested?(settings) do
       Credentials.load(settings)
     else
@@ -149,6 +151,7 @@ defmodule Tymeslot.EmailSending do
     with true <- deployment_enabled?(),
          %SendingIdentitySchema{enabled: true} = settings <-
            SendingIdentityQueries.get_for_user(owner_id),
+         true <- Access.method_available?(settings.method),
          :ok <- Access.check(owner_id),
          :ok <- tested?(settings) do
       {:ok, Sender.from_settings(settings)}
@@ -341,6 +344,7 @@ defmodule Tymeslot.EmailSending do
     case DeliveryStatus.outcome(result) do
       :healthy -> SendingIdentityQueries.clear_failure(sender)
       {:failure, code} -> DeliveryStatus.record_failure(sender, code, Clock.utc_now())
+      :token_rejected -> SendingIdentityQueries.expire_access_token(sender)
       :ignore -> :ok
     end
   rescue
@@ -356,7 +360,7 @@ defmodule Tymeslot.EmailSending do
   def record_delivery_outcome(_sender, _result), do: :ok
 
   @impl Tymeslot.Security.EncryptedStorage
-  @doc "The SMTP ciphertext columns included in key rotation and key reports."
+  @doc "The ciphertext columns included in key rotation and key reports."
   @spec encrypted_storage() :: Tymeslot.Security.EncryptedStorage.table()
   def encrypted_storage do
     {SendingIdentitySchema.__schema__(:source), SendingIdentitySchema.encrypted_storage_columns()}
@@ -411,6 +415,8 @@ defmodule Tymeslot.EmailSending do
         password: nil,
         username_encrypted: nil,
         password_encrypted: nil,
+        access_token_encrypted: nil,
+        refresh_token_encrypted: nil,
         last_error: DeliveryStatus.sanitize(changeset.data.last_error)
     }
 

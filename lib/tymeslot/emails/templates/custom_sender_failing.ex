@@ -49,7 +49,11 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
     "session_timeout" => dgettext_noop("emails_account", "the server did not respond in time"),
     "ambiguous_timeout" =>
       dgettext_noop("emails_account", "the server stopped responding while sending"),
-    "delivery_failed" => dgettext_noop("emails_account", "the server refused the message")
+    "delivery_failed" => dgettext_noop("emails_account", "the server refused the message"),
+    "reconnect_required" =>
+      dgettext_noop("emails_account", "your provider no longer accepts Tymeslot's access"),
+    "provider_unavailable" =>
+      dgettext_noop("emails_account", "your provider is not accepting messages at the moment")
   }
 
   @doc """
@@ -83,13 +87,23 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
           "emails_account",
           "Until this is fixed, your guests will not receive confirmations, reminders or cancellations."
         ),
-      fix:
-        dgettext(
-          "emails_account",
-          "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
-        ),
+      fix: fix(category),
       button: dgettext("emails_account", "Open email sending settings")
     }
+  end
+
+  defp fix("reconnect_required") do
+    dgettext(
+      "emails_account",
+      "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
+    )
+  end
+
+  defp fix(_category) do
+    dgettext(
+      "emails_account",
+      "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
+    )
   end
 
   defp reason(category) do

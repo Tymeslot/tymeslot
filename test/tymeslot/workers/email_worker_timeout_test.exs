@@ -102,9 +102,11 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
     # must therefore give every recipient of the largest confirmation (the
     # organiser, the attendee and every guest) a full send deadline.
     #
-    # That is checked from the side a busy machine cannot break: a send that
-    # never returns holds the job open until its budget runs out, and the job
-    # must not give up sooner. Timing the opposite, that slow sends still
+    # That is checked from the side a busy machine cannot break: a job whose
+    # send never returns must still be running once every recipient could have
+    # had their deadline. The budget itself is far longer, since it allows each
+    # send a token refresh, so the job is stopped there rather than waited for.
+    # Timing the opposite, that slow sends still
     # finish inside the budget, cannot be made reliable at test scale: with
     # instant sends the job's own work already takes 130-170ms, and on a
     # contended machine over a second, more than the whole budget.
@@ -147,7 +149,11 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
       guest_emails = for n <- 1..Guests.max_guests(), do: "guest#{n}@example.com"
       {:ok, _guests} = Guests.create_for_meeting(meeting.id, guest_emails)
 
+      test_pid = self()
+
       stalled_send = fn _email, _details ->
+        send(test_pid, {:stalled, self()})
+
         receive do
           :never -> :unreachable
         end
@@ -157,19 +163,24 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
       stub(EmailServiceMock, :send_appointment_confirmation_to_attendee, stalled_send)
       stub(EmailServiceMock, :send_guest_confirmation, stalled_send)
 
-      started = System.monotonic_time(:millisecond)
+      job =
+        Task.async(fn ->
+          perform_job(EmailWorker, %{
+            "action" => "send_confirmation_emails",
+            "meeting_id" => meeting.id
+          })
+        end)
 
-      assert {:discard, "Email sending timed out"} =
-               perform_job(EmailWorker, %{
-                 "action" => "send_confirmation_emails",
-                 "meeting_id" => meeting.id
-               })
+      assert_receive {:stalled, sender}, 5_000
 
-      waited_ms = System.monotonic_time(:millisecond) - started
       recipients = Guests.max_guests() + 2
+      gave_up = Task.yield(job, recipients * @send_deadline_ms)
 
-      assert waited_ms >= recipients * @send_deadline_ms,
-             "gave up after #{waited_ms}ms, before #{recipients} sends of #{@send_deadline_ms}ms"
+      assert gave_up == nil,
+             "gave up before #{recipients} sends of #{@send_deadline_ms}ms: #{inspect(gave_up)}"
+
+      Process.exit(sender, :kill)
+      assert {:error, "Email job crashed" <> _reason} = Task.await(job)
     end
   end
 

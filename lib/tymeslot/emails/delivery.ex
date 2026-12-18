@@ -19,7 +19,16 @@ defmodule Tymeslot.Emails.Delivery do
   alias Tymeslot.Emails.DeliveryOutsideJobError
   alias Tymeslot.Emails.Shared.Sanitise
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, Connections, DeliveryStatus, Sender, Transport}
+
+  alias Tymeslot.EmailSending.{
+    Breakers,
+    Connections,
+    Credentials,
+    DeliveryStatus,
+    Sender,
+    Transport
+  }
+
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.ErrorTracking
@@ -69,7 +78,7 @@ defmodule Tymeslot.Emails.Delivery do
 
   `sender:` selects a resolved scheduling identity. A custom sender uses its own
   configuration-revision breaker and rechecks credentials before connecting.
-  Scheduling and test sends share a ten-connection-per-owner cap on each node;
+  Scheduling and test sends share a per-owner connection cap on each node;
   contention returns `{:error, :rate_limited}` without changing breaker state.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
@@ -88,25 +97,29 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, _opts) do
     with :ok <- check_sender_identity(email, sender) do
-      Connections.with_owner(sender.owner_id, fn ->
-        case EmailSending.delivery_credentials(sender) do
-          {:ok, credentials} ->
-            sender
-            |> Breakers.call(
-              fn ->
-                result = Transport.deliver_classified(email, credentials)
-                EmailSending.record_delivery_outcome(sender, result)
-                user_delivery_result(result, email)
-              end,
-              classify: &classify_outcome/1
-            )
-            |> delivery_result()
+      Connections.with_owner(
+        sender.owner_id,
+        fn ->
+          case EmailSending.delivery_credentials(sender) do
+            {:ok, credentials} ->
+              sender
+              |> Breakers.call(
+                fn ->
+                  result = Transport.deliver_classified(email, credentials)
+                  EmailSending.record_delivery_outcome(sender, result)
+                  user_delivery_result(result, email)
+                end,
+                classify: &classify_outcome/1
+              )
+              |> delivery_result()
 
-          {:error, _reason} = error ->
-            EmailSending.record_delivery_outcome(sender, error)
-            error
-        end
-      end)
+            {:error, _reason} = error ->
+              EmailSending.record_delivery_outcome(sender, error)
+              error
+          end
+        end,
+        sender.method
+      )
     end
   end
 
@@ -266,9 +279,14 @@ defmodule Tymeslot.Emails.Delivery do
     AppEnv.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
   end
 
-  @doc "The worker budget for one transport attempt and its bounded SMTP status write."
+  @doc """
+  The worker budget for one email: loading the sender's credentials, which may
+  refresh a connected account's token, one transport attempt, and its bounded
+  status write.
+  """
   @spec send_budget_ms() :: pos_integer()
-  def send_budget_ms, do: send_deadline_ms() + DeliveryStatus.write_deadline_ms()
+  def send_budget_ms,
+    do: Credentials.budget_ms() + send_deadline_ms() + DeliveryStatus.write_deadline_ms()
 
   # AhaSend answers 202 Accepted with a body its adapter cannot always parse,
   # which reaches here as an error: the provider has taken the message.

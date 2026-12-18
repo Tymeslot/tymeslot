@@ -1,10 +1,12 @@
 defmodule Tymeslot.EmailSending.DeliveryStatus do
   @moduledoc """
-  Fixed owner-visible SMTP failure categories, without relay replies or secrets.
+  Fixed owner-visible failure categories, without provider replies or secrets.
 
   A transport acceptance clears an earlier failure. Recipient and local
   capacity refusals say nothing about the owner's account health, and an
   ambiguous timeout must remain a failure even when job policy assumes delivery.
+  A refused access token is neither: the next attempt refreshes it, and tells
+  whether the account still works.
 
   The first failure of a healthy identity is news its owner must hear: with
   no fallback to the platform sender, their guests now receive nothing. That
@@ -22,7 +24,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   @notice_window_hours 24
   @codes ~w(authentication_failed tls_required dns_failed invalid_destination
             credentials_unavailable invalid_settings not_tested session_timeout
-            ambiguous_timeout delivery_failed)
+            ambiguous_timeout delivery_failed reconnect_required provider_unavailable)
   @ignored [
     :recipient_rejected,
     :rate_limited,
@@ -35,9 +37,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
     :owner_not_found
   ]
 
-  @type outcome :: :healthy | {:failure, String.t()} | :ignore
+  @type outcome :: :healthy | {:failure, String.t()} | :token_rejected | :ignore
 
-  @doc "The bounded database budget for recording one SMTP outcome, in milliseconds."
+  @doc "The bounded database budget for recording one outcome, in milliseconds."
   @spec write_deadline_ms() :: pos_integer()
   defdelegate write_deadline_ms(), to: SendingIdentityQueries
 
@@ -101,6 +103,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   @doc "Classifies a sanitized transport outcome before the job applies timeout policy."
   @spec outcome(term()) :: outcome()
   def outcome({:ok, :accepted}), do: :healthy
+  def outcome({:error, :access_token_rejected}), do: :token_rejected
   def outcome({:error, reason}) when reason in @ignored, do: :ignore
   def outcome({:error, {:recipient_rejected, _details}}), do: :ignore
 
