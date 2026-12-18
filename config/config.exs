@@ -56,6 +56,10 @@ config :tymeslot,
   # Whether users may send booking emails from their own email server.
   # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
   custom_sender_enabled: false,
+  # Whether those users may also send through a connected Microsoft account.
+  # An admin setting, pinned by CUSTOM_SENDER_MICROSOFT_ENABLED. Off by default
+  # because a Microsoft app set up for calendars may not have Mail.Send yet.
+  custom_sender_microsoft_enabled: false,
   # How long after signing in, or confirming their identity, a user may change
   # where their mail, bookings or credentials go (custom sender, calendar and
   # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.

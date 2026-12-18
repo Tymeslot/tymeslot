@@ -34,6 +34,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
           admin_alert_email: String.t() | nil,
           meeting_payments_enabled: boolean() | nil,
           custom_sender_enabled: boolean() | nil,
+          custom_sender_microsoft_enabled: boolean() | nil,
           booking_analytics_enabled: boolean() | nil,
           email_brand_accent: String.t() | nil,
           email_brand_name: String.t() | nil,
@@ -62,6 +63,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     :admin_alert_email,
     :meeting_payments_enabled,
     :custom_sender_enabled,
+    :custom_sender_microsoft_enabled,
     :booking_analytics_enabled,
     :email_brand_accent,
     :email_brand_name,
@@ -117,6 +119,7 @@ defmodule Tymeslot.AppSettings.AppSettingsSchema do
     field(:admin_alert_email, :string)
     field(:meeting_payments_enabled, :boolean)
     field(:custom_sender_enabled, :boolean)
+    field(:custom_sender_microsoft_enabled, :boolean)
     field(:booking_analytics_enabled, :boolean)
     field(:email_brand_accent, :string)
     field(:email_brand_name, :string)
