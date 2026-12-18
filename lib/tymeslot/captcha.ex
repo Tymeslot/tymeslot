@@ -9,7 +9,7 @@ defmodule Tymeslot.Captcha do
   `active?/1` and never name a provider.
 
   Callers rate-limit before calling `verify/3`: an ALTCHA check costs one
-  PBKDF2 derivation per attempt.
+  Argon2id derivation per attempt, in time and memory.
   """
 
   alias Tymeslot.AppEnv
@@ -123,8 +123,9 @@ defmodule Tymeslot.Captcha do
 
   `params` is the map that holds the token field. Returns `:ok` when the
   check is off or passes, `{:error, :captcha_failed}` when the check ran and
-  failed (a payload replayed, or an ALTCHA widget that could not fetch a
-  challenge and asks the visitor to try again), `{:error, :captcha_unavailable}`
+  failed (a payload replayed, an ALTCHA widget that could not fetch a
+  challenge, or every ALTCHA verification slot on the node taken; each asks
+  the visitor to try again), `{:error, :captcha_unavailable}`
   when the visitor's browser could not run it (script blocked, no payload), and
   `{:error, :captcha_insecure_context}` when the ALTCHA widget cannot run on
   the page at all, because it was not served over HTTPS (see `Altcha`).
@@ -201,6 +202,19 @@ defmodule Tymeslot.Captcha do
         )
 
         {:error, :captcha_insecure_context}
+
+      # Every verification slot on the node was taken: the instance is short
+      # of capacity, which the operator should see, and the visitor failed
+      # nothing, so it is not counted as a failed check. The visitor is asked
+      # to try again, as for one.
+      {:error, :busy} ->
+        SecurityLogger.log_security_event(
+          "captcha_busy",
+          Map.merge(metadata, %{provider: :altcha, form: form, reason: :busy}),
+          :warning
+        )
+
+        {:error, :captcha_failed}
 
       {:error, reason} ->
         SecurityLogger.log_security_event(

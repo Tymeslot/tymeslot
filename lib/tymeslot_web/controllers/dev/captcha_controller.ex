@@ -10,18 +10,20 @@ defmodule TymeslotWeb.Dev.CaptchaController do
   default" does. The values are saved through `Tymeslot.AppSettings.update/1`,
   exactly as the admin settings page saves them, and the answer is `200`
   with the effective values as JSON, in the same vocabulary, and where each
-  comes from (`env`, `db`, `config` or `default`), plus the PBKDF2 cost each
-  ALTCHA difficulty issues:
+  comes from (`env`, `db`, `config` or `default`), plus the Argon2id time
+  cost each ALTCHA difficulty issues and the memory cost (KiB) every
+  challenge carries:
 
       {"provider": "altcha", "booking": "on", "signup": "off",
        "source": {"provider": "db", "booking": "db", "signup": "config"},
-       "costs": {"low": 2500, "standard": 5000, "high": 15000}}
+       "costs": {"low": 1, "standard": 2, "high": 3}, "memory_cost": 8192}
 
-  `cost` (an integer from 1 to 1000000) prices every ALTCHA difficulty at
-  that cost, for timing the widget's solve in a browser at candidate costs.
-  It changes the running node's application environment, not a stored
-  setting, so it lasts until the server restarts or `cost=default` puts back
-  the configured costs.
+  `cost` (an integer from 1 to 1000) prices every ALTCHA difficulty at that
+  time cost, and `memory` (a power of two from 8 to 1048576) sets the memory
+  cost, for timing the widget's solve in a browser at candidate costs. Each
+  changes the running node's application environment, not a stored setting,
+  so it lasts until the server restarts or `cost=default` (`memory=default`)
+  puts back the configured value.
 
   With no parameters it changes nothing and only reports, so a caller can
   read the values first and put back afterwards exactly what it changed: a
@@ -59,20 +61,20 @@ defmodule TymeslotWeb.Dev.CaptchaController do
     "signup" => {:captcha_signup_enabled, @switches ++ [@default]}
   }
 
-  @max_cost 1_000_000
-  # Where the first override keeps the configured costs, for `cost=default` to
-  # put back. Not `compile_env`: the code reloader compiles this module inside
-  # the running node, whose environment may already carry an override.
-  @configured_costs_key {__MODULE__, :configured_costs}
+  @max_cost 1_000
+  @memory_range 8..1_048_576
 
   @spec update(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def update(conn, params) do
     {cost_param, params} = Map.pop(params, "cost")
+    {memory_param, params} = Map.pop(params, "memory")
 
     with {:ok, costs} <- parse_cost(cost_param),
+         {:ok, memory} <- parse_memory(memory_param),
          {:ok, attrs} <- parse(params),
          :ok <- save(attrs) do
-      put_costs(costs)
+      put_override(:costs, costs)
+      put_override(:memory_cost, memory)
       json(conn, current())
     else
       {:error, {:bad_request, detail}} ->
@@ -114,36 +116,57 @@ defmodule TymeslotWeb.Dev.CaptchaController do
     end
   end
 
-  defp put_costs(:unchanged), do: :ok
+  defp parse_memory(nil), do: {:ok, :unchanged}
+  defp parse_memory("default"), do: {:ok, :configured}
 
-  defp put_costs(:configured) do
-    case :persistent_term.get(@configured_costs_key, :none) do
+  defp parse_memory(value) do
+    case Integer.parse(value) do
+      {kib, ""} when kib in @memory_range and Bitwise.band(kib, kib - 1) == 0 ->
+        {:ok, kib}
+
+      _invalid ->
+        {:error,
+         {:bad_request,
+          "memory must be a power of two from #{@memory_range.first} to #{@memory_range.last}, or default"}}
+    end
+  end
+
+  defp put_override(_key, :unchanged), do: :ok
+
+  defp put_override(key, :configured) do
+    case :persistent_term.get(configured_key(key), :none) do
       :none ->
         :ok
 
-      {:configured, costs} ->
-        put_costs_env(costs)
-        :persistent_term.erase(@configured_costs_key)
+      {:configured, value} ->
+        put_env(key, value)
+        :persistent_term.erase(configured_key(key))
     end
   end
 
   # Check-then-put is not atomic: two first overrides arriving at once could
   # both save, the second saving the first's override as configured. Accepted:
   # this is a dev-only route whose caller (one timing script) is sequential.
-  defp put_costs(costs) do
-    if :persistent_term.get(@configured_costs_key, :none) == :none do
-      configured = AppEnv.get_env(:tymeslot, Altcha, [])[:costs]
-      :persistent_term.put(@configured_costs_key, {:configured, configured})
+  defp put_override(key, value) do
+    if :persistent_term.get(configured_key(key), :none) == :none do
+      configured = AppEnv.get_env(:tymeslot, Altcha, [])[key]
+      :persistent_term.put(configured_key(key), {:configured, configured})
     end
 
-    put_costs_env(costs)
+    put_env(key, value)
   end
 
-  defp put_costs_env(costs) do
+  # Where the first override of `key` keeps its configured value, for
+  # `<param>=default` to put back. Not `compile_env`: the code reloader
+  # compiles this module inside the running node, whose environment may
+  # already carry an override.
+  defp configured_key(key), do: {__MODULE__, :configured, key}
+
+  defp put_env(key, value) do
     env = AppEnv.get_env(:tymeslot, Altcha, [])
 
     env =
-      if costs, do: Keyword.put(env, :costs, costs), else: Keyword.delete(env, :costs)
+      if value, do: Keyword.put(env, key, value), else: Keyword.delete(env, key)
 
     Application.put_env(:tymeslot, Altcha, env)
   end
@@ -189,7 +212,8 @@ defmodule TymeslotWeb.Dev.CaptchaController do
         booking: source.(:captcha_booking_enabled),
         signup: source.(:captcha_signup_enabled)
       },
-      costs: Map.new(Choices.altcha_difficulties(), &{&1, Altcha.cost(&1)})
+      costs: Map.new(Choices.altcha_difficulties(), &{&1, Altcha.cost(&1)}),
+      memory_cost: Altcha.memory_cost()
     }
   end
 

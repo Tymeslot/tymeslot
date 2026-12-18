@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     assert Floki.attribute(wrapper, "data-altcha-css") == ["/assets/altcha.css"]
 
     assert Floki.attribute(wrapper, "data-altcha-worker-src") == [
-             "/assets/altcha-pbkdf2-worker.js"
+             "/assets/altcha-argon2id-worker.js"
            ]
 
     assert [strings] = Floki.attribute(wrapper, "data-altcha-strings")

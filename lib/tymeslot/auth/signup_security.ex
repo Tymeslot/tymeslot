@@ -21,7 +21,7 @@ defmodule Tymeslot.Auth.SignupSecurity do
      limit, so the retry is not charged for it.
   4. **Rate limit** — fast per-IP gate that runs before the bot check, so
      bots cannot spend unlimited attempts on it (Google API quota under
-     reCAPTCHA, a PBKDF2 verification per attempt under ALTCHA). The per-address limit is
+     reCAPTCHA, an Argon2id verification per attempt under ALTCHA). The per-address limit is
      not part of the gate: `Tymeslot.Auth.Registration` charges it once the
      input is valid, and answers it without refusing.
   5. **Bot check** (`Tymeslot.Captcha`): the instance's provider,

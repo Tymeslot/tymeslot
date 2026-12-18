@@ -148,8 +148,14 @@ config :tymeslot, TymeslotWeb.Endpoint,
   session_signing_salt: "test_session_signing_salt",
   server: false
 
-# Cheap proof-of-work so tests solve challenges instantly.
-config :tymeslot, Tymeslot.Captcha.Altcha, costs: %{"low" => 1, "standard" => 1, "high" => 2}
+# Cheap proof-of-work so tests solve challenges instantly: Argon2's smallest
+# memory, and one pass (two for "high", so the presets stay distinguishable).
+# Enough verification slots that async tests verifying at once never find
+# them all taken.
+config :tymeslot, Tymeslot.Captcha.Altcha,
+  costs: %{"low" => 1, "standard" => 1, "high" => 2},
+  memory_cost: 8,
+  max_concurrent_verifications: 64
 
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.
