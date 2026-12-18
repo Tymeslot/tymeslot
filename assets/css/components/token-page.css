@@ -33,3 +33,28 @@
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* The abuse report link, small and faint in the page's bottom-right corner,
+   as on the booking pages (scheduling/shared/components/legal-links.css). */
+.token-page .report-page-link {
+  position: fixed;
+  right: var(--spacing-3);
+  bottom: var(--spacing-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-neutral-700);
+  text-decoration: none;
+  opacity: 0.5;
+}
+
+.token-page .report-page-link:hover,
+.token-page .report-page-link:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.token-page .report-page-link:focus-visible {
+  outline: 2px solid var(--color-primary-700);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}

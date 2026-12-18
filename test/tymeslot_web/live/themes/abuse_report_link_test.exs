@@ -1,9 +1,8 @@
 defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   @moduledoc """
-  The "Report this page" link at the foot of every public page a guest
-  reaches, on every shipped theme, while abuse reports are on: it leads to
-  the host's report form, naming the poll on a poll's page, and is absent
-  while reports are off.
+  The faint "Report this page" link on every shipped theme, while abuse
+  reports are on: it leads to the host's report form, naming the poll on a
+  poll's page. No page shows it while reports are off.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -20,7 +19,7 @@ defmodule TymeslotWeb.Live.Themes.AbuseReportLinkTest do
   alias Tymeslot.TestMocks
   alias TymeslotWeb.ThemeTestMatrix
 
-  @link "footer[data-testid='legal-links'] a[data-testid='report-page-link']"
+  @link "a[data-testid='report-page-link']"
 
   setup :verify_on_exit!
 
