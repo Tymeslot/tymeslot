@@ -124,6 +124,19 @@ defmodule TymeslotWeb.TelemetryTest do
     end
   end
 
+  describe "the router dispatch metrics" do
+    for name <- [
+          [:phoenix, :router_dispatch, :stop, :duration],
+          [:phoenix, :router_dispatch, :exception, :count]
+        ] do
+      test "#{Enum.join(name, ".")} measures the matched route, not a forward to its router" do
+        assert %{label: "/login"} = datapoint(unquote(name), %{route: "/login", log: :debug})
+
+        assert datapoint(unquote(name), %{route: "/", log: :debug, forward: []}) == nil
+      end
+    end
+  end
+
   defp datapoint(name, metadata) do
     metric = Enum.find(Telemetry.metrics(), &(&1.name == name))
 

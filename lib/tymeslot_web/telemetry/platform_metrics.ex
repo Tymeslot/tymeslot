@@ -32,11 +32,13 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       ),
       summary("phoenix.router_dispatch.stop.duration",
         tags: [:route],
+        drop: &forwarded?/1,
         unit: {:native, :millisecond},
         description: "Time the matched route took to answer, by route"
       ),
       counter("phoenix.router_dispatch.exception.count",
         tags: [:route],
+        drop: &forwarded?/1,
         description: "Requests whose route raised, by route"
       ),
       summary("phoenix.socket_connected.duration",
@@ -176,6 +178,11 @@ defmodule TymeslotWeb.Telemetry.PlatformMetrics do
       last_value("vm.system_counts.port_count", description: "Open ports and sockets")
     ]
   end
+
+  # A router that forwards to another emits a dispatch event for the forward as
+  # well as the one the inner router emits for the route it matched, so only the
+  # matched route's event is measured. Phoenix marks a forward's with `:forward`.
+  defp forwarded?(metadata), do: is_map_key(metadata, :forward)
 
   defp status_class(%{conn: %Plug.Conn{status: status}}) when is_integer(status),
     do: %{status_class: "#{div(status, 100)}xx"}
