@@ -41,12 +41,14 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeWebhookFixtures
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
 
   @account "acct_GROUP"
   @submit_price "[data-testid='submit-price']"
+  @step [:tymeslot, :booking_flow, :step_completed]
   @checkout_url "https://checkout.stripe.com/c/pay/cs_GROUP"
 
   setup :verify_on_exit!
@@ -150,10 +152,12 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       expect_checkout("cs_GROUP")
       view = open_form(conn, "/#{profile.username}?timezone=UTC")
       add_guest(view, "friend@example.com")
+      TelemetryCapture.attach([@step])
 
       submit(view)
 
       assert_redirect(view, @checkout_url, 5_000)
+      assert_received {@step, _ref, %{count: 1}, %{fact: :attendee, embedded: false}}
 
       assert [%SeatHoldSchema{status: :held, seats: 2, email: "pat@example.com"}] =
                Repo.all(SeatHoldSchema)
@@ -202,7 +206,9 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
     @tag :capture_log
     test "an embedded paid seat confirms in the iframe when payment lands",
          %{conn: conn, profile: profile} do
+      TelemetryCapture.attach([@step])
       {view, hold} = submit_embedded(conn, profile, "cs_GROUP_PAID")
+      assert_received {@step, _ref, %{count: 1}, %{fact: :attendee, embedded: true}}
       assert %SeatHoldSchema{seats: 2, name: "Pay Pat", email: "pat@example.com"} = hold
       topic = SeatHolds.topic(hold.id)
       assert subscribed?(view, topic)
@@ -218,6 +224,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       {:seat, token} = Meetings.booker_calendar(seat)
 
       assert has_element?(view, "[data-testid='confirmation-heading']")
+      refute_received {@step, _ref, _measurements, %{fact: :attendee}}
       assert has_element?(view, "a[href='/seat/#{token}/calendar.ics']")
       assert has_element?(view, "[data-testid='confirmation-paid']", "€40.00")
       assert has_element?(view, "[data-testid='confirmation-location']", "Main Hall")

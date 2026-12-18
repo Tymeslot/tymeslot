@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
   alias Tymeslot.Security.InputProcessor
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
+  alias TymeslotWeb.Live.Scheduling.Telemetry
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Progress
@@ -63,10 +64,13 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
       {:ok, socket} ->
         {:noreply, transition_fun.(socket, :confirmation, %{})}
 
+      # Payment is due, at Stripe or in a tab of its own: the booker has given
+      # their details, whether or not they go on to pay.
       {:redirect, socket} ->
-        {:noreply, socket}
+        {:noreply, Telemetry.steps_completed(socket, [:attendee])}
 
       {:awaiting_payment, socket} ->
+        socket = Telemetry.steps_completed(socket, [:attendee])
         {:noreply, transition_fun.(socket, :awaiting_payment, %{})}
 
       {:slot_taken, socket} ->

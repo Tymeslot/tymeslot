@@ -9,6 +9,8 @@ defmodule TymeslotWeb.Live.Scheduling.Telemetry do
   signed in as them), and a page whose URL only claims preview mode.
   """
 
+  import Phoenix.Component, only: [assign: 3]
+
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Demo
   alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
@@ -62,21 +64,32 @@ defmodule TymeslotWeb.Live.Scheduling.Telemetry do
   end
 
   @doc """
-  Emits `[:tymeslot, :booking_flow, :step_completed]` when the visitor
-  completes `fact`, one of the things a booking collects, on the page of
+  Emits `[:tymeslot, :booking_flow, :step_completed]` for each of `facts`, the
+  things a booking collects, that the visitor has completed on the page of
   `socket`, tagged with the page's `theme` and whether it is `embedded`.
-  """
-  @spec step_completed(Socket.t(), atom()) :: :ok
-  def step_completed(%Socket{assigns: assigns} = socket, fact) when is_atom(fact) do
-    if visitor?(socket) do
-      :telemetry.execute([:tymeslot, :booking_flow, :step_completed], %{count: 1}, %{
-        fact: if(fact in @facts, do: fact, else: :other),
-        theme: ThemeTelemetry.tag(assigns[:theme_key]),
-        embedded: assigns[:embedded] == true
-      })
-    end
 
-    :ok
+  Each is counted once per page view: the facts reported are kept in the
+  `:journey_reported` assign of the socket returned.
+  """
+  @spec steps_completed(Socket.t(), [atom()]) :: Socket.t()
+  def steps_completed(%Socket{} = socket, facts) do
+    reported = socket.assigns[:journey_reported] || MapSet.new()
+    fresh = Enum.reject(facts, &MapSet.member?(reported, &1))
+
+    if fresh != [] and visitor?(socket) do
+      Enum.each(fresh, &step_completed(socket, &1))
+      assign(socket, :journey_reported, MapSet.union(reported, MapSet.new(fresh)))
+    else
+      socket
+    end
+  end
+
+  defp step_completed(%Socket{assigns: assigns}, fact) do
+    :telemetry.execute([:tymeslot, :booking_flow, :step_completed], %{count: 1}, %{
+      fact: if(fact in @facts, do: fact, else: :other),
+      theme: ThemeTelemetry.tag(assigns[:theme_key]),
+      embedded: assigns[:embedded] == true
+    })
   end
 
   @doc """
