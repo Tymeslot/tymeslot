@@ -24,7 +24,10 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
+
+  @refund_event [:tymeslot, :meeting_payments, :refund]
 
   setup :capture_scoped_admin_alerts
 
@@ -229,7 +232,17 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
         |> Map.merge(%{"status" => "failed", "charge" => %{"amount_refunded" => 0}})
       )
 
+      ref = TelemetryCapture.attach([@refund_event])
+
       assert {:error, :refund_failed} = Refunds.execute(refund, [])
+
+      # Two rows record it, the legacy refund and the request that found it
+      # ended, but one refund failed.
+      assert_received {@refund_event, ^ref, %{count: 1}, %{result: :failed}}
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
+      refund_id = refund.id
+      assert_received {:send_alert, :refund_failed, %{refund_id: ^refund_id}}
+      refute_received {:send_alert, :refund_failed, _context}
 
       assert [%{path: retrieve_path}] = StripeStub.requests(:retrieve_refund)
       assert retrieve_path =~ "re_LEGACY"

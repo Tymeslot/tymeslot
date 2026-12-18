@@ -224,11 +224,13 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   Stripe reports it `failed` or `canceled`: the money went back to the
   host. In one transaction under the payment's row lock the refund is
   recorded and its amount taken off the refunds made, down to Stripe's
-  total for the charge at most (`RefundedTotal.with_legacy_refund_failed/3`);
-  then the failure is reported (`FailureNotice.deliver/2`), with code
-  `"refund_<status>"`. The record is what makes the amount come off once:
-  a refund already recorded is `{:ok, nil}`, and so is one naming another
-  payment.
+  total for the charge at most (`RefundedTotal.with_legacy_refund_failed/3`).
+  The record, whose failure code is `"refund_<status>"`, is what makes the
+  amount come off once: a refund already recorded is `{:ok, nil}`, and so is
+  one naming another payment.
+
+  Reporting the failure is the caller's: reconciliation reports the record,
+  while an attempt that finds it reports the row it fails for it.
 
   The charge's total bounds the fall, so `stripe_refund` without its charge
   expanded (a refund Stripe will no longer read, settled from the event's
@@ -259,8 +261,6 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
         failure_code: code
       )
 
-      FailureNotice.deliver(failed, code)
-      Telemetry.refund(:failed)
       {:ok, failed}
     else
       :left -> {:ok, nil}
@@ -444,7 +444,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     do: record_external(payment, stripe_refund)
 
   defp carry_out(payment, {:fail_legacy, stripe_refund}),
-    do: fail_legacy(payment, stripe_refund)
+    do: payment |> fail_legacy(stripe_refund) |> report_failed_legacy()
 
   defp carry_out(_payment, {:duplicate, refund, stripe_refund}) do
     FailureNotice.duplicated(refund, stripe_refund)
@@ -545,4 +545,12 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   defp made_at(_stripe_refund), do: now()
 
   defp now, do: DateTime.utc_now(:second)
+
+  defp report_failed_legacy({:ok, %RefundSchema{} = failed} = result) do
+    FailureNotice.deliver(failed, failed.failure_code)
+    Telemetry.refund(:failed)
+    result
+  end
+
+  defp report_failed_legacy(result), do: result
 end
