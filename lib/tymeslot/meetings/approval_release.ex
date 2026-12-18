@@ -107,16 +107,17 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     {withdrawn_by, extra_changes} = Keyword.pop(extra_changes, :withdrawn_by, :attendee)
 
     case SeriesApproval.for_session(meeting, {:withdraw, withdrawn_by, extra_changes}) do
-      :not_in_series -> withdraw_one(meeting, extra_changes)
+      :not_in_series -> withdraw_one(meeting, withdrawn_by, extra_changes)
       answered -> answered
     end
   end
 
-  defp withdraw_one(meeting, extra_changes) do
+  defp withdraw_one(meeting, withdrawn_by, extra_changes) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     changes = [status: :cancelled, cancelled_at: now] ++ extra_changes
 
     with_released_meeting(meeting, changes, fn released ->
+      Telemetry.request_withdrawn(withdrawn_by)
       clear_released_request(released)
 
       CommittedStep.run(released, "refund unapproved request", fn ->

@@ -79,10 +79,29 @@ defmodule Tymeslot.Meetings.ApprovalTelemetryTest do
       refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
     end
 
-    test "a request the invitee withdraws is not an answer", %{ref: ref} do
-      assert {:ok, _withdrawn} = Approval.withdraw(held_meeting())
+    test "a request the invitee withdraws is not an answer, but is counted as withdrawn once",
+         %{ref: ref} do
+      withdrawn_ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
+      meeting = held_meeting()
+
+      assert {:ok, _withdrawn} = Approval.withdraw(meeting)
+      assert {:error, :not_awaiting_approval} = Approval.withdraw(meeting)
 
       refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+
+      assert_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, %{count: 1},
+                       %{by: :attendee}}
+
+      refute_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, _, _}
+    end
+
+    test "a request whose tentative event the host deleted is withdrawn by the calendar" do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
+
+      assert {:ok, _withdrawn} = Approval.withdraw(held_meeting(), withdrawn_by: :calendar)
+
+      assert_received {[:tymeslot, :booking, :request_withdrawn], ^ref, %{count: 1},
+                       %{by: :calendar}}
     end
 
     test "an approval that is refused counts nothing", %{ref: ref} do

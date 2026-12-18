@@ -424,6 +424,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   # A withdrawn request is cancelled whole: integrations hear one
   # `meeting.series_cancelled`, as they heard one `meeting.series_requested`.
   defp announce_withdrawal(series, released, withdrawn_by) do
+    Telemetry.request_withdrawn(withdrawn_by)
     announce_withdrawal_to_automations(series, released)
     Notifications.schedule_series_cancellation(series, released, cancelled_by(withdrawn_by))
   end

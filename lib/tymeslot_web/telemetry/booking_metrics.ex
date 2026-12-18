@@ -81,6 +81,11 @@ defmodule TymeslotWeb.Telemetry.BookingMetrics do
         tags: [:outcome],
         description: "Booking requests the host approved, declined or left until they expired"
       ),
+      counter("tymeslot.booking.request_withdrawn.count",
+        tags: [:by],
+        description:
+          "Booking requests taken back before an answer: by the booker, by deleting the tentative event from the host's calendar, or by the host cancelling the series"
+      ),
       counter("tymeslot.booking.email_verification.count",
         tags: [:outcome],
         description:

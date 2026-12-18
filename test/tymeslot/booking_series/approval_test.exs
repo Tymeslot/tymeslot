@@ -260,12 +260,19 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
       refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
     end
 
-    test "a series the booker withdraws is not an answer", %{ref: ref} do
+    test "a series the booker withdraws is not an answer, but counts one withdrawal",
+         %{ref: ref} do
+      withdrawn_ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
       %{series: series} = book_three()
 
       assert {:ok, _released} = SeriesApproval.withdraw(series, :attendee)
 
       refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+
+      assert_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, %{count: 1},
+                       %{by: :attendee}}
+
+      refute_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, _, _}
     end
   end
 

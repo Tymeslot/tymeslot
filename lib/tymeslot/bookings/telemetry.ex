@@ -238,6 +238,17 @@ defmodule Tymeslot.Bookings.Telemetry do
   end
 
   @doc """
+  Emits `[:tymeslot, :booking, :request_withdrawn]` for a booking request that
+  ended without an answer before its deadline: `by` is the `:attendee` who took
+  it back, `:calendar` when the host deleted its tentative event, or the
+  `:organizer` cancelling a series. One event ends a whole series request.
+  """
+  @spec request_withdrawn(:attendee | :calendar | :organizer) :: :ok
+  def request_withdrawn(by) when by in [:attendee, :calendar, :organizer] do
+    :telemetry.execute([:tymeslot, :booking, :request_withdrawn], %{count: 1}, %{by: by})
+  end
+
+  @doc """
   Emits `[:tymeslot, :booking, :email_verification]` for a step of the booker's
   email verification: the address confirmed, the hold released unconfirmed at
   its deadline, or the verification email sent again.
