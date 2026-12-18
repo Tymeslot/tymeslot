@@ -92,21 +92,17 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
   has to let legitimate spellings match: trim, lowercase, and reduce a
   language-region tag to its primary language subtag (`de-AT` becomes `de`),
   unless the pair is itself a registered locale (`pt-PT` becomes `pt_PT`).
-  Raw input is length-capped before any work is done on it.
+  Raw input is length-capped before any work is done on it, the header's by
+  `TymeslotWeb.Helpers.AcceptLanguage`.
   """
   alias Tymeslot.Locales
   alias Tymeslot.Locales.WeekStart
+  alias TymeslotWeb.Helpers.AcceptLanguage
   import Plug.Conn
   require Logger
 
   @app_session_key :chosen_locale
   @booking_session_key :booking_chosen_locale
-
-  # Generous for any real language tag (BCP 47 tags in the wild stay well
-  # under this); a longer one in the header is dropped unread.
-  @max_locale_length 35
-  @max_header_length 1000
-  @max_tags_count 20
 
   @spec init(keyword()) :: keyword()
   def init(opts), do: opts
@@ -224,58 +220,18 @@ defmodule TymeslotWeb.Plugs.LocalePlug do
       Locales.acceptable(get_session(conn, @app_session_key), :booking)
   end
 
-  # The header's language tags as sent (`en-US`), highest weight first. Ties
-  # keep header order. Over-long tags are dropped here, before anyone reads
-  # them.
   defp header_tags(conn) do
-    case get_req_header(conn, "accept-language") do
-      [header | _rest] -> parse_accept_language(header)
-      [] -> []
+    case AcceptLanguage.tags(conn) do
+      {:ok, tags} ->
+        tags
+
+      {:error, header} ->
+        Logger.warning("Invalid or oversized Accept-Language header",
+          valid_utf8: String.valid?(header),
+          size: byte_size(header)
+        )
+
+        []
     end
   end
-
-  defp parse_accept_language(header) do
-    if byte_size(header) <= @max_header_length and String.valid?(header) do
-      header
-      |> String.split(",")
-      |> Enum.take(@max_tags_count)
-      |> Enum.flat_map(&parse_language_range/1)
-      |> Enum.sort_by(fn {_tag, weight} -> weight end, :desc)
-      |> Enum.map(fn {tag, _weight} -> tag end)
-      |> Enum.filter(&(byte_size(&1) <= @max_locale_length))
-    else
-      Logger.warning("Invalid or oversized Accept-Language header",
-        valid_utf8: String.valid?(header),
-        size: byte_size(header)
-      )
-
-      []
-    end
-  end
-
-  # RFC 9110: `language-range weight`, where
-  # `weight = OWS ";" OWS "q=" qvalue`. A weight of 0 means "not acceptable",
-  # so such a range is dropped rather than ranked last.
-  defp parse_language_range(range) do
-    case range |> String.split(";") |> Enum.map(&String.trim/1) do
-      [tag] -> weighted(tag, 1.0)
-      [tag, weight] -> weighted(tag, parse_qvalue(weight))
-      _malformed -> []
-    end
-  end
-
-  defp weighted(tag, weight) when is_float(weight) and weight > 0.0 and tag != "",
-    do: [{tag, weight}]
-
-  defp weighted(_tag, _weight), do: []
-
-  # The "q" is case-insensitive; the qvalue must lie in 0..1.
-  defp parse_qvalue(<<q, "=", value::binary>>) when q in [?q, ?Q] do
-    case Float.parse(value) do
-      {weight, ""} when weight >= 0.0 and weight <= 1.0 -> weight
-      _invalid -> nil
-    end
-  end
-
-  defp parse_qvalue(_weight), do: nil
 end
