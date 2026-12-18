@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingPage do
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.PathHandlers
+  alias TymeslotWeb.Themes.Shared.ReportLink
 
   @page_keys [:page_wrapper, :page_parts, :page_navigator]
 
@@ -60,6 +61,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingPage do
       refused_calendars={assigns[:refused_calendars] || []}
       should_show_branding={branding(assigns)}
       legal_links={assigns[:legal_links]}
+      show_report_link={ReportLink.show?(assigns)}
       {Map.take(assigns, [:demo_mode])}
     >
       <DemoThemeSwitcher.switcher

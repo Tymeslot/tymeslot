@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
   alias TymeslotWeb.Themes.Shared.PathHandlers
+  alias TymeslotWeb.Themes.Shared.ReportLink
   alias TymeslotWeb.Themes.Shared.ReschedulePin
   alias TymeslotWeb.Themes.Shared.SchedulingInit
   alias TymeslotWeb.Themes.Shared.SeatMoveLink
@@ -203,7 +204,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
         {:noreply, socket}
       else
         {:ok, socket} = SlotFetchingHandlerComponent.maybe_reload_slots(socket)
-        {:noreply, socket}
+        {:noreply, ReportLink.assign_landing(socket)}
       end
     end
   end
