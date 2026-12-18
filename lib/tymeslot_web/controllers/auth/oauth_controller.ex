@@ -10,6 +10,7 @@ defmodule TymeslotWeb.OAuthController do
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.OAuth.Providers
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RedirectPath
@@ -77,12 +78,13 @@ defmodule TymeslotWeb.OAuthController do
 
   # Every public entry point is rate limited by IP; the violation is logged
   # and answered the same way, so a new action cannot apply half the gate.
-  defp with_rate_limit(conn, action, on_allowed) do
+  defp with_rate_limit(conn, action, on_allowed, on_refused \\ fn -> :ok end) do
     case Auth.check_social_rate_limit(action, ClientIP.request_opts(conn)) do
       :ok ->
         on_allowed.()
 
       {:error, :rate_limited, _message} ->
+        on_refused.()
         {message, redirect_path} = rate_limited_reply(action, conn)
         AuthControllerHelpers.handle_rate_limited(conn, message, redirect_path)
     end
@@ -124,10 +126,14 @@ defmodule TymeslotWeb.OAuthController do
         # Checked again here, not only when the flow starts: a flow begun
         # before an admin switched the provider off must not still sign in.
         if social_auth_enabled?(provider_atom) do
-          with_rate_limit(conn, :callback, fn ->
-            handle_provider_callback(conn, provider_atom, code, state)
-          end)
+          with_rate_limit(
+            conn,
+            :callback,
+            fn -> handle_provider_callback(conn, provider_atom, code, state) end,
+            fn -> Telemetry.oauth_completed(provider_atom, :failure, :rate_limited) end
+          )
         else
+          Telemetry.oauth_completed(provider_atom, :failure, :provider_disabled)
           disabled_redirect(conn, provider_atom)
         end
 
@@ -136,9 +142,13 @@ defmodule TymeslotWeb.OAuthController do
     end
   end
 
-  def callback(conn, %{"provider" => provider}) do
+  # The provider sends no code when it refused the sign-in, or the visitor
+  # declined it there.
+  def callback(conn, %{"provider" => provider} = params) do
     case validate_oauth_provider(provider) do
       {:ok, provider_atom} ->
+        Telemetry.oauth_completed(provider_atom, :failure, codeless_reason(params))
+
         conn
         |> put_flash(
           :error,
@@ -163,6 +173,10 @@ defmodule TymeslotWeb.OAuthController do
     )
     |> redirect(to: get_login_path(conn))
   end
+
+  defp codeless_reason(%{"error" => "access_denied"}), do: :access_denied
+  defp codeless_reason(%{"error" => _error}), do: :oauth_error
+  defp codeless_reason(_params), do: :incomplete_callback
 
   @doc """
   Handles OAuth completion form submission from modal.

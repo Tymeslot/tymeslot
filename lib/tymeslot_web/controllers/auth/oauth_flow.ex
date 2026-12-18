@@ -201,7 +201,8 @@ defmodule TymeslotWeb.OAuthFlow do
     |> carry(conn, provider)
   end
 
-  # One count per provider callback, sign-in or invitation. A callback that
+  # One count per callback that reaches the flow, sign-in or invitation; one
+  # refused before it is counted by `OAuthController`. A callback that
   # sends the visitor on to register succeeded as far as the provider is
   # concerned; one that finds an unverified account is refused a session.
   defp report_callback(result, provider) do
