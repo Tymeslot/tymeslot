@@ -440,16 +440,11 @@ defmodule Tymeslot.Telegram do
   end
 
   @spec auto_disable(TelegramIntegrationSchema.t(), String.t()) ::
-          {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
   def auto_disable(%TelegramIntegrationSchema{} = integration, reason) do
-    with {:ok, _disabled} = result <-
-           TelegramQueries.update_state(integration, %{
-             is_active: false,
-             disabled_at: DateTime.utc_now(),
-             disabled_reason: reason
-           }) do
-      ChannelReport.auto_disabled(reason)
-      result
+    with {:ok, disabled, previous} <- TelegramQueries.auto_disable(integration, reason) do
+      ChannelReport.auto_disabled(previous, reason)
+      {:ok, disabled}
     end
   end
 

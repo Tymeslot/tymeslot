@@ -31,9 +31,7 @@ defmodule Tymeslot.Telegram.ChannelReport do
   @doc "A new integration is connected once it can send."
   @spec created(result()) :: result()
   def created({:ok, %TelegramIntegrationSchema{} = integration} = result) do
-    if TelegramIntegrationSchema.derive_status(integration).status == :active,
-      do: state(result),
-      else: result
+    if sending?(integration), do: state(result), else: result
   end
 
   def created(result), do: result
@@ -41,13 +39,12 @@ defmodule Tymeslot.Telegram.ChannelReport do
   @doc """
   Unlinking the chat leaves the integration sending nothing until one is
   linked again, so it counts as switched off when `previous`, the integration
-  before the write, had a chat. Unlinking one that had none changes nothing.
+  before the write, was sending. Unlinking one that had no chat, or was paused
+  or auto-disabled, stops nothing.
   """
   @spec unlinked(result(), TelegramIntegrationSchema.t()) :: result()
-  def unlinked(result, %TelegramIntegrationSchema{chat_id: nil}), do: result
-
-  def unlinked({:ok, _integration} = result, %TelegramIntegrationSchema{}) do
-    Telemetry.channel_changed(:telegram, :disabled)
+  def unlinked({:ok, _integration} = result, %TelegramIntegrationSchema{} = previous) do
+    if sending?(previous), do: Telemetry.channel_changed(:telegram, :disabled)
     result
   end
 
@@ -65,20 +62,31 @@ defmodule Tymeslot.Telegram.ChannelReport do
   """
   @spec linked(TelegramIntegrationSchema.t()) :: :ok
   def linked(%TelegramIntegrationSchema{} = updated) do
-    if TelegramIntegrationSchema.derive_status(updated).status == :active,
+    if sending?(updated),
       do: Telemetry.channel_changed(:telegram, :connected),
       else: :ok
   end
 
   @doc """
-  The integration was switched off by the system for `reason`. Only the
-  failure limit is a reason the other channels share; a revoked token and an
-  unreachable chat (kicked, or gone) are counted as Slack's equivalents, and
-  a user who blocked the bot is Telegram's own.
+  The integration was switched off by the system for `reason`, which counts
+  when `previous`, the integration before the write, was sending; it is `nil`
+  for one auto-disabled already.
+
+  Only the failure limit is a reason the other channels share; a revoked token
+  and an unreachable chat (kicked, or gone) are counted as Slack's equivalents,
+  and a user who blocked the bot is Telegram's own.
   """
-  @spec auto_disabled(String.t()) :: :ok
-  def auto_disabled(reason),
-    do: Telemetry.channel_changed(:telegram, :disabled, disable_reason(reason))
+  @spec auto_disabled(TelegramIntegrationSchema.t() | nil, String.t()) :: :ok
+  def auto_disabled(previous, reason) do
+    if sending?(previous),
+      do: Telemetry.channel_changed(:telegram, :disabled, disable_reason(reason)),
+      else: :ok
+  end
+
+  defp sending?(nil), do: false
+
+  defp sending?(integration),
+    do: TelegramIntegrationSchema.derive_status(integration).status == :active
 
   defp disable_reason("too_many_failures"), do: :failure_limit
   defp disable_reason("invalid_token"), do: :token_revoked

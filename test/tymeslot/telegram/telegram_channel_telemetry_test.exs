@@ -157,6 +157,27 @@ defmodule Tymeslot.TelegramChannelTelemetryTest do
     refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
   end
 
+  test "unlinking an integration its owner had paused reports nothing more", %{ref: ref} do
+    integration =
+      insert(:telegram_integration, bot_mode: :shared, chat_id: "123456", is_active: false)
+
+    assert {:ok, %{chat_id: nil}} = Telegram.disconnect_integration(integration)
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
+  test "two deliveries failing for good together disable it once", %{ref: ref} do
+    integration = insert(:telegram_integration)
+
+    assert {:ok, _disabled} = Telegram.auto_disable(integration, "bot_blocked")
+    assert {:ok, still_disabled} = Telegram.auto_disable(integration, "too_many_failures")
+
+    assert %{status: :auto_disabled, disabled_reason: "bot_blocked"} = still_disabled
+
+    assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{reason: :bot_blocked}}
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
   test "reconnecting reports nothing until the new chat is linked", %{ref: ref} do
     integration = insert(:telegram_integration, bot_mode: :shared, chat_id: "123456")
 

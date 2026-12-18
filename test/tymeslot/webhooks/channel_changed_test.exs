@@ -94,6 +94,18 @@ defmodule Tymeslot.Webhooks.ChannelChangedTest do
       refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
     end
 
+    test "two deliveries failing for good at the limit disable it once", %{user: user, ref: ref} do
+      webhook = insert(:webhook, user: user, failure_count: WebhookSchema.max_failure_count() - 1)
+
+      assert {:ok, %{is_active: false}} = Webhooks.record_delivery_failure(webhook, "HTTP 500")
+      assert {:ok, %{is_active: false}} = Webhooks.record_delivery_failure(webhook, "HTTP 502")
+
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _,
+                       %{change: :disabled, reason: :failure_limit}}
+
+      refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+    end
+
     test "reaching the failure limit disables it for that reason, once", %{user: user, ref: ref} do
       webhook = new_webhook(user)
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}

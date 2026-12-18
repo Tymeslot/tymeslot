@@ -193,15 +193,21 @@ defmodule Tymeslot.Webhooks do
   def record_delivery_failure(webhook, reason) do
     with {:ok, updated} <- WebhookQueries.increment_failure_count(webhook, reason) do
       if updated.failure_count >= WebhookSchema.max_failure_count() do
-        disabled_reason = DisableReason.failure_limit(reason)
-
-        with {:ok, _disabled} = result <- WebhookQueries.disable_webhook(updated, disabled_reason) do
-          Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(disabled_reason))
-          result
-        end
+        auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
       end
+    end
+  end
+
+  # Counted only when it was the failure that stopped the webhook, not when
+  # its owner had paused it or a concurrent failure got there first.
+  defp auto_disable(webhook, reason) do
+    with {:ok, disabled, previous} <- WebhookQueries.disable_webhook(webhook, reason) do
+      if match?(%WebhookSchema{is_active: true}, previous),
+        do: Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(reason))
+
+      {:ok, disabled}
     end
   end
 

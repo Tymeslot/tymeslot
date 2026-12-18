@@ -291,7 +291,7 @@ defmodule Tymeslot.Slack do
           | {:error, Ecto.Changeset.t() | :insufficient_plan | :feature_access_checker_failed}
   def disconnect(%SlackIntegrationSchema{} = integration) do
     with {:ok, _disconnected} = result <- SlackQueries.disconnect(integration) do
-      Telemetry.channel_changed(:slack, :disabled)
+      if sending?(integration), do: Telemetry.channel_changed(:slack, :disabled)
       result
     end
   end
@@ -445,18 +445,20 @@ defmodule Tymeslot.Slack do
   end
 
   @spec auto_disable(SlackIntegrationSchema.t(), String.t()) ::
-          {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
+          {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t() | :not_found}
   def auto_disable(%SlackIntegrationSchema{} = integration, reason) do
-    with {:ok, _disabled} = result <-
-           SlackQueries.update_state(integration, %{
-             is_active: false,
-             disabled_at: DateTime.utc_now(),
-             disabled_reason: reason
-           }) do
-      Telemetry.channel_changed(:slack, :disabled, DisableReason.kind(reason))
-      result
+    with {:ok, disabled, previous} <- SlackQueries.auto_disable(integration, reason) do
+      if sending?(previous),
+        do: Telemetry.channel_changed(:slack, :disabled, DisableReason.kind(reason))
+
+      {:ok, disabled}
     end
   end
+
+  # Whether an integration being switched off stops anything: one paused, waiting
+  # for a channel or (`nil`) auto-disabled already was sending nothing.
+  defp sending?(nil), do: false
+  defp sending?(integration), do: SlackIntegrationSchema.status(integration) == :active
 
   # ============================================================================
   # Delivery logs
