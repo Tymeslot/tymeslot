@@ -58,7 +58,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   unless the provider itself reported it ended: then `made` is the older
   word. One already `succeeded`, or failed by the provider, is
   `{:ok, refund, :already_settled}` and nothing else happens. Returns
-  `{:error, :stripe_refund_taken}` for a provider's refund another row
+  `{:error, :provider_refund_taken}` for a provider's refund another row
   records, and `{:error, :not_found}` for a refund gone.
   """
   @spec settle_succeeded(RefundSchema.t(), Refund.t()) :: settled() | {:error, term()}
@@ -68,7 +68,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   end
 
   defp record_succeeded(refund, made, charge_total) do
-    attrs = %{status: :succeeded, stripe_refund_id: made.id, settled_at: now()}
+    attrs = %{status: :succeeded, provider_refund_id: made.id, settled_at: now()}
 
     recorded =
       Repo.transaction(fn ->
@@ -119,7 +119,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     attrs = %{
       status: :failed,
       failure_code: code,
-      stripe_refund_id: provider_refund_id,
+      provider_refund_id: provider_refund_id,
       settled_at: now()
     }
 
@@ -205,14 +205,14 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
       RefundSchema.external_changeset(%RefundSchema{}, %{
         booking_payment_id: payment_id,
         amount_cents: made.amount_cents,
-        stripe_refund_id: made.id,
+        provider_refund_id: made.id,
         settled_at: made.created_at || now()
       })
 
     with {:ok, charge_total} <- charge_total(made, payment_id) do
       Repo.transaction(fn ->
         with {:ok, locked} <- BookingPaymentQueries.get_for_update(payment_id),
-             {:ok, %RefundSchema{} = recorded} <- RefundQueries.insert_from_stripe(changeset),
+             {:ok, %RefundSchema{} = recorded} <- RefundQueries.insert_reported(changeset),
              {:ok, _updated} <-
                record_refunded(locked, charge_total, recorded.amount_cents, :external_refund) do
           recorded
@@ -251,7 +251,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
       RefundSchema.legacy_failed_changeset(%RefundSchema{}, %{
         booking_payment_id: payment_id,
         amount_cents: ended.amount_cents,
-        stripe_refund_id: ended.id,
+        provider_refund_id: ended.id,
         failure_code: code,
         settled_at: now()
       })
@@ -263,7 +263,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
       Logger.warning("Refund made before refunds were recorded has failed; taken off",
         refund_id: failed.id,
         booking_payment_id: payment_id,
-        stripe_refund_id: failed.stripe_refund_id,
+        stripe_refund_id: failed.provider_refund_id,
         failure_code: code
       )
 
@@ -277,7 +277,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   defp record_legacy_failed(payment_id, changeset, charge_total) do
     Repo.transaction(fn ->
       with {:ok, locked} <- BookingPaymentQueries.get_for_update(payment_id),
-           {:ok, %RefundSchema{} = failed} <- RefundQueries.insert_from_stripe(changeset),
+           {:ok, %RefundSchema{} = failed} <- RefundQueries.insert_reported(changeset),
            {:ok, _updated} <-
              write_figures(
                locked,
@@ -407,7 +407,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     |> RefundReconciliation.plan(reported)
     |> Enum.reduce_while(:ok, fn action, :ok ->
       case carry_out(payment, action) do
-        {:error, :stripe_refund_taken} ->
+        {:error, :provider_refund_taken} ->
           Logger.error("Stripe refund already recorded on another refund",
             booking_payment_id: payment.id,
             stripe_refund_id: elem(action, 2).id
@@ -538,7 +538,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
     Logger.warning("Refund settled failed was made at Stripe after all; recorded",
       refund_id: settled.id,
       failure_code: failed.failure_code,
-      stripe_refund_id: settled.stripe_refund_id
+      stripe_refund_id: settled.provider_refund_id
     )
 
     FailureNotice.reversed(settled, failed.failure_code)

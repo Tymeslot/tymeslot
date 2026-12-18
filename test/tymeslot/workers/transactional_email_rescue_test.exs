@@ -26,7 +26,7 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
       meeting_type_name: "Discovery Call",
       amount_cents: 5000,
       currency: "eur",
-      stripe_account_id: "acct_TEST",
+      provider_account_id: "acct_TEST",
       paid_at: DateTime.utc_now(:second)
     }
 
@@ -53,7 +53,7 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
 
   test "SendChargeDisputeOpened sends the dispute email once across a rescue" do
     payment =
-      insert_payment(%{status: :disputed, stripe_charge_id: "ch_DISPUTED"})
+      insert_payment(%{status: :disputed, provider_charge_id: "ch_DISPUTED"})
 
     job =
       persisted_job(SendChargeDisputeOpened, %{
@@ -73,7 +73,7 @@ defmodule Tymeslot.Workers.TransactionalEmailRescueTest do
     account =
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_RESTRICTED_RESCUE",
+        provider_account_id: "acct_RESTRICTED_RESCUE",
         country: "ch",
         default_currency: "chf",
         charges_enabled: false,

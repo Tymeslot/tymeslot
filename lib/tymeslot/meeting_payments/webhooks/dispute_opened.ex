@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
   the late event still carries the open status it was created with.
   Applying it would reopen a settled dispute that no further event will
   close, and email the host about it a second time. The guard keys on the
-  dispute id (`stripe_dispute_id`, `dispute_closed_at`), not on the row's
+  dispute id (`provider_dispute_id`, `dispute_closed_at`), not on the row's
   status: a refund keeps a payment `disputed`, so the status
   alone cannot tell a live dispute from a stale event.
 
@@ -81,7 +81,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
   defp mark_disputed(payment, event_id, %Dispute{id: dispute_id} = dispute) do
     result =
       LockedPayment.run(payment, event_id, fn
-        %BookingPaymentSchema{stripe_dispute_id: ^dispute_id, dispute_closed_at: %DateTime{}}
+        %BookingPaymentSchema{provider_dispute_id: ^dispute_id, dispute_closed_at: %DateTime{}}
         when is_binary(dispute_id) ->
           {:ok, :dispute_already_closed}
 
@@ -89,7 +89,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
           attrs = %{
             status: :disputed,
             last_event_id: event_id,
-            stripe_dispute_id: dispute_id,
+            provider_dispute_id: dispute_id,
             dispute_closed_at: nil
           }
 

@@ -35,21 +35,23 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueriesTest do
     refute deleted.charges_enabled
   end
 
-  test "by_stripe_account_id finds row" do
+  test "by_provider_account finds row" do
     user = insert(:user)
     {:ok, _account} = ConnectAccountQueries.insert_placeholder(user.id)
 
     live = ConnectAccountQueries.live_for_user(user.id)
-    {:ok, account} = ConnectAccountQueries.update(live, %{stripe_account_id: "acct_xyz"})
+    {:ok, account} = ConnectAccountQueries.update(live, %{provider_account_id: "acct_xyz"})
 
     assert found = ConnectAccountQueries.by_provider_account(:stripe, "acct_xyz")
     assert found.id == account.id
   end
 
-  test "by_stripe_account_id excludes soft-deleted rows" do
+  test "by_provider_account excludes soft-deleted rows" do
     user = insert(:user)
     {:ok, account} = ConnectAccountQueries.insert_placeholder(user.id)
-    {:ok, _updated} = ConnectAccountQueries.update(account, %{stripe_account_id: "acct_soft_del"})
+
+    {:ok, _updated} =
+      ConnectAccountQueries.update(account, %{provider_account_id: "acct_soft_del"})
 
     now = DateTime.utc_now(:second)
     ConnectAccountQueries.soft_delete_for_user(user.id, now)

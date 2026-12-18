@@ -130,7 +130,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: SeatCheckoutTestHelpers.account(),
+      provider_account_id: SeatCheckoutTestHelpers.account(),
       default_currency: "eur",
       charges_enabled: true
     )

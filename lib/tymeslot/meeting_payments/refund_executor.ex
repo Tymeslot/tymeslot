@@ -149,12 +149,12 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp settled(%RefundSchema{status: :failed}), do: {:error, :refund_failed}
   defp settled(%RefundSchema{status: :pending} = refund), do: {:pending, refund}
 
-  defp with_charge(refund, %{stripe_charge_id: charge} = payment, opts)
+  defp with_charge(refund, %{provider_charge_id: charge} = payment, opts)
        when is_binary(charge) and charge != "",
        do: attempt(refund, payment, opts)
 
   defp with_charge(refund, payment, opts) do
-    case ChargeBackfill.backfill(payment, payment.stripe_payment_intent_id) do
+    case ChargeBackfill.backfill(payment, payment.provider_payment_id) do
       {:ok, payment} ->
         attempt(refund, payment, opts)
 
@@ -231,7 +231,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp replayed({:ok, %Refund{id: id}}, payment) when is_binary(id) do
     provider = Providers.module_for(payment)
 
-    case provider.fetch_refund(id, payment.stripe_account_id) do
+    case provider.fetch_refund(id, payment.provider_account_id) do
       {:ok, made} -> made_outcome(made, payment)
       {:error, reason} -> provider.refund_read_failure(reason)
     end
@@ -280,8 +280,8 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp made_earlier(refund, payment) do
     with {:ok, %{refunds: refunds, more?: more?}} <-
            Providers.module_for(payment).list_refunds(
-             payment.stripe_charge_id,
-             payment.stripe_account_id
+             payment.provider_charge_id,
+             payment.provider_account_id
            ) do
       if more? do
         Logger.warning("Charge has more refunds than one page lists",
@@ -303,7 +303,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   defp made_for?(%Refund{row_id: nil} = made, refund),
     do:
       RefundReconciliation.made_under_legacy_key?(refund, made) and
-        unowned?(RefundQueries.by_stripe_refund_id(made.id))
+        unowned?(RefundQueries.by_provider_refund_id(made.id))
 
   defp made_for?(%Refund{row_id: row_id}, refund), do: row_id == refund.id
 
@@ -336,8 +336,8 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
   defp request(refund, payment, idempotency, row_id) do
     %RefundRequest{
-      charge_id: payment.stripe_charge_id,
-      account_id: payment.stripe_account_id,
+      charge_id: payment.provider_charge_id,
+      account_id: payment.provider_account_id,
       amount_cents: refund.amount_cents,
       reason: refund.reason,
       metadata: metadata(payment),
@@ -382,8 +382,8 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
 
   defp conclude({:failed, code}, refund, _payment, _opts), do: fail(refund, code)
 
-  defp conclude({:failed, code, stripe_refund_id}, refund, _payment, _opts),
-    do: fail(refund, code, stripe_refund_id)
+  defp conclude({:failed, code, provider_refund_id}, refund, _payment, _opts),
+    do: fail(refund, code, provider_refund_id)
 
   defp conclude({:unlistable, reason}, refund, _payment, _opts) do
     Logger.warning("Refund attempt cannot read the charge's refunds, left pending",
@@ -423,11 +423,11 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
   # A refund the provider ended records the provider's id for it, which marks
   # the failure as its verdict on it (`RefundSchema.ended_by_provider_codes/0`).
   # One another row already holds is failed without it.
-  defp fail(claimed, code, stripe_refund_id \\ nil) do
+  defp fail(claimed, code, provider_refund_id \\ nil) do
     attrs = %{
       status: :failed,
       failure_code: code,
-      stripe_refund_id: stripe_refund_id,
+      provider_refund_id: provider_refund_id,
       settled_at: now()
     }
 
@@ -437,7 +437,7 @@ defmodule Tymeslot.MeetingPayments.RefundExecutor do
         Telemetry.refund(:failed)
         {:error, :refund_failed}
 
-      {:error, :stripe_refund_taken} ->
+      {:error, :provider_refund_taken} ->
         fail(claimed, code)
 
       {:error, :not_pending} ->

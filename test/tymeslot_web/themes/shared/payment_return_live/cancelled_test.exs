@@ -121,8 +121,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_account_id: "acct_TEST",
-        stripe_checkout_session_id: "cs_CANCELLED_RETURN"
+        provider_account_id: "acct_TEST",
+        provider_checkout_id: "cs_CANCELLED_RETURN"
       )
 
       # Whichever mount finds the checkout still open ends it at Stripe.

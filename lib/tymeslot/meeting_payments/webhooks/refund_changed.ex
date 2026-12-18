@@ -63,7 +63,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundChanged do
   defp current(%Refund{id: id} = refund, payment) when is_binary(id) do
     provider = Providers.module_for(payment)
 
-    case provider.fetch_refund(id, payment.stripe_account_id) do
+    case provider.fetch_refund(id, payment.provider_account_id) do
       {:ok, current} ->
         {:ok, [current]}
 

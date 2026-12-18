@@ -22,10 +22,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "transitions a paid booking_payment to disputed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_DISPUTED"
+          provider_charge_id: "ch_DISPUTED"
         )
 
       event = dispute_event("evt_DISPUTE", "ch_DISPUTED")
@@ -40,11 +40,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "preserves refunded_amount_cents on a partially_refunded booking_payment" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :partially_refunded,
           amount_cents: 5000,
           refunded_amount_cents: 1500,
-          stripe_charge_id: "ch_PART_DISP"
+          provider_charge_id: "ch_PART_DISP"
         )
 
       event = dispute_event("evt_PART_DISP", "ch_PART_DISP")
@@ -59,10 +59,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "is idempotent — replaying the same event id is a no-op" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_REPLAY_DISP",
+          provider_charge_id: "ch_REPLAY_DISP",
           last_event_id: "evt_REPLAY_DISP"
         )
 
@@ -86,11 +86,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
       # (captured at session creation), so the dispute must match on that.
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: "pi_RACE_DISP"
+          provider_charge_id: nil,
+          provider_payment_id: "pi_RACE_DISP"
         )
 
       event = %{
@@ -120,10 +120,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "enqueues the host dispute email after marking disputed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_EMAIL_DISP"
+          provider_charge_id: "ch_EMAIL_DISP"
         )
 
       event = dispute_event("evt_EMAIL_DISP", "ch_EMAIL_DISP")
@@ -139,10 +139,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "does not enqueue the email when replaying the same event id" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_REPLAY_NOEMAIL",
+          provider_charge_id: "ch_REPLAY_NOEMAIL",
           last_event_id: "evt_REPLAY_NOEMAIL"
         )
 
@@ -164,10 +164,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
       test "#{status} leaves the payment paid and does not email the host" do
         bp =
           insert(:booking_payment,
-            stripe_account_id: @account,
+            provider_account_id: @account,
             status: :paid,
             amount_cents: 5000,
-            stripe_charge_id: "ch_SETTLED_#{unquote(status)}"
+            provider_charge_id: "ch_SETTLED_#{unquote(status)}"
           )
 
         event =
@@ -187,10 +187,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "an open inquiry is still recorded as disputed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_INQUIRY_OPEN"
+          provider_charge_id: "ch_INQUIRY_OPEN"
         )
 
       event =
@@ -261,7 +261,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :disputed
-      assert reloaded.stripe_dispute_id == "dp_SECOND"
+      assert reloaded.provider_dispute_id == "dp_SECOND"
       assert reloaded.dispute_closed_at == nil
       assert_enqueued(worker: SendChargeDisputeOpened, args: %{booking_payment_id: bp.id})
     end
@@ -271,11 +271,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "a transient intent lookup answers retry_later and marks nothing" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: nil
+          provider_charge_id: nil,
+          provider_payment_id: nil
         )
 
       StripeStub.stub(:retrieve_payment_intent, {:transport_error, :closed})
@@ -299,10 +299,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
     test "neither marks the booking disputed nor emails the host" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_FOREIGN_DISP"
+          provider_charge_id: "ch_FOREIGN_DISP"
         )
 
       event =
@@ -340,10 +340,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreate
 
   defp paid_payment(charge_id) do
     insert(:booking_payment,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       status: :paid,
       amount_cents: 5000,
-      stripe_charge_id: charge_id
+      provider_charge_id: charge_id
     )
   end
 

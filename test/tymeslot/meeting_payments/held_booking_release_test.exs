@@ -105,8 +105,8 @@ defmodule Tymeslot.MeetingPayments.HeldBookingReleaseTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: host.id,
-      stripe_account_id: @account,
-      stripe_checkout_session_id: "cs_HELD_#{meeting.id}"
+      provider_account_id: @account,
+      provider_checkout_id: "cs_HELD_#{meeting.id}"
     )
 
     meeting

@@ -192,7 +192,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
       held_seat(ctx, session, [email: "payer@example.com", start_time: session.start_time],
         attendee_name: "Pat Payer",
         attendee_email: "payer@example.com",
-        stripe_charge_id: "ch_MOVED"
+        provider_charge_id: "ch_MOVED"
       )
 
     StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))

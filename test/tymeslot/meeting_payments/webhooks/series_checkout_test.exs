@@ -67,7 +67,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   # charge event raced ahead of it).
   defp detach(payment) do
     payment
-    |> Changeset.change(stripe_checkout_session_id: nil, stripe_payment_intent_id: nil)
+    |> Changeset.change(provider_checkout_id: nil, provider_payment_id: nil)
     |> Repo.update!()
   end
 

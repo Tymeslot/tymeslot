@@ -1,6 +1,6 @@
 defmodule Tymeslot.MeetingPayments.CheckoutOutcome do
   @moduledoc """
-  What an attendee returning from Stripe Checkout should be told about their
+  What an attendee returning from checkout should be told about their
   booking, derived from the payment and meeting rows alone.
 
   The rule lives here so the return page renders an answer instead of deriving

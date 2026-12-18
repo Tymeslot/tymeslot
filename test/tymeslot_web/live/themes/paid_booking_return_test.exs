@@ -212,7 +212,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_RETURN",
+        provider_account_id: "acct_RETURN",
         default_currency: "eur",
         charges_enabled: true
       )
@@ -422,8 +422,8 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
           seats: hold.seats,
           amount_cents: 2000 * hold.seats,
           host_user_id: user.id,
-          stripe_account_id: "acct_RETURN",
-          stripe_checkout_session_id: "cs_SEAT_#{hold.id}"
+          provider_account_id: "acct_RETURN",
+          provider_checkout_id: "cs_SEAT_#{hold.id}"
         },
         payment_attrs
       )
@@ -503,7 +503,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
         "object" =>
           Map.merge(
             %{
-              "id" => payment.stripe_checkout_session_id,
+              "id" => payment.provider_checkout_id,
               "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
               "metadata" => %{"seat_hold_id" => payment.seat_hold_id}
             },
@@ -531,7 +531,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_RETURN",
+      provider_account_id: "acct_RETURN",
       default_currency: "usd",
       charges_enabled: true
     )

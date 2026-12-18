@@ -51,7 +51,7 @@ defmodule Tymeslot.SeatCheckoutTestHelpers do
     # A late payment takes a new meeting only on a type taking payments now.
     insert(:connect_account,
       user: user,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       default_currency: "eur",
       charges_enabled: true
     )
@@ -101,8 +101,8 @@ defmodule Tymeslot.SeatCheckoutTestHelpers do
             seats: hold.seats,
             amount_cents: @seat_price * hold.seats,
             host_user_id: ctx.user.id,
-            stripe_account_id: @account,
-            stripe_checkout_session_id: "cs_seat_#{hold.id}"
+            provider_account_id: @account,
+            provider_checkout_id: "cs_seat_#{hold.id}"
           ],
           payment_attrs
         )
@@ -136,7 +136,7 @@ defmodule Tymeslot.SeatCheckoutTestHelpers do
         session,
         Map.merge(
           %{
-            "id" => payment.stripe_checkout_session_id,
+            "id" => payment.provider_checkout_id,
             "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
             "payment_intent" => "pi_#{payment.seat_hold_id}",
             "payment_status" => "paid",

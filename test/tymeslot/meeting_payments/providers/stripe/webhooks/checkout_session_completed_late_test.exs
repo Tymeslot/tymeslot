@@ -56,7 +56,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_RACE_E3"
+          provider_checkout_id: "cs_RACE_E3"
         )
 
       event =
@@ -71,7 +71,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       reloaded_bp = Repo.reload!(bp)
       assert reloaded_bp.status == :paid
       assert reloaded_bp.paid_at
-      assert reloaded_bp.stripe_payment_intent_id == "pi_RACE_E3"
+      assert reloaded_bp.provider_payment_id == "pi_RACE_E3"
       assert reloaded_bp.last_event_id == "evt_RACE_E3"
 
       {:ok, reloaded_meeting} = MeetingQueries.get_meeting(meeting.id)
@@ -94,7 +94,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_LATE_LEGACY"
+          provider_checkout_id: "cs_LATE_LEGACY"
         )
 
       assert :ok = CheckoutSessionCompleted.handle(late_event("LATE_LEGACY", meeting))
@@ -122,7 +122,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       recorded = Repo.reload!(bp)
       assert recorded.status == :paid
       assert recorded.paid_at
-      assert recorded.stripe_charge_id == "ch_LATE_TAKEN"
+      assert recorded.provider_charge_id == "ch_LATE_TAKEN"
       assert recorded.last_event_id == "evt_LATE_TAKEN"
       assert [%{source: :late_payment, amount_cents: 5000}] = refunds(bp)
       refute_enqueued(worker: SendBookingPaymentRefunded)
@@ -200,7 +200,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_LATE_INVITED"
+          provider_checkout_id: "cs_LATE_INVITED"
         )
 
       StripeStub.stub(
@@ -222,7 +222,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_LATE_ORPHAN"
+          provider_checkout_id: "cs_LATE_ORPHAN"
         )
 
       StripeStub.stub(
@@ -272,7 +272,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       recorded = Repo.reload!(bp)
       assert recorded.status == :paid
-      assert is_nil(recorded.stripe_charge_id)
+      assert is_nil(recorded.provider_charge_id)
       assert recorded.last_event_id == "evt_LATE_NO_CHARGE"
       assert [refund] = refunds(bp)
       bp_id = bp.id
@@ -305,7 +305,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       refunded = Repo.reload!(bp)
       assert refunded.status == :refunded
-      assert refunded.stripe_charge_id == "ch_LATE_NO_CHARGE"
+      assert refunded.provider_charge_id == "ch_LATE_NO_CHARGE"
 
       {:ok, reloaded_meeting} = MeetingQueries.get_meeting(meeting.id)
       assert reloaded_meeting.status == :expired
@@ -375,7 +375,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
     # arrives after the chargeback opened. The money is still held by the
     # chargeback, so nothing is refunded until that one closes.
     test "is not refunded by a late close of the inquiry its chargeback replaced" do
-      bp = disputed_expired_payment(refunded_amount_cents: 0, stripe_dispute_id: "dp_INQUIRY")
+      bp = disputed_expired_payment(refunded_amount_cents: 0, provider_dispute_id: "dp_INQUIRY")
 
       assert :ok =
                ChargeDisputeCreated.handle(
@@ -396,7 +396,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :disputed
-      assert reloaded.stripe_dispute_id == "dp_CHARGEBACK"
+      assert reloaded.provider_dispute_id == "dp_CHARGEBACK"
       assert refunds(bp) == []
 
       assert :ok =
@@ -413,7 +413,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
     test "is refunded after a won dispute whose created Stripe delivers late" do
       bp =
-        disputed_expired_payment(refunded_amount_cents: 0, stripe_dispute_id: "dp_LATE_DISPUTED")
+        disputed_expired_payment(
+          refunded_amount_cents: 0,
+          provider_dispute_id: "dp_LATE_DISPUTED"
+        )
 
       assert :ok =
                ChargeDisputeClosed.handle(
@@ -485,7 +488,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         meeting: meeting,
         status: :disputed,
         paid_at: DateTime.utc_now(:second),
-        stripe_charge_id: "ch_LATE_DISPUTED"
+        provider_charge_id: "ch_LATE_DISPUTED"
       )
 
       assert :ok =
@@ -511,7 +514,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           status: :disputed,
           amount_cents: 5000,
           paid_at: DateTime.add(DateTime.utc_now(:second), -10, :day),
-          stripe_charge_id: "ch_LATE_DISPUTED"
+          provider_charge_id: "ch_LATE_DISPUTED"
         )
 
       assert :ok =
@@ -533,7 +536,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         status: :disputed,
         amount_cents: 5000,
         paid_at: DateTime.utc_now(:second),
-        stripe_charge_id: "ch_LATE_DISPUTED"
+        provider_charge_id: "ch_LATE_DISPUTED"
       ] ++ attrs
     )
   end
@@ -605,7 +608,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       insert_payment(
         meeting: meeting,
         status: :failed,
-        stripe_checkout_session_id: "cs_#{suffix}"
+        provider_checkout_id: "cs_#{suffix}"
       )
 
     {meeting, payment}
@@ -620,7 +623,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   end
 
   defp insert_payment(attrs),
-    do: insert(:booking_payment, Keyword.put_new(attrs, :stripe_account_id, @account))
+    do: insert(:booking_payment, Keyword.put_new(attrs, :provider_account_id, @account))
 
   defp completed_event(event_id, object) do
     %{

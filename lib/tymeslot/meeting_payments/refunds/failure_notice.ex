@@ -78,7 +78,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.FailureNotice do
       context: %{
         refund_id: refund.id,
         booking_payment_id: refund.booking_payment_id,
-        stripe_refund_id: refund.stripe_refund_id,
+        stripe_refund_id: refund.provider_refund_id,
         failure_code: failure_code,
         host_may_have_been_told: refund.source in @host_decided
       }
@@ -119,8 +119,8 @@ defmodule Tymeslot.MeetingPayments.Refunds.FailureNotice do
 
   @doc """
   Reports to the admins, as a `:refund_duplicated` alert, `second`: a
-  committed refund made for `refund`, which records a different one, so the attendee was refunded twice. Every
-  reconcile of the payment's refunds finds it again; the alert is keyed on
+  committed refund made for `refund`, which records a different one, so the
+  attendee was refunded twice. Every reconcile of the payment's refunds finds it again; the alert is keyed on
   the second refund, so it is raised once.
   """
   @spec duplicated(RefundSchema.t(), Refund.t()) :: :ok
@@ -128,7 +128,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.FailureNotice do
     Logger.error("Stripe made a second refund for a recorded refund",
       refund_id: refund.id,
       booking_payment_id: refund.booking_payment_id,
-      stripe_refund_id: refund.stripe_refund_id,
+      stripe_refund_id: refund.provider_refund_id,
       duplicate_stripe_refund_id: second.id
     )
 
@@ -137,7 +137,7 @@ defmodule Tymeslot.MeetingPayments.Refunds.FailureNotice do
       context: %{
         refund_id: refund.id,
         booking_payment_id: refund.booking_payment_id,
-        stripe_refund_id: refund.stripe_refund_id,
+        stripe_refund_id: refund.provider_refund_id,
         duplicate_stripe_refund_id: second.id,
         duplicate_amount_cents: second.amount_cents
       }

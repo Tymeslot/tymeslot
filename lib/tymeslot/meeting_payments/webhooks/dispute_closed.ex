@@ -35,7 +35,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
   the session, including a refund the dispute held back then.
 
   A final outcome also records the dispute as closed on the payment
-  (`stripe_dispute_id`, `dispute_closed_at`), whether or not it changes the
+  (`provider_dispute_id`, `dispute_closed_at`), whether or not it changes the
   status, so an opening of the same dispute that the provider delivers late
   is recognised and ignored (`DisputeOpened`). A
   close that arrives before its opening is applied as usual: the guard
@@ -137,7 +137,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
   # A row with no recorded dispute, open since before disputes were
   # tracked, is closed by whichever dispute closes.
   defp another_dispute_open?(
-         %BookingPaymentSchema{stripe_dispute_id: recorded, dispute_closed_at: nil},
+         %BookingPaymentSchema{provider_dispute_id: recorded, dispute_closed_at: nil},
          dispute_id
        )
        when is_binary(recorded),
@@ -151,7 +151,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
       |> outcome_attrs(dispute.outcome, dispute.amount_cents || 0)
       |> Map.merge(%{
         last_event_id: event_id,
-        stripe_dispute_id: dispute.id,
+        provider_dispute_id: dispute.id,
         dispute_closed_at: DateTime.utc_now(:second)
       })
 

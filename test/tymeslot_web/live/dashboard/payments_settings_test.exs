@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
   defp oauth_incomplete_account(user, stripe_account_id) do
     insert(:connect_account,
       user: user,
-      stripe_account_id: stripe_account_id,
+      provider_account_id: stripe_account_id,
       oauth_connected_at: DateTime.utc_now(:second),
       charges_enabled: false,
       payouts_enabled: false,
@@ -117,7 +117,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_green",
+        provider_account_id: "acct_green",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -135,7 +135,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_return",
+        provider_account_id: "acct_return",
         charges_enabled: false,
         payouts_enabled: false,
         details_submitted: false
@@ -156,7 +156,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_refresh",
+        provider_account_id: "acct_refresh",
         charges_enabled: false,
         payouts_enabled: false,
         details_submitted: false
@@ -177,7 +177,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_quiet",
+        provider_account_id: "acct_quiet",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -194,7 +194,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_disco",
+        provider_account_id: "acct_disco",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -221,7 +221,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_keep",
+        provider_account_id: "acct_keep",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -236,7 +236,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       view |> element("#disconnect-modal button", "Cancel") |> render_click()
 
       refute has_element?(view, "#disconnect-modal")
-      assert %{stripe_account_id: "acct_keep"} = ConnectAccountQueries.live_for_user(user.id)
+      assert %{provider_account_id: "acct_keep"} = ConnectAccountQueries.live_for_user(user.id)
       assert has_element?(view, "button[phx-click=open_disconnect_modal]")
     end
 
@@ -245,7 +245,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_currency",
+        provider_account_id: "acct_currency",
         default_currency: "eur",
         charges_enabled: true,
         payouts_enabled: true,
@@ -279,7 +279,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_incomplete",
+        provider_account_id: "acct_incomplete",
         charges_enabled: false,
         payouts_enabled: false,
         details_submitted: false
@@ -304,7 +304,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
     test "a host who cancelled at Stripe sees the plain connect prompt", %{conn: conn} do
       user = create_onboarded_user()
-      insert(:connect_account, user: user, stripe_account_id: nil, oauth_nonce: "pending")
+      insert(:connect_account, user: user, provider_account_id: nil, oauth_nonce: "pending")
 
       conn = log_in_user(conn, user)
       {:ok, view, html} = live(conn, "/dashboard/integrations?tab=payments")
@@ -324,7 +324,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_oauth_incomplete",
+        provider_account_id: "acct_oauth_incomplete",
         oauth_connected_at: DateTime.utc_now(:second),
         details_submitted: false
       )
@@ -405,7 +405,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_dead",
+        provider_account_id: "acct_dead",
         charges_enabled: false,
         payouts_enabled: false,
         details_submitted: false
@@ -432,7 +432,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       defaults = %{
         host_user_id: user.id,
         host_email: user.email,
-        stripe_account_id: "acct_REFUND"
+        provider_account_id: "acct_REFUND"
       }
 
       insert(:paid_booking_payment, Map.merge(defaults, Map.new(attrs)))
@@ -443,7 +443,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_REFUND",
+        provider_account_id: "acct_REFUND",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -471,7 +471,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_REFUND",
+        provider_account_id: "acct_REFUND",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -512,7 +512,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_REFUND",
+        provider_account_id: "acct_REFUND",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -547,7 +547,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_REFUND",
+        provider_account_id: "acct_REFUND",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true

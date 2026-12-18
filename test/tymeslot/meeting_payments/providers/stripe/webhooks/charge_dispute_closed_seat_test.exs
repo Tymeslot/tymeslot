@@ -30,14 +30,14 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       bp =
         insert(:paid_booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting_id: meeting.id,
           seat_hold_id: hold.id,
           seat_payment: true,
           status: :disputed,
           amount_cents: 2500,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_SEAT_REFUSED"
+          provider_charge_id: "ch_SEAT_REFUSED"
         )
 
       assert :ok =
@@ -60,14 +60,14 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       bp =
         insert(:paid_booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting_id: meeting.id,
           seat_hold_id: nil,
           seat_payment: true,
           status: :disputed,
           amount_cents: 2500,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_SEAT_HOLD_GONE"
+          provider_charge_id: "ch_SEAT_HOLD_GONE"
         )
 
       assert :ok =
@@ -85,7 +85,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       bp =
         insert(:paid_booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting_id: meeting.id,
           participant_id: participant.id,
           seat_hold_id: hold.id,
@@ -93,7 +93,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
           status: :disputed,
           amount_cents: 2500,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_SEAT_BOOKED"
+          provider_charge_id: "ch_SEAT_BOOKED"
         )
 
       assert :ok =

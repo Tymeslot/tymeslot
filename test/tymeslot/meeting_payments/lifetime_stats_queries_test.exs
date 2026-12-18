@@ -30,7 +30,7 @@ defmodule Tymeslot.MeetingPayments.LifetimeStatsQueriesTest do
       status: :partially_refunded,
       amount_cents: 2_000,
       refunded_amount_cents: 1_000,
-      stripe_refunded_cents: 1_000,
+      refunds_made_cents: 1_000,
       application_fee_cents: 10
     )
 
@@ -55,7 +55,7 @@ defmodule Tymeslot.MeetingPayments.LifetimeStatsQueriesTest do
       status: :refunded,
       amount_cents: 2_500,
       refunded_amount_cents: 2_500,
-      stripe_refunded_cents: 2_500,
+      refunds_made_cents: 2_500,
       application_fee_cents: 13
     )
 
@@ -64,7 +64,7 @@ defmodule Tymeslot.MeetingPayments.LifetimeStatsQueriesTest do
       status: :partially_refunded,
       amount_cents: 2_500,
       refunded_amount_cents: 1_000,
-      stripe_refunded_cents: 1_000,
+      refunds_made_cents: 1_000,
       application_fee_cents: 13
     )
 
@@ -94,7 +94,7 @@ defmodule Tymeslot.MeetingPayments.LifetimeStatsQueriesTest do
         status: :partially_refunded,
         amount_cents: 2_500,
         refunded_amount_cents: 1_500,
-        stripe_refunded_cents: 1_500,
+        refunds_made_cents: 1_500,
         application_fee_cents: 13
       )
 

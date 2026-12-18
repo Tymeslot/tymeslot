@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_EVENT",
+          provider_account_id: "acct_EVENT",
           status: :active
         })
 
@@ -45,7 +45,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_REJECTED",
+          provider_account_id: "acct_REJECTED",
           status: :active
         })
 
@@ -87,7 +87,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_RESTRICT",
+          provider_account_id: "acct_RESTRICT",
           status: :active,
           disabled_reason: nil
         })
@@ -122,7 +122,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_UNSUBMITTED",
+          provider_account_id: "acct_UNSUBMITTED",
           status: :active,
           disabled_reason: nil
         })
@@ -149,7 +149,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_SAME",
+          provider_account_id: "acct_SAME",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
@@ -174,7 +174,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_CHANGE",
+          provider_account_id: "acct_CHANGE",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
@@ -205,7 +205,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_CLEAR",
+          provider_account_id: "acct_CLEAR",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
@@ -232,7 +232,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_OOO",
+          provider_account_id: "acct_OOO",
           status: :active,
           charges_enabled: true,
           last_account_event_at: now
@@ -261,7 +261,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_REPLAY",
+          provider_account_id: "acct_REPLAY",
           status: :active,
           disabled_reason: nil
         })
@@ -295,7 +295,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_DELETED",
+          provider_account_id: "acct_DELETED",
           status: :active,
           charges_enabled: true
         })

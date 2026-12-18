@@ -35,8 +35,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
     insert(
       :paid_booking_payment,
       [
-        stripe_account_id: @account,
-        stripe_charge_id: "ch_UPDATED",
+        provider_account_id: @account,
+        provider_charge_id: "ch_UPDATED",
         amount_cents: 5_000,
         refunded_amount_cents: 5_000,
         status: :refunded
@@ -49,7 +49,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       booking_payment: payment,
       amount_cents: 5_000,
       status: :succeeded,
-      stripe_refund_id: "re_UPDATED",
+      provider_refund_id: "re_UPDATED",
       settled_at: DateTime.utc_now(:second)
     )
   end
@@ -238,7 +238,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
 
     assert :ok = deliver(stripe_refund(refund, "failed"), 0)
 
-    assert %{status: :failed, failure_code: "refund_failed", stripe_refund_id: "re_UPDATED"} =
+    assert %{status: :failed, failure_code: "refund_failed", provider_refund_id: "re_UPDATED"} =
              RefundQueries.get(refund.id)
 
     assert %{refunded_amount_cents: 0, status: :paid} = Repo.reload!(payment)
@@ -252,7 +252,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
 
     assert :ok = deliver(stripe_refund(refund, "succeeded"), 2_000)
 
-    assert %{status: :succeeded, stripe_refund_id: "re_UPDATED"} = RefundQueries.get(refund.id)
+    assert %{status: :succeeded, provider_refund_id: "re_UPDATED"} = RefundQueries.get(refund.id)
     assert %{refunded_amount_cents: 2_000, status: :partially_refunded} = Repo.reload!(payment)
     assert_enqueued(worker: SendBookingPaymentRefunded, args: %{booking_payment_id: payment.id})
   end
@@ -321,7 +321,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
   end
 
   test "a second Stripe refund made for one refund is reported, the refund left as it is" do
-    payment = refunded_payment(refunded_amount_cents: 5_000, stripe_refunded_cents: 5_000)
+    payment = refunded_payment(refunded_amount_cents: 5_000, refunds_made_cents: 5_000)
     refund = succeeded_refund(payment)
 
     second =
@@ -345,7 +345,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
                        duplicate_amount_cents: 5_000
                      }}
 
-    assert [%{id: ^refund_id, status: :succeeded, stripe_refund_id: "re_UPDATED"}] =
+    assert [%{id: ^refund_id, status: :succeeded, provider_refund_id: "re_UPDATED"}] =
              RefundQueries.list_for_payment(payment.id)
 
     assert %{refunded_amount_cents: 5_000} = Repo.reload!(payment)
@@ -358,7 +358,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
     payment =
       refunded_payment(
         refunded_amount_cents: 2_000,
-        stripe_refunded_cents: 2_000,
+        refunds_made_cents: 2_000,
         status: :partially_refunded
       )
 
@@ -367,7 +367,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
         booking_payment: payment,
         amount_cents: 2_000,
         status: :succeeded,
-        stripe_refund_id: "re_UPDATED",
+        provider_refund_id: "re_UPDATED",
         settled_at: DateTime.utc_now(:second)
       )
 
@@ -382,7 +382,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
 
     assert %{status: :failed} = RefundQueries.get(refund_a.id)
 
-    assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} =
+    assert %{refunds_made_cents: 1_000, refunded_amount_cents: 1_000} =
              Repo.reload!(payment)
   end
 
@@ -392,7 +392,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
     payment =
       refunded_payment(
         refunded_amount_cents: 3_000,
-        stripe_refunded_cents: 3_000,
+        refunds_made_cents: 3_000,
         status: :partially_refunded
       )
 
@@ -401,7 +401,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
         booking_payment: payment,
         amount_cents: 2_000,
         status: :succeeded,
-        stripe_refund_id: "re_UPDATED",
+        provider_refund_id: "re_UPDATED",
         settled_at: DateTime.utc_now(:second)
       )
 
@@ -410,7 +410,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
         booking_payment: payment,
         amount_cents: 1_000,
         status: :succeeded,
-        stripe_refund_id: "re_B",
+        provider_refund_id: "re_B",
         settled_at: DateTime.utc_now(:second)
       )
 
@@ -441,7 +441,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
 
     assert %{status: :failed} = RefundQueries.get(refund_a.id)
 
-    assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} =
+    assert %{refunds_made_cents: 1_000, refunded_amount_cents: 1_000} =
              Repo.reload!(payment)
   end
 
@@ -450,7 +450,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       payment =
         refunded_payment(
           refunded_amount_cents: 3_000,
-          stripe_refunded_cents: 3_000,
+          refunds_made_cents: 3_000,
           status: :partially_refunded
         )
 
@@ -469,13 +469,13 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
                    source: :legacy,
                    status: :failed,
                    amount_cents: 2_000,
-                   stripe_refund_id: "re_UPDATED_LEGACY",
+                   provider_refund_id: "re_UPDATED_LEGACY",
                    failure_code: ^code
                  }
                ] = RefundQueries.list_for_payment(payment.id)
 
         assert %{
-                 stripe_refunded_cents: 1_000,
+                 refunds_made_cents: 1_000,
                  refunded_amount_cents: 1_000,
                  status: :partially_refunded
                } = Repo.reload!(payment)
@@ -522,18 +522,18 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
 
       assert [%{source: :legacy}] = RefundQueries.list_for_payment(payment.id)
-      assert %{stripe_refunded_cents: 1_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 1_000} = Repo.reload!(payment)
     end
 
     test "reported by charge.refunded and then refund.updated is taken off once",
          %{payment: payment} do
       assert :ok = charge_refunded([legacy_refund(payment, "failed")], 1_000)
-      assert %{stripe_refunded_cents: 1_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 1_000} = Repo.reload!(payment)
 
       assert :ok = deliver(legacy_refund(payment, "failed"), 1_000)
 
       assert [%{source: :legacy, status: :failed}] = RefundQueries.list_for_payment(payment.id)
-      assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
     end
 
     test "a later charge.refunded still counting it does not put it back", %{payment: payment} do
@@ -541,7 +541,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
 
       assert :ok = charge_refunded([legacy_refund(payment, "succeeded")], 3_000)
 
-      assert %{stripe_refunded_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 1_000, refunded_amount_cents: 1_000} = Repo.reload!(payment)
     end
 
     # A charge total read after the refund failed never held it, so Stripe's
@@ -553,7 +553,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       assert [%{id: refund_id, source: :legacy, status: :failed}] =
                RefundQueries.list_for_payment(payment.id)
 
-      assert %{stripe_refunded_cents: 3_000, refunded_amount_cents: 3_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 3_000, refunded_amount_cents: 3_000} = Repo.reload!(payment)
       assert_received {:send_alert, :refund_failed, %{refund_id: ^refund_id}}
     end
 
@@ -564,7 +564,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       assert :ok = deliver(other, 1_000)
 
       assert RefundQueries.list_for_payment(payment.id) == []
-      assert %{stripe_refunded_cents: 3_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 3_000} = Repo.reload!(payment)
       refute_received {:send_alert, :refund_failed, _context}
     end
 
@@ -574,7 +574,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.RefundUpdatedTest d
       assert :ok = RefundUpdated.handle(event_for(legacy_refund(payment, "failed")))
 
       assert RefundQueries.list_for_payment(payment.id) == []
-      assert %{stripe_refunded_cents: 3_000} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 3_000} = Repo.reload!(payment)
     end
   end
 

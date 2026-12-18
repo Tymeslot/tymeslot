@@ -22,7 +22,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
 
   schema "connect_accounts" do
     field :provider, Ecto.Enum, values: ProviderKey.all(), default: :stripe
-    field :stripe_account_id, :string
+    field :provider_account_id, :string, source: :stripe_account_id
     field :country, :string
     field :default_currency, :string
     field :charges_enabled, :boolean, default: false
@@ -43,7 +43,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
   end
 
   @castable ~w(
-    user_id provider stripe_account_id country default_currency
+    user_id provider provider_account_id country default_currency
     charges_enabled payouts_enabled details_submitted disabled_reason
     last_synced_at last_account_event_at deleted_at status
     oauth_connected_at oauth_nonce
@@ -55,7 +55,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
     |> cast(attrs, @castable)
     |> validate_required([:status, :provider])
     |> validate_inclusion(:default_currency, Currency.allowlist())
-    |> unique_constraint(:stripe_account_id,
+    |> unique_constraint(:provider_account_id,
       name: :connect_accounts_stripe_account_id_live_unique_index
     )
     |> unique_constraint(:user_id, name: :connect_accounts_user_id_live_unique_index)

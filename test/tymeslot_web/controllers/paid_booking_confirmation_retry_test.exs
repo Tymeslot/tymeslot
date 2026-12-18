@@ -43,8 +43,8 @@ defmodule TymeslotWeb.PaidBookingConfirmationRetryTest do
       insert(:booking_payment,
         meeting: meeting,
         status: :pending,
-        stripe_account_id: @account,
-        stripe_checkout_session_id: "cs_TEST_RETRY"
+        provider_account_id: @account,
+        provider_checkout_id: "cs_TEST_RETRY"
       )
 
     payload =

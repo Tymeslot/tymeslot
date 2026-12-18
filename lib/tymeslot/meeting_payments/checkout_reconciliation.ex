@@ -31,11 +31,11 @@ defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
   needs looking at, not another poll.
   """
   @spec reconcile(BookingPaymentSchema.t()) :: :reconciled | :skipped | :error
-  def reconcile(%BookingPaymentSchema{stripe_checkout_session_id: checkout_id} = payment)
+  def reconcile(%BookingPaymentSchema{provider_checkout_id: checkout_id} = payment)
       when is_binary(checkout_id) do
     provider = Providers.module_for(payment)
 
-    case provider.fetch_checkout(checkout_id, payment.stripe_account_id) do
+    case provider.fetch_checkout(checkout_id, payment.provider_account_id) do
       {:ok, checkout} -> dispatch(payment, checkout, provider)
       {:error, reason} -> log_error(payment, reason)
     end
@@ -72,9 +72,9 @@ defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
   defp event(payment, checkout, type) do
     %Event{
       provider: payment.provider,
-      id: "reconcile:#{payment.stripe_checkout_session_id}",
+      id: "reconcile:#{payment.provider_checkout_id}",
       type: type,
-      account_id: payment.stripe_account_id,
+      account_id: payment.provider_account_id,
       object: checkout
     }
   end
@@ -82,7 +82,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutReconciliation do
   defp log_error(payment, reason) do
     Logger.warning("ReconcileAwaitingPayments could not retrieve Stripe session",
       booking_payment_id: payment.id,
-      stripe_checkout_session_id: payment.stripe_checkout_session_id,
+      stripe_checkout_session_id: payment.provider_checkout_id,
       reason: LogFormat.reason(reason)
     )
 

@@ -150,7 +150,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Onboarding do
     if OAuth.configured?(), do: :ok, else: {:error, :oauth_not_configured}
   end
 
-  defp check_startable(%ConnectAccountSchema{stripe_account_id: nil}), do: :ok
+  defp check_startable(%ConnectAccountSchema{provider_account_id: nil}), do: :ok
 
   defp check_startable(%ConnectAccountSchema{oauth_connected_at: nil, details_submitted: false}),
     do: :ok
@@ -231,7 +231,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Onboarding do
       row
       |> ConnectAccountQueries.update(%{
         provider: :stripe,
-        stripe_account_id: stripe_account_id,
+        provider_account_id: stripe_account_id,
         status: :active,
         oauth_connected_at: connected_at,
         oauth_nonce: nil,
@@ -259,7 +259,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Onboarding do
   end
 
   defp classify_link_conflict({:error, %Ecto.Changeset{} = changeset} = error) do
-    if unique_violation?(changeset, :stripe_account_id),
+    if unique_violation?(changeset, :provider_account_id),
       do: {:error, :account_already_linked},
       else: error
   end

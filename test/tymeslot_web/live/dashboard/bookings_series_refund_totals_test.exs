@@ -70,7 +70,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesRefundTotalsTest do
   defp record_refunds(payment, stripe_refunded_cents, lost_cents) do
     payment
     |> Changeset.change(
-      stripe_refunded_cents: stripe_refunded_cents,
+      refunds_made_cents: stripe_refunded_cents,
       disputed_lost_cents: lost_cents,
       refunded_amount_cents: min(stripe_refunded_cents + lost_cents, payment.amount_cents)
     )

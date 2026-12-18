@@ -36,11 +36,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "marks booking_payment refunded when full amount has been refunded" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_FULL"
+          provider_charge_id: "ch_FULL"
         )
 
       event = refund_event("evt_FULL", "ch_FULL", 5000)
@@ -56,11 +56,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "marks booking_payment partially_refunded when less than full" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_PART"
+          provider_charge_id: "ch_PART"
         )
 
       event = refund_event("evt_PART", "ch_PART", 2000)
@@ -75,11 +75,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "is idempotent when refunded_amount_cents already matches the event total" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :refunded,
           amount_cents: 5000,
           refunded_amount_cents: 5000,
-          stripe_charge_id: "ch_DUP",
+          provider_charge_id: "ch_DUP",
           last_event_id: "evt_PRIOR"
         )
 
@@ -97,11 +97,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "is a no-op when the same event id has already been processed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :partially_refunded,
           amount_cents: 5000,
           refunded_amount_cents: 2000,
-          stripe_charge_id: "ch_SAME",
+          provider_charge_id: "ch_SAME",
           last_event_id: "evt_SAME"
         )
 
@@ -122,11 +122,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "preserves status disputed when reconciling refund alongside a dispute" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_DISP"
+          provider_charge_id: "ch_DISP"
         )
 
       event = refund_event("evt_DISP", "ch_DISP", 5000)
@@ -145,12 +145,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "records a refund of the remainder and settles the payment" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :partially_refunded,
           amount_cents: 5000,
           refunded_amount_cents: 3000,
           disputed_lost_cents: 3000,
-          stripe_charge_id: "ch_AFTER_LOSS"
+          provider_charge_id: "ch_AFTER_LOSS"
         )
 
       assert :ok = ChargeRefunded.handle(refund_event("evt_AFTER_LOSS", "ch_AFTER_LOSS", 2000))
@@ -164,12 +164,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "records a smaller refund on top of the loss" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :partially_refunded,
           amount_cents: 5000,
           refunded_amount_cents: 3000,
           disputed_lost_cents: 3000,
-          stripe_charge_id: "ch_PART_AFTER_LOSS"
+          provider_charge_id: "ch_PART_AFTER_LOSS"
         )
 
       assert :ok =
@@ -192,12 +192,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
       bp =
         insert(:booking_payment,
           meeting: meeting,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: nil
+          provider_charge_id: nil,
+          provider_payment_id: nil
         )
 
       event =
@@ -287,10 +287,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     test "leaves the booking payment untouched" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_FOREIGN_REFUND"
+          provider_charge_id: "ch_FOREIGN_REFUND"
         )
 
       event =
@@ -311,8 +311,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     setup do
       payment =
         insert(:paid_booking_payment,
-          stripe_account_id: @account,
-          stripe_charge_id: "ch_RECONCILE",
+          provider_account_id: @account,
+          provider_charge_id: "ch_RECONCILE",
           amount_cents: 5_000
         )
 
@@ -330,7 +330,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
       assert [%{query: query}] = StripeStub.requests(:list_refunds)
       assert query["charge"] == "ch_RECONCILE"
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RECONCILE"} =
+      assert %{status: :succeeded, provider_refund_id: "re_RECONCILE"} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 2_000, status: :partially_refunded} = Repo.reload!(payment)
@@ -369,7 +369,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
 
       assert StripeStub.requests() == []
 
-      assert %{status: :succeeded, stripe_refund_id: "re_EMBEDDED"} =
+      assert %{status: :succeeded, provider_refund_id: "re_EMBEDDED"} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 2_000, status: :partially_refunded} = Repo.reload!(payment)
@@ -396,7 +396,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
                  source: :external,
                  status: :succeeded,
                  amount_cents: 1_500,
-                 stripe_refund_id: "re_DASHBOARD"
+                 provider_refund_id: "re_DASHBOARD"
                }
              ] = RefundQueries.list_for_payment(payment.id)
 
@@ -422,7 +422,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
 
       assert :ok = ChargeRefunded.handle(connect_charge_event(1_500))
 
-      assert [%{source: :external, stripe_refund_id: "re_DISPUTED_DASHBOARD"}] =
+      assert [%{source: :external, provider_refund_id: "re_DISPUTED_DASHBOARD"}] =
                RefundQueries.list_for_payment(payment.id)
 
       assert %{refunded_amount_cents: 1_500, status: :disputed} = Repo.reload!(payment)
@@ -479,8 +479,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
     setup do
       payment =
         insert(:paid_booking_payment,
-          stripe_account_id: @account,
-          stripe_charge_id: "ch_RECONCILE",
+          provider_account_id: @account,
+          provider_charge_id: "ch_RECONCILE",
           amount_cents: 5_000
         )
 
@@ -490,7 +490,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
           amount_cents: 2_000,
           status: :failed,
           failure_code: "refund_failed",
-          stripe_refund_id: "re_RECONCILE",
+          provider_refund_id: "re_RECONCILE",
           settled_at: DateTime.utc_now(:second)
         )
 
@@ -531,7 +531,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
       assert %{
                status: :failed,
                failure_code: "refund_failed",
-               stripe_refund_id: "re_ADOPT_FAILED"
+               provider_refund_id: "re_ADOPT_FAILED"
              } =
                RefundQueries.get(refund.id)
 
@@ -568,7 +568,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefundedTest 
   end
 
   # A charge.refunded at the 2020-08-27 version, its refunds embedded: one,
-  # made for `refund` as `stripe_refund_id`, reported succeeded.
+  # made for `refund` as `provider_refund_id`, reported succeeded.
   defp embedded_event(refund, stripe_refund_id, amount \\ 2_000) do
     "charge.refunded"
     |> StripeWebhookFixtures.event()

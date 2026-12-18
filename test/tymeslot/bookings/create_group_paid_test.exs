@@ -58,7 +58,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -185,7 +185,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
       StripeStub.expect(
         :retrieve_checkout_session,
         StripeFixtures.object("checkout_session_payment", %{
-          "id" => payment.stripe_checkout_session_id,
+          "id" => payment.provider_checkout_id,
           "status" => "expired",
           "payment_status" => "unpaid"
         })

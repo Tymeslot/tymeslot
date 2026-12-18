@@ -83,7 +83,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookup do
   defp owned_by_event_account(nil, _event), do: nil
 
   defp owned_by_event_account(
-         %BookingPaymentSchema{provider: provider, stripe_account_id: account} = payment,
+         %BookingPaymentSchema{provider: provider, provider_account_id: account} = payment,
          %Event{provider: provider, account_id: account}
        )
        when is_binary(account),
@@ -95,7 +95,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookup do
       event_type: Event.name(event),
       event_account: event.account_id,
       payment_id: payment.id,
-      payment_account: payment.stripe_account_id
+      payment_account: payment.provider_account_id
     )
 
     nil
@@ -108,7 +108,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookup do
 
   defp unattached_by_reference(%Checkout{reference: reference}) when is_binary(reference) do
     case by_reference(reference) do
-      %BookingPaymentSchema{stripe_checkout_session_id: nil} = payment -> payment
+      %BookingPaymentSchema{provider_checkout_id: nil} = payment -> payment
       _attached_or_nil -> nil
     end
   end

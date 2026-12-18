@@ -61,10 +61,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
   defp insert_payment(meeting, suffix) do
     insert(:booking_payment,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       meeting: meeting,
       status: :pending,
-      stripe_checkout_session_id: "cs_#{suffix}"
+      provider_checkout_id: "cs_#{suffix}"
     )
   end
 

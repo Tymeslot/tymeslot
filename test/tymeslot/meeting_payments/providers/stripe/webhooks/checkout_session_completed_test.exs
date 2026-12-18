@@ -29,7 +29,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_OK"
+          provider_checkout_id: "cs_COMPLETED_TEST_OK"
         )
 
       event =
@@ -47,7 +47,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :paid
       assert reloaded.paid_at
-      assert reloaded.stripe_payment_intent_id == "pi_COMPLETED_TEST"
+      assert reloaded.provider_payment_id == "pi_COMPLETED_TEST"
       assert reloaded.last_event_id == "evt_OK"
 
       {:ok, meeting} = MeetingQueries.get_meeting(meeting.id)
@@ -62,8 +62,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           meeting: meeting,
           status: :paid,
           paid_at: DateTime.utc_now(:second),
-          stripe_checkout_session_id: "cs_COMPLETED_REPLAY",
-          stripe_payment_intent_id: "pi_COMPLETED_REPLAY",
+          provider_checkout_id: "cs_COMPLETED_REPLAY",
+          provider_payment_id: "pi_COMPLETED_REPLAY",
           last_event_id: "evt_REPLAY"
         )
 
@@ -95,7 +95,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_EFFECTS"
+          provider_checkout_id: "cs_COMPLETED_TEST_EFFECTS"
         )
 
       event =
@@ -127,7 +127,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_CALENDAR"
+          provider_checkout_id: "cs_COMPLETED_TEST_CALENDAR"
         )
 
       event =
@@ -152,7 +152,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_BCAST"
+          provider_checkout_id: "cs_COMPLETED_TEST_BCAST"
         )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, "meeting_payment:#{meeting.id}")
@@ -189,7 +189,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           meeting: meeting,
           status: :paid,
           paid_at: DateTime.utc_now(:second),
-          stripe_checkout_session_id: "cs_COMPLETED_ALREADY_CONFIRMED"
+          provider_checkout_id: "cs_COMPLETED_ALREADY_CONFIRMED"
         )
 
       event =
@@ -216,7 +216,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :disputed,
-          stripe_checkout_session_id: "cs_COMPLETED_DISP_FIRST"
+          provider_checkout_id: "cs_COMPLETED_DISP_FIRST"
         )
 
       event =
@@ -231,7 +231,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :disputed
       assert reloaded.paid_at
-      assert reloaded.stripe_payment_intent_id == "pi_COMPLETED_DISP_FIRST"
+      assert reloaded.provider_payment_id == "pi_COMPLETED_DISP_FIRST"
 
       {:ok, confirmed_meeting} = MeetingQueries.get_meeting(meeting.id)
       assert confirmed_meeting.status == :confirmed
@@ -244,7 +244,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_ASYNC"
+          provider_checkout_id: "cs_COMPLETED_TEST_ASYNC"
         )
 
       event =
@@ -270,7 +270,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_ENQUEUE_FAIL"
+          provider_checkout_id: "cs_COMPLETED_TEST_ENQUEUE_FAIL"
         )
 
       event =
@@ -320,7 +320,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_GATED"
+          provider_checkout_id: "cs_COMPLETED_TEST_GATED"
         )
 
       event =
@@ -365,7 +365,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_MISSING_TYPE"
+          provider_checkout_id: "cs_COMPLETED_TEST_MISSING_TYPE"
         )
 
       event =
@@ -402,7 +402,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_STALE_DEADLINE"
+          provider_checkout_id: "cs_COMPLETED_TEST_STALE_DEADLINE"
         )
 
       event =
@@ -450,7 +450,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_WINDOW_KEPT"
+          provider_checkout_id: "cs_COMPLETED_TEST_WINDOW_KEPT"
         )
 
       event =
@@ -494,7 +494,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_TOGGLE_OFF"
+          provider_checkout_id: "cs_COMPLETED_TEST_TOGGLE_OFF"
         )
 
       event =
@@ -533,7 +533,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_COMPLETED_TEST_TOGGLE_ON"
+          provider_checkout_id: "cs_COMPLETED_TEST_TOGGLE_ON"
         )
 
       event =
@@ -553,7 +553,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   end
 
   defp insert_payment(attrs),
-    do: insert(:booking_payment, Keyword.put_new(attrs, :stripe_account_id, @account))
+    do: insert(:booking_payment, Keyword.put_new(attrs, :provider_account_id, @account))
 
   defp completed_event(event_id, object) do
     %{

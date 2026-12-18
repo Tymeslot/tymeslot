@@ -517,7 +517,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_LINGO"
+      provider_checkout_id: "cs_LINGO"
     )
 
     "/themes/#{theme_slug}/#{page}/#{meeting.id}" <>

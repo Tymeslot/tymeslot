@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
   alias Tymeslot.Repo
 
   @valid_attrs %{
-    stripe_account_id: "acct_TEST",
+    provider_account_id: "acct_TEST",
     host_user_id: 1,
     host_email: "host@example.com",
     attendee_email: "attendee@example.com",

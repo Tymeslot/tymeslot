@@ -78,7 +78,7 @@ defmodule Tymeslot.FinancialRetentionTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_RET",
+        provider_account_id: "acct_RET",
         oauth_connected_at: DateTime.utc_now(:second)
       )
 
@@ -102,7 +102,7 @@ defmodule Tymeslot.FinancialRetentionTest do
 
     test "schedules revocation for a legacy account too" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_OLD")
+      insert(:connect_account, user: user, provider_account_id: "acct_OLD")
 
       assert :ok = FinancialRetention.anonymise_host(user.id)
 

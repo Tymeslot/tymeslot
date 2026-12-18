@@ -45,7 +45,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   def refresh_for_user(user_id) do
     with :ok <- RateLimiter.check(:connect_status_check, user_id) do
       case ConnectAccountQueries.live_for_user(user_id) do
-        %{provider: provider, stripe_account_id: account_id} when is_binary(account_id) ->
+        %{provider: provider, provider_account_id: account_id} when is_binary(account_id) ->
           resync(provider, account_id)
 
         _none_or_placeholder ->
@@ -131,7 +131,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
     %{
       connect_account_id: account.id,
       user_id: user_id,
-      stripe_account_id: account.stripe_account_id,
+      stripe_account_id: account.provider_account_id,
       disabled_reason: new_reason,
       previous_disabled_reason: previous_reason,
       dashboard_url: Providers.module_for(account).dashboard_url()

@@ -56,7 +56,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     end
 
     test "is matched by the Stripe refund it records when the metadata names no row" do
-      pending = row(status: :pending, stripe_refund_id: "re_1")
+      pending = row(status: :pending, provider_refund_id: "re_1")
       refund = reported(:committed, %{})
 
       assert RefundReconciliation.plan([pending], [refund]) ==
@@ -67,7 +67,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   describe "a succeeded row" do
     for state <- [:failed, :canceled] do
       test "fails after success when its refund is reported #{state}" do
-        succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
+        succeeded = row(status: :succeeded, provider_refund_id: "re_1")
         refund = made_for(succeeded, unquote(state))
 
         assert RefundReconciliation.plan([succeeded], [refund]) ==
@@ -76,13 +76,13 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     end
 
     test "a refund seen twice plans nothing the second time" do
-      succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
+      succeeded = row(status: :succeeded, provider_refund_id: "re_1")
 
       assert RefundReconciliation.plan([succeeded], [made_for(succeeded, :committed)]) == []
     end
 
     test "a second committed Stripe refund naming it is a duplicate" do
-      succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
+      succeeded = row(status: :succeeded, provider_refund_id: "re_1")
       second = reported(:committed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded], [second]) ==
@@ -90,15 +90,15 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     end
 
     test "a second committed Stripe refund another row records is that row's" do
-      succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
-      other = row(status: :succeeded, stripe_refund_id: "re_2")
+      succeeded = row(status: :succeeded, provider_refund_id: "re_1")
+      other = row(status: :succeeded, provider_refund_id: "re_2")
       second = reported(:committed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded, other], [second]) == []
     end
 
     test "is not taken for a second Stripe refund naming it" do
-      succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
+      succeeded = row(status: :succeeded, provider_refund_id: "re_1")
       second = reported(:failed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded], [second]) == []
@@ -125,13 +125,13 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     end
 
     test "Stripe failed stays failed whatever an older report says" do
-      failed = row(status: :failed, failure_code: "refund_failed", stripe_refund_id: "re_1")
+      failed = row(status: :failed, failure_code: "refund_failed", provider_refund_id: "re_1")
 
       assert RefundReconciliation.plan([failed], [made_for(failed, :committed)]) == []
     end
 
     test "in its final state matching Stripe's plans nothing" do
-      failed = row(status: :failed, failure_code: "refund_canceled", stripe_refund_id: "re_1")
+      failed = row(status: :failed, failure_code: "refund_canceled", provider_refund_id: "re_1")
 
       assert RefundReconciliation.plan([failed], [made_for(failed, :canceled)]) == []
     end
@@ -170,7 +170,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
         row(
           status: :failed,
           failure_code: "refund_failed",
-          stripe_refund_id: "re_1",
+          provider_refund_id: "re_1",
           source: :legacy
         )
 
@@ -210,7 +210,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
 
   test "plans each refund of the charge in order" do
     pending = row(status: :pending)
-    succeeded = row(status: :succeeded, stripe_refund_id: "re_2")
+    succeeded = row(status: :succeeded, provider_refund_id: "re_2")
     settled = made_for(pending, :committed)
     failed = reported(:failed, %{row_id: succeeded.id}, "re_2")
     dashboard = reported(:committed, %{}, "re_3")
@@ -267,10 +267,10 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   describe "stale_committed_cents/2" do
     test "counts what an older report still shows committed of refunds Stripe failed" do
       stripe_failed =
-        row(status: :failed, failure_code: "refund_failed", stripe_refund_id: "re_1")
+        row(status: :failed, failure_code: "refund_failed", provider_refund_id: "re_1")
 
       tymeslot_failed = row(status: :failed, failure_code: "retries_exhausted")
-      succeeded = row(status: :succeeded, stripe_refund_id: "re_3")
+      succeeded = row(status: :succeeded, provider_refund_id: "re_3")
 
       report = [
         made_for(stripe_failed, :committed),
@@ -286,7 +286,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     end
 
     test "is zero when the report already shows the refund ended" do
-      failed = row(status: :failed, failure_code: "refund_canceled", stripe_refund_id: "re_1")
+      failed = row(status: :failed, failure_code: "refund_canceled", provider_refund_id: "re_1")
 
       assert RefundReconciliation.stale_committed_cents([failed], [made_for(failed, :canceled)]) ==
                0

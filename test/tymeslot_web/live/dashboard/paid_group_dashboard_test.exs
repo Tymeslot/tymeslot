@@ -441,7 +441,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
     setup %{host: host} do
       insert(:connect_account,
         user: host,
-        stripe_account_id: account(),
+        provider_account_id: account(),
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -473,7 +473,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
         meeting_type_name: "Group Class",
         host_user_id: host.id,
         host_email: host.email,
-        stripe_account_id: account()
+        provider_account_id: account()
       )
 
       {:ok, view, _html} = live(conn, "/dashboard/integrations?tab=payments")
@@ -511,7 +511,7 @@ defmodule TymeslotWeb.Dashboard.PaidGroupDashboardTest do
       kept = paid_seat(ctx, "grace@example.com")
 
       StripeStub.expect(:create_refund, fn %{form: form} = request ->
-        assert form["charge"] == refunded.stripe_charge_id
+        assert form["charge"] == refunded.provider_charge_id
         StripeStubResponses.refund(request, "re_seat")
       end)
 

@@ -26,12 +26,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
           amount_cents: 5000,
           currency: "eur",
-          stripe_checkout_session_id: nil
+          provider_checkout_id: nil
         )
 
       %{meeting: meeting, bp: bp}
@@ -100,7 +100,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
     test "ignores a session other than the one attached to the booking",
          %{meeting: meeting, bp: bp} do
       bp =
-        bp |> Changeset.change(stripe_checkout_session_id: "cs_ATTACHED") |> Repo.update!()
+        bp |> Changeset.change(provider_checkout_id: "cs_ATTACHED") |> Repo.update!()
 
       event =
         completed_event("evt_WRONG_SESSION", %{
@@ -122,12 +122,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
           amount_cents: 5000,
           currency: "eur",
-          stripe_checkout_session_id: "cs_UPPER"
+          provider_checkout_id: "cs_UPPER"
         )
 
       event =

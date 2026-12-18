@@ -19,8 +19,8 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpenedTest do
       amount_cents: 5000,
       currency: "eur",
       status: :disputed,
-      stripe_charge_id: "ch_DISPUTED",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_DISPUTED",
+      provider_account_id: "acct_TEST",
       paid_at: DateTime.utc_now(:second)
     }
 

@@ -109,12 +109,12 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
 
   defp row_for(%Refund{id: id, row_id: row_id}, rows) when is_binary(row_id),
     do:
-      Enum.find(rows, &(&1.id == row_id and &1.stripe_refund_id in [nil, id])) ||
+      Enum.find(rows, &(&1.id == row_id and &1.provider_refund_id in [nil, id])) ||
         recording(rows, id)
 
   defp row_for(%Refund{id: id}, rows), do: recording(rows, id)
 
-  defp recording(rows, id) when is_binary(id), do: Enum.find(rows, &(&1.stripe_refund_id == id))
+  defp recording(rows, id) when is_binary(id), do: Enum.find(rows, &(&1.provider_refund_id == id))
   defp recording(_rows, _id), do: nil
 
   defp named_row(%Refund{row_id: row_id}, rows) when is_binary(row_id),
@@ -182,6 +182,9 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliation do
   # ended. A row an attempt failed on another refund's verdict records no
   # refund of the provider's, so a refund an earlier attempt made still
   # reverses it.
-  defp ended_by_provider?(%RefundSchema{failure_code: code, stripe_refund_id: recorded}, refund),
-    do: code in RefundSchema.ended_by_provider_codes() and recorded == refund.id
+  defp ended_by_provider?(
+         %RefundSchema{failure_code: code, provider_refund_id: recorded},
+         refund
+       ),
+       do: code in RefundSchema.ended_by_provider_codes() and recorded == refund.id
 end

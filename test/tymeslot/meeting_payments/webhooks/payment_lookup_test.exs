@@ -25,7 +25,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
 
   describe "find_for_charge/1" do
     test "matches on the charge id" do
-      bp = insert(:booking_payment, stripe_account_id: @account, stripe_charge_id: "ch_MATCH")
+      bp = insert(:booking_payment, provider_account_id: @account, provider_charge_id: "ch_MATCH")
 
       assert PaymentLookup.find_for_charge(charge_event(@account, nil, "ch_MATCH")).id == bp.id
     end
@@ -33,9 +33,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
     test "falls back to the payment_intent id when the charge id is unlinked" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: "pi_MATCH"
+          provider_account_id: @account,
+          provider_charge_id: nil,
+          provider_payment_id: "pi_MATCH"
         )
 
       event = charge_event(@account, "pi_MATCH", "ch_UNLINKED")
@@ -48,9 +48,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
       bp =
         insert(:booking_payment,
           meeting: meeting,
-          stripe_account_id: @account,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: nil
+          provider_account_id: @account,
+          provider_charge_id: nil,
+          provider_payment_id: nil
         )
 
       StripeStub.expect(:retrieve_payment_intent, intent_for_meeting("pi_RACE", meeting.id))
@@ -82,9 +82,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
 
     test "returns a transient Stripe failure instead of reading it as no booking" do
       insert(:booking_payment,
-        stripe_account_id: @account,
-        stripe_charge_id: nil,
-        stripe_payment_intent_id: nil
+        provider_account_id: @account,
+        provider_charge_id: nil,
+        provider_payment_id: nil
       )
 
       StripeStub.stub(:retrieve_payment_intent, {:error_fixture, "api_error"})
@@ -106,13 +106,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
     end
 
     test "ignores a row matched by charge id when the event comes from another account" do
-      insert(:booking_payment, stripe_account_id: @account, stripe_charge_id: "ch_OWNED")
+      insert(:booking_payment, provider_account_id: @account, provider_charge_id: "ch_OWNED")
 
       assert PaymentLookup.find_for_charge(charge_event(@other_account, nil, "ch_OWNED")) == nil
     end
 
     test "ignores an event that carries no account at all" do
-      insert(:booking_payment, stripe_account_id: @account, stripe_charge_id: "ch_NOACCT")
+      insert(:booking_payment, provider_account_id: @account, provider_charge_id: "ch_NOACCT")
 
       assert PaymentLookup.find_for_charge(charge_event(nil, nil, "ch_NOACCT")) == nil
     end
@@ -124,9 +124,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
 
       insert(:booking_payment,
         meeting: meeting,
-        stripe_account_id: @account,
-        stripe_charge_id: nil,
-        stripe_payment_intent_id: nil
+        provider_account_id: @account,
+        provider_charge_id: nil,
+        provider_payment_id: nil
       )
 
       StripeStub.expect(:retrieve_payment_intent, intent_for_meeting("pi_PLANTED", meeting.id))
@@ -145,7 +145,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
   describe "find_for_checkout/1" do
     test "matches on the attached session id" do
       bp =
-        insert(:booking_payment, stripe_account_id: @account, stripe_checkout_session_id: "cs_1")
+        insert(:booking_payment, provider_account_id: @account, provider_checkout_id: "cs_1")
 
       assert PaymentLookup.find_for_checkout(checkout_event(@account, "cs_1")).id ==
                bp.id
@@ -157,8 +157,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
       bp =
         insert(:booking_payment,
           meeting: meeting,
-          stripe_account_id: @account,
-          stripe_checkout_session_id: nil
+          provider_account_id: @account,
+          provider_checkout_id: nil
         )
 
       event = checkout_event(@account, "cs_NEW", meeting.id)
@@ -170,8 +170,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
 
       insert(:booking_payment,
         meeting: meeting,
-        stripe_account_id: @account,
-        stripe_checkout_session_id: nil
+        provider_account_id: @account,
+        provider_checkout_id: nil
       )
 
       event =
@@ -185,8 +185,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
 
       insert(:booking_payment,
         meeting: meeting,
-        stripe_account_id: @account,
-        stripe_checkout_session_id: "cs_GENUINE"
+        provider_account_id: @account,
+        provider_checkout_id: "cs_GENUINE"
       )
 
       event = checkout_event(@account, "cs_OTHER", meeting.id)
@@ -197,9 +197,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentLookupTest do
   describe "an event of another provider" do
     test "never resolves a payment, whatever ids it names" do
       insert(:booking_payment,
-        stripe_account_id: @account,
-        stripe_charge_id: "ch_SAME",
-        stripe_checkout_session_id: "cs_SAME"
+        provider_account_id: @account,
+        provider_charge_id: "ch_SAME",
+        provider_checkout_id: "cs_SAME"
       )
 
       assert PaymentLookup.find_for_charge(%{

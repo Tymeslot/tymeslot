@@ -6,17 +6,17 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
   Three figures, kept in step by the `with_*` functions, which return all
   three with the status that follows, so a caller writes them together:
 
-    * `stripe_refunded_cents`, the refunds made at Stripe, as the charge's
+    * `refunds_made_cents`, the refunds made at the provider, as the charge's
       `amount_refunded` reports them;
     * `disputed_lost_cents`, what a lost dispute took back;
     * `refunded_amount_cents`, the whole of it, the figure every balance,
       status and list reads: the two parts added, never more than the
       amount paid.
 
-  The parts are kept apart because Stripe's `amount_refunded` counts
+  The parts are kept apart because the charge's refunded total counts
   refunds only: compared with the whole, a refund made after a partly lost
   dispute would look already recorded (and never be), and an amount the
-  dispute took would look like a refund Stripe may already have made.
+  dispute took would look like a refund the provider may already have made.
 
   The whole stops at the amount paid. An attendee refunded first and then
   paid back again by a dispute the host lost over the same money has been
@@ -28,17 +28,17 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
 
   @type figures :: %{
-          stripe_refunded_cents: non_neg_integer(),
+          refunds_made_cents: non_neg_integer(),
           disputed_lost_cents: non_neg_integer(),
           refunded_amount_cents: non_neg_integer(),
           status: BookingPaymentSchema.status()
         }
 
   @doc """
-  The refunds made at Stripe, without what a lost dispute took.
+  The refunds made at the provider, without what a lost dispute took.
   """
-  @spec stripe_refunded_cents(BookingPaymentSchema.t()) :: non_neg_integer()
-  def stripe_refunded_cents(%{stripe_refunded_cents: refunds}) when is_integer(refunds),
+  @spec refunds_made_cents(BookingPaymentSchema.t()) :: non_neg_integer()
+  def refunds_made_cents(%{refunds_made_cents: refunds}) when is_integer(refunds),
     do: refunds
 
   @doc """
@@ -52,25 +52,25 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
       do: max(amount - refunded - pending_cents, 0)
 
   @doc """
-  The figures once Stripe reports `stripe_total` refunded on the charge.
+  The figures once the provider reports `reported_total` refunded on the charge.
   Never below the refunds already recorded, so a late or replayed report
   cannot undo one.
   """
-  @spec with_stripe_refunded(BookingPaymentSchema.t(), non_neg_integer()) :: figures()
-  def with_stripe_refunded(payment, stripe_total) when is_integer(stripe_total),
+  @spec with_reported_total(BookingPaymentSchema.t(), non_neg_integer()) :: figures()
+  def with_reported_total(payment, reported_total) when is_integer(reported_total),
     do:
       figures(
         payment,
-        max(payment.stripe_refunded_cents, stripe_total),
+        max(payment.refunds_made_cents, reported_total),
         payment.disputed_lost_cents
       )
 
   @doc """
-  The figures once one refund of `amount_cents` is recorded as made, Stripe
-  reporting `stripe_total` refunded on its charge: the refunds raised by
-  the amount, but not past Stripe's total, and never lowered.
+  The figures once one refund of `amount_cents` is recorded as made, the provider
+  reporting `reported_total` refunded on its charge: the refunds raised by
+  the amount, but not past the provider's total, and never lowered.
 
-  Stripe's total alone would do but for one case: a total read before a
+  The provider's total alone would do but for one case: a total read before a
   refund failed, whose failure was taken off since (`with_refund_failed/2`),
   still counts that refund, and raising the refunds to it would count it
   again for good. The amount bounds the rise, and the total stops a refund
@@ -80,19 +80,19 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
   """
   @spec with_refund_made(BookingPaymentSchema.t(), non_neg_integer(), non_neg_integer()) ::
           figures()
-  def with_refund_made(%{stripe_refunded_cents: refunds} = payment, stripe_total, amount_cents)
-      when is_integer(stripe_total) and is_integer(amount_cents),
+  def with_refund_made(%{refunds_made_cents: refunds} = payment, reported_total, amount_cents)
+      when is_integer(reported_total) and is_integer(amount_cents),
       do:
         figures(
           payment,
-          max(refunds, min(stripe_total, refunds + amount_cents)),
+          max(refunds, min(reported_total, refunds + amount_cents)),
           payment.disputed_lost_cents
         )
 
   @doc """
   The figures once a recorded refund of `amount_cents` is reported failed
-  at Stripe, which gives the money back to the host. With
-  `with_legacy_refund_failed/3`, the only reports of Stripe's that lower
+  at the provider, which gives the money back to the host. With
+  `with_legacy_refund_failed/3`, the only reports of the provider's that lower
   the refunds; the dispute's part is kept.
   """
   @spec with_refund_failed(BookingPaymentSchema.t(), pos_integer()) :: figures()
@@ -100,33 +100,33 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
     do:
       figures(
         payment,
-        payment.stripe_refunded_cents - amount_cents,
+        payment.refunds_made_cents - amount_cents,
         payment.disputed_lost_cents
       )
 
   @doc """
   The figures once a refund of `amount_cents` that Tymeslot made before
-  refunds were recorded one by one is reported failed at Stripe, its charge
-  showing `stripe_total` refunded now. The refunds come down by the amount,
-  but not below Stripe's total, and never go up.
+  refunds were recorded one by one is reported failed at the provider, its charge
+  showing `reported_total` refunded now. The refunds come down by the amount,
+  but not below the provider's total, and never go up.
 
   Such a refund was counted only if a charge total holding it was read
-  before it failed, which nothing records. Stripe's total now no longer
+  before it failed, which nothing records. The provider's total now no longer
   holds it, so refunds still above that total hold it at most by the
   difference, and one never counted is not taken off.
   """
   @spec with_legacy_refund_failed(BookingPaymentSchema.t(), non_neg_integer(), pos_integer()) ::
           figures()
   def with_legacy_refund_failed(
-        %{stripe_refunded_cents: refunds} = payment,
-        stripe_total,
+        %{refunds_made_cents: refunds} = payment,
+        reported_total,
         amount_cents
       )
-      when is_integer(stripe_total) and is_integer(amount_cents),
+      when is_integer(reported_total) and is_integer(amount_cents),
       do:
         figures(
           payment,
-          max(refunds - amount_cents, min(refunds, stripe_total)),
+          max(refunds - amount_cents, min(refunds, reported_total)),
           payment.disputed_lost_cents
         )
 
@@ -158,7 +158,7 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
     do:
       figures(
         payment,
-        payment.stripe_refunded_cents,
+        payment.refunds_made_cents,
         max(disputed_cents, payment.disputed_lost_cents)
       )
 
@@ -175,7 +175,7 @@ defmodule Tymeslot.MeetingPayments.RefundedTotal do
     whole = min(refunds + lost, amount)
 
     %{
-      stripe_refunded_cents: refunds,
+      refunds_made_cents: refunds,
       disputed_lost_cents: lost,
       refunded_amount_cents: whole,
       status: status_for(payment, whole)

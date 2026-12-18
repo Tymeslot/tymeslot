@@ -23,7 +23,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountUpdatedTest 
       ca =
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_LIVE",
+          provider_account_id: "acct_LIVE",
           charges_enabled: false,
           payouts_enabled: false,
           details_submitted: false
@@ -56,7 +56,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountUpdatedTest 
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_SHARED_CREATED",
+        provider_account_id: "acct_SHARED_CREATED",
         charges_enabled: false,
         payouts_enabled: false
       )
@@ -92,7 +92,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountUpdatedTest 
       _ca =
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_OUT_OF_ORDER",
+          provider_account_id: "acct_OUT_OF_ORDER",
           charges_enabled: true,
           payouts_enabled: true,
           last_account_event_at: stored_event_at
@@ -125,7 +125,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountUpdatedTest 
       _ca =
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_EPOCH_FALLBACK",
+          provider_account_id: "acct_EPOCH_FALLBACK",
           charges_enabled: false,
           payouts_enabled: false
         )

@@ -113,7 +113,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
     assert payment.meeting_id == nil
     assert payment.status == :pending
     assert payment.amount_cents == total()
-    assert payment.stripe_checkout_session_id == session_id()
+    assert payment.provider_checkout_id == session_id()
 
     assert [%{"price_data" => %{"unit_amount" => "5000"}, "quantity" => "3"} = item] =
              form["line_items"]

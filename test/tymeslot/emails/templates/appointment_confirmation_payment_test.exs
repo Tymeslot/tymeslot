@@ -27,8 +27,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_RECEIPT",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_RECEIPT",
+        provider_account_id: "acct_TEST"
       }
 
       StripeStub.expect(:retrieve_charge, 1, fn request ->
@@ -59,8 +59,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_RECEIPT",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_RECEIPT",
+        provider_account_id: "acct_TEST"
       }
 
       StripeStub.expect(
@@ -93,8 +93,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_FAIL",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_FAIL",
+        provider_account_id: "acct_TEST"
       }
 
       # A 5xx on a GET is sent 3 times in all.
@@ -117,8 +117,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_NO_URL",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_NO_URL",
+        provider_account_id: "acct_TEST"
       }
 
       StripeStub.expect(
@@ -142,8 +142,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_DISPUTED",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_DISPUTED",
+        provider_account_id: "acct_TEST"
       }
 
       StripeStub.expect(
@@ -171,8 +171,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_HOST",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_HOST",
+        provider_account_id: "acct_TEST"
       }
 
       details = build_appointment_details(%{booking_payment: booking_payment})
@@ -228,8 +228,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 25,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_TEST_HOST_DISPUTED",
-        stripe_account_id: "acct_TEST"
+        provider_charge_id: "ch_TEST_HOST_DISPUTED",
+        provider_account_id: "acct_TEST"
       }
 
       details = build_appointment_details(%{booking_payment: booking_payment})
@@ -246,8 +246,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
         currency: "eur",
         application_fee_cents: 50,
         paid_at: ~U[2026-05-08 14:32:00Z],
-        stripe_charge_id: "ch_DE",
-        stripe_account_id: "acct_DE"
+        provider_charge_id: "ch_DE",
+        provider_account_id: "acct_DE"
       }
 
       details =
@@ -272,8 +272,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
       currency: "eur",
       application_fee_cents: 25,
       paid_at: ~U[2026-05-08 14:32:00Z],
-      stripe_charge_id: "ch_TEST_HOST",
-      stripe_account_id: "acct_TEST"
+      provider_charge_id: "ch_TEST_HOST",
+      provider_account_id: "acct_TEST"
     }
 
     details = build_appointment_details(Map.put(extra_details, :booking_payment, booking_payment))

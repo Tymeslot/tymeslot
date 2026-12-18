@@ -138,7 +138,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   # The placeholder row a started onboarding leaves has no account yet;
   # removing it is not a host disconnecting one.
-  defp connected?(%ConnectAccountSchema{stripe_account_id: id}), do: is_binary(id)
+  defp connected?(%ConnectAccountSchema{provider_account_id: id}), do: is_binary(id)
   defp connected?(nil), do: false
 
   @doc """
@@ -188,7 +188,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # event is about, so the whole retirement is rolled back.
   defp still_deauthorized!(locked, account_id, event_at) do
     case locked do
-      %ConnectAccountSchema{stripe_account_id: ^account_id} = account ->
+      %ConnectAccountSchema{provider_account_id: ^account_id} = account ->
         if connected_after?(account, event_at), do: Repo.rollback(:superseded), else: :ok
 
       _replaced_or_gone ->
@@ -265,7 +265,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   scheduled.
   """
   @spec schedule_revocation(ConnectAccountSchema.t() | nil) :: :ok
-  def schedule_revocation(%ConnectAccountSchema{stripe_account_id: account_id} = account)
+  def schedule_revocation(%ConnectAccountSchema{provider_account_id: account_id} = account)
       when is_binary(account_id) do
     case Providers.module_for(account).schedule_revocation(account_id, @revoke_delay_seconds) do
       {:ok, _job} -> :ok
@@ -375,11 +375,11 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # Isolated per checkout: one that raises is logged like one that fails, so
   # the rest are still expired and every booking is still cancelled locally.
   defp expire_checkouts(pending, account) do
-    account_id = account && account.stripe_account_id
+    account_id = account && account.provider_account_id
     Enum.each(pending, &expire_checkout(&1, account_id))
   end
 
-  defp expire_checkout(%{stripe_checkout_session_id: checkout_id} = payment, account_id) do
+  defp expire_checkout(%{provider_checkout_id: checkout_id} = payment, account_id) do
     case Providers.module_for(payment).expire_checkout(checkout_id, account_id) do
       :ok -> :ok
       {:error, reason} -> log_expire_failure(checkout_id, reason)

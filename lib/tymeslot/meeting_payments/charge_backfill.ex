@@ -28,7 +28,7 @@ defmodule Tymeslot.MeetingPayments.ChargeBackfill do
 
   def backfill(payment, payment_id) do
     with {:ok, charge_id} <-
-           Providers.module_for(payment).fetch_charge_id(payment_id, payment.stripe_account_id),
-         do: BookingPaymentQueries.update(payment, %{stripe_charge_id: charge_id})
+           Providers.module_for(payment).fetch_charge_id(payment_id, payment.provider_account_id),
+         do: BookingPaymentQueries.update(payment, %{provider_charge_id: charge_id})
   end
 end

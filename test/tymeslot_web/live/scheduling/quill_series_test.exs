@@ -376,7 +376,7 @@ defmodule TymeslotWeb.Live.Scheduling.QuillSeriesTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_SERIES",
+      provider_account_id: "acct_SERIES",
       default_currency: "usd",
       charges_enabled: true
     )

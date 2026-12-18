@@ -65,7 +65,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
       insert(:booking_payment,
         host_user_id: user.id,
         meeting: meeting,
-        stripe_checkout_session_id: "cs_held",
+        provider_checkout_id: "cs_held",
         status: :pending
       )
 
@@ -80,7 +80,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
 
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, HeldMeetings.topic(meeting.id))
 
-    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id))
+    assert :ok = AccountDeauthorized.handle(event(account.provider_account_id))
 
     refute ConnectAccountQueries.live_for_user(user.id)
     assert BookingPaymentQueries.get(payment.id).status == :failed
@@ -95,10 +95,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
     ref = TelemetryCapture.attach([@connect_event])
 
     before_reconnect = DateTime.add(@connected_at, -60, :second)
-    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id, before_reconnect))
+    assert :ok = AccountDeauthorized.handle(event(account.provider_account_id, before_reconnect))
     refute_received {@connect_event, ^ref, _measurements, _metadata}
 
-    event = event(account.stripe_account_id)
+    event = event(account.provider_account_id)
     assert :ok = AccountDeauthorized.handle(event)
     assert_received {@connect_event, ^ref, %{count: 1}, %{stage: :deauthorized, reason: :none}}
 
@@ -108,7 +108,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
 
   test "a replayed event is harmless" do
     {user, account} = connected_host()
-    event = event(account.stripe_account_id)
+    event = event(account.provider_account_id)
 
     assert :ok = AccountDeauthorized.handle(event)
     assert :ok = AccountDeauthorized.handle(event)
@@ -121,7 +121,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
     before_reconnect = DateTime.add(@connected_at, -60, :second)
 
     assert :ok =
-             AccountDeauthorized.handle(event(account.stripe_account_id, before_reconnect))
+             AccountDeauthorized.handle(event(account.provider_account_id, before_reconnect))
 
     assert ConnectAccountQueries.live_for_user(user.id)
   end
@@ -136,16 +136,16 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
 
   test "an event with no creation time is rejected permanently" do
     {_user, account} = connected_host()
-    event = account.stripe_account_id |> event() |> Map.delete("created")
+    event = account.provider_account_id |> event() |> Map.delete("created")
 
     assert {:error, :permanent, :invalid_event} = AccountDeauthorized.handle(event)
-    assert ConnectAccountQueries.by_provider_account(:stripe, account.stripe_account_id)
+    assert ConnectAccountQueries.by_provider_account(:stripe, account.provider_account_id)
   end
 
   test "a legacy account with no OAuth connection is retired" do
     {user, account} = connected_host(oauth_connected_at: nil)
 
-    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id))
+    assert :ok = AccountDeauthorized.handle(event(account.provider_account_id))
 
     refute ConnectAccountQueries.live_for_user(user.id)
   end
@@ -153,7 +153,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
   test "an event at the very second of the connection applies" do
     {user, account} = connected_host()
 
-    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id, @connected_at))
+    assert :ok = AccountDeauthorized.handle(event(account.provider_account_id, @connected_at))
 
     refute ConnectAccountQueries.live_for_user(user.id)
   end
@@ -161,7 +161,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountDeauthorized
   test "removing Tymeslot at Stripe keeps the charge currency for a reconnect" do
     {user, account} = connected_host(default_currency: "eur")
 
-    assert :ok = AccountDeauthorized.handle(event(account.stripe_account_id))
+    assert :ok = AccountDeauthorized.handle(event(account.provider_account_id))
 
     assert Profiles.last_charge_currency(user.id) == "eur"
   end

@@ -166,16 +166,16 @@ defmodule Tymeslot.MeetingPayments.RefundsTest do
 
   defp paid_booking_payment(attrs \\ %{}) do
     defaults = %{
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_payment_intent_id: "pi_TEST_#{System.unique_integer([:positive])}",
-      stripe_checkout_session_id: "cs_TEST_#{System.unique_integer([:positive])}",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_payment_id: "pi_TEST_#{System.unique_integer([:positive])}",
+      provider_checkout_id: "cs_TEST_#{System.unique_integer([:positive])}",
       amount_cents: 5000,
       application_fee_cents: 25,
       currency: "eur",
       status: :paid,
       paid_at: DateTime.utc_now(:second),
       refunded_amount_cents: 0,
-      stripe_account_id: "acct_TEST"
+      provider_account_id: "acct_TEST"
     }
 
     insert(:booking_payment, Map.merge(defaults, Map.new(attrs)))
@@ -193,12 +193,12 @@ defmodule Tymeslot.MeetingPayments.RefundsTest do
       assert {:ok, %{status: :succeeded}} = Refunds.refund_now(payment, 5000, :host, [])
 
       assert [%{form: form, headers: headers}] = StripeStub.requests(:create_refund)
-      assert form["charge"] == payment.stripe_charge_id
+      assert form["charge"] == payment.provider_charge_id
       assert form["amount"] == "5000"
       assert form["refund_application_fee"] == "true"
       assert form["metadata"]["meeting_id"] == to_string(payment.meeting_id)
       assert form["metadata"]["booking_payment_id"] == payment.id
-      assert headers["stripe-account"] == payment.stripe_account_id
+      assert headers["stripe-account"] == payment.provider_account_id
       refute Map.has_key?(form, "reason")
 
       reloaded = BookingPaymentQueries.get(payment.id)

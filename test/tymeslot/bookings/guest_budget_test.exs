@@ -209,7 +209,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_GUEST_BUDGET",
+        provider_account_id: "acct_GUEST_BUDGET",
         default_currency: "eur",
         charges_enabled: true
       )

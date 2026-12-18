@@ -60,8 +60,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutExpiredTest do
         seats: hold.seats,
         amount_cents: 2500 * hold.seats,
         host_user_id: ctx.user.id,
-        stripe_account_id: @account,
-        stripe_checkout_session_id: "cs_seat_#{hold.id}"
+        provider_account_id: @account,
+        provider_checkout_id: "cs_seat_#{hold.id}"
       )
 
     {hold, payment}
@@ -74,7 +74,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutExpiredTest do
     |> Map.merge(%{"id" => event_id, "type" => type, "account" => @account})
     |> update_in(["data", "object"], fn session ->
       Map.merge(session, %{
-        "id" => payment.stripe_checkout_session_id,
+        "id" => payment.provider_checkout_id,
         "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
         "payment_status" => "unpaid",
         "status" => "expired",

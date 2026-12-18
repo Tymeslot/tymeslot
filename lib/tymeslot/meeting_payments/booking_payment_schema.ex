@@ -36,7 +36,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
           provider: ProviderKey.t(),
-          stripe_account_id: String.t() | nil,
+          provider_account_id: String.t() | nil,
           host_user_id: integer() | nil,
           host_email: String.t() | nil,
           host_name: String.t() | nil,
@@ -44,20 +44,20 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
           attendee_name: String.t() | nil,
           meeting_type_name: String.t() | nil,
           booking_theme_id: String.t() | nil,
-          stripe_checkout_session_id: String.t() | nil,
-          stripe_payment_intent_id: String.t() | nil,
-          stripe_charge_id: String.t() | nil,
+          provider_checkout_id: String.t() | nil,
+          provider_payment_id: String.t() | nil,
+          provider_charge_id: String.t() | nil,
           amount_cents: integer() | nil,
           currency: String.t() | nil,
           application_fee_cents: integer() | nil,
           status: status(),
           paid_at: DateTime.t() | nil,
           refunded_amount_cents: integer(),
-          stripe_refunded_cents: integer(),
+          refunds_made_cents: integer(),
           disputed_lost_cents: integer(),
           pending_refund_cents: non_neg_integer() | nil,
           last_event_id: String.t() | nil,
-          stripe_dispute_id: String.t() | nil,
+          provider_dispute_id: String.t() | nil,
           dispute_closed_at: DateTime.t() | nil,
           host_deleted_at: DateTime.t() | nil,
           meeting_id: Ecto.UUID.t() | nil,
@@ -72,7 +72,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
 
   schema "booking_payments" do
     field :provider, Ecto.Enum, values: ProviderKey.all(), default: :stripe
-    field :stripe_account_id, :string
+    field :provider_account_id, :string, source: :stripe_account_id
     field :host_user_id, :integer
     field :host_email, :string
     field :host_name, :string
@@ -81,9 +81,9 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     field :meeting_type_name, :string
     field :booking_theme_id, :string
 
-    field :stripe_checkout_session_id, :string
-    field :stripe_payment_intent_id, :string
-    field :stripe_charge_id, :string
+    field :provider_checkout_id, :string, source: :stripe_checkout_session_id
+    field :provider_payment_id, :string, source: :stripe_payment_intent_id
+    field :provider_charge_id, :string, source: :stripe_charge_id
 
     field :amount_cents, :integer
     field :currency, :string
@@ -92,11 +92,11 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     field :status, Ecto.Enum, values: @valid_statuses, default: :pending
     field :paid_at, :utc_datetime
     # Everything given back to the attendee, within the amount paid: the
-    # refunds made (`stripe_refunded_cents`) plus what a lost
+    # refunds made (`refunds_made_cents`) plus what a lost
     # dispute took (`disputed_lost_cents`). See
     # `Tymeslot.MeetingPayments.RefundedTotal`.
     field :refunded_amount_cents, :integer, default: 0
-    field :stripe_refunded_cents, :integer, default: 0
+    field :refunds_made_cents, :integer, source: :stripe_refunded_cents, default: 0
     field :disputed_lost_cents, :integer, default: 0
     # What the payment's pending refunds add up to, filled in by the queries
     # that list payments for a host (`BookingPaymentQueries`); `nil` when the
@@ -108,7 +108,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     # The dispute this payment last saw, and when it closed. Lets the opening
     # of a dispute that the provider delivers after its close be told apart
     # from a new dispute.
-    field :stripe_dispute_id, :string
+    field :provider_dispute_id, :string, source: :stripe_dispute_id
     field :dispute_closed_at, :utc_datetime
     field :host_deleted_at, :utc_datetime
 
@@ -129,7 +129,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   end
 
   @required_on_create ~w(
-    stripe_account_id host_user_id host_email
+    provider_account_id host_user_id host_email
     meeting_type_name
     amount_cents currency application_fee_cents
   )a
@@ -137,10 +137,10 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   @castable @required_on_create ++
               ~w(
                 meeting_id host_name attendee_email attendee_name booking_theme_id
-                stripe_checkout_session_id stripe_payment_intent_id stripe_charge_id
-                status paid_at refunded_amount_cents stripe_refunded_cents disputed_lost_cents last_event_id
+                provider_checkout_id provider_payment_id provider_charge_id
+                status paid_at refunded_amount_cents refunds_made_cents disputed_lost_cents last_event_id
                 host_deleted_at
-                stripe_dispute_id dispute_closed_at
+                provider_dispute_id dispute_closed_at
               )a
 
   @spec create_changeset(map()) :: Ecto.Changeset.t()
@@ -158,11 +158,11 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     |> unique_participant()
     |> check_constraint(:seats, name: :booking_payments_seats_positive)
     |> check_constraint(:series_id, name: :booking_payments_single_owner_check)
-    |> unique_constraint(:stripe_checkout_session_id)
-    |> unique_constraint(:stripe_payment_intent_id)
-    |> unique_constraint(:stripe_charge_id)
+    |> unique_constraint(:provider_checkout_id)
+    |> unique_constraint(:provider_payment_id)
+    |> unique_constraint(:provider_charge_id)
     |> check_constraint(:refunded_amount_cents, name: :refunded_amount_within_bounds)
-    |> check_constraint(:stripe_refunded_cents, name: :stripe_refunded_within_amount)
+    |> check_constraint(:refunds_made_cents, name: :stripe_refunded_within_amount)
     |> check_constraint(:disputed_lost_cents, name: :disputed_lost_within_refunded)
   end
 
@@ -171,9 +171,9 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     schema
     |> cast(attrs, @castable -- @required_on_create)
     |> validate_refunded_bounds()
-    |> unique_constraint(:stripe_charge_id)
+    |> unique_constraint(:provider_charge_id)
     |> check_constraint(:refunded_amount_cents, name: :refunded_amount_within_bounds)
-    |> check_constraint(:stripe_refunded_cents, name: :stripe_refunded_within_amount)
+    |> check_constraint(:refunds_made_cents, name: :stripe_refunded_within_amount)
     |> check_constraint(:disputed_lost_cents, name: :disputed_lost_within_refunded)
   end
 
@@ -268,8 +268,8 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
       (get_field(changeset, :disputed_lost_cents) || 0) not in 0..refunded//1 ->
         add_error(changeset, :disputed_lost_cents, "must be within refunded_amount_cents")
 
-      (get_field(changeset, :stripe_refunded_cents) || 0) not in 0..amount//1 ->
-        add_error(changeset, :stripe_refunded_cents, "must be within amount_cents")
+      (get_field(changeset, :refunds_made_cents) || 0) not in 0..amount//1 ->
+        add_error(changeset, :refunds_made_cents, "must be within amount_cents")
 
       true ->
         changeset

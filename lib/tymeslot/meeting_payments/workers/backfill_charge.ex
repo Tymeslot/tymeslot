@@ -71,7 +71,7 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
       nil ->
         {:discard, :not_found}
 
-      %BookingPaymentSchema{stripe_charge_id: charge_id} when is_binary(charge_id) ->
+      %BookingPaymentSchema{provider_charge_id: charge_id} when is_binary(charge_id) ->
         :ok
 
       payment ->

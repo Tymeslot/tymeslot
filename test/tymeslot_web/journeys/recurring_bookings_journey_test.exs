@@ -235,7 +235,7 @@ defmodule TymeslotWeb.Journeys.RecurringBookingsJourneyTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: Paid.account(),
+      provider_account_id: Paid.account(),
       default_currency: "eur",
       charges_enabled: true
     )

@@ -111,8 +111,8 @@ defmodule Tymeslot.Meetings.SessionMoveTest do
       seat_payment: true,
       seats: 1,
       host_user_id: ctx.user.id,
-      stripe_account_id: "acct_MOVED",
-      stripe_checkout_session_id: session_id
+      provider_account_id: "acct_MOVED",
+      provider_checkout_id: session_id
     )
 
     settled =

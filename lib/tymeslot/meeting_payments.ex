@@ -150,7 +150,7 @@ defmodule Tymeslot.MeetingPayments do
   @spec get_connect_account_for_user(integer()) :: account() | nil
   def get_connect_account_for_user(user_id) do
     case ConnectAccountQueries.live_for_user(user_id) do
-      %{stripe_account_id: stripe_account_id} = account when is_binary(stripe_account_id) ->
+      %{provider_account_id: account_id} = account when is_binary(account_id) ->
         account
 
       _none_or_placeholder ->
@@ -256,7 +256,7 @@ defmodule Tymeslot.MeetingPayments do
   (`c:Tymeslot.MeetingPayments.Provider.schedule_resync/1`).
   """
   @spec enqueue_resync_for_account(account()) :: :ok
-  def enqueue_resync_for_account(%ConnectAccountSchema{stripe_account_id: account_id} = account)
+  def enqueue_resync_for_account(%ConnectAccountSchema{provider_account_id: account_id} = account)
       when is_binary(account_id) do
     case Providers.module_for(account).schedule_resync(account_id) do
       {:ok, _job} ->
@@ -282,11 +282,11 @@ defmodule Tymeslot.MeetingPayments do
 
   @doc """
   What was refunded, in cents, without what a lost dispute took
-  back; see `RefundedTotal.stripe_refunded_cents/1`. The figure to show as
+  back; see `RefundedTotal.refunds_made_cents/1`. The figure to show as
   "refunded".
   """
-  @spec stripe_refunded_cents(booking_payment()) :: non_neg_integer()
-  defdelegate stripe_refunded_cents(payment), to: RefundedTotal
+  @spec refunds_made_cents(booking_payment()) :: non_neg_integer()
+  defdelegate refunds_made_cents(payment), to: RefundedTotal
 
   @doc "The balance in cents still refundable; see `Refunds.refundable_remaining_cents/1`."
   @spec refundable_remaining_cents(booking_payment()) :: non_neg_integer()

@@ -30,8 +30,8 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       insert(:booking_payment,
         meeting: meeting,
         status: :pending,
-        stripe_account_id: "acct_TEST",
-        stripe_checkout_session_id: Keyword.get(opts, :session_id, "cs_RECONCILE_STALE")
+        provider_account_id: "acct_TEST",
+        provider_checkout_id: Keyword.get(opts, :session_id, "cs_RECONCILE_STALE")
       )
 
     # Backdate inserted_at to make the row stale.
@@ -76,7 +76,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPaymentsTest do
       reloaded = BookingPaymentQueries.get(bp.id)
       assert reloaded.status == :paid
       assert reloaded.paid_at
-      assert reloaded.stripe_payment_intent_id == "pi_RECONCILE_RECONCILED"
+      assert reloaded.provider_payment_id == "pi_RECONCILE_RECONCILED"
 
       {:ok, reloaded_meeting} = MeetingQueries.get_meeting(meeting.id)
       assert reloaded_meeting.status == :confirmed

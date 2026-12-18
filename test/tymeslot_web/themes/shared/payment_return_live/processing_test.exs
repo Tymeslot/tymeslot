@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
@@ -102,7 +102,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     # Fires the moment `authorize/3` issues its last read (the booking_payment
@@ -152,7 +152,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
@@ -190,7 +190,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: DateTime.utc_now(:second),
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -214,7 +214,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       paid_at: DateTime.utc_now(:second),
       amount_cents: 4550,
       currency: "eur",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
@@ -257,7 +257,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -291,7 +291,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -323,7 +323,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -346,8 +346,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :pending,
-      stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_account_id: "acct_TEST",
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, html} =
@@ -398,8 +398,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :pending,
-      stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_account_id: "acct_TEST",
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
@@ -438,7 +438,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :failed,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -473,7 +473,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -508,7 +508,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -540,7 +540,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =

@@ -46,8 +46,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
     insert(:booking_payment, %{
       meeting_id: meeting.id,
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_TEST",
       amount_cents: 5000,
       refunded_amount_cents: 0,
       application_fee_cents: 0,
@@ -95,7 +95,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
       insert(:booking_payment,
         meeting_id: meeting.id,
-        stripe_account_id: "acct_TEST",
+        provider_account_id: "acct_TEST",
         status: :pending,
         paid_at: nil
       )

@@ -54,7 +54,7 @@ defmodule TymeslotWeb.Live.Themes.ScrollPaidReturnTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_SCROLL",
+      provider_account_id: "acct_SCROLL",
       default_currency: "usd",
       charges_enabled: true
     )

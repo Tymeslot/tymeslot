@@ -26,7 +26,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CHARGE"
+          provider_checkout_id: "cs_CHARGE"
         )
 
       # The payment intent is read with `latest_charge` expanded, so the
@@ -50,7 +50,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       assert :ok = CheckoutSessionCompleted.handle(event)
 
-      assert Repo.reload!(bp).stripe_charge_id == "ch_REAL"
+      assert Repo.reload!(bp).provider_charge_id == "ch_REAL"
 
       assert [%{path: "/v1/payment_intents/pi_CHARGE"}] =
                StripeStub.requests(:retrieve_payment_intent)
@@ -65,7 +65,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_BLIP"
+          provider_checkout_id: "cs_BLIP"
         )
 
       StripeStub.stub(:retrieve_payment_intent, {:transport_error, :timeout})
@@ -81,7 +81,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :paid
-      assert reloaded.stripe_charge_id == nil
+      assert reloaded.provider_charge_id == nil
 
       assert_enqueued(
         worker: BackfillCharge,
@@ -96,7 +96,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_NO_PI"
+          provider_checkout_id: "cs_NO_PI"
         )
 
       event =
@@ -111,7 +111,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   end
 
   defp insert_payment(attrs),
-    do: insert(:booking_payment, Keyword.put_new(attrs, :stripe_account_id, @account))
+    do: insert(:booking_payment, Keyword.put_new(attrs, :provider_account_id, @account))
 
   defp completed_event(event_id, object) do
     %{

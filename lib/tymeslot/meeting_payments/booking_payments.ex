@@ -290,8 +290,8 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
           {:ok, String.t() | nil} | {:error, term()}
   def retrieve_receipt_url(%BookingPaymentSchema{} = payment) do
     Providers.module_for(payment).fetch_receipt_url(
-      payment.stripe_charge_id,
-      payment.stripe_account_id
+      payment.provider_charge_id,
+      payment.provider_account_id
     )
   end
 end

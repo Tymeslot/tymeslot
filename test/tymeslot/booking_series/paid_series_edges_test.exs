@@ -162,7 +162,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
     |> Repo.reload!()
     |> Changeset.change(
       status: :disputed,
-      stripe_charge_id: "ch_SERIES",
+      provider_charge_id: "ch_SERIES",
       paid_at: DateTime.utc_now(:second)
     )
     |> Repo.update!()

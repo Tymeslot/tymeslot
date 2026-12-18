@@ -65,7 +65,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -127,7 +127,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       assert payment.amount_cents == 5000
       assert payment.application_fee_cents == 25
       assert payment.currency == "eur"
-      assert payment.stripe_checkout_session_id == "cs_TEST"
+      assert payment.provider_checkout_id == "cs_TEST"
 
       refute_enqueued(worker: EmailWorker)
       refute_enqueued(worker: VideoRoomWorker)
@@ -403,7 +403,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       "type" => type,
       "data" => %{
         "object" => %{
-          "id" => payment.stripe_checkout_session_id,
+          "id" => payment.provider_checkout_id,
           "client_reference_id" => payment.meeting_id,
           "payment_intent" => "pi_TEST",
           "payment_status" => payment_status,

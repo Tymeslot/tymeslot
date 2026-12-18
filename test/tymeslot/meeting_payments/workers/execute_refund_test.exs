@@ -29,7 +29,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
   setup :capture_admin_alerts
 
   setup do
-    payment = insert(:paid_booking_payment, stripe_account_id: "acct_JOB")
+    payment = insert(:paid_booking_payment, provider_account_id: "acct_JOB")
     {:ok, refund} = Refunds.request_refund(payment, 2_000, :late_payment, [])
     %{payment: payment, refund: refund}
   end
@@ -83,7 +83,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
     end
 
     test "a refund made on the host's own request is reported as refunded" do
-      payment = insert(:paid_booking_payment, stripe_account_id: "acct_NOW")
+      payment = insert(:paid_booking_payment, provider_account_id: "acct_NOW")
       StripeStub.expect(:create_refund, StripeStubResponses.refund("re_NOW"))
       ref = TelemetryCapture.attach([@refund_event])
 
@@ -149,7 +149,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
     assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id}, attempt: 10)
 
     assert StripeStub.requests(:create_refund) == creates
-    assert %{status: :succeeded, stripe_refund_id: "re_LAST"} = RefundQueries.get(refund.id)
+    assert %{status: :succeeded, provider_refund_id: "re_LAST"} = RefundQueries.get(refund.id)
     assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
     refute_received {:send_alert, _type, _payload}
   end
@@ -253,7 +253,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefundTest do
   test "a charge that cannot be found by the last attempt fails the refund",
        %{payment: payment, refund: refund} do
     payment
-    |> Changeset.change(stripe_charge_id: nil, stripe_payment_intent_id: nil)
+    |> Changeset.change(provider_charge_id: nil, provider_payment_id: nil)
     |> Repo.update!()
 
     assert {:error, :pending} = perform_job(ExecuteRefund, %{refund_id: refund.id}, attempt: 1)

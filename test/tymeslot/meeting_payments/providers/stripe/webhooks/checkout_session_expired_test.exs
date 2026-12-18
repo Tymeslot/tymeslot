@@ -24,10 +24,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_EXPIRED"
+          provider_checkout_id: "cs_EXPIRED"
         )
 
       event =
@@ -51,10 +51,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_REPLAY",
+          provider_checkout_id: "cs_REPLAY",
           last_event_id: "evt_REPLAY"
         )
 
@@ -76,10 +76,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_SILENT"
+          provider_checkout_id: "cs_SILENT"
         )
 
       event =
@@ -116,10 +116,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
       # returns nil — only the session fallback can find this row.
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting_a,
           status: :pending,
-          stripe_checkout_session_id: "cs_FALLBACK_W3"
+          provider_checkout_id: "cs_FALLBACK_W3"
         )
 
       event =
@@ -140,10 +140,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_BCAST_EXPIRED"
+          provider_checkout_id: "cs_BCAST_EXPIRED"
         )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, "meeting_payment:#{meeting.id}")
@@ -166,10 +166,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CANCELLED_PENDING"
+          provider_checkout_id: "cs_CANCELLED_PENDING"
         )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting.id))
@@ -197,11 +197,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :failed,
           last_event_id: "disconnect",
-          stripe_checkout_session_id: "cs_FAILED_HELD"
+          provider_checkout_id: "cs_FAILED_HELD"
         )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, "meeting_payment:#{meeting.id}")
@@ -231,10 +231,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
       Repo.update_all(from(m in Meeting, where: m.id == ^meeting.id), set: [attendee_name: nil])
 
       insert(:booking_payment,
-        stripe_account_id: @account,
+        provider_account_id: @account,
         meeting: meeting,
         status: :failed,
-        stripe_checkout_session_id: "cs_FAILED_LEGACY"
+        provider_checkout_id: "cs_FAILED_LEGACY"
       )
 
       object = %{"id" => "cs_FAILED_LEGACY", "client_reference_id" => meeting.id}
@@ -247,10 +247,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
       meeting = insert(:meeting, status: :cancelled)
 
       insert(:booking_payment,
-        stripe_account_id: @account,
+        provider_account_id: @account,
         meeting: meeting,
         status: :failed,
-        stripe_checkout_session_id: "cs_FAILED_GONE"
+        provider_checkout_id: "cs_FAILED_GONE"
       )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, "meeting_payment:#{meeting.id}")
@@ -274,10 +274,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: nil
+          provider_checkout_id: nil
         )
 
       event =

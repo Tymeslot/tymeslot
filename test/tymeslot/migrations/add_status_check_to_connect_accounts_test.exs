@@ -21,7 +21,7 @@ defmodule Tymeslot.Migrations.AddStatusCheckToConnectAccountsTest do
   test "derives a known status for each stray row and re-closes the constraint" do
     deleted = insert(:connect_account, user: nil, deleted_at: DateTime.utc_now(:second))
     linked = insert(:connect_account, user: insert(:user))
-    placeholder = insert(:connect_account, user: insert(:user), stripe_account_id: nil)
+    placeholder = insert(:connect_account, user: insert(:user), provider_account_id: nil)
     untouched = insert(:connect_account, user: insert(:user), status: :creating)
 
     MigrationRunner.down!(@version)

@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "usd",
       charges_enabled: true
     )
@@ -539,7 +539,7 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_#{username}",
+      provider_account_id: "acct_#{username}",
       default_currency: "usd",
       charges_enabled: true
     )

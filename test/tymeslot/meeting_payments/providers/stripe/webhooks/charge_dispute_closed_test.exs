@@ -24,11 +24,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "won dispute on a previously paid booking reverts status to paid" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_WON"
+          provider_charge_id: "ch_WON"
         )
 
       event = dispute_closed_event("evt_WON", "ch_WON", "won", 5000)
@@ -42,11 +42,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "won dispute preserves prior partial refunds and reverts to partially_refunded" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 1500,
-          stripe_charge_id: "ch_WON_PART"
+          provider_charge_id: "ch_WON_PART"
         )
 
       event = dispute_closed_event("evt_WON_PART", "ch_WON_PART", "won", 5000)
@@ -66,11 +66,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
       test "#{status} reverts a disputed booking to paid" do
         bp =
           insert(:booking_payment,
-            stripe_account_id: @account,
+            provider_account_id: @account,
             status: :disputed,
             amount_cents: 5000,
             refunded_amount_cents: 0,
-            stripe_charge_id: "ch_#{unquote(status)}"
+            provider_charge_id: "ch_#{unquote(status)}"
           )
 
         event =
@@ -92,11 +92,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
       test "#{status} keeps a prior partial refund as partially_refunded" do
         bp =
           insert(:booking_payment,
-            stripe_account_id: @account,
+            provider_account_id: @account,
             status: :disputed,
             amount_cents: 5000,
             refunded_amount_cents: 1500,
-            stripe_charge_id: "ch_PART_#{unquote(status)}"
+            provider_charge_id: "ch_PART_#{unquote(status)}"
           )
 
         event =
@@ -120,11 +120,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "lost dispute on full charge marks the booking refunded with the disputed amount" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_LOST"
+          provider_charge_id: "ch_LOST"
         )
 
       event = dispute_closed_event("evt_LOST", "ch_LOST", "lost", 5000)
@@ -139,11 +139,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "lost partial dispute marks the booking partially_refunded" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_LOST_PART"
+          provider_charge_id: "ch_LOST_PART"
         )
 
       event = dispute_closed_event("evt_LOST_PART", "ch_LOST_PART", "lost", 2000)
@@ -161,11 +161,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a lost dispute adds to the refunds made before it" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 1000,
-          stripe_charge_id: "ch_LOST_AFTER_REFUND"
+          provider_charge_id: "ch_LOST_AFTER_REFUND"
         )
 
       event = dispute_closed_event("evt_LOST_AFTER_REFUND", "ch_LOST_AFTER_REFUND", "lost", 2000)
@@ -181,11 +181,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a lost dispute over money already refunded settles at the amount paid" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 2000,
-          stripe_charge_id: "ch_LOST_TWICE"
+          provider_charge_id: "ch_LOST_TWICE"
         )
 
       assert :ok =
@@ -202,11 +202,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a lost dispute over a fully refunded charge keeps the refunds made" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 5000,
-          stripe_charge_id: "ch_REFUNDED_THEN_LOST"
+          provider_charge_id: "ch_REFUNDED_THEN_LOST"
         )
 
       assert :ok =
@@ -223,7 +223,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
       assert reloaded.status == :refunded
       assert reloaded.refunded_amount_cents == 5000
       assert reloaded.disputed_lost_cents == 5000
-      assert RefundedTotal.stripe_refunded_cents(reloaded) == 5000
+      assert RefundedTotal.refunds_made_cents(reloaded) == 5000
     end
   end
 
@@ -231,11 +231,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "is idempotent on event id" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: "ch_REPLAY",
+          provider_charge_id: "ch_REPLAY",
           last_event_id: "evt_REPLAY"
         )
 
@@ -251,10 +251,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "leaves a live dispute status disputed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_LIVE"
+          provider_charge_id: "ch_LIVE"
         )
 
       event = dispute_closed_event("evt_LIVE", "ch_LIVE", "warning_under_review", 5000)
@@ -276,11 +276,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a final outcome records the dispute as closed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_RECORD",
-          stripe_dispute_id: "dp_evt_RECORD"
+          provider_charge_id: "ch_RECORD",
+          provider_dispute_id: "dp_evt_RECORD"
         )
 
       assert :ok =
@@ -289,7 +289,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
                )
 
       reloaded = Repo.reload!(bp)
-      assert reloaded.stripe_dispute_id == "dp_evt_RECORD"
+      assert reloaded.provider_dispute_id == "dp_evt_RECORD"
       assert %DateTime{} = reloaded.dispute_closed_at
     end
 
@@ -298,10 +298,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a closed delivered before its created is applied to a paid payment" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_EARLY_LOST"
+          provider_charge_id: "ch_EARLY_LOST"
         )
 
       assert :ok =
@@ -312,18 +312,18 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :refunded
       assert reloaded.refunded_amount_cents == 5000
-      assert reloaded.stripe_dispute_id == "dp_evt_EARLY_LOST"
+      assert reloaded.provider_dispute_id == "dp_evt_EARLY_LOST"
       assert %DateTime{} = reloaded.dispute_closed_at
     end
 
     test "a live dispute status records nothing" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_LIVE_REC",
-          stripe_dispute_id: "dp_evt_LIVE_REC"
+          provider_charge_id: "ch_LIVE_REC",
+          provider_dispute_id: "dp_evt_LIVE_REC"
         )
 
       assert :ok =
@@ -341,11 +341,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "leaves the payment disputed with the open dispute" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_OTHER",
-          stripe_dispute_id: "dp_OPEN_B",
+          provider_charge_id: "ch_OTHER",
+          provider_dispute_id: "dp_OPEN_B",
           last_event_id: "evt_CREATED_B"
         )
 
@@ -356,7 +356,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :disputed
-      assert reloaded.stripe_dispute_id == "dp_OPEN_B"
+      assert reloaded.provider_dispute_id == "dp_OPEN_B"
       assert reloaded.dispute_closed_at == nil
       assert reloaded.last_event_id == "evt_CREATED_B"
     end
@@ -364,11 +364,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "the open dispute's own close still applies" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_OWN",
-          stripe_dispute_id: "dp_evt_OWN"
+          provider_charge_id: "ch_OWN",
+          provider_dispute_id: "dp_evt_OWN"
         )
 
       assert :ok =
@@ -382,11 +382,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a close for a new dispute applies after an earlier one closed" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :paid,
           amount_cents: 5000,
-          stripe_charge_id: "ch_SECOND",
-          stripe_dispute_id: "dp_CLOSED_A",
+          provider_charge_id: "ch_SECOND",
+          provider_dispute_id: "dp_CLOSED_A",
           dispute_closed_at: ~U[2026-11-01 10:00:00Z]
         )
 
@@ -397,7 +397,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :refunded
-      assert reloaded.stripe_dispute_id == "dp_evt_SECOND"
+      assert reloaded.provider_dispute_id == "dp_evt_SECOND"
     end
 
     # Disputes open on the day dispute tracking shipped carry no id; they
@@ -405,11 +405,11 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a payment with no recorded dispute is closed by any dispute" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_LEGACY",
-          stripe_dispute_id: nil
+          provider_charge_id: "ch_LEGACY",
+          provider_dispute_id: nil
         )
 
       assert :ok =
@@ -419,7 +419,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :paid
-      assert reloaded.stripe_dispute_id == "dp_evt_LEGACY"
+      assert reloaded.provider_dispute_id == "dp_evt_LEGACY"
       assert %DateTime{} = reloaded.dispute_closed_at
     end
   end
@@ -428,12 +428,12 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "a transient intent lookup answers retry_later and records no outcome" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: nil
+          provider_charge_id: nil,
+          provider_payment_id: nil
         )
 
       StripeStub.stub(:retrieve_payment_intent, {:error_fixture, "rate_limit"})
@@ -455,10 +455,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
     test "leaves the disputed booking payment untouched" do
       bp =
         insert(:booking_payment,
-          stripe_account_id: @account,
+          provider_account_id: @account,
           status: :disputed,
           amount_cents: 5000,
-          stripe_charge_id: "ch_FOREIGN_CLOSED"
+          provider_charge_id: "ch_FOREIGN_CLOSED"
         )
 
       event =
@@ -566,8 +566,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
   defp disputed_payment(meeting, charge_id) do
     insert(:booking_payment,
       meeting_id: meeting.id,
-      stripe_account_id: @account,
-      stripe_charge_id: charge_id,
+      provider_account_id: @account,
+      provider_charge_id: charge_id,
       status: :disputed,
       amount_cents: 5000,
       refunded_amount_cents: 0,

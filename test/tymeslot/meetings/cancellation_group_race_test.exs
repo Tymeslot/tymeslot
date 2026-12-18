@@ -109,7 +109,7 @@ defmodule Tymeslot.Meetings.CancellationGroupRaceTest do
               |> Changeset.change(
                 status: :paid,
                 paid_at: DateTime.utc_now(:second),
-                stripe_charge_id: "ch_late",
+                provider_charge_id: "ch_late",
                 participant_id: booking.participant.id
               )
               |> Repo.update!()

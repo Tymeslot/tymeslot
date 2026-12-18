@@ -22,7 +22,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
   setup :capture_scoped_admin_alerts
 
   setup do
-    %{payment: insert(:paid_booking_payment, stripe_account_id: "acct_CONCURRENT")}
+    %{payment: insert(:paid_booking_payment, provider_account_id: "acct_CONCURRENT")}
   end
 
   test "two concurrent full refunds create one refund", %{payment: payment} do
@@ -185,7 +185,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
 
     send(creator, :answer)
 
-    assert {:ok, %{status: :succeeded, stripe_refund_id: "re_LATE_SUCCESS", failure_code: nil}} =
+    assert {:ok, %{status: :succeeded, provider_refund_id: "re_LATE_SUCCESS", failure_code: nil}} =
              Task.await(first, 5_000)
 
     assert %{refunded_amount_cents: 2_000, status: :partially_refunded} = Repo.reload!(payment)
@@ -208,11 +208,11 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
         amount_cents: 2_000,
         status: :failed,
         failure_code: "refund_failed",
-        stripe_refund_id: "re_ENDED",
+        provider_refund_id: "re_ENDED",
         settled_at: DateTime.utc_now(:second)
       )
 
-    attrs = %{status: :succeeded, stripe_refund_id: "re_ENDED", settled_at: DateTime.utc_now()}
+    attrs = %{status: :succeeded, provider_refund_id: "re_ENDED", settled_at: DateTime.utc_now()}
 
     assert {:error, :not_pending} = RefundQueries.settle(refund, attrs)
     assert %{status: :failed, failure_code: "refund_failed"} = RefundQueries.get(refund.id)
@@ -225,12 +225,12 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxConcurrencyTest do
 
     attrs = %{
       status: :succeeded,
-      stripe_refund_id: "re_ONE",
+      provider_refund_id: "re_ONE",
       settled_at: DateTime.utc_now(:second)
     }
 
     assert {:ok, _settled} = RefundQueries.settle(first, attrs)
-    assert {:error, :stripe_refund_taken} = RefundQueries.settle(second, attrs)
+    assert {:error, :provider_refund_taken} = RefundQueries.settle(second, attrs)
   end
 
   defp expire_lease(refund) do

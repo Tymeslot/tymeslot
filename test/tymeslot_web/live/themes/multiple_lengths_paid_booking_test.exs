@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
 
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_LENGTHS",
+          provider_account_id: "acct_LENGTHS",
           default_currency: "usd",
           charges_enabled: true
         )

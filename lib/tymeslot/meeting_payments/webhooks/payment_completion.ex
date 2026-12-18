@@ -120,7 +120,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
     case BookingPaymentQueries.update(payment, %{
            status: paid_status(payment.status),
            paid_at: DateTime.utc_now(:second),
-           stripe_payment_intent_id: payment_id,
+           provider_payment_id: payment_id,
            last_event_id: event_id
          }) do
       {:ok, updated} = result ->

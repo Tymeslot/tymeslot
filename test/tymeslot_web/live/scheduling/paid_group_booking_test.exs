@@ -322,7 +322,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       default_currency: "eur",
       charges_enabled: true
     )
@@ -427,7 +427,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         session,
         Map.merge(
           %{
-            "id" => payment.stripe_checkout_session_id,
+            "id" => payment.provider_checkout_id,
             "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
             "metadata" => %{"seat_hold_id" => payment.seat_hold_id}
           },

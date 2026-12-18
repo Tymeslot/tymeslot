@@ -25,7 +25,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
       refunded_amount_cents: 5000,
       currency: "eur",
       status: :refunded,
-      stripe_account_id: "acct_TEST",
+      provider_account_id: "acct_TEST",
       paid_at: DateTime.utc_now(:second)
     }
 
@@ -235,7 +235,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
         insert_payment(%{
           amount_cents: 10_000,
           refunded_amount_cents: 10_000,
-          stripe_refunded_cents: 10_000,
+          refunds_made_cents: 10_000,
           disputed_lost_cents: 10_000,
           status: :refunded
         })

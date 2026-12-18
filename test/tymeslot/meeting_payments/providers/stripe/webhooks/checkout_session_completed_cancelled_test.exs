@@ -43,7 +43,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CANCELLED_PAID"
+          provider_checkout_id: "cs_CANCELLED_PAID"
         )
 
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting.id))
@@ -80,7 +80,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CANCELLED_PAID"
+          provider_checkout_id: "cs_CANCELLED_PAID"
         )
 
       event = cancelled_paid_event("evt_CANCELLED_AGAIN", meeting)
@@ -106,7 +106,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :failed,
-          stripe_checkout_session_id: "cs_CANCELLED_PAID"
+          provider_checkout_id: "cs_CANCELLED_PAID"
         )
 
       assert :ok =
@@ -132,7 +132,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CANCELLED_PAID"
+          provider_checkout_id: "cs_CANCELLED_PAID"
         )
 
       StripeStub.stub(
@@ -192,8 +192,8 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
         insert_payment(
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_CANCELLED_PAID",
-          stripe_payment_intent_id: "pi_CANCELLED_PAID"
+          provider_checkout_id: "cs_CANCELLED_PAID",
+          provider_payment_id: "pi_CANCELLED_PAID"
         )
 
       assert :ok =
@@ -254,7 +254,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           meeting: meeting,
           status: :disputed,
           paid_at: DateTime.add(now, -2, :day),
-          stripe_charge_id: "ch_CANCELLED_PAID"
+          provider_charge_id: "ch_CANCELLED_PAID"
         )
 
       assert :ok =
@@ -276,7 +276,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           meeting: meeting,
           status: :disputed,
           paid_at: now,
-          stripe_charge_id: "ch_CANCELLED_PAID"
+          provider_charge_id: "ch_CANCELLED_PAID"
         )
 
       insert(:booking_payment_refund,
@@ -305,7 +305,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
           meeting: meeting,
           status: :disputed,
           paid_at: now,
-          stripe_charge_id: "ch_CANCELLED_PAID"
+          provider_charge_id: "ch_CANCELLED_PAID"
         )
 
       assert :ok =
@@ -360,7 +360,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionComp
   defp refunds(bp), do: Repo.all(from(r in RefundSchema, where: r.booking_payment_id == ^bp.id))
 
   defp insert_payment(attrs),
-    do: insert(:booking_payment, Keyword.put_new(attrs, :stripe_account_id, @account))
+    do: insert(:booking_payment, Keyword.put_new(attrs, :provider_account_id, @account))
 
   defp completed_event(event_id, object) do
     %{

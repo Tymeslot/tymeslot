@@ -41,7 +41,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueries do
     Repo.one(
       from c in ConnectAccountSchema,
         where:
-          c.provider == ^provider and c.stripe_account_id == ^account_id and
+          c.provider == ^provider and c.provider_account_id == ^account_id and
             is_nil(c.deleted_at),
         limit: 1
     )

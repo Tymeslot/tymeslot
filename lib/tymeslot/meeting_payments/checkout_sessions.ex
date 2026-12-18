@@ -278,8 +278,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     attrs =
       Map.reject(
         %{
-          stripe_checkout_session_id: opened.id,
-          stripe_payment_intent_id: opened.payment_id
+          provider_checkout_id: opened.id,
+          provider_payment_id: opened.payment_id
         },
         fn {_key, value} -> is_nil(value) end
       )
@@ -357,7 +357,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   defp snapshot_attrs(attendee, host, account, meeting_type, theme_id, fee_cents) do
     %{
       provider: account.provider,
-      stripe_account_id: account.stripe_account_id,
+      provider_account_id: account.provider_account_id,
       host_user_id: host.id,
       host_email: host.email,
       host_name: Profiles.user_display_name(host),
@@ -376,7 +376,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     %{account: account, theme_slug: slug} = context
 
     %CheckoutRequest{
-      account_id: account.stripe_account_id,
+      account_id: account.provider_account_id,
       intent: checkout.intent,
       reference: checkout.reference,
       metadata: Map.put(checkout.metadata, :host_user_id, account.user_id),
@@ -505,7 +505,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   defp with_open_checkout(meeting_id, expire) do
     case BookingPaymentQueries.for_meeting(meeting_id) do
-      %{status: :pending, stripe_checkout_session_id: id} = payment when is_binary(id) ->
+      %{status: :pending, provider_checkout_id: id} = payment when is_binary(id) ->
         expire.(payment)
 
       _nothing_open ->
@@ -522,15 +522,15 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   def abandon_seat_checkout(hold_id),
     do: hold_id |> SeatPaymentQueries.by_seat_hold_id() |> expire_open_session()
 
-  defp expire_open_session(%{status: :pending, stripe_checkout_session_id: id} = payment)
+  defp expire_open_session(%{status: :pending, provider_checkout_id: id} = payment)
        when is_binary(id),
        do: expire_checkout(payment)
 
   defp expire_open_session(_nothing_open), do: :ok
 
-  defp expire_checkout(%{stripe_checkout_session_id: checkout_id} = payment) do
+  defp expire_checkout(%{provider_checkout_id: checkout_id} = payment) do
     with {:error, reason} = error <-
-           Providers.module_for(payment).expire_checkout(checkout_id, payment.stripe_account_id) do
+           Providers.module_for(payment).expire_checkout(checkout_id, payment.provider_account_id) do
       Logger.info("Could not expire a checkout session",
         checkout_session_id: checkout_id,
         reason: LogFormat.reason(reason)
@@ -543,9 +543,9 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   # A provider refuses to expire a checkout that is no longer open. Rather
   # than read that from the wording of its error, the checkout is read back,
   # which tells a closed one from a failure.
-  defp expire_unless_closed(%{stripe_checkout_session_id: checkout_id} = payment) do
+  defp expire_unless_closed(%{provider_checkout_id: checkout_id} = payment) do
     with {:error, _reason} = error <- expire_checkout(payment) do
-      case Providers.module_for(payment).fetch_checkout(checkout_id, payment.stripe_account_id) do
+      case Providers.module_for(payment).fetch_checkout(checkout_id, payment.provider_account_id) do
         {:ok, checkout} -> if Checkout.closed?(checkout), do: :ok, else: error
         {:error, _unread} -> error
       end

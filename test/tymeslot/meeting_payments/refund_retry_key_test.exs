@@ -32,7 +32,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
     host = insert(:user)
 
     payment =
-      insert(:paid_booking_payment, host_user_id: host.id, stripe_account_id: "acct_RETRY_KEY")
+      insert(:paid_booking_payment, host_user_id: host.id, provider_account_id: "acct_RETRY_KEY")
 
     %{payment: payment}
   end
@@ -77,7 +77,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
       assert [_listed] = StripeStub.requests(:list_refunds)
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE", failure_code: nil} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE", failure_code: nil} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 5_000, status: :refunded} = Repo.reload!(payment)
@@ -96,7 +96,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE"} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
@@ -216,7 +216,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
       assert create_keys() == ["tymeslot:refund:#{refund.id}:1", "tymeslot:refund:#{refund.id}:2"]
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE"} =
                RefundQueries.get(refund.id)
 
       refute_enqueued(worker: SendRefundFailed)

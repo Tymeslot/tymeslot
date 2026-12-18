@@ -12,13 +12,14 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundsReported do
   logged and the reconcile skipped.
 
   Then records the charge's cumulative refunded total as the payment's
-  refunds made (`stripe_refunded_cents`), and sets
+  refunds made (`refunds_made_cents`), and sets
   `refunded_amount_cents` and `status` from them: the charge counts
   refunds only, so what a lost dispute took is added (`RefundedTotal`).
   The total never lowers the refunds, so a late or replayed event cannot
   undo a refund recorded since; a failed refund comes off only as it is
   settled failed (`Refunds.Settlement`), as the reconcile does.
-  Nor may a late report put one back: refunds since reported ended are taken off the reported total (`Refunds.stale_committed_cents/2`)
+  Nor may a late report put one back: refunds since reported ended are taken
+  off the reported total (`Refunds.stale_committed_cents/2`)
   under the payment's row lock, so a refund failed between the report's
   reading and the write is not counted again. Listed refunds are read before
   the lock too, so the same holds for them.
@@ -90,7 +91,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundsReported do
   defp charge_refunds(%Charge{charge_id: charge_id, refunded_cents: total}, payment) do
     provider = Providers.module_for(payment)
 
-    case provider.list_refunds(charge_id, payment.stripe_account_id) do
+    case provider.list_refunds(charge_id, payment.provider_account_id) do
       {:ok, %{refunds: refunds}} ->
         {:ok, refunds, Enum.find_value(refunds, total, & &1.charge_refunded_cents)}
 
@@ -124,7 +125,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.RefundsReported do
     result =
       LockedPayment.run(payment, event_id, fn locked ->
         amount_refunded = current_total(locked, refunds, charge_total)
-        figures = RefundedTotal.with_stripe_refunded(locked, amount_refunded)
+        figures = RefundedTotal.with_reported_total(locked, amount_refunded)
 
         case BookingPaymentQueries.update(locked, Map.put(figures, :last_event_id, event_id)) do
           {:ok, updated} -> {:ok, {locked.status, updated.status}}

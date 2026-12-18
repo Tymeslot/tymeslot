@@ -33,7 +33,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       row = ConnectAccountQueries.live_for_user(user.id)
       assert byte_size(row.oauth_nonce) == 43
-      assert row.stripe_account_id == nil
+      assert row.provider_account_id == nil
       assert row.country == nil
       assert row.status == :creating
     end
@@ -80,7 +80,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "start without a recent sign-in leaves an attempt under way as it was" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: nil, oauth_nonce: "pending")
+      insert(:connect_account, user: user, provider_account_id: nil, oauth_nonce: "pending")
 
       assert {:error, :reauthentication_required} = Onboarding.start_onboarding(user, [])
       assert ConnectAccountQueries.live_for_user(user.id).oauth_nonce == "pending"
@@ -88,7 +88,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "start replaces an unfinished legacy account" do
       user = insert(:user)
-      legacy = insert(:connect_account, user: user, stripe_account_id: "acct_CH")
+      legacy = insert(:connect_account, user: user, provider_account_id: "acct_CH")
 
       assert {:ok, %{url: url, account: account}} =
                Onboarding.start_onboarding(user, recent_auth(user))
@@ -125,14 +125,14 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "start after a disconnect begins on a new row" do
       user = insert(:user)
-      old = insert(:connect_account, user: user, stripe_account_id: "acct_DEAD")
+      old = insert(:connect_account, user: user, provider_account_id: "acct_DEAD")
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       assert {:ok, %{account: account}} =
                Onboarding.start_onboarding(user, recent_auth(user))
 
       refute account.id == old.id
-      assert account.stripe_account_id == nil
+      assert account.provider_account_id == nil
     end
   end
 
@@ -152,7 +152,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       assert {:ok, account} = Onboarding.complete_oauth_callback(user, "code_fr", state)
 
-      assert account.stripe_account_id == "acct_FR"
+      assert account.provider_account_id == "acct_FR"
       assert account.country == "FR"
       assert account.default_currency == "eur"
       assert account.charges_enabled
@@ -234,7 +234,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:error, :invalid_grant} =
                Onboarding.complete_oauth_callback(user, "code_bad", state)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == nil
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == nil
     end
 
     test "a callback replaces a stuck legacy account" do
@@ -243,7 +243,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       legacy =
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_CH",
+          provider_account_id: "acct_CH",
           country: "ch",
           default_currency: "chf",
           charges_enabled: true,
@@ -260,7 +260,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:ok, account} = Onboarding.complete_oauth_callback(user, "code_fr", state)
 
       assert account.id == legacy.id
-      assert account.stripe_account_id == "acct_FR"
+      assert account.provider_account_id == "acct_FR"
       assert account.country == "FR"
       assert account.default_currency == "eur"
       refute account.charges_enabled
@@ -271,27 +271,27 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "choosing a legacy account again records it as an OAuth connection" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_CH")
+      insert(:connect_account, user: user, provider_account_id: "acct_CH")
       state = started_state(user)
       expect_exchange("code_ch", "acct_CH")
       expect_retrieve("acct_CH", %{"country" => "CH", "default_currency" => "chf"})
 
       assert {:ok, account} = Onboarding.complete_oauth_callback(user, "code_ch", state)
 
-      assert account.stripe_account_id == "acct_CH"
+      assert account.provider_account_id == "acct_CH"
       assert %DateTime{} = account.oauth_connected_at
     end
 
     test "an account linked to another host is refused and left connected" do
       user = insert(:user)
-      insert(:connect_account, stripe_account_id: "acct_X")
+      insert(:connect_account, provider_account_id: "acct_X")
       state = started_state(user)
       expect_exchange("code_x", "acct_X")
 
       assert {:error, :account_already_linked} =
                Onboarding.complete_oauth_callback(user, "code_x", state)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == nil
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == nil
       refute_enqueued(worker: DeauthorizeConnectAccount)
     end
 
@@ -302,7 +302,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       StripeStub.expect(:retrieve_account, 1, fn request ->
         assert request.headers["stripe-account"] == "acct_RACE"
-        insert(:connect_account, stripe_account_id: "acct_RACE")
+        insert(:connect_account, provider_account_id: "acct_RACE")
         snapshot("acct_RACE", %{"country" => "FR", "default_currency" => "eur"})
       end)
 
@@ -324,7 +324,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:error, :unsupported_currency} =
                Onboarding.complete_oauth_callback(user, "code_jp", state)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == nil
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == nil
 
       assert_enqueued(
         worker: DeauthorizeConnectAccount,
@@ -341,7 +341,13 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "an unsupported currency leaves an account the host already holds connected" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_CH", default_currency: "chf")
+
+      insert(:connect_account,
+        user: user,
+        provider_account_id: "acct_CH",
+        default_currency: "chf"
+      )
+
       state = started_state(user)
       expect_exchange("code_ch", "acct_CH")
       expect_retrieve("acct_CH", %{"country" => "JP", "default_currency" => "jpy"})
@@ -355,7 +361,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert %{success: 1, failure: 0} = Oban.drain_queue(queue: :payments, with_scheduled: true)
 
       row = ConnectAccountQueries.live_for_user(user.id)
-      assert row.stripe_account_id == "acct_CH"
+      assert row.provider_account_id == "acct_CH"
       assert row.default_currency == "chf"
       assert row.oauth_connected_at == nil
     end
@@ -376,7 +382,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       row = ConnectAccountQueries.live_for_user(user.id)
       refute row.id == old_row.id
-      assert row.stripe_account_id == "acct_FR"
+      assert row.provider_account_id == "acct_FR"
       assert %DateTime{} = row.oauth_connected_at
     end
 
@@ -389,7 +395,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:error, :oauth_failed} =
                Onboarding.complete_oauth_callback(user, "code_one", state)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == nil
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == nil
 
       assert_enqueued(
         worker: DeauthorizeConnectAccount,
@@ -404,7 +410,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:ok, account} =
                Onboarding.complete_oauth_callback(user, "code_two", retry_state)
 
-      assert account.stripe_account_id == "acct_FR"
+      assert account.provider_account_id == "acct_FR"
 
       # No deauthorisation stub: the job fails on any OAuth request.
       assert %{success: 1, failure: 0} =
@@ -420,7 +426,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:error, :oauth_failed} =
                Onboarding.complete_oauth_callback(user, "code_fr", state)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == nil
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == nil
 
       assert_enqueued(
         worker: DeauthorizeConnectAccount,
@@ -445,7 +451,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       assert {:ok, account} =
                Onboarding.complete_oauth_callback(user, "code_two", retry_state)
 
-      assert account.stripe_account_id == "acct_FR"
+      assert account.provider_account_id == "acct_FR"
     end
 
     test "an account event older than the connection is ignored" do
@@ -489,7 +495,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       # No deauthorisation stub: the job fails on any OAuth request.
       assert %{success: 1, failure: 0} = Oban.drain_queue(queue: :payments, with_scheduled: true)
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == "acct_FR"
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == "acct_FR"
     end
 
     test "a save that fails after the exchange still leaves the revocation" do
@@ -499,7 +505,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
       StripeStub.expect(:retrieve_account, 1, fn request ->
         assert request.headers["stripe-account"] == "acct_RACE"
-        insert(:connect_account, stripe_account_id: "acct_RACE")
+        insert(:connect_account, provider_account_id: "acct_RACE")
         snapshot("acct_RACE", %{"country" => "FR", "default_currency" => "eur"})
       end)
 
@@ -534,7 +540,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
 
     test "an account linked to another host enqueues nothing" do
       user = insert(:user)
-      insert(:connect_account, stripe_account_id: "acct_X")
+      insert(:connect_account, provider_account_id: "acct_X")
       state = started_state(user)
       expect_exchange("code_x", "acct_X")
 
@@ -581,7 +587,13 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       user = insert(:user)
       insert(:profile, user: user)
       insert(:meeting_type, user: user, payment_required: true, price_cents: 5000)
-      insert(:connect_account, user: user, stripe_account_id: "acct_EU", default_currency: "eur")
+
+      insert(:connect_account,
+        user: user,
+        provider_account_id: "acct_EU",
+        default_currency: "eur"
+      )
+
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       connect_gbp_account(user)
@@ -594,7 +606,13 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       user = insert(:user)
       insert(:profile, user: user)
       insert(:meeting_type, user: user, payment_required: false, price_cents: nil)
-      insert(:connect_account, user: user, stripe_account_id: "acct_EU", default_currency: "eur")
+
+      insert(:connect_account,
+        user: user,
+        provider_account_id: "acct_EU",
+        default_currency: "eur"
+      )
+
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       connect_gbp_account(user)
@@ -616,7 +634,13 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.OnboardingTest do
       user = insert(:user)
       insert(:profile, user: user)
       insert(:meeting_type, user: user, payment_required: true, price_cents: 5000)
-      insert(:connect_account, user: user, stripe_account_id: "acct_JP", default_currency: "jpy")
+
+      insert(:connect_account,
+        user: user,
+        provider_account_id: "acct_JP",
+        default_currency: "jpy"
+      )
+
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
       connect_gbp_account(user)
