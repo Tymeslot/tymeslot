@@ -107,6 +107,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.host_email == user.email
       assert bp.meeting_type_name == "Consult"
       assert bp.booking_theme_id == "1"
+      assert bp.provider == :stripe
       assert bp.stripe_account_id == "acct_HOST"
       assert bp.stripe_checkout_session_id == "cs_TEST"
       # Captured at creation so charge-based webhooks have a join key before the

@@ -5,17 +5,22 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   anonymisation (retention).
 
   status values:
-    * pending             — Checkout Session created, awaiting webhook
-    * paid                — checkout.session.completed received
-    * failed              — Checkout Session expired or attendee cancelled
+    * pending             — checkout opened, awaiting its payment
+    * paid                — the provider reported the checkout paid
+    * failed              — checkout expired or attendee cancelled
     * partially_refunded  — host issued at least one partial refund
     * refunded            — full amount refunded
-    * disputed            — Stripe dispute opened on the charge
+    * disputed            — dispute opened on the charge
+
+  `provider` is the payment provider the checkout was opened with, copied
+  from the host's account. Refunds and disputes are settled with it, whatever
+  account the host has since.
   """
 
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Tymeslot.MeetingPayments.ProviderKey
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -30,6 +35,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
+          provider: ProviderKey.t(),
           stripe_account_id: String.t() | nil,
           host_user_id: integer() | nil,
           host_email: String.t() | nil,
@@ -65,6 +71,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
         }
 
   schema "booking_payments" do
+    field :provider, Ecto.Enum, values: ProviderKey.all(), default: :stripe
     field :stripe_account_id, :string
     field :host_user_id, :integer
     field :host_email, :string
@@ -85,7 +92,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     field :status, Ecto.Enum, values: @valid_statuses, default: :pending
     field :paid_at, :utc_datetime
     # Everything given back to the attendee, within the amount paid: the
-    # refunds made at Stripe (`stripe_refunded_cents`) plus what a lost
+    # refunds made (`stripe_refunded_cents`) plus what a lost
     # dispute took (`disputed_lost_cents`). See
     # `Tymeslot.MeetingPayments.RefundedTotal`.
     field :refunded_amount_cents, :integer, default: 0
@@ -98,9 +105,9 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
 
     field :last_event_id, :string
 
-    # The Stripe dispute this payment last saw, and when it closed. Lets a
-    # `charge.dispute.created` that Stripe delivers after its own
-    # `charge.dispute.closed` be told apart from a new dispute.
+    # The dispute this payment last saw, and when it closed. Lets the opening
+    # of a dispute that the provider delivers after its close be told apart
+    # from a new dispute.
     field :stripe_dispute_id, :string
     field :dispute_closed_at, :utc_datetime
     field :host_deleted_at, :utc_datetime
@@ -139,8 +146,8 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   @spec create_changeset(map()) :: Ecto.Changeset.t()
   def create_changeset(attrs) do
     %__MODULE__{}
-    |> cast(attrs, [:series_id, :seat_hold_id, :participant_id, :seats | @castable])
-    |> validate_required(@required_on_create)
+    |> cast(attrs, [:provider, :series_id, :seat_hold_id, :participant_id, :seats | @castable])
+    |> validate_required([:provider | @required_on_create])
     |> validate_number(:amount_cents, greater_than: 0)
     |> validate_number(:application_fee_cents, greater_than_or_equal_to: 0)
     |> validate_refunded_bounds()
@@ -205,7 +212,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   The statuses in which the host still holds some of the attendee's money.
 
   `refunded` is absent because nothing is left to give back, and `disputed`
-  because Stripe has taken the decision out of the host's hands. Defined here
+  because the dispute has taken the decision out of the host's hands. Defined here
   so the refund rule and the queries that look for outstanding refunds read
   the same list.
   """

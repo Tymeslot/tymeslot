@@ -56,6 +56,14 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
       assert "is invalid" in errors_on(cs).status
     end
 
+    test "rejects a provider Tymeslot does not know, and none" do
+      unknown = BookingPaymentSchema.create_changeset(Map.put(@valid_attrs, :provider, "other"))
+      assert "is invalid" in errors_on(unknown).provider
+
+      none = BookingPaymentSchema.create_changeset(Map.put(@valid_attrs, :provider, nil))
+      assert "can't be blank" in errors_on(none).provider
+    end
+
     test "rejects missing host_email" do
       cs =
         BookingPaymentSchema.create_changeset(Map.delete(@valid_attrs, :host_email))

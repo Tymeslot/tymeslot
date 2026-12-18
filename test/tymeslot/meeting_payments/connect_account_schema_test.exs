@@ -51,6 +51,13 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchemaTest do
     assert {_message, [validation: :inclusion, enum: _allowlist]} = cs.errors[:default_currency]
   end
 
+  test "rejects a provider Tymeslot does not know" do
+    cs =
+      ConnectAccountSchema.changeset(%ConnectAccountSchema{}, %{user_id: 1, provider: "other"})
+
+    assert "is invalid" in errors_on(cs).provider
+  end
+
   test "rejects unknown status" do
     cs =
       ConnectAccountSchema.changeset(%ConnectAccountSchema{}, %{

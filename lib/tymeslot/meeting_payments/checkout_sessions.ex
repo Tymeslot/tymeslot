@@ -367,6 +367,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   defp snapshot_attrs(attendee, host, account, meeting_type, theme_id, fee_cents) do
     %{
+      provider: account.provider,
       stripe_account_id: account.stripe_account_id,
       host_user_id: host.id,
       host_email: host.email,

@@ -1,10 +1,11 @@
 defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
   @moduledoc """
-  Stripe Connect account linked to a Tymeslot host.
+  The account a Tymeslot host takes payments on, with the payment provider
+  it belongs to. A host has one live account at a time, so one provider.
 
   status values:
-    * `:creating` — placeholder row; waiting for the OAuth connection
-    * `:active`   — Stripe account exists and the row tracks its current state
+    * `:creating` — placeholder row; waiting for the connection to complete
+    * `:active`   — the account exists and the row tracks its current state
     * `:deleted`  — host disconnected or was deleted; user_id nilified
   """
   use Ecto.Schema
@@ -12,6 +13,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
 
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.MeetingPayments.Currency
+  alias Tymeslot.MeetingPayments.ProviderKey
 
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
@@ -19,6 +21,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
   @type t :: %__MODULE__{}
 
   schema "connect_accounts" do
+    field :provider, Ecto.Enum, values: ProviderKey.all(), default: :stripe
     field :stripe_account_id, :string
     field :country, :string
     field :default_currency, :string
@@ -40,7 +43,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
   end
 
   @castable ~w(
-    user_id stripe_account_id country default_currency
+    user_id provider stripe_account_id country default_currency
     charges_enabled payouts_enabled details_submitted disabled_reason
     last_synced_at last_account_event_at deleted_at status
     oauth_connected_at oauth_nonce
@@ -50,7 +53,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchema do
   def changeset(schema, attrs) do
     schema
     |> cast(attrs, @castable)
-    |> validate_required([:status])
+    |> validate_required([:status, :provider])
     |> validate_inclusion(:default_currency, Currency.allowlist())
     |> unique_constraint(:stripe_account_id,
       name: :connect_accounts_stripe_account_id_live_unique_index
