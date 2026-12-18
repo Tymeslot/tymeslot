@@ -20,18 +20,6 @@ defmodule Tymeslot.Announcements.Catalog do
 
   alias Tymeslot.Announcements.Announcement
 
-  @time_off_published_at ~U[2026-09-19 00:00:00Z]
-  @time_off_expires_at ~U[2026-10-19 00:00:00Z]
-
-  @video_providers_published_at ~U[2026-09-22 00:00:00Z]
-  @video_providers_expires_at ~U[2026-10-22 00:00:00Z]
-
-  @meeting_locations_published_at ~U[2026-09-23 00:00:00Z]
-  @meeting_locations_expires_at ~U[2026-10-23 00:00:00Z]
-
-  @group_bookings_published_at ~U[2026-10-07 00:00:00Z]
-  @group_bookings_expires_at ~U[2026-11-06 00:00:00Z]
-
   @new_themes_published_at ~U[2026-11-02 00:00:00Z]
   @new_themes_expires_at ~U[2026-12-02 00:00:00Z]
 
@@ -52,22 +40,66 @@ defmodule Tymeslot.Announcements.Catalog do
   @calendar_redesign_published_at ~U[2026-11-13 00:00:00Z]
   @calendar_redesign_expires_at ~U[2026-12-13 00:00:00Z]
 
+  # set at release
+  @metrics_dashboard_published_at ~U[2026-12-19 00:00:00Z]
+  # set at release
+  @metrics_dashboard_expires_at ~U[2027-01-18 00:00:00Z]
+
+  # set at release
+  @errors_dashboard_published_at ~U[2026-12-19 00:00:00Z]
+  # set at release
+  @errors_dashboard_expires_at ~U[2027-01-18 00:00:00Z]
+
   @spec list() :: [Announcement.t()]
   def list do
     # One builder per announcement keeps this ordered list trivial and each
     # entry's translatable copy readable in isolation.
     [
+      metrics_dashboard(),
+      errors_dashboard(),
       paid_group_sessions(),
       recurring_bookings(),
       calendar_redesign(),
       spanish(),
       new_themes(),
-      meeting_polls(),
-      group_bookings(),
-      meeting_locations(),
-      video_providers(),
-      time_off()
+      meeting_polls()
     ]
+  end
+
+  defp metrics_dashboard do
+    %Announcement{
+      key: "metrics_dashboard",
+      audience: :instance_admins,
+      title: dgettext("onboarding", "A live metrics dashboard for your instance"),
+      body:
+        dgettext(
+          "onboarding",
+          "As an admin, you can now watch how your Tymeslot instance is doing: response and " <>
+            "database query times, memory, background jobs, calendar syncs, bookings and more, " <>
+            "as live charts. They start empty and fill in while the page is open. You'll " <>
+            "find the Metrics button in Admin Settings."
+        ),
+      published_at: @metrics_dashboard_published_at,
+      expires_at: @metrics_dashboard_expires_at
+    }
+  end
+
+  defp errors_dashboard do
+    %Announcement{
+      key: "errors_dashboard",
+      audience: :instance_admins,
+      title: dgettext("onboarding", "See the errors your instance has recorded"),
+      body:
+        dgettext(
+          "onboarding",
+          "When something goes wrong, Tymeslot records it, and as an admin you can now look " <>
+            "through those errors yourself. Errors of the same kind are grouped, with a stack " <>
+            "trace and when each last happened. Resolve one you have dealt with, or mute a " <>
+            "known one to stop its alerts. You'll find the Errors button in Admin Settings."
+        ),
+      published_at: @errors_dashboard_published_at,
+      expires_at: @errors_dashboard_expires_at
+    }
   end
 
   defp paid_group_sessions do
@@ -183,85 +215,6 @@ defmodule Tymeslot.Announcements.Catalog do
       cta_docs_slug: "meeting-polls",
       published_at: @meeting_polls_published_at,
       expires_at: @meeting_polls_expires_at
-    }
-  end
-
-  defp group_bookings do
-    %Announcement{
-      key: "group_bookings",
-      title: dgettext("onboarding", "Host webinars, workshops and classes"),
-      body:
-        dgettext(
-          "onboarding",
-          "Turn any meeting type into a group session. Set how many people can join and " <>
-            "each slot stays open until it's full, so one booking page can run your webinar, " <>
-            "workshop, class or office hours. Everyone books themselves in, gets their own " <>
-            "confirmation and calendar invite, and can cancel or reschedule without asking you."
-        ),
-      image_path: "/images/announcements/group-bookings.svg",
-      published_at: @group_bookings_published_at,
-      expires_at: @group_bookings_expires_at
-    }
-  end
-
-  defp meeting_locations do
-    %Announcement{
-      key: "meeting_locations",
-      title: dgettext("onboarding", "Let people choose where you meet"),
-      body:
-        dgettext(
-          "onboarding",
-          "A meeting type can now offer several places to meet: in person at an address, " <>
-            "a video call or a phone call. The person booking picks the one that suits " <>
-            "them, and can change it when they reschedule. Offer more than one video " <>
-            "service and they choose which one the meeting runs on."
-        ),
-      image_path: "/images/announcements/meeting-locations.svg",
-      cta_label: dgettext("onboarding", "Read the docs"),
-      cta_docs_slug: "meeting-locations",
-      published_at: @meeting_locations_published_at,
-      expires_at: @meeting_locations_expires_at
-    }
-  end
-
-  defp video_providers do
-    %Announcement{
-      key: "video_providers_2026_09",
-      title: dgettext("onboarding", "Meet on Jitsi, kMeet or Nextcloud Talk"),
-      body:
-        dgettext(
-          "onboarding",
-          "Three more video providers join Zoom, Google Meet, Teams and MiroTalk in the " <>
-            "integrations picker. Point Tymeslot at your own Jitsi or Nextcloud and every " <>
-            "booking gets a room of its own: a Talk conversation keeps its lobby shut until " <>
-            "the meeting starts, moves when you reschedule and is deleted when you cancel. " <>
-            "kMeet needs no setup at all."
-        ),
-      image_path: "/images/announcements/video-providers.svg",
-      cta_label: dgettext("onboarding", "Read the docs"),
-      cta_docs_slug: "nextcloud-talk",
-      published_at: @video_providers_published_at,
-      expires_at: @video_providers_expires_at
-    }
-  end
-
-  defp time_off do
-    %Announcement{
-      key: "time_off",
-      title: dgettext("onboarding", "Close the days you are away"),
-      body:
-        dgettext(
-          "onboarding",
-          "Add a holiday on the availability page and those days stop being offered, across " <>
-            "every schedule and every meeting type, without a blocking event in any calendar " <>
-            "you have connected. Give the first and last day a time when you leave mid-" <>
-            "afternoon or come back mid-morning. Bookings already in your diary keep their " <>
-            "times, and you are shown which ones before you save. Nobody booking you sees why " <>
-            "the days are closed."
-        ),
-      image_path: "/images/announcements/time-off.svg",
-      published_at: @time_off_published_at,
-      expires_at: @time_off_expires_at
     }
   end
 end
