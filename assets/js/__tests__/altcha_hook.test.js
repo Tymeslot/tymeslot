@@ -10,6 +10,8 @@
  * - a script that fails to load lets the submit through;
  * - on a page that is not a secure context nothing loads, and a submit goes
  *   straight through with the insecure-context marker;
+ * - in a browser without WebAssembly nothing loads, and a submit goes straight
+ *   through with no payload;
  * - the server's `captcha:reset` resets the widget.
  *
  * jsdom never fetches the script, so a test fires its `load` event itself, and
@@ -446,6 +448,27 @@ describe('AltchaHook', () => {
       const { wrapper } = makeForm();
       const hook = mountHook(wrapper);
 
+      expect(() => hook.destroyed()).not.toThrow();
+    });
+  });
+
+  describe('in a browser without WebAssembly', () => {
+    beforeEach(() => vi.stubGlobal('WebAssembly', undefined));
+
+    test('a submit goes straight through with no payload and no marker', () => {
+      const { form, wrapper, field } = makeForm();
+      const hook = mountHook(wrapper);
+      const posted = [];
+      const listener = (event) => posted.push(new FormData(event.target).getAll('booking[altcha]'));
+      window.addEventListener('submit', listener);
+
+      field.focus();
+      form.requestSubmit();
+      window.removeEventListener('submit', listener);
+
+      expect(submits.posted).toEqual(['booking-form']);
+      expect(posted).toEqual([[]]);
+      expect(document.head.querySelector(scriptSelector)).toBeNull();
       expect(() => hook.destroyed()).not.toThrow();
     });
   });
