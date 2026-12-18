@@ -13,6 +13,7 @@ defmodule Tymeslot.Announcements do
   alias Tymeslot.Announcements.Announcement
   alias Tymeslot.Announcements.AnnouncementQueries
   alias Tymeslot.AppEnv
+  alias Tymeslot.Auth.AdminRoles
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Docs
 
@@ -40,7 +41,9 @@ defmodule Tymeslot.Announcements do
     * the user has not already marked it seen;
     * it has not expired (`expires_at` is `nil` or still in the future);
     * it has been published (`published_at` is not in the future);
-    * the user signed up before it was published.
+    * the user signed up before it was published;
+    * the user belongs to its audience: an `:instance_admins` entry is shown
+      only to admins, and only where the admin UI is enabled.
 
   Admins are gated by signup date exactly like everyone else — there is no
   bypass.
@@ -50,8 +53,8 @@ defmodule Tymeslot.Announcements do
     user_inserted_at = to_utc_datetime(user.inserted_at)
     now = DateTime.utc_now()
 
-    # Evaluate the in-memory catalog first (expiry + signup-date
-    # visibility) — these checks need no database access. Only if some
+    # Evaluate the in-memory catalog first (expiry, signup-date and
+    # audience visibility) — these checks need no database access. Only if some
     # candidate survives do we pay for the per-user seen-keys query. Once
     # every catalogue entry has expired this short-circuits, so a mount does
     # not trigger a guaranteed-empty `user_seen_announcements` read.
@@ -59,7 +62,7 @@ defmodule Tymeslot.Announcements do
       catalogs()
       |> Enum.flat_map(&safe_list/1)
       |> Enum.reject(&(expired?(&1, now) or unpublished?(&1, now)))
-      |> Enum.filter(&published_after_signup?(&1, user_inserted_at))
+      |> Enum.filter(&(published_after_signup?(&1, user_inserted_at) and in_audience?(&1, user)))
 
     case candidates do
       [] ->
@@ -95,6 +98,11 @@ defmodule Tymeslot.Announcements do
 
   defp published_after_signup?(%Announcement{published_at: published_at}, user_inserted_at),
     do: DateTime.after?(published_at, user_inserted_at)
+
+  defp in_audience?(%Announcement{audience: :everyone}, _user), do: true
+
+  defp in_audience?(%Announcement{audience: :instance_admins}, %UserSchema{is_admin: is_admin}),
+    do: is_admin and AdminRoles.admin_ui_enabled?()
 
   defp catalogs do
     AppEnv.get_env(:tymeslot, :announcement_catalogs, [])
