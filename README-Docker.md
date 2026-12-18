@@ -245,6 +245,8 @@ Wait 30-60 seconds for initialization, then visit:
 
 For production deployment with SSL/HTTPS, configure your reverse proxy (Nginx, Caddy, Traefik, etc.) separately — see the [Reverse Proxy Setup](https://tymeslot.app/docs/reverse-proxy) guide for full Nginx and Caddy walkthroughs. With a proxy on the same host, change the port mapping to `"127.0.0.1:${PORT:-4000}:${PORT:-4000}"` so that nobody can reach the container around it: see [Publishing the port safely](#publishing-the-port-safely).
 
+Tymeslot sends its own `Content-Security-Policy` header with its pages, so let the proxy pass it through. If your proxy adds a policy of its own to every file it serves, scripts included, its `script-src` needs `'self' 'wasm-unsafe-eval'`, or no visitor passes the ALTCHA check: the check runs WebAssembly in a web worker, which follows the policy sent with its own script file. A policy added to the pages alone does not need `'wasm-unsafe-eval'`. See [Bot Protection](https://tymeslot.app/docs/bot-protection).
+
 ### 5. Becoming an admin
 
 The first user to register on a fresh install is automatically promoted to admin. To promote additional users (or recover if no admin exists), use the release helper from inside the container:
