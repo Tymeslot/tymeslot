@@ -343,6 +343,43 @@ defmodule Tymeslot.AbuseReportsTest do
                "26 abuse report(s) about 1 page(s): 26 spam. 1 more are stored but not quoted below."
     end
 
+    test "carries 200 reports in one alert and the rest in the next" do
+      minutes_pass(61)
+      stored_at = DateTime.truncate(Clock.utc_now(), :second)
+
+      rows =
+        for n <- 1..203 do
+          %{
+            host_user_id: 900_000 + rem(n, 30),
+            username: "flooded-#{rem(n, 30)}",
+            reason: :spam,
+            inserted_at: stored_at
+          }
+        end
+
+      {203, inserted} = Repo.insert_all(AbuseReportSchema, rows, returning: [:id])
+      ids = inserted |> Enum.map(& &1.id) |> Enum.sort()
+
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, payload}
+      assert {payload.report_count, payload.waiting_count} == {200, 3}
+      assert {payload.report_ids, payload.unquoted_count} == {Enum.take(ids, 25), 175}
+      assert payload.page_count == 30
+      assert payload.pages |> String.split("; ") |> length() == 26
+      assert payload.pages =~ ~r/; and 5 more page\(s\)$/
+
+      assert AlertTypes.format_message(:abuse_report_received, payload) =~
+               "175 more are stored but not quoted below. 3 more wait for the next alert."
+
+      assert [%Oban.Job{scheduled_at: due}] = all_enqueued(worker: AbuseReportAlertWorker)
+      assert_in_delta DateTime.diff(due, Clock.utc_now(), :second), 60 * 60, 1
+
+      minutes_pass(61)
+      assert :ok = perform_job(AbuseReportAlertWorker, %{})
+      assert_receive {:send_alert, :abuse_report_received, rest}
+      assert {rest.report_ids, rest.waiting_count} == {Enum.take(ids, -3), 0}
+    end
+
     test "keeps a report whose end-of-hour alert cannot be queued", %{profile: profile} do
       LogCapture.attach(scope: :test)
       JobRefusal.refuse_inserts(JobRefusal.worker(AbuseReportAlertWorker))

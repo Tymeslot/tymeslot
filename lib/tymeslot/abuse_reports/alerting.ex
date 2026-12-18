@@ -2,7 +2,9 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @moduledoc """
   Tells the operator about abuse reports in bundles: at most one
   `:abuse_report_received` admin alert an hour for the whole instance, each
-  carrying every report not yet sent, about however many pages.
+  carrying the reports not yet sent, about however many pages. One alert
+  carries at most 200, the oldest; the rest go out in the next, an hour
+  later, so a flood of reports cannot grow an alert without bound.
 
   A report stored more than an hour after the last alert is sent at once.
   One stored sooner waits for `Tymeslot.Workers.AbuseReportAlertWorker`,
@@ -32,8 +34,12 @@ defmodule Tymeslot.AbuseReports.Alerting do
   @interval_minutes 60
   # How far back each page's count of reports looks.
   @recent_days 30
-  # How many reports an alert quotes; the rest are counted.
+  # How many reports one alert carries; the rest wait for the next.
+  @carried 200
+  # How many of those it quotes, by id and text; the rest are counted.
   @quoted 25
+  # How many pages it gives a line each; the rest are counted.
+  @listed_pages 25
   # How much of each reporter's text it quotes.
   @details_length 300
   # How many pages the alert's summary names.
@@ -64,9 +70,9 @@ defmodule Tymeslot.AbuseReports.Alerting do
   end
 
   @doc """
-  Sends every report not yet sent, in one alert, or makes sure the end of the
-  hour is queued while the last alert is less than an hour old; nothing when
-  no report waits. If the alert fails, the reports stay unsent and the error
+  Sends the reports not yet sent, as many as one alert carries, or makes sure
+  the end of the hour is queued while the last alert is less than an hour old;
+  nothing when no report waits. If the alert fails, the reports stay unsent and the error
   is returned, for the worker to retry. Never called inside a transaction.
   """
   @spec send_due() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
@@ -121,24 +127,32 @@ defmodule Tymeslot.AbuseReports.Alerting do
   end
 
   defp send_unsent(now) do
-    case AbuseReportQueries.unalerted() do
+    case AbuseReportQueries.unalerted(@carried) do
       [] ->
         :ok
 
       reports ->
         :ok = AbuseReportQueries.mark_alerted(Enum.map(reports, & &1.id), now)
 
-        case alert(reports, now) do
+        left = AbuseReportQueries.count_unalerted()
+        :ok = queue_rest(left, now)
+
+        case alert(reports, left, now) do
           :ok -> :ok
           {:error, reason} -> {:error, {:alert, reason}}
         end
     end
   end
 
-  defp alert([first | _rest] = reports, now) do
+  # The reports an alert had no room for go out an hour after it, whether or
+  # not another report comes in.
+  defp queue_rest(0, _now), do: :ok
+
+  defp queue_rest(_left, now),
+    do: now |> DateTime.add(@interval_minutes, :minute) |> queue() |> log_unqueued()
+
+  defp alert([first | _rest] = reports, left, now) do
     pages = pages(reports)
-    since = DateTime.add(now, -@recent_days, :day)
-    recent = AbuseReportQueries.count_by_host_since(Enum.map(pages, & &1.host_user_id), since)
     {quoted, unquoted} = Enum.split(reports, @quoted)
 
     AdminAlerts.report(:abuse_report_received,
@@ -149,10 +163,11 @@ defmodule Tymeslot.AbuseReports.Alerting do
             report_count: length(reports),
             page_count: length(pages),
             first_report_id: first.id,
-            report_ids: Enum.map(reports, & &1.id),
+            report_ids: Enum.map(quoted, & &1.id),
             reasons: reasons(reports),
-            pages: Enum.map_join(pages, "; ", &page_line(&1, recent)),
+            pages: page_lines(pages, now),
             unquoted_count: length(unquoted),
+            waiting_count: left,
             recent_days: @recent_days
           },
           quotes(quoted)
@@ -192,6 +207,15 @@ defmodule Tymeslot.AbuseReports.Alerting do
     |> Enum.frequencies_by(& &1.reason)
     |> Enum.sort_by(fn {reason, count} -> {-count, reason} end)
     |> Enum.map_join(", ", fn {reason, count} -> "#{count} #{reason}" end)
+  end
+
+  defp page_lines(pages, now) do
+    {listed, unlisted} = Enum.split(pages, @listed_pages)
+    since = DateTime.add(now, -@recent_days, :day)
+    recent = AbuseReportQueries.count_by_host_since(Enum.map(listed, & &1.host_user_id), since)
+    lines = Enum.map_join(listed, "; ", &page_line(&1, recent))
+
+    if unlisted == [], do: lines, else: "#{lines}; and #{length(unlisted)} more page(s)"
   end
 
   defp page_line(page, recent) do

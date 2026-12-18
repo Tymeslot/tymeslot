@@ -33,13 +33,14 @@ defmodule Tymeslot.AbuseReports.AbuseReportQueries do
   def last_alerted_at,
     do: Repo.one(from(r in AbuseReportSchema, select: max(r.alerted_at)))
 
-  @doc "Every report no alert has carried yet, oldest first."
-  @spec unalerted() :: [AbuseReportSchema.t()]
-  def unalerted do
+  @doc "The oldest `limit` reports no alert has carried yet, oldest first."
+  @spec unalerted(pos_integer()) :: [AbuseReportSchema.t()]
+  def unalerted(limit) when is_integer(limit) and limit > 0 do
     Repo.all(
       from(r in AbuseReportSchema,
         where: is_nil(r.alerted_at),
-        order_by: [asc: r.inserted_at, asc: r.id]
+        order_by: [asc: r.inserted_at, asc: r.id],
+        limit: ^limit
       )
     )
   end

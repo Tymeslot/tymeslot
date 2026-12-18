@@ -282,13 +282,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
     pages = Map.get(metadata, :page_count, "unknown")
     reasons = Map.get(metadata, :reasons, "unknown")
 
-    unquoted =
-      case Map.get(metadata, :unquoted_count) do
-        n when is_integer(n) and n > 0 -> " #{n} more are stored but not quoted below."
-        _none -> ""
-      end
-
-    "#{count} abuse report(s) about #{pages} page(s): #{reasons}.#{unquoted}"
+    "#{count} abuse report(s) about #{pages} page(s): #{reasons}." <>
+      counted(metadata, :unquoted_count, "more are stored but not quoted below") <>
+      counted(metadata, :waiting_count, "more wait for the next alert")
   end
 
   def format_message(type, _metadata) do
@@ -304,6 +300,13 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       id = Map.get(metadata, :booking_payment_id) -> "booking payment #{id}"
       id = Map.get(metadata, :meeting_id) -> "meeting #{id}"
       true -> nil
+    end
+  end
+
+  defp counted(metadata, key, what) do
+    case Map.get(metadata, key) do
+      n when is_integer(n) and n > 0 -> " #{n} #{what}."
+      _none -> ""
     end
   end
 

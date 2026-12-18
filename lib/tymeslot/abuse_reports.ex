@@ -120,7 +120,7 @@ defmodule Tymeslot.AbuseReports do
   end
 
   @doc """
-  Sends every report not yet sent to the operator, in one alert, for
+  Sends the reports not yet sent to the operator, in one alert, for
   `Tymeslot.Workers.AbuseReportAlertWorker`. While the last alert is less
   than an hour old it queues the job for the end of that hour instead. A
   failed alert leaves the reports unsent and returns the error, so the job
