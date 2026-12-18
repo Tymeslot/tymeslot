@@ -40,7 +40,8 @@ defmodule Tymeslot.Security.RateLimiter.Limits do
     auth limits, whose refusals the auth flows log once as a
     `rate_limit_violation` security event (`Tymeslot.Auth.RateLimit`);
     the per-host booking cap and the LiveView socket's caps, whose refusals
-    the booking guard and `TymeslotWeb.LiveSocket` log as security events; and
+    the booking guard and `TymeslotWeb.LiveSocket` log as security events;
+    the per-host cap on abuse reports, whose refusals raise an admin alert; and
     the scanner probe limit, which exists to keep a scan to one log line.
   - `:ban_evidence`: `false` on a `:source`-scoped limit whose refusal is no
     evidence against the source (`Tymeslot.Security.Ban`): the caps on

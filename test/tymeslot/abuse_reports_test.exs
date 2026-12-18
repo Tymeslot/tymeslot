@@ -11,6 +11,8 @@ defmodule Tymeslot.AbuseReportsTest do
   alias Ecto.Changeset
   alias Tymeslot.AbuseReports
   alias Tymeslot.AbuseReports.AbuseReportSchema
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
+  alias Tymeslot.AdminAlertDelivery.EmailNotifier
   alias Tymeslot.Auth.AccountDeletion
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
@@ -184,6 +186,32 @@ defmodule Tymeslot.AbuseReportsTest do
       assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "198.51.100.7")
     end
 
+    test "refuses a flood about one host from many sources, and tells the operator", %{
+      profile: profile
+    } do
+      for n <- 1..20 do
+        assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
+      end
+
+      assert_receive {:send_alert, :abuse_report_received, _payload}
+      refute_receive {:send_alert, _type, _payload}
+
+      with_scoped_config(:tymeslot, :admin_alerts_impl, EmailNotifier)
+
+      for n <- 21..22 do
+        assert {:error, :page_limited} =
+                 submit(profile, %{"reason" => "phishing"}, source: "192.0.2.#{n}")
+      end
+
+      assert length(reports()) == 20
+      assert [entry] = Repo.all(DigestEntrySchema)
+      assert {entry.alert_type, entry.occurrences} == {"abuse_report_page_limited", 2}
+      assert entry.message =~ "/#{profile.username} (user #{profile.user_id})"
+
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+      assert {:ok, _report} = submit(other, %{"reason" => "spam"}, source: "192.0.2.21")
+    end
+
     test "does not count a form the visitor has to correct against the limit", %{
       profile: profile
     } do
@@ -328,8 +356,11 @@ defmodule Tymeslot.AbuseReportsTest do
     end
 
     test "quotes the first 25 reports and counts the rest", %{profile: profile} do
-      for n <- 1..26 do
-        assert {:ok, _report} = submit(profile, %{"reason" => "spam"}, source: "192.0.2.#{n}")
+      other = insert(:profile, username: "other-#{System.unique_integer([:positive])}")
+
+      for n <- 1..13, {reported, net} <- [{profile, "192.0.2"}, {other, "198.51.100"}] do
+        assert {:ok, _report} =
+                 submit(reported, %{"reason" => "spam"}, source: "#{net}.#{100 + n}")
       end
 
       minutes_pass(61)
@@ -340,7 +371,7 @@ defmodule Tymeslot.AbuseReportsTest do
       refute Map.has_key?(payload, :report_26)
 
       assert AlertTypes.format_message(:abuse_report_received, payload) ==
-               "26 abuse report(s) about 1 page(s): 26 spam. 1 more are stored but not quoted below."
+               "26 abuse report(s) about 2 page(s): 26 spam. 1 more are stored but not quoted below."
     end
 
     test "carries 200 reports in one alert and the rest in the next" do

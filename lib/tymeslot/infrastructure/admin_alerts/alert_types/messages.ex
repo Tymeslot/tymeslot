@@ -287,6 +287,14 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       counted(metadata, :waiting_count, "more wait for the next alert")
   end
 
+  def format_message(:abuse_report_page_limited, metadata) do
+    username = Map.get(metadata, :username, "unknown")
+    user_id = Map.get(metadata, :user_id, "unknown")
+
+    "More abuse reports about /#{username} (user #{user_id}) came in than one host's pages " <>
+      "may receive; the excess was refused and is not stored"
+  end
+
   def format_message(type, _metadata) do
     "Alert: #{type}"
   end

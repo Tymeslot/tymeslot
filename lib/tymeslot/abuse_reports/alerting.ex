@@ -16,6 +16,10 @@ defmodule Tymeslot.AbuseReports.Alerting do
   decision is taken under one advisory lock, so two reports stored together
   cannot both open a new hour.
 
+  Reports refused because their host's pages drew too many
+  (`report_refused/1`) are not stored, so no alert carries them: they are
+  counted in the daily digest instead.
+
   An alert that fails leaves its reports unmarked, and the worker retries
   it. The decision runs after the report has committed, in a transaction of
   its own, so a failure here never takes the report with it.
@@ -27,6 +31,7 @@ defmodule Tymeslot.AbuseReports.Alerting do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.{EmailMasker, LogFormat}
+  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AbuseReportAlertWorker
 
@@ -77,6 +82,23 @@ defmodule Tymeslot.AbuseReports.Alerting do
   """
   @spec send_due() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
   def send_due, do: under_lock(&send_or_queue/1)
+
+  @doc """
+  Tells the operator that a report about `profile` was refused because its
+  pages drew too many: an info alert, which the daily digest lists once per
+  host with how many were refused. Without it, the cap would hide a wave of
+  genuine reports about an abusive page.
+  """
+  @spec report_refused(ProfileSchema.t()) :: :ok
+  def report_refused(%ProfileSchema{user_id: user_id, username: username}) do
+    _sent =
+      AdminAlerts.report(:abuse_report_page_limited,
+        summary: "Abuse reports about /#{username} refused: too many",
+        context: %{user_id: user_id, username: username}
+      )
+
+    :ok
+  end
 
   # Runs `fun` under the alerting lock, in a transaction rolled back when
   # `fun` fails, so a failed alert leaves its reports unmarked. Inside

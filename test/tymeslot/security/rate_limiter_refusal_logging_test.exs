@@ -7,8 +7,8 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   reads of a booking page's times, public poll voting, settings edits), and
   limits whose callers log the refusal themselves: the auth limits, once as a
   security event, the series rule read budget, with one line for the whole
-  sync run, the integration OAuth callbacks, the per-host booking cap and the
-  LiveView socket. The scanner probe limit is itself a log throttle. A second line per refusal would bury the ones worth reading.
+  sync run, the integration OAuth callbacks, the per-host booking cap, the
+  per-host cap on abuse reports and the LiveView socket. The scanner probe limit is itself a log throttle. A second line per refusal would bury the ones worth reading.
   """
 
   use ExUnit.Case, async: true
@@ -40,10 +40,11 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
   # that once.
   @logged_by_sync ~w(series_rule_read)a
 
-  # The integration OAuth callbacks log their refusal themselves, and the
-  # booking guard and the LiveView socket log theirs as security events.
+  # The integration OAuth callbacks log their refusal themselves, the
+  # booking guard and the LiveView socket log theirs as security events, and
+  # the abuse report form raises an admin alert, which is logged.
   @logged_by_caller ~w(
-    integration_oauth_callback booking_host_page live_socket_connects live_socket_connect_log
+    integration_oauth_callback booking_host_page abuse_report_page live_socket_connects live_socket_connect_log
     live_socket_frames
   )a
 
