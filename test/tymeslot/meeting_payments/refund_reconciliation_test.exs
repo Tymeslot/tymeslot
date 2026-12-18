@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   @moduletag :payments
 
   alias Ecto.UUID
+  alias Tymeslot.MeetingPayments.Provider.Refund
   alias Tymeslot.MeetingPayments.RefundReconciliation
   alias Tymeslot.MeetingPayments.RefundSchema
 
@@ -23,27 +24,30 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     )
   end
 
-  defp stripe_refund(status, metadata, id \\ "re_1") do
-    %{"id" => id, "amount" => 2_000, "status" => status, "metadata" => metadata}
-  end
+  defp reported(state, attrs, id \\ "re_1"),
+    do: struct!(%Refund{id: id, amount_cents: 2_000, state: state}, attrs)
 
-  defp made_for(row, status), do: stripe_refund(status, %{"tymeslot_refund_id" => row.id})
+  defp made_for(row, state), do: reported(state, row_id: row.id)
 
   describe "a pending row" do
-    for status <- ["succeeded", "pending", "requires_action"] do
-      test "settles succeeded when Stripe reports #{status}" do
-        pending = row(status: :pending)
-        refund = made_for(pending, unquote(status))
+    test "settles succeeded when its refund is committed" do
+      pending = row(status: :pending)
+      refund = made_for(pending, :committed)
 
-        assert RefundReconciliation.plan([pending], [refund]) ==
-                 [{:settle_succeeded, pending, refund}]
-      end
+      assert RefundReconciliation.plan([pending], [refund]) ==
+               [{:settle_succeeded, pending, refund}]
     end
 
-    for status <- ["failed", "canceled"] do
-      test "settles failed when Stripe reports #{status}" do
+    test "is left alone by a refund in a state its provider does not document" do
+      pending = row(status: :pending)
+
+      assert RefundReconciliation.plan([pending], [made_for(pending, :unknown)]) == []
+    end
+
+    for state <- [:failed, :canceled] do
+      test "settles failed when its refund is reported #{state}" do
         pending = row(status: :pending)
-        refund = made_for(pending, unquote(status))
+        refund = made_for(pending, unquote(state))
 
         assert RefundReconciliation.plan([pending], [refund]) == [
                  {:settle_failed, pending, refund}
@@ -53,7 +57,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
 
     test "is matched by the Stripe refund it records when the metadata names no row" do
       pending = row(status: :pending, stripe_refund_id: "re_1")
-      refund = stripe_refund("succeeded", %{})
+      refund = reported(:committed, %{})
 
       assert RefundReconciliation.plan([pending], [refund]) ==
                [{:settle_succeeded, pending, refund}]
@@ -61,10 +65,10 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   end
 
   describe "a succeeded row" do
-    for status <- ["failed", "canceled"] do
-      test "fails after success when Stripe reports #{status}" do
+    for state <- [:failed, :canceled] do
+      test "fails after success when its refund is reported #{state}" do
         succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
-        refund = made_for(succeeded, unquote(status))
+        refund = made_for(succeeded, unquote(state))
 
         assert RefundReconciliation.plan([succeeded], [refund]) ==
                  [{:fail_after_success, succeeded, refund}]
@@ -74,12 +78,12 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     test "a refund seen twice plans nothing the second time" do
       succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
 
-      assert RefundReconciliation.plan([succeeded], [made_for(succeeded, "succeeded")]) == []
+      assert RefundReconciliation.plan([succeeded], [made_for(succeeded, :committed)]) == []
     end
 
     test "a second committed Stripe refund naming it is a duplicate" do
       succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
-      second = stripe_refund("succeeded", %{"tymeslot_refund_id" => succeeded.id}, "re_2")
+      second = reported(:committed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded], [second]) ==
                [{:duplicate, succeeded, second}]
@@ -88,14 +92,14 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     test "a second committed Stripe refund another row records is that row's" do
       succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
       other = row(status: :succeeded, stripe_refund_id: "re_2")
-      second = stripe_refund("succeeded", %{"tymeslot_refund_id" => succeeded.id}, "re_2")
+      second = reported(:committed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded, other], [second]) == []
     end
 
     test "is not taken for a second Stripe refund naming it" do
       succeeded = row(status: :succeeded, stripe_refund_id: "re_1")
-      second = stripe_refund("failed", %{"tymeslot_refund_id" => succeeded.id}, "re_2")
+      second = reported(:failed, %{row_id: succeeded.id}, "re_2")
 
       assert RefundReconciliation.plan([succeeded], [second]) == []
     end
@@ -104,7 +108,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   describe "a failed row" do
     test "Tymeslot failed is settled succeeded when Stripe made its refund after all" do
       failed = row(status: :failed, failure_code: "retries_exhausted")
-      refund = made_for(failed, "succeeded")
+      refund = made_for(failed, :committed)
 
       assert RefundReconciliation.plan([failed], [refund]) == [
                {:settle_succeeded, failed, refund}
@@ -113,7 +117,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
 
     test "failed on another attempt's refund is settled succeeded by one Stripe made" do
       failed = row(status: :failed, failure_code: "refund_failed")
-      refund = made_for(failed, "succeeded")
+      refund = made_for(failed, :committed)
 
       assert RefundReconciliation.plan([failed], [refund]) == [
                {:settle_succeeded, failed, refund}
@@ -123,45 +127,39 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     test "Stripe failed stays failed whatever an older report says" do
       failed = row(status: :failed, failure_code: "refund_failed", stripe_refund_id: "re_1")
 
-      assert RefundReconciliation.plan([failed], [made_for(failed, "succeeded")]) == []
+      assert RefundReconciliation.plan([failed], [made_for(failed, :committed)]) == []
     end
 
     test "in its final state matching Stripe's plans nothing" do
       failed = row(status: :failed, failure_code: "refund_canceled", stripe_refund_id: "re_1")
 
-      assert RefundReconciliation.plan([failed], [made_for(failed, "canceled")]) == []
+      assert RefundReconciliation.plan([failed], [made_for(failed, :canceled)]) == []
     end
   end
 
-  describe "a Stripe refund belonging to no row" do
+  describe "a refund belonging to no row" do
     test "a dashboard refund is recorded as external" do
-      refund = stripe_refund("succeeded", %{})
+      refund = reported(:committed, %{})
 
       assert RefundReconciliation.plan([row(status: :succeeded)], [refund]) ==
                [{:record_external, refund}]
     end
 
-    test "a dashboard refund without metadata is recorded as external" do
-      refund = Map.delete(stripe_refund("pending", %{}), "metadata")
-
-      assert RefundReconciliation.plan([], [refund]) == [{:record_external, refund}]
-    end
-
-    for status <- ["failed", "canceled"] do
-      test "a #{status} dashboard refund is not recorded" do
-        assert RefundReconciliation.plan([], [stripe_refund(unquote(status), %{})]) == []
+    for state <- [:failed, :canceled] do
+      test "a #{state} dashboard refund is not recorded" do
+        assert RefundReconciliation.plan([], [reported(unquote(state), %{})]) == []
       end
     end
 
     test "a pre-release Tymeslot refund is ignored" do
-      refund = stripe_refund("succeeded", %{"booking_payment_id" => @payment_id})
+      refund = reported(:committed, %{booking_payment_id: @payment_id})
 
       assert RefundReconciliation.plan([], [refund]) == []
     end
 
-    for status <- ["failed", "canceled"] do
-      test "a #{status} pre-release Tymeslot refund fails as legacy" do
-        refund = stripe_refund(unquote(status), %{"booking_payment_id" => @payment_id})
+    for state <- [:failed, :canceled] do
+      test "a #{state} pre-release Tymeslot refund fails as legacy" do
+        refund = reported(unquote(state), %{booking_payment_id: @payment_id})
 
         assert RefundReconciliation.plan([], [refund]) == [{:fail_legacy, refund}]
       end
@@ -176,16 +174,16 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
           source: :legacy
         )
 
-      refund = stripe_refund("failed", %{"booking_payment_id" => @payment_id})
+      refund = reported(:failed, %{booking_payment_id: @payment_id})
 
       assert RefundReconciliation.plan([failed], [refund]) == []
     end
 
     test "an ended refund naming a row is not a legacy one" do
       refund =
-        stripe_refund("failed", %{
-          "tymeslot_refund_id" => UUID.generate(),
-          "booking_payment_id" => @payment_id
+        reported(:failed, %{
+          row_id: UUID.generate(),
+          booking_payment_id: @payment_id
         })
 
       assert RefundReconciliation.plan([], [refund]) == []
@@ -196,15 +194,15 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
       keyed = row(legacy_idempotency_key: "series_refund:1", legacy_since: since)
 
       refund =
-        "failed"
-        |> stripe_refund(%{"booking_payment_id" => @payment_id})
-        |> Map.put("created", DateTime.to_unix(since) + 60)
+        :failed
+        |> reported(%{booking_payment_id: @payment_id})
+        |> Map.put(:created_at, DateTime.add(since, 60, :second))
 
       assert RefundReconciliation.plan([keyed], [refund]) == [{:fail_legacy, refund}]
     end
 
     test "one naming a row that is not the payment's is ignored" do
-      refund = stripe_refund("succeeded", %{"tymeslot_refund_id" => UUID.generate()})
+      refund = reported(:committed, %{row_id: UUID.generate()})
 
       assert RefundReconciliation.plan([row(status: :pending)], [refund]) == []
     end
@@ -213,9 +211,9 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
   test "plans each refund of the charge in order" do
     pending = row(status: :pending)
     succeeded = row(status: :succeeded, stripe_refund_id: "re_2")
-    settled = made_for(pending, "succeeded")
-    failed = stripe_refund("failed", %{"tymeslot_refund_id" => succeeded.id}, "re_2")
-    dashboard = stripe_refund("succeeded", %{}, "re_3")
+    settled = made_for(pending, :committed)
+    failed = reported(:failed, %{row_id: succeeded.id}, "re_2")
+    dashboard = reported(:committed, %{}, "re_3")
 
     assert RefundReconciliation.plan([pending, succeeded], [settled, failed, dashboard]) == [
              {:settle_succeeded, pending, settled},
@@ -229,9 +227,9 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
       since = ~U[2026-11-20 10:00:00Z]
 
       made =
-        "failed"
-        |> stripe_refund(%{"booking_payment_id" => @payment_id})
-        |> Map.put("created", DateTime.to_unix(since))
+        :failed
+        |> reported(%{booking_payment_id: @payment_id})
+        |> Map.put(:created_at, since)
 
       %{
         keyed: row(legacy_idempotency_key: "series_refund:1", legacy_since: since),
@@ -248,8 +246,8 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     test "is false of a refund made before the key, within the clock margin only",
          %{keyed: keyed, made: made, since: since} do
       margin = RefundReconciliation.clock_margin_seconds()
-      within = Map.put(made, "created", DateTime.to_unix(since) - margin)
-      before = Map.put(made, "created", DateTime.to_unix(since) - margin - 1)
+      within = %{made | created_at: DateTime.add(since, -margin, :second)}
+      before = %{made | created_at: DateTime.add(since, -margin - 1, :second)}
 
       assert RefundReconciliation.made_under_legacy_key?(keyed, within)
       refute RefundReconciliation.made_under_legacy_key?(keyed, before)
@@ -257,9 +255,9 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
 
     test "is false of another amount, another payment, or a row without a legacy key",
          %{keyed: keyed, made: made} do
-      refute RefundReconciliation.made_under_legacy_key?(keyed, Map.put(made, "amount", 500))
+      refute RefundReconciliation.made_under_legacy_key?(keyed, %{made | amount_cents: 500})
 
-      other_payment = put_in(made, ["metadata", "booking_payment_id"], UUID.generate())
+      other_payment = %{made | booking_payment_id: UUID.generate()}
       refute RefundReconciliation.made_under_legacy_key?(keyed, other_payment)
 
       refute RefundReconciliation.made_under_legacy_key?(row([]), made)
@@ -275,10 +273,10 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
       succeeded = row(status: :succeeded, stripe_refund_id: "re_3")
 
       report = [
-        made_for(stripe_failed, "succeeded"),
-        stripe_refund("succeeded", %{"tymeslot_refund_id" => tymeslot_failed.id}, "re_2"),
-        stripe_refund("succeeded", %{}, "re_3"),
-        stripe_refund("failed", %{}, "re_4")
+        made_for(stripe_failed, :committed),
+        reported(:committed, %{row_id: tymeslot_failed.id}, "re_2"),
+        reported(:committed, %{}, "re_3"),
+        reported(:failed, %{}, "re_4")
       ]
 
       assert RefundReconciliation.stale_committed_cents(
@@ -290,7 +288,7 @@ defmodule Tymeslot.MeetingPayments.RefundReconciliationTest do
     test "is zero when the report already shows the refund ended" do
       failed = row(status: :failed, failure_code: "refund_canceled", stripe_refund_id: "re_1")
 
-      assert RefundReconciliation.stale_committed_cents([failed], [made_for(failed, "canceled")]) ==
+      assert RefundReconciliation.stale_committed_cents([failed], [made_for(failed, :canceled)]) ==
                0
     end
   end

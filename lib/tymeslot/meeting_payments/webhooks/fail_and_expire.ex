@@ -1,14 +1,14 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   @moduledoc """
-  Shared handling for the two Connect events that fail a booking payment and
-  release its slot without confirming anything: `checkout.session.expired` and
-  `checkout.session.async_payment_failed`.
+  Handles the two ways a checkout ends without its money: it expired unpaid
+  (`:webhook_expired`), or the attendee finished it and their payment then
+  failed to settle (`:webhook_async_payment_failed`).
 
   Both mark the `booking_payment` as `failed` and transition the meeting from
-  `awaiting_payment` to `expired`; neither sends an email or pushes a calendar
-  event. They differ only in the Stripe event type they answer and the
-  telemetry reason they stamp, so the whole flow lives here and each handler is
-  a thin wrapper supplying those two values.
+  `awaiting_payment` to `expired`, releasing the slot; neither sends an email
+  or pushes a calendar event, since there is nothing to confirm. They differ
+  only in the reason the status change is reported with, and the one a seat
+  hold is released for.
 
   A paid series' one payment releases every session of the series still
   awaiting payment (`HeldMeetings.expire_series/1`), announced once, on its
@@ -21,7 +21,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   emptied confirmed one is cancelled. Every such payment ends `failed`, so
   none stays pending to block its host's currency change.
 
-  Idempotent on `last_event_id`; safe to invoke again on Stripe retry.
+  Idempotent on `last_event_id`; safe to invoke again on the provider's retry.
   """
 
   require Logger
@@ -30,6 +30,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
+  alias Tymeslot.MeetingPayments.Provider.Checkout
+  alias Tymeslot.MeetingPayments.Provider.Event
   alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Webhooks.LockedPayment
   alias Tymeslot.MeetingPayments.Webhooks.PaymentLookup
@@ -38,22 +40,23 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Payments.Behaviours.WebhookHandler
 
+  @type reason :: :webhook_expired | :webhook_async_payment_failed
+
   @doc """
-  Runs the fail-and-expire flow for `event`, wrapped in the webhook telemetry
-  span. `event_type` is the Stripe event name and `telemetry_reason` the status
-  atom stamped on the payment transition.
+  Fails the payment the checkout `event` reports was opened for, and
+  releases what it held. `reason` says which of the two ends it met.
   """
-  @spec handle(map(), String.t(), atom()) :: WebhookHandler.result()
-  def handle(event, event_type, telemetry_reason) do
-    Telemetry.span_webhook(event_type, fn -> do_handle(event, event_type, telemetry_reason) end)
+  @spec handle(Event.t(Checkout.t()), reason()) :: WebhookHandler.result()
+  def handle(%Event{object: %Checkout{}} = event, reason) do
+    Telemetry.span_webhook(event.type, fn -> do_handle(event, reason) end)
   end
 
-  defp do_handle(%{"id" => event_id, "data" => %{"object" => object}} = event, event_type, reason) do
-    case PaymentLookup.find_for_session(event) do
+  defp do_handle(%Event{id: event_id, object: checkout} = event, reason) do
+    case PaymentLookup.find_for_checkout(event) do
       nil ->
         Logger.info("No booking_payment matched for Connect event",
-          event_type: event_type,
-          checkout_session_id: object["id"]
+          event_type: event.type,
+          checkout_session_id: checkout.id
         )
 
         {:ok, :ok}
@@ -66,8 +69,6 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
     end
   end
 
-  defp do_handle(_other, _event_type, _reason), do: {{:error, :permanent, :invalid_event}, :error}
-
   defp classify(:ok), do: {:ok, :ok}
   defp classify({:error, reason}), do: {{:error, :retry_later, reason}, :error}
 
@@ -77,7 +78,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.FailAndExpire do
   # paid, disputed or refunded keeps its status and its meeting.
   #
   # A payment failed already can still have its meeting awaiting payment:
-  # a Stripe disconnect fails its pending payments and expires their
+  # a disconnect fails its pending payments and expires their
   # meetings in separate writes, and one whose meeting write failed leaves
   # the slot held. That meeting is expired here, with the usual side
   # effects; a failed payment whose meeting has moved on is left alone.

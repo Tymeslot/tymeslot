@@ -360,7 +360,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsTest do
       refute has_element?(view, "#stripe-connect-check-again")
 
       assert %{charges_enabled: true} =
-               ConnectAccountQueries.by_stripe_account_id("acct_check_ready")
+               ConnectAccountQueries.by_provider_account(:stripe, "acct_check_ready")
     end
 
     test "Check again says so when Stripe still needs details", %{conn: conn} do

@@ -18,8 +18,8 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.AccountDeletion
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures

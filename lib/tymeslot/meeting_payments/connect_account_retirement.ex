@@ -1,11 +1,11 @@
 defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   @moduledoc """
-  How a host's Connect account leaves Tymeslot: the host disconnecting it
-  (`disconnect/1`), the host removing Tymeslot at Stripe
-  (`handle_deauthorized/2`), and the revocation of the platform's access that
+  How a host's account leaves Tymeslot: the host disconnecting it
+  (`disconnect/1`), the host removing Tymeslot at the provider
+  (`handle_deauthorized/3`), and the revocation of the platform's access that
   follows a disconnect (`schedule_revocation/1`).
 
-  `disconnect/1` and `handle_deauthorized/2` cancel the host's pending
+  `disconnect/1` and `handle_deauthorized/3` cancel the host's pending
   bookings and soft-delete the row in one transaction, recording the host's
   charge currency first, and announce the meetings they expired only once that
   transaction has committed. Deleting the host's account is a third way out,
@@ -19,7 +19,6 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Stripe.CheckoutSessions, as: StripeCheckoutSessions
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
@@ -27,39 +26,41 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   alias Tymeslot.MeetingPayments.Currency
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.ProviderKey
+  alias Tymeslot.MeetingPayments.Providers
   alias Tymeslot.MeetingPayments.Telemetry
-  alias Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
 
-  # Checkout sessions live 30 minutes (`@session_expiry_seconds` in
-  # `CheckoutSessions`), and a session Stripe failed to expire may still
+  # Checkouts live 30 minutes (`@session_expiry_seconds` in
+  # `CheckoutSessions`), and one the provider failed to expire may still
   # complete, which then needs access to the account for the automatic refund.
   @revoke_delay_seconds 35 * 60
 
   @doc """
-  Disconnects the host's Stripe account.
+  Disconnects the host's account.
 
   Performs three steps in order so attendees cannot complete payment after
   the account is gone:
 
     1. Collect pending booking_payments for this host (no lock needed).
-    2. Expire each open Stripe Checkout Session (HTTP calls, outside any
+    2. Expire each open checkout with its provider (HTTP calls, outside any
        DB transaction to avoid holding the connection open).
     3. Atomic transaction: mark each booking_payment as `failed` (conditional
        UPDATE — only when `status = 'pending'`, so a concurrent
-       `checkout.session.completed` webhook that has already moved the row to
+       completion webhook that has already moved the row to
        `paid` is not overwritten), transition the linked `awaiting_payment`
        meeting to `expired` (a group seat's payment releases its seat hold
        as `:failed` instead, never expiring the meeting other seats share),
        then soft-delete the connect_account row.
 
   The removal also schedules the revocation of Tymeslot's access to the
-  host's Stripe account, 35 minutes later (see `schedule_revocation/1`); a reconnection in the meantime cancels
-  it in effect, since the worker leaves a connected account alone.
+  host's account, 35 minutes later (see `schedule_revocation/1`); a
+  reconnection in the meantime cancels it in effect, since a connected
+  account is left alone.
 
   Returns `{:ok, %{cancelled_count: n, outstanding_refunds_count: m}}` on
   success, `{:error, reason}` if the transaction fails.
@@ -74,29 +75,29 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   acted on: these are cancelled bookings whose money the host still holds, and
   disconnecting neither settles nor cancels them. It is reported because the
   disconnect is the moment the host loses the ability to issue them from
-  Tymeslot (from here on only their Stripe dashboard can settle them), so the
+  Tymeslot (from here on only their provider's dashboard can settle them), so the
   caller can say so rather than let the obligation disappear quietly.
 
-  ## Race with checkout.session.completed
+  ## Race with a completed checkout
 
   The conditional `UPDATE … WHERE status = 'pending'` in step 3 means a
-  `checkout.session.completed` webhook that has already flipped a row to `paid`
+  completion webhook that has already flipped a row to `paid`
   will not be overwritten — the update silently skips that row, and
   `cancelled_count` reflects only the rows that were actually cancelled.
 
   If the webhook arrives *after* step 3, it finds the meeting `expired` and
   the payment `failed`, and the money has been taken all the same, so
-  `CheckoutSessionCompleted` does not ignore it: it confirms the booking
+  `CheckoutCompleted` does not ignore it: it confirms the booking
   after all if the slot is still free (checked under the organiser's
   schedule lock), and refunds the payment in full on the connected account
   if the slot has been taken since, leaving the meeting expired.
 
-  ## Stripe session expiry failures
+  ## Checkout expiry failures
 
-  Stripe session expiry is best-effort. If a call fails (network error, session
+  Expiring a checkout is best-effort. If a call fails (network error, checkout
   already expired/completed) we log and continue — the meeting and booking_payment
   are cancelled locally regardless, so the attendee cannot complete the booking
-  even if the Stripe session is still technically open.
+  even if the checkout is still technically open.
 
   ## Paid meeting types are left alone
 
@@ -122,7 +123,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     outstanding = OutstandingRefundQueries.outstanding_refunds_summary_for_host(user.id)
     account = ConnectAccountQueries.live_for_user(user.id)
 
-    expire_stripe_sessions(pending, account)
+    expire_checkouts(pending, account)
 
     with {:ok, cancelled_count} <-
            user.id
@@ -135,16 +136,16 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     end
   end
 
-  # The placeholder row a started onboarding leaves has no Stripe account yet;
+  # The placeholder row a started onboarding leaves has no account yet;
   # removing it is not a host disconnecting one.
   defp connected?(%ConnectAccountSchema{stripe_account_id: id}), do: is_binary(id)
   defp connected?(nil), do: false
 
   @doc """
-  Retires the live account of `stripe_account_id` after its host removed
-  Tymeslot at Stripe (`account.application.deauthorized`).
+  Retires the live account `account_id` with `provider` after its host
+  removed Tymeslot there (Stripe's `account.application.deauthorized`).
 
-  Does what `disconnect/1` does, minus what Stripe has made pointless: open
+  Does what `disconnect/1` does, minus what that has made pointless: open
   checkout sessions are not expired (access is already gone) and no
   revocation is scheduled. The host's charge currency is still recorded.
 
@@ -154,10 +155,13 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   row locked inside the transaction, so a host who disconnects and reconnects
   another account while the event is handled keeps the new connection.
   """
-  @spec handle_deauthorized(stripe_account_id :: String.t(), event_at :: DateTime.t()) ::
-          :ok | {:error, term()}
-  def handle_deauthorized(stripe_account_id, %DateTime{} = event_at) do
-    case ConnectAccountQueries.by_stripe_account_id(stripe_account_id) do
+  @spec handle_deauthorized(
+          ProviderKey.t(),
+          account_id :: String.t(),
+          event_at :: DateTime.t()
+        ) :: :ok | {:error, term()}
+  def handle_deauthorized(provider, account_id, %DateTime{} = event_at) do
+    case ConnectAccountQueries.by_provider_account(provider, account_id) do
       nil ->
         :ok
 
@@ -168,7 +172,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
           pending = BookingPaymentQueries.list_pending_for_host(user_id)
 
           user_id
-          |> retire(pending, &still_deauthorized!(&1, stripe_account_id, event_at))
+          |> retire(pending, &still_deauthorized!(&1, account_id, event_at))
           |> announce_after_commit()
           |> deauthorized_result()
         end
@@ -182,9 +186,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # Runs on the row locked inside the transaction. A row that is gone, holds
   # another account, or was connected after the event has replaced the one the
   # event is about, so the whole retirement is rolled back.
-  defp still_deauthorized!(locked, stripe_account_id, event_at) do
+  defp still_deauthorized!(locked, account_id, event_at) do
     case locked do
-      %ConnectAccountSchema{stripe_account_id: ^stripe_account_id} = account ->
+      %ConnectAccountSchema{stripe_account_id: ^account_id} = account ->
         if connected_after?(account, event_at), do: Repo.rollback(:superseded), else: :ok
 
       _replaced_or_gone ->
@@ -212,11 +216,11 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
 
   @doc """
   Steps 1 to 3 of `disconnect/1` without the soft delete: expires the host's
-  open Stripe Checkout sessions and cancels their pending bookings, leaving
-  the Connect account in place. Used when a host's account is frozen pending
+  open checkouts and cancels their pending bookings, leaving the account in
+  place. Used when a host's account is frozen pending
   deletion, so no attendee can still pay for a booking the host will never
   hold. A checkout that completes regardless is refunded by
-  `CheckoutSessionCompleted`.
+  `CheckoutCompleted`.
 
   Returns `{:ok, cancelled_count}`, or `{:error, reason}` if the transaction
   fails.
@@ -225,7 +229,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
           {:ok, non_neg_integer()} | {:error, term()}
   def cancel_pending_checkouts(user) do
     pending = BookingPaymentQueries.list_pending_for_host(user.id)
-    expire_stripe_sessions(pending, ConnectAccountQueries.live_for_user(user.id))
+    expire_checkouts(pending, ConnectAccountQueries.live_for_user(user.id))
     now = DateTime.utc_now(:second)
 
     fn -> cancel_pending_bookings(pending, now) end
@@ -246,25 +250,24 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   end
 
   @doc """
-  Schedules the revocation of the platform's access to `account`'s Stripe
-  account, once any checkout session still open on it can have ended.
+  Schedules the revocation of the platform's access to `account` with its
+  provider, once any checkout still open on it can have ended.
 
   A later disconnect of the same account pushes back a revocation still
   pending, so the delay always runs from the most recent disconnect.
 
-  Every account is revoked, including a legacy one the platform created
-  before OAuth: Stripe accepts those too (the worker cancels the job should it
-  refuse one as platform-controlled). Nothing is enqueued for `nil` or a row
-  with no Stripe account.
+  Every account is revoked, including a legacy Stripe one the platform
+  created before OAuth. Nothing is enqueued for `nil` or a row with no
+  account yet.
 
   Must run inside the transaction that removes the row: a failed insert rolls
   the transaction back, so the row is never removed with no revocation
   scheduled.
   """
   @spec schedule_revocation(ConnectAccountSchema.t() | nil) :: :ok
-  def schedule_revocation(%ConnectAccountSchema{stripe_account_id: stripe_account_id})
-      when is_binary(stripe_account_id) do
-    case DeauthorizeConnectAccount.schedule(stripe_account_id, @revoke_delay_seconds) do
+  def schedule_revocation(%ConnectAccountSchema{stripe_account_id: account_id} = account)
+      when is_binary(account_id) do
+    case Providers.module_for(account).schedule_revocation(account_id, @revoke_delay_seconds) do
       {:ok, _job} -> :ok
       {:error, reason} -> Repo.rollback({:revocation_not_scheduled, reason})
     end
@@ -299,7 +302,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   # meeting, transition that meeting to expired so the slot is released.
   #
   # Uses a conditional UPDATE that only writes when status = 'pending', so a
-  # concurrent checkout.session.completed webhook that has already flipped the
+  # concurrent completion webhook that has already flipped the
   # row to 'paid' is not overwritten. The meeting is locked only after that
   # claim, the same order the webhooks take their locks in.
   #
@@ -322,7 +325,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   end
 
   # A meeting write that fails is logged and the cancellation stands: the
-  # payment's own `checkout.session.expired` event later expires a meeting
+  # payment's own expiry event later expires a meeting
   # still awaiting payment behind a cancelled payment
   # (`Webhooks.FailAndExpire`).
   #
@@ -369,21 +372,20 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
     nil
   end
 
-  defp expire_stripe_sessions(pending, account) do
-    stripe_account_id = account && account.stripe_account_id
-
-    Enum.each(pending, &expire_stripe_session(&1.stripe_checkout_session_id, stripe_account_id))
+  # Isolated per checkout: one that raises is logged like one that fails, so
+  # the rest are still expired and every booking is still cancelled locally.
+  defp expire_checkouts(pending, account) do
+    account_id = account && account.stripe_account_id
+    Enum.each(pending, &expire_checkout(&1, account_id))
   end
 
-  # Isolated per session: one that raises is logged like one that fails, so
-  # the rest are still expired and every booking is still cancelled locally.
-  defp expire_stripe_session(session_id, stripe_account_id) do
-    case StripeCheckoutSessions.expire(session_id, connect_account: stripe_account_id) do
-      {:ok, _session} -> :ok
-      {:error, reason} -> log_expire_failure(session_id, reason)
+  defp expire_checkout(%{stripe_checkout_session_id: checkout_id} = payment, account_id) do
+    case Providers.module_for(payment).expire_checkout(checkout_id, account_id) do
+      :ok -> :ok
+      {:error, reason} -> log_expire_failure(checkout_id, reason)
     end
   rescue
-    exception -> log_expire_failure(session_id, exception)
+    exception -> log_expire_failure(checkout_id, exception)
   end
 
   defp log_expire_failure(session_id, reason) do

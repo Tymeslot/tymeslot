@@ -1,22 +1,22 @@
 defmodule Tymeslot.MeetingPayments.Refunds do
   @moduledoc """
   Refunds of `booking_payments` rows: what may be refunded, and recording a
-  refund for `RefundExecutor` to make at Stripe.
+  refund for `RefundExecutor` to make at the payment's provider.
 
   `request_refund/4` records a refund (`RefundSchema`) under the payment's
-  row lock, with no Stripe call, and with it a job that makes it
+  row lock, with no provider call, and with it a job that makes it
   (`Workers.ExecuteRefund`). `execute/2` makes one attempt outside any
   transaction (`RefundExecutor`), and `refund_now/4` does both, for a caller
   that waits on the answer. A pending refund counts against the refundable
   balance until it settles, so a second refund cannot spend the same money.
 
-  How a refund ended at Stripe is recorded by `Refunds.Settlement`, for an
+  How a refund ended is recorded by `Refunds.Settlement`, for an
   attempt and for the refund webhooks alike (`reconcile/2`), so each refund
   settles once.
 
   A payment `refusal/1` rules out is refused before anything is recorded:
   one never paid (`:not_paid`), one past the 60-day refund window
-  (`:outside_refund_window`), and one Stripe holds for a dispute
+  (`:outside_refund_window`), and one held for a dispute
   (`:under_dispute`). The one exception is `request_remaining_refund/2`
   under a dispute, which records the refund already failed, so the
   dispute's close can tell it was owed.
@@ -26,6 +26,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Money
+  alias Tymeslot.MeetingPayments.Provider.Refund
   alias Tymeslot.MeetingPayments.RefundedTotal
   alias Tymeslot.MeetingPayments.RefundExecutor
   alias Tymeslot.MeetingPayments.RefundQueries
@@ -42,7 +43,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   # (`request_remaining_refund/2`).
   @held_by_dispute "under_dispute"
 
-  # How long the Stripe call of `refund_now/4` may take: someone waits on it.
+  # How long the provider call of `refund_now/4` may take: someone waits on it.
   @interactive_deadline_ms 10_000
 
   # A requested refund's safety job runs this long after the request, by
@@ -96,7 +97,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
 
   @doc """
   Records a refund of `amount_cents` of `payment`, decided by `source`, and
-  the job that makes it. Asks nothing of Stripe; `execute/2` or the job does.
+  the job that makes it. Asks nothing of the provider; `execute/2` or the job does.
 
   One transaction, joining the caller's when there is one: the payment is
   locked, then `refusal/1` applies, a refunded payment is
@@ -152,7 +153,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   A payment with nothing left, or one `refusal/1` rules out, records no
   refund to make and returns `{:ok, :none}`: the money stays on the host's
   outstanding refunds. A payment under dispute still records the refund,
-  settled `failed` with code `#{@held_by_dispute}` and never sent to Stripe,
+  settled `failed` with code `#{@held_by_dispute}` and never sent,
   which refuses to refund a disputed charge: that is the row an attempt
   leaves when the dispute opens after the refund was recorded, so whichever
   came first, the dispute's close finds the refund was owed
@@ -235,7 +236,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   it succeeded, `{:pending, refund}` while it waits for another attempt,
   `{:error, :refund_failed}` once it failed, `{:error, :missing_charge}`
   when the last attempt found no charge to refund, and `{:stuck, refund}`
-  when Stripe refuses to list the charge's refunds: the refund stays
+  when the provider refuses to list the charge's refunds: the refund stays
   pending, reported, and its `Workers.ExecuteRefund` job snoozes and tries
   again, up to a day apart, until it is settled.
   """
@@ -243,41 +244,41 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   defdelegate execute(refund, opts), to: RefundExecutor, as: :run
 
   @doc """
-  Records `refund` as made at Stripe; see `Refunds.Settlement.settle_succeeded/2`.
+  Records `refund` as made; see `Refunds.Settlement.settle_succeeded/2`.
   """
-  @spec settle_succeeded(RefundSchema.t(), map()) :: Settlement.settled() | {:error, term()}
-  defdelegate settle_succeeded(refund, stripe_refund), to: Settlement
+  @spec settle_succeeded(RefundSchema.t(), Refund.t()) :: Settlement.settled() | {:error, term()}
+  defdelegate settle_succeeded(refund, made), to: Settlement
 
   @doc """
-  Settles a pending refund failed as Stripe reported it; see
+  Settles a pending refund failed as the provider reported it; see
   `Refunds.Settlement.settle_failed/3`.
   """
-  @spec settle_failed(RefundSchema.t(), map(), String.t()) ::
+  @spec settle_failed(RefundSchema.t(), String.t() | nil, String.t()) ::
           Settlement.settled() | {:error, term()}
-  defdelegate settle_failed(refund, stripe_refund, code), to: Settlement
+  defdelegate settle_failed(refund, provider_refund_id, code), to: Settlement
 
   @doc """
   Settles a pending refund no attempt can from what an operator read off
-  Stripe's dashboard; see `Refunds.Settlement.settle_by_hand/2`.
+  the provider's dashboard; see `Refunds.Settlement.settle_by_hand/2`.
   """
   @spec settle_by_hand(RefundSchema.t(), term()) :: Settlement.settled() | {:error, term()}
   defdelegate settle_by_hand(refund, outcome), to: Settlement
 
   @doc """
-  Brings a payment's recorded refunds in line with the refunds Stripe
+  Brings a payment's recorded refunds in line with the refunds the provider
   reports for its charge, for the refund webhooks; see
   `Refunds.Settlement.reconcile/2`.
   """
-  @spec reconcile(BookingPaymentSchema.t(), [map()]) :: :ok | {:error, term()}
-  defdelegate reconcile(payment, stripe_refunds), to: Settlement
+  @spec reconcile(BookingPaymentSchema.t(), [Refund.t()]) :: :ok | {:error, term()}
+  defdelegate reconcile(payment, reported), to: Settlement
 
   @doc """
   What an older report of a payment's charge refunds still counts as
-  committed of refunds Stripe has since reported ended; see
+  committed of refunds since reported ended; see
   `Refunds.Settlement.stale_committed_cents/2`.
   """
-  @spec stale_committed_cents(BookingPaymentSchema.t(), [map()]) :: non_neg_integer()
-  defdelegate stale_committed_cents(payment, stripe_refunds), to: Settlement
+  @spec stale_committed_cents(BookingPaymentSchema.t(), [Refund.t()]) :: non_neg_integer()
+  defdelegate stale_committed_cents(payment, reported), to: Settlement
 
   @doc """
   Records a refund (`request_refund/4`) and makes its first attempt at once
@@ -349,7 +350,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   Deliberately says nothing about the #{@refund_window_days}-day window: the
   attendee is out of pocket whether or not Tymeslot can still issue the refund
   itself, and a host past the window needs telling more urgently rather than
-  less, since only their Stripe dashboard can settle it. Use `refundable?/1`
+  less, since only their provider's dashboard can settle it. Use `refundable?/1`
   to decide whether to offer the in-app refund.
   """
   @spec refund_outstanding?(BookingPaymentSchema.t() | nil) :: boolean()
@@ -379,10 +380,10 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   @doc """
   Returns why the payment cannot be refunded at all, from what is recorded
   locally: `:not_paid` without a paid time, `:outside_refund_window` past the
-  #{@refund_window_days}-day window, `:under_dispute` while Stripe holds the
+  #{@refund_window_days}-day window, `:under_dispute` while the provider holds the
   money for a dispute.
 
-  These are the refusals no retry turns round, and they need no Stripe call,
+  These are the refusals no retry turns round, and they need no provider call,
   so a caller about to make one (fetching a missing charge id, say) can check
   them first. `request_refund/4` applies them too.
   """

@@ -22,7 +22,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
 
   alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo

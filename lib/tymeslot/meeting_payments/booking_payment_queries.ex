@@ -458,7 +458,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
     BookingPaymentSchema
     |> where(
       [b],
-      not is_nil(b.stripe_charge_id) and
+      b.provider == :stripe and not is_nil(b.stripe_charge_id) and
         ((b.disputed_lost_cents == 0 and b.refunded_amount_cents > 0 and
             b.status in [:refunded, :partially_refunded] and
             b.inserted_at < migrated_at(^@disputed_lost_migration) and

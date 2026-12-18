@@ -216,7 +216,7 @@ defmodule Tymeslot.Bookings.BestEffortFanOutTest do
 
     # The payment confirmation does exactly this: it activates in its own
     # transaction and dispatches once that has committed
-    # (`MeetingPayments.Webhooks.CheckoutSessionCompleted`).
+    # (`MeetingPayments.Webhooks.CheckoutCompleted`).
     test "activating in the confirming transaction sends one Slack notice", %{user: user} do
       meeting = insert_meeting_for_user(user, %{status: :confirmed})
 

@@ -42,7 +42,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueriesTest do
     live = ConnectAccountQueries.live_for_user(user.id)
     {:ok, account} = ConnectAccountQueries.update(live, %{stripe_account_id: "acct_xyz"})
 
-    assert found = ConnectAccountQueries.by_stripe_account_id("acct_xyz")
+    assert found = ConnectAccountQueries.by_provider_account(:stripe, "acct_xyz")
     assert found.id == account.id
   end
 
@@ -54,7 +54,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueriesTest do
     now = DateTime.utc_now(:second)
     ConnectAccountQueries.soft_delete_for_user(user.id, now)
 
-    refute ConnectAccountQueries.by_stripe_account_id("acct_soft_del")
+    refute ConnectAccountQueries.by_provider_account(:stripe, "acct_soft_del")
   end
 
   test "insert_placeholder returns unique-constraint error on duplicate live row" do

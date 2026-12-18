@@ -124,7 +124,7 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
 
       # Stripe holds the money until the dispute closes, and its close
       # refunds what is left of a request released unapproved
-      # (`MeetingPayments.Webhooks.ChargeDisputeClosed`), so nobody needs
+      # (`MeetingPayments.Webhooks.DisputeClosed`), so nobody needs
       # telling.
       {:error, :under_dispute} ->
         Logger.info("Refund of a released request left to its dispute's close",

@@ -29,7 +29,7 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.{CalendarEventSync, EmailVerification, MeetingSchema}
   alias Tymeslot.Repo
   alias Tymeslot.SeatCheckoutTestHelpers

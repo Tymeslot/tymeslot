@@ -27,7 +27,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
   alias Phoenix.PubSub
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Test.TelemetryCapture
@@ -361,20 +361,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     # The real webhook path: marks the payment failed, expires the meeting and
     # broadcasts `:expired` on the page's topic.
     assert :ok =
-             FailAndExpire.handle(
-               %{
-                 "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
-                 "account" => "acct_TEST",
-                 "data" => %{
-                   "object" => %{
-                     "id" => "cs_PROCESSING_RETURN",
-                     "client_reference_id" => meeting.id
-                   }
+             CheckoutSessionAsyncPaymentFailed.handle(%{
+               "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
+               "account" => "acct_TEST",
+               "data" => %{
+                 "object" => %{
+                   "id" => "cs_PROCESSING_RETURN",
+                   "client_reference_id" => meeting.id
                  }
-               },
-               "checkout.session.async_payment_failed",
-               :async_payment_failed
-             )
+               }
+             })
 
     html = render(view)
     assert html =~ "Payment not completed"
@@ -415,20 +411,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     # Mounted while the meeting still held the invitation; the failure frees
     # it, and the page asks again where the guest can go back to.
     assert :ok =
-             FailAndExpire.handle(
-               %{
-                 "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
-                 "account" => "acct_TEST",
-                 "data" => %{
-                   "object" => %{
-                     "id" => "cs_PROCESSING_RETURN",
-                     "client_reference_id" => meeting.id
-                   }
+             CheckoutSessionAsyncPaymentFailed.handle(%{
+               "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
+               "account" => "acct_TEST",
+               "data" => %{
+                 "object" => %{
+                   "id" => "cs_PROCESSING_RETURN",
+                   "client_reference_id" => meeting.id
                  }
-               },
-               "checkout.session.async_payment_failed",
-               :async_payment_failed
-             )
+               }
+             })
 
     html = render(view)
     assert html =~ "Payment not completed"

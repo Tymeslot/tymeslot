@@ -36,7 +36,7 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
   @statuses [:pending, :succeeded, :failed]
 
   # The failure codes of a refund Stripe itself ended (`RefundOutcome`).
-  @ended_at_stripe_codes ["refund_failed", "refund_canceled"]
+  @ended_by_provider_codes ["refund_failed", "refund_canceled"]
 
   @type source ::
           :host
@@ -93,8 +93,8 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
   Stripe never revives such a refund, so a refund failed with one of them
   is final: a report saying otherwise is an older one arriving late.
   """
-  @spec ended_at_stripe_codes() :: [String.t(), ...]
-  def ended_at_stripe_codes, do: @ended_at_stripe_codes
+  @spec ended_by_provider_codes() :: [String.t(), ...]
+  def ended_by_provider_codes, do: @ended_by_provider_codes
 
   @doc "The sources a caller may request a refund under."
   @spec requestable_sources() :: [source(), ...]
@@ -175,7 +175,7 @@ defmodule Tymeslot.MeetingPayments.RefundSchema do
       :settled_at
     ])
     |> validate_number(:amount_cents, greater_than: 0)
-    |> validate_inclusion(:failure_code, @ended_at_stripe_codes)
+    |> validate_inclusion(:failure_code, @ended_by_provider_codes)
     |> put_change(:source, :legacy)
     |> put_change(:status, :failed)
     |> foreign_key_constraint(:booking_payment_id)

@@ -11,8 +11,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutExpiredTest do
   alias Ecto.Changeset
   alias Tymeslot.MeetingPayments.AccountCurrency
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionAsyncPaymentFailed
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.Seats

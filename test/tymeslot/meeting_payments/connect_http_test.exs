@@ -23,7 +23,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
   alias Tymeslot.MeetingPayments.ChargeBackfill
   alias Tymeslot.MeetingPayments.CheckoutSessions
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
-  alias Tymeslot.MeetingPayments.ConnectAccounts
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Onboarding
   alias Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
@@ -140,7 +140,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
         })
       )
 
-      assert {:ok, account} = ConnectAccounts.complete_oauth_callback(user, "ac_CODE", state)
+      assert {:ok, account} = Onboarding.complete_oauth_callback(user, "ac_CODE", state)
 
       assert account.stripe_account_id == "acct_OAUTH"
       assert account.default_currency == "eur"
@@ -189,8 +189,9 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
       charge = StripeFixtures.object("charge", %{"id" => "ch_1"})
       StripeStub.expect(:retrieve_charge, charge)
 
-      assert BookingPayments.retrieve_charge_receipt_url("ch_1", "acct_1") ==
-               {:ok, charge["receipt_url"]}
+      payment = build(:booking_payment, stripe_charge_id: "ch_1", stripe_account_id: "acct_1")
+
+      assert BookingPayments.retrieve_receipt_url(payment) == {:ok, charge["receipt_url"]}
 
       assert [%{method: :get, path: "/v1/charges/ch_1", headers: headers}] =
                StripeStub.requests(:retrieve_charge)

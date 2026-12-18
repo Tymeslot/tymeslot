@@ -18,8 +18,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
   import Tymeslot.SeatCheckoutTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries

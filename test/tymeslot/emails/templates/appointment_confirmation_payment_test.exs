@@ -15,12 +15,13 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
   import Tymeslot.EmailTestHelpers
 
   alias Tymeslot.Emails.Templates.AppointmentConfirmation
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
 
   describe "attendee payment receipt block" do
     test "renders payment block with receipt URL when charge fetch succeeds" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 5000,
         currency: "eur",
@@ -52,7 +53,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     end
 
     test "links no receipt whose URL is not a web address" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 5000,
         currency: "eur",
@@ -86,7 +87,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     end
 
     test "renders payment block without link when receipt fetch fails" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 5000,
         currency: "eur",
@@ -110,7 +111,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     end
 
     test "renders payment block without link when receipt URL is missing" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 5000,
         currency: "eur",
@@ -135,7 +136,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     # Stripe's test card 4000 0000 0000 0259 opens a dispute the moment the
     # charge is captured, so the dispute can land before this email renders.
     test "renders the receipt for a payment already disputed" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :disputed,
         amount_cents: 5000,
         currency: "eur",
@@ -164,7 +165,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
 
   describe "organizer received-amount block" do
     test "renders received-amount block for a paid booking" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 5000,
         currency: "eur",
@@ -221,7 +222,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     end
 
     test "omits received-amount block while the payment is disputed" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :disputed,
         amount_cents: 5000,
         currency: "eur",
@@ -239,7 +240,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
     end
 
     test "block is English even when locale is non-English" do
-      booking_payment = %{
+      booking_payment = %BookingPaymentSchema{
         status: :paid,
         amount_cents: 10_000,
         currency: "eur",
@@ -265,7 +266,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationPaymentTest do
   end
 
   defp render_paid_organizer_email(extra_details) do
-    booking_payment = %{
+    booking_payment = %BookingPaymentSchema{
       status: :paid,
       amount_cents: 5000,
       currency: "eur",

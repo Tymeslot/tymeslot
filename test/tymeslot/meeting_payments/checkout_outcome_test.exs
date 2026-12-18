@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -101,15 +101,11 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
       )
 
       assert :ok =
-               FailAndExpire.handle(
-                 %{
-                   "id" => "evt_async_failed",
-                   "account" => "acct_TEST",
-                   "data" => %{"object" => %{"client_reference_id" => meeting.id}}
-                 },
-                 "checkout.session.async_payment_failed",
-                 :async_payment_failed
-               )
+               CheckoutSessionAsyncPaymentFailed.handle(%{
+                 "id" => "evt_async_failed",
+                 "account" => "acct_TEST",
+                 "data" => %{"object" => %{"client_reference_id" => meeting.id}}
+               })
 
       assert outcome(meeting) == :failed
     end

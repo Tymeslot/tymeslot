@@ -1,7 +1,7 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   @moduledoc """
   The steps a completed checkout takes, shared by the booking of one meeting
-  (`Webhooks.CheckoutSessionCompleted`) and of a paid series
+  (`Webhooks.CheckoutCompleted`) and of a paid series
   (`Webhooks.SeriesCheckoutCompleted`), so the two cannot confirm a paid
   booking differently: recording the payment paid, the status a paid
   meeting moves to, its calendar job, the host still accepting bookings,
@@ -17,6 +17,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ChargeBackfill
+  alias Tymeslot.MeetingPayments.Provider.Checkout
   alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.BackfillCharge
   alias Tymeslot.Meetings.Approval
@@ -25,12 +26,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   alias Tymeslot.Meetings.UniqueSlot
 
   # The webhook is acknowledged whatever happens here: the payment is
-  # recorded, and a charge id Stripe could not give now is read later by
+  # recorded, and a charge id the provider could not give now is read later by
   # `Workers.BackfillCharge`, durably, rather than by rerunning the whole
-  # completion. A session naming no payment intent has nothing to read.
-  @spec backfill_charge_id(BookingPaymentSchema.t(), map()) :: :ok
-  def backfill_charge_id(payment, object) do
-    case ChargeBackfill.backfill(payment, object["payment_intent"]) do
+  # completion. A checkout naming no payment has nothing to read.
+  @spec backfill_charge_id(BookingPaymentSchema.t(), Checkout.t()) :: :ok
+  def backfill_charge_id(payment, %Checkout{payment_id: payment_id}) do
+    case ChargeBackfill.backfill(payment, payment_id) do
       {:ok, _updated} ->
         :ok
 
@@ -45,7 +46,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
           reason: LogFormat.reason(reason)
         )
 
-        BackfillCharge.enqueue(payment, object["payment_intent"])
+        BackfillCharge.enqueue(payment, payment_id)
     end
   end
 
@@ -94,7 +95,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   # (a transient DB error, not the absorbed unique-constraint conflict —
   # see `CalendarJobs.schedule_job/2`), rolling back here leaves the
   # booking_payment :pending and the meeting :awaiting_payment, so a
-  # Stripe redelivery of this same event — no longer blocked by the
+  # redelivery of this same event — no longer blocked by the
   # `last_event_id` replay guard, since that write rolled back too — or the
   # next `ReconcileAwaitingPayments` sweep can retry the whole transition.
   @spec schedule_calendar_creation(MeetingSchema.t()) :: {:ok, term()} | {:error, term()}
@@ -113,13 +114,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
     end
   end
 
-  @spec mark_paid(BookingPaymentSchema.t(), String.t(), map()) ::
+  @spec mark_paid(BookingPaymentSchema.t(), String.t(), Checkout.t()) ::
           {:ok, BookingPaymentSchema.t()} | {:error, Ecto.Changeset.t()}
-  def mark_paid(payment, event_id, object) do
+  def mark_paid(payment, event_id, %Checkout{payment_id: payment_id}) do
     case BookingPaymentQueries.update(payment, %{
            status: paid_status(payment.status),
            paid_at: DateTime.utc_now(:second),
-           stripe_payment_intent_id: object["payment_intent"],
+           stripe_payment_intent_id: payment_id,
            last_event_id: event_id
          }) do
       {:ok, updated} = result ->
@@ -133,7 +134,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
 
   # A dispute can land before this completed event (the charge is disputed the
   # instant it is captured). When it has, the row is already `disputed` — record
-  # the payment_intent and timestamp but keep the dispute status rather than
+  # the provider's payment and timestamp but keep the dispute status rather than
   # clobbering it back to `paid`.
   defp paid_status(:disputed), do: :disputed
   defp paid_status(_status), do: :paid

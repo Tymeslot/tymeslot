@@ -379,7 +379,7 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #   2. The per-locale formatting code: month and weekday names, date order and
 #      number separators in `Tymeslot.Utils.LocaleFormat`, the clock in
 #      `Tymeslot.Utils.DateTimeUtils.TimeFormat`, the checkout language in
-#      `Tymeslot.MeetingPayments.CheckoutSessions.stripe_locale/1`, and the flag
+#      `Tymeslot.MeetingPayments.Providers.Stripe.Checkouts.locale/1`, and the flag
 #      in `TymeslotWeb.Components.FlagHelpers`.
 #   3. Every application built on this list. It is read at compile time
 #      elsewhere too, and anything that keeps its own per-locale content

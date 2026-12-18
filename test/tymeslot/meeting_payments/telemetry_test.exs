@@ -4,9 +4,9 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
   @moduletag :payments
   @moduletag :integration
 
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.Telemetry, as: PaymentsTelemetry
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Test.TelemetryCapture
 
   describe "connect/2" do

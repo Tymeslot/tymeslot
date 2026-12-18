@@ -287,21 +287,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
       refute BookingPaymentQueries.by_meeting_id(meeting.id)
     end
-
-    test "stripe_locale/1 maps known locales and falls back to auto" do
-      assert CheckoutSessions.stripe_locale(nil) == "auto"
-      assert CheckoutSessions.stripe_locale("uk") == "auto"
-      assert CheckoutSessions.stripe_locale("en") == "en"
-      assert CheckoutSessions.stripe_locale("de") == "de"
-      assert CheckoutSessions.stripe_locale("fr") == "fr"
-      assert CheckoutSessions.stripe_locale("it") == "it"
-      assert CheckoutSessions.stripe_locale("cs") == "cs"
-      assert CheckoutSessions.stripe_locale("pl") == "pl"
-      assert CheckoutSessions.stripe_locale("pt") == "pt-BR"
-      assert CheckoutSessions.stripe_locale("pt_PT") == "pt"
-      assert CheckoutSessions.stripe_locale("es") == "es"
-      assert CheckoutSessions.stripe_locale("nl") == "nl"
-    end
   end
 
   # Stripe refuses a session expiring less than 30 minutes after it is

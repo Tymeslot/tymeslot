@@ -339,10 +339,10 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation.PaymentBlocks do
 
   defp format_paid_at(_bp, _appointment_details), do: nil
 
-  defp receipt_url_for(%{stripe_charge_id: charge_id, stripe_account_id: account_id})
+  defp receipt_url_for(%{stripe_charge_id: charge_id, stripe_account_id: account_id} = payment)
        when is_binary(charge_id) and charge_id != "" and is_binary(account_id) and
               account_id != "" do
-    case BookingPayments.retrieve_charge_receipt_url(charge_id, account_id) do
+    case BookingPayments.retrieve_receipt_url(payment) do
       {:ok, url} ->
         url
 

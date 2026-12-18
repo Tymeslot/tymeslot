@@ -21,7 +21,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Provider.Charge
+  alias Tymeslot.MeetingPayments.Provider.Event
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Objects
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Webhooks.PaymentLookup
   alias Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments
   alias Tymeslot.Meetings.MeetingSchema
@@ -68,6 +71,20 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
     |> Repo.update!()
   end
 
+  # A Stripe envelope's session as the lookup takes it.
+  defp checkout_event(%{"account" => account, "data" => %{"object" => session}}),
+    do: event(account, Objects.checkout(session))
+
+  defp event(account, object) do
+    %Event{
+      provider: :stripe,
+      id: "evt_LOOKUP",
+      type: "lookup",
+      account_id: account,
+      object: object
+    }
+  end
+
   test "a session event finds the payment by its series reference", %{
     series: series,
     payment: payment
@@ -75,12 +92,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
     detach(payment)
     event = completed_event("evt_REF", series.id, total(), %{"id" => "cs_NOT_ATTACHED"})
 
-    assert PaymentLookup.find_for_session(event).id == payment.id
+    assert PaymentLookup.find_for_checkout(checkout_event(event)).id == payment.id
 
     # A meeting id where the series reference belongs finds nothing.
     [first | _rest] = Repo.all(from(m in MeetingSchema, where: m.series_id == ^series.id))
     by_meeting = put_in(event, ["data", "object", "client_reference_id"], first.id)
-    assert PaymentLookup.find_for_session(by_meeting) == nil
+    assert PaymentLookup.find_for_checkout(checkout_event(by_meeting)) == nil
   end
 
   test "a charge event finds the payment by the series in its metadata", %{
@@ -97,13 +114,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
       })
     )
 
-    event = %{
-      "id" => "evt_CHARGE",
-      "account" => account(),
-      "data" => %{"object" => %{"payment_intent" => "pi_RACE"}}
-    }
+    event = event(account(), %Charge{charge_id: "ch_UNLINKED", payment_id: "pi_RACE"})
 
-    assert PaymentLookup.find_for_charge(event, "ch_UNLINKED").id == payment.id
+    assert PaymentLookup.find_for_charge(event).id == payment.id
 
     assert [%{path: "/v1/payment_intents/pi_RACE", headers: headers}] =
              StripeStub.requests(:retrieve_payment_intent)
@@ -117,7 +130,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutTest do
       |> completed_event(series.id, total())
       |> Map.put("account", "acct_SOMEONE_ELSE")
 
-    assert PaymentLookup.find_for_session(event) == nil
+    assert PaymentLookup.find_for_checkout(checkout_event(event)) == nil
     assert :ok = CheckoutSessionCompleted.handle(event)
 
     assert Repo.reload!(payment).status == :pending

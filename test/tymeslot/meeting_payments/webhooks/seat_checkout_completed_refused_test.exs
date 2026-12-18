@@ -17,7 +17,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedRefusedTest do
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
   alias Ecto.Changeset
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds

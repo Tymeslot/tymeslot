@@ -5,6 +5,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueries do
 
   import Ecto.Query
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
+  alias Tymeslot.MeetingPayments.ProviderKey
   alias Tymeslot.Repo
 
   @spec get(Ecto.UUID.t()) :: ConnectAccountSchema.t() | nil
@@ -34,11 +35,14 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueries do
     )
   end
 
-  @spec by_stripe_account_id(String.t()) :: ConnectAccountSchema.t() | nil
-  def by_stripe_account_id(stripe_account_id) do
+  @doc "The live row of the account `account_id` with `provider`, or `nil`."
+  @spec by_provider_account(ProviderKey.t(), String.t()) :: ConnectAccountSchema.t() | nil
+  def by_provider_account(provider, account_id) do
     Repo.one(
       from c in ConnectAccountSchema,
-        where: c.stripe_account_id == ^stripe_account_id and is_nil(c.deleted_at),
+        where:
+          c.provider == ^provider and c.stripe_account_id == ^account_id and
+            is_nil(c.deleted_at),
         limit: 1
     )
   end

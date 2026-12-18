@@ -2,8 +2,9 @@ defmodule Tymeslot.MeetingPayments do
   @moduledoc """
   Main entry point for meeting-payments operations.
 
-  Covers the Stripe Connect account's lifecycle and status, refunds, and
-  the host's currency. Two public siblings carry the rest of the domain:
+  Covers the host's account with their payment provider, its lifecycle and
+  status, refunds, and the host's currency. Which providers there are, and
+  what one has to do, is `Tymeslot.MeetingPayments.Provider`. Two public siblings carry the rest of the domain:
   `Tymeslot.MeetingPayments.Checkout`, for taking a payment (opening,
   abandoning and reading the outcome of a checkout, and releasing a booking
   held while it was open), and `Tymeslot.MeetingPayments.BookingPayments`,
@@ -35,7 +36,6 @@ defmodule Tymeslot.MeetingPayments do
 
   alias Tymeslot.Features
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Stripe
   alias Tymeslot.MeetingPayments.AccountCurrency
   alias Tymeslot.MeetingPayments.ApplicationFee
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
@@ -45,12 +45,13 @@ defmodule Tymeslot.MeetingPayments do
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.MeetingPayments.Currency
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.Providers
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Onboarding
   alias Tymeslot.MeetingPayments.RefundedTotal
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
-  alias Tymeslot.MeetingPayments.Workers.ResyncConnectAccount
 
   @type account :: ConnectAccountSchema.t()
   @type booking_payment :: BookingPaymentSchema.t()
@@ -84,12 +85,12 @@ defmodule Tymeslot.MeetingPayments do
              | :reauthentication_required
              | :already_connected
              | term()}
-  defdelegate start_onboarding(user, opts), to: ConnectAccounts
+  defdelegate start_onboarding(user, opts), to: Onboarding
 
   @doc """
   Completes a Stripe connection when the host returns from Stripe with a code.
 
-  See `Tymeslot.MeetingPayments.ConnectAccounts.complete_oauth_callback/3`.
+  See `Tymeslot.MeetingPayments.Providers.Stripe.Onboarding.complete_oauth_callback/3`.
   """
   @spec complete_oauth_callback(user :: %{id: integer()}, code :: String.t(), state :: String.t()) ::
           {:ok, account()}
@@ -103,18 +104,18 @@ defmodule Tymeslot.MeetingPayments do
              | :account_already_linked
              | :unsupported_currency
              | term()}
-  defdelegate complete_oauth_callback(user, code, state), to: ConnectAccounts
+  defdelegate complete_oauth_callback(user, code, state), to: Onboarding
 
   @doc """
   Ends a Stripe connection attempt that came back with an error.
 
-  See `Tymeslot.MeetingPayments.ConnectAccounts.cancel_oauth/2`.
+  See `Tymeslot.MeetingPayments.Providers.Stripe.Onboarding.cancel_oauth/2`.
   """
   @spec cancel_oauth(user :: %{id: integer()}, state :: String.t()) :: :ok
-  defdelegate cancel_oauth(user, state), to: ConnectAccounts
+  defdelegate cancel_oauth(user, state), to: Onboarding
 
   @doc """
-  Soft-deletes the host's Stripe Connect account row.
+  Soft-deletes the host's account row.
 
   `report: false` keeps the disconnect out of telemetry, for a caller
   disconnecting on the host's behalf; see
@@ -125,8 +126,8 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate disconnect(user, opts \\ []), to: ConnectAccountRetirement
 
   @doc """
-  Expires the host's open Stripe Checkout sessions and cancels their pending
-  bookings, leaving the Connect account in place. See
+  Expires the host's open checkouts and cancels their pending bookings,
+  leaving the account in place. See
   `Tymeslot.MeetingPayments.ConnectAccountRetirement.cancel_pending_checkouts/1`.
   """
   @spec cancel_pending_checkouts(user :: %{id: integer()}) ::
@@ -134,16 +135,16 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate cancel_pending_checkouts(user), to: ConnectAccountRetirement
 
   @doc """
-  Fetches a Connect account by its row ID, or `nil` if not found.
+  Fetches a host's account by its row ID, or `nil` if not found.
   """
   @spec get_connect_account(Ecto.UUID.t()) :: account() | nil
   def get_connect_account(id), do: ConnectAccountQueries.get(id)
 
   @doc """
-  Returns the live (non-deleted) Connect account for a user, or `nil`.
+  Returns the live (non-deleted) account of a user, or `nil`.
 
-  A row with no Stripe account yet is the placeholder written when the host
-  pressed Connect, and counts as no account: a host who cancelled at Stripe is
+  A row naming no account yet is the placeholder written when the host
+  pressed Connect, and counts as no account: a host who cancelled there is
   back where they started, not part-way through connecting.
   """
   @spec get_connect_account_for_user(integer()) :: account() | nil
@@ -169,9 +170,9 @@ defmodule Tymeslot.MeetingPayments do
 
   A host allowed payments may use all of it (`:full`). One who is not, their
   plan lapsed or their operator switched payments off, but who still has a
-  Connect account or owes refunds may only settle the payments already taken
+  connected account or owes refunds may only settle the payments already taken
   (`:settle_only`): the refunds they owe and their recent payments, refunding
-  them, and disconnecting Stripe. Losing access stops new payments, not what
+  them, and disconnecting their account. Losing access stops new payments, not what
   the host owes, and only a refund through Tymeslot returns the platform fee
   with it. Nothing that takes a payment or changes a price is open to them.
   Any other host has no payments screen (`:none`).
@@ -189,28 +190,21 @@ defmodule Tymeslot.MeetingPayments do
         OutstandingRefundQueries.any_for_host?(user_id)
 
   @doc """
-  Maps a Connect account (or `nil`) to its onboarding display state, the
-  single source of truth for where an account is in the Stripe Connect
+  Maps a host's account (or `nil`) to its onboarding display state, the
+  single source of truth for where an account is in its connection's
   lifecycle. See `ConnectAccounts.display_state/1`.
   """
   @spec connect_display_state(map() | nil) :: ConnectAccounts.display_state()
   defdelegate connect_display_state(account), to: ConnectAccounts, as: :display_state
 
   @doc """
-  Returns `true` when the instance has a real Stripe platform API key
-  configured — i.e. a `STRIPE_SECRET_KEY` env var was supplied and is not
-  the `"sk_test_fake"` placeholder used in dev/test fixtures. The admin UI
-  uses this to lock the "Meeting payments" toggle into the disabled state
-  when an operator has not yet supplied platform credentials.
+  Returns `true` when the instance holds real credentials for a payment
+  provider (`c:Tymeslot.MeetingPayments.Provider.configured?/0`). The admin
+  UI uses this to lock the "Meeting payments" toggle into the disabled state
+  when an operator has not yet supplied any.
   """
   @spec platform_configured?() :: boolean()
-  def platform_configured? do
-    case Stripe.secret_key() do
-      nil -> false
-      "sk_test_fake" -> false
-      _real -> true
-    end
-  end
+  defdelegate platform_configured?(), to: Providers, as: :any_configured?
 
   @doc """
   The platform fee charged on each payment at booking, in basis points
@@ -220,7 +214,7 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate application_fee_bp(), to: ApplicationFee, as: :configured_bp
 
   @doc """
-  Returns `true` if the user's Connect account has charges enabled, in a
+  Returns `true` if the user's account has charges enabled, in a
   currency checkout can charge. See
   `Tymeslot.MeetingPayments.AccountCurrency.charges_enabled_for_user?/1`.
   """
@@ -242,7 +236,7 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate price_settable?(user_id), to: AccountCurrency
 
   @doc """
-  Returns `true` if the user can take a payment right now: their Connect
+  Returns `true` if the user can take a payment right now: their
   account has charges enabled and their plan grants `:meeting_payments`.
 
   This is the same full grant checkout enforces, so a booking refused here
@@ -255,22 +249,22 @@ defmodule Tymeslot.MeetingPayments do
   end
 
   @doc """
-  Enqueues a background job to re-sync the Connect account from Stripe.
+  Enqueues a background job to re-sync `account` from its provider.
 
-  Safe to call on every return from the Stripe onboarding flow;
-  the worker's uniqueness constraint deduplicates within a 60-second window.
+  Safe to call on every return from connecting an account: a repeat within a
+  minute does nothing
+  (`c:Tymeslot.MeetingPayments.Provider.schedule_resync/1`).
   """
-  @spec enqueue_resync_for_account(stripe_account_id :: String.t()) :: :ok
-  def enqueue_resync_for_account(stripe_account_id) do
-    case %{stripe_account_id: stripe_account_id}
-         |> ResyncConnectAccount.new()
-         |> Oban.insert() do
+  @spec enqueue_resync_for_account(account()) :: :ok
+  def enqueue_resync_for_account(%ConnectAccountSchema{stripe_account_id: account_id} = account)
+      when is_binary(account_id) do
+    case Providers.module_for(account).schedule_resync(account_id) do
       {:ok, _job} ->
         :ok
 
       {:error, reason} ->
         Logger.warning("Failed to enqueue Stripe account resync",
-          stripe_account_id: stripe_account_id,
+          stripe_account_id: account_id,
           reason: LogFormat.reason(reason)
         )
 
@@ -287,7 +281,7 @@ defmodule Tymeslot.MeetingPayments do
   def get_refund(id), do: RefundQueries.get(id)
 
   @doc """
-  What was refunded at Stripe, in cents, without what a lost dispute took
+  What was refunded, in cents, without what a lost dispute took
   back; see `RefundedTotal.stripe_refunded_cents/1`. The figure to show as
   "refunded".
   """
@@ -439,7 +433,7 @@ defmodule Tymeslot.MeetingPayments do
   defdelegate currency_minimum_cents(currency), to: Currency, as: :minimum_cents
 
   @doc """
-  Changes the host's default currency on their Connect account and resets all
+  Changes the host's default currency on their account and resets all
   paid meeting types to free, since their prices were in the old currency.
   See `Tymeslot.MeetingPayments.AccountCurrency.change_default_currency/2`.
   """

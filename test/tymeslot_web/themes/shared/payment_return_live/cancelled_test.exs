@@ -20,7 +20,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Profiles
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
@@ -245,20 +245,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.CancelledTest do
   # broadcasts `:expired` on its payment topic.
   defp expire_checkout(meeting) do
     assert :ok =
-             FailAndExpire.handle(
-               %{
-                 "id" => "evt_expired_#{System.unique_integer([:positive])}",
-                 "account" => "acct_TEST",
-                 "data" => %{
-                   "object" => %{
-                     "id" => "cs_CANCELLED_RETURN",
-                     "client_reference_id" => meeting.id
-                   }
+             CheckoutSessionExpired.handle(%{
+               "id" => "evt_expired_#{System.unique_integer([:positive])}",
+               "account" => "acct_TEST",
+               "data" => %{
+                 "object" => %{
+                   "id" => "cs_CANCELLED_RETURN",
+                   "client_reference_id" => meeting.id
                  }
-               },
-               "checkout.session.expired",
-               :webhook_expired
-             )
+               }
+             })
   end
 
   test "redirects to / when meeting belongs to a different theme", %{conn: conn, user: user} do

@@ -3,7 +3,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   Sends the host email notifying them that Stripe has flagged their connected
   account as restricted.
 
-  Enqueued from `Tymeslot.MeetingPayments.ConnectAccounts.apply_account_event/1`
+  Enqueued from `Tymeslot.MeetingPayments.ConnectAccounts.apply_account_event/2`
   only on a transition into a different `disabled_reason` and only after the
   ordering check (`event.created` > `last_account_event_at`) has passed.
 

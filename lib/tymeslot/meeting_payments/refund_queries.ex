@@ -159,7 +159,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   stands however it was learnt of, so a refund settled `failed` is settled
   again, its failure code cleared. Not, though, a refund failed because
   Stripe reported this same Stripe refund ended
-  (`RefundSchema.ended_at_stripe_codes/0`, its id recorded on the row):
+  (`RefundSchema.ended_by_provider_codes/0`, its id recorded on the row):
   the answer settling it is then older than Stripe's verdict. A refund
   already `succeeded`, or so failed, is left alone and returns
   `{:error, :not_pending}`, and a Stripe refund another row holds
@@ -168,7 +168,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   @spec settle(RefundSchema.t(), map()) ::
           {:ok, RefundSchema.t()} | {:error, :not_pending | :stripe_refund_taken | Changeset.t()}
   def settle(%RefundSchema{id: id}, attrs) do
-    final = RefundSchema.ended_at_stripe_codes()
+    final = RefundSchema.ended_by_provider_codes()
     stripe_id = attrs[:stripe_refund_id] || ""
 
     made =

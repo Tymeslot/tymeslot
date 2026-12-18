@@ -20,7 +20,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
 
   alias Phoenix.Router
   alias Tymeslot.Emails.Shared.IntegrationLabels
-  alias Tymeslot.MeetingPayments.StripeConnectOAuth
+  alias Tymeslot.MeetingPayments.Providers.Stripe.OAuth
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
@@ -74,7 +74,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
          {"/dashboard/integrations", DashboardLive, :integrations}},
         {IntegrationLabels.settings_url(:video),
          {"/dashboard/integrations", DashboardLive, :integrations}},
-        {StripeConnectOAuth.redirect_uri(),
+        {OAuth.redirect_uri(),
          {"/dashboard/payments/connect/callback", PaymentsController, :callback}}
       ])
     end

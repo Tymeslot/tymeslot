@@ -16,8 +16,8 @@ defmodule Tymeslot.Meetings.CancellationGroupDisputeTest do
   import Tymeslot.GroupCancellationTestHelpers
 
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
   alias Tymeslot.MeetingPayments.RefundQueries
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeDisputeClosed
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Repo
