@@ -41,6 +41,13 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   moment and outcome of a `Continuous` or `Transcript` page but the payment
   wait. Either way it is false when the organiser offers a single language.
 
+  `@show_report_link` is true while the current moment is the journey's
+  first that asks the visitor for something (the classic overview; on a
+  `Continuous` page the first moment after a masthead collecting nothing),
+  and on every page without a journey (meeting management, poll voting,
+  payment returns), so the abuse report link stays off the moments where a
+  visitor is deciding to book.
+
   `@language_locales` is what the switcher lists: the supported locales the
   organiser offers (`@offered_locales`, codes; when the page has none, those
   a page without an organiser offers, `Languages.offered(nil)`).
@@ -61,6 +68,7 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
     |> assign(:has_video_background, match?(%{kind: :video}, background))
     |> assign(:language_locales, language_locales)
     |> assign(:show_language_switcher, show_language_switcher and length(language_locales) > 1)
+    |> assign(:show_report_link, report_link?(assigns[:journey], assigns[:current_state]))
   end
 
   defp language_locales(offered) when is_list(offered),
@@ -85,6 +93,11 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
     do: current_state == first
 
   defp first_moment?(_no_journey, current_state), do: current_state == :overview
+
+  defp report_link?(%{moments: moments}, current_state),
+    do: match?(%{key: ^current_state}, Enum.find(moments, &(&1.collects != [])))
+
+  defp report_link?(_no_journey, _current_state), do: true
 
   defp background(%Tokens{media: media}), do: media[:background]
   defp background(_no_tokens), do: nil
