@@ -50,7 +50,7 @@ defmodule Tymeslot.MeetingTypes do
 
   @doc """
   Whether `meeting_type` lets several people book the same slot. Anything
-  that is not a stored meeting type (`nil`, a demo's plain-map type) is not.
+  that is not a stored meeting type (`nil`, a plain map) is not.
   """
   @spec group_type?(MeetingTypeSchema.t() | map() | nil) :: boolean()
   defdelegate group_type?(meeting_type), to: MeetingTypeSchema, as: :group?

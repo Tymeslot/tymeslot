@@ -168,22 +168,17 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
     ]
   end
 
-  # Built again in the page's language, with the page's translated name. A
-  # demo persona's context brings its own.
-  defp page_title(%ProfileSchema{} = profile, context) do
-    if Demo.demo_profile?(profile),
-      do: context.page_title,
-      else: OrganizerContext.page_title(profile)
-  end
-
-  defp page_title(_demo_profile, context), do: context.page_title
+  # Built again in the page's language, with the page's translated name. An
+  # organiser a demo provider describes as a plain map brings their own.
+  defp page_title(%ProfileSchema{} = profile, _context), do: OrganizerContext.page_title(profile)
+  defp page_title(_plain_map, context), do: context.page_title
 
   # The currency the organiser's paid meeting types are priced in, for the
   # steps that show a price (`BookingText.price_label/3`): the currency
   # checkout charges (`MeetingPayments.charge_currency/1`), even one outside
   # the allowlist that new prices can no longer be set in. Looked up only when
   # one of them is paid, so a page without a paid type costs no query. A demo
-  # persona's meeting types are plain maps without the field.
+  # provider's meeting types may be plain maps without the field.
   defp host_currency(%{user_id: user_id, meeting_types: meeting_types}) do
     if Enum.any?(meeting_types, &(Map.get(&1, :payment_required) == true)) do
       MeetingPayments.charge_currency(user_id)
@@ -202,8 +197,8 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   navigation, and a meeting type (or its schedule) may open a *longer* window
   than the default, whose dates would then be unreachable.
 
-  Demo organisers are plain maps supplied by the overlay rather than persisted
-  profiles, so they carry no schedule and are answered by the demo provider.
+  Demo organisers are supplied by the overlay rather than persisted, so they
+  carry no schedule and are answered by the demo provider.
   """
   @spec booking_window_days(map() | nil, map() | nil) :: pos_integer()
   def booking_window_days(profile, meeting_type \\ nil)

@@ -585,7 +585,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   True when the meeting type accepts more than one participant per slot.
 
   Anything that is not a stored meeting type (`nil` before one is resolved,
-  or the plain maps a demo organiser's synthesised types are) is not a group
+  or a plain map a demo provider may describe one by) is not a group
   type: group bookings need the seat machinery behind a stored type.
   """
   @spec group?(t() | map() | nil) :: boolean()

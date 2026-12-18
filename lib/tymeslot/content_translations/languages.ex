@@ -15,9 +15,8 @@ defmodule Tymeslot.ContentTranslations.Languages do
   offered by `offer_all_locales` alone: the organiser adds it as a
   translation language, or writes their texts in it.
 
-  Accepts a profile struct or a plain map (a demo persona, which carries none
-  of these fields and so offers every interface language, its texts in the
-  fallback language).
+  Accepts a profile struct or a plain map. A map carrying none of these fields
+  offers every interface language, its texts in the fallback language.
   """
 
   alias Tymeslot.Locales
