@@ -737,3 +737,13 @@ msgstr "Les utilisateurs peuvent désormais envoyer les e-mails de réservation 
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Couleur d’accentuation utilisée dans les e-mails transactionnels : boutons, liens, bandeau de confirmation et fonds des badges. Les nuances plus foncées et plus claires de la famille en sont dérivées. L’ambre et le rouge ne sont pas affectés : ils signalent « action requise » et « annulé », et les recolorer ferait passer une annulation pour une confirmation. Lorsqu’un organisateur choisit une couleur personnalisée pour sa page de réservation, ses e-mails de réservation utilisent cette couleur à la place. Laissez vide pour le turquoise par défaut."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Erreurs"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Métriques"

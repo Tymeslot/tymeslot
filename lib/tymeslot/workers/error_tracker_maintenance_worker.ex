@@ -1,8 +1,9 @@
 defmodule Tymeslot.Workers.ErrorTrackerMaintenanceWorker do
   @moduledoc """
-  Daily housekeeping for ErrorTracker, which runs storage-only: there is no
-  dashboard, so nobody resolves an error by hand, and without this job every
-  error would stay unresolved and every occurrence would be kept forever.
+  Daily housekeeping for ErrorTracker. An admin can resolve an error by hand
+  on the errors dashboard (`/admin/errors`), but nothing requires it, and
+  without this job an error nobody resolves would stay unresolved and every
+  occurrence would be kept forever.
 
   Each run, with `window` being `:error_tracking_resolve_after_days`:
 

@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.AdminLive.Components.Layout do
   @moduledoc """
   Page chrome for the admin section — top nav with Back-to-Dashboard and
-  the user dropdown, plus the section header and pill-style tab bar, and the
-  support card below every tab.
+  the user dropdown, plus the section header, the pill-style tab bar with the
+  links to the metrics and errors dashboards beside it, and the support card
+  below every tab.
 
   Mirrors `AccountLive` so admin feels like part of the dashboard chrome.
   """
@@ -65,22 +66,47 @@ defmodule TymeslotWeb.AdminLive.Components.Layout do
               {dgettext("dashboard_admin", "Version %{version}", version: tymeslot_version())}
             </p>
 
-            <%!-- Pill-style tab bar. Wraps rather than overflowing: the tab
-                 list grows with the settings, and a bar that scrolls
-                 sideways hides tabs on exactly the narrow screens where
-                 they are hardest to find. --%>
-            <nav
-              class="mb-8 inline-flex flex-wrap p-1 bg-white border-2 border-tymeslot-100 rounded-token-2xl shadow-sm gap-1"
-              aria-label={dgettext("dashboard_admin", "Admin sections")}
-            >
-              <.tab_link
-                :for={tab <- Tabs.all()}
-                to={tab_path(tab)}
-                active={@live_action == tab}
+            <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+              <%!-- Pill-style tab bar. Wraps rather than overflowing: the tab
+                   list grows with the settings, and a bar that scrolls
+                   sideways hides tabs on exactly the narrow screens where
+                   they are hardest to find. --%>
+              <nav
+                class="inline-flex flex-wrap p-1 bg-white border-2 border-tymeslot-100 rounded-token-2xl shadow-sm gap-1"
+                aria-label={dgettext("dashboard_admin", "Admin sections")}
               >
-                {Tabs.name(tab)}
-              </.tab_link>
-            </nav>
+                <.tab_link
+                  :for={tab <- Tabs.all()}
+                  to={tab_path(tab)}
+                  active={@live_action == tab}
+                >
+                  {Tabs.name(tab)}
+                </.tab_link>
+              </nav>
+
+              <%!-- Not tabs: each dashboard is a page of its own, outside this
+                   chrome and with no link back, so it opens in a new tab. --%>
+              <div id="admin-dashboards" class="flex flex-wrap gap-2">
+                <.action_link
+                  href={~p"/admin/metrics"}
+                  target="_blank"
+                  variant={:secondary}
+                  size={:sm}
+                  icon="hero-chart-bar"
+                >
+                  {dgettext("dashboard_admin", "Metrics")}
+                </.action_link>
+                <.action_link
+                  href={~p"/admin/errors"}
+                  target="_blank"
+                  variant={:secondary}
+                  size={:sm}
+                  icon="hero-bug-ant"
+                >
+                  {dgettext("dashboard_admin", "Errors")}
+                </.action_link>
+              </div>
+            </div>
 
             {render_slot(@inner_block)}
 

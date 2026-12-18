@@ -737,3 +737,13 @@ msgstr "Los usuarios ya pueden enviar los correos de reservas desde su propio se
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Color de acento de los correos automáticos: botones, enlaces, el banner de confirmación y el fondo de las insignias. Los tonos más oscuros y más claros de la gama se calculan a partir de este color. El ámbar y el rojo no cambian, porque indican «requiere atención» y «reunión cancelada». Con otro color, una cancelación podría parecer una confirmación. Cuando un anfitrión elige un color personalizado para su página de reservas, sus correos de reservas usan ese color en lugar de este. Déjalo vacío para usar el turquesa predeterminado."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Errores"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Métricas"

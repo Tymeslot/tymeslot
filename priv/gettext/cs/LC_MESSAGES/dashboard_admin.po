@@ -737,3 +737,13 @@ msgstr "Uživatelé nyní mohou odesílat e-maily o rezervacích z vlastního e-
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Akcentová barva používaná v transakčních e-mailech: tlačítka, odkazy, potvrzovací banner a pozadí odznaků. Tmavší a světlejší odstíny této rodiny se z ní odvozují. Jantarová a červená zůstávají beze změny, protože signalizují „vyžaduje pozornost“ a „zrušeno“; jejich přebarvení by způsobilo, že by zrušení působilo jako potvrzení. Pokud si hostitel zvolí pro svou rezervační stránku vlastní barvu, použije se v e-mailech o jeho rezervacích místo akcentové barvy. Ponechte prázdné pro výchozí tyrkysovou."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Chyby"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Metriky"

@@ -4,6 +4,7 @@ defmodule Tymeslot.Factory do
   """
 
   use ExMachina.Ecto, repo: Tymeslot.Repo
+  use Tymeslot.Factory.ErrorTrackingFactories
   use Tymeslot.Factory.IntegrationDeliveryFactories
   use Tymeslot.Factory.MeetingPaymentFactories
   use Tymeslot.Factory.PollFactories
