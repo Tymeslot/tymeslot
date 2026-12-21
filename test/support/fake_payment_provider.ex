@@ -10,7 +10,9 @@ defmodule Tymeslot.FakePaymentProvider do
 
       FakePaymentProvider.install(create_refund: fn _request, _opts -> {:error, :declined} end)
 
-  It stands under the key `:stripe`, the only one a row can record.
+  It stands under the key `:stripe`, the only one a row can record, so code
+  that asks for `:stripe` by name instead of the payment's own provider is
+  answered by it too, and goes unnoticed.
   """
 
   @behaviour Tymeslot.MeetingPayments.Provider

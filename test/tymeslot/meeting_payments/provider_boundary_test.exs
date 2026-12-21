@@ -1,9 +1,12 @@
 defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
   @moduledoc """
   Meeting payments taken through a provider that is not Stripe
-  (`Tymeslot.FakePaymentProvider`): a booking paid, lapsed, refunded,
-  disputed and disconnected. Each test ends by checking that Stripe was never
-  called, so nothing outside `Providers.Stripe` reaches for it.
+  (`Tymeslot.FakePaymentProvider`): a booking and a group seat paid, lapsed,
+  refunded, disputed and disconnected. Each test ends by checking that Stripe
+  was never called, so a direct call to it on any of these paths fails one.
+
+  `DisputeLossBackfill` is not among them: it corrects payments Stripe took,
+  from Stripe's own records, and calls it by design.
   """
 
   use Tymeslot.DataCase, async: true
@@ -14,6 +17,7 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
   @moduletag :capture_log
 
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.SeatCheckoutTestHelpers, only: [seat_host: 1, seat_price: 0, slot: 1]
 
   alias Tymeslot.FakePaymentProvider
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
@@ -36,9 +40,11 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
   alias Tymeslot.MeetingPayments.Webhooks.DisputeClosed
   alias Tymeslot.MeetingPayments.Webhooks.DisputeOpened
   alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Webhooks.RefundChanged
   alias Tymeslot.MeetingPayments.Webhooks.RefundsReported
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
 
@@ -92,8 +98,8 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
     )
   end
 
-  defp event(object, id \\ "event_1") do
-    %Event{provider: :stripe, id: id, type: "test", account_id: @account, object: object}
+  defp event(object, id \\ "event_1", account_id \\ @account) do
+    %Event{provider: :stripe, id: id, type: "test", account_id: account_id, object: object}
   end
 
   defp assert_stripe_untouched, do: assert(StripeStub.requests() == [])
@@ -136,6 +142,41 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
            } = Repo.reload!(payment)
 
     assert Repo.get!(MeetingSchema, meeting.id).status == :confirmed
+    assert_stripe_untouched()
+  end
+
+  test "a group seat is paid for and taken" do
+    ctx = seat_host(%{})
+    meeting = slot(ctx)
+    hold = insert(:seat_hold, meeting: meeting, email: "seat@example.com")
+
+    assert {:ok, %{booking_payment: payment}} =
+             CheckoutSessions.create_session_for_seat_hold(hold)
+
+    assert_received {:payment_provider, :open_checkout, [request]}
+    assert request.intent == {:seat_checkout, hold.id}
+    assert request.reference == "seat_hold:" <> hold.id
+    assert request.account_id == payment.provider_account_id
+
+    paid = %Checkout{
+      id: payment.provider_checkout_id,
+      state: :paid,
+      payment_id: "payment_seat",
+      amount_cents: seat_price(),
+      currency: "eur"
+    }
+
+    assert :ok = CheckoutCompleted.handle(event(paid, "event_1", payment.provider_account_id))
+
+    assert [%{id: participant_id, email: "seat@example.com"}] =
+             ParticipantQueries.list_live_for_meeting(meeting.id)
+
+    assert %{
+             status: :paid,
+             participant_id: ^participant_id,
+             provider_charge_id: "charge_of_payment_seat"
+           } = Repo.reload!(payment)
+
     assert_stripe_untouched()
   end
 
@@ -213,6 +254,67 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
       assert_stripe_untouched()
     end
 
+    test "whose answer never came is found at the provider, not asked for again",
+         %{host: host} do
+      FakePaymentProvider.install(
+        create_refund: fn _request, _opts -> {:error, :timeout} end,
+        refund_failure: fn reason, _opts -> {:retry, reason} end
+      )
+
+      payment = paid_payment(host)
+      {:ok, refund} = Refunds.request_refund(payment, 2_000, :host, [])
+
+      assert {:error, :pending} = perform_job(ExecuteRefund, %{"refund_id" => refund.id})
+      assert_received {:payment_provider, :create_refund, [_request, _opts]}
+
+      made = %Refund{
+        id: "refund_1",
+        state: :committed,
+        charge_id: "charge_1",
+        amount_cents: 2_000,
+        row_id: refund.id,
+        charge_refunded_cents: 2_000
+      }
+
+      FakePaymentProvider.install(
+        list_refunds: fn "charge_1", @account -> {:ok, %{refunds: [made], more?: false}} end
+      )
+
+      assert :ok = perform_job(ExecuteRefund, %{"refund_id" => refund.id})
+
+      refute_received {:payment_provider, :create_refund, _args}
+
+      assert %{status: :succeeded, provider_refund_id: "refund_1"} = RefundQueries.get(refund.id)
+      assert %{refunds_made_cents: 2_000} = Repo.reload!(payment)
+      assert_stripe_untouched()
+    end
+
+    test "that ends failed after it was made is taken off the payment", %{host: host} do
+      payment = paid_payment(host)
+      {:ok, refund} = Refunds.request_refund(payment, 2_000, :host, [])
+      assert :ok = perform_job(ExecuteRefund, %{"refund_id" => refund.id})
+      assert %{refunds_made_cents: 2_000} = Repo.reload!(payment)
+
+      ended = %Refund{
+        id: "refund_of_charge_1",
+        state: :failed,
+        charge_id: "charge_1",
+        amount_cents: 2_000,
+        row_id: refund.id,
+        charge_refunded_cents: 0
+      }
+
+      FakePaymentProvider.install(
+        fetch_refund: fn "refund_of_charge_1", @account -> {:ok, ended} end
+      )
+
+      assert :ok = RefundChanged.handle(event(ended))
+
+      assert %{status: :failed, failure_code: "refund_failed"} = RefundQueries.get(refund.id)
+      assert %{status: :paid, refunds_made_cents: 0} = Repo.reload!(payment)
+      assert_stripe_untouched()
+    end
+
     test "made at the provider is recorded from its report", %{host: host} do
       payment = paid_payment(host)
 
@@ -249,6 +351,27 @@ defmodule Tymeslot.MeetingPayments.ProviderBoundaryTest do
     assert %{status: :refunded, disputed_lost_cents: 5_000, refunds_made_cents: 0} =
              Repo.reload!(payment)
 
+    assert_stripe_untouched()
+  end
+
+  test "a dispute that arrives before the checkout's completion finds its booking",
+       %{host: host} do
+    %{meeting: meeting, payment: payment} = open_booking(host)
+
+    FakePaymentProvider.install(
+      fetch_booking_reference: fn "payment_1", @account -> {:ok, meeting.id} end
+    )
+
+    dispute = %Dispute{
+      id: "dispute_1",
+      charge_id: "charge_1",
+      payment_id: "payment_1",
+      amount_cents: 5_000
+    }
+
+    assert :ok = DisputeOpened.handle(event(dispute))
+
+    assert %{status: :disputed, provider_dispute_id: "dispute_1"} = Repo.reload!(payment)
     assert_stripe_untouched()
   end
 
