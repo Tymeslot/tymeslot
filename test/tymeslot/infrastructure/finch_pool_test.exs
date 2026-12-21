@@ -154,6 +154,15 @@ defmodule Tymeslot.Infrastructure.FinchPoolTest do
       refute Keyword.has_key?(FinchPool.default_options()[:conn_opts][:transport_opts], :inet6)
     end
 
+    test "offers the extra key-exchange groups after OTP's own" do
+      # OTP sends a key share for the first group only, so one of ours in front
+      # would cost an extra round trip on every server that does not pick it.
+      groups = FinchPool.default_options()[:conn_opts][:transport_opts][:supported_groups]
+
+      assert groups -- :ssl.groups(:default) == [:secp256r1mlkem768, :secp384r1mlkem1024]
+      assert List.starts_with?(groups, :ssl.groups(:default))
+    end
+
     test "evicts idle connections rather than tearing the pool down" do
       options = FinchPool.default_options()
 
