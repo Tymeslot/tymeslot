@@ -11,7 +11,9 @@ defmodule Tymeslot.MeetingPayments.Provider do
 
   ## Adding a provider
 
-    1. Add its key to `Tymeslot.MeetingPayments.ProviderKey` and its module,
+    1. Add its key to `Tymeslot.MeetingPayments.ProviderKey` and, in a
+       migration, to the `provider_must_be_known` constraints of
+       `connect_accounts` and `booking_payments`; and its module,
        implementing this behaviour, to `Tymeslot.MeetingPayments.Providers`.
     2. Give hosts a way to connect an account. How that happens is the
        provider's own (`Providers.Stripe.Onboarding` is Stripe's OAuth flow);
