@@ -22,7 +22,7 @@ defmodule Tymeslot.Workers.DataRetentionWorker.UnverifiedAccountsTest do
 
   describe "perform/1 - unverified account cleanup" do
     test "deletes accounts still unverified 30 days after sign-up, keeps verified and newer ones" do
-      stale = insert(:unverified_user, inserted_at: days_ago(31), signup_ip: "203.0.113.9")
+      stale = insert(:unverified_user, inserted_at: days_ago(31))
       fresh = insert(:unverified_user, inserted_at: days_ago(10))
       verified = insert(:user, inserted_at: days_ago(400))
 

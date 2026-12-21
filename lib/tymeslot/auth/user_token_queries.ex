@@ -195,19 +195,14 @@ defmodule Tymeslot.Auth.UserTokenQueries do
     Changeset.change(changeset,
       verified_at: now,
       verification_token: nil,
-      verification_token_used_at: now,
-      signup_ip: nil
+      verification_token_used_at: now
     )
   end
 
   defp verify_through_reset(changeset, _verified_user, _now), do: changeset
 
   @doc """
-  Consumes a verification token: marks the user verified and the token used,
-  and clears `signup_ip`.
-
-  Nothing records or reads that address, but a row from an older version can
-  still carry one, and it has no purpose left.
+  Consumes a verification token: marks the user verified and the token used.
   """
   @spec consume_verification_token(UserSchema.t()) ::
           {:ok, UserSchema.t()} | {:error, Changeset.t()}
@@ -218,8 +213,7 @@ defmodule Tymeslot.Auth.UserTokenQueries do
     |> Changeset.change(
       verified_at: now,
       verification_token_used_at: now,
-      verification_token: nil,
-      signup_ip: nil
+      verification_token: nil
     )
     |> Repo.update()
   end
