@@ -20,6 +20,43 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
   @spec confirm(map()) :: Phoenix.LiveView.Rendered.t()
   def confirm(assigns) do
     ~H"""
+    <.link_page icon={@icon} title={@title} body={@body}>
+      <form method="post" action={@action} class="mt-6" novalidate>
+        <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
+        <.action_button type="submit" class="w-full">{@button}</.action_button>
+      </form>
+    </.link_page>
+    """
+  end
+
+  attr :href, :string, required: true, doc: "Where the reader goes on to"
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  attr :body, :string, required: true
+  attr :button, :string, required: true
+
+  @doc """
+  The page for a link that needs a further step elsewhere before it can be
+  confirmed.
+  """
+  @spec continue(map()) :: Phoenix.LiveView.Rendered.t()
+  def continue(assigns) do
+    ~H"""
+    <.link_page icon={@icon} title={@title} body={@body}>
+      <.action_link href={@href} class="mt-6 w-full" data-testid="email-link-continue">
+        {@button}
+      </.action_link>
+    </.link_page>
+    """
+  end
+
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  attr :body, :string, required: true
+  slot :inner_block, required: true
+
+  defp link_page(assigns) do
+    ~H"""
     <main class="flex min-h-screen items-center justify-center bg-linear-to-br from-turquoise-50 via-white to-cyan-50 p-4">
       <div class="w-full max-w-md rounded-token-2xl bg-white p-8 text-center shadow-glass-lg">
         <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-token-full bg-turquoise-100 text-turquoise-600">
@@ -29,10 +66,7 @@ defmodule TymeslotWeb.EmailLinkConfirmHTML do
         <h1 class="mt-6 text-token-2xl font-bold text-tymeslot-800">{@title}</h1>
         <p class="mt-2 text-token-base text-tymeslot-600">{@body}</p>
 
-        <form method="post" action={@action} class="mt-6" novalidate>
-          <input type="hidden" name="_csrf_token" value={get_csrf_token()} />
-          <.action_button type="submit" class="w-full">{@button}</.action_button>
-        </form>
+        {render_slot(@inner_block)}
       </div>
     </main>
     """

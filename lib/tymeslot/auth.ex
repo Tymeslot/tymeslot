@@ -372,13 +372,49 @@ defmodule Tymeslot.Auth do
     do: SocialAuthentication.complete_registration(pending, params, request_opts!(opts))
 
   @doc """
-  Finishes a social sign-up from its emailed confirmation link; see
-  `Tymeslot.Auth.SocialAuthentication.confirm_signup/2`.
+  What the reader of a social sign-up's emailed link must do to finish it;
+  see `Tymeslot.Auth.SocialAuthentication.signup_next_step/2`.
+  """
+  @spec social_signup_next_step(String.t(), keyword()) ::
+          {:ok, atom(), :confirm | :sign_in} | {:error, :invalid_link}
+  defdelegate social_signup_next_step(token, opts),
+    to: SocialAuthentication,
+    as: :signup_next_step
+
+  @doc """
+  Finishes a social sign-up from its emailed link, in the browser it was
+  started in; see `Tymeslot.Auth.SocialAuthentication.confirm_signup/2`.
   """
   @spec confirm_social_signup(String.t(), keyword()) ::
-          {:ok, atom(), map()} | {:error, :invalid_link}
+          {:ok, atom(), map()} | {:error, :invalid_link | :not_holder}
   def confirm_social_signup(token, opts),
     do: SocialAuthentication.confirm_signup(token, request_opts!(opts))
+
+  @doc """
+  Finishes a social sign-up from its emailed link for a reader who has just
+  signed in with the provider again; see
+  `Tymeslot.Auth.SocialAuthentication.confirm_signup_with_provider/6`.
+  """
+  @spec confirm_social_signup_with_provider(
+          String.t(),
+          atom(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) ::
+          {:ok, atom(), map()}
+          | {:error, :invalid_link | :not_holder | :oauth_error | :general_error}
+  def confirm_social_signup_with_provider(token, provider, code, verifier, callback_url, opts) do
+    SocialAuthentication.confirm_signup_with_provider(
+      token,
+      provider,
+      code,
+      verifier,
+      callback_url,
+      request_opts!(opts)
+    )
+  end
 
   @doc """
   Charges the per-address limit on a social entry point; see

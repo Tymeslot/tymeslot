@@ -142,11 +142,12 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
       # Opening the link creates nothing (a mail scanner may prefetch it)...
       token = confirmation_link("typed@example.com")
-      assert build_conn() |> get(~p"/auth/oauth/confirm/#{token}") |> html_response(200)
+      page = conn |> recycle() |> get(~p"/auth/oauth/confirm/#{token}")
+      assert html_response(page, 200) =~ "Create my account"
       refute Repo.get_by(UserSchema, github_user_id: "6001")
 
       # ...pressing its button creates the account, verified, and signs in.
-      finished = post(build_conn(), ~p"/auth/oauth/confirm/#{token}")
+      finished = follow(page, token)
 
       assert redirected_to(finished) == "/dashboard"
       assert get_session(finished, :user_token)
@@ -164,13 +165,16 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     test "the account records the language of the browser the form was filled in" do
       stub_github(%{"id" => 6051, "email" => nil, "name" => "Klara"}, [])
 
-      build_conn()
-      |> put_req_header("accept-language", "de")
-      |> sign_in("github")
-      |> complete("klara@example.com")
+      conn =
+        build_conn()
+        |> put_req_header("accept-language", "de")
+        |> sign_in("github")
+        |> complete("klara@example.com")
 
-      # The link is opened in a browser that names no language.
-      post(build_conn(), ~p"/auth/oauth/confirm/#{confirmation_link("klara@example.com")}")
+      # The browser names no language by the time the link is opened.
+      conn
+      |> recycle([])
+      |> post(~p"/auth/oauth/confirm/#{confirmation_link("klara@example.com")}")
 
       assert %{detected_locale: "de", locale: nil} =
                Repo.get_by!(UserSchema, github_user_id: "6051")
@@ -218,10 +222,10 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
 
     test "a tampered or expired link creates nothing" do
       stub_github(%{"id" => 6005, "email" => nil}, [])
-      build_conn() |> sign_in("github") |> complete("expiring@example.com")
+      conn = build_conn() |> sign_in("github") |> complete("expiring@example.com")
       token = confirmation_link("expiring@example.com")
 
-      tampered = post(build_conn(), ~p"/auth/oauth/confirm/#{token <> "x"}")
+      tampered = follow(conn, token <> "x")
       assert redirected_to(tampered) == "/auth/login"
       assert Flash.get(tampered.assigns.flash, :error) =~ "no longer valid"
 
@@ -234,24 +238,24 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
           signed_at: System.system_time(:second) - 25 * 60 * 60
         )
 
-      expired = post(build_conn(), ~p"/auth/oauth/confirm/#{stale}")
+      expired = follow(conn, stale)
       assert redirected_to(expired) == "/auth/login"
       assert Flash.get(expired.assigns.flash, :error) =~ "no longer valid"
       refute Repo.get_by(UserSchema, github_user_id: "6005")
 
       # The genuine link still works, which shows the two above failed for
       # their own reasons.
-      assert redirected_to(post(build_conn(), ~p"/auth/oauth/confirm/#{token}")) == "/dashboard"
+      assert redirected_to(follow(conn, token)) == "/dashboard"
     end
 
     test "reusing the link once the account exists only points to sign-in" do
       stub_github(%{"id" => 6006, "email" => nil}, [])
-      build_conn() |> sign_in("github") |> complete("twice-clicked@example.com")
+      conn = build_conn() |> sign_in("github") |> complete("twice-clicked@example.com")
       token = confirmation_link("twice-clicked@example.com")
 
-      assert redirected_to(post(build_conn(), ~p"/auth/oauth/confirm/#{token}")) == "/dashboard"
+      assert redirected_to(follow(conn, token)) == "/dashboard"
 
-      again = post(build_conn(), ~p"/auth/oauth/confirm/#{token}")
+      again = follow(conn, token)
 
       assert redirected_to(again) == "/auth/login"
       assert Flash.get(again.assigns.flash, :error) =~ "no longer valid"
@@ -280,6 +284,110 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
         worker: EmailWorker,
         args: %{"action" => "send_email_verification", "user_id" => user.id}
       )
+    end
+  end
+
+  describe "a sign-up link opened in another browser" do
+    # The providers' answers when an account shares no email: GitHub refuses
+    # its list to a token without the scope, which whoever signs in can drop
+    # from the authorise URL.
+    for {provider, answer} <- [github: 7001, google: "g-7001", oauth: "sub-7001"] do
+      test "never hands its reader an account the #{provider} sender can sign in to" do
+        provider = unquote(to_string(provider))
+        stub_without_email(provider, unquote(answer))
+
+        build_conn() |> sign_in(provider) |> complete("mailbox-owner@example.com")
+        token = confirmation_link("mailbox-owner@example.com")
+
+        # The mailbox's owner, in their own browser, gets no button...
+        page = get(build_conn(), ~p"/auth/oauth/confirm/#{token}")
+        html = html_response(page, 200)
+        refute html =~ "Create my account"
+        assert html =~ ~s(href="/auth/oauth/confirm/#{token}/sign-in")
+
+        # ...and posting to the link anyway only leads back to the page.
+        posted = follow(page, token)
+        assert redirected_to(posted) == "/auth/oauth/confirm/#{token}"
+        refute get_session(posted, :user_token)
+
+        assert Repo.aggregate(UserSchema, :count) == 0
+      end
+    end
+
+    test "is refused after signing in with a different identity" do
+      stub_without_email("github", 7002)
+      build_conn() |> sign_in("github") |> complete("mailbox-owner2@example.com")
+      token = confirmation_link("mailbox-owner2@example.com")
+
+      stub_without_email("github", 7003)
+      refused = sign_in_from_link(build_conn(), "github", token)
+
+      assert redirected_to(refused) == "/auth/login"
+      assert Flash.get(refused.assigns.flash, :error) =~ "different GitHub account"
+      refute get_session(refused, :user_token)
+      assert Repo.aggregate(UserSchema, :count) == 0
+
+      # The link was only good for that one sign-in: the next one in this
+      # browser is an ordinary one.
+      assert refused |> recycle() |> sign_in("github") |> redirected_to() ==
+               "/auth/complete-registration"
+    end
+
+    test "is refused at another provider's callback, even for the same id" do
+      stub_without_email("google", "7004")
+      build_conn() |> sign_in("google") |> complete("mailbox-owner3@example.com")
+      token = confirmation_link("mailbox-owner3@example.com")
+
+      start = get(build_conn(), ~p"/auth/oauth/confirm/#{token}/sign-in")
+      %{"state" => state} = start |> redirected_to() |> authorise_params()
+
+      stub_without_email("github", 7004)
+
+      refused =
+        start
+        |> recycle()
+        |> get("/auth/github/callback", %{"code" => "provider-code", "state" => state})
+
+      assert redirected_to(refused) == "/auth/login"
+      refute get_session(refused, :user_token)
+      assert Repo.aggregate(UserSchema, :count) == 0
+    end
+
+    test "finishes the sign-up once they sign in with the same identity" do
+      stub_without_email("github", 7005)
+      build_conn() |> sign_in("github") |> complete("two-devices@example.com")
+      token = confirmation_link("two-devices@example.com")
+
+      finished = sign_in_from_link(build_conn(), "github", token)
+
+      assert redirected_to(finished) == "/dashboard"
+      assert get_session(finished, :user_token)
+      assert Flash.get(finished.assigns.flash, :info) =~ "successfully signed up with GitHub"
+
+      user = Repo.get_by!(UserSchema, github_user_id: "7005")
+      assert user.email == "two-devices@example.com"
+      assert user.verified_at
+    end
+
+    test "an ordinary sign-in started afterwards does not finish it" do
+      stub_without_email("github", 7006)
+      build_conn() |> sign_in("github") |> complete("abandoned@example.com")
+      token = confirmation_link("abandoned@example.com")
+
+      started = get(build_conn(), ~p"/auth/oauth/confirm/#{token}/sign-in")
+
+      assert started |> recycle() |> sign_in("github") |> redirected_to() ==
+               "/auth/complete-registration"
+
+      assert Repo.aggregate(UserSchema, :count) == 0
+    end
+
+    test "says a link that is not one is no longer valid" do
+      for path <- ["/auth/oauth/confirm/nonsense", "/auth/oauth/confirm/nonsense/sign-in"] do
+        conn = get(build_conn(), path)
+        assert redirected_to(conn) == "/auth/login"
+        assert Flash.get(conn.assigns.flash, :error) =~ "no longer valid"
+      end
     end
   end
 
@@ -413,6 +521,30 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
     |> recycle()
     |> post(~p"/auth/complete", %{"auth" => auth, "profile" => %{"full_name" => "Test User"}})
   end
+
+  # Presses the button of the emailed link in the browser `conn` left.
+  defp follow(conn, token), do: conn |> recycle() |> post(~p"/auth/oauth/confirm/#{token}")
+
+  # Follows the link's page to the provider and back.
+  defp sign_in_from_link(conn, provider, token) do
+    start = get(conn, ~p"/auth/oauth/confirm/#{token}/sign-in")
+    %{"state" => state} = start |> redirected_to() |> authorise_params()
+
+    start
+    |> recycle()
+    |> get("/auth/#{provider}/callback", %{"code" => "provider-code", "state" => state})
+  end
+
+  defp stub_without_email("github", id) do
+    stub_provider(%{
+      "/login/oauth/access_token" => %{"access_token" => "token", "token_type" => "bearer"},
+      "/user" => %{"id" => id, "email" => nil},
+      "/user/emails" => &send_resp(&1, 404, ~s({"message":"Not Found"}))
+    })
+  end
+
+  defp stub_without_email("google", id), do: stub_google(%{"id" => id})
+  defp stub_without_email("oauth", sub), do: stub_sso(%{"sub" => sub})
 
   # The token in the newest sign-up confirmation link sent to `email`, or nil.
   defp confirmation_link(email) do

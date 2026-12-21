@@ -217,7 +217,11 @@ defmodule TymeslotWeb.Router do
     # guarded route sent the visitor from is kept for after sign-in. When SSO
     # is the only way in, the login page starts it straight away.
     scope "/" do
-      pipe_through [TymeslotWeb.Plugs.ReturnTo, TymeslotWeb.Plugs.AutoOAuthRedirect]
+      pipe_through [
+        TymeslotWeb.Plugs.ReturnTo,
+        TymeslotWeb.Plugs.AutoOAuthRedirect,
+        TymeslotWeb.Plugs.SignupBrowser
+      ]
 
       live_session :auth,
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
@@ -278,8 +282,9 @@ defmodule TymeslotWeb.Router do
 
     get "/auth/:provider/callback", OAuthController, :callback
     post "/auth/complete", OAuthController, :complete
-    get "/auth/oauth/confirm/:token", OAuthController, :confirm_signup
-    post "/auth/oauth/confirm/:token", OAuthController, :finish_signup
+    get "/auth/oauth/confirm/:token", SocialSignupController, :show
+    post "/auth/oauth/confirm/:token", SocialSignupController, :create
+    get "/auth/oauth/confirm/:token/sign-in", SocialSignupController, :sign_in
 
     # Calendar OAuth routes
     get "/auth/google/calendar/callback", CalendarOAuthController, :google_callback

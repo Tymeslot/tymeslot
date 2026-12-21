@@ -29,24 +29,38 @@ defmodule TymeslotWeb.OAuthFlow do
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthFlow.State
   alias TymeslotWeb.Plugs.LocalePlug
+  alias TymeslotWeb.Plugs.SignupBrowser
   alias TymeslotWeb.UserAuth
 
   @type provider :: Providers.provider()
 
   @type oauth_callback_params :: %{code: String.t(), state: String.t(), provider: provider()}
 
-  # An invitation being accepted with a social sign-in rides in the session,
+  # The emailed link a social sign-in was started from rides in the session,
   # encrypted, across the provider's round trip, and expires with the flow's
   # state (`TymeslotWeb.OAuthFlow.State`).
-  @invitation_session_key "_oauth_invitation"
-  @invitation_salt "oauth invitation acceptance"
-  @invitation_max_age 600
+  @link_session_key "_oauth_link"
+  @link_salt "oauth emailed link"
+  @link_max_age 600
+
+  @typedoc """
+  An emailed link whose token a provider sign-in completes: an invitation to
+  accept, or a social sign-up to finish.
+  """
+  @type link :: {:invitation | :signup, String.t()}
 
   @type invitation_result ::
           {:ok, Plug.Conn.t(), provider()}
           | {:error, :invalid_state, Plug.Conn.t()}
           | {:error, Invitations.provider_accept_error() | :session_failed, provider(),
              Plug.Conn.t()}
+
+  @type signup_result ::
+          {:ok, Plug.Conn.t(), provider()}
+          | {:error, :invalid_state, Plug.Conn.t()}
+          | {:error,
+             :invalid_link | :not_holder | :oauth_error | :general_error | :session_failed,
+             provider(), Plug.Conn.t()}
 
   @type flow_result ::
           {:ok, Plug.Conn.t(), provider()}
@@ -68,46 +82,92 @@ defmodule TymeslotWeb.OAuthFlow do
   end
 
   @doc """
-  Starts a social sign-in that accepts the invitation `token` rather than
-  signing in or registering: stores the token for the callback, then starts
-  the flow as `authorize/2` does.
+  Starts a social sign-in that completes `link` rather than signing in or
+  registering: stores it for the callback, then starts the flow as
+  `authorize/2` does.
   """
-  @spec authorize_invitation(Plug.Conn.t(), provider(), String.t()) ::
-          {Plug.Conn.t(), String.t()}
-  def authorize_invitation(conn, provider, token) do
+  @spec authorize_link(Plug.Conn.t(), provider(), link()) :: {Plug.Conn.t(), String.t()}
+  def authorize_link(conn, provider, link) do
     conn
-    |> put_session(@invitation_session_key, Token.encrypt(conn, @invitation_salt, token))
+    |> put_session(@link_session_key, Token.encrypt(conn, @link_salt, link))
     |> authorize(provider)
   end
 
   @doc """
-  Forgets any invitation an earlier flow left in the session, so an ordinary
-  sign-in started afterwards is not taken for an acceptance.
+  Forgets any emailed link an earlier flow left in the session, so an ordinary
+  sign-in started afterwards does not complete it.
   """
-  @spec forget_invitation(Plug.Conn.t()) :: Plug.Conn.t()
-  def forget_invitation(conn), do: delete_session(conn, @invitation_session_key)
+  @spec forget_link(Plug.Conn.t()) :: Plug.Conn.t()
+  def forget_link(conn), do: delete_session(conn, @link_session_key)
 
   @doc """
-  The invitation token the flow in progress is accepting, if any, removed
-  from the session. A token past the flow's lifetime counts as none.
+  The emailed link the flow in progress completes, if any, removed from the
+  session. One past the flow's lifetime counts as none.
   """
-  @spec pop_invitation(Plug.Conn.t()) :: {String.t() | nil, Plug.Conn.t()}
-  def pop_invitation(conn) do
-    token =
-      with stored when is_binary(stored) <- get_session(conn, @invitation_session_key),
-           {:ok, token} <-
-             Token.decrypt(conn, @invitation_salt, stored, max_age: @invitation_max_age) do
-        token
+  @spec pop_link(Plug.Conn.t()) :: {link() | nil, Plug.Conn.t()}
+  def pop_link(conn) do
+    link =
+      with stored when is_binary(stored) <- get_session(conn, @link_session_key),
+           {:ok, link} <- Token.decrypt(conn, @link_salt, stored, max_age: @link_max_age) do
+        link
       else
         _missing_or_expired -> nil
       end
 
-    {token, forget_invitation(conn)}
+    {link, forget_link(conn)}
   end
 
   @doc """
-  Handles the callback of a flow started by `authorize_invitation/3`: checks
-  the flow's state, lets the domain link the identity to the invited account
+  Finishes the social sign-up its emailed link's `token` describes, in the
+  browser it was started in, and signs the new account in. In any other
+  browser, `{:error, :not_holder, conn}`: the reader signs in with the
+  provider first (`authorize_link/3`).
+  """
+  @spec finish_signup(Plug.Conn.t(), String.t()) ::
+          {:ok, Plug.Conn.t(), provider()}
+          | {:error, :invalid_link | :not_holder, Plug.Conn.t()}
+          | {:error, :session_failed, provider(), Plug.Conn.t()}
+  def finish_signup(conn, token) do
+    opts = [browser: SignupBrowser.id(conn)] ++ ClientIP.request_opts(conn)
+
+    case Auth.confirm_social_signup(token, opts) do
+      {:ok, provider, user} -> create_user_session(conn, user, provider)
+      {:error, reason} -> {:error, reason, conn}
+    end
+  end
+
+  @doc """
+  Handles the callback of a flow started from a sign-up link by
+  `authorize_link/3`: checks the flow's state, lets the domain finish the
+  sign-up if it was started with this identity, and signs the account in.
+  """
+  @spec handle_signup_callback(Plug.Conn.t(), oauth_callback_params(), String.t()) ::
+          signup_result()
+  def handle_signup_callback(conn, %{provider: provider} = params, token) do
+    result = confirm_signup(conn, params, token)
+    report_callback(result, provider)
+    result
+  end
+
+  defp confirm_signup(conn, %{code: code, state: state, provider: provider}, token) do
+    with {:ok, conn, code_verifier} <- validate_oauth_state(conn, state, provider) do
+      case Auth.confirm_social_signup_with_provider(
+             token,
+             provider,
+             code,
+             code_verifier,
+             callback_url(conn, provider),
+             ClientIP.request_opts(conn)
+           ) do
+        {:ok, _provider, user} -> create_user_session(conn, user, provider)
+        {:error, reason} -> {:error, reason, provider, conn}
+      end
+    end
+  end
+
+  @doc """
+  Handles the callback of a flow started from an invitation by
+  `authorize_link/3`: checks the flow's state, lets the domain link the identity to the invited account
   (`Tymeslot.Auth.Invitations.accept_with_provider/6`), and signs it in.
   """
   @spec handle_invitation_callback(Plug.Conn.t(), oauth_callback_params(), String.t()) ::
