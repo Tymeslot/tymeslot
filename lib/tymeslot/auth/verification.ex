@@ -43,7 +43,7 @@ defmodule Tymeslot.Auth.Verification do
   Verifies the user behind an email verification `token`: looks the user up
   by token, refuses an expired one, and marks the user as verified.
   """
-  @spec verify_user(String.t()) :: verification_result()
+  @spec verify_user(String.t()) :: {:ok, term()} | {:error, atom()}
   def verify_user(token) when is_binary(token) do
     # The token's row is locked while it is spent, so two clicks on the same
     # link cannot both verify.
