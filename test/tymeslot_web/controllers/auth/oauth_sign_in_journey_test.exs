@@ -382,6 +382,20 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       assert Repo.aggregate(UserSchema, :count) == 0
     end
 
+    test "limits how often one address may press a link's button or sign in from it" do
+      press = fn -> post(build_conn(), ~p"/auth/oauth/confirm/nonsense") end
+      sign_in = fn -> get(build_conn(), ~p"/auth/oauth/confirm/nonsense/sign-in") end
+
+      for {request, limit} <- [{press, 6}, {sign_in, 10}] do
+        within = for _attempt <- 1..limit, do: Flash.get(request.().assigns.flash, :error)
+        assert Enum.reject(within, &(&1 =~ "no longer valid")) == []
+
+        refused = request.()
+        assert redirected_to(refused) == "/auth/login"
+        assert Flash.get(refused.assigns.flash, :error) =~ "Too many registration attempts"
+      end
+    end
+
     test "says a link that is not one is no longer valid" do
       for path <- ["/auth/oauth/confirm/nonsense", "/auth/oauth/confirm/nonsense/sign-in"] do
         conn = get(build_conn(), path)

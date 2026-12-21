@@ -37,14 +37,7 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
   test "a new account is verified from its email and can then log in", %{conn: conn} do
     email = "journey-signup-#{System.unique_integer([:positive])}@example.com"
 
-    conn = get(conn, ~p"/auth/signup")
-    {:ok, view, _html} = live(conn)
-
-    view
-    |> form("#signup-form", %{"user" => %{"email" => email, "password" => @password}})
-    |> render_submit()
-
-    assert_patch(view, ~p"/auth/verify-email")
+    {conn, _view} = sign_up(conn, email)
 
     # Unverified, the password alone does not get in, only another link sent.
     refused = conn |> recycle() |> log_in(email, @password)
@@ -65,6 +58,29 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     assert Repo.get_by!(UserSchema, email: email).verified_at
 
     assert_logged_in(log_in(email, @password))
+  end
+
+  # A refused login or a resend replaces the link, so the one the sign-up form
+  # sent and the one a resend sends each have to know the browser themselves.
+  test "the link sent on signing up signs in the browser that signed up", %{conn: conn} do
+    email = "journey-direct-#{System.unique_integer([:positive])}@example.com"
+    {conn, _view} = sign_up(conn, email)
+
+    link = deliver_and_follow(email, ~r{/auth/verify-complete/[^"\s<]+})
+
+    assert_logged_in(conn |> recycle() |> post(link))
+  end
+
+  test "a link sent again signs in the browser that asked for it", %{conn: conn} do
+    email = "journey-resend-#{System.unique_integer([:positive])}@example.com"
+    {conn, view} = sign_up(conn, email)
+    first = deliver_and_follow(email, ~r{/auth/verify-complete/[^"\s<]+})
+
+    render_hook(view, "resend_verification", %{})
+
+    second = deliver_and_follow(email, ~r{/auth/verify-complete/[^"\s<]+})
+    assert second != first
+    assert_logged_in(conn |> recycle() |> post(second))
   end
 
   # Anyone can sign up with another person's address, and they know the
@@ -116,6 +132,18 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     assert redirected_to(refused) == ~p"/auth/login"
 
     assert_logged_in(log_in(user.email, new_password))
+  end
+
+  defp sign_up(conn, email) do
+    conn = get(conn, ~p"/auth/signup")
+    {:ok, view, _html} = live(conn)
+
+    view
+    |> form("#signup-form", %{"user" => %{"email" => email, "password" => @password}})
+    |> render_submit()
+
+    assert_patch(view, ~p"/auth/verify-email")
+    {conn, view}
   end
 
   # Runs the queued email jobs, takes the one email sent to `address`, and
