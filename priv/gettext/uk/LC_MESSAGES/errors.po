@@ -1080,7 +1080,7 @@ msgstr[0] "Це більше людей, ніж ваш обліковий зап
 msgstr[1] "Це більше людей, ніж ваш обліковий запис може запросити за один раз: щонайбільше %{count} особи. Запросіть менше людей."
 msgstr[2] "Це більше людей, ніж ваш обліковий запис може запросити за один раз: щонайбільше %{count} осіб. Запросіть менше людей."
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "скарг"
