@@ -115,7 +115,7 @@ defmodule Tymeslot.Auth.Authentication do
         log_auth_attempt(user, :email_not_verified, opts)
         Telemetry.login_failed(:email_not_verified)
         record_auth_attempt(user, false, opts)
-        Verification.send_link_after_sign_in(user, opts[:ip])
+        Verification.send_link_after_sign_in(user, opts)
         {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
 
       true ->

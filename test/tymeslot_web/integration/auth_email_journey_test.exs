@@ -37,7 +37,8 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
   test "a new account is verified from its email and can then log in", %{conn: conn} do
     email = "journey-signup-#{System.unique_integer([:positive])}@example.com"
 
-    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+    conn = get(conn, ~p"/auth/signup")
+    {:ok, view, _html} = live(conn)
 
     view
     |> form("#signup-form", %{"user" => %{"email" => email, "password" => @password}})
@@ -45,8 +46,8 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
 
     assert_patch(view, ~p"/auth/verify-email")
 
-    # Unverified, the password alone does not get in.
-    refused = log_in(email, @password)
+    # Unverified, the password alone does not get in, only another link sent.
+    refused = conn |> recycle() |> log_in(email, @password)
     assert redirected_to(refused) == ~p"/auth/login"
     assert Flash.get(refused.assigns.flash, :error)
 
@@ -57,11 +58,32 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     assert html_response(landing, 200) =~ "Verify email address"
     refute Repo.get_by!(UserSchema, email: email).verified_at
 
-    confirmed = post(build_conn(), link)
+    # Pressing it in the browser that signed up signs straight in.
+    confirmed = conn |> recycle() |> post(link)
     assert redirected_to(confirmed) =~ ~r{^/(dashboard|onboarding)}
+    assert get_session(confirmed, :user_token)
     assert Repo.get_by!(UserSchema, email: email).verified_at
 
     assert_logged_in(log_in(email, @password))
+  end
+
+  # Anyone can sign up with another person's address, and they know the
+  # password they chose.
+  test "the owner of an address someone else signed up with has to reset the password",
+       %{conn: conn} do
+    email = "journey-stranger-#{System.unique_integer([:positive])}@example.com"
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+
+    view
+    |> form("#signup-form", %{"user" => %{"email" => email, "password" => @password}})
+    |> render_submit()
+
+    link = deliver_and_follow(email, ~r{/auth/verify-complete/[^"\s<]+})
+    owner = build_conn() |> get(link) |> recycle() |> post(link)
+
+    assert redirected_to(owner) == ~p"/auth/login"
+    refute get_session(owner, :user_token)
+    assert Repo.get_by!(UserSchema, email: email).verified_at
   end
 
   test "a forgotten password is replaced from the emailed link and the new one logs in",
@@ -110,8 +132,8 @@ defmodule TymeslotWeb.Integration.AuthEmailJourneyTest do
     path
   end
 
-  defp log_in(email, password) do
-    post(build_conn(), ~p"/auth/session", %{"email" => email, "password" => password})
+  defp log_in(conn \\ build_conn(), email, password) do
+    post(conn, ~p"/auth/session", %{"email" => email, "password" => password})
   end
 
   defp assert_logged_in(conn) do

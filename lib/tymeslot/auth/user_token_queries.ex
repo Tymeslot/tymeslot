@@ -10,30 +10,19 @@ defmodule Tymeslot.Auth.UserTokenQueries do
   alias Tymeslot.Auth.{AccountTokens, UserSchema}
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
-  alias Tymeslot.Security.IPNormaliser
   alias Tymeslot.Security.Token
 
   @doc """
   Sets verification token for a user.
   """
-  @spec set_verification_token(UserSchema.t(), String.t(), String.t() | nil) ::
+  @spec set_verification_token(UserSchema.t(), String.t()) ::
           {:ok, UserSchema.t()} | {:error, Changeset.t()}
-  def set_verification_token(%UserSchema{} = user, token, ip_address \\ nil) do
-    normalized_ip = IPNormaliser.normalize_for_storage(ip_address)
-    token_hash = Token.hash_token(token)
-
-    changes = %{
-      verification_token: token_hash,
-      verification_sent_at: DateTime.utc_now(:second)
-    }
-
-    changes =
-      if normalized_ip in [nil, "", "unknown"],
-        do: changes,
-        else: IPNormaliser.maybe_set_signup_ip(changes, user.signup_ip, normalized_ip)
-
+  def set_verification_token(%UserSchema{} = user, token) do
     user
-    |> Changeset.change(changes)
+    |> Changeset.change(
+      verification_token: Token.hash_token(token),
+      verification_sent_at: DateTime.utc_now(:second)
+    )
     |> Repo.update()
   end
 
@@ -217,11 +206,8 @@ defmodule Tymeslot.Auth.UserTokenQueries do
   Consumes a verification token: marks the user verified and the token used,
   and clears `signup_ip`.
 
-  The sign-up address exists only for the same-device check when the
-  verification link is followed, and that check is spent once the account
-  is verified. `Tymeslot.Auth.Verification` compares it against the user as
-  the token found them, before this runs, so clearing it here never turns a
-  same-device verification into a cross-device one.
+  Nothing records or reads that address, but a row from an older version can
+  still carry one, and it has no purpose left.
   """
   @spec consume_verification_token(UserSchema.t()) ::
           {:ok, UserSchema.t()} | {:error, Changeset.t()}

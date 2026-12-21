@@ -7,6 +7,7 @@ defmodule Tymeslot.Auth.VerificationTest do
   @moduletag :auth
   @moduletag sync: :logger
 
+  alias Tymeslot.Auth.SignupBrowser
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Auth.UserTokenQueries
   alias Tymeslot.Auth.Verification
@@ -20,65 +21,50 @@ defmodule Tymeslot.Auth.VerificationTest do
   import Tymeslot.Factory
 
   describe "verify_email_and_maybe_login/2" do
-    defp user_with_token(signup_ip) do
-      user = insert(:unverified_user, signup_ip: signup_ip)
-      token = Token.generate()
-      {:ok, _user} = UserTokenQueries.set_verification_token(user, token)
+    @browser "the-browser-that-signed-up"
+
+    defp user_with_link(browser) do
+      user = insert(:unverified_user)
+      {:ok, _user, token} = Verification.issue_verification_token(user.id, browser)
       {user, token}
     end
 
-    test "grants auto-login when the link is completed from the signup IP" do
-      {user, token} = user_with_token("203.0.113.9")
+    defp follow(token, browser),
+      do: Verification.verify_email_and_maybe_login(token, ip: "203.0.113.9", browser: browser)
 
-      assert {:ok, verified, :auto_login} =
-               Verification.verify_email_and_maybe_login(token, ip: "203.0.113.9")
+    test "grants auto-login in the browser that asked for the link" do
+      {user, token} = user_with_link(@browser)
 
+      assert {:ok, verified, :auto_login} = follow(token, @browser)
       assert verified.id == user.id
       assert verified.verified_at
     end
 
-    # The sign-up IP exists only for the comparison above. Clearing it in the
-    # verifying update must not reach the comparison, or every verification
-    # would fall back to a manual login.
-    test "clears the signup IP once verified, after the same-device check has used it" do
-      {user, token} = user_with_token("203.0.113.9")
+    test "verifies but requires a manual login in any other browser" do
+      for browser <- ["another-browser", nil] do
+        {user, token} = user_with_link(@browser)
 
-      assert {:ok, verified, :auto_login} =
-               Verification.verify_email_and_maybe_login(token, ip: "203.0.113.9")
-
-      assert verified.signup_ip == nil
-      assert Repo.reload!(user).signup_ip == nil
+        assert {:ok, _verified, :manual} = follow(token, browser)
+        assert Repo.reload!(user).verified_at
+      end
     end
 
-    test "clears the signup IP when verified from another device too" do
-      {user, token} = user_with_token("203.0.113.9")
-
-      assert {:ok, _verified, :manual} =
-               Verification.verify_email_and_maybe_login(token, ip: "198.51.100.1")
-
-      assert Repo.reload!(user).signup_ip == nil
+    test "requires a manual login when the link was asked for by no browser" do
+      for browser <- [@browser, nil] do
+        {_user, token} = user_with_link(nil)
+        assert {:ok, _verified, :manual} = follow(token, browser)
+      end
     end
 
-    test "treats the localhost spellings as one address" do
-      {_user, token} = user_with_token("127.0.0.1")
+    test "a link rebound to another browser is not a link at all" do
+      {user, token} = user_with_link(@browser)
+      [random, _fingerprint] = String.split(token, ".")
 
-      assert {:ok, _verified, :auto_login} =
-               Verification.verify_email_and_maybe_login(token, ip: "::1")
-    end
+      for forged <- [random, SignupBrowser.bind(random, "another-browser")] do
+        assert {:error, :invalid_token} = follow(forged, "another-browser")
+      end
 
-    test "verifies but requires a manual login from any other IP" do
-      {user, token} = user_with_token("203.0.113.9")
-
-      assert {:ok, _verified, :manual} =
-               Verification.verify_email_and_maybe_login(token, ip: "198.51.100.1")
-
-      assert Repo.reload!(user).verified_at
-    end
-
-    test "requires a manual login when no signup IP was recorded" do
-      {_user, token} = user_with_token(nil)
-
-      assert {:ok, _verified, :manual} = Verification.verify_email_and_maybe_login(token, ip: nil)
+      refute Repo.reload!(user).verified_at
     end
 
     test "rejects an unknown token" do

@@ -128,9 +128,7 @@ defmodule TymeslotWeb.OAuthFlow do
           | {:error, :invalid_link | :not_holder, Plug.Conn.t()}
           | {:error, :session_failed, provider(), Plug.Conn.t()}
   def finish_signup(conn, token) do
-    opts = [browser: SignupBrowser.id(conn)] ++ ClientIP.request_opts(conn)
-
-    case Auth.confirm_social_signup(token, opts) do
+    case Auth.confirm_social_signup(token, client_opts(conn)) do
       {:ok, provider, user} -> create_user_session(conn, user, provider)
       {:error, reason} -> {:error, reason, conn}
     end
@@ -238,7 +236,7 @@ defmodule TymeslotWeb.OAuthFlow do
         code,
         code_verifier,
         callback_url(conn, provider),
-        ClientIP.request_opts(conn)
+        client_opts(conn)
       )
       |> carry(conn, provider)
     end
@@ -257,7 +255,7 @@ defmodule TymeslotWeb.OAuthFlow do
   @spec sign_in(Plug.Conn.t(), map(), provider()) :: flow_result()
   def sign_in(conn, user, provider) do
     user
-    |> Auth.admit_social_user(provider, ClientIP.request_opts(conn))
+    |> Auth.admit_social_user(provider, client_opts(conn))
     |> carry(conn, provider)
   end
 
@@ -310,6 +308,8 @@ defmodule TymeslotWeb.OAuthFlow do
         {:error, :invalid_state, conn}
     end
   end
+
+  defp client_opts(conn), do: [browser: SignupBrowser.id(conn)] ++ ClientIP.request_opts(conn)
 
   # The client this conn came from, on a social-auth audit entry.
   defp log_social_auth(provider, success, conn, details),

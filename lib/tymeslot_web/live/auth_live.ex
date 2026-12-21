@@ -35,6 +35,7 @@ defmodule TymeslotWeb.AuthLive do
   alias TymeslotWeb.AuthLive.VerificationEvents
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.SubmitClock
+  alias TymeslotWeb.Plugs.SignupBrowser
   alias TymeslotWeb.Registration.CompleteRegistrationComponent
   alias TymeslotWeb.Registration.SignupComponent
   alias TymeslotWeb.Registration.VerifyEmailComponent
@@ -62,7 +63,8 @@ defmodule TymeslotWeb.AuthLive do
         client_ip: ClientIP.get_from_mount(socket),
         user_agent: ClientIP.get_user_agent_from_mount(socket),
         unverified_user: UserAuth.unverified_user_from_session(session),
-        pending_oauth_registration: session["pending_oauth_registration"]
+        pending_oauth_registration: session["pending_oauth_registration"],
+        signup_browser: SignupBrowser.id(session)
       )
 
     {:ok, socket}

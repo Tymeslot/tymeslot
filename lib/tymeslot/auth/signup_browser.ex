@@ -37,4 +37,22 @@ defmodule Tymeslot.Auth.SignupBrowser do
     do: Crypto.secure_compare(fingerprint, fingerprint(id))
 
   def same?(_fingerprint, _id), do: false
+
+  @doc """
+  Adds browser `id`'s fingerprint to a random link `token`; unchanged without
+  an id. The result is the link's token, stored hashed as a whole, so a
+  fingerprint cannot be swapped for another.
+  """
+  @spec bind(String.t(), id() | nil) :: String.t()
+  def bind(token, nil), do: token
+  def bind(token, id), do: token <> "." <> fingerprint(id)
+
+  @doc "Whether the link `token` was bound to browser `id` by `bind/2`."
+  @spec bound_to?(String.t(), id() | nil) :: boolean()
+  def bound_to?(token, id) do
+    case String.split(token, ".", parts: 2) do
+      [_token, fingerprint] -> same?(fingerprint, id)
+      [_unbound] -> false
+    end
+  end
 end

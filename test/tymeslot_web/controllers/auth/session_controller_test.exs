@@ -7,11 +7,13 @@ defmodule TymeslotWeb.SessionControllerTest do
   alias Phoenix.Flash
   alias Tymeslot.Auth.UserSessionQueries
   alias Tymeslot.Auth.UserTokenQueries
+  alias Tymeslot.Auth.Verification
   alias Tymeslot.AuthTestHelpers
   alias Tymeslot.Factory
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Repo
   alias Tymeslot.Security.Password
+  alias TymeslotWeb.Plugs.SignupBrowser
 
   describe "POST /auth/session" do
     setup do
@@ -366,10 +368,8 @@ defmodule TymeslotWeb.SessionControllerTest do
 
   describe "GET /auth/verify-complete/:token" do
     test "renders a confirmation page without verifying the address", %{conn: conn} do
-      user = Factory.insert(:user, verified_at: nil, signup_ip: "127.0.0.1")
-
-      {:ok, _user} =
-        UserTokenQueries.set_verification_token(user, "prefetched_token", "127.0.0.1")
+      user = Factory.insert(:user, verified_at: nil)
+      {:ok, _user} = UserTokenQueries.set_verification_token(user, "prefetched_token")
 
       conn = get(conn, ~p"/auth/verify-complete/prefetched_token")
 
@@ -382,24 +382,22 @@ defmodule TymeslotWeb.SessionControllerTest do
   end
 
   describe "POST /auth/verify-complete/:token" do
-    setup do
-      %{token: "valid_token"}
+    # An unverified user whose link was asked for in the browser of `conn`.
+    setup %{conn: conn} do
+      conn = get(conn, ~p"/auth/signup")
+      user = Factory.insert(:user, verified_at: nil)
+
+      {:ok, _user, token} =
+        Verification.issue_verification_token(user.id, SignupBrowser.id(conn))
+
+      %{conn: recycle(conn), user: user, token: token}
     end
 
-    defp insert_unverified_user(token, signup_ip) do
-      user =
-        Factory.insert(:user,
-          verified_at: nil,
-          signup_ip: signup_ip
-        )
-
-      {:ok, user} = UserTokenQueries.set_verification_token(user, token, signup_ip)
-      user
-    end
-
-    test "verifies and logs in user when IP matches", %{conn: conn, token: token} do
-      user = insert_unverified_user(token, "127.0.0.1")
-
+    test "verifies and logs in the browser that asked for the link", %{
+      conn: conn,
+      user: user,
+      token: token
+    } do
       conn = post(conn, ~p"/auth/verify-complete/#{token}")
 
       assert redirected_to(conn) == "/dashboard"
@@ -410,10 +408,14 @@ defmodule TymeslotWeb.SessionControllerTest do
       assert updated_user.verified_at
     end
 
-    test "verifies but does NOT log in user when IP mismatch", %{conn: conn, token: token} do
-      user = insert_unverified_user(token, "1.1.1.1")
-
-      conn = post(conn, ~p"/auth/verify-complete/#{token}")
+    # Same address throughout: whoever signed up with it may share the
+    # owner's network, and only they know the password.
+    test "verifies but does not log in another browser, even from the same address", %{
+      user: user,
+      token: token
+    } do
+      other_browser = build_conn() |> get(~p"/auth/signup") |> recycle()
+      conn = post(other_browser, ~p"/auth/verify-complete/#{token}")
 
       assert redirected_to(conn) == "/auth/login"
       assert Flash.get(conn.assigns.flash, :info) =~ "Please log in to continue"
@@ -432,9 +434,9 @@ defmodule TymeslotWeb.SessionControllerTest do
 
     test "refuses a client past 30 links a minute, leaving the token unspent", %{
       conn: conn,
+      user: user,
       token: token
     } do
-      user = insert_unverified_user(token, "10.77.0.1")
       client = %{conn | remote_ip: {10, 77, 0, 1}}
 
       for _i <- 1..30 do
@@ -453,7 +455,7 @@ defmodule TymeslotWeb.SessionControllerTest do
     test "handles expired verification token", %{conn: conn} do
       expired_time = DateTime.add(DateTime.utc_now(), -25 * 3600, :second)
 
-      user = Factory.insert(:user, verified_at: nil, signup_ip: "127.0.0.1")
+      user = Factory.insert(:user, verified_at: nil)
       {:ok, _token} = UserTokenQueries.set_verification_token(user, "expired_verification_token")
 
       Repo.query!(

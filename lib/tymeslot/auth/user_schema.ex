@@ -71,6 +71,7 @@ defmodule Tymeslot.Auth.UserSchema do
     field(:verification_token, :string)
     field(:verification_sent_at, :utc_datetime)
     field(:verification_token_used_at, :utc_datetime)
+    # Nothing sets or reads it; only rows from older versions carry one.
     field(:signup_ip, :string)
     field(:reset_token_hash, :string)
     field(:reset_sent_at, :utc_datetime)

@@ -123,7 +123,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   @spec admit(map(), provider(), keyword()) :: admission()
   def admit(%{verified_at: nil} = user, provider, opts) do
     delivery =
-      case Verification.send_verification_email(user, opts[:ip]) do
+      case Verification.send_verification_email(user, opts) do
         {:ok, _user} -> :sent
         {:error, :rate_limited, _message} -> :rate_limited
         {:error, _reason} -> :failed

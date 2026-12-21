@@ -75,7 +75,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     opts =
       [
         form_shown_at: SubmitClock.shown_at(socket),
-        detected_locale: LocalePlug.detected_locale(socket)
+        detected_locale: LocalePlug.detected_locale(socket),
+        browser: socket.assigns.signup_browser
       ] ++ ClientIP.request_opts(socket)
 
     case Auth.register_user(user_params, opts) do

@@ -5,7 +5,7 @@ defmodule Tymeslot.Auth.Verification do
 
   require Logger
 
-  alias Tymeslot.Auth.{AccountTokens, RateLimit, SignupSecurity, UserSchema}
+  alias Tymeslot.Auth.{AccountTokens, RateLimit, SignupBrowser, SignupSecurity, UserSchema}
   alias Tymeslot.Auth.Helpers.AccountLogging
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Config
@@ -19,14 +19,15 @@ defmodule Tymeslot.Auth.Verification do
 
   @doc """
   Issues a fresh verification token for a user, replacing any earlier one,
-  and returns the raw token for the emailed link.
+  and returns the raw token for the emailed link, bound to the `browser`
+  asking for it (`Tymeslot.Auth.SignupBrowser`) when there is one.
   """
-  @spec issue_verification_token(integer(), String.t() | nil) ::
+  @spec issue_verification_token(integer(), SignupBrowser.id() | nil) ::
           {:ok, UserSchema.t(), String.t()} | {:error, :user_not_found | :token_storage_failed}
-  def issue_verification_token(user_id, ip_address \\ nil) do
+  def issue_verification_token(user_id, browser \\ nil) do
     with {:ok, user} <- fetch_user(user_id, "storing verification token"),
          {:ok, updated_user, token} <-
-           AccountTokens.issue(:verification, user, %{ip_address: ip_address}) do
+           AccountTokens.issue(:verification, user, %{browser: browser}) do
       {:ok, updated_user, token}
     else
       {:error, :user_not_found} = error ->
@@ -44,53 +45,42 @@ defmodule Tymeslot.Auth.Verification do
   """
   @spec verify_user(String.t()) :: verification_result()
   def verify_user(token) when is_binary(token) do
-    with {:ok, _user, verified_user} <- verify_by_token(token) do
-      {:ok, verified_user}
-    end
-  end
+    # The token's row is locked while it is spent, so two clicks on the same
+    # link cannot both verify.
+    Repo.transaction(fn ->
+      case AccountTokens.fetch(:verification, token, lock: true) do
+        {:ok, user} ->
+          case verify_fetched_user(user) do
+            {:ok, verified_user} -> verified_user
+            {:error, reason} -> Repo.rollback(reason)
+          end
 
-  # Returns the user as the token found them (still carrying `signup_ip`)
-  # alongside the verified user, whose `signup_ip` verification has cleared:
-  # the same-device check must read the former. The token's row is locked while it is
-  # spent, so two clicks on the same link cannot both verify.
-  defp verify_by_token(token) do
-    result =
-      Repo.transaction(fn ->
-        case AccountTokens.fetch(:verification, token, lock: true) do
-          {:ok, user} ->
-            case verify_fetched_user(user) do
-              {:ok, verified_user} -> {user, verified_user}
-              {:error, reason} -> Repo.rollback(reason)
-            end
+        {:error, :invalid_token} ->
+          Logger.warning("Email verification failed - invalid token")
+          AccountLogging.log_operation_failure("verification", "token", :invalid_token)
+          Repo.rollback(:invalid_token)
 
-          {:error, :invalid_token} ->
-            Logger.warning("Email verification failed - invalid token")
-            AccountLogging.log_operation_failure("verification", "token", :invalid_token)
-            Repo.rollback(:invalid_token)
-
-          {:error, :token_expired, user} ->
-            Logger.warning("Email verification failed - token expired")
-            AccountLogging.log_operation_failure("email_verification", user.id, :token_expired)
-            Repo.rollback(:token_expired)
-        end
-      end)
-
-    case result do
-      {:ok, {user, verified_user}} -> {:ok, user, verified_user}
-      {:error, reason} -> {:error, reason}
-    end
+        {:error, :token_expired, user} ->
+          Logger.warning("Email verification failed - token expired")
+          AccountLogging.log_operation_failure("email_verification", user.id, :token_expired)
+          Repo.rollback(:token_expired)
+      end
+    end)
   end
 
   @doc """
   Verifies the email address behind `token` and decides whether the person who
   opened the link may be signed straight in.
 
-  Auto-login is granted only when the link is completed from the IP address
-  the account signed up from (localhost spellings treated as one), so a link
-  forwarded to, or intercepted by, someone else verifies the address without
-  handing over a session.
+  Auto-login is granted only in the browser that asked for the link: the one
+  that signed up, or the one that proved the password at a refused sign-in.
+  Anyone can sign up with someone else's address and a password of their own,
+  so an owner following the link elsewhere is never put into an account whose
+  password another person may know: they have to reset it to get in, which
+  replaces it. A link forwarded or intercepted hands over no session either.
 
-  `opts` carries the client (`:ip`, `:user_agent`). Following links is
+  `opts` carries the client (`:ip`, `:user_agent`, and the `:browser` id, see
+  `Tymeslot.Auth.SignupBrowser`). Following links is
   limited per address; over the limit the result is
   `{:error, {:rate_limited, message}}` and the token is left untouched.
   """
@@ -102,8 +92,9 @@ defmodule Tymeslot.Auth.Verification do
     context = [event: "email_verification_link", ip: opts[:ip], user_agent: opts[:user_agent]]
 
     with :ok <- limit_link(limit, context),
-         {:ok, user, verified_user} <- verify_by_token(token) do
-      {:ok, verified_user, login_mode(user.signup_ip, opts[:ip])}
+         {:ok, verified_user} <- verify_user(token) do
+      mode = if SignupBrowser.bound_to?(token, opts[:browser]), do: :auto_login, else: :manual
+      {:ok, verified_user, mode}
     end
   end
 
@@ -114,33 +105,22 @@ defmodule Tymeslot.Auth.Verification do
     end
   end
 
-  defp login_mode(nil, _request_ip), do: :manual
-
-  defp login_mode(signup_ip, request_ip) do
-    if normalise_localhost(signup_ip) == normalise_localhost(request_ip),
-      do: :auto_login,
-      else: :manual
-  end
-
-  defp normalise_localhost(ip) when ip in ["127.0.0.1", "::1", "0:0:0:0:0:0:0:1"],
-    do: "localhost"
-
-  defp normalise_localhost(ip), do: ip
-
   @doc """
   Sends `user` a fresh verification link, within the per-account and
   per-address limits the initial send and every resend share.
 
-  `ip` is the requesting client's address; it keys the limit and is stored
-  with the token, so a link completed from the same address may sign in.
+  `opts` carries the requesting client: `:ip` keys the limit, and `:browser`
+  is where following the link may sign in.
   """
-  @spec send_verification_email(UserSchema.t(), String.t() | nil) :: verification_result()
-  def send_verification_email(user, ip) do
+  @spec send_verification_email(UserSchema.t(), keyword()) :: verification_result()
+  def send_verification_email(user, opts) do
+    ip = opts[:ip]
+
     RateLimit.with_limit(
       RateLimiter.check_verification_rate_limit(user.id, ip),
       [event: "email_verification", identifier: user.id, ip: ip],
       fn ->
-        issue_and_send(user, ip)
+        issue_and_send(user, opts[:browser])
       end
     )
   end
@@ -159,7 +139,7 @@ defmodule Tymeslot.Auth.Verification do
   Callers pass an address the requester has already proved is theirs (the
   session-bound unverified user), never one typed into a form.
 
-  `opts` carries the client (`:ip`, `:user_agent`) and `:honeypot`, `true`
+  `opts` carries the client (`:ip`, `:user_agent`, `:browser`) and `:honeypot`, `true`
   when the resend comes from the decoy screen shown to a sign-up caught by the
   honeypot or the headless browser check; such resends are audited as bot
   traffic.
@@ -173,7 +153,7 @@ defmodule Tymeslot.Auth.Verification do
       RateLimit.with_limit(
         RateLimiter.check(:verification_ip, ip),
         [event: "email_verification", identifier: nil, ip: ip, user_agent: opts[:user_agent]],
-        fn -> email |> unverified_user() |> resend_quietly(ip) end
+        fn -> email |> unverified_user() |> resend_quietly(opts) end
       )
 
     if opts[:honeypot], do: audit_honeypot_resend(result, opts)
@@ -202,9 +182,9 @@ defmodule Tymeslot.Auth.Verification do
   answers a wrong password, so this is how a genuine new user who lost the
   first email still gets one. Whatever happens here is logged, never returned.
   """
-  @spec send_link_after_sign_in(UserSchema.t(), String.t() | nil) :: :ok
-  def send_link_after_sign_in(%UserSchema{verified_at: nil} = user, ip_address) do
-    with {:error, reason} <- send_verification_email(user, ip_address) do
+  @spec send_link_after_sign_in(UserSchema.t(), keyword()) :: :ok
+  def send_link_after_sign_in(%UserSchema{verified_at: nil} = user, opts) do
+    with {:error, reason} <- send_verification_email(user, opts) do
       Logger.error("Verification link after sign-in failed",
         user_id: user.id,
         reason: LogFormat.reason(reason)
@@ -214,7 +194,7 @@ defmodule Tymeslot.Auth.Verification do
     :ok
   end
 
-  def send_link_after_sign_in(_verified_user, _ip_address), do: :ok
+  def send_link_after_sign_in(_verified_user, _opts), do: :ok
 
   defp unverified_user(nil), do: nil
 
@@ -225,14 +205,14 @@ defmodule Tymeslot.Auth.Verification do
     end
   end
 
-  defp resend_quietly(nil, _ip), do: :ok
+  defp resend_quietly(nil, _opts), do: :ok
 
-  defp resend_quietly(user, ip) do
+  defp resend_quietly(user, opts) do
     RateLimit.with_limit(
       RateLimiter.check(:verification_user, user.id),
-      [event: "email_verification", identifier: user.id, ip: ip],
+      [event: "email_verification", identifier: user.id, ip: opts[:ip]],
       fn ->
-        with {:error, reason} <- issue_and_send(user, ip) do
+        with {:error, reason} <- issue_and_send(user, opts[:browser]) do
           Logger.error("Verification resend failed",
             user_id: user.id,
             reason: LogFormat.reason(reason)
@@ -287,10 +267,10 @@ defmodule Tymeslot.Auth.Verification do
     end
   end
 
-  defp issue_and_send(user, ip_address) do
+  defp issue_and_send(user, browser) do
     # Persist the token first, then queue the job with its hash; see
     # `Tymeslot.Auth.PasswordReset` for why the worker needs the hash.
-    with {:ok, updated_user, token} <- issue_verification_token(user.id, ip_address),
+    with {:ok, updated_user, token} <- issue_verification_token(user.id, browser),
          {:ok, _status} <-
            schedule_verification_email(
              updated_user,
