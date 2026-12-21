@@ -4,8 +4,11 @@ defmodule Tymeslot.Media.VideoMetadataTest do
   @moduletag :security
   @moduletag :unit
 
+  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Media.MediaValidator
   alias Tymeslot.Media.VideoMetadata
+  alias Tymeslot.Media.VideoMetadata.Mp4
+  alias Tymeslot.Media.VideoMetadata.Webm
   alias Tymeslot.Test.MediaFixtures
 
   describe "MP4" do
@@ -207,6 +210,87 @@ defmodule Tymeslot.Media.VideoMetadataTest do
     end
   end
 
+  # A structure is a few bytes long, so an upload within the size limit can
+  # hold tens of millions, each costing memory or a read.
+  describe "bounding a crafted file" do
+    @tag :tmp_dir
+    test "refuses a WebM with too many elements to remove, and leaves it untouched",
+         %{tmp_dir: tmp_dir} do
+      contents = webm_of(ebml(0xBF, <<0::32>>), 20_001)
+      path = write!(tmp_dir, "checksums.webm", contents)
+
+      assert {:error, :too_many_elements} = VideoMetadata.strip(path)
+      assert File.read!(path) == contents
+    end
+
+    @tag :tmp_dir
+    test "refuses an MP4 with too many boxes to remove, and leaves it untouched",
+         %{tmp_dir: tmp_dir} do
+      contents = mp4([String.duplicate(mp4_box("udta", ""), 20_001)])
+      path = write!(tmp_dir, "udta.mp4", contents)
+
+      assert {:error, :too_many_elements} = VideoMetadata.strip(path)
+      assert File.read!(path) == contents
+    end
+
+    @tag :tmp_dir
+    test "still strips a file at the bound", %{tmp_dir: tmp_dir} do
+      path = write!(tmp_dir, "at_bound.webm", webm_of(ebml(0xBF, <<1::32>>), 20_000))
+
+      assert {:ok, :stripped} = VideoMetadata.strip(path)
+      assert {:ok, :unchanged} = VideoMetadata.strip(path)
+    end
+
+    # From memory: millions of reads from disk take seconds.
+    test "refuses more elements than any recording holds, even with nothing to remove" do
+      assert Webm.patches(reader(webm_of(ebml(0xEC, ""), 1_000_000)), 2_000_017) == {:ok, []}
+
+      contents = webm_of(ebml(0xEC, ""), 2_000_001)
+      assert Webm.patches(reader(contents), byte_size(contents)) == {:error, :too_many_elements}
+    end
+
+    @tag :tmp_dir
+    test "refuses an MP4 whose boxes nest deeper than the format's", %{tmp_dir: tmp_dir} do
+      mdia = mp4_box("mdia", mp4_box("udta", "SECRET"))
+      real = write!(tmp_dir, "real.mp4", mp4([mp4_box("moov", mp4_box("trak", mdia))]))
+
+      deeper =
+        write!(
+          tmp_dir,
+          "deeper.mp4",
+          mp4([mp4_box("moov", mp4_box("moov", mp4_box("trak", mdia)))])
+        )
+
+      assert {:ok, :stripped} = VideoMetadata.strip(real)
+      refute File.read!(real) =~ "SECRET"
+      assert {:error, :malformed} = VideoMetadata.strip(deeper)
+    end
+
+    test "refuses an MP4 of more boxes than any video holds" do
+      contents = mp4([String.duplicate(mp4_box("free", ""), 2_000_000)])
+      assert Mp4.patches(reader(contents), byte_size(contents)) == {:error, :too_many_elements}
+    end
+
+    test "waits for a strip already running on this node" do
+      path = MediaFixtures.temp_copy!("gps.mp4")
+      original = File.read!(path)
+      test_pid = self()
+
+      Lock.with_lock(
+        {:video_metadata, :strip},
+        fn ->
+          Task.start(fn -> send(test_pid, {:stripped, VideoMetadata.strip(path)}) end)
+
+          refute_receive {:stripped, _result}, 500
+          assert File.read!(path) == original
+        end,
+        mode: :blocking
+      )
+
+      assert_receive {:stripped, {:ok, :stripped}}, 5_000
+    end
+  end
+
   @tag :tmp_dir
   test "refuses a container it cannot strip", %{tmp_dir: tmp_dir} do
     contents = "RIFF" <> <<100::little-32>> <> "AVI LIST"
@@ -225,6 +309,21 @@ defmodule Tymeslot.Media.VideoMetadataTest do
     File.write!(path, contents)
     path
   end
+
+  defp reader(contents) do
+    fn position, length ->
+      case binary_part(contents, position, min(length, byte_size(contents) - position)) do
+        "" -> :eof
+        bytes -> {:ok, bytes}
+      end
+    end
+  end
+
+  # A WebM whose segment, of unknown size, holds `count` copies of `element`.
+  defp webm_of(element, count),
+    do:
+      ebml(0x1A45DFA3, "") <>
+        ebml_unknown(0x18538067, String.duplicate(element, count))
 
   defp mp4(boxes), do: IO.iodata_to_binary([mp4_box("ftyp", "isom") | boxes])
   defp mp4_box(type, payload), do: <<8 + byte_size(payload)::32, type::binary, payload::binary>>

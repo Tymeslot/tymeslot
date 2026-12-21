@@ -54,6 +54,24 @@ defmodule Tymeslot.Integrations.Shared.Lock do
     do_with_lock(key, fun, opts)
   end
 
+  @doc """
+  Runs `fun` as the only holder of `key` on this node, for work whose memory
+  or processor cost is to be paid once at a time rather than once per caller.
+
+  Waits up to `wait_ms` for its turn, then gives up with `{:error, :busy}`.
+  Outside a running application (a Mix task, a release `eval`) there is no
+  lock manager, and nothing else in the VM to wait for, so `fun` just runs.
+  """
+  @spec with_slot(any(), non_neg_integer(), (-> result)) :: result | {:error, :busy}
+        when result: any()
+  def with_slot(key, wait_ms, fun) when is_function(fun, 0) do
+    case with_lock(key, fun, mode: :blocking, timeout: wait_ms) do
+      {:error, :lock_timeout} -> {:error, :busy}
+      {:error, :lock_manager_not_started} -> fun.()
+      result -> result
+    end
+  end
+
   defp do_with_lock(key, fun, opts) do
     mode = Keyword.get(opts, :mode, :non_blocking)
     timeout = Keyword.get(opts, :timeout, 30_000)

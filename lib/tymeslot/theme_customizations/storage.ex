@@ -44,7 +44,9 @@ defmodule Tymeslot.ThemeCustomizations.Storage do
   over at `temp_path` is cleaned in place: an image is re-encoded without its
   metadata (see `Tymeslot.Media.ImageMetadata`), and a video has its metadata
   removed (see `Tymeslot.Media.VideoMetadata`). A video that is not an MP4 or
-  WebM the stripper can read to the end is refused as `:invalid_video_format`.
+  WebM the stripper can read to the end, within its bounds, is refused as
+  `:invalid_video_format`; one that waited too long behind other uploads as
+  `:busy`.
   Captions are plain text and carry no metadata.
   """
   @spec store_asset(Spec.asset_kind(), integer(), String.t(), file_upload()) ::
@@ -118,7 +120,7 @@ defmodule Tymeslot.ThemeCustomizations.Storage do
       {:ok, _stripped_or_unchanged} ->
         :ok
 
-      {:error, reason} when reason in [:unsupported_container, :malformed] ->
+      {:error, reason} when reason in [:unsupported_container, :malformed, :too_many_elements] ->
         {:error, :invalid_video_format}
 
       {:error, reason} ->

@@ -18,6 +18,27 @@ defmodule Tymeslot.Integrations.Shared.LockTest do
 
   @table :integration_operation_locks
 
+  describe "with_slot/3" do
+    test "gives up as :busy while another caller holds the key" do
+      key = "slot_held_elsewhere"
+      parent = self()
+
+      pid =
+        spawn(fn ->
+          Lock.with_slot(key, 1_000, fn ->
+            send(parent, :holding)
+            Process.sleep(:infinity)
+          end)
+        end)
+
+      assert_receive :holding
+      assert {:error, :busy} = Lock.with_slot(key, 0, fn -> :ran end)
+
+      Process.exit(pid, :kill)
+      assert Lock.with_slot(key, 5_000, fn -> :ran end) == :ran
+    end
+  end
+
   describe "with_lock/2" do
     test "ensures table exists when manager is running" do
       # Ensure it's started
