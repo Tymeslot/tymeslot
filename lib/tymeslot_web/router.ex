@@ -372,7 +372,7 @@ defmodule TymeslotWeb.Router do
       live "/dashboard/payments", DashboardLive, :payments
     end
 
-    # Where Stripe sends the host back; must equal `StripeConnectOAuth.redirect_uri/0`.
+    # Where Stripe sends the host back; must equal `Stripe.OAuth.redirect_uri/0`.
     get "/dashboard/payments/connect/callback", Dashboard.PaymentsController, :callback
 
     # The booking pages screen is also reached by these older addresses, which

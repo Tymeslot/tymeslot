@@ -40,7 +40,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_REFUND",
+      provider_account_id: "acct_REFUND",
       charges_enabled: true,
       payouts_enabled: true,
       details_submitted: true
@@ -53,7 +53,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsRefundPendingTest do
       insert(:paid_booking_payment,
         host_user_id: user.id,
         host_email: user.email,
-        stripe_account_id: "acct_REFUND",
+        provider_account_id: "acct_REFUND",
         meeting: meeting
       )
 

@@ -199,7 +199,7 @@ defmodule TymeslotWeb.Live.Scheduling.FolioSeriesTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_FOLIO_SERIES",
+      provider_account_id: "acct_FOLIO_SERIES",
       default_currency: "usd",
       charges_enabled: true
     )

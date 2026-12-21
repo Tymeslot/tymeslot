@@ -117,7 +117,7 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
   # Stripe reported the refund made after it was failed, before the email went.
   test "sends nothing for a refund no longer failed", %{refund: refund} do
     refund
-    |> Changeset.change(status: :succeeded, failure_code: nil, stripe_refund_id: "re_LATE")
+    |> Changeset.change(status: :succeeded, failure_code: nil, provider_refund_id: "re_LATE")
     |> Repo.update!()
 
     assert {:cancel, "refund no longer failed"} = run(refund)

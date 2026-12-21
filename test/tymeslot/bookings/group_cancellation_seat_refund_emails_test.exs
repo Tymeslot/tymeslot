@@ -49,7 +49,7 @@ defmodule Tymeslot.Bookings.GroupCancellationSeatRefundEmailsTest do
         seat_payment: true,
         amount_cents: cents,
         host_user_id: organizer.id,
-        stripe_charge_id: nil
+        provider_charge_id: nil
       )
     end
 

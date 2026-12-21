@@ -14,19 +14,20 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   # attendee.
   @dispute_loss_fields [
     :id,
-    :stripe_charge_id,
-    :stripe_account_id,
+    :provider,
+    :provider_charge_id,
+    :provider_account_id,
     :amount_cents,
     :refunded_amount_cents,
-    :stripe_refunded_cents,
+    :refunds_made_cents,
     :disputed_lost_cents,
     :status
   ]
 
   # The migrations after which this deployment recorded a dispute on its
-  # payment (`stripe_dispute_id`), a lost dispute's share apart from the
+  # payment (`provider_dispute_id`), a lost dispute's share apart from the
   # refunds (`disputed_lost_cents`), and the refunds made apart from both
-  # (`stripe_refunded_cents`).
+  # (`refunds_made_cents`).
   @dispute_tracking_migration 20_261_103_142_458
   @disputed_lost_migration 20_261_120_141_652
   @stripe_refunded_migration 20_261_124_084_318
@@ -65,7 +66,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
         "COALESCE(?, 0) - COALESCE(ROUND(COALESCE(?, 0)::numeric * GREATEST(? - (SELECT COALESCE(SUM(r.amount_cents), 0) FROM booking_payment_refunds AS r WHERE r.booking_payment_id = ? AND r.status = 'succeeded' AND r.source = 'external'), 0) / NULLIF(?, 0)), 0)",
         unquote(b).application_fee_cents,
         unquote(b).application_fee_cents,
-        unquote(b).stripe_refunded_cents,
+        unquote(b).refunds_made_cents,
         unquote(b).id,
         unquote(b).amount_cents
       )
@@ -215,19 +216,19 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
 
   @spec by_checkout_session(String.t()) :: BookingPaymentSchema.t() | nil
   def by_checkout_session(session_id),
-    do: Repo.get_by(BookingPaymentSchema, stripe_checkout_session_id: session_id)
+    do: Repo.get_by(BookingPaymentSchema, provider_checkout_id: session_id)
 
   @spec by_charge_id(String.t()) :: BookingPaymentSchema.t() | nil
   def by_charge_id(charge_id),
-    do: Repo.get_by(BookingPaymentSchema, stripe_charge_id: charge_id)
+    do: Repo.get_by(BookingPaymentSchema, provider_charge_id: charge_id)
 
   @spec by_payment_intent_id(String.t()) :: BookingPaymentSchema.t() | nil
   def by_payment_intent_id(payment_intent_id),
-    do: Repo.get_by(BookingPaymentSchema, stripe_payment_intent_id: payment_intent_id)
+    do: Repo.get_by(BookingPaymentSchema, provider_payment_id: payment_intent_id)
 
   @doc """
   Lists all `pending` booking payments for a host that still carry a
-  `stripe_checkout_session_id`.
+  `provider_checkout_id`.
 
   Used by `Tymeslot.MeetingPayments.ConnectAccountRetirement.disconnect/1` to
   collect open checkout sessions that must be expired before disconnecting.
@@ -239,14 +240,14 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
         where:
           b.host_user_id == ^host_user_id and
             b.status == :pending and
-            not is_nil(b.stripe_checkout_session_id)
+            not is_nil(b.provider_checkout_id)
 
     Repo.all(query)
   end
 
   @doc """
   Lists `pending` booking payments that were created on or before `cutoff`
-  and still carry a `stripe_checkout_session_id`.
+  and still carry a `provider_checkout_id`.
 
   Used by `Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments` to
   identify rows whose webhook never arrived so that they can be reconciled
@@ -261,7 +262,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
         where:
           b.status == :pending and
             b.inserted_at <= ^cutoff and
-            not is_nil(b.stripe_checkout_session_id),
+            not is_nil(b.provider_checkout_id),
         order_by: [asc: b.inserted_at],
         limit: ^limit
 
@@ -444,7 +445,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
       it tracked disputes on the payment at all or carrying a dispute id;
     * or a loss recorded whose refunds and loss add up to exactly the
       amount paid, on a payment created before this deployment recorded
-      the refunds apart (its `stripe_refunded_cents` migration ran).
+      the refunds apart (its `refunds_made_cents` migration ran).
 
   A payment created after those migrations ran was recorded by code that
   gets its figures right, so it is never read. Only the fields
@@ -458,14 +459,14 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
     BookingPaymentSchema
     |> where(
       [b],
-      not is_nil(b.stripe_charge_id) and
+      b.provider == :stripe and not is_nil(b.provider_charge_id) and
         ((b.disputed_lost_cents == 0 and b.refunded_amount_cents > 0 and
             b.status in [:refunded, :partially_refunded] and
             b.inserted_at < migrated_at(^@disputed_lost_migration) and
-            (not is_nil(b.stripe_dispute_id) or
+            (not is_nil(b.provider_dispute_id) or
                b.inserted_at < migrated_at(^@dispute_tracking_migration))) or
            (b.disputed_lost_cents > 0 and
-              b.stripe_refunded_cents + b.disputed_lost_cents == b.amount_cents and
+              b.refunds_made_cents + b.disputed_lost_cents == b.amount_cents and
               b.inserted_at < migrated_at(^@stripe_refunded_migration)))
     )
     |> after_id(after_id)
@@ -483,7 +484,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   changed the row first.
   """
   @spec record_dispute_loss(BookingPaymentSchema.t(), %{
-          stripe_refunded_cents: non_neg_integer(),
+          refunds_made_cents: non_neg_integer(),
           disputed_lost_cents: pos_integer(),
           refunded_amount_cents: pos_integer(),
           status: BookingPaymentSchema.status()
@@ -491,7 +492,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   def record_dispute_loss(
         %BookingPaymentSchema{id: id, refunded_amount_cents: read_total} = read,
         %{
-          stripe_refunded_cents: refunds,
+          refunds_made_cents: refunds,
           disputed_lost_cents: lost,
           refunded_amount_cents: total,
           status: status
@@ -502,13 +503,13 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
     query =
       from b in BookingPaymentSchema,
         where:
-          b.id == ^id and b.stripe_refunded_cents == ^read.stripe_refunded_cents and
+          b.id == ^id and b.refunds_made_cents == ^read.refunds_made_cents and
             b.disputed_lost_cents == ^read.disputed_lost_cents and
             b.refunded_amount_cents == ^read_total and b.status == ^read.status
 
     case Repo.update_all(query,
            set: [
-             stripe_refunded_cents: refunds,
+             refunds_made_cents: refunds,
              disputed_lost_cents: lost,
              refunded_amount_cents: total,
              status: status

@@ -41,7 +41,7 @@ defmodule Tymeslot.MeetingPayments.PaymentsAccessTest do
       meeting: insert(:meeting, status: :confirmed)
     )
 
-    insert(:connect_account, user: user, stripe_account_id: nil)
+    insert(:connect_account, user: user, provider_account_id: nil)
 
     assert MeetingPayments.payments_access(user.id, false) == :none
   end

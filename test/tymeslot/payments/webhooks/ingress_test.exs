@@ -291,7 +291,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
     defp account_event(account, object_extra, event_extra) do
       event(
         "account.updated",
-        Map.merge(%{"id" => account.stripe_account_id}, object_extra),
+        Map.merge(%{"id" => account.provider_account_id}, object_extra),
         event_extra
       )
     end
@@ -433,7 +433,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
           "account.application.deauthorized",
           %{"id" => "ca_PLATFORM", "object" => "application"},
           %{
-            "account" => account.stripe_account_id,
+            "account" => account.provider_account_id,
             "created" => System.os_time(:second),
             "livemode" => false
           }
@@ -453,7 +453,7 @@ defmodule Tymeslot.Payments.Webhooks.IngressTest do
           "account.application.deauthorized",
           %{"id" => "ca_PLATFORM", "object" => "application"},
           %{
-            "account" => account.stripe_account_id,
+            "account" => account.provider_account_id,
             "created" => System.os_time(:second),
             "livemode" => false
           }

@@ -100,7 +100,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpened do
       attendee_email: payment.attendee_email,
       attendee_name: payment.attendee_name,
       meeting_title: meeting_title(meeting, payment),
-      stripe_charge_id: payment.stripe_charge_id,
+      stripe_charge_id: payment.provider_charge_id,
       reason: Map.get(args, "reason")
     }
   end

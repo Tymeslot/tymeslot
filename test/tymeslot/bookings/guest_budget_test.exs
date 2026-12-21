@@ -24,7 +24,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   alias Ecto.Changeset
   alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
@@ -276,7 +276,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_GUEST_BUDGET",
+        provider_account_id: "acct_GUEST_BUDGET",
         default_currency: "eur",
         charges_enabled: true
       )

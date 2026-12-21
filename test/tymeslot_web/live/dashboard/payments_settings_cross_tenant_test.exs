@@ -62,7 +62,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_#{System.unique_integer([:positive])}",
       charges_enabled: true,
       payouts_enabled: true,
       details_submitted: true
@@ -72,7 +72,12 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
   end
 
   defp paid_payment_for(user, attrs \\ %{}) do
-    defaults = %{host_user_id: user.id, host_email: user.email, stripe_account_id: "acct_REFUND"}
+    defaults = %{
+      host_user_id: user.id,
+      host_email: user.email,
+      provider_account_id: "acct_REFUND"
+    }
+
     insert(:paid_booking_payment, Map.merge(defaults, Map.new(attrs)))
   end
 
@@ -106,7 +111,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
     test "another host's payment id is refused", %{conn: conn} do
       attacker = connected_host()
       victim = connected_host()
-      theirs = paid_payment_for(victim, %{stripe_account_id: "acct_VICTIM"})
+      theirs = paid_payment_for(victim, %{provider_account_id: "acct_VICTIM"})
 
       view = open_payments(conn, attacker)
       push_to_component(view, "open_refund_modal", %{"id" => theirs.id})
@@ -138,13 +143,13 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
       victim = connected_host()
 
       mine = paid_payment_for(attacker)
-      theirs = paid_payment_for(victim, %{stripe_account_id: "acct_VICTIM"})
+      theirs = paid_payment_for(victim, %{provider_account_id: "acct_VICTIM"})
 
       # Stripe is told to refund exactly one charge. Pinning the charge id here
       # is the assertion that matters: if the handler ever read `payment_id`
       # from params, this expectation would see the victim's charge instead.
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == mine.stripe_charge_id
+        assert request.form["charge"] == mine.provider_charge_id
         StripeStubResponses.refund(request, "re_full")
       end)
 
@@ -228,7 +233,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsCrossTenantTest do
     test "a submit with no modal open refunds nothing at all", %{conn: conn} do
       attacker = connected_host()
       victim = connected_host()
-      theirs = paid_payment_for(victim, %{stripe_account_id: "acct_VICTIM"})
+      theirs = paid_payment_for(victim, %{provider_account_id: "acct_VICTIM"})
 
       # Stubbed to succeed, so the refund is stopped by the handler and not by a
       # missing stub. See the note in the test above.

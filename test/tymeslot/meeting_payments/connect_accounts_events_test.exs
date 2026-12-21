@@ -8,28 +8,30 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
   alias Tymeslot.MeetingPayments.ConnectAccounts
+  alias Tymeslot.MeetingPayments.Provider.Account
   alias Tymeslot.Workers.SendConnectAccountRestricted
 
   describe "apply_account_event/2" do
-    test "updates capability flags from a Stripe account event" do
+    test "updates capability flags from a reported account" do
       user = insert(:user)
       {:ok, account} = ConnectAccountQueries.insert_placeholder(user.id)
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_EVENT",
+          provider_account_id: "acct_EVENT",
           status: :active
         })
 
-      stripe_account = %{
-        "id" => "acct_EVENT",
-        "charges_enabled" => true,
-        "payouts_enabled" => true,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_EVENT",
+        charges_enabled: true,
+        payouts_enabled: true,
+        details_submitted: true,
+        disabled_reason: nil
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       reloaded = ConnectAccountQueries.live_for_user(user.id)
       assert reloaded.charges_enabled == true
@@ -43,20 +45,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_REJECTED",
+          provider_account_id: "acct_REJECTED",
           status: :active
         })
 
-      stripe_account = %{
-        "id" => "acct_REJECTED",
-        "charges_enabled" => "not-a-boolean",
-        "payouts_enabled" => true,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_REJECTED",
+        charges_enabled: "not-a-boolean",
+        payouts_enabled: true,
+        details_submitted: true,
+        disabled_reason: nil
       }
 
       assert {:error, %Ecto.Changeset{errors: errors}} =
-               ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+               ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       assert Keyword.has_key?(errors, :charges_enabled)
 
@@ -66,15 +69,16 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
     end
 
     test "ignores events for unknown accounts" do
-      stripe_account = %{
-        "id" => "acct_UNKNOWN",
-        "charges_enabled" => true,
-        "payouts_enabled" => true,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_UNKNOWN",
+        charges_enabled: true,
+        payouts_enabled: true,
+        details_submitted: true,
+        disabled_reason: nil
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
     end
 
     test "enqueues a restriction email when disabled_reason transitions from nil to a value" do
@@ -83,20 +87,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_RESTRICT",
+          provider_account_id: "acct_RESTRICT",
           status: :active,
           disabled_reason: nil
         })
 
-      stripe_account = %{
-        "id" => "acct_RESTRICT",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => "requirements.past_due"}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_RESTRICT",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: true,
+        disabled_reason: "requirements.past_due"
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       reloaded = ConnectAccountQueries.live_for_user(user.id)
 
@@ -117,22 +122,23 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_UNSUBMITTED",
+          provider_account_id: "acct_UNSUBMITTED",
           status: :active,
           disabled_reason: nil
         })
 
       # Stripe stamps a brand-new account with past_due before the host finishes
       # onboarding — that is not a restriction the host should be emailed about.
-      stripe_account = %{
-        "id" => "acct_UNSUBMITTED",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => false,
-        "requirements" => %{"disabled_reason" => "requirements.past_due"}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_UNSUBMITTED",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: false,
+        disabled_reason: "requirements.past_due"
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       refute_enqueued(worker: SendConnectAccountRestricted)
     end
@@ -143,20 +149,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_SAME",
+          provider_account_id: "acct_SAME",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
 
-      stripe_account = %{
-        "id" => "acct_SAME",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => "requirements.past_due"}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_SAME",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: true,
+        disabled_reason: "requirements.past_due"
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       refute_enqueued(worker: SendConnectAccountRestricted)
     end
@@ -167,20 +174,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_CHANGE",
+          provider_account_id: "acct_CHANGE",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
 
-      stripe_account = %{
-        "id" => "acct_CHANGE",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => "rejected.fraud"}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_CHANGE",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: true,
+        disabled_reason: "rejected.fraud"
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       assert_enqueued(
         worker: SendConnectAccountRestricted,
@@ -197,20 +205,21 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_CLEAR",
+          provider_account_id: "acct_CLEAR",
           status: :active,
           disabled_reason: "requirements.past_due"
         })
 
-      stripe_account = %{
-        "id" => "acct_CLEAR",
-        "charges_enabled" => true,
-        "payouts_enabled" => true,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_CLEAR",
+        charges_enabled: true,
+        payouts_enabled: true,
+        details_submitted: true,
+        disabled_reason: nil
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
 
       refute_enqueued(worker: SendConnectAccountRestricted)
     end
@@ -223,7 +232,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_OOO",
+          provider_account_id: "acct_OOO",
           status: :active,
           charges_enabled: true,
           last_account_event_at: now
@@ -231,15 +240,16 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       older = DateTime.add(now, -3600, :second)
 
-      stripe_account = %{
-        "id" => "acct_OOO",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => false,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_OOO",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: false,
+        disabled_reason: nil
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, older)
+      assert :ok = ConnectAccounts.apply_account_event(reported, older)
 
       reloaded = ConnectAccountQueries.live_for_user(user.id)
       assert reloaded.charges_enabled == true
@@ -251,7 +261,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_REPLAY",
+          provider_account_id: "acct_REPLAY",
           status: :active,
           disabled_reason: nil
         })
@@ -259,17 +269,18 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
       # Stripe replays carry the same envelope `created` timestamp.
       event_at = DateTime.utc_now(:second)
 
-      stripe_account = %{
-        "id" => "acct_REPLAY",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => true,
-        "requirements" => %{"disabled_reason" => "requirements.past_due"}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_REPLAY",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: true,
+        disabled_reason: "requirements.past_due"
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, event_at)
+      assert :ok = ConnectAccounts.apply_account_event(reported, event_at)
       # Second delivery with identical timestamp must be a no-op.
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, event_at)
+      assert :ok = ConnectAccounts.apply_account_event(reported, event_at)
 
       assert [_single_job] =
                all_enqueued(
@@ -284,22 +295,23 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
 
       {:ok, _updated} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_DELETED",
+          provider_account_id: "acct_DELETED",
           status: :active,
           charges_enabled: true
         })
 
       ConnectAccountRetirement.disconnect(user)
 
-      stripe_account = %{
-        "id" => "acct_DELETED",
-        "charges_enabled" => false,
-        "payouts_enabled" => false,
-        "details_submitted" => false,
-        "requirements" => %{"disabled_reason" => nil}
+      reported = %Account{
+        provider: :stripe,
+        id: "acct_DELETED",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: false,
+        disabled_reason: nil
       }
 
-      assert :ok = ConnectAccounts.apply_account_event(stripe_account, DateTime.utc_now(:second))
+      assert :ok = ConnectAccounts.apply_account_event(reported, DateTime.utc_now(:second))
       # The deleted row must not have been updated.
       refute ConnectAccountQueries.live_for_user(user.id)
       refute_enqueued(worker: SendConnectAccountRestricted)

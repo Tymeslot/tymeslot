@@ -39,7 +39,7 @@ defmodule Tymeslot.Factory.MeetingPaymentFactories do
       @spec connect_account_factory() :: Tymeslot.MeetingPayments.ConnectAccountSchema.t()
       def connect_account_factory do
         %ConnectAccountSchema{
-          stripe_account_id: sequence(:stripe_account_id, &"acct_#{&1}"),
+          provider_account_id: sequence(:provider_account_id, &"acct_#{&1}"),
           country: "ch",
           default_currency: "chf",
           charges_enabled: false,
@@ -52,11 +52,12 @@ defmodule Tymeslot.Factory.MeetingPaymentFactories do
 
       # A payment given only its refunded total had every refund but a lost
       # dispute's part made at Stripe, as the refund handlers record it; give
-      # `stripe_refunded_cents` to set the refunds apart.
+      # `refunds_made_cents` to set the refunds apart.
       @spec booking_payment_factory(map()) :: BookingPaymentSchema.t()
       def booking_payment_factory(attrs) do
         %BookingPaymentSchema{
-          stripe_account_id: sequence(:bp_stripe_account_id, &"acct_#{&1}"),
+          provider: :stripe,
+          provider_account_id: sequence(:bp_stripe_account_id, &"acct_#{&1}"),
           host_user_id: sequence(:bp_host_user_id, & &1),
           host_email: sequence(:bp_host_email, &"host#{&1}@test.com"),
           host_name: "Host",
@@ -73,14 +74,14 @@ defmodule Tymeslot.Factory.MeetingPaymentFactories do
         }
         |> merge_attributes(attrs)
         |> evaluate_lazy_attributes()
-        |> derive_stripe_refunded(attrs)
+        |> derive_refunds_made(attrs)
       end
 
       # A settled charge, which is what the refund flow acts on.
       @spec paid_booking_payment_factory(map()) :: BookingPaymentSchema.t()
       def paid_booking_payment_factory(attrs) do
         %{
-          stripe_charge_id: sequence(:bp_stripe_charge_id, &"ch_#{&1}"),
+          provider_charge_id: sequence(:bp_stripe_charge_id, &"ch_#{&1}"),
           status: :paid,
           paid_at: DateTime.utc_now(:second)
         }
@@ -88,12 +89,12 @@ defmodule Tymeslot.Factory.MeetingPaymentFactories do
         |> booking_payment_factory()
       end
 
-      defp derive_stripe_refunded(payment, %{stripe_refunded_cents: _given}), do: payment
+      defp derive_refunds_made(payment, %{refunds_made_cents: _given}), do: payment
 
-      defp derive_stripe_refunded(payment, _attrs),
+      defp derive_refunds_made(payment, _attrs),
         do: %{
           payment
-          | stripe_refunded_cents:
+          | refunds_made_cents:
               max(payment.refunded_amount_cents - payment.disputed_lost_cents, 0)
         }
 

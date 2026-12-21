@@ -1,7 +1,7 @@
 defmodule Tymeslot.MeetingPayments.DataRetention do
   @moduledoc """
   Meeting payments' half of financial-record retention: booking payments and
-  the host's Connect account. `Tymeslot.FinancialRetention` runs it inside its
+  the host's connected account. `Tymeslot.FinancialRetention` runs it inside its
   own transaction, and holds the rules it follows.
   """
 
@@ -11,8 +11,8 @@ defmodule Tymeslot.MeetingPayments.DataRetention do
 
   @doc """
   Scrubs the attendee details from every booking payment of the host's,
-  keeping the host's own snapshot, and soft-deletes their Connect account,
-  scheduling the revocation of Tymeslot's access to its Stripe account.
+  keeping the host's own snapshot, and soft-deletes their connected
+  account, scheduling the revocation of Tymeslot's access to it.
   """
   @spec anonymise_host(integer(), DateTime.t()) :: :ok
   def anonymise_host(user_id, %DateTime{} = now) when is_integer(user_id) do

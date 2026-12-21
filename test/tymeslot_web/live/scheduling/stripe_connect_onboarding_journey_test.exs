@@ -129,7 +129,7 @@ defmodule TymeslotWeb.Live.Scheduling.StripeConnectOnboardingJourneyTest do
     )
 
     account = Repo.get_by!(ConnectAccountSchema, user_id: user.id)
-    assert account.stripe_account_id == @account_id
+    assert account.provider_account_id == @account_id
     # The account's own country, not an operator default.
     assert account.country == "DE"
     refute account.charges_enabled

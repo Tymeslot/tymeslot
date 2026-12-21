@@ -25,12 +25,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
   alias Ecto.UUID
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeCreated
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefunded
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeDisputeClosed
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeDisputeCreated
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeRefunded
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Repo
@@ -127,8 +127,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
       unboxed(fn ->
         insert(:paid_booking_payment,
           host_user_id: ctx.user.id,
-          stripe_account_id: @account,
-          stripe_charge_id: "ch_RACE_REFUND"
+          provider_account_id: @account,
+          provider_charge_id: "ch_RACE_REFUND"
         )
       end)
 
@@ -148,7 +148,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
 
           ChargeDisputeClosed.handle(
             charge_event("evt_DISPUTE_LOST", payment, %{
-              "charge" => payment.stripe_charge_id,
+              "charge" => payment.provider_charge_id,
               "status" => "lost",
               "amount" => 2000
             })
@@ -170,7 +170,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
     {meeting, payment} = awaiting_payment_booking(ctx.user, "cs_RACE_DISPUTE")
 
     unboxed(fn ->
-      Repo.update!(Changeset.change(payment, stripe_payment_intent_id: "pi_RACE_DOUBLE"))
+      Repo.update!(Changeset.change(payment, provider_payment_id: "pi_RACE_DOUBLE"))
     end)
 
     StripeStub.stub(
@@ -329,8 +329,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
         insert(:booking_payment,
           meeting_id: meeting.id,
           host_user_id: user.id,
-          stripe_account_id: @account,
-          stripe_checkout_session_id: session_id
+          provider_account_id: @account,
+          provider_checkout_id: session_id
         )
 
       {meeting, payment}
@@ -351,8 +351,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
           meeting_id: meeting.id,
           host_user_id: user.id,
           status: :failed,
-          stripe_account_id: @account,
-          stripe_checkout_session_id: session_id
+          provider_account_id: @account,
+          provider_checkout_id: session_id
         )
 
       {meeting, payment}
@@ -401,7 +401,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentTransitionsConcurrencyTest do
     %{
       "id" => event_id,
       "account" => @account,
-      "data" => %{"object" => Map.put_new(object, "id", payment.stripe_charge_id)}
+      "data" => %{"object" => Map.put_new(object, "id", payment.provider_charge_id)}
     }
   end
 

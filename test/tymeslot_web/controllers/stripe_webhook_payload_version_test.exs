@@ -42,9 +42,9 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
          %{conn: conn} do
       payment =
         insert(:booking_payment,
-          stripe_account_id: "acct_fixtureHost",
-          stripe_payment_intent_id: "pi_1SfixtureBookingIntent",
-          stripe_charge_id: nil,
+          provider_account_id: "acct_fixtureHost",
+          provider_payment_id: "pi_1SfixtureBookingIntent",
+          provider_charge_id: nil,
           status: :paid
         )
 
@@ -62,8 +62,8 @@ defmodule TymeslotWeb.StripeWebhookPayloadVersionTest do
     test "a body altered after signing is still rejected", %{conn: conn} do
       payment =
         insert(:booking_payment,
-          stripe_account_id: "acct_fixtureHost",
-          stripe_payment_intent_id: "pi_1SfixtureBookingIntent",
+          provider_account_id: "acct_fixtureHost",
+          provider_payment_id: "pi_1SfixtureBookingIntent",
           status: :paid
         )
 

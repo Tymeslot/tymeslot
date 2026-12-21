@@ -43,7 +43,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_ACCESS_REAL"
+      provider_checkout_id: "cs_ACCESS_REAL"
     )
 
     assert {:error, {:redirect, %{to: "/"}}} =
@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_ACCESS_RETURN"
+      provider_checkout_id: "cs_ACCESS_RETURN"
     )
 
     assert {:error, {:redirect, _info}} =
@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_ACCESS_RETURN"
+      provider_checkout_id: "cs_ACCESS_RETURN"
     )
 
     slug = Atom.to_string(Catalog.default_key())
@@ -106,7 +106,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.AccessTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_ACCESS_RETURN"
+      provider_checkout_id: "cs_ACCESS_RETURN"
     )
 
     ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])

@@ -27,9 +27,9 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -113,7 +113,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesTest do
     assert payment.meeting_id == nil
     assert payment.status == :pending
     assert payment.amount_cents == total()
-    assert payment.stripe_checkout_session_id == session_id()
+    assert payment.provider_checkout_id == session_id()
 
     assert [%{"price_data" => %{"unit_amount" => "5000"}, "quantity" => "3"} = item] =
              form["line_items"]

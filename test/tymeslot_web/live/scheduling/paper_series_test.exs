@@ -201,7 +201,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaperSeriesTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_PAPER_SERIES",
+      provider_account_id: "acct_PAPER_SERIES",
       default_currency: "usd",
       charges_enabled: true
     )

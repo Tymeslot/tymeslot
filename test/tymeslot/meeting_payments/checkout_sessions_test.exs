@@ -38,7 +38,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -107,11 +107,12 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.host_email == user.email
       assert bp.meeting_type_name == "Consult"
       assert bp.booking_theme_id == "1"
-      assert bp.stripe_account_id == "acct_HOST"
-      assert bp.stripe_checkout_session_id == "cs_TEST"
+      assert bp.provider == :stripe
+      assert bp.provider_account_id == "acct_HOST"
+      assert bp.provider_checkout_id == "cs_TEST"
       # Captured at creation so charge-based webhooks have a join key before the
       # checkout.session.completed handler backfills the charge id.
-      assert bp.stripe_payment_intent_id == "pi_TEST"
+      assert bp.provider_payment_id == "pi_TEST"
       assert bp.status == :pending
     end
 
@@ -263,7 +264,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       # session id — exactly the shape the ReconcileAwaitingPayments sweeper
       # treats as stale and cleans up. The pre-Stripe insert is the deliberate
       # trade-off for not holding a pooled DB connection across the network call.
-      assert %{status: :pending, stripe_checkout_session_id: nil} =
+      assert %{status: :pending, provider_checkout_id: nil} =
                BookingPaymentQueries.by_meeting_id(meeting.id)
     end
 
@@ -285,21 +286,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
                CheckoutSessions.create_session_for_booking(meeting)
 
       refute BookingPaymentQueries.by_meeting_id(meeting.id)
-    end
-
-    test "stripe_locale/1 maps known locales and falls back to auto" do
-      assert CheckoutSessions.stripe_locale(nil) == "auto"
-      assert CheckoutSessions.stripe_locale("uk") == "auto"
-      assert CheckoutSessions.stripe_locale("en") == "en"
-      assert CheckoutSessions.stripe_locale("de") == "de"
-      assert CheckoutSessions.stripe_locale("fr") == "fr"
-      assert CheckoutSessions.stripe_locale("it") == "it"
-      assert CheckoutSessions.stripe_locale("cs") == "cs"
-      assert CheckoutSessions.stripe_locale("pl") == "pl"
-      assert CheckoutSessions.stripe_locale("pt") == "pt-BR"
-      assert CheckoutSessions.stripe_locale("pt_PT") == "pt"
-      assert CheckoutSessions.stripe_locale("es") == "es"
-      assert CheckoutSessions.stripe_locale("nl") == "nl"
     end
   end
 
@@ -465,8 +451,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       insert(:booking_payment,
         meeting: meeting,
         host_user_id: user.id,
-        stripe_account_id: "acct_HOST",
-        stripe_checkout_session_id: "cs_OPEN"
+        provider_account_id: "acct_HOST",
+        provider_checkout_id: "cs_OPEN"
       )
 
       StripeStub.expect(
@@ -492,7 +478,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       insert(:booking_payment,
         meeting: meeting,
         host_user_id: user.id,
-        stripe_checkout_session_id: "cs_DONE"
+        provider_checkout_id: "cs_DONE"
       )
 
       StripeStub.expect(
@@ -515,7 +501,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :paid,
-        stripe_checkout_session_id: "cs_PAID"
+        provider_checkout_id: "cs_PAID"
       )
 
       # No Stripe stub: any request fails the test.

@@ -166,7 +166,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModal do
       </p>
       <p>
         {dgettext("dashboard_payments", "Already refunded:")}
-        <strong>{format_amount(MeetingPayments.stripe_refunded_cents(@payment), @payment.currency)}</strong>
+        <strong>{format_amount(MeetingPayments.refunds_made_cents(@payment), @payment.currency)}</strong>
       </p>
       <%!-- Money a lost dispute took back is not a refund, so it gets its own line. --%>
       <p :if={@payment.disputed_lost_cents > 0}>

@@ -1,41 +1,34 @@
 defmodule Tymeslot.MeetingPayments.ChargeBackfill do
   @moduledoc """
-  Records a booking payment's Stripe charge id, which refunds need and the
-  `charge.refunded` and `charge.dispute.*` handlers look the row up by.
+  Records the id of a booking payment's charge, which refunds need and the
+  handlers of refunds and disputes look the row up by.
 
-  `checkout.session.completed` carries the payment intent as a bare id; the
-  charge is its `latest_charge`, which only an expanded retrieval from Stripe
-  returns. That is a Stripe call, so it is never made inside a transaction.
+  A completed checkout names its payment and not the charge, which only a
+  further call to the provider returns, so this is never done inside a
+  transaction.
   """
 
-  alias Tymeslot.Integrations.Stripe.PaymentIntents
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.MeetingPayments.Providers
 
   @doc """
-  Fetches the charge id of `intent_id` from the payment's connected account
-  and stores it on `payment`.
+  Fetches the charge id of the provider's payment `payment_id` from the
+  host's account and stores it on `payment`.
 
   Returns the updated payment, or `{:error, :missing_payment_intent}` when
-  there is no intent id, `{:error, :charge_not_available}` when the intent
-  carries no charge (yet), or the error from Stripe or the update.
+  there is no payment id, `{:error, :charge_not_available}` when the
+  provider's payment has no charge (yet), or the error from the provider or
+  the update.
   """
   @spec backfill(BookingPaymentSchema.t(), String.t() | nil) ::
           {:ok, BookingPaymentSchema.t()} | {:error, term()}
-  def backfill(_payment, intent_id) when not is_binary(intent_id),
+  def backfill(_payment, payment_id) when not is_binary(payment_id),
     do: {:error, :missing_payment_intent}
 
-  def backfill(payment, intent_id) do
-    with {:ok, intent} <-
-           PaymentIntents.retrieve(intent_id, %{expand: ["latest_charge"]},
-             connect_account: payment.stripe_account_id
-           ),
-         {:ok, charge_id} <- charge_id(intent) do
-      BookingPaymentQueries.update(payment, %{stripe_charge_id: charge_id})
-    end
+  def backfill(payment, payment_id) do
+    with {:ok, charge_id} <-
+           Providers.module_for(payment).fetch_charge_id(payment_id, payment.provider_account_id),
+         do: BookingPaymentQueries.update(payment, %{provider_charge_id: charge_id})
   end
-
-  defp charge_id(%{"latest_charge" => %{"id" => id}}) when is_binary(id), do: {:ok, id}
-  defp charge_id(%{"latest_charge" => id}) when is_binary(id), do: {:ok, id}
-  defp charge_id(_intent), do: {:error, :charge_not_available}
 end

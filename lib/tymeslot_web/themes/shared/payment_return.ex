@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
       sending attendees down the wrong theme),
     * a `booking_payment` row for the meeting exists,
     * the `session_id` query param matches the stored
-      `stripe_checkout_session_id` (prevents cross-meeting probing).
+      `provider_checkout_id` (prevents cross-meeting probing).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -399,7 +399,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
 
   @doc """
   Re-reads the meeting and its payment after a PubSub broadcast on the
-  payment topic (`:paid` from `CheckoutSessionCompleted`, `:expired` from
+  payment topic (`:paid` from `CheckoutCompleted`, `:expired` from
   `FailAndExpire`), so the page renders what the webhook actually wrote.
 
   Re-fetches the meeting, not just the payment: paid does not always mean
@@ -561,7 +561,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
           :ok | {:error, :missing_session | :session_mismatch}
   def validate_session(nil, _payment), do: {:error, :missing_session}
 
-  def validate_session(provided, %{stripe_checkout_session_id: stored})
+  def validate_session(provided, %{provider_checkout_id: stored})
       when is_binary(stored) do
     if provided == stored, do: :ok, else: {:error, :session_mismatch}
   end

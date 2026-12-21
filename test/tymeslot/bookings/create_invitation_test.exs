@@ -269,7 +269,7 @@ defmodule Tymeslot.Bookings.CreateInvitationTest do
 
       insert(:connect_account,
         user: ctx.user,
-        stripe_account_id: "acct_INVITED",
+        provider_account_id: "acct_INVITED",
         default_currency: "eur",
         charges_enabled: true
       )

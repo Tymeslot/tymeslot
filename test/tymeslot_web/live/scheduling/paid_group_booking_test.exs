@@ -29,8 +29,8 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHolds
@@ -322,7 +322,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       default_currency: "eur",
       charges_enabled: true
     )
@@ -427,7 +427,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         session,
         Map.merge(
           %{
-            "id" => payment.stripe_checkout_session_id,
+            "id" => payment.provider_checkout_id,
             "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
             "metadata" => %{"seat_hold_id" => payment.seat_hold_id}
           },

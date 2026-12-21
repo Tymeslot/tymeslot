@@ -45,7 +45,7 @@ defmodule Tymeslot.Meetings.CancellationTest do
         meeting_id: meeting.id,
         host_user_id: host.id,
         host_email: host.email,
-        stripe_account_id: "acct_CANCELLATION"
+        provider_account_id: "acct_CANCELLATION"
       )
 
     {:ok, host: host, attendee: attendee, meeting: meeting, payment: payment}
@@ -58,7 +58,7 @@ defmodule Tymeslot.Meetings.CancellationTest do
       payment: payment
     } do
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == payment.stripe_charge_id
+        assert request.form["charge"] == payment.provider_charge_id
         assert request.form["amount"] == "2000"
         StripeStubResponses.refund(request, "re_host_cancel")
       end)

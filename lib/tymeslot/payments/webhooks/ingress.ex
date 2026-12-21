@@ -24,7 +24,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   The endpoints differ only in data:
 
     * the registry (the configured one, or
-      `Tymeslot.MeetingPayments.Webhooks.WebhookRegistry`), a
+      `Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.WebhookRegistry`), a
       `Tymeslot.Payments.Behaviours.WebhookRegistry`;
     * whether the processed event's payload is kept for debugging (platform
       only: Connect events carry attendee details);
@@ -48,7 +48,7 @@ defmodule Tymeslot.Payments.Webhooks.Ingress do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe
   alias Tymeslot.Integrations.Stripe.WebhookSignature
-  alias Tymeslot.MeetingPayments.Webhooks.WebhookRegistry, as: ConnectRegistry
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.WebhookRegistry, as: ConnectRegistry
   alias Tymeslot.Payments.Telemetry
   alias Tymeslot.Payments.Webhooks.Idempotency
 

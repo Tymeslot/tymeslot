@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
 
     insert(:connect_account,
       user: seeded.user,
-      stripe_account_id: "acct_SHOW",
+      provider_account_id: "acct_SHOW",
       default_currency: "usd",
       charges_enabled: true
     )
@@ -116,7 +116,7 @@ defmodule TymeslotWeb.Live.Themes.ThemePaidDisclosureTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_SHOW",
+        provider_account_id: "acct_SHOW",
         default_currency: "usd",
         charges_enabled: true
       )

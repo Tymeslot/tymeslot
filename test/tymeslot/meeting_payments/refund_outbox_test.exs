@@ -34,7 +34,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
     host = insert(:user)
 
     payment =
-      insert(:paid_booking_payment, host_user_id: host.id, stripe_account_id: "acct_OUTBOX")
+      insert(:paid_booking_payment, host_user_id: host.id, provider_account_id: "acct_OUTBOX")
 
     %{host: host, payment: payment}
   end
@@ -218,7 +218,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
       assert {:ok, %{status: :succeeded} = refund} =
                Refunds.refund_now(payment, payment.amount_cents, :host, [])
 
-      assert refund.stripe_refund_id == "re_NOW"
+      assert refund.provider_refund_id == "re_NOW"
 
       reloaded = Repo.reload!(payment)
       assert reloaded.refunded_amount_cents == 5_000
@@ -281,9 +281,9 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
 
       assert StripeStub.requests(:create_refund) == first_attempt_creates
       assert [%{query: query}] = StripeStub.requests(:list_refunds)
-      assert query["charge"] == payment.stripe_charge_id
+      assert query["charge"] == payment.provider_charge_id
 
-      assert %{status: :succeeded, stripe_refund_id: "re_MADE"} = RefundQueries.get(refund.id)
+      assert %{status: :succeeded, provider_refund_id: "re_MADE"} = RefundQueries.get(refund.id)
       assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
     end
 
@@ -396,7 +396,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
     test "a payment without a charge id is backfilled first", %{payment: payment} do
       payment =
         payment
-        |> Changeset.change(stripe_charge_id: nil, stripe_payment_intent_id: "pi_OUTBOX")
+        |> Changeset.change(provider_charge_id: nil, provider_payment_id: "pi_OUTBOX")
         |> Repo.update!()
 
       StripeStub.expect(
@@ -423,7 +423,7 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
         insert(:booking_payment_refund,
           booking_payment: payment,
           status: :succeeded,
-          stripe_refund_id: "re_DONE",
+          provider_refund_id: "re_DONE",
           attempt: 1
         )
 

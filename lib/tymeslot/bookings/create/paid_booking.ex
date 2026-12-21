@@ -53,7 +53,7 @@ defmodule Tymeslot.Bookings.Create.PaidBooking do
   caller's semantic error vocabulary.
 
   The booking is not counted as created here: its payment counts it
-  (`Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted`).
+  (`Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted`).
   """
   @spec create(map(), map(), keyword()) :: result()
   def create(meeting_attrs, booking_data, callbacks) do

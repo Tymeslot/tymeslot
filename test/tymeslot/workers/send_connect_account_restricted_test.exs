@@ -20,7 +20,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
 
     defaults = %{
       user: user,
-      stripe_account_id: "acct_RESTRICTED",
+      provider_account_id: "acct_RESTRICTED",
       country: "ch",
       default_currency: "chf",
       charges_enabled: false,
@@ -41,7 +41,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                perform_job(SendConnectAccountRestricted, %{
                  "connect_account_id" => account.id,
                  "user_id" => account.user_id,
-                 "stripe_account_id" => account.stripe_account_id,
+                 "stripe_account_id" => account.provider_account_id,
                  "disabled_reason" => "requirements.past_due"
                })
     end
@@ -54,7 +54,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                perform_job(SendConnectAccountRestricted, %{
                  "connect_account_id" => account.id,
                  "user_id" => account.user_id,
-                 "stripe_account_id" => account.stripe_account_id,
+                 "stripe_account_id" => account.provider_account_id,
                  "disabled_reason" => "requirements.past_due"
                })
 
@@ -77,7 +77,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                perform_job(SendConnectAccountRestricted, %{
                  "connect_account_id" => account.id,
                  "user_id" => account.user_id,
-                 "stripe_account_id" => account.stripe_account_id,
+                 "stripe_account_id" => account.provider_account_id,
                  "disabled_reason" => "requirements.past_due"
                })
 
@@ -97,7 +97,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
                perform_job(SendConnectAccountRestricted, %{
                  "connect_account_id" => account.id,
                  "user_id" => account.user_id,
-                 "stripe_account_id" => account.stripe_account_id,
+                 "stripe_account_id" => account.provider_account_id,
                  "disabled_reason" => "requirements.past_due"
                })
 
@@ -143,7 +143,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
       args = %{
         "connect_account_id" => account.id,
         "user_id" => account.user_id,
-        "stripe_account_id" => account.stripe_account_id,
+        "stripe_account_id" => account.provider_account_id,
         "disabled_reason" => "requirements.past_due"
       }
 

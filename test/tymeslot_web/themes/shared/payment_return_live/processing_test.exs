@@ -27,7 +27,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
   alias Phoenix.PubSub
   alias Tymeslot.Invitations
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
   alias Tymeslot.Test.TelemetryCapture
@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -67,7 +67,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
@@ -102,7 +102,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     # Fires the moment `authorize/3` issues its last read (the booking_payment
@@ -152,7 +152,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :pending,
-        stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+        provider_checkout_id: "cs_PROCESSING_RETURN"
       )
 
     {:ok, view, _html} =
@@ -190,7 +190,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: DateTime.utc_now(:second),
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -214,7 +214,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       paid_at: DateTime.utc_now(:second),
       amount_cents: 4550,
       currency: "eur",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
@@ -257,7 +257,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -291,7 +291,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -323,7 +323,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -346,8 +346,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :pending,
-      stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_account_id: "acct_TEST",
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, html} =
@@ -361,20 +361,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     # The real webhook path: marks the payment failed, expires the meeting and
     # broadcasts `:expired` on the page's topic.
     assert :ok =
-             FailAndExpire.handle(
-               %{
-                 "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
-                 "account" => "acct_TEST",
-                 "data" => %{
-                   "object" => %{
-                     "id" => "cs_PROCESSING_RETURN",
-                     "client_reference_id" => meeting.id
-                   }
+             CheckoutSessionAsyncPaymentFailed.handle(%{
+               "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
+               "account" => "acct_TEST",
+               "data" => %{
+                 "object" => %{
+                   "id" => "cs_PROCESSING_RETURN",
+                   "client_reference_id" => meeting.id
                  }
-               },
-               "checkout.session.async_payment_failed",
-               :async_payment_failed
-             )
+               }
+             })
 
     html = render(view)
     assert html =~ "Payment not completed"
@@ -402,8 +398,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :pending,
-      stripe_account_id: "acct_TEST",
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_account_id: "acct_TEST",
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, view, _html} =
@@ -415,20 +411,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
     # Mounted while the meeting still held the invitation; the failure frees
     # it, and the page asks again where the guest can go back to.
     assert :ok =
-             FailAndExpire.handle(
-               %{
-                 "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
-                 "account" => "acct_TEST",
-                 "data" => %{
-                   "object" => %{
-                     "id" => "cs_PROCESSING_RETURN",
-                     "client_reference_id" => meeting.id
-                   }
+             CheckoutSessionAsyncPaymentFailed.handle(%{
+               "id" => "evt_async_failed_#{System.unique_integer([:positive])}",
+               "account" => "acct_TEST",
+               "data" => %{
+                 "object" => %{
+                   "id" => "cs_PROCESSING_RETURN",
+                   "client_reference_id" => meeting.id
                  }
-               },
-               "checkout.session.async_payment_failed",
-               :async_payment_failed
-             )
+               }
+             })
 
     html = render(view)
     assert html =~ "Payment not completed"
@@ -446,7 +438,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       meeting: meeting,
       host_user_id: user.id,
       status: :failed,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -481,7 +473,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       status: :refunded,
       paid_at: now,
       refunded_amount_cents: 5000,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -516,7 +508,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =
@@ -548,7 +540,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.ProcessingTest do
       host_user_id: user.id,
       status: :paid,
       paid_at: now,
-      stripe_checkout_session_id: "cs_PROCESSING_RETURN"
+      provider_checkout_id: "cs_PROCESSING_RETURN"
     )
 
     {:ok, _view, html} =

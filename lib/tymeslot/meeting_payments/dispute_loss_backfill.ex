@@ -9,7 +9,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfill do
   as the larger of the refunds and the disputed amount, not their sum: a
   payment refunded 4_000 and then disputed and lost over 3_000 holds
   4_000, not 7_000, and the host may refund more than is left. A dispute
-  lost before `stripe_refunded_cents` existed has its loss recorded, but
+  lost before `refunds_made_cents` existed has its loss recorded, but
   the refunds made were filled in as the total less the loss, which the
   cap at the amount paid can hide: a payment refunded in full and then
   lost in full shows no refunds at all.
@@ -32,14 +32,14 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfill do
   one in one of those two statuses. Only a payment created before the
   deployment ran the `disputed_lost_cents` migration can hold a loss
   recorded that way, and of those, one created after it ran the dispute
-  tracking migration carries the closed dispute's id (`stripe_dispute_id`):
+  tracking migration carries the closed dispute's id (`provider_dispute_id`):
   the release that added the column stamps it on every dispute that
   closes. A payment created earlier may have lost a dispute that left no
   marker, so it is read whatever it carries. A `disputed` row is out of
   scope: a refund on it is refused while it is `disputed`
   (`:under_dispute`), so it cannot be refunded too much. The second is a
   recorded loss whose refunds and loss add up to exactly the amount paid,
-  on a payment created before the deployment ran the `stripe_refunded_cents`
+  on a payment created before the deployment ran the `refunds_made_cents`
   migration: the shape a hidden refund was filled in as. A payment whose
   refunds and loss truly come to the amount paid has it too, and is left
   as it is. When each migration ran is read from the deployment's own
@@ -174,16 +174,20 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfill do
   defp pause(_ms), do: :ok
 
   defp backfill(payment, opts) do
-    stripe_opts = [connect_account: payment.stripe_account_id]
+    stripe_opts = [connect_account: payment.provider_account_id]
 
     with {:ok, disputes} <-
-           Pagination.collect(&Disputes.list/2, %{charge: payment.stripe_charge_id}, stripe_opts) do
+           Pagination.collect(
+             &Disputes.list/2,
+             %{charge: payment.provider_charge_id},
+             stripe_opts
+           ) do
       case lost_total(disputes) do
         0 ->
           :none
 
         lost_cents ->
-          with {:ok, charge} <- Charges.retrieve(payment.stripe_charge_id, stripe_opts) do
+          with {:ok, charge} <- Charges.retrieve(payment.provider_charge_id, stripe_opts) do
             record(payment, correction(payment, lost_cents, charge), opts)
           end
       end

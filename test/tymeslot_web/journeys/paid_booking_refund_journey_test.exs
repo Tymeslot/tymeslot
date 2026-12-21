@@ -65,7 +65,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: @account_id,
+      provider_account_id: @account_id,
       charges_enabled: true,
       payouts_enabled: true,
       details_submitted: true
@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
     |> render_submit()
 
     assert_redirect(view, @checkout_url, 5_000)
-    payment = Repo.get_by!(BookingPaymentSchema, stripe_checkout_session_id: @session_id)
+    payment = Repo.get_by!(BookingPaymentSchema, provider_checkout_id: @session_id)
 
     # Step 2: Stripe reports the payment on the host's account; the handler
     # reads the charge id off the payment intent.
@@ -130,7 +130,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
     assert build_conn() |> post_connect(payload) |> response(200) == ""
 
-    assert %{status: :paid, stripe_charge_id: "ch_refund_journey"} = Repo.reload!(payment)
+    assert %{status: :paid, provider_charge_id: "ch_refund_journey"} = Repo.reload!(payment)
 
     # Step 3: the host refunds half, and Stripe does not answer.
     StripeStub.expect(:create_refund, 3, {:transport_error, :timeout})
@@ -200,7 +200,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
     |> render_submit()
 
     assert_redirect(view, @checkout_url, 5_000)
-    payment = Repo.get_by!(BookingPaymentSchema, stripe_checkout_session_id: @session_id)
+    payment = Repo.get_by!(BookingPaymentSchema, provider_checkout_id: @session_id)
     [%{form: %{"success_url" => success_url}}] = StripeStub.requests(:create_checkout_session)
 
     # Step 2: the booking is cancelled from its cancel page while the
@@ -266,7 +266,7 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
     assert build_conn() |> post_connect(payload) |> response(200) == ""
 
-    assert %{status: :paid, stripe_charge_id: "ch_refund_journey"} = Repo.reload!(payment)
+    assert %{status: :paid, provider_charge_id: "ch_refund_journey"} = Repo.reload!(payment)
     assert %{status: :cancelled} = Repo.reload!(meeting)
     assert render(processing) =~ "This booking has been cancelled"
 

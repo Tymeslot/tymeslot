@@ -65,7 +65,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
 
   test "a lost dispute is recorded from Stripe" do
     payment =
-      refunded_payment(stripe_charge_id: "ch_1", stripe_account_id: "acct_backfill")
+      refunded_payment(provider_charge_id: "ch_1", provider_account_id: "acct_backfill")
 
     StripeStub.expect(:list_disputes, disputes("ch_1", [{"lost", 6_000}]))
     StripeStub.expect(:retrieve_charge, charge("ch_1", 0))
@@ -90,7 +90,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     # Stored by the older handlers as max(refunds, disputed), not their sum.
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_both",
+        provider_charge_id: "ch_both",
         refunded_amount_cents: 4_000,
         status: :partially_refunded
       )
@@ -104,14 +104,14 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     assert reloaded.disputed_lost_cents == 3_000
     assert reloaded.refunded_amount_cents == 7_000
     assert reloaded.status == :partially_refunded
-    assert RefundedTotal.stripe_refunded_cents(reloaded) == 4_000
+    assert RefundedTotal.refunds_made_cents(reloaded) == 4_000
     assert RefundedTotal.refundable_cents(reloaded, 0) == 3_000
   end
 
   test "the whole is never lowered" do
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_keep",
+        provider_charge_id: "ch_keep",
         refunded_amount_cents: 9_000,
         status: :partially_refunded
       )
@@ -124,7 +124,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     reloaded = reload(payment)
     assert reloaded.refunded_amount_cents == 9_000
     assert reloaded.disputed_lost_cents == 3_000
-    assert reloaded.stripe_refunded_cents == 6_000
+    assert reloaded.refunds_made_cents == 6_000
     assert reloaded.status == :partially_refunded
   end
 
@@ -134,8 +134,8 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     # whole less the loss, which the cap left at nothing.
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_hidden",
-        stripe_refunded_cents: 0,
+        provider_charge_id: "ch_hidden",
+        refunds_made_cents: 0,
         disputed_lost_cents: 10_000
       )
 
@@ -145,7 +145,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     assert %{candidates: 1, lost: 1, updated: 1, clamped: 0, errors: []} = run!(dry_run: false)
 
     reloaded = reload(payment)
-    assert reloaded.stripe_refunded_cents == 10_000
+    assert reloaded.refunds_made_cents == 10_000
     assert reloaded.disputed_lost_cents == 10_000
     assert reloaded.refunded_amount_cents == 10_000
     assert reloaded.status == :refunded
@@ -154,8 +154,8 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   test "a recorded loss whose refunds Stripe confirms is left as it is" do
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_agrees",
-        stripe_refunded_cents: 4_000,
+        provider_charge_id: "ch_agrees",
+        refunds_made_cents: 4_000,
         disputed_lost_cents: 6_000
       )
 
@@ -166,13 +166,13 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
              run!(dry_run: false)
 
     reloaded = reload(payment)
-    assert reloaded.stripe_refunded_cents == 4_000
+    assert reloaded.refunds_made_cents == 4_000
     assert reloaded.disputed_lost_cents == 6_000
     assert reloaded.refunded_amount_cents == 10_000
   end
 
   test "a won dispute changes nothing" do
-    payment = refunded_payment(stripe_charge_id: "ch_won")
+    payment = refunded_payment(provider_charge_id: "ch_won")
     StripeStub.expect(:list_disputes, disputes("ch_won", [{"won", 6_000}]))
 
     assert %{candidates: 1, lost: 0, updated: 0} = run!(dry_run: false)
@@ -183,7 +183,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   test "the loss is clamped to the amount paid" do
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_clamp",
+        provider_charge_id: "ch_clamp",
         amount_cents: 5_000,
         refunded_amount_cents: 3_000,
         status: :partially_refunded
@@ -201,7 +201,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "a dry run writes nothing" do
-    payment = refunded_payment(stripe_charge_id: "ch_dry", refunded_amount_cents: 4_000)
+    payment = refunded_payment(provider_charge_id: "ch_dry", refunded_amount_cents: 4_000)
     StripeStub.expect(:list_disputes, disputes("ch_dry", [{"lost", 3_000}]))
     StripeStub.expect(:retrieve_charge, charge("ch_dry", 4_000))
 
@@ -216,7 +216,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   test "a second run is a no-op" do
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_twice",
+        provider_charge_id: "ch_twice",
         refunded_amount_cents: 6_000,
         status: :partially_refunded
       )
@@ -232,7 +232,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "a loss recorded while Stripe answers is left as it is" do
-    payment = refunded_payment(stripe_charge_id: "ch_race")
+    payment = refunded_payment(provider_charge_id: "ch_race")
 
     StripeStub.expect(:list_disputes, fn _request ->
       # A dispute webhook records the loss between the read and the write.
@@ -252,7 +252,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   test "a total changed while Stripe answers is left as it is" do
     payment =
       refunded_payment(
-        stripe_charge_id: "ch_total",
+        provider_charge_id: "ch_total",
         refunded_amount_cents: 4_000,
         status: :partially_refunded
       )
@@ -276,7 +276,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "a status changed while Stripe answers is left as it is" do
-    payment = refunded_payment(stripe_charge_id: "ch_status")
+    payment = refunded_payment(provider_charge_id: "ch_status")
 
     StripeStub.expect(:list_disputes, disputes("ch_status", [{"lost", 3_000}]))
 
@@ -300,19 +300,19 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     [first, second] =
       Enum.sort_by(
         [
-          refunded_payment(stripe_charge_id: "ch_a"),
-          refunded_payment(stripe_charge_id: "ch_b")
+          refunded_payment(provider_charge_id: "ch_a"),
+          refunded_payment(provider_charge_id: "ch_b")
         ],
         & &1.id
       )
 
     StripeStub.stub(:list_disputes, fn request ->
-      if request.query["charge"] == first.stripe_charge_id,
+      if request.query["charge"] == first.provider_charge_id,
         do: {:error_fixture, "api_error"},
-        else: disputes(second.stripe_charge_id, [{"lost", 2_000}])
+        else: disputes(second.provider_charge_id, [{"lost", 2_000}])
     end)
 
-    StripeStub.expect(:retrieve_charge, charge(second.stripe_charge_id, 0))
+    StripeStub.expect(:retrieve_charge, charge(second.provider_charge_id, 0))
 
     assert %{candidates: 2, updated: 1, errors: [{failed_id, _reason}]} = run!(dry_run: false)
     assert failed_id == first.id
@@ -321,7 +321,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "a failed charge read is reported for that payment" do
-    payment = refunded_payment(stripe_charge_id: "ch_gone")
+    payment = refunded_payment(provider_charge_id: "ch_gone")
     StripeStub.expect(:list_disputes, disputes("ch_gone", [{"lost", 2_000}]))
     StripeStub.expect(:retrieve_charge, {:error_fixture, "resource_missing"})
 
@@ -331,15 +331,15 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "rows outside the candidate set are never read" do
-    already = insert(:paid_booking_payment, stripe_charge_id: "ch_done", amount_cents: 10_000)
+    already = insert(:paid_booking_payment, provider_charge_id: "ch_done", amount_cents: 10_000)
 
     Repo.update_all(
       from(b in BookingPaymentSchema, where: b.id == ^already.id),
       set: [refunded_amount_cents: 6_000, disputed_lost_cents: 6_000, status: :refunded]
     )
 
-    refunded_payment(stripe_charge_id: nil)
-    refunded_payment(stripe_charge_id: "ch_open", status: :disputed)
+    refunded_payment(provider_charge_id: nil)
+    refunded_payment(provider_charge_id: "ch_open", status: :disputed)
 
     assert %{candidates: 0} = run!(dry_run: false)
     assert StripeStub.requests(:list_disputes) == []
@@ -358,8 +358,8 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
 
     test "a refunded payment created once losses were kept apart is never read" do
       refunded_payment(
-        stripe_charge_id: "ch_new",
-        stripe_dispute_id: "dp_new",
+        provider_charge_id: "ch_new",
+        provider_dispute_id: "dp_new",
         inserted_at: ~U[2026-07-01 00:00:00Z]
       )
 
@@ -368,11 +368,11 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     end
 
     test "one created while disputes were tracked is read only if it saw one" do
-      refunded_payment(stripe_charge_id: "ch_plain", inserted_at: ~U[2026-04-01 00:00:00Z])
+      refunded_payment(provider_charge_id: "ch_plain", inserted_at: ~U[2026-04-01 00:00:00Z])
 
       refunded_payment(
-        stripe_charge_id: "ch_disputed",
-        stripe_dispute_id: "dp_1",
+        provider_charge_id: "ch_disputed",
+        provider_dispute_id: "dp_1",
         inserted_at: ~U[2026-04-01 00:00:00Z]
       )
 
@@ -381,7 +381,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     end
 
     test "one created before disputes were tracked is read without a dispute on it" do
-      refunded_payment(stripe_charge_id: "ch_old", inserted_at: ~U[2026-02-01 00:00:00Z])
+      refunded_payment(provider_charge_id: "ch_old", inserted_at: ~U[2026-02-01 00:00:00Z])
 
       assert %{candidates: 1} = run!([])
       assert disputes_read() == ["ch_old"]
@@ -393,10 +393,10 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
             {"ch_recent", ~U[2026-10-01 00:00:00Z]}
           ] do
         refunded_payment(
-          stripe_charge_id: charge,
-          stripe_refunded_cents: 0,
+          provider_charge_id: charge,
+          refunds_made_cents: 0,
           disputed_lost_cents: 10_000,
-          stripe_dispute_id: "dp_" <> charge,
+          provider_dispute_id: "dp_" <> charge,
           inserted_at: inserted_at
         )
       end
@@ -407,8 +407,8 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
   end
 
   test "limit caps how many candidates are read" do
-    refunded_payment(stripe_charge_id: "ch_l1")
-    refunded_payment(stripe_charge_id: "ch_l2")
+    refunded_payment(provider_charge_id: "ch_l1")
+    refunded_payment(provider_charge_id: "ch_l2")
     StripeStub.stub(:list_disputes, StripeFixtures.list([], url: "/v1/disputes"))
 
     assert %{candidates: 1} = run!(limit: 1)
@@ -440,7 +440,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
       do: %BookingPaymentSchema{
         amount_cents: amount,
         refunded_amount_cents: refunded,
-        stripe_refunded_cents: refunded,
+        refunds_made_cents: refunded,
         disputed_lost_cents: 0,
         status: :partially_refunded
       }
@@ -451,7 +451,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
       assert DisputeLossBackfill.correction(payment(6_000), 6_000, stripe_charge(0)) ==
                {:lost,
                 %{
-                  stripe_refunded_cents: 0,
+                  refunds_made_cents: 0,
                   disputed_lost_cents: 6_000,
                   refunded_amount_cents: 6_000,
                   status: :partially_refunded
@@ -462,7 +462,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
       assert DisputeLossBackfill.correction(payment(4_000), 3_000, stripe_charge(4_000)) ==
                {:lost,
                 %{
-                  stripe_refunded_cents: 4_000,
+                  refunds_made_cents: 4_000,
                   disputed_lost_cents: 3_000,
                   refunded_amount_cents: 7_000,
                   status: :partially_refunded
@@ -484,7 +484,7 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
       assert DisputeLossBackfill.correction(payment(3_000, 5_000), 6_000, stripe_charge(0)) ==
                {:clamped,
                 %{
-                  stripe_refunded_cents: 0,
+                  refunds_made_cents: 0,
                   disputed_lost_cents: 5_000,
                   refunded_amount_cents: 5_000,
                   status: :refunded
@@ -492,12 +492,12 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
     end
 
     test "a recorded loss gets the refunds the cap hid from the charge" do
-      recorded = %{payment(10_000) | stripe_refunded_cents: 0, disputed_lost_cents: 10_000}
+      recorded = %{payment(10_000) | refunds_made_cents: 0, disputed_lost_cents: 10_000}
 
       assert DisputeLossBackfill.correction(recorded, 10_000, stripe_charge(10_000)) ==
                {:lost,
                 %{
-                  stripe_refunded_cents: 10_000,
+                  refunds_made_cents: 10_000,
                   disputed_lost_cents: 10_000,
                   refunded_amount_cents: 10_000,
                   status: :refunded
@@ -527,9 +527,9 @@ defmodule Tymeslot.MeetingPayments.DisputeLossBackfillTest do
 
           c.disputed_lost_cents > 0 and c.disputed_lost_cents <= c.refunded_amount_cents and
             c.refunded_amount_cents <= amount and c.refunded_amount_cents >= stored and
-            c.stripe_refunded_cents in 0..amount and
+            c.refunds_made_cents in 0..amount and
             c.refunded_amount_cents ==
-              min(c.stripe_refunded_cents + c.disputed_lost_cents, amount)
+              min(c.refunds_made_cents + c.disputed_lost_cents, amount)
         end)
 
       assert violations == []

@@ -86,7 +86,7 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
 
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_PRICE",
+          provider_account_id: "acct_PRICE",
           default_currency: "ron",
           charges_enabled: true
         )
@@ -250,7 +250,7 @@ defmodule TymeslotWeb.Live.Themes.MeetingPriceTest do
 
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_GROUP_PRICE",
+          provider_account_id: "acct_GROUP_PRICE",
           default_currency: "eur",
           charges_enabled: true
         )
