@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandlers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
 
   @doc """
   Initialises the socket from the assigned meeting type on first render.
@@ -148,6 +149,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
 
     socket
     |> Component.assign(:payments_feature_enabled, feature_enabled?)
+    |> Component.assign(
+      :payments_placeholder,
+      if(user_id && not feature_enabled?, do: FeaturePlaceholders.meeting_payments(user_id))
+    )
     |> Component.assign(:payments_charges_enabled, charges_enabled?)
     |> Component.assign(:payment_currency, currency)
     |> Component.assign(:payment_currency_support, support)

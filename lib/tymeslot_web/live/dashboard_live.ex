@@ -55,6 +55,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias TymeslotWeb.Dashboard.ScheduleSettingsComponent
   alias TymeslotWeb.Dashboard.ServiceSettingsComponent
   alias TymeslotWeb.Dashboard.TourEventHandlers
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
   alias TymeslotWeb.Helpers.PageTitles
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
@@ -120,12 +121,13 @@ defmodule TymeslotWeb.DashboardLive do
     end
   end
 
-  # A host without payments access who still has payments to settle keeps the
-  # tab, which explains the refusal itself; only a host left without one is
-  # told here why the link landed elsewhere.
-  defp payments_tab_missing?(%{assigns: assigns}),
+  # A host without payments access keeps the tab, which explains the refusal
+  # itself, while they have payments to settle or an upgrade to be shown;
+  # only a host left without one is told here why the link landed elsewhere.
+  defp payments_tab_missing?(%{assigns: %{current_user: user, payments_allowed: allowed?}}),
     do:
-      MeetingPayments.payments_access(assigns.current_user.id, assigns.payments_allowed) == :none
+      MeetingPayments.payments_access(user.id, allowed?) == :none and
+        is_nil(FeaturePlaceholders.meeting_payments(user.id))
 
   # An error already on its way to the host (the payments controller redirects
   # here with one) says more than the refusal would, so it stays.

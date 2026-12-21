@@ -30,6 +30,13 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
     def check_access(_user_id, _feature), do: :ok
   end
 
+  defmodule UpgradePrompt do
+    use Phoenix.LiveComponent
+
+    @impl Phoenix.LiveComponent
+    def render(assigns), do: ~H|<div id="upgrade-prompt">Upgrade</div>|
+  end
+
   @switched_off "Meeting payments are not enabled for this account."
   @plan "Meeting payments require an upgraded plan."
   @try_again "Unable to verify subscription status. Please try again."
@@ -43,6 +50,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
       feature_access_checker: checker,
       meeting_payments_enabled: false
     )
+  end
+
+  defp open_editor(conn, meeting_type) do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+    view
+    |> element("button[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+    |> render_click()
+
+    view
   end
 
   # The page `conn`'s redirects end on, as the browser follows them.
@@ -78,6 +95,71 @@ defmodule TymeslotWeb.Dashboard.PaymentsRefusalTest do
 
       for other <- [@switched_off, @plan, @try_again] -- [unquote(shown)],
           do: refute(html =~ other)
+    end
+  end
+
+  describe "with an upgrade prompt registered for meeting payments" do
+    setup do
+      with_scoped_config(:tymeslot, :feature_placeholder_components,
+        meeting_payments: UpgradePrompt
+      )
+    end
+
+    test "a host whose plan refuses payments sees it on the Payments tab", %{conn: conn} do
+      use_checker(LapsedPlanChecker)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations")
+
+      view
+      |> element(~s(a[href="/dashboard/integrations?tab=payments"]))
+      |> render_click()
+
+      assert has_element?(view, ~s([data-tab-panel="payments"] #upgrade-prompt))
+      refute has_element?(view, "#stripe-connect-start")
+    end
+
+    test "an old payments link opens it, with no error beside it", %{conn: conn} do
+      use_checker(LapsedPlanChecker)
+      html = conn |> get(~p"/dashboard/payments") |> follow()
+
+      assert html =~ ~s(id="upgrade-prompt")
+      refute html =~ @plan
+    end
+
+    test "the meeting type form shows it in place of the payments section",
+         %{conn: conn, user: user} do
+      use_checker(LapsedPlanChecker)
+      view = open_editor(conn, insert(:meeting_type, user: user))
+
+      assert has_element?(view, "#upgrade-prompt")
+      refute has_element?(view, "#payment-required-toggle")
+    end
+
+    for {name, checker} <- [
+          {"switched off by the operator", DefaultAccessChecker},
+          {"a failed plan lookup", FailingChecker}
+        ] do
+      @tag :capture_log
+      test "is not shown where an upgrade would change nothing: #{name}",
+           %{conn: conn, user: user} do
+        use_checker(unquote(checker))
+        {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+        assert has_element?(view, ~s([data-tab-panel="calendars"]))
+        refute has_element?(view, ~s(a[href="/dashboard/integrations?tab=payments"]))
+
+        refute conn
+               |> open_editor(insert(:meeting_type, user: user))
+               |> has_element?("#upgrade-prompt")
+      end
+    end
+
+    test "a host with payments to settle keeps the payments screen", %{conn: conn, user: user} do
+      use_checker(LapsedPlanChecker)
+      insert(:connect_account, user: user, charges_enabled: true)
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=payments")
+
+      assert has_element?(view, ~s([data-tab-panel="payments"]))
+      refute has_element?(view, "#upgrade-prompt")
     end
   end
 

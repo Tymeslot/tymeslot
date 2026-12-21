@@ -211,6 +211,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             form_errors={@form_errors}
             myself={@myself}
           />
+          <.live_component
+            :if={@payments_placeholder}
+            module={@payments_placeholder}
+            id={"meeting-payments-upgrade-#{@id}"}
+            feature={:meeting_payments}
+            current_user={@current_user}
+          />
 
           <.group_bookings_section
             group_bookings_enabled={@group_bookings_enabled}

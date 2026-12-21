@@ -96,6 +96,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        recurring_bookings_allowed: true,
        series: SeriesHandlers.initial(nil),
        payments_feature_enabled: false,
+       payments_placeholder: nil,
        payments_charges_enabled: false,
        payment_currency: "usd",
        payment_currency_support: :supported,
