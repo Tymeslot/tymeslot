@@ -41,14 +41,14 @@ defmodule Tymeslot.Announcements.Catalog do
   @calendar_redesign_expires_at ~U[2026-12-13 00:00:00Z]
 
   # set at release
-  @metrics_dashboard_published_at ~U[2026-12-19 00:00:00Z]
+  @metrics_dashboard_published_at ~U[2026-12-21 00:00:00Z]
   # set at release
-  @metrics_dashboard_expires_at ~U[2027-01-18 00:00:00Z]
+  @metrics_dashboard_expires_at ~U[2027-01-20 00:00:00Z]
 
   # set at release
-  @errors_dashboard_published_at ~U[2026-12-19 00:00:00Z]
+  @errors_dashboard_published_at ~U[2026-12-21 00:00:00Z]
   # set at release
-  @errors_dashboard_expires_at ~U[2027-01-18 00:00:00Z]
+  @errors_dashboard_expires_at ~U[2027-01-20 00:00:00Z]
 
   @spec list() :: [Announcement.t()]
   def list do
