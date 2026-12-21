@@ -68,6 +68,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
   @source_gone "Video source no longer present"
   @replaced "Video replaced before its transcode finished"
   @timed_out "Video encode timed out"
+  @frame_too_large "Video frames too large to encode"
   @invalid_path "Invalid video path"
 
   @impl ExpectedJobOutcome
@@ -160,6 +161,12 @@ defmodule Tymeslot.Workers.VideoTranscoder do
         settle(video, @status_failed)
         Logger.error("Video transcoding timed out", theme_customization_id: id, field: field)
         {:cancel, @timed_out}
+
+      # The clip's frames are the same size on every attempt.
+      {:error, :frame_too_large} ->
+        cleanup_variants(base_path)
+        settle(video, @status_failed)
+        {:cancel, @frame_too_large}
 
       {:error, reason} ->
         cleanup_variants(base_path)

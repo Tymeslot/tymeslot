@@ -116,7 +116,79 @@ defmodule Tymeslot.Media.TranscoderTest do
     end
   end
 
+  describe "transcode/3 with frames too large to decode" do
+    @tag :tmp_dir
+    test "reports :frame_too_large, which no retry can fix", %{tmp_dir: tmp_dir} do
+      source = Path.join(tmp_dir, "huge.mp4")
+      File.write!(source, "video")
+
+      # What ffmpeg writes, and the status it exits with, for a frame over
+      # `-max_pixels`.
+      stub = Path.join(tmp_dir, "ffmpeg")
+
+      File.write!(stub, """
+      #!/bin/sh
+      echo "[IMGUTILS @ 0x7ffc] Picture size 12000x12000 exceeds specified max pixel count 36000000, see the documentation if you wish to increase it" >&2
+      echo "Error while opening decoder: Invalid argument" >&2
+      exit 234
+      """)
+
+      File.chmod!(stub, 0o755)
+      variant = [codec: "libx264", max_height: 1080, format: "mp4"]
+
+      assert {:error, :frame_too_large} =
+               with_path(tmp_dir, fn ->
+                 Transcoder.transcode(source, Path.join(tmp_dir, "huge-desktop.mp4"), variant)
+               end)
+    end
+  end
+
   describe "transcode/3 arguments" do
+    # An ffmpeg that adds the arguments of each run to a file, one per line,
+    # with a line of dashes after each run.
+    defp recorded_runs(tmp_dir, variant) do
+      source = Path.join(tmp_dir, "upload.mp4")
+      File.write!(source, "video")
+      stub = Path.join(tmp_dir, "ffmpeg")
+
+      File.write!(
+        stub,
+        "#!/bin/sh\n{ for arg in \"$@\"; do echo \"$arg\"; done; echo ------; } >> \"$0.args\"\n"
+      )
+
+      File.chmod!(stub, 0o755)
+      output = Path.join(tmp_dir, "upload-desktop.mp4")
+      assert :ok = with_path(tmp_dir, fn -> Transcoder.transcode(source, output, variant) end)
+
+      (stub <> ".args")
+      |> File.read!()
+      |> String.split("------\n", trim: true)
+      |> Enum.map(&String.split(&1, "\n", trim: true))
+    end
+
+    @tag :tmp_dir
+    test "bounds what ffmpeg decodes, in the length probe as in the encode", %{tmp_dir: tmp_dir} do
+      variant = [codec: "libx264", max_height: 1080, format: "mp4"]
+      assert [_probe, _encode] = runs = recorded_runs(tmp_dir, variant)
+
+      for args <- runs do
+        # Only options ahead of `-i` apply to the input.
+        {input_options, ["-i" | _rest]} = Enum.split_while(args, &(&1 != "-i"))
+        pairs = Enum.chunk_every(input_options, 2, 1, :discard)
+        assert ["-max_pixels", "36000000"] in pairs
+        assert ["-threads", "4"] in pairs
+      end
+    end
+
+    @tag :tmp_dir
+    test "bounds the variant's width as well as its height", %{tmp_dir: tmp_dir} do
+      variant = [codec: "libx264", max_height: 720, format: "mp4"]
+      [_probe, encode] = recorded_runs(tmp_dir, variant)
+
+      assert ["-vf", scale] = encode |> Enum.drop_while(&(&1 != "-vf")) |> Enum.take(2)
+      assert scale =~ "scale='min(2880,iw)':'min(720,ih)':force_original_aspect_ratio=decrease"
+    end
+
     @tag :tmp_dir
     test "tells ffmpeg not to copy the source's metadata into the variant", %{tmp_dir: tmp_dir} do
       source = Path.join(tmp_dir, "upload.mp4")
