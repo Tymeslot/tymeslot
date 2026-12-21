@@ -37,11 +37,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.AppEnv
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupRules
   alias TymeslotWeb.Helpers.ContextErrors
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   attr :group_bookings_enabled, :boolean, required: true
@@ -62,7 +62,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
 
   @spec group_bookings_section(map()) :: Phoenix.LiveView.Rendered.t()
   def group_bookings_section(%{allowed: false, group_bookings_enabled: false} = assigns) do
-    assigns = assign(assigns, :placeholder_component, placeholder_component())
+    assigns =
+      assign(assigns, :placeholder_component, FeaturePlaceholders.component(:group_bookings))
 
     ~H"""
     <section data-testid="group-bookings-locked">
@@ -260,13 +261,4 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   defp blocker_message({:series, message}), do: message
 
   defp blocker_message({:location, reason}), do: GroupRules.location_message(reason)
-
-  # Bracket access works for both a keyword list and a map. Core leaves the
-  # config unset; the managed overlay registers one.
-  defp placeholder_component do
-    case AppEnv.get_env(:tymeslot, :feature_placeholder_components) do
-      nil -> nil
-      placeholders -> placeholders[:group_bookings]
-    end
-  end
 end

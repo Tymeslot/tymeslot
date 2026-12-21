@@ -14,11 +14,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
 
   alias Ecto.UUID
   alias Phoenix.LiveView
-  alias Tymeslot.AppEnv
   alias Tymeslot.CustomFields.FieldDefinition
   alias TymeslotWeb.Dashboard.Languages.TranslationStatus
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm
   alias TymeslotWeb.Helpers.ContextErrors
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
       assigns
       |> Map.put_new(:allowed, true)
       |> Map.put_new(:translation_status, nil)
-      |> Map.put(:placeholder_component, placeholder_component())
+      |> Map.put(:placeholder_component, FeaturePlaceholders.component(:custom_questions))
 
     {:ok, assign(socket, assigns)}
   end
@@ -251,15 +251,4 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.CustomQuestionsS
   defp human_type("time"), do: dgettext("dashboard_meeting_questions", "Time")
   defp human_type("note"), do: dgettext("dashboard_meeting_questions", "Note")
   defp human_type(other), do: other
-
-  defp placeholder_component do
-    # The :feature_placeholder_components config can be either a keyword list
-    # (the natural shape when written in Mix config) or a map, so we use
-    # bracket access which works for both. SaaS sets this; Core standalone
-    # leaves it unset (nil), which short-circuits the locked branch.
-    case AppEnv.get_env(:tymeslot, :feature_placeholder_components) do
-      nil -> nil
-      placeholders -> placeholders[:custom_questions]
-    end
-  end
 end
