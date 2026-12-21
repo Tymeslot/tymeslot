@@ -34,12 +34,7 @@ defmodule TymeslotWeb.Helpers.ImageUploadErrors do
     )
   end
 
-  def message(:busy) do
-    dgettext(
-      "errors",
-      "We are busy processing other uploads. Please try again in a moment."
-    )
-  end
+  def message(:busy), do: busy_message()
 
   def message(:invalid_file_type) do
     dgettext(
@@ -63,6 +58,15 @@ defmodule TymeslotWeb.Helpers.ImageUploadErrors do
   end
 
   def message(_reason), do: nil
+
+  @doc "The message to show when other uploads leave no room to process this one."
+  @spec busy_message() :: String.t()
+  def busy_message do
+    dgettext(
+      "errors",
+      "We are busy processing other uploads. Please try again in a moment."
+    )
+  end
 
   # Rounded up so an image just over the bound never reads as being at it:
   # 40,008,000 pixels shows as 40.1 megapixels against a limit of 40, not 40.0.

@@ -109,7 +109,7 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
   @spec plan_error(:too_large | :busy | :invalid_file | :no_events | :too_many_events) ::
           String.t()
   def plan_error(:too_large), do: upload_error(:too_large)
-  def plan_error(:busy), do: ImageUploadErrors.message(:busy)
+  def plan_error(:busy), do: ImageUploadErrors.busy_message()
 
   def plan_error(:invalid_file),
     do:
