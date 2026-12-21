@@ -47,13 +47,16 @@ RUN mix assets.deploy
 RUN mix release tymeslot
 
 # --- Runtime ---
-# The same dated Debian snapshot as the builder, so the bundled ERTS finds
-# exactly the libraries it was linked against. Move both dates together.
+# The same dated Debian snapshot as the builder, so the bundled ERTS finds the
+# library series it was linked against. Move both dates together.
 FROM debian:trixie-20261218-slim AS runtime
 
 # libsctp1: from OTP 29 the VM looks for it at every start and, when it is
 # missing, prints a warning to stdout, including from `bin/tymeslot eval`.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+#
+# The upgrade picks up Debian fixes published since the pinned snapshot for the
+# packages already in the base image, which `install` alone leaves as they are.
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     libssl3 \
     libncurses6 \
     libsctp1 \
