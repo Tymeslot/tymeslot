@@ -32,7 +32,10 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccount do
 
   @behaviour ExpectedJobOutcome
 
-  @doc "Enqueues a resync of `stripe_account_id`, unless one ran in the last minute."
+  @doc """
+  Enqueues a resync of `stripe_account_id`, unless one enqueued in the last
+  minute has yet to finish.
+  """
   @spec enqueue(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
   def enqueue(stripe_account_id),
     do: %{stripe_account_id: stripe_account_id} |> new() |> Oban.insert()

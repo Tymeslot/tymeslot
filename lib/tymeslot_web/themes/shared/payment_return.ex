@@ -399,7 +399,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
 
   @doc """
   Re-reads the meeting and its payment after a PubSub broadcast on the
-  payment topic (`:paid` from `CheckoutSessionCompleted`, `:expired` from
+  payment topic (`:paid` from `CheckoutCompleted`, `:expired` from
   `FailAndExpire`), so the page renders what the webhook actually wrote.
 
   Re-fetches the meeting, not just the payment: paid does not always mean

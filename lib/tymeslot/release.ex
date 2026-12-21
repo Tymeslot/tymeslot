@@ -265,7 +265,7 @@ defmodule Tymeslot.Release do
   loss holds too small a refunded total, so the host may refund more than
   is left; one refunded and then lost over the same money since shows the
   refunds as fewer than were made, down to none. For each payment with a
-  lost dispute it sets the refunds made (`refunds_made_cents`) from the
+  lost dispute it sets the refunds made (`stripe_refunded_cents`) from the
   charge, records the dispute's share (`disputed_lost_cents`), and sets the
   refunded total and status to what the two give (never lower than
   before); it changes nothing else on the row. Run it once on a deployment

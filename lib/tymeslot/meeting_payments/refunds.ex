@@ -153,11 +153,11 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   A payment with nothing left, or one `refusal/1` rules out, records no
   refund to make and returns `{:ok, :none}`: the money stays on the host's
   outstanding refunds. A payment under dispute still records the refund,
-  settled `failed` with code `#{@held_by_dispute}` and never sent,
-  which refuses to refund a disputed charge: that is the row an attempt
+  settled `failed` with code `#{@held_by_dispute}` and never sent to
+  the provider, which refuses to refund a disputed charge: that is the row an attempt
   leaves when the dispute opens after the refund was recorded, so whichever
   came first, the dispute's close finds the refund was owed
-  (`Webhooks.ChargeDisputeClosed`). All of this is checked before
+  (`Webhooks.DisputeClosed`). All of this is checked before
   `request_refund/4`, whose refusal would abort a transaction the caller
   holds, so `payment` must be current (as under its row lock); its pending
   refunds are read afresh.

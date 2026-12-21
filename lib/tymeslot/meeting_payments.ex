@@ -252,7 +252,7 @@ defmodule Tymeslot.MeetingPayments do
   Enqueues a background job to re-sync `account` from its provider.
 
   Safe to call on every return from connecting an account: a repeat within a
-  minute does nothing
+  minute does nothing while the first resync has not finished
   (`c:Tymeslot.MeetingPayments.Provider.schedule_resync/1`).
   """
   @spec enqueue_resync_for_account(account()) :: :ok

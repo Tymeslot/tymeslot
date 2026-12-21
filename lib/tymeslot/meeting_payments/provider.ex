@@ -23,7 +23,8 @@ defmodule Tymeslot.MeetingPayments.Provider do
     3. Receive its webhooks on an endpoint of its own, verify them, and
        translate each into a `Provider.Event` for the handler in
        `Tymeslot.MeetingPayments.Webhooks` that acts on it
-       (`Providers.Stripe.Webhooks` does so for Stripe's).
+       (`Providers.Stripe.Webhooks.WebhookRegistry` lists the modules that do so
+       for Stripe's).
 
   ## Identifiers
 
@@ -158,7 +159,8 @@ defmodule Tymeslot.MeetingPayments.Provider do
 
   @doc """
   Schedules a background read of the host's account, recorded with
-  `ConnectAccounts.resync/2`. Repeating it within a minute does nothing.
+  `ConnectAccounts.resync/2`. Repeating it within a minute does nothing
+  while the first read has not finished.
   """
   @callback schedule_resync(account_id :: String.t()) :: {:ok, term()} | {:error, term()}
 

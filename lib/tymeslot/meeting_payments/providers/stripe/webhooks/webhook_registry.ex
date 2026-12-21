@@ -36,9 +36,10 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.WebhookRegistry do
       "checkout.session.completed" => CheckoutSessionCompleted,
       # An asynchronous payment method (e.g. SEPA Direct Debit) that settles
       # after Checkout completes fires this event with the session in its
-      # final "paid" state. Reusing the same handler is safe: its
-      # `payment_status == "paid"` gate is exactly what makes this event
-      # confirmable, and it is idempotent on `last_event_id` like any replay.
+      # final "paid" state. Reusing the same handler is safe: the session
+      # reads as `:paid` (`Objects.checkout/1`), the one state the domain's
+      # `CheckoutCompleted` confirms a booking on, and that handler is
+      # idempotent on `last_event_id` like any replay.
       "checkout.session.async_payment_succeeded" => CheckoutSessionCompleted,
       "checkout.session.async_payment_failed" => CheckoutSessionAsyncPaymentFailed,
       "checkout.session.expired" => CheckoutSessionExpired,
