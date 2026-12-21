@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
 
   require Logger
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -16,9 +17,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.DateTimeUtils.ICal
 
-  # A real calendar averages 25 bytes a line or more, so the largest document
-  # accepted anywhere, a 10 MB feed, stays below this.
-  @max_document_lines 500_000
+  # Google's exports average about 20 bytes a line, the shortest of the real
+  # calendars, so the largest document accepted anywhere, a 10 MB feed, stays
+  # below this.
+  @max_document_lines 600_000
+
+  # The dates all EXDATE and RDATE lines of a document may list between them.
+  # One line can hold millions, each parsed into a date of its own, so the
+  # line limit does not bound them.
+  @max_listed_dates 100_000
 
   # The size from which a document waits its turn to be parsed. Below it, any
   # number at once costs little.
@@ -29,9 +36,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   @doc """
   Parses iCal content and returns a list of events.
 
-  Returns {:ok, events} or {:error, reason}
+  Returns {:ok, events} or {:error, reason}. The reason is `:too_large` for
+  content whose EXDATE and RDATE lines list more than #{@max_listed_dates}
+  dates between them.
   """
-  @spec parse(binary()) :: {:ok, list(map())} | {:error, String.t()}
+  @spec parse(binary()) :: {:ok, list(map())} | {:error, :too_large | String.t()}
   def parse(ical_content) when is_binary(ical_content) do
     start_time = System.monotonic_time()
     size = byte_size(ical_content)
@@ -41,8 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     result =
       if valid_ical_format?(content) do
-        events = extract_events(content)
-        {:ok, events}
+        extract_events(content)
       else
         Logger.error("Invalid iCal format")
         {:error, "Invalid iCal format"}
@@ -73,20 +81,20 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   Parsing holds the document as lines, and as events and dates made from
   them, at many times its own size. So a document of more than
-  #{@max_document_lines} lines is refused unread as `:too_many_lines`, and
+  #{@max_document_lines} lines is refused unread as `:too_large`, and
   those over #{div(@large_document_bytes, 1_000_000)} MB are parsed one at a
   time on each node. One kept waiting longer than
   #{div(@large_document_wait_ms, 1_000)} seconds is `:busy`.
   """
   @spec parse_document(binary()) ::
-          {:ok, list(map())} | {:error, :too_many_lines | :busy | String.t()}
+          {:ok, list(map())} | {:error, :too_large | :busy | String.t()}
   def parse_document(content) when is_binary(content) do
     cond do
       count_lines(content, 1) > @max_document_lines ->
-        {:error, :too_many_lines}
+        {:error, :too_large}
 
       byte_size(content) > @large_document_bytes ->
-        Lock.with_slot(@large_document_lock, @large_document_wait_ms, fn -> parse(content) end)
+        Lock.with_slot(@large_document_lock, large_document_wait_ms(), fn -> parse(content) end)
 
       true ->
         parse(content)
@@ -94,6 +102,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   # Private functions
+
+  defp large_document_wait_ms,
+    do: AppEnv.get_env(:tymeslot, :ical_large_document_wait_ms, @large_document_wait_ms)
 
   # Counts the line endings `LineFolder.unfold_lines/1` splits at.
   defp count_lines(<<"\r\n", rest::binary>>, count), do: count_lines(rest, count + 1)
@@ -125,8 +136,35 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     content
     |> extract_vevent_blocks()
-    |> Enum.map(&parse_event_block(&1, vtimezones))
-    |> Enum.filter(&(&1 != nil))
+    |> parse_event_blocks(vtimezones, @max_listed_dates, [])
+  end
+
+  # `dates_left` is what remains of `@max_listed_dates`. Going over it refuses
+  # the whole content: with some of its exclusions dropped, a series would show
+  # occurrences that were cancelled.
+  defp parse_event_blocks([], _vtimezones, _dates_left, events), do: {:ok, Enum.reverse(events)}
+
+  defp parse_event_blocks([block | rest], vtimezones, dates_left, events) do
+    {lines, subcomponents} = block |> LineFolder.unfold_lines() |> split_subcomponents()
+    dates_left = dates_left - count_listed_dates(lines)
+
+    if dates_left < 0 do
+      {:error, :too_large}
+    else
+      events =
+        case parse_event(lines, subcomponents, vtimezones) do
+          nil -> events
+          event -> [event | events]
+        end
+
+      parse_event_blocks(rest, vtimezones, dates_left, events)
+    end
+  end
+
+  defp count_listed_dates(lines) do
+    lines
+    |> Enum.filter(&(property_line?(&1, "EXDATE") or property_line?(&1, "RDATE")))
+    |> Enum.sum_by(fn line -> for <<char <- line>>, char == ?,, reduce: 1, do: (n -> n + 1) end)
   end
 
   defp extract_vevent_blocks(content) do
@@ -142,9 +180,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     |> Enum.filter(&(&1 != nil))
   end
 
-  defp parse_event_block(event_block, vtimezones) do
-    {lines, subcomponents} = event_block |> LineFolder.unfold_lines() |> split_subcomponents()
-
+  defp parse_event(lines, subcomponents, vtimezones) do
     # Extract properties
     uid = extract_property(lines, "UID")
     recurrence_rule = extract_property(lines, "RRULE")
@@ -271,8 +307,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       else: take_component(rest, depth, [line | acc])
   end
 
+  # Upcases no more than the marker's length: a line can be megabytes long,
+  # and upcasing one takes many times its size.
   defp component_boundary?(line, marker),
-    do: line |> String.upcase() |> String.starts_with?(marker)
+    do: line |> binary_slice(0, byte_size(marker)) |> String.upcase() == marker
 
   defp extract_alarms(components) do
     for [first | _rest] = lines <- components, String.upcase(first) == "BEGIN:VALARM" do
@@ -646,15 +684,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # value read as DTSTART is (its TZID, VALUE=DATE, or UTC).
   defp extract_date_list(lines, property, vtimezones) do
     lines
-    |> Enum.filter(fn line ->
-      String.starts_with?(line, property <> ":") or String.starts_with?(line, property <> ";")
-    end)
+    |> Enum.filter(&property_line?(&1, property))
     |> Enum.flat_map(fn line ->
       timezone = extract_timezone_param(line)
       value = line |> String.split(":", parts: 2) |> List.last() |> String.trim()
 
       value
-      |> String.split(",")
+      |> String.split(",", trim: true)
       |> Enum.map(fn str ->
         parse_datetime_property(%{value: String.trim(str), timezone: timezone}, vtimezones)
       end)

@@ -77,7 +77,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
     end
 
     test "rejects a feed of more lines than a calendar of that size holds" do
-      stub_ics(String.replace(@ics, "SUMMARY:Retro\n", String.duplicate("X:\n", 500_000)))
+      stub_ics(String.replace(@ics, "SUMMARY:Retro\n", String.duplicate("X:\n", 600_000)))
 
       assert {:error, :too_large} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
@@ -207,6 +207,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       {:not_found, "404"},
       {:invalid_ics, ".ics"},
       {:too_large, "too large"},
+      {:busy, "Tymeslot is busy"},
       {:too_many_redirects, "redirected too many"},
       {:missing_url, "Enter"},
       {{:blocked, "URL resolves to a private or local network address"}, "blocked"},

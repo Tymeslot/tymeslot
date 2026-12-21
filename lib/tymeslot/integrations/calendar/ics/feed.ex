@@ -42,7 +42,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   @typedoc """
   Why a feed could not be read. `:unauthorised` is the one the sync worker
   treats as terminal: a feed URL that starts refusing us is revoked or
-  rotated, and no amount of retrying brings it back.
+  rotated, and no amount of retrying brings it back. `:busy` says nothing
+  about the feed: other large calendars were being read on this node, and the
+  worker waits its turn again.
   """
   @type error ::
           :unauthorised
@@ -176,6 +178,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp msgid(:too_large),
     do: dgettext_noop("integrations_calendar", "That calendar feed is too large to process.")
 
+  # This node's own load, nothing about the feed.
+  defp msgid(:busy),
+    do:
+      dgettext_noop(
+        "integrations_calendar",
+        "Tymeslot is busy reading other large calendars. Please try again in a moment."
+      )
+
   defp msgid(:too_many_redirects),
     do:
       dgettext_noop(
@@ -295,11 +305,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
       {:ok, events} ->
         {:ok, events}
 
-      {:error, :too_many_lines} ->
-        {:error, :too_large}
-
-      {:error, :busy} ->
-        {:error, :busy}
+      {:error, reason} when reason in [:too_large, :busy] ->
+        {:error, reason}
 
       {:error, reason} ->
         Logger.warning("Subscribed calendar feed did not parse as iCalendar",

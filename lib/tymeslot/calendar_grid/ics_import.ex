@@ -306,8 +306,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     if String.valid?(content) do
       case ICalParser.parse_document(content) do
         {:ok, raw_events} -> {:ok, raw_events}
-        {:error, :too_many_lines} -> {:error, :too_large}
-        {:error, :busy} -> {:error, :busy}
+        {:error, reason} when reason in [:too_large, :busy] -> {:error, reason}
         {:error, _reason} -> {:error, :invalid_file}
       end
     else

@@ -26,17 +26,41 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserDocumentTest do
     end
 
     # The six lines around the padding count too.
-    test "reads a document of 500,000 lines" do
+    test "reads a document of 600,000 lines" do
       assert {:ok, [%{uid: "one"}]} =
-               ICalParser.parse_document(document(List.duplicate("X:", 499_994)))
+               ICalParser.parse_document(document(List.duplicate("X:", 599_994)))
     end
 
     test "refuses one more line, however the lines end" do
-      content = document(List.duplicate("X:", 499_995))
+      content = document(List.duplicate("X:", 599_995))
 
       for ending <- ["\r\n", "\n", "\r"] do
         assert content |> String.replace("\r\n", ending) |> ICalParser.parse_document() ==
-                 {:error, :too_many_lines}
+                 {:error, :too_large}
+      end
+    end
+
+    test "reads 100,000 excluded and added dates, however they are spread" do
+      dates = fn count -> "20260811" |> List.duplicate(count) |> Enum.join(",") end
+
+      content =
+        document(["EXDATE;VALUE=DATE:" <> dates.(60_000), "RDATE;VALUE=DATE:" <> dates.(40_000)])
+
+      assert {:ok, [%{exdates: exdates, rdates: rdates}]} = ICalParser.parse_document(content)
+      assert length(exdates) == 60_000
+      assert length(rdates) == 40_000
+    end
+
+    test "refuses more dates than that, blank, folded or spread over events" do
+      half = String.duplicate(",", 50_000)
+      event = ["END:VEVENT", "BEGIN:VEVENT", "UID:two", "DTSTART:20260811T090000Z"]
+
+      for lines <- [
+            ["EXDATE:" <> String.duplicate(",", 100_000)],
+            ["EXD\r\n ATE:" <> half <> "\r\n " <> half],
+            ["EXDATE:" <> half] ++ event ++ ["RDATE:" <> half]
+          ] do
+        assert ICalParser.parse_document(document(lines)) == {:error, :too_large}
       end
     end
 

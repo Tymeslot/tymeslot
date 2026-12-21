@@ -150,7 +150,7 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       padded = timed("a", "Padded", "20260810T090000Z", "20260810T100000Z", [])
 
       content =
-        ics([String.replace(padded, "\r\nEND:", String.duplicate("\rX:", 500_000) <> "\r\nEND:")])
+        ics([String.replace(padded, "\r\nEND:", String.duplicate("\rX:", 600_000) <> "\r\nEND:")])
 
       assert byte_size(content) < IcsImport.max_bytes()
       assert IcsImport.plan(content) == {:error, :too_large}
