@@ -12,6 +12,10 @@ Tymeslot.Test.AdminBootstrapHelpers.close!()
 # Clear out jobs a migration committed (see Tymeslot.Test.SuiteConfig).
 Tymeslot.Test.SuiteConfig.discard_committed_jobs!()
 
+# Keep enqueued jobs' ids apart from the ones Oban.Testing makes up (see
+# Tymeslot.Test.SuiteConfig).
+Tymeslot.Test.SuiteConfig.separate_job_ids!()
+
 Ecto.Adapters.SQL.Sandbox.mode(Tymeslot.Repo, :manual)
 
 # Mox mocks are defined once, at compile time, in
