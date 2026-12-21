@@ -478,6 +478,9 @@ defmodule Tymeslot.Auth do
   delivering their own email (e.g. a 24-hour reminder). The raw token is never stored, and
   an existing one may have expired (see `Tymeslot.Auth.AccountTokens.ttl_seconds/1`), so
   callers must regenerate before building any verification link.
+
+  The token is bound to no browser (`Tymeslot.Auth.SignupBrowser`), so its link
+  verifies the address and leaves the reader to log in themselves.
   """
   @spec regenerate_verification_token(integer()) :: {:ok, String.t()} | {:error, atom()}
   def regenerate_verification_token(user_id) do

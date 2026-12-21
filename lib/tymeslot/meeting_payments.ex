@@ -4,13 +4,13 @@ defmodule Tymeslot.MeetingPayments do
 
   Covers the host's account with their payment provider, its lifecycle and
   status, refunds, and the host's currency. Which providers there are, and
-  what one has to do, is `Tymeslot.MeetingPayments.Provider`. Two public siblings carry the rest of the domain:
-  `Tymeslot.MeetingPayments.Checkout`, for taking a payment (opening,
-  abandoning and reading the outcome of a checkout, and releasing a booking
-  held while it was open), and `Tymeslot.MeetingPayments.BookingPayments`,
-  for reading payment records. External callers (web, workers, email
-  templates, cross-domain modules) use this module or those two; every
-  other submodule is internal.
+  what one has to do, is `Tymeslot.MeetingPayments.Provider`. Two public
+  siblings carry the rest of the domain: `Tymeslot.MeetingPayments.Checkout`,
+  for taking a payment (opening, abandoning and reading the outcome of a
+  checkout, and releasing a booking held while it was open), and
+  `Tymeslot.MeetingPayments.BookingPayments`, for reading payment records.
+  External callers (web, workers, email templates, cross-domain modules) use
+  this module or those two; every other submodule is internal.
 
   ## Public struct types
 

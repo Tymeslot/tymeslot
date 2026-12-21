@@ -14,11 +14,12 @@ defmodule Tymeslot.ThemeCustomizations.Assets do
   with its job: if the job cannot be queued, nothing changes and the
   video it would have replaced stays as it was. A save that fails or is
   rolled back deletes the file it stored (`FileLifecycle.discard_upload/2`).
-  Errors come back as translated, user-facing messages, except an image
-  refused by `Tymeslot.Media.ImageMetadata.strip/3` for its size
-  (`{:image_too_large, oversize}`) or because the node is busy with other
-  uploads (`:busy`): those keep the reason, whose message depends on the
-  figures it carries and is worded by the web layer.
+  Errors come back as translated, user-facing messages, except two that keep
+  the reason for the web layer to word: an image refused by
+  `Tymeslot.Media.ImageMetadata.strip/3` for its size
+  (`{:image_too_large, oversize}`), whose message depends on the figures it
+  carries, and an image or video refused because the node is busy with other
+  uploads (`:busy`).
 
   The web layer calls this from inside `consume_uploaded_entries/3`, because
   the temporary upload is deleted as soon as that callback returns.

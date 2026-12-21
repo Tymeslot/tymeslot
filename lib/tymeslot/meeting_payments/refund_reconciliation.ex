@@ -1,8 +1,8 @@
 defmodule Tymeslot.MeetingPayments.RefundReconciliation do
   @moduledoc """
   What a payment's recorded refunds (`RefundSchema`) need, given the refunds
-  the provider reports for its charge (`Provider.Refund`). Pure; `Refunds.reconcile/2` carries the
-  plan out.
+  the provider reports for its charge (`Provider.Refund`). Pure;
+  `Refunds.reconcile/2` carries the plan out.
 
   A reported refund belongs to the row it names (`row_id`), unless that row
   records a different refund of the provider's, and otherwise to the row

@@ -10,8 +10,9 @@ defmodule Tymeslot.Integrations.Shared.Lock do
   prevent. Holders are monitored, so a crashed one frees its lock.
 
   A holder that hangs without crashing therefore keeps its key for good, so
-  callers must bound their own work under the lock (`Media.ImageMetadata.strip/3`,
-  whose one global key every caller shares, is the sharpest case).
+  callers must bound their own work under the lock. The callers of
+  `with_slot/3` are the sharpest case, since each kind of work has one key
+  that every caller on the node shares.
   """
 
   use GenServer

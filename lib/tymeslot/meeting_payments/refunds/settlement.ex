@@ -45,13 +45,13 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   @type settled :: {:ok, RefundSchema.t(), :settled | :already_settled}
 
   @doc """
-  Records `refund` as made at the provider as `made`, in one short
-  transaction under its payment's row lock: the refund is settled
-  `succeeded`, the payment's refunds made raised by its amount, up to
-  the charge's refunded total (`RefundedTotal.with_refund_made/3`), its
-  refunded total with them, and the attendee's email enqueued.
-  `made` must carry that total (`charge_refunded_cents`), or nothing is
-  recorded and `{:error, :charge_not_expanded}` is returned.
+  Records `refund` as made at the provider as `made`, in one short transaction
+  under its payment's row lock: the refund is settled `succeeded`, the
+  payment's refunds made raised by its amount, up to the charge's refunded
+  total (`RefundedTotal.with_refund_made/3`), its refunded total with them,
+  and the attendee's email enqueued. `made` must carry that total
+  (`charge_refunded_cents`), or nothing is recorded and
+  `{:error, :charge_not_expanded}` is returned.
 
   A refund settled `failed` is settled again, since money the provider moved
   stands, and its reversal is reported (`FailureNotice.reversed/2`),
@@ -109,9 +109,8 @@ defmodule Tymeslot.MeetingPayments.Refunds.Settlement do
   Settles a pending `refund` `failed` with `code`, as the provider reported
   its refund `provider_refund_id` ending (`nil` for one never made), and
   reports it (`FailureNotice.deliver/2`). Not fenced by an attempt's claim:
-  the provider's word decides, whichever attempt
-  holds the refund. One already settled is
-  `{:ok, refund, :already_settled}`, reported no further.
+  the provider's word decides, whichever attempt holds the refund. One already
+  settled is `{:ok, refund, :already_settled}`, reported no further.
   """
   @spec settle_failed(RefundSchema.t(), String.t() | nil, String.t()) ::
           settled() | {:error, term()}

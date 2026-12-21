@@ -5,12 +5,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.LockedPayment do
 
   Handlers resolve their row (`PaymentLookup`) before any transaction opens,
   and several different events move the same row: a completed checkout, the
-  reconciler's report of it under its own event id, refunds, disputes. Deciding from the resolved
-  copy lets one handler write over what another committed in between. Here
-  the row is locked (`SELECT … FOR UPDATE`) inside the transaction, the
-  `last_event_id` replay guard is checked again on the locked row, and only
-  then is the change decided, so concurrent handlers of one payment run one
-  after the other and each sees what the previous one committed.
+  reconciler's report of it under its own event id, refunds, disputes.
+  Deciding from the resolved copy lets one handler write over what another
+  committed in between. Here the row is locked (`SELECT … FOR UPDATE`) inside
+  the transaction, the `last_event_id` replay guard is checked again on the
+  locked row, and only then is the change decided, so concurrent handlers of
+  one payment run one after the other and each sees what the previous one
+  committed.
 
   Lock order. A booking payment (one meeting): the organiser's schedule
   lock first (taken only by a late completion recovering an expired

@@ -13,13 +13,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeOpened do
   `disputed` would leave it there for good, and the host has nothing to
   answer.
 
-  A dispute the payment already records as closed is ignored too. A
-  provider can deliver the opening after the close that settled it (out of order, or as a retry of a failed delivery), and
-  the late event still carries the open status it was created with.
-  Applying it would reopen a settled dispute that no further event will
-  close, and email the host about it a second time. The guard keys on the
-  dispute id (`provider_dispute_id`, `dispute_closed_at`), not on the row's
-  status: a refund keeps a payment `disputed`, so the status
+  A dispute the payment already records as closed is ignored too. A provider
+  can deliver the opening after the close that settled it (out of order, or as
+  a retry of a failed delivery), and the late event still carries the open
+  status it was created with. Applying it would reopen a settled dispute that
+  no further event will close, and email the host about it a second time. The
+  guard keys on the dispute id (`provider_dispute_id`, `dispute_closed_at`),
+  not on the row's status: a refund keeps a payment `disputed`, so the status
   alone cannot tell a live dispute from a stale event.
 
   Idempotent on `last_event_id`.

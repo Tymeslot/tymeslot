@@ -35,7 +35,8 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   For a host who has just finished a step in the provider's own dashboard,
   where no return link brings them back, so that the payments page can show
   the result without waiting for a webhook. Rate limited per host, since each
-  check is an API call. A host with no account yet has nothing to check (`{:error, :not_found}`).
+  check is an API call. A host with no account yet has nothing to check
+  (`{:error, :not_found}`).
   """
   @spec refresh_for_user(integer()) ::
           :ok

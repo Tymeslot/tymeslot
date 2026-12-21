@@ -464,9 +464,9 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   Only the provider's checkout is expired here. The provider then reports it
   expired, and the handler of that event (`Webhooks.FailAndExpire`) fails the
   payment, expires the held meeting and announces it, exactly as for a
-  checkout that lapsed. A checkout completed already cannot be expired, so a payment that beat this call is confirmed as usual, and
-  one completed after it cannot happen. Returns `:ok` when there was nothing
-  open to expire.
+  checkout that lapsed. A checkout completed already cannot be expired, so a
+  payment that beat this call is confirmed as usual, and one completed after it
+  cannot happen. Returns `:ok` when there was nothing open to expire.
   """
   @spec abandon_checkout(String.t()) :: :ok | {:error, term()}
   def abandon_checkout(meeting_id), do: with_open_checkout(meeting_id, &expire_checkout/1)

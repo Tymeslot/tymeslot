@@ -165,7 +165,8 @@ defmodule TymeslotWeb.OAuthFlow do
 
   @doc """
   Handles the callback of a flow started from an invitation by
-  `authorize_link/3`: checks the flow's state, lets the domain link the identity to the invited account
+  `authorize_link/3`: checks the flow's state, lets the domain link the
+  identity to the invited account
   (`Tymeslot.Auth.Invitations.accept_with_provider/6`), and signs it in.
   """
   @spec handle_invitation_callback(Plug.Conn.t(), oauth_callback_params(), String.t()) ::
@@ -259,10 +260,11 @@ defmodule TymeslotWeb.OAuthFlow do
     |> carry(conn, provider)
   end
 
-  # One count per callback that reaches the flow, sign-in or invitation; one
-  # refused before it is counted by `OAuthController`. A callback that
-  # sends the visitor on to register succeeded as far as the provider is
-  # concerned; one that finds an unverified account is refused a session.
+  # One count per callback that reaches the flow: a sign-in, an invitation or a
+  # sign-up link; one refused before it is counted by `OAuthController`. A
+  # callback that sends the visitor on to register succeeded as far as the
+  # provider is concerned; one that finds an unverified account is refused a
+  # session.
   defp report_callback(result, provider) do
     {outcome, reason} = callback_outcome(result)
     Telemetry.oauth_completed(provider, outcome, reason)

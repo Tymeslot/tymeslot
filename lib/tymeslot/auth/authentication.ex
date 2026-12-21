@@ -16,7 +16,9 @@ defmodule Tymeslot.Auth.Authentication do
     - email: String.t() (user email)
     - password: String.t() (user password)
     - opts: Keyword list; `:ip` and `:user_agent` identify the client for
-      the rate limit, the lockout tracker and the audit trail
+      the rate limit, the lockout tracker and the audit trail, and `:browser`
+      (`Tymeslot.Auth.SignupBrowser`) is the one a verification link sent
+      from here will sign in
 
   ## Returns
     - {:ok, user, flash_info} on success
