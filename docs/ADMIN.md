@@ -190,7 +190,7 @@ The charts keep no history. Each starts empty when the page opens and shows only
 
 ## Errors dashboard
 
-Admins can look through the errors Tymeslot has recorded at `/admin/errors`, also linked beside the tabs on the admin page. Errors of the same kind from the same place in the code are grouped into one entry, which shows when it last happened, its stack trace and the context of each occurrence. Email addresses, credentials and visitors' IP addresses are removed from that context before it is stored.
+Admins can look through the errors Tymeslot has recorded at `/admin/errors`, also linked beside the tabs on the admin page. Errors of the same kind from the same place in the code are grouped into one entry, which shows when it last happened, its stack trace and the context of each occurrence. Email addresses, credentials and visitors' IP addresses are removed from that context before it is stored. With `ERROR_TRACKING_ENABLED=false` nothing is recorded, so the page shows no new errors.
 
 - **Resolve** marks an error as dealt with. If it happens again it returns to unresolved and, with admin alerts on, you are alerted again. An error not seen for 30 days is resolved automatically, and deleted 30 days later.
 - **Mute** keeps recording an error but stops its alerts, for a known error you have accepted. Deleting a muted error deletes its mute with it, so if it returns after that you are alerted as for a new one.

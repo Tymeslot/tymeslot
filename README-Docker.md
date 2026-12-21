@@ -644,7 +644,7 @@ OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for both Out
 
 ### Error tracking
 
-Tymeslot records every unexpected error, process crash and failed background job in its own database, with the user id and the request, LiveView or job it happened in (request path, parameters and headers included; credentials, tokens, cookies, email addresses and the client's IP address are redacted first). Nothing leaves your server unless you enable admin alert emails. Records of an error not seen for 30 days are resolved, and deleted 30 days later.
+Tymeslot records every unexpected error, process crash and failed background job in its own database, with the user id and the request, LiveView or job it happened in (request path, parameters and headers included; credentials, tokens, cookies, email addresses and the client's IP address are redacted first). Nothing leaves your server unless you enable admin alert emails. Records of an error not seen for 30 days are resolved, and deleted 30 days later. Admins can look through them, resolve them and mute them at `/admin/errors` ([admin guide](docs/ADMIN.md#errors-dashboard)).
 
 To store nothing, set:
 

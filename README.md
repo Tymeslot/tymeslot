@@ -136,7 +136,7 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 | **Automation** | HMAC-signed webhooks for eleven events, such as `meeting.created`, `meeting.cancelled` and `meeting.rescheduled`, for n8n, Zapier, Make or your backend; Slack and Telegram notifications. |
 | **Embed** | Inline, popup or floating button. Tokens are signed and domain-locked. |
 | **Payments** | Optional paid bookings through Stripe Connect, off by default and fee-free for self-hosters. [Setup →](https://tymeslot.app/docs/stripe-self-hosting?utm_source=github&utm_medium=readme&utm_campaign=core) |
-| **Analytics** | Cookieless booking-page visits, sources and conversion, off until you switch it on in the [admin settings](docs/ADMIN.md) |
+| **Analytics** | Cookieless booking-page visits, sources and conversion, off until you switch it on in the [admin settings](docs/ADMIN.md). |
 | **Sign-in & admin** | Email and password, Google, GitHub, generic OAuth/OIDC (Keycloak, Authentik, Okta, Azure AD). Toggle registration and password sign-in from `/admin` without a redeploy. |
 | **Privacy & security** | No third-party trackers or pixels, credentials encrypted at rest, rate-limited public endpoints, CSRF protection and signed tokens. |
 | **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian and European Portuguese, and Spanish, across the dashboard, booking pages and every email; Dutch on booking pages and in the emails your guests receive. |
