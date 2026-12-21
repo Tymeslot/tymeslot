@@ -120,6 +120,10 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
     honeypot_booking_form(view, "http://bot.example")
 
+    # The step component relays the submit to the LiveView as a message, so it
+    # may still be unhandled when `render_submit/1` returns; a render waits for it.
+    render(view)
+
     assert_received {[:tymeslot, :booking, :submission_blocked], ^ref, %{count: 1}, metadata}
     assert metadata == %{reason: :honeypot}
     refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
