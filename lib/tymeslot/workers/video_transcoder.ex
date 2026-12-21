@@ -63,8 +63,9 @@ defmodule Tymeslot.Workers.VideoTranscoder do
   @behaviour ExpectedJobOutcome
 
   # The upload was removed or replaced before its transcode finished; the
-  # current video, if any, has a job of its own. A missing ffmpeg is the
-  # operator's to fix, and is recorded.
+  # current video, if any, has a job of its own. One whose frames are too large
+  # is for its owner to replace. A missing ffmpeg is the operator's to fix, and
+  # is recorded.
   @source_gone "Video source no longer present"
   @replaced "Video replaced before its transcode finished"
   @timed_out "Video encode timed out"
@@ -73,7 +74,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
-    do: reason in [@source_gone, @replaced]
+    do: reason in [@source_gone, @replaced, @frame_too_large]
 
   # Every variant gets its own bound inside the transcoder; this is the
   # backstop for the job as a whole, with room for the status writes and

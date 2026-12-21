@@ -265,11 +265,13 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
         {:error, :frame_too_large}
       end)
 
-      assert {:cancel, "Video frames too large to encode"} =
+      assert {:cancel, "Video frames too large to encode" = reason} =
                perform_job(VideoTranscoder, args(customization, "uploads/test-video.mp4"),
                  attempt: 1
                )
 
+      # The owner's to fix, so not recorded for the operator.
+      assert VideoTranscoder.expected_outcome?(reason)
       assert statuses(customization) == %{@field => "failed"}
     end
   end
