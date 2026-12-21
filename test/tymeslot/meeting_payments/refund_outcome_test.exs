@@ -19,4 +19,9 @@ defmodule Tymeslot.MeetingPayments.RefundOutcomeTest do
                {:failed, unquote(code), "re_1"}
     end
   end
+
+  test "a refund in a state the provider does not document is read again later" do
+    assert RefundOutcome.of_refund(%Refund{id: "re_1", state: :unknown}) ==
+             {:retry, {:unknown_refund_state, "re_1"}}
+  end
 end

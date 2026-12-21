@@ -7,7 +7,9 @@ defmodule Tymeslot.MeetingPayments.RefundOutcome do
     * `{:retry, reason}`: a later attempt may succeed, and the provider
       stored no answer under the request's idempotency key, so the next
       attempt sends the same key. The provider may have made the refund all
-      the same.
+      the same. So is a refund it answered with in a state it does not
+      document: the refund exists, so failing it would free its share of the
+      balance for a second one, and a later attempt reads it again.
     * `{:retry_new_key, reason}`: a later attempt may succeed, but the
       provider stored an answer under the key that a resend would only
       replay. The next attempt re-reads the charge's refunds and sends under
@@ -44,4 +46,6 @@ defmodule Tymeslot.MeetingPayments.RefundOutcome do
 
   def of_refund(%Refund{state: state, id: id} = refund) when state in [:failed, :canceled],
     do: {:failed, Refund.failure_code(refund), id}
+
+  def of_refund(%Refund{state: :unknown, id: id}), do: {:retry, {:unknown_refund_state, id}}
 end

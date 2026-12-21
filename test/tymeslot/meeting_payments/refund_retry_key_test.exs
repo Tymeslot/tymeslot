@@ -140,6 +140,64 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
     end
   end
 
+  describe "a refund Stripe made in a status it does not document" do
+    test "stays pending, and is adopted once Stripe reports one it does", %{payment: payment} do
+      StripeStub.expect(:create_refund, fn request ->
+        request
+        |> StripeStubResponses.refund("re_UNDOCUMENTED")
+        |> Map.put("status", "under_review")
+      end)
+
+      assert {:pending, refund} = Refunds.refund_now(payment, 2_000, :host, [])
+      assert %{status: :pending, executing_until: nil} = RefundQueries.get(refund.id)
+      assert %{refunded_amount_cents: 0} = Repo.reload!(payment)
+
+      made =
+        StripeFixtures.object("refund_with_charge", %{
+          "id" => "re_UNDOCUMENTED",
+          "amount" => 2_000,
+          "status" => "succeeded",
+          "metadata" => %{"tymeslot_refund_id" => refund.id},
+          "charge" => %{"amount_refunded" => 2_000}
+        })
+
+      StripeStub.expect(:list_refunds, StripeFixtures.list([made]))
+
+      assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
+
+      assert [_only_request] = StripeStub.requests(:create_refund)
+
+      assert %{status: :succeeded, provider_refund_id: "re_UNDOCUMENTED"} =
+               RefundQueries.get(refund.id)
+
+      assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
+    end
+
+    test "is reported stuck, not failed, when the last attempt still finds it so",
+         %{payment: payment} do
+      refund = insert(:booking_payment_refund, booking_payment: payment, amount_cents: 2_000)
+
+      made =
+        StripeFixtures.object("refund_with_charge", %{
+          "id" => "re_UNDOCUMENTED",
+          "amount" => 2_000,
+          "status" => "under_review",
+          "metadata" => %{"tymeslot_refund_id" => refund.id},
+          "charge" => %{"amount_refunded" => 0}
+        })
+
+      StripeStub.expect(:list_refunds, StripeFixtures.list([made]))
+
+      assert {:error, :pending} =
+               perform_job(ExecuteRefund, %{refund_id: refund.id}, attempt: 10)
+
+      assert %{status: :pending} = RefundQueries.get(refund.id)
+      refund_id = refund.id
+      assert_received {:send_alert, :refund_stuck, %{refund_id: ^refund_id}}
+      refute_received {:send_alert, :refund_failed, _payload}
+    end
+  end
+
   describe "a request Stripe answered with a stored 5xx" do
     test "is followed by a later attempt under a new key, not at once", %{payment: payment} do
       StripeStub.expect(:create_refund, {:error_fixture, "api_error"})
