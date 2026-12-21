@@ -49,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
           | :not_found
           | :too_large
           | :invalid_ics
+          | :busy
           | :too_many_redirects
           | :missing_url
           | {:http_status, pos_integer()}
@@ -290,9 +291,15 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp within_size_limit(_body), do: {:error, :invalid_ics}
 
   defp parse(body) do
-    case ICalParser.parse(body) do
+    case ICalParser.parse_document(body) do
       {:ok, events} ->
         {:ok, events}
+
+      {:error, :too_many_lines} ->
+        {:error, :too_large}
+
+      {:error, :busy} ->
+        {:error, :busy}
 
       {:error, reason} ->
         Logger.warning("Subscribed calendar feed did not parse as iCalendar",

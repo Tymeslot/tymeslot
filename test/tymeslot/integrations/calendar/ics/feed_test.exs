@@ -76,6 +76,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       assert {:error, :invalid_ics} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 
+    test "rejects a feed of more lines than a calendar of that size holds" do
+      stub_ics(String.replace(@ics, "SUMMARY:Retro\n", String.duplicate("X:\n", 500_000)))
+
+      assert {:error, :too_large} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+    end
+
     test "rejects a feed larger than the size cap" do
       oversized = String.duplicate("x", Feed.max_feed_bytes() + 1)
       stub_ics(oversized)

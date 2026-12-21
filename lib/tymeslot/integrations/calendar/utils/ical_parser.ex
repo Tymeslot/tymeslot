@@ -10,10 +10,21 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Integrations.Calendar.VTimezone
+  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.DateTimeUtils.ICal
+
+  # A real calendar averages 25 bytes a line or more, so the largest document
+  # accepted anywhere, a 10 MB feed, stays below this.
+  @max_document_lines 500_000
+
+  # The size from which a document waits its turn to be parsed. Below it, any
+  # number at once costs little.
+  @large_document_bytes 1_000_000
+  @large_document_lock {:ical_parser, :large_document}
+  @large_document_wait_ms 30_000
 
   @doc """
   Parses iCal content and returns a list of events.
@@ -56,7 +67,42 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       {:error, "Parse error: #{inspect(error)}"}
   end
 
+  @doc """
+  As `parse/1`, for a whole document from outside: an uploaded file or a
+  published feed, which may be megabytes long and crafted to be costly.
+
+  Parsing holds the document as lines, and as events and dates made from
+  them, at many times its own size. So a document of more than
+  #{@max_document_lines} lines is refused unread as `:too_many_lines`, and
+  those over #{div(@large_document_bytes, 1_000_000)} MB are parsed one at a
+  time on each node. One kept waiting longer than
+  #{div(@large_document_wait_ms, 1_000)} seconds is `:busy`.
+  """
+  @spec parse_document(binary()) ::
+          {:ok, list(map())} | {:error, :too_many_lines | :busy | String.t()}
+  def parse_document(content) when is_binary(content) do
+    cond do
+      count_lines(content, 1) > @max_document_lines ->
+        {:error, :too_many_lines}
+
+      byte_size(content) > @large_document_bytes ->
+        Lock.with_slot(@large_document_lock, @large_document_wait_ms, fn -> parse(content) end)
+
+      true ->
+        parse(content)
+    end
+  end
+
   # Private functions
+
+  # Counts the line endings `LineFolder.unfold_lines/1` splits at.
+  defp count_lines(<<"\r\n", rest::binary>>, count), do: count_lines(rest, count + 1)
+
+  defp count_lines(<<char, rest::binary>>, count) when char in [?\r, ?\n],
+    do: count_lines(rest, count + 1)
+
+  defp count_lines(<<_char, rest::binary>>, count), do: count_lines(rest, count)
+  defp count_lines(<<>>, count), do: count
 
   defp normalize_content(content) do
     content

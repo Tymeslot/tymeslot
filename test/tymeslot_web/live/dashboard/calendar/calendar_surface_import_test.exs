@@ -235,6 +235,23 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportTest do
       refute has_element?(lv, ~s([data-testid="calendar-import-progress"]))
     end
 
+    test "refuses to read another file once the organiser has had too many read", %{
+      conn: conn,
+      user: user
+    } do
+      Enum.find(
+        Stream.repeatedly(fn -> RateLimiter.check(:calendar_ics_read, user.id) end),
+        &match?({:error, :rate_limited, _message}, &1)
+      )
+
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+      open_import(lv)
+      upload(lv, @two_events)
+
+      assert lv |> element(~s([data-testid="calendar-import-error"])) |> render() =~
+               "Too many imports."
+    end
+
     test "closing a running import hides it; reopening shows its progress; the end is toasted",
          %{conn: conn} do
       test_pid = self()

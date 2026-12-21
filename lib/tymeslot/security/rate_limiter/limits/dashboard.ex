@@ -154,6 +154,15 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Dashboard do
       window_ms: @hour,
       operation: "calendar ics import"
     ],
+    # Reading a file to plan its import, which each file picked and each
+    # cutoff tried does; far more work than its size suggests.
+    calendar_ics_read: [
+      prefix: "calendar_ics_read",
+      scope: :user,
+      limit: 30,
+      window_ms: @hour,
+      operation: "calendar ics read"
+    ],
     calendar_event_move: [
       prefix: "calendar_event_move",
       scope: :user,

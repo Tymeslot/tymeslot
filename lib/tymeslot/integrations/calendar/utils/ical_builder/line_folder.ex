@@ -27,7 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder do
   @spec unfold_lines(String.t()) :: [String.t()]
   def unfold_lines(ical_string) do
     ical_string
-    |> String.split(~r/\r\n|\r|\n/)
+    |> String.split(["\r\n", "\r", "\n"])
     |> Enum.reduce([], &unfold_line/2)
     |> Enum.reverse()
   end

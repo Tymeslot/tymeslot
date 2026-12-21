@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.IcsImport
   alias Tymeslot.Utils.LocaleFormat
+  alias TymeslotWeb.Helpers.ImageUploadErrors
 
   @upload :ics_file
 
@@ -105,8 +106,10 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
   Why a file could not be planned. A file `{:too_many_events, overview}` can
   still be narrowed, which the import modal offers instead of a message.
   """
-  @spec plan_error(:too_large | :invalid_file | :no_events | :too_many_events) :: String.t()
+  @spec plan_error(:too_large | :busy | :invalid_file | :no_events | :too_many_events) ::
+          String.t()
   def plan_error(:too_large), do: upload_error(:too_large)
+  def plan_error(:busy), do: ImageUploadErrors.message(:busy)
 
   def plan_error(:invalid_file),
     do:
