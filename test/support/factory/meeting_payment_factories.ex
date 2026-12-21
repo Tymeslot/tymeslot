@@ -56,6 +56,7 @@ defmodule Tymeslot.Factory.MeetingPaymentFactories do
       @spec booking_payment_factory(map()) :: BookingPaymentSchema.t()
       def booking_payment_factory(attrs) do
         %BookingPaymentSchema{
+          provider: :stripe,
           provider_account_id: sequence(:bp_stripe_account_id, &"acct_#{&1}"),
           host_user_id: sequence(:bp_host_user_id, & &1),
           host_email: sequence(:bp_host_email, &"host#{&1}@test.com"),

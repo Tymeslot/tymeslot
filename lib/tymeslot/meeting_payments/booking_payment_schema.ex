@@ -35,7 +35,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
-          provider: ProviderKey.t(),
+          provider: ProviderKey.t() | nil,
           provider_account_id: String.t() | nil,
           host_user_id: integer() | nil,
           host_email: String.t() | nil,
@@ -71,7 +71,9 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
         }
 
   schema "booking_payments" do
-    field :provider, Ecto.Enum, values: ProviderKey.all(), default: :stripe
+    # No default: a payment recorded without its account's provider is refused,
+    # rather than settled with the wrong one.
+    field :provider, Ecto.Enum, values: ProviderKey.all()
     field :provider_account_id, :string, source: :stripe_account_id
     field :host_user_id, :integer
     field :host_email, :string

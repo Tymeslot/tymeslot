@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
   alias Tymeslot.Repo
 
   @valid_attrs %{
+    provider: :stripe,
     provider_account_id: "acct_TEST",
     host_user_id: 1,
     host_email: "host@example.com",
@@ -56,12 +57,12 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchemaTest do
       assert "is invalid" in errors_on(cs).status
     end
 
-    test "rejects a provider Tymeslot does not know, and none" do
+    test "rejects a provider Tymeslot does not know, and one not given" do
       unknown = BookingPaymentSchema.create_changeset(Map.put(@valid_attrs, :provider, "other"))
       assert "is invalid" in errors_on(unknown).provider
 
-      none = BookingPaymentSchema.create_changeset(Map.put(@valid_attrs, :provider, nil))
-      assert "can't be blank" in errors_on(none).provider
+      omitted = BookingPaymentSchema.create_changeset(Map.delete(@valid_attrs, :provider))
+      assert "can't be blank" in errors_on(omitted).provider
     end
 
     test "rejects missing host_email" do

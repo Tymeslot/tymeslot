@@ -14,6 +14,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   # attendee.
   @dispute_loss_fields [
     :id,
+    :provider,
     :provider_charge_id,
     :provider_account_id,
     :amount_cents,
