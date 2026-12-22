@@ -182,6 +182,9 @@ config :tymeslot,
     {"20 4 * * *", Tymeslot.Workers.OneOffEventArchiveWorker},
     # Run daily at 05:30 UTC to flag Zoom grants missing a scope Tymeslot needs
     {"30 5 * * *", Tymeslot.Workers.ZoomScopeAuditWorker},
+    # Run daily at 05:15 UTC to refresh connected Microsoft sending accounts
+    # that have sent nothing for a month, before Microsoft ends their access
+    {"15 5 * * *", Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker},
     # Run daily at 05:00 UTC to auto-pause integrations stuck unhealthy past the configured cutoff
     {"0 5 * * *", Tymeslot.Workers.IntegrationAutoPauseWorker},
     # Run every 15 min to reconcile awaiting_payment meetings whose webhook never arrived

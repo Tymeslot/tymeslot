@@ -59,7 +59,7 @@ A recipient's own settings never choose the sender. Reply-To still reaches the o
 - **Gmail** does not accept the account password. The user needs two-step verification switched on and an app password created for Tymeslot.
 - **Outlook.com, Hotmail and Live** addresses cannot be used over SMTP: Microsoft stopped accepting password sign-in for it in September 2024. Their users connect the account instead, where the instance offers it.
 - **Microsoft 365** tenants can disable SMTP authentication, and Microsoft has been retiring password-based SMTP authentication for Exchange Online. Connecting the account works without it.
-- **A connected Microsoft account** stops sending when its owner withdraws Tymeslot's access, or an administrator or a password change ends it. The owner is then emailed and asked to connect the account again.
+- **A connected Microsoft account** stops sending when its owner withdraws Tymeslot's access, or an administrator or a password change ends it. The owner is then emailed and asked to connect the account again. Microsoft also ends an access left unused for 90 days, so a daily job renews that of every connected account that has sent nothing for 30 days, switched on or off.
 
 A successful test means the relay or Microsoft accepted the message. It does not prove inbox delivery or correct SPF, DKIM and DMARC records on the user's domain.
 

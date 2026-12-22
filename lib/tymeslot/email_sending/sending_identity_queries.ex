@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Repo
 
   @write_deadline_ms 250
@@ -41,6 +42,27 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
       {1, _rows} -> :ok
       {0, _rows} -> {:error, :stale}
     end
+  end
+
+  @doc """
+  The `{id, revision}` of every connected account whose access token ran out
+  between `dead_before` and `quiet_since`, or whose expiry is not known,
+  switched on or off. An account already waiting for its owner to connect it
+  again is left out: refreshing cannot bring it back.
+  """
+  @spec list_quiet_accounts(DateTime.t(), DateTime.t()) :: [Settings.version()]
+  def list_quiet_accounts(dead_before, quiet_since) do
+    Repo.all(
+      from(s in SendingIdentitySchema,
+        where:
+          s.method == :microsoft and not is_nil(s.refresh_token_encrypted) and
+            (is_nil(s.last_error) or s.last_error != "reconnect_required") and
+            (is_nil(s.token_expires_at) or
+               (s.token_expires_at > ^dead_before and s.token_expires_at <= ^quiet_since)),
+        order_by: s.id,
+        select: {s.id, s.revision}
+      )
+    )
   end
 
   @doc """
