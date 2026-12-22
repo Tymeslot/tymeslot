@@ -4,9 +4,11 @@ defmodule Tymeslot.Bookings.Policy do
   asked to move, whether its booker may move it at all, and whether a booking
   may bring guests.
 
-  The verdict predicates read the system clock (`Tymeslot.Clock`) and log
-  their blocked branches. The scheduling policy a booking time is checked
-  against is `Tymeslot.Availability.Schedules.booking_config/2`. The attributes a booking is written with are assembled by
+  The verdict predicates read the system clock (`Tymeslot.Clock`). They log
+  nothing, as pages ask them on every render; a caller that refuses an action
+  on their answer logs the refusal. The scheduling policy a booking time is
+  checked against is `Tymeslot.Availability.Schedules.booking_config/2`. The
+  attributes a booking is written with are assembled by
   `Tymeslot.Bookings.MeetingAttributes`, and its links by
   `Tymeslot.Meetings.MeetingLinks`.
   """
@@ -14,8 +16,6 @@ defmodule Tymeslot.Bookings.Policy do
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingState
-
-  require Logger
 
   @typedoc "A meeting record with the fields required by the policy checks."
   @type meeting_record :: %{
@@ -103,17 +103,9 @@ defmodule Tymeslot.Bookings.Policy do
         {:error, {:not_cancellable, :held_for_series_payment}}
 
       slot_elapsing?(meeting, &meeting_is_current?/1) ->
-        Logger.info("Blocked cancellation: meeting has already started",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_cancellable, :started}}
 
       slot_elapsing?(meeting, &meeting_is_past?/1) ->
-        Logger.info("Blocked cancellation: meeting has already occurred",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_cancellable, :past}}
 
       true ->
@@ -181,17 +173,9 @@ defmodule Tymeslot.Bookings.Policy do
         {:error, {:not_reschedulable, :held_for_series_approval}}
 
       slot_elapsing?(meeting, &meeting_is_current?/1) ->
-        Logger.info("Blocked reschedule: meeting has already started",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_reschedulable, :started}}
 
       slot_elapsing?(meeting, &meeting_is_past?/1) ->
-        Logger.info("Blocked reschedule: meeting has already occurred",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_reschedulable, :past}}
 
       true ->
