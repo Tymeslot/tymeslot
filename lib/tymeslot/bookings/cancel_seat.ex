@@ -52,6 +52,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Bookings.RefusalLog
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
@@ -78,11 +79,18 @@ defmodule Tymeslot.Bookings.CancelSeat do
           {:ok, :seat_cancelled | :meeting_cancelled} | {:error, term()}
   def execute(management_token) when is_binary(management_token) do
     with {:ok, %{participant: participant, meeting: meeting}} <-
-           SeatLookup.fetch_cancellable_seat(management_token) do
+           SeatLookup.fetch_live_seat(management_token),
+         :ok <- check_cancellable(meeting) do
       meeting
       |> cancel_seat(participant)
       |> close_series(participant)
     end
+  end
+
+  defp check_cancellable(meeting) do
+    meeting
+    |> SeatLookup.check_cancellable()
+    |> RefusalLog.log(meeting, "Seat cancellation blocked by policy")
   end
 
   @typedoc "A seat given up in the caller's transaction, for `finish/2`."

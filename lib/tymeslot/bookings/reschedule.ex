@@ -39,6 +39,7 @@ defmodule Tymeslot.Bookings.Reschedule do
     CalendarJobs,
     Errors,
     Policy,
+    RefusalLog,
     RescheduleGate,
     RescheduleLocation,
     Telemetry,
@@ -431,18 +432,8 @@ defmodule Tymeslot.Bookings.Reschedule do
     log_refusal(verdict, meeting)
   end
 
-  # The meeting's id only: its uid, and any route holding it, let whoever
-  # reads them manage the booking.
-  defp log_refusal(:ok, _meeting), do: :ok
-
-  defp log_refusal({:error, reason} = refusal, meeting) do
-    Logger.info("Meeting reschedule blocked by policy",
-      meeting_id: meeting.id,
-      reason: LogFormat.reason(reason)
-    )
-
-    refusal
-  end
+  defp log_refusal(verdict, meeting),
+    do: RefusalLog.log(verdict, meeting, "Meeting reschedule blocked by policy")
 
   # A group slot is shared, so moving the meeting row would move everybody on
   # it without asking, and the notification would go to an attendee that a

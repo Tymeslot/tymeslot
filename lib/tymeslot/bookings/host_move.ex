@@ -16,7 +16,7 @@ defmodule Tymeslot.Bookings.HostMove do
 
   alias Tymeslot.Auth
   alias Tymeslot.Availability.TimeOff
-  alias Tymeslot.Bookings.{Errors, Policy, Reschedule}
+  alias Tymeslot.Bookings.{Errors, Policy, RefusalLog, Reschedule}
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.{HostManaged, MeetingQueries, MeetingSchema}
 
@@ -41,7 +41,7 @@ defmodule Tymeslot.Bookings.HostMove do
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, original} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- ensure_host_managed(original),
-         :ok <- Policy.can_reschedule_meeting?(original),
+         :ok <- check_movable(original),
          :ok <- ensure_future(new_start),
          new_times = host_times(original, new_start),
          :ok <- ensure_moved(original, new_times),
@@ -64,6 +64,12 @@ defmodule Tymeslot.Bookings.HostMove do
 
   defp ensure_host_managed(meeting) do
     if HostManaged.managed?(meeting), do: :ok, else: {:error, :not_managed_by_host}
+  end
+
+  defp check_movable(meeting) do
+    meeting
+    |> Policy.can_reschedule_meeting?()
+    |> RefusalLog.log(meeting, "Meeting reschedule blocked by policy")
   end
 
   defp ensure_future(start) do

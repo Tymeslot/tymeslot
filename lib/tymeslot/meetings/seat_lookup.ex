@@ -73,15 +73,18 @@ defmodule Tymeslot.Meetings.SeatLookup do
   @spec fetch_cancellable_seat(String.t()) :: {:ok, seat()} | {:error, dead_end() | refusal()}
   def fetch_cancellable_seat(token) do
     with {:ok, %{meeting: meeting} = seat} <- fetch_live_seat(token),
-         :ok <- cancellable(meeting) do
+         :ok <- check_cancellable(meeting) do
       {:ok, seat}
     end
   end
 
-  # Whether `meeting` still lets a participant give up their seat, with the
-  # policy's refusals for a meeting that has started or ended named for the
-  # seat pages.
-  defp cancellable(meeting) do
+  @doc """
+  Whether `meeting` still lets a participant give up their seat, with the
+  policy's refusals for a meeting that has started or ended named for the
+  seat pages.
+  """
+  @spec check_cancellable(MeetingSchema.t()) :: :ok | {:error, refusal()}
+  def check_cancellable(meeting) do
     case Policy.can_cancel_meeting?(meeting) do
       :ok -> :ok
       {:error, reason} -> {:error, refusal(reason)}

@@ -60,6 +60,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.RefusalLog
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.SlotActivation
@@ -101,7 +102,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
          :ok <- ensure_live(participant),
          {:ok, old_meeting} <- MeetingQueries.get_meeting(participant.meeting_id),
          :ok <- ensure_same_organizer(old_meeting, organizer_user_id),
-         :ok <- Policy.can_reschedule_meeting?(old_meeting) do
+         :ok <- check_movable(old_meeting) do
       meeting_type = resolve_meeting_type(old_meeting)
       # A series seat may move as far as the series reaches, past the window.
       config =
@@ -160,6 +161,12 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   end
 
   def vacated_meeting(_seat, _organizer_user_id), do: nil
+
+  defp check_movable(old_meeting) do
+    old_meeting
+    |> Policy.can_reschedule_meeting?()
+    |> RefusalLog.log(old_meeting, "Seat move blocked by policy")
+  end
 
   # A seat awaiting its booker's email verification is refused as if its
   # token named no seat, as `SeatLookup.fetch_live_seat/1` refuses it: the

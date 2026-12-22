@@ -63,7 +63,7 @@ defmodule TymeslotWeb.SeatController do
   def cancel_submit(conn, %{"token" => token}) do
     with :ok <- rate_limit(conn),
          {:ok, %{participant: participant, meeting: meeting}} <-
-           Meetings.fetch_cancellable_seat(token),
+           Meetings.fetch_live_seat(token),
          {:ok, _outcome} <- Meetings.cancel_seat(token) do
       conn
       |> put_participant_locale(participant)
