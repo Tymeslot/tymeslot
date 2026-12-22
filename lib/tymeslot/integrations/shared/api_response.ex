@@ -10,7 +10,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   Centralising that envelope is a safety property rather than a tidiness one.
   The generic fallback is the only place a raw provider body is logged, so it
   is the only place redaction can be forgotten. A provider that handles its own
-  statuses inline would have to remember `ProviderBody` every time; routing through here means it cannot be skipped.
+  statuses inline would have to remember `ProviderBody` every time; routing
+  through here means it cannot be skipped.
 
   Two result contracts share that fallback:
 
