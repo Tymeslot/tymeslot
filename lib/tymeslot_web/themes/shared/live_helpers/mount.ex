@@ -123,9 +123,9 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
       end
 
     # Pre-fetch month availability so it's ready for the schedule step. Only on
-    # the connected mount — the static render would throw the result away, and
-    # the calendar degrades gracefully to business-hours availability until the
-    # socket connects.
+    # the connected mount: the static render would throw the result away, and
+    # a page opening on that step shows the month loading until the socket
+    # connects (`AvailabilityHelpers.fetch_month_availability_async/1`).
     if connected?(socket) do
       AvailabilityHelpers.fetch_month_availability_async(socket)
     else

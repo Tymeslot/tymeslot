@@ -29,6 +29,10 @@ defmodule Tymeslot.Integrations.Calendar.Provider do
   persisted `CalendarIntegrationSchema` struct directly, via dot/`Map`
   access. `Calendar.Connection.probe/3` is the single choke point both
   shapes flow through.
+
+  A map from `Calendar.Connection.test_connection/2` also carries
+  `:connection_test_scope`, `:interactive` or `:background` (the scheduled
+  health probe).
   """
   @type config :: map() | CalendarIntegrationSchema.t()
 

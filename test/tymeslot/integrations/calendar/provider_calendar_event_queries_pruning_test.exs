@@ -27,7 +27,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesPruningTest
         )
       end
 
-      assert IntegrationCacheQueries.prune_ended_before(cutoff) == 4
+      pruned = IntegrationCacheQueries.prune_ended_before(cutoff)
+      assert Map.values(pruned) == [2, 2]
       assert Repo.aggregate(ProviderCalendarEventSchema, :count) == 0
     end
 
@@ -49,7 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesPruningTest
           end_at: ~U[2026-07-01 11:00:00Z]
         )
 
-      assert 1 = IntegrationCacheQueries.prune_ended_before(cutoff)
+      assert IntegrationCacheQueries.prune_ended_before(cutoff) == %{integration.id => 1}
       assert Repo.get(ProviderCalendarEventSchema, future.id)
     end
 
@@ -77,7 +78,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesPruningTest
           end_at: nil
         )
 
-      assert 1 = IntegrationCacheQueries.prune_ended_before(cutoff)
+      assert IntegrationCacheQueries.prune_ended_before(cutoff) == %{integration.id => 1}
       assert Repo.get(ProviderCalendarEventSchema, future.id)
     end
   end
@@ -91,7 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesPruningTest
       kept = insert(:provider_calendar_event, calendar_integration: active)
       insert(:provider_calendar_event, calendar_integration: inactive)
 
-      assert 1 = IntegrationCacheQueries.prune_inactive_integrations()
+      assert IntegrationCacheQueries.prune_inactive_integrations() == %{inactive.id => 1}
       assert Repo.get(ProviderCalendarEventSchema, kept.id)
     end
   end

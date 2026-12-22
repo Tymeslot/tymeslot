@@ -102,7 +102,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Provider do
   def perform_connection_test(integration) do
     integration
     |> new()
-    |> CaldavCommon.test_connection()
+    |> CaldavCommon.test_connection(CaldavCommon.test_opts(integration))
   end
 
   @doc """

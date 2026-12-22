@@ -92,7 +92,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   end
 
   defp sync(integration, job) do
-    case SyncCycle.run(integration) do
+    # A requested refresh (`enqueue/1`) reads the feed in full: its owner asks
+    # because something looks missing.
+    case SyncCycle.run(integration, full: is_map_key(job.args, "requested_at")) do
       :ok ->
         :ok
 

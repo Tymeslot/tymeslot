@@ -400,9 +400,10 @@ defmodule Tymeslot.Infrastructure.Metrics do
 
   @spec handle_parser_event(list(atom()), parser_measurements(), parser_metadata(), term()) :: :ok
   def handle_parser_event(_event_name, measurements, metadata, _config) do
-    # Only log slow parsing operations (>1000ms)
+    # Only log slow parsing operations (>1000ms). A large calendar is slow to
+    # parse on every read, which nobody can act on, so it is no warning.
     if measurements[:duration] > 1000 do
-      Logger.warning("Slow parser operation",
+      Logger.info("Slow parser operation",
         parser: metadata[:parser],
         duration_ms: measurements[:duration],
         size_bytes: measurements[:size],

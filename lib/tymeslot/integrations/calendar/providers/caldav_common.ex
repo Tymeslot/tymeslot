@@ -53,10 +53,13 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   a last resort for the audit runner, and a server whose DAV root answers 405
   fails it while syncing perfectly.
 
+  `:max_attempts` in `opts` bounds how often a failed request is sent, as in
+  `Http.propfind/4`.
+
   Returns `{:ok, %{status: :ok}}` on success, or `{:error, reason}`.
   """
-  @spec check_connectivity(caldav_client()) :: {:ok, map()} | {:error, term()}
-  def check_connectivity(client) do
+  @spec check_connectivity(caldav_client(), keyword()) :: {:ok, map()} | {:error, term()}
+  def check_connectivity(client, opts \\ []) do
     with :ok <- validate_credentials(client) do
       path = List.first(client.calendar_paths || []) || "/"
 
@@ -66,10 +69,9 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
       # principal path.
       url = UrlBuilder.build_calendar_url(client.base_url, path)
 
-      case Http.propfind(url, client.username, client.password,
-             depth: "0",
-             timeout: 5_000
-           ) do
+      http_opts = [depth: "0", timeout: 5_000] ++ Keyword.take(opts, [:max_attempts])
+
+      case Http.propfind(url, client.username, client.password, http_opts) do
         {:ok, _response} -> {:ok, %{status: :ok}}
         {:error, reason} -> {:error, reason}
       end
@@ -81,6 +83,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   expected to reach.
 
   Returns `{:ok, message}` or `{:error, reason}` (reason is passed through).
+  Pass `test_opts/1` of the config under test as `opts`.
   """
   @spec test_connection(caldav_client(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def test_connection(client, opts \\ []) do
@@ -106,8 +109,24 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   # `check_connectivity/1` must not be used there: with an empty path list it
   # falls back to probing `/`, which is exactly the request those servers
   # refuse, so new users on such a server would fail to connect at all.
-  defp probe(%{calendar_paths: [_first | _rest]} = client, _opts), do: check_connectivity(client)
+  defp probe(%{calendar_paths: [_first | _rest]} = client, opts),
+    do: check_connectivity(client, opts)
+
   defp probe(client, opts), do: Discovery.test_connection(client, opts)
+
+  @doc """
+  The `test_connection/2` options for a provider config.
+
+  A scheduled health probe (`connection_test_scope: :background`) sends each
+  request once: a retry sleeps inside the job, on a queue token refresh
+  shares, while `HealthCheck.Scheduler` runs a failed probe again by itself.
+  One lost packet costs no more than that earlier re-check, since a lone
+  transient failure leaves the integration's status alone. Any other test
+  keeps the retries, for the person waiting on its answer.
+  """
+  @spec test_opts(map()) :: keyword()
+  def test_opts(%{connection_test_scope: :background}), do: [max_attempts: 1]
+  def test_opts(_config), do: []
 
   @doc """
   Discovers available calendars via `Discovery.discover_calendars/2`.
