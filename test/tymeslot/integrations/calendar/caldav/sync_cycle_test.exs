@@ -335,6 +335,49 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
       assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
     end
 
+    test "caches the events when the server gives their data by href", %{
+      integration: integration
+    } do
+      cache_unconfirmed_for_two_days(integration, ["a@test", "gone@test"])
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+
+        if body =~ "calendar-multiget" do
+          conn
+          |> Conn.put_resp_header("content-type", "application/xml")
+          |> Conn.send_resp(
+            207,
+            caldav_report_xml([
+              {"#{path1()}a.ics", upcoming_ical("a@test")},
+              {"#{path1()}b.ics", upcoming_ical("b@test")}
+            ])
+          )
+        else
+          withhold_path1(conn)
+        end
+      end)
+
+      assert :ok = CalDAVSync.run(integration, true)
+      assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
+    end
+
+    defp upcoming_ical(uid) do
+      day = DateTime.utc_now() |> DateTime.add(1, :day) |> Calendar.strftime("%Y%m%d")
+
+      """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:#{uid}
+      DTSTART:#{day}T100000Z
+      DTEND:#{day}T110000Z
+      SUMMARY:Upcoming
+      END:VEVENT
+      END:VCALENDAR
+      """
+    end
+
     test "ends the job without a retry, telling the owner", %{integration: integration} do
       cache_unconfirmed_for_two_days(integration, ["a@test", "b@test"])
       ReqTest.stub(:tymeslot_http, &withhold_path1/1)

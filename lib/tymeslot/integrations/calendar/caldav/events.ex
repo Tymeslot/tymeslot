@@ -36,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
     Breaker,
     ConditionalWrite,
     ConflictResolution,
+    EventListing,
     EventProcessor,
     FreeBusy,
     Http,
@@ -54,17 +55,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   Fetches events from a calendar within the given time range.
 
   Applies retry logic for transient failures — reads are safe to retry.
-  Returns parsed event maps with domain fields (`uid`, `summary`, etc.).
+  Returns parsed event maps with domain fields (`uid`, `summary`, etc.), read
+  as `CalDAV.EventListing` describes.
   """
   @spec fetch_events(Base.client(), String.t(), DateTime.t(), DateTime.t(), keyword()) ::
           {:ok, list(XmlHandler.parsed_event())} | {:error, Base.error_reason()}
   def fetch_events(client, calendar_path, start_time, end_time, opts \\ []) do
+    deadline = EventListing.deadline()
+
     report(
       client,
       calendar_path,
       XmlHandler.build_calendar_query(start_time, end_time),
       opts,
-      {207, &XmlHandler.parse_calendar_query(&1, log_context(client, calendar_path))}
+      {207, &EventListing.read(client, calendar_path, &1, deadline)}
     )
   end
 
@@ -85,13 +89,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       # Answered with the iCalendar document itself, not a Multi-Status.
       {200, &FreeBusy.parse(&1, calendar_path)}
     )
-  end
-
-  defp log_context(client, calendar_path) do
-    [
-      calendar_integration_id: Map.get(client, :calendar_integration_id),
-      calendar_path: calendar_path
-    ]
   end
 
   # The one REPORT read both fetches share: breaker, retry, size and time
@@ -586,6 +583,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
           {:ok, [map()]} | {:error, :not_found} | {:error, term()}
   def find_calendar_event(client, calendar_path, uid) do
     url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
+    deadline = EventListing.deadline()
 
     # As in `fetch_calendar_event/4`, a missing calendar travels back through
     # the breaker as a success.
@@ -595,7 +593,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
                max_response_bytes: Base.max_report_bytes()
              ) do
           {:ok, %Req.Response{body: body}} ->
-            XmlHandler.parse_calendar_query(body, log_context(client, calendar_path))
+            EventListing.read(client, calendar_path, body, deadline)
 
           {:error, reason} when reason in [:not_found, :gone] ->
             {:ok, []}

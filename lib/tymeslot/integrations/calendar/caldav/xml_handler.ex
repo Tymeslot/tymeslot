@@ -115,6 +115,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   end
 
   @doc """
+  Builds a calendar-multiget REPORT request for the resources at `hrefs`
+  (RFC 4791, Section 7.9), each named as the server named it.
+  """
+  @spec build_calendar_multiget([String.t()]) :: String.t()
+  def build_calendar_multiget(hrefs) do
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <c:calendar-multiget xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+      <d:prop>
+        <d:getetag/>
+        <c:calendar-data/>
+      </d:prop>
+      #{Enum.map_join(hrefs, "\n  ", &"<d:href>#{XmlEscape.escape(&1)}</d:href>")}
+    </c:calendar-multiget>
+    """
+  end
+
+  @doc """
   Parses a calendar discovery response.
 
   Returns the discovered calendars as `CalendarEntry` structs, produced at
@@ -200,7 +218,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   end
 
   @doc """
-  Parses a calendar-query response containing events.
+  Parses a calendar-query or calendar-multiget response containing events.
 
   A resource whose calendar data is missing or is not iCalendar is skipped, and
   the skipped ones are logged once per response, with `log_context`. When the
@@ -267,16 +285,38 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   # never logged.
   defp log_unreadable(unreadable, readable_count, log_context) do
     Logger.warning(
-      "CalDAV calendar-query returned resources without readable calendar data",
+      "CalDAV server returned resources without readable calendar data",
       Keyword.merge(log_context,
         response_count: readable_count + length(unreadable),
         unreadable_count: length(unreadable),
-        without_data_count: Enum.count(unreadable, &(String.trim(&1.calendar_data) == "")),
+        without_data_count: Enum.count(unreadable, &without_data?/1),
         largest_unreadable_bytes:
           unreadable |> Enum.map(&byte_size(&1.calendar_data)) |> Enum.max(),
         unreadable_statuses: unreadable |> Enum.flat_map(&status_codes/1) |> Enum.uniq()
       )
     )
+  end
+
+  defp without_data?(%{calendar_data: data}), do: String.trim(data) == ""
+
+  @doc """
+  The hrefs of the resources a calendar-query response lists without any
+  calendar data, in its order. A resource whose data is there but is not
+  iCalendar is not among them: asking for it again brings the same data.
+  """
+  @spec hrefs_without_data(String.t()) :: [String.t()]
+  def hrefs_without_data(xml_body) do
+    xml_body
+    |> parse_with_security(CalDAVBase.max_report_bytes())
+    |> SafeXml.xpath(
+      ~x"//*[local-name()='response']"l,
+      href: ~x"./*[local-name()='href']/text()"s,
+      calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
+    )
+    |> Enum.filter(&without_data?/1)
+    |> Enum.map(&String.trim(&1.href))
+    |> Enum.reject(&(&1 == ""))
+    |> Enum.uniq()
   end
 
   # Only the code of each status line, since the rest is free text.
