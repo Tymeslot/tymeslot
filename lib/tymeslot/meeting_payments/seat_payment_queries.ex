@@ -11,6 +11,8 @@ defmodule Tymeslot.MeetingPayments.SeatPaymentQueries do
 
   alias Ecto.UUID
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Repo
 
   @doc """
@@ -52,6 +54,35 @@ defmodule Tymeslot.MeetingPayments.SeatPaymentQueries do
         BookingPaymentSchema
         |> where([b], b.seat_hold_id == ^uuid)
         |> lock("FOR UPDATE")
+        |> Repo.one()
+
+      {:error, :not_found} ->
+        nil
+    end
+  end
+
+  @doc """
+  The one payment of the package booked as the series `series_id`, or `nil`.
+
+  It belongs to the hold of the package's first date, and once paid also to
+  the seat that hold became. Either finds it: a hold is pruned some time after
+  it settled, and one never paid for has no seat.
+  """
+  @spec by_package_series_id(term()) :: BookingPaymentSchema.t() | nil
+  def by_package_series_id(series_id) do
+    case cast_id(series_id) do
+      {:ok, uuid} ->
+        lead =
+          from(h in SeatHoldSchema,
+            where: h.series_id == ^uuid and h.series_position == 1,
+            select: h.id
+          )
+
+        seats = from(p in ParticipantSchema, where: p.series_id == ^uuid, select: p.id)
+
+        BookingPaymentSchema
+        |> where([b], b.seat_payment)
+        |> where([b], b.seat_hold_id in subquery(lead) or b.participant_id in subquery(seats))
         |> Repo.one()
 
       {:error, :not_found} ->

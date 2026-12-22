@@ -21,6 +21,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
   alias Tymeslot.Features
@@ -101,15 +102,22 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   seats are never released while the checkout can still be paid. A hold
   that is no longer held, or would lapse before the session, is refused as
   `:hold_expired` before anything is written.
+
+  For a package, `hold` is its lead, and the one line item is every date
+  together at the one price its series was booked at.
   """
   @spec create_session_for_seat_hold(SeatHoldSchema.t()) ::
           {:ok, create_result()} | {:error, term()}
   def create_session_for_seat_hold(%SeatHoldSchema{} = hold) do
     with :ok <- check_hold_open(hold),
-         {:ok, meeting} <- MeetingQueries.get_meeting(hold.meeting_id) do
-      create_session(for_seat_hold(hold, meeting))
+         {:ok, meeting} <- MeetingQueries.get_meeting(hold.meeting_id),
+         {:ok, series} <- package_of(hold) do
+      create_session(for_seat_hold(hold, meeting, series))
     end
   end
+
+  defp package_of(%SeatHoldSchema{series_id: nil}), do: {:ok, nil}
+  defp package_of(%SeatHoldSchema{series_id: series_id}), do: SeriesQueries.get(series_id)
 
   @doc """
   How long a seat hold lasts, in seconds: as long as the checkout opened for
@@ -141,7 +149,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
       intent: {:checkout, meeting.id},
       unit_price_cents: nil,
       quantity: 1,
-      sessions: 1,
+      covers: :one,
       attendee: meeting_attendee(meeting),
       return: %{path: meeting.id, token: {:checkout_return, meeting.id}}
     }
@@ -156,22 +164,22 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
         intent: {:series_checkout, series.id},
         unit_price_cents: series.unit_price_cents,
         quantity: length(meetings),
-        sessions: length(meetings)
+        covers: {:sessions, length(meetings)}
     }
   end
 
   # Every booker on the slot shares the meeting, so the hold names the
   # payment, the session and the pages it returns to.
-  defp for_seat_hold(hold, meeting) do
+  defp for_seat_hold(hold, meeting, series) do
     %{
       meeting: meeting,
       owner: %{meeting_id: meeting.id, seat_hold_id: hold.id, seats: hold.seats},
       reference: "seat_hold:" <> hold.id,
       metadata: %{seat_hold_id: hold.id, meeting_id: meeting.id},
       intent: {:seat_checkout, hold.id},
-      unit_price_cents: nil,
+      unit_price_cents: series && series.unit_price_cents,
       quantity: hold.seats,
-      sessions: 1,
+      covers: if(series, do: {:dates, series.occurrences_count}, else: :one),
       attendee: %{email: hold.email, name: hold.name, locale: hold.locale},
       return: %{path: "seat/#{hold.id}", token: {:seat_checkout_return, hold.id}}
     }
@@ -380,7 +388,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
       intent: checkout.intent,
       reference: checkout.reference,
       metadata: Map.put(checkout.metadata, :host_user_id, account.user_id),
-      product_name: product_name(context.meeting_type, checkout.sessions, attendee),
+      product_name: product_name(context.meeting_type, checkout.covers, attendee),
       unit_price_cents: context.unit_price_cents,
       quantity: checkout.quantity,
       currency: account.default_currency,
@@ -399,21 +407,37 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     |> DateTime.add(@session_expiry_seconds, :second)
   end
 
-  # A series names how many sessions the one line item is for, in the
-  # attendee's language, as the checkout is shown in it. A group seat's
-  # quantity is its seats, which the checkout shows beside the name.
-  defp product_name(meeting_type, 1, _attendee), do: meeting_type.name
+  # A series names how many sessions the one line item is for, and a package
+  # how many dates, in the attendee's language, as the checkout is shown in
+  # it. A group seat's quantity is its seats, which the checkout shows beside
+  # the name.
+  defp product_name(meeting_type, :one, _attendee), do: meeting_type.name
+  defp product_name(meeting_type, {:sessions, 1}, _attendee), do: meeting_type.name
 
-  defp product_name(meeting_type, count, attendee) do
+  defp product_name(meeting_type, {unit, count}, attendee) do
     Gettext.with_locale(TymeslotWeb.Gettext, attendee.locale || "en", fn ->
-      dngettext(
-        "booking_payments",
-        "%{name}, %{count} session",
-        "%{name}, %{count} sessions",
-        count,
-        name: meeting_type.name
-      )
+      name_with_count(unit, meeting_type.name, count)
     end)
+  end
+
+  defp name_with_count(:sessions, name, count) do
+    dngettext(
+      "booking_payments",
+      "%{name}, %{count} session",
+      "%{name}, %{count} sessions",
+      count,
+      name: name
+    )
+  end
+
+  defp name_with_count(:dates, name, count) do
+    dngettext(
+      "booking_payments",
+      "%{name}, %{count} date",
+      "%{name}, %{count} dates",
+      count,
+      name: name
+    )
   end
 
   defp success_url(theme_slug, %{path: path}) do

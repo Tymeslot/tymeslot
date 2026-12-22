@@ -107,6 +107,10 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
     |> Repo.update()
   end
 
+  @doc "Clears `cancelled_at` on the series (`SeriesSchema.reopen_changeset/1`)."
+  @spec reopen(Series.t()) :: {:ok, Series.t()} | {:error, Changeset.t()}
+  def reopen(%Series{} = series), do: series |> Series.reopen_changeset() |> Repo.update()
+
   @doc "The meetings of a one-to-one series, in `series_position` order."
   @spec list_meetings(Series.t() | binary()) :: [Meeting.t()]
   def list_meetings(%Series{id: id}), do: list_meetings(id)

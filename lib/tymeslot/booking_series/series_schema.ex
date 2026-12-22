@@ -116,4 +116,8 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
   def cancel_changeset(%__MODULE__{} = series, %DateTime{} = cancelled_at) do
     change(series, cancelled_at: cancelled_at)
   end
+
+  @doc "Opens a closed series again: a payment that came late booked it after all."
+  @spec reopen_changeset(t()) :: Ecto.Changeset.t()
+  def reopen_changeset(%__MODULE__{} = series), do: change(series, cancelled_at: nil)
 end

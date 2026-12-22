@@ -30,12 +30,19 @@ defmodule Tymeslot.BookingSeries.Create do
   A package (`Plan.package/3`) is such a series of every date the host
   planned. Its dates are read again under the schedule lock, which the host's
   own changes to them take too, and a package that is no longer the one the
-  booker was shown is refused as `:package_changed`. A paid package is
-  refused before anything is written (`refuse_paid_package/1`): its seats
-  would be booked without the payment.
+  booker was shown is refused as `:package_changed`.
 
-  On a paid one-to-one type (no other paid group type offers a series) every
-  session is held `awaiting_payment` instead, with nothing else done for it
+  On a paid package (no other paid group type offers a series) each of those
+  seats is held for the payment instead (`Tymeslot.Meetings.SeatHolds`), all
+  until the same time, and nothing else is done. Once the holds commit one
+  Stripe Checkout is opened at the package's one price, for the hold of its
+  first date, the lead (`CreateGroup.open_checkout/2`). The result is then
+  the one a single paid seat gives, `{:ok, :payment_required, %{meeting,
+  seat_hold, checkout_url}}`, for the first date and the lead, whose payment
+  pages the checkout returns to. The payment books every seat, or none
+  (`Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted`).
+
+  On a paid one-to-one type every session is held `awaiting_payment` instead, with nothing else done for it
   and no confirmation scheduled, and once the series commits one Stripe
   Checkout is opened for all of them (`Tymeslot.BookingSeries.Payment`).
   The result is then `{:ok, :payment_required, %{series, meeting,
@@ -74,9 +81,9 @@ defmodule Tymeslot.BookingSeries.Create do
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesAccess
-  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
 
@@ -92,6 +99,12 @@ defmodule Tymeslot.BookingSeries.Create do
                series: SeriesSchema.t(),
                meeting: MeetingSchema.t(),
                meetings: [MeetingSchema.t()],
+               checkout_url: String.t()
+             }}
+          | {:ok, :payment_required,
+             %{
+               meeting: MeetingSchema.t(),
+               seat_hold: SeatHoldSchema.t(),
                checkout_url: String.t()
              }}
           | {:error, Errors.classified_error()}
@@ -114,7 +127,7 @@ defmodule Tymeslot.BookingSeries.Create do
 
   Returns the series, its meetings in position order and, on a group type,
   the booker's seats in them (`participants`, in the same order; empty
-  otherwise), or `{:error, {:occurrences_unavailable, occurrences}}` with
+  otherwise), the payment to make on a paid type (see the module docs), or `{:error, {:occurrences_unavailable, occurrences}}` with
   only the sessions that cannot be booked, or any other
   `Tymeslot.Bookings.Errors` reason.
 
@@ -128,7 +141,6 @@ defmodule Tymeslot.BookingSeries.Create do
          :ok <- ensure_offered(booking_data, Map.get(meeting_params, :series)),
          :ok <- refuse_guests(booking_data),
          :ok <- Prepare.validate_admission(booking_data),
-         :ok <- refuse_paid_package(booking_data),
          {:ok, plan} <- plan(booking_data, Map.get(meeting_params, :series)),
          {:ok, occurrences} <- check(plan, booking_data),
          :ok <- all_available(occurrences) do
@@ -153,12 +165,6 @@ defmodule Tymeslot.BookingSeries.Create do
 
   defp ensure_offered(%{meeting_type: %MeetingTypeSchema{} = type}, _request) do
     if SeriesAccess.offered?(type), do: :ok, else: {:error, :series_not_offered}
-  end
-
-  defp refuse_paid_package(%{meeting_type: type} = booking_data) do
-    if SeriesSettings.package?(type) and Prepare.paid?(booking_data),
-      do: {:error, :payments_unavailable},
-      else: :ok
   end
 
   # Guests are not invited to a series' sessions yet, so a series takes
@@ -276,12 +282,17 @@ defmodule Tymeslot.BookingSeries.Create do
   defp settle_scheduled({:error, reason}), do: Repo.rollback(reason)
 
   # Books one session inside the series' transaction, returning
-  # `{{meeting, seat}, owed}`: the seat is nil for a one-to-one session, and
-  # `owed` is the integration fan-out run once the series commits.
+  # `{{meeting, seat}, owed}`: the seat is nil for a one-to-one session and a
+  # hold on a paid group type, and `owed` is the integration fan-out run once
+  # the series commits.
   defp occurrence_booker(type, booking_data, opts) do
     with_video_room = Keyword.get(opts, :with_video_room, false)
 
     cond do
+      MeetingTypeSchema.group?(type) and Prepare.paid?(booking_data) ->
+        expires_at = CreateGroup.hold_expiry()
+        &hold_seat(&1, booking_data, expires_at)
+
       MeetingTypeSchema.group?(type) ->
         seat_opts = [emails: false, in_outer_transaction: true, with_video_room: with_video_room]
         &book_seat(&1, booking_data, seat_opts)
@@ -350,6 +361,16 @@ defmodule Tymeslot.BookingSeries.Create do
     end
   end
 
+  # A paid package's seat, held for its payment with nothing else done.
+  defp hold_seat(meeting_attrs, booking_data, expires_at) do
+    case CreateGroup.hold_seats(meeting_attrs, booking_data, expires_at,
+           in_outer_transaction: true
+         ) do
+      {:ok, %{meeting: meeting, seat_hold: hold}} -> {{meeting, hold}, []}
+      {:error, reason} -> occurrence_failed(meeting_attrs, seat_refusal(reason))
+    end
+  end
+
   # The booker's own seat already in the session. The seat transaction's
   # pre-check refuses it as `:already_booked` first; the unique index stays
   # the backstop for a seat that slips past it, and then Postgres has aborted
@@ -397,7 +418,8 @@ defmodule Tymeslot.BookingSeries.Create do
     do: {:error, Errors.classify_creation_error(reason, booking_data)}
 
   # A series held for its payment is no booking yet: the payment counts it
-  # (`Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted`).
+  # (`Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted`, and
+  # `SeatCheckoutCompleted` for a package).
   defp count_series(_series, _sessions, :payment), do: :ok
   defp count_series(series, sessions, gate), do: Telemetry.series_booked(series, sessions, gate)
 
@@ -425,18 +447,23 @@ defmodule Tymeslot.BookingSeries.Create do
   # committed, is paid; a checkout that cannot be opened releases it.
   defp booked_result(series, meetings, seats, booking_data) do
     if Prepare.paid?(booking_data) do
-      case Payment.checkout(series) do
-        {:ok, url} ->
-          {:ok,
-           {:ok, :payment_required,
-            %{series: series, meeting: hd(meetings), meetings: meetings, checkout_url: url}}}
-
-        {:error, reason} ->
-          {:error, Errors.classify_creation_error(reason, booking_data)}
+      case payment_required(series, meetings, seats) do
+        {:ok, payment} -> {:ok, {:ok, :payment_required, payment}}
+        {:error, reason} -> {:error, Errors.classify_creation_error(reason, booking_data)}
       end
     else
       {:ok, {:ok, %{series: series, meetings: meetings, participants: seats}}}
     end
+  end
+
+  defp payment_required(_package, [first | _dates], [%SeatHoldSchema{} = lead | _companions]) do
+    with {:ok, url} <- CreateGroup.open_checkout(first, lead),
+         do: {:ok, %{meeting: first, seat_hold: lead, checkout_url: url}}
+  end
+
+  defp payment_required(series, [first | _sessions] = meetings, []) do
+    with {:ok, url} <- Payment.checkout(series),
+         do: {:ok, %{series: series, meeting: first, meetings: meetings, checkout_url: url}}
   end
 
   # Every session of a group series shares its host and type, so one

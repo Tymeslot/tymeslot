@@ -94,7 +94,6 @@ defmodule Tymeslot.Meetings.Cancellation do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings
-  alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.SeatHolds
 
@@ -377,16 +376,10 @@ defmodule Tymeslot.Meetings.Cancellation do
     end
   end
 
-  # Only a session the host planned can be a date of a package, so no other
-  # group session takes the schedule lock or reads its type.
-  defp package_guard(%{planned: true} = session, withdraw?) when withdraw? != true do
-    fn ->
-      :ok = MeetingConflictQueries.lock_organizer_schedule(session.organizer_user_id)
-      PackageDates.check_can_cancel(session)
-    end
-  end
-
-  defp package_guard(_meeting, _withdraw?), do: fn -> :ok end
+  # Asked under the schedule lock, which cancelling a planned session takes
+  # first (`Tymeslot.Bookings.Cancel.Transition`).
+  defp package_guard(_session, true), do: fn -> :ok end
+  defp package_guard(session, _withdraw?), do: fn -> PackageDates.check_can_cancel(session) end
 
   # Inside the cancellation's transaction, the meeting row cancelled and
   # locked: the holds are released before anything else, after the

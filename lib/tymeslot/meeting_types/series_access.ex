@@ -12,8 +12,8 @@ defmodule Tymeslot.MeetingTypes.SeriesAccess do
   A type the series rules (`Tymeslot.MeetingTypes.SeriesSettings.conflicts/1`)
   refuse a series, but which was saved with one before the rule existed, is
   not offered it either and books single sessions: one that asks bookers to
-  confirm their email, which a series would skip, and a paid group type,
-  whose seats are paid per session.
+  confirm their email, which a series would skip, and a paid group type that
+  is no package, whose seats are paid per session.
 
   A package (`SeriesSettings.package?/1`) is a way to book a group type's
   dates, so it needs group bookings, whose loss pauses the whole type

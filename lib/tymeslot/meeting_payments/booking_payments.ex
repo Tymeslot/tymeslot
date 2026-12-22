@@ -265,9 +265,16 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
     |> then(fn {outstanding, disputed} -> {Enum.reverse(outstanding), Enum.reverse(disputed)} end)
   end
 
-  @doc "Fetches the one booking payment of a paid series, or `nil`."
+  @doc """
+  Fetches the one booking payment of a paid series, or `nil`. A package's is
+  a seat payment, found through its first date
+  (`SeatPaymentQueries.by_package_series_id/1`).
+  """
   @spec payment_for_series(term()) :: BookingPaymentSchema.t() | nil
-  def payment_for_series(series_id), do: BookingPaymentQueries.by_series_id(series_id)
+  def payment_for_series(series_id) do
+    BookingPaymentQueries.by_series_id(series_id) ||
+      SeatPaymentQueries.by_package_series_id(series_id)
+  end
 
   @doc """
   Fetches the booking payment for a meeting only if `host_user_id` took it,

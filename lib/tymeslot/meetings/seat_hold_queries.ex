@@ -69,9 +69,11 @@ defmodule Tymeslot.Meetings.SeatHoldQueries do
   end
 
   @doc """
-  Releases every hold still `held` on the meeting `meeting_id`, in one
-  conditional update, returning the released holds. The lock order is
-  `release/2`'s: lock the meeting first.
+  Releases every hold still `held` on the meeting `meeting_id` that is for
+  that meeting alone, in one conditional update, returning the released
+  holds. The lock order is `release/2`'s: lock the meeting first. A hold for
+  one date of a package is released with its others
+  (`PackageHoldQueries.release/2`).
   """
   @spec release_held_for_meeting(binary(), SeatHold.release_reason()) :: [SeatHold.t()]
   def release_held_for_meeting(meeting_id, reason) when is_binary(meeting_id) do
@@ -80,6 +82,7 @@ defmodule Tymeslot.Meetings.SeatHoldQueries do
     {_count, rows} =
       SeatHold
       |> where([h], h.meeting_id == ^meeting_id and h.status == :held)
+      |> where([h], is_nil(h.series_id))
       |> select([h], h)
       |> Repo.update_all(set: [status: :released, released_reason: reason, updated_at: now])
 
@@ -121,11 +124,15 @@ defmodule Tymeslot.Meetings.SeatHoldQueries do
   Up to `limit` holds still `held` whose `expires_at` is before `cutoff`,
   the least recently touched first (`touch/1`), so holds a sweep has
   already looked at go behind those it has not.
+
+  A package is listed once, by its lead: its other holds have no payment of
+  their own to be judged by.
   """
   @spec list_overdue(DateTime.t(), pos_integer()) :: [SeatHold.t()]
   def list_overdue(%DateTime{} = cutoff, limit) when is_integer(limit) and limit > 0 do
     held()
     |> where([h], h.expires_at < ^cutoff)
+    |> where([h], is_nil(h.series_id) or h.series_position == 1)
     |> order_by([h], asc: h.updated_at, asc: h.id)
     |> limit(^limit)
     |> Repo.all()

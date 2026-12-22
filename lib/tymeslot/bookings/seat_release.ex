@@ -357,9 +357,27 @@ defmodule Tymeslot.Bookings.SeatRelease do
   meeting before the hold, after any payment row the caller holds. A hold
   no longer held keeps its first outcome; its meeting is settled all the
   same. Pass the result to `announce_released/1` once committed.
+
+  A hold of a package releases all of it (`SeatHolds.release/2`). Its dates
+  are planned sessions, kept when they empty, so none is locked or settled,
+  and the release is announced as the lead's, once.
   """
   @spec release_hold(SeatHoldSchema.t(), SeatHoldSchema.release_reason()) ::
           {:ok, hold_release()} | {:error, Ecto.Changeset.t()}
+  def release_hold(%SeatHoldSchema{series_id: series_id} = hold, reason)
+      when is_binary(series_id) do
+    {:ok, released} = SeatHolds.release(hold, reason)
+    lead = if released == :unchanged, do: hold, else: released
+
+    {:ok,
+     %{
+       hold_id: lead.id,
+       meeting: package_date(lead),
+       released?: released != :unchanged,
+       settled: {:ok, :kept}
+     }}
+  end
+
   def release_hold(%SeatHoldSchema{} = hold, reason) do
     meeting = GroupMeetingQueries.lock_for_update(hold.meeting_id)
     {:ok, released} = SeatHolds.release(hold, reason)
@@ -376,6 +394,14 @@ defmodule Tymeslot.Bookings.SeatRelease do
            released?: released != :unchanged,
            settled: settled
          }}
+    end
+  end
+
+  # Read only to say whose availability changed.
+  defp package_date(%SeatHoldSchema{meeting_id: meeting_id}) do
+    case MeetingQueries.get_meeting(meeting_id) do
+      {:ok, meeting} -> meeting
+      {:error, :not_found} -> nil
     end
   end
 

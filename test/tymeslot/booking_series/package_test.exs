@@ -231,22 +231,6 @@ defmodule Tymeslot.BookingSeries.PackageTest do
     assert_nothing_booked()
   end
 
-  test "a paid package is refused rather than booked without its payment", ctx do
-    with_scoped_config(:tymeslot,
-      feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
-      meeting_payments_enabled: true
-    )
-
-    insert(:connect_account, user: ctx.host.user, default_currency: "eur", charges_enabled: true)
-
-    ctx.type
-    |> Changeset.change(payment_required: true, price_cents: 9_000)
-    |> Repo.update!()
-
-    assert book_package(ctx.type, ctx.starts) == {:error, :payments_unavailable}
-    assert_nothing_booked()
-  end
-
   test "whether a date can be added is decided by the stored type", ctx do
     assert {:ok, _booked} = book_package(ctx.type, ctx.starts)
     held_since_before = %{ctx.type | series_mode: nil}
