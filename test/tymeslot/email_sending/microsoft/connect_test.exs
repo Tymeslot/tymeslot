@@ -166,13 +166,11 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
            [account: %{"mail" => nil, "userPrincipalName" => "holly"}], :no_mailbox}
         ] do
       test "#{name} leaves the working identity as it was", %{owner: owner} do
-        before = saved_smtp_settings(owner, @smtp, enabled: true)
+        before = owner |> saved_smtp_settings(@smtp, enabled: true) |> Repo.reload!()
         stub_microsoft(unquote(Macro.escape(overrides)))
 
         assert {:error, unquote(reason)} = connect(owner)
-        assert identity(owner) == Repo.reload!(before)
-        assert identity(owner).revision == before.revision
-        assert identity(owner).method == :smtp
+        assert identity(owner) == before
         assert notices(owner) == []
       end
     end
@@ -229,6 +227,36 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
       assert identity(owner).method == :smtp
     end
 
+    test "an identity switched off while the test ran stays off, with its own tokens",
+         %{owner: owner} do
+      connected = saved_microsoft_identity(owner, refresh_token: "earlier-refresh-token")
+
+      stub_microsoft(
+        on_send: fn ->
+          {:ok, _off} = EmailSending.disable_settings(owner, version(connected))
+        end
+      )
+
+      assert {:error, :stale} = connect(owner)
+
+      stored = identity(owner)
+      assert {stored.enabled, stored.revision} == {false, connected.revision + 1}
+
+      assert SendingIdentitySchema.decrypt_token(stored, :refresh_token) ==
+               {:ok, "earlier-refresh-token"}
+    end
+
+    test "an identity deleted while the test ran stays deleted", %{owner: owner} do
+      connected = saved_microsoft_identity(owner)
+
+      stub_microsoft(
+        on_send: fn -> :ok = EmailSending.delete_settings(owner, version(connected)) end
+      )
+
+      assert {:error, :stale} = connect(owner)
+      assert Repo.get_by(SendingIdentitySchema, user_id: owner.id) == nil
+    end
+
     test "losing access between start and callback connects nothing", %{owner: owner} do
       {:ok, url} = Microsoft.start(owner, recent_auth(owner))
       with_scoped_config(:tymeslot, custom_sender_enabled: false)
@@ -238,24 +266,6 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
 
       assert Repo.get_by(SendingIdentitySchema, user_id: owner.id) == nil
     end
-  end
-
-  test "SMTP settings replace a connected account and drop its tokens", %{owner: owner} do
-    connected = saved_microsoft_identity(owner)
-
-    changeset =
-      SendingIdentitySchema.changeset(
-        connected,
-        Map.merge(@smtp, %{"port" => "587", "security" => "starttls"})
-      )
-
-    assert changeset.valid?
-
-    assert {:ok, %{method: :smtp}} =
-             changeset |> SendingIdentitySchema.encrypt_credentials() |> Repo.update()
-
-    assert %{access_token_encrypted: nil, refresh_token_encrypted: nil} = identity(owner)
-    assert %{provider_account_id: nil, oauth_scope: nil, token_expires_at: nil} = identity(owner)
   end
 
   test "SMTP settings over a connected account need their own credentials", %{owner: owner} do

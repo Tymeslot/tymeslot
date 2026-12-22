@@ -242,6 +242,19 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     assert {:error, :circuit_open} = sender |> email() |> Delivery.deliver(sender: sender)
   end
 
+  test "a gateway timeout may have sent the email", %{owner: owner} do
+    stub_provider(%{
+      @send_path => &refuse(&1, 504, %{"error" => %{"code" => "GatewayTimeout"}})
+    })
+
+    sender = sender(owner)
+
+    assert {{:error, {:ambiguous, :ambiguous_timeout}}, true} =
+             Delivery.with_ambiguous_timeouts(:retry_once, fn ->
+               sender |> email() |> Delivery.deliver(sender: sender)
+             end)
+  end
+
   test "a refused recipient is final and says nothing about the account", %{owner: owner} do
     stub_provider(%{
       @send_path => &refuse(&1, 400, %{"error" => %{"code" => "ErrorInvalidRecipients"}})
