@@ -270,6 +270,15 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
       assert meta.user_agent == "curl/8.0"
     end
 
+    test "keeps an IPv6 client's address" do
+      capture_security_logs(fn ->
+        SecurityLogger.log_blocked_input(:email, "sql_injection", %{ip: "2001:db8::1"})
+      end)
+
+      assert_receive {:captured_log, %{meta: %{check: "sql_injection"} = meta}}
+      assert meta.ip_address == "2001:db8::1"
+    end
+
     test "accepts a string field name and drops context that fails validation" do
       capture_security_logs(fn ->
         SecurityLogger.log_blocked_input("email", "path_traversal", %{

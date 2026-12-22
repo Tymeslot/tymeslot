@@ -123,11 +123,9 @@ defmodule Tymeslot.Security.SecurityLogger do
   defp sanitize_metadata(_invalid), do: %{}
 
   defp sanitize_metadata_value(:ip, value) when is_binary(value) do
-    # Basic IP validation - only log if it looks like a valid IP
-    if Regex.match?(~r/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, value) do
-      value
-    else
-      nil
+    case :inet.parse_strict_address(String.to_charlist(value)) do
+      {:ok, _address} -> value
+      {:error, :einval} -> nil
     end
   end
 
