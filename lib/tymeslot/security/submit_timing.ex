@@ -83,7 +83,7 @@ defmodule Tymeslot.Security.SubmitTiming do
   """
   @spec elapsed_ms(integer() | nil) :: integer() | nil
   def elapsed_ms(nil), do: nil
-  def elapsed_ms(shown_at), do: start() - shown_at
+  def elapsed_ms(shown_at) when is_integer(shown_at), do: start() - shown_at
 
   @doc "What a refused visitor is told: sending the form again goes through."
   @spec message() :: String.t()
