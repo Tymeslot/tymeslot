@@ -1,3 +1,10 @@
+defmodule Tymeslot.Slack.RecentAuthTest.DenyAccessChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
+end
+
 defmodule Tymeslot.Slack.RecentAuthTest do
   @moduledoc """
   An integration posts every booking's attendee details to Slack, so starting
@@ -228,11 +235,4 @@ defmodule Tymeslot.Slack.RecentAuthTest do
     assert {:ok, _deleted} = Slack.delete_integration(disconnected)
     assert Slack.list_integrations(user.id) == []
   end
-end
-
-defmodule Tymeslot.Slack.RecentAuthTest.DenyAccessChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
 end

@@ -1,3 +1,10 @@
+defmodule Tymeslot.SlackTest.DenyAccessChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
+end
+
 defmodule Tymeslot.SlackTest do
   use Tymeslot.DataCase, async: true
 
@@ -500,11 +507,4 @@ defmodule Tymeslot.SlackTest do
       assert reloaded.last_triggered_at
     end
   end
-end
-
-defmodule Tymeslot.SlackTest.DenyAccessChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
 end

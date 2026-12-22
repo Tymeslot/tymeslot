@@ -1,3 +1,10 @@
+defmodule Tymeslot.WebhooksTest.DenyAccessChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
+end
+
 defmodule Tymeslot.WebhooksTest do
   use Tymeslot.DataCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
@@ -616,11 +623,4 @@ defmodule Tymeslot.WebhooksTest do
       refute List.keymember?(headers, "X-Tymeslot-Signature", 0)
     end
   end
-end
-
-defmodule Tymeslot.WebhooksTest.DenyAccessChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: {:error, :insufficient_plan}
 end

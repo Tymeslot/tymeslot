@@ -1,3 +1,11 @@
+defmodule Tymeslot.TelegramTest.InsufficientPlanChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
+  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: :ok
+end
+
 defmodule Tymeslot.TelegramTest do
   use Tymeslot.DataCase, async: true
 
@@ -636,12 +644,4 @@ defmodule Tymeslot.TelegramTest do
                "Telegram refused the message (403): Forbidden: bot was blocked by the user"
     end
   end
-end
-
-defmodule Tymeslot.TelegramTest.InsufficientPlanChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
-  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: :ok
 end

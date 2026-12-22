@@ -1,3 +1,12 @@
+defmodule MiroTalkSsrfPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
 defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderSsrfTest do
   @moduledoc """
   Verifies that the MiroTalk call sites in `MiroTalkProvider` and
@@ -94,13 +103,4 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderSsrfTest do
                )
     end
   end
-end
-
-defmodule MiroTalkSsrfPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
 end

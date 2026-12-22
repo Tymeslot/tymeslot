@@ -1,3 +1,12 @@
+defmodule NextcloudTalkSsrfPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
 defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientSsrfTest do
   @moduledoc """
   Proves every Nextcloud Talk request passes through the SSRF guard. With the
@@ -78,13 +87,4 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.ClientSsrfTest do
       |> Conn.send_resp(302, "")
     end
   end
-end
-
-defmodule NextcloudTalkSsrfPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
 end
