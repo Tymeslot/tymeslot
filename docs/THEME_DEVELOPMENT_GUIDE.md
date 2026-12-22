@@ -1422,7 +1422,7 @@ priv/static/
 │   ├── blue-wave-desktop.webm   # Desktop WebM
 │   ├── blue-wave-desktop.mp4    # Desktop MP4
 │   ├── blue-wave-mobile.mp4     # Mobile optimized
-│   ├── blue-wave-low.mp4        # Low bandwidth
+│   ├── blue-wave-original.mp4   # Fallback for widths no other file covers
 │   └── ...
 └── images/ui/posters/           # Video posters (thumbnails)
     ├── blue-wave-thumbnail.jpg
