@@ -49,7 +49,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
   def update(%{theme_video_processed: true}, socket) do
     if socket.assigns.show_customization && socket.assigns.customization_theme_id do
       send_update(ThemeCustomizationComponent,
-        id: customization_id(socket.assigns),
+        id: socket.assigns.customization_id,
         video_processed: true
       )
     end
@@ -83,15 +83,12 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
     {:ok, socket}
   end
 
-  defp customization_id(assigns) do
-    "theme-customization-#{assigns.customization_theme_id}-#{assigns.customization_timestamp}" <>
-      page_suffix(assigns.selected_page)
-  end
-
-  # The pages, the one `page_param` selects, and which of them are drafts.
+  # The pages, the one `page_param` selects, which of them are drafts, and the
+  # id of the selected page's theme editor.
   defp assign_pages(socket, page_param) do
     pages = BookingPages.list(socket.assigns.profile.id)
     selected_page = Enum.find(pages, &(to_string(&1.id) == page_param))
+    %{customization_theme_id: theme_id, customization_timestamp: timestamp} = socket.assigns
 
     socket
     |> assign(:pages, pages)
@@ -99,6 +96,10 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
     |> assign(:selected_page, selected_page)
     |> assign(:read_only, selected_page != nil and not socket.assigns.editable)
     |> assign(:page_profile, page_profile(socket.assigns.profile, selected_page))
+    |> assign(
+      :customization_id,
+      "theme-customization-#{theme_id}-#{timestamp}" <> page_suffix(selected_page)
+    )
     |> leave_missing_page(page_param, selected_page)
   end
 
@@ -138,7 +139,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
             <fieldset disabled={@read_only} class="min-w-0 m-0 p-0 border-0">
               <.live_component
                 module={ThemeCustomizationComponent}
-                id={customization_id(assigns)}
+                id={@customization_id}
                 profile={@page_profile}
                 theme_id={@customization_theme_id}
                 parent_component={@myself}
