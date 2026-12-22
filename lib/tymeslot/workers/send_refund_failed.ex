@@ -1,8 +1,8 @@
 defmodule Tymeslot.Workers.SendRefundFailed do
   @moduledoc """
   Tells the host that a refund they decided (from the payments page, by
-  cancelling a booking, or by cancelling a series' remaining sessions)
-  failed for good: Stripe declined it or never completed it, and the money
+  cancelling a booking, or by cancelling the remaining sessions of a
+  series or dates of a package) failed for good: Stripe declined it or never completed it, and the money
   is still theirs to return (`Tymeslot.Emails.Templates.RefundFailed`).
 
   Enqueued by `Tymeslot.MeetingPayments.Refunds.FailureNotice` once the
@@ -104,9 +104,14 @@ defmodule Tymeslot.Workers.SendRefundFailed do
       attendee_name: payment.attendee_name,
       attendee_email: payment.attendee_email,
       meeting_title: meeting_title(meeting, payment),
-      series_cancellation?: refund.source == :series_host
+      cancelled: cancelled(refund, payment)
     }
   end
+
+  # A package is paid for as a seat, any other series by a payment of its own.
+  defp cancelled(%{source: :series_host}, %{seat_payment: true}), do: :package
+  defp cancelled(%{source: :series_host}, _payment), do: :sessions
+  defp cancelled(_refund, _payment), do: nil
 
   defp meeting_title(%{title: title}, _payment) when is_binary(title) and title != "", do: title
   defp meeting_title(_meeting, %{meeting_type_name: name}) when is_binary(name), do: name

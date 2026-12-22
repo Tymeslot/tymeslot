@@ -304,3 +304,8 @@ msgid_plural "%{count} paid participants are disputing their payments, so the ca
 msgstr[0] "%{count} účastník zaplatil a zahájil spor o platbu, takže tyto peníze zatím drží karetní společnost. Pokud je po uzavření sporu dostanete zpět, můžete je vrátit v sekci Platby na své nástěnce."
 msgstr[1] "%{count} účastníci zaplatili a zahájili spory o své platby, takže tyto peníze zatím drží karetní společnost. Pokud po uzavření některého ze sporů dostanete něco z nich zpět, můžete to vrátit v sekci Platby na své nástěnce."
 msgstr[2] "%{count} účastníků zaplatilo a zahájilo spory o své platby, takže tyto peníze zatím drží karetní společnost. Pokud po uzavření některého ze sporů dostanete něco z nich zpět, můžete to vrátit v sekci Platby na své nástěnce."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
+msgstr ""
