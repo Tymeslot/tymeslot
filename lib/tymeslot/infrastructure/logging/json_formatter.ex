@@ -29,7 +29,7 @@ defmodule Tymeslot.Infrastructure.Logging.JsonFormatter do
   end
 
   @doc "Formats one log event; called by the handler."
-  @spec format(:logger.log_event(), map()) :: iodata()
+  @spec format(:logger.log_event(), map()) :: iolist()
   def format(%{level: level, meta: meta} = event, config) do
     meta =
       if :logger.compare_levels(level, :warning) == :lt,
