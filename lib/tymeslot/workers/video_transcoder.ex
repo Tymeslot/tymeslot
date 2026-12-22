@@ -141,11 +141,12 @@ defmodule Tymeslot.Workers.VideoTranscoder do
       :ok ->
         complete(video, base_path)
 
-      # Retrying cannot bring the bytes back. The status is deliberately not
-      # touched: a replacement has its own job, and without one there is no
-      # video left to report on.
+      # Retrying cannot bring the bytes back. Usually the video was replaced or
+      # removed, and `settle/2` then records nothing; a field that still names
+      # the lost file is failed, so its owner knows to upload it again.
       {:error, :source_missing} ->
         cleanup_variants(base_path)
+        settle(video, @status_failed)
 
         Logger.info("Video source no longer present, cancelling transcode",
           theme_customization_id: id,
