@@ -146,16 +146,19 @@ defmodule TymeslotWeb.AuthLive.StateHelper do
     )
   end
 
+  @no_completion_errors %{full_name: [], email: [], terms: []}
+
   defp completion_errors("email_required"), do: field_error(:email, :email_required)
   defp completion_errors("invalid_email"), do: field_error(:email, :invalid_email)
   defp completion_errors("disposable_email"), do: field_error(:email, :disposable_email)
   defp completion_errors("email_taken"), do: field_error(:email, :email_already_taken)
   defp completion_errors("terms_not_accepted"), do: field_error(:terms, :terms_not_accepted)
-  defp completion_errors(_reason), do: %{email: [], terms: []}
+  defp completion_errors("name_too_long"), do: field_error(:full_name, :name_too_long)
+  defp completion_errors(_reason), do: @no_completion_errors
 
   defp field_error(field, reason) do
     Map.put(
-      %{email: [], terms: []},
+      @no_completion_errors,
       field,
       [AuthControllerHelpers.format_oauth_error_for_flash(reason)]
     )

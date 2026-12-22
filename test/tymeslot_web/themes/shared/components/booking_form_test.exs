@@ -55,7 +55,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     assert [_input] =
              Floki.find(
                doc,
-               "form#booking-form .sr-only[aria-hidden] input[name='booking[website]'][tabindex='-1'][autocomplete='off']"
+               "form#booking-form .sr-only[aria-hidden] input[name='booking[feedback]'][tabindex='-1'][autocomplete='off']"
              )
   end
 

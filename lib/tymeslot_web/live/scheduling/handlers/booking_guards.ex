@@ -7,7 +7,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingGuards do
   payment, so it is the most attractive endpoint in the product to abuse. Seven
   independent defences guard it, each covering a gap the others leave:
 
-    * **Honeypot**: a hidden `website` field no human fills in. Checked before
+    * **Honeypot**: a hidden field no human fills in. Checked before
       anything else because it is free, and answered with a *fake success* so a
       bot cannot tell a tripped honeypot from a real booking and adapt.
     * **Time to submit** (`Tymeslot.Security.SubmitTiming`): refuses a submit

@@ -147,7 +147,7 @@ defmodule TymeslotWeb.AbuseReportLiveTest do
        %{conn: conn, profile: profile} do
     {:ok, view, _html} = live(conn, ~p"/report/#{profile.username}")
 
-    submit(view, %{reason: "spam", website: "http://bot.example"})
+    submit(view, %{reason: "spam", feedback: "http://bot.example"})
 
     assert has_element?(view, "[data-testid='report-sent']")
     assert Repo.all(AbuseReportSchema) == []

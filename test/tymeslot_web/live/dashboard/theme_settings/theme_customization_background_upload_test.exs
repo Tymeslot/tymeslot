@@ -509,6 +509,49 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationBackgroundUpload
                %{"background_video_path" => "completed"}
     end
 
+    test "says the video is being prepared, then on the open page that it failed, until it is replaced",
+         %{conn: conn, profile: profile} do
+      stub(Tymeslot.Media.TranscoderMock, :available?, fn -> true end)
+
+      stub(Tymeslot.Media.TranscoderMock, :transcode, fn _source, _output, _opts ->
+        {:error, :frame_too_large}
+      end)
+
+      theme_id = hd(@video_themes).id
+      view = open_tab(conn, theme_id, "video")
+
+      upload = fn ->
+        view
+        |> file_input("#theme-background-video-form", :background_video_path, [video_entry()])
+        |> render_upload("clip.mp4")
+
+        render(view)
+      end
+
+      upload.()
+      assert has_element?(view, "[data-testid='uploaded-video-pending']")
+      refute has_element?(view, "[data-testid='uploaded-video-failed']")
+
+      %{id: id, settings: settings} =
+        ThemeCustomizations.get_by_profile_and_theme(profile.id, theme_id)
+
+      assert {:cancel, _reason} =
+               perform_job(VideoTranscoder, %{
+                 "theme_customization_id" => id,
+                 "field" => "background_video_path",
+                 "video_path" => settings["background_video_path"]
+               })
+
+      # The notice reaches the dashboard, its theme screen, then the editor.
+      render(view)
+      assert has_element?(view, "[data-testid='uploaded-video-failed']")
+      refute has_element?(view, "[data-testid='uploaded-video-pending']")
+
+      upload.()
+      assert has_element?(view, "[data-testid='uploaded-video-pending']")
+      refute has_element?(view, "[data-testid='uploaded-video-failed']")
+    end
+
     test "refuses a QuickTime file", %{conn: conn} do
       view = open_tab(conn, hd(@video_themes).id, "video")
 

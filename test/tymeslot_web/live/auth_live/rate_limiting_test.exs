@@ -289,7 +289,7 @@ defmodule TymeslotWeb.AuthLive.RateLimitingTest do
 
       view
       |> form("#signup-form", %{
-        "user" => %{"email" => owner.email, "password" => "ValidPassword123!", "website" => ""}
+        "user" => %{"email" => owner.email, "password" => "ValidPassword123!", "feedback" => ""}
       })
       |> render_submit()
 

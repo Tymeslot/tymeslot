@@ -34,7 +34,7 @@ defmodule Tymeslot.Auth.SignupRateLimitTest do
       "password" => "ValidPassword123!",
       "password_confirmation" => "ValidPassword123!",
       "terms_accepted" => "true",
-      "website" => ""
+      "feedback" => ""
     }
   end
 

@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
               <:description>
                 {dgettext(
                   "dashboard_booking_pages",
-                  "For you only: it labels the page in your dashboard."
+                  "This labels the page in your dashboard. Some themes also show it to visitors."
                 )}
               </:description>
             </.input>

@@ -463,7 +463,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
       |> form("form[data-testid='poll-register-form']", %{
         "name" => "Bot",
         "email" => "bot@example.com",
-        "website" => "http://spam.example"
+        "feedback" => "http://spam.example"
       })
       |> render_submit()
 
@@ -478,7 +478,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
       render_submit(view, "register_participant", %{
         "name" => "Bot",
         "email" => %{"nested" => "value"},
-        "website" => "http://spam.example"
+        "feedback" => "http://spam.example"
       })
 
       assert has_element?(view, "[data-testid='poll-link-sent']")
@@ -552,7 +552,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
       render_submit(view, "register_participant", %{
         "name" => "Bot",
         "email" => "bot@example.com",
-        "website" => " ",
+        "feedback" => " ",
         "g-recaptcha-response" => "some-token"
       })
 
@@ -564,7 +564,7 @@ defmodule TymeslotWeb.Themes.Core.PollVotingMountTest do
     } do
       assert has_element?(
                view,
-               "form[data-testid='poll-register-form'] div.sr-only[aria-hidden='true'] input#poll-website[name='website'][tabindex='-1']"
+               "form[data-testid='poll-register-form'] div.sr-only[aria-hidden='true'] input#poll-feedback[name='feedback'][tabindex='-1']"
              )
     end
   end

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   import Phoenix.Controller
 
   alias Tymeslot.Auth
+  alias Tymeslot.Profiles.ProfileSchema
 
   @doc """
   Handles rate limited response with flash message and redirect.
@@ -66,6 +67,12 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   def format_oauth_error_for_flash(:terms_not_accepted),
     do: dgettext("auth", "You must accept the terms to continue.")
 
+  def format_oauth_error_for_flash(:name_too_long),
+    do:
+      dgettext("auth", "This name is too long. Please use at most %{max} characters.",
+        max: ProfileSchema.full_name_max_length()
+      )
+
   def format_oauth_error_for_flash(:email_already_taken),
     do:
       dgettext("auth", "This email is already registered. Please use a different email address.")
@@ -100,6 +107,7 @@ defmodule TymeslotWeb.AuthControllerHelpers do
   def format_oauth_error_for_params(:invalid_email), do: "invalid_email"
   def format_oauth_error_for_params(:disposable_email), do: "disposable_email"
   def format_oauth_error_for_params(:terms_not_accepted), do: "terms_not_accepted"
+  def format_oauth_error_for_params(:name_too_long), do: "name_too_long"
   def format_oauth_error_for_params(:email_already_taken), do: "email_taken"
   def format_oauth_error_for_params(_unknown_error), do: "unknown_error"
 

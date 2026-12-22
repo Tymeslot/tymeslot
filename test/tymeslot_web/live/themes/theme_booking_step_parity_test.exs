@@ -107,7 +107,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingStepParityTest do
 
       view = navigate_to_booking_form(conn, profile, nil)
 
-      assert has_element?(view, "form#booking-form input[name='booking[website]']")
+      assert has_element?(view, "form#booking-form input[name='booking[feedback]']")
       assert has_element?(view, "form#booking-form[phx-hook='RecaptchaV3']")
 
       assert has_element?(

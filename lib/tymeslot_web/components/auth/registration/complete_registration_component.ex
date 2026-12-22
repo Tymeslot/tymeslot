@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Registration.CompleteRegistrationComponent do
   use TymeslotWeb.Components.CoreComponents
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Components.CoreComponents.Forms
 
   @doc """
@@ -32,7 +33,10 @@ defmodule TymeslotWeb.Registration.CompleteRegistrationComponent do
           class="space-y-3 sm:space-y-4"
           action={~p"/auth/complete"}
         >
-          <.full_name_input value={@completion_draft["full_name"]} />
+          <.full_name_input
+            value={@completion_draft["full_name"]}
+            errors={@completion_errors.full_name}
+          />
           <.email_input
             email_required={@email_required}
             temp_user={@temp_user}
@@ -74,6 +78,8 @@ defmodule TymeslotWeb.Registration.CompleteRegistrationComponent do
       name="profile[full_name]"
       type="text"
       value={@value}
+      errors={@errors}
+      maxlength={ProfileSchema.full_name_max_length()}
       label={dgettext("auth", "Display Name")}
       placeholder={dgettext("auth", "e.g. John Doe")}
       autofocus

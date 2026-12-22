@@ -27,12 +27,12 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
     :ok
   end
 
-  defp honeypot_signup_form(view, website_value) do
+  defp honeypot_signup_form(view, hidden_value) do
     params = %{
       "email" => "honeypot@example.com",
       "password" => "ValidPassword123!",
       "terms_accepted" => "true",
-      "website" => website_value
+      "feedback" => hidden_value
     }
 
     view
@@ -64,6 +64,31 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
     |> render_click()
 
     assert Repo.aggregate(UserSchema, :count, :id) == 0
+  end
+
+  test "a decoyed visitor can start again from the verify-email screen and sign up", %{conn: conn} do
+    {:ok, view, _initial_html} = live(conn, ~p"/auth/signup")
+
+    honeypot_signup_form(view, "filled by autofill")
+    assert_patch(view, ~p"/auth/verify-email")
+
+    view |> element("[data-testid='start-signup-again']") |> render_click()
+    assert_patch(view, ~p"/auth/signup")
+
+    honeypot_signup_form(view, "")
+    assert_patch(view, ~p"/auth/verify-email")
+    assert Repo.get_by(UserSchema, email: "honeypot@example.com")
+
+    # The real screen offers the same way back, or its absence would tell a bot
+    # which of the two it got.
+    assert has_element?(view, "[data-testid='start-signup-again']")
+
+    # The resend is a real one again, not the decoy's.
+    LogCapture.with_capture([logger_level: :info], fn ->
+      render_hook(view, "resend_verification", %{})
+    end)
+
+    refute_received {:captured_log, %{meta: %{event_type: "signup_honeypot_resend"}}}
   end
 
   test "honeypot resend verification is rate limited and logged", %{conn: conn} do

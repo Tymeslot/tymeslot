@@ -585,8 +585,9 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
   is a Tailwind utility, so the field stays hidden under every stylesheet that
   scans Core's web layer: the dashboard's, each booking theme's and SaaS's.
 
-  `param_root` nests the input under the form's params (`booking[website]`);
-  leave it out for a form that posts flat params.
+  `param_root` nests the input under the form's params (`booking[feedback]`);
+  leave it out for a form that posts flat params. Autofill reads the `id` too, so
+  keep words it knows (website, company, phone) out of it.
   """
   attr :id, :string, required: true
   attr :param_root, :string, default: nil
@@ -597,7 +598,7 @@ defmodule TymeslotWeb.Components.CoreComponents.Forms do
 
     ~H"""
     <div class="sr-only" aria-hidden="true">
-      <label for={@id}>Website</label>
+      <label for={@id}>Feedback</label>
       <input id={@id} type="text" name={@name} tabindex="-1" autocomplete="off" value="" />
     </div>
     """

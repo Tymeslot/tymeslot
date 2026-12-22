@@ -56,7 +56,7 @@ defmodule Tymeslot.Security.SubmitTiming do
   @spec check(form(), integer() | nil, metadata()) :: :ok | {:error, :too_fast}
   def check(form, shown_at, metadata) when is_integer(shown_at) do
     min_ms = min_ms()
-    elapsed = start() - shown_at
+    elapsed = elapsed_ms(shown_at)
 
     if min_ms > 0 and elapsed < min_ms do
       SecurityLogger.log_security_event(
@@ -76,6 +76,14 @@ defmodule Tymeslot.Security.SubmitTiming do
   end
 
   def check(_form, nil, _metadata), do: :ok
+
+  @doc """
+  Milliseconds since the `start/0` reading `shown_at`, or `nil` for a form that
+  never took one.
+  """
+  @spec elapsed_ms(integer() | nil) :: integer() | nil
+  def elapsed_ms(nil), do: nil
+  def elapsed_ms(shown_at), do: start() - shown_at
 
   @doc "What a refused visitor is told: sending the form again goes through."
   @spec message() :: String.t()

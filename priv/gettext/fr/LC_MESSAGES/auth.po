@@ -881,3 +881,13 @@ msgstr "Veuillez utiliser une adresse e-mail permanente."
 #, elixir-autogen, elixir-format
 msgid "Account created successfully. You can now log in."
 msgstr "Compte créé avec succès. Vous pouvez maintenant vous connecter."
+
+#: lib/tymeslot_web/controllers/auth/helpers/controller_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This name is too long. Please use at most %{max} characters."
+msgstr "Ce nom est trop long. Veuillez utiliser %{max} caractères au maximum."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Wrong address? Start again"
+msgstr "Mauvaise adresse ? Recommencer"

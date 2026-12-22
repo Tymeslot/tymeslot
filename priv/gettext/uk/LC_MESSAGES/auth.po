@@ -883,3 +883,13 @@ msgstr "Введіть постійну електронну адресу."
 #, elixir-autogen, elixir-format
 msgid "Account created successfully. You can now log in."
 msgstr "Обліковий запис успішно створено. Тепер ви можете увійти."
+
+#: lib/tymeslot_web/controllers/auth/helpers/controller_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This name is too long. Please use at most %{max} characters."
+msgstr "Це ім'я задовге. Використайте не більше %{max} символів."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Wrong address? Start again"
+msgstr "Неправильна адреса? Почати спочатку"

@@ -10,8 +10,9 @@ defmodule Tymeslot.Security.SecurityLogger do
   1. **Logger**, always. `log_security_event/2` forwards a fixed, canonical
      allowlist of flat keys and nothing else: `event_type`, `user_id`,
      `email_masked`, `ip_address`, `user_agent`, `session_hash`, `provider`,
-     `lockout_type`, `limit_type`, `reason`. This is the log line an operator reads, and
-     the allowlist is what keeps an event builder from widening it by accident.
+     `lockout_type`, `limit_type`, `reason`, `elapsed_ms`, `altcha_payload`. This is
+     the log line an operator reads, and the allowlist is what keeps an event
+     builder from widening it by accident.
   2. **An external monitoring webhook**, only when the operator opts in by
      setting `config :tymeslot, :security_monitoring_enabled, true` *and*
      `:security_monitoring_webhook`. It receives the same canonical keys plus
@@ -153,12 +154,12 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   Both sinks are derived from the same canonical detail map, so a key
   visible in the Logger line (`user_id`, `email_masked`, `ip_address`,
-  `user_agent`, `session_hash`, `provider`, `lockout_type`, `limit_type`) is
-  never silently missing from the webhook payload. Raw identifiers are
-  deliberately not among them — an event that needs to name an account puts
-  it under `:email` so it is masked first. Anything an event builder
-  assembles beyond the canonical set is carried to the webhook only, under
-  `:additional_data`.
+  `user_agent`, `session_hash`, `provider`, `lockout_type`, `limit_type`,
+  `reason`, `elapsed_ms`, `altcha_payload`) is never silently missing from the
+  webhook payload. Raw identifiers are deliberately not among them — an event
+  that needs to name an account puts it under `:email` so it is masked first.
+  Anything an event builder assembles beyond the canonical set is carried to
+  the webhook only, under `:additional_data`.
 
   The Logger line is written at `level`, `:info` unless the caller says
   otherwise. Each event chooses its level deliberately, so alerting keyed on
@@ -177,7 +178,9 @@ defmodule Tymeslot.Security.SecurityLogger do
       provider: sanitize_provider(details[:provider]),
       lockout_type: details[:lockout_type],
       limit_type: details[:limit_type],
-      reason: details[:reason]
+      reason: details[:reason],
+      elapsed_ms: details[:elapsed_ms],
+      altcha_payload: details[:altcha_payload]
     }
 
     Logger.log(level, "Security event", [event_type: event_type] ++ Map.to_list(canonical))

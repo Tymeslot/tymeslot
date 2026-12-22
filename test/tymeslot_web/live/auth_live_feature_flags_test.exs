@@ -48,6 +48,13 @@ defmodule TymeslotWeb.AuthLiveFeatureFlagsTest do
 
       assert has_element?(view, "#login-form")
     end
+
+    test "offers no way back to sign-up on the verify-email screen", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/auth/verify-email")
+
+      assert has_element?(view, "button[phx-click='resend_verification']")
+      refute has_element?(view, "[data-testid='start-signup-again']")
+    end
   end
 
   describe "Password auth disabled" do
