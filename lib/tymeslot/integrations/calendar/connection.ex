@@ -93,16 +93,20 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   a reconnect's discovery).
 
   A no-op for a server shared by many accounts: Google and Outlook, whose
-  breaker covers every account, and the CalDAV services at a fixed address
-  (iCloud, mailbox.org), whose host breaker does. One account reaching such a
-  server says nothing about the failures the others saw.
+  breaker covers every account, and the hosted CalDAV services
+  (`CalendarCircuitBreaker.shared_host?/1`), whose host breaker does. One
+  account reaching such a server says nothing about the failures the others
+  saw. A no-op too while the breaker is closed: a reset would only wipe the
+  failures it is counting towards opening.
   """
   @spec reset_host_breaker(map()) :: :ok
   def reset_host_breaker(%{provider: provider} = integration) do
     with {:ok, provider_atom} <- ProviderConfig.parse_known(provider),
-         nil <- ProviderConfig.locked_url_for(provider_atom),
          {breaker_provider, host} when is_binary(host) <-
-           CalendarCircuitBreaker.breaker_key(provider_atom, Map.get(integration, :base_url)) do
+           CalendarCircuitBreaker.breaker_key(provider_atom, Map.get(integration, :base_url)),
+         false <- CalendarCircuitBreaker.shared_host?(host),
+         %{status: status} when status in [:open, :half_open] <-
+           CalendarCircuitBreaker.status(breaker_provider, host) do
       CalendarCircuitBreaker.reset(breaker_provider, host)
     end
 
@@ -137,8 +141,8 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
   # A person pressing "Test connection" is asking whether the server is back,
   # which a test refused by the host breaker an earlier outage opened cannot
   # answer; the press is rate-limited, so it is let past. A CalDAV test needs
-  # no flag: its probe never runs through the breaker.
-  # A `:background` probe stays behind the breaker like any other traffic.
+  # no flag: only its `:background` probe runs through the breaker
+  # (`CaldavCommon.test_opts/1`), like any other traffic.
   defp past_breaker(%ExchangeClientConfig{} = config, :interactive),
     do: %{config | skip_breaker: true}
 

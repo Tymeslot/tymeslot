@@ -68,6 +68,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   """
   @type result :: :ok | {:error, term()}
 
+  # A token or CTag probe that fails with one of these ends the path's sync:
+  # the full fetch it would fall back to would be refused alike.
+  @final_probe_failures [:unauthorized, :forbidden, :circuit_open]
+
   @doc """
   Syncs one integration, broadcasting completion to the owner's dashboard.
 
@@ -336,7 +340,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       # The token is an optimisation: without one the path still syncs in
@@ -482,13 +486,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       {:error, reason} ->
         # A CTag probe is an optimisation, not the sync itself: if it fails for
-        # any reason short of auth or a missing collection, fetching everything
-        # still produces a correct result.
+        # any other reason, fetching everything still produces a correct result.
         log_sync_error(integration, "Tier 2 CTag check", reason)
         EventFetch.fetch_path(integration, client, path, [])
     end
@@ -510,11 +513,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     end
   end
 
-  # Auth failures and a missing booking calendar are reported upwards for the
-  # caller to act on, and logging them here would double up on the log line the
+  # Auth failures, a missing booking calendar and an open host breaker are
+  # reported upwards for the caller to act on, and logging them here would double up on the log line the
   # caller writes when it does.
   defp log_unless_actionable(_integration, _phase, reason)
-       when reason in [:unauthorized, :forbidden, :booking_calendar_missing],
+       when reason in [:unauthorized, :forbidden, :booking_calendar_missing, :circuit_open],
        do: :ok
 
   defp log_unless_actionable(integration, phase, reason),

@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{
     Base,
+    Breaker,
     Client,
     Discovery,
     Events,
@@ -88,11 +89,17 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   @spec test_connection(caldav_client(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def test_connection(client, opts \\ []) do
     with :ok <- validate_credentials(client) do
-      case probe(client, opts) do
+      case guarded_probe(client, opts) do
         {:ok, _result} -> {:ok, success_message(client.provider)}
         {:error, reason} -> {:error, reason}
       end
     end
+  end
+
+  defp guarded_probe(client, opts) do
+    if Keyword.get(opts, :behind_breaker, false),
+      do: Breaker.run(client, [quiet: true], fn -> probe(client, opts) end),
+      else: probe(client, opts)
   end
 
   # A client carrying stored calendar paths has already been through discovery
@@ -121,11 +128,16 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   request once: a retry sleeps inside the job, on a queue token refresh
   shares, while `HealthCheck.Scheduler` runs a failed probe again by itself.
   One lost packet costs no more than that earlier re-check, since a lone
-  transient failure leaves the integration's status alone. Any other test
-  keeps the retries, for the person waiting on its answer.
+  transient failure leaves the integration's status alone. It also runs
+  through the host's circuit breaker: its failures count towards opening it,
+  and an open one refuses it with `{:error, :circuit_open}`. Any other test
+  keeps the retries, for the person waiting on its answer, and asks the server
+  whatever the breaker says.
   """
   @spec test_opts(map()) :: keyword()
-  def test_opts(%{connection_test_scope: :background}), do: [max_attempts: 1]
+  def test_opts(%{connection_test_scope: :background}),
+    do: [max_attempts: 1, behind_breaker: true]
+
   def test_opts(_config), do: []
 
   @doc """

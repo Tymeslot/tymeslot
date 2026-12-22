@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
   alias Tymeslot.Integrations.Calendar.CalDAV.EventListing
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
@@ -53,9 +54,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   `{:error, :response_too_large}` when the delta outgrows the byte budget,
   `{:error, :calendar_data_withheld}` when the data of any one change could
   not be had by href either, or `{:error, reason}` for other failures.
+
+  Runs through the host's circuit breaker, which refuses with `{:error,
+  :circuit_open}` while it is open. A `:server_error` does not count towards
+  opening it: a server may answer 500 to this one report, which it advertises
+  and cannot serve, while it answers every other request
+  (`Errors.unsupported_request?/1`).
   """
   @spec fetch(map(), String.t(), String.t()) :: {:ok, delta()} | {:error, term()}
   def fetch(client, calendar_url, sync_token) when is_binary(sync_token) do
+    result =
+      Breaker.run(client, [quiet: true], fn ->
+        with {:error, :server_error} <- request_delta(client, calendar_url, sync_token),
+             do: {:error, {:report_failed, :server_error}}
+      end)
+
+    with {:error, {:report_failed, reason}} <- result, do: {:error, reason}
+  end
+
+  defp request_delta(client, calendar_url, sync_token) do
     report_body = build_report(sync_token)
 
     # RFC 6578, Section 3.2: the sync-collection report is defined only for
@@ -265,13 +282,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   Fetches the current CTag for a calendar via a lightweight PROPFIND.
 
   Returns `{:ok, ctag}` where `ctag` may be `nil` if the server does not
-  include one. Returns `{:error, reason}` on transport or auth failure.
+  include one. Returns `{:error, reason}` on transport or auth failure, and
+  `{:error, :circuit_open}` while the host's circuit breaker refuses calls.
   """
   @spec fetch_ctag(String.t(), map()) :: {:ok, String.t() | nil} | {:error, term()}
   def fetch_ctag(calendar_url, client) do
-    calendar_url
-    |> CalDAVHttp.propfind_ctag(client.username, client.password)
-    |> handle_property_response(&parse_ctag_response/1)
+    Breaker.run(client, [quiet: true], fn ->
+      calendar_url
+      |> CalDAVHttp.propfind_ctag(client.username, client.password)
+      |> handle_property_response(&parse_ctag_response/1)
+    end)
   end
 
   @doc """
@@ -285,13 +305,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   the events come from the time-bounded full fetch.
 
   Returns `{:ok, token}` where `token` may be `nil` if the server does not
-  expose the property, or `{:error, reason}` on transport or auth failure.
+  expose the property, or `{:error, reason}` as `fetch_ctag/2` does.
   """
   @spec fetch_sync_token(String.t(), map()) :: {:ok, String.t() | nil} | {:error, term()}
   def fetch_sync_token(calendar_url, client) do
-    calendar_url
-    |> CalDAVHttp.propfind_sync_token(client.username, client.password)
-    |> handle_property_response(&parse_property(&1, :sync_token))
+    Breaker.run(client, [quiet: true], fn ->
+      calendar_url
+      |> CalDAVHttp.propfind_sync_token(client.username, client.password)
+      |> handle_property_response(&parse_property(&1, :sync_token))
+    end)
   end
 
   @doc """

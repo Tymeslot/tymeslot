@@ -12,7 +12,6 @@ defmodule Tymeslot.Integrations.HealthCheck.Scheduler do
   require Logger
 
   alias Tymeslot.Clock
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
 
@@ -138,112 +137,36 @@ defmodule Tymeslot.Integrations.HealthCheck.Scheduler do
     end
   end
 
+  # A probe sent now would be refused, or would add to the failures of a server
+  # already known to be down. Asks whether the breaker refuses calls rather
+  # than for its stored status, which stays `:open` after the outage until a
+  # call goes through: an integration whose syncs are paused sends none, so its
+  # probe is what finds the server back.
   defp should_skip_due_to_circuit?(type, integration) do
-    provider_atom = ProviderHelpers.safe_to_existing_atom(integration.provider)
+    provider = ProviderHelpers.safe_to_existing_atom(integration.provider)
 
-    if provider_atom do
-      check_circuit_breaker(type, integration, provider_atom)
+    if provider != nil and refusing?(type, provider, integration.base_url) do
+      Logger.info("Circuit breaker open, skipping health check enqueue",
+        type: type,
+        provider: integration.provider,
+        integration_id: integration.id
+      )
+
+      true
     else
       false
     end
   end
 
-  # A host breaker starts with a server's first call and is reaped once idle,
-  # so none exists for a server with no recent traffic, as after every boot.
-  # It has recorded no failures: it is closed, not missing.
-  defp unstarted_as_closed({:error, :breaker_not_found}, host)
-       when is_binary(host) and host != "",
-       do: %{status: :closed}
-
-  defp unstarted_as_closed(status, _host), do: status
-
-  # A video probe runs outside the breaker (`ProviderAdapter.test_connection/2`),
-  # so the stored status of a breaker opened by room calls stays `:open` after
-  # the outage; `refusing?/2` follows its recovery timeout instead. Calendar
-  # probes run behind the breaker, where a refused probe would count as a
-  # failed check, so they keep the stored status.
-  defp video_circuit_status(provider_atom, host) do
-    if VideoCircuitBreaker.refusing?(provider_atom, host),
-      do: %{status: :open},
-      else: %{status: :closed}
+  # Self-hosted providers (the CalDAV family and Exchange for calendars,
+  # MiroTalk for video) key their circuit breaker per host, so this must ask
+  # the same breaker their calls trip, or a tenant whose host is down never
+  # gets skipped here.
+  defp refusing?(:calendar, provider, base_url) do
+    {breaker_provider, host} = CalendarCircuitBreaker.breaker_key(provider, base_url)
+    CalendarCircuitBreaker.refusing?(breaker_provider, host)
   end
 
-  defp check_circuit_breaker(type, integration, provider_atom) do
-    # Self-hosted providers (the CalDAV family and Exchange for calendars,
-    # MiroTalk for video) key their circuit breaker per host, so this must
-    # check the same breaker their calls actually trip, or a tenant whose
-    # host is down never gets skipped here.
-    base_url = integration.base_url
-
-    circuit_status =
-      try do
-        case type do
-          :calendar ->
-            {breaker_provider, host} = CalendarCircuitBreaker.breaker_key(provider_atom, base_url)
-            breaker_provider |> CalendarCircuitBreaker.status(host) |> unstarted_as_closed(host)
-
-          :video ->
-            host = ProviderBreakers.host_from_base_url(base_url)
-            video_circuit_status(provider_atom, host)
-        end
-      rescue
-        e ->
-          Logger.error("Circuit breaker status check failed",
-            type: type,
-            provider: integration.provider,
-            error: LogFormat.reason(e)
-          )
-
-          {:error, :status_check_failed}
-      end
-
-    case circuit_status do
-      %{status: :open} ->
-        Logger.info("Circuit breaker open, skipping health check enqueue",
-          type: type,
-          provider: integration.provider,
-          integration_id: integration.id
-        )
-
-        true
-
-      %{status: :half_open} ->
-        false
-
-      %{status: :closed} ->
-        false
-
-      {:error, :breaker_not_found} ->
-        Logger.error("Circuit breaker not initialized, proceeding with health check",
-          type: type,
-          provider: integration.provider,
-          integration_id: integration.id
-        )
-
-        false
-
-      {:error, :status_check_failed} ->
-        Logger.error("Circuit breaker status check failed, proceeding with health check",
-          type: type,
-          provider: integration.provider,
-          integration_id: integration.id
-        )
-
-        false
-
-      {:error, {:invalid_provider, _provider}} ->
-        # Provider has no circuit breaker (e.g. custom URL integrations) — always proceed
-        false
-
-      unknown ->
-        Logger.warning("Unknown circuit breaker status, proceeding with health check",
-          type: type,
-          provider: integration.provider,
-          integration_id: integration.id,
-          status: LogFormat.reason(unknown)
-        )
-
-        false
-    end
-  end
+  defp refusing?(:video, provider, base_url),
+    do: VideoCircuitBreaker.refusing?(provider, ProviderBreakers.host_from_base_url(base_url))
 end

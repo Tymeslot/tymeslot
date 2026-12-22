@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
       {:ok, %Req.Response{status: 207, body: ""}}
     end)
 
-    assert {:ok, _message} = Connection.test_connection(integration, scope: :background)
+    assert {:ok, _message} = Connection.test_connection(integration)
     assert %{status: :closed} = CalendarCircuitBreaker.status(:nextcloud, host)
   end
 
@@ -115,25 +115,48 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
     assert %{status: :closed} = CalendarCircuitBreaker.status(:exchange, host)
   end
 
-  # One iCloud account reaching iCloud says nothing about the failures every
-  # other account on that host saw.
-  test "a connection test leaves a server shared by many accounts alone" do
-    inserted =
-      insert(:calendar_integration,
-        provider: "apple",
-        base_url: "https://caldav.icloud.com",
-        calendar_paths: ["/123/calendars/home/"]
-      )
+  # One account reaching a hosted service says nothing about the failures every
+  # other account on that host saw, whatever the integration calls the server.
+  for {provider, host, breaker} <- [
+        {"apple", "caldav.icloud.com", :apple},
+        {"caldav", "dav.mailbox.org", :mailbox_org},
+        {"caldav", "sync.infomaniak.com", :caldav}
+      ] do
+    test "a connection test of #{provider} at #{host} leaves the shared breaker alone" do
+      inserted =
+        insert(:calendar_integration,
+          provider: unquote(provider),
+          base_url: "https://#{unquote(host)}",
+          calendar_paths: ["/123/calendars/home/"]
+        )
 
-    {:ok, integration} = CalendarIntegrationQueries.get(inserted.id)
-    trip_host_breaker(:apple, "caldav.icloud.com")
+      {:ok, integration} = CalendarIntegrationQueries.get(inserted.id)
+      trip_host_breaker(unquote(breaker), unquote(host))
+
+      stub(Tymeslot.HTTPClientMock, :request, fn :propfind, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 207, body: ""}}
+      end)
+
+      assert {:ok, _message} = Connection.test_connection(integration)
+      assert %{status: :open} = CalendarCircuitBreaker.status(unquote(breaker), unquote(host))
+    end
+  end
+
+  test "a connection test that passes keeps the failures a closed breaker has counted", %{
+    integration: integration,
+    host: host
+  } do
+    CalendarCircuitBreaker.reset(:nextcloud, host)
+    fail_through_breaker(:nextcloud, host)
 
     stub(Tymeslot.HTTPClientMock, :request, fn :propfind, _url, _body, _headers, _opts ->
       {:ok, %Req.Response{status: 207, body: ""}}
     end)
 
-    assert {:ok, _message} = Connection.test_connection(integration, scope: :background)
-    assert %{status: :open} = CalendarCircuitBreaker.status(:apple, "caldav.icloud.com")
+    assert {:ok, _message} = Connection.test_connection(integration)
+
+    assert %{status: :closed, failure_count: 1} =
+             CalendarCircuitBreaker.status(:nextcloud, host)
   end
 
   # The breaker closed has to be the one the integration's own traffic
@@ -157,7 +180,7 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
       {:ok, %Req.Response{status: 401, body: ""}}
     end)
 
-    assert {:error, _reason} = Connection.test_connection(integration, scope: :background)
+    assert {:error, _reason} = Connection.test_connection(integration)
     assert %{status: :open} = CalendarCircuitBreaker.status(:nextcloud, host)
   end
 
@@ -190,12 +213,14 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionBreakerResetTest do
   defp trip_host_breaker(provider, host) do
     threshold = CalendarCircuitBreaker.get_config(provider).failure_threshold
 
-    for _attempt <- 1..threshold do
-      CalendarCircuitBreaker.with_breaker(provider, [host: host], fn ->
-        {:provider_error, :unreachable}
-      end)
-    end
+    for _attempt <- 1..threshold, do: fail_through_breaker(provider, host)
 
     assert %{status: :open} = CalendarCircuitBreaker.status(provider, host)
+  end
+
+  defp fail_through_breaker(provider, host) do
+    CalendarCircuitBreaker.with_breaker(provider, [host: host], fn ->
+      {:provider_error, :unreachable}
+    end)
   end
 end

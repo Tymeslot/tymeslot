@@ -181,7 +181,8 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ProviderCommon do
       {:ok, _response} ->
         {:ok, success_msg}
 
-      {:error, :unauthorized} = refused ->
+      # Reasons a caller acts on, so they stay reasons.
+      {:error, reason} = refused when reason in [:unauthorized, :circuit_open] ->
         refused
 
       {:error, :forbidden} ->
