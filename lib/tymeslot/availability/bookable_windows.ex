@@ -135,6 +135,6 @@ defmodule Tymeslot.Availability.BookableWindows do
   defp advance_days(%{meeting_type: meeting_type, profile: profile}) do
     meeting_type
     |> Schedules.resolve_for(profile)
-    |> Schedules.policy(:advance_booking_days)
+    |> Schedules.effective_policy(meeting_type, :advance_booking_days)
   end
 end
