@@ -1479,7 +1479,7 @@ Then use it in your wrapper template:
 </div>
 ```
 
-The source list comes from `Options.Background.descriptor/1`: an uploaded video's transcoded variants followed by the original, or a preset's five sizes. `@background.poster` is the preset's poster (nil for uploads).
+The source list comes from `Options.Background.descriptor/1`: an uploaded video's transcoded variants followed by the original, or a preset's four. `@background.poster` is the preset's poster (nil for uploads).
 
 ### Multi-Quality Video System
 
