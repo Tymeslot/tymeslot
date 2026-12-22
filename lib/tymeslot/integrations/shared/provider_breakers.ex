@@ -263,20 +263,35 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     :exit, _reason -> false
   end
 
-  @doc "Closes `provider`'s breaker, or its breaker for `host` (see `status/3`)."
+  @doc """
+  Closes `provider`'s breaker, or its breaker for `host` (see `status/3`).
+
+  Logged only when the breaker was not already closed: a caller resets after
+  every success, and most of those resets change nothing.
+  """
   @spec reset(kind(), atom(), String.t() | nil) :: :ok | {:error, term()}
   def reset(kind, provider, host \\ nil) do
     with {:ok, name} <- existing(kind, provider, host) do
+      tripped? = tripped?(name)
       CircuitBreaker.reset(name)
 
-      Logger.info("Circuit breaker reset",
-        service: label(kind),
-        provider: provider,
-        host: HostLabel.label(host)
-      )
+      if tripped? do
+        Logger.info("Circuit breaker reset",
+          service: label(kind),
+          provider: provider,
+          host: HostLabel.label(host)
+        )
+      end
 
       :ok
     end
+  end
+
+  defp tripped?(name) do
+    CircuitBreaker.status(name).status != :closed
+  catch
+    # The breaker can idle out between `existing/3` and the read.
+    :exit, _reason -> false
   end
 
   @doc "Whether the breaker registered as `name` is running."
