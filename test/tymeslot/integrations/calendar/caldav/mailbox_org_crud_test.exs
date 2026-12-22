@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
   # provider.
   # ---------------------------------------------------------------------------
 
+  @calendar_url "https://caldav.mailbox.org/caldav/Y2FsOi8vMC8zMg/"
   @calendar_path "/caldav/Y2FsOi8vMC8zMg/"
 
   defp client(extra \\ %{}) do
@@ -266,7 +267,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
       """
 
       assert {:ok, {events, deleted_hrefs, sync_token}} =
-               SyncCollectionReport.parse_response(xml)
+               SyncCollectionReport.parse_response(xml, @calendar_url)
 
       assert events == []
 
@@ -285,7 +286,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
       </D:multistatus>
       """
 
-      assert {:ok, {[], [], "1777300729362.0.1"}} = SyncCollectionReport.parse_response(xml)
+      assert {:ok, {[], [], "1777300729362.0.1"}} =
+               SyncCollectionReport.parse_response(xml, @calendar_url)
     end
 
     test "strips quotes when reading getetag in REPORT responses" do
@@ -319,7 +321,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MailboxOrgCrudTest do
       </D:multistatus>
       """
 
-      assert {:ok, {events, [], _token}} = SyncCollectionReport.parse_response(xml)
+      assert {:ok, {events, [], _token}} = SyncCollectionReport.parse_response(xml, @calendar_url)
       assert [event] = events
       assert event.etag == "2785358-1-1777300729362"
       assert event.href == "/caldav/Y2FsOi8vMC8zMg/abc.ics"

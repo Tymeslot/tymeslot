@@ -416,7 +416,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
   end
 
   describe "perform/1 - sync-collection returned without event data" do
-    test "an etag-only delta falls back to a full fetch instead of cancelling the meetings it names" do
+    setup do
+      href = "#{path1()}event1.ics"
+
       integration =
         insert(:calendar_integration,
           provider: "caldav",
@@ -426,10 +428,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
           caldav_sync_tokens: %{path1() => "known-token"}
         )
 
-      href = "#{path1()}event1.ics"
-
-      # Booked at the time `ical_path1/0` reports, so the fallback full fetch
-      # finds the meeting unchanged and every status below stays untouched.
+      # Booked at the time `ical_path1/0` reports, so reading the event leaves
+      # the meeting unchanged. Taking the withheld data for a deletion would
+      # cancel it and email both parties.
       meeting =
         insert(:meeting,
           calendar_integration_id: integration.id,
@@ -439,41 +440,115 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
           end_time: ~U[2099-12-15 11:00:00Z]
         )
 
-      # A strict server names the changed resource and its etag but declines
-      # to inline the calendar data. Reading that as a deletion would cancel
-      # the booking this href belongs to and email both parties.
-      ReqTest.stub(:tymeslot_http, fn conn ->
-        {:ok, body, conn} = Conn.read_body(conn)
+      %{integration: integration, meeting: meeting, href: href}
+    end
 
-        if body =~ "sync-collection" do
-          conn
-          |> Conn.put_resp_header("content-type", "application/xml")
-          |> Conn.send_resp(207, sync_collection_etag_only_xml(href, "new-token"))
-        else
-          conn
-          |> Conn.put_resp_header("content-type", "application/xml")
-          |> Conn.send_resp(207, caldav_report_xml(href, ical_path1()))
-        end
-      end)
+    test "reads the changed event by href and moves the token on, with no full fetch", %{
+      integration: integration,
+      meeting: meeting,
+      href: href
+    } do
+      serve_withheld_delta(href, &multistatus(&1, caldav_report_xml(href, ical_path1())))
 
-      assert :ok =
-               perform_job(SyncCalDavCalendarWorker, %{
-                 "calendar_integration_id" => integration.id
-               })
+      assert :ok = sync(integration)
 
-      reloaded = Repo.get!(Tymeslot.Meetings.MeetingSchema, meeting.id)
-      assert reloaded.status == :confirmed
-      assert is_nil(reloaded.calendar_sync_status)
+      assert requests() == [{:delta, "known-token"}, {:multiget, [href]}]
+      assert_event_cached(integration)
+      assert Repo.reload!(meeting).status == :confirmed
+      assert Repo.reload!(integration).caldav_sync_tokens == %{path1() => "new-token"}
 
-      # The full fetch the worker fell back to is what actually refreshed the
-      # calendar, and the token stayed valid so the same delta is offered again.
-      assert {:ok, _event} =
-               ProviderCalendarEventQueries.get_by_uid(integration.id, "event-from-path1@test")
+      # The next cycle asks for what changed since, not for the same delta.
+      assert :ok = sync(integration)
+      assert [{:delta, "new-token"} | _rest] = requests()
+    end
 
-      updated =
-        Repo.get!(Tymeslot.Integrations.Calendar.CalendarIntegrationSchema, integration.id)
+    for {answer, label} <- [
+          {:refused, "the server refuses"},
+          {:gone, "answers 404 for the event"},
+          {:left_out, "leaves the event out"}
+        ] do
+      test "falls back to a full fetch and keeps the token when #{label}", %{
+        integration: integration,
+        meeting: meeting,
+        href: href
+      } do
+        serve_withheld_delta(href, &answer_by_href(&1, unquote(answer), href))
 
-      assert updated.caldav_sync_tokens == %{path1() => "known-token"}
+        assert :ok = sync(integration)
+
+        assert requests() == [{:delta, "known-token"}, {:multiget, [href]}, :full_fetch]
+        assert_event_cached(integration)
+
+        reloaded = Repo.reload!(meeting)
+        assert reloaded.status == :confirmed
+        assert is_nil(reloaded.calendar_sync_status)
+
+        assert Repo.reload!(integration).caldav_sync_tokens == %{path1() => "known-token"}
+      end
+    end
+  end
+
+  defp sync(integration),
+    do: perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
+
+  defp assert_event_cached(integration) do
+    assert {:ok, _event} =
+             ProviderCalendarEventQueries.get_by_uid(integration.id, "event-from-path1@test")
+  end
+
+  # Every delta names `href` with its etag alone. The event itself is there for
+  # a full fetch, and by href as `by_href` answers. Each request is reported to
+  # the test.
+  defp serve_withheld_delta(href, by_href) do
+    test_pid = self()
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      {:ok, body, conn} = Conn.read_body(conn)
+
+      cond do
+        body =~ "sync-collection" ->
+          [_all, token] = Regex.run(~r{<d:sync-token>(.*?)</d:sync-token>}, body)
+          send(test_pid, {:request, {:delta, token}})
+          multistatus(conn, sync_collection_etag_only_xml(href, "new-token"))
+
+        body =~ "calendar-multiget" ->
+          hrefs = Regex.scan(~r{<d:href>(.*?)</d:href>}, body, capture: :all_but_first)
+          send(test_pid, {:request, {:multiget, List.flatten(hrefs)}})
+          by_href.(conn)
+
+        true ->
+          send(test_pid, {:request, :full_fetch})
+          multistatus(conn, caldav_report_xml(href, ical_path1()))
+      end
+    end)
+  end
+
+  defp answer_by_href(conn, :refused, _href), do: Conn.send_resp(conn, 403, "Forbidden")
+  defp answer_by_href(conn, :left_out, _href), do: multistatus(conn, caldav_report_xml([]))
+
+  defp answer_by_href(conn, :gone, href) do
+    multistatus(conn, """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <D:multistatus xmlns:D="DAV:">
+      <D:response>
+        <D:href>#{href}</D:href>
+        <D:status>HTTP/1.1 404 Not Found</D:status>
+      </D:response>
+    </D:multistatus>
+    """)
+  end
+
+  defp multistatus(conn, xml) do
+    conn
+    |> Conn.put_resp_header("content-type", "application/xml")
+    |> Conn.send_resp(207, xml)
+  end
+
+  defp requests do
+    receive do
+      {:request, request} -> [request | requests()]
+    after
+      0 -> []
     end
   end
 

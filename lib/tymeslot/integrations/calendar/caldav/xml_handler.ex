@@ -276,14 +276,28 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     |> Enum.reject(&calendar_itself?(&1, calendar_url))
   end
 
-  # A status of its own, outside a propstat, is the server's verdict on the
-  # request (507 for an answer cut short), so that entry has to count.
-  defp calendar_itself?(%{status: ""} = resource, calendar_url) when is_binary(calendar_url) do
+  @doc """
+  Whether `resource`, one `response` of a multistatus, is the calendar at
+  `calendar_url` rather than an event in it.
+
+  A status of its own, outside a propstat, is the server's verdict on the
+  request (507 for an answer cut short), so an entry with one is not.
+  """
+  @spec calendar_itself?(
+          %{
+            :href => String.t(),
+            :status => String.t(),
+            :calendar_data => String.t(),
+            optional(atom()) => term()
+          },
+          String.t() | nil
+        ) :: boolean()
+  def calendar_itself?(%{status: ""} = resource, calendar_url) when is_binary(calendar_url) do
     without_data?(resource) and
       UriUtils.uri_safe_match?(collection_path(resource.href), collection_path(calendar_url))
   end
 
-  defp calendar_itself?(_resource, _calendar_url), do: false
+  def calendar_itself?(_resource, _calendar_url), do: false
 
   defp collection_path(url) do
     with path when is_binary(path) <- URI.parse(String.trim(url)).path,
@@ -342,6 +356,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     |> Enum.map(&String.trim(&1.href))
     |> Enum.reject(&(&1 == ""))
     |> Enum.uniq()
+  end
+
+  @doc """
+  The hrefs of the resources a REPORT response gives calendar data for,
+  whether or not that data is iCalendar.
+  """
+  @spec hrefs_with_data(String.t()) :: [String.t()]
+  def hrefs_with_data(xml_body) do
+    xml_body
+    |> listed_resources(nil)
+    |> Enum.reject(&without_data?/1)
+    |> Enum.map(&String.trim(&1.href))
   end
 
   # Only the code of each status line, since the rest is free text.

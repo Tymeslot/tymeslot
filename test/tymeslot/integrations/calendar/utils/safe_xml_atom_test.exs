@@ -44,7 +44,8 @@ defmodule Tymeslot.Integrations.Calendar.Utils.SafeXmlAtomTest do
 
   test "a CalDAV sync-collection response creates no atoms from its names" do
     assert_no_atom_growth(fn body ->
-      {:ok, {[], [], nil}} = SyncCollectionReport.parse_response(body)
+      {:ok, {[], [], nil}} =
+        SyncCollectionReport.parse_response(body, "https://dav.example.com/cal/")
     end)
   end
 

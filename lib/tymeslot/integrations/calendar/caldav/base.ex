@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
   | `Http.report/5`                 | ✗          | Low-level, no retry        |
   | `Events.fetch_events/5`         | ✓          | 1 retry, wraps report/5    |
   | `EventListing.read/4`           | ✗          | Within the read's budget   |
+  | `EventListing.fetch_changed/3`  | ✗          | A read budget of its own   |
   | `Http.put_event/5`              | ✗          | No retry (write operation) |
   | `Http.delete_event/4`           | ✗          | No retry (write operation) |
 

@@ -5,9 +5,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   This is the path every sync tier eventually funnels into: Tier 3 uses it
   directly, Tier 2 falls back to it for a calendar whose CTag moved, and Tier 1
-  for a calendar whose sync token expired or whose delta came without event
-  data. Every tier walks the configured paths through `each_path/3`, so a
-  missing calendar is handled the same way whichever tier found it.
+  for a calendar whose sync token expired or whose delta named events the
+  server would not give the data of. Every tier walks the configured paths
+  through `each_path/3`, so a missing calendar is handled the same way
+  whichever tier found it.
 
   ## Missing paths
 

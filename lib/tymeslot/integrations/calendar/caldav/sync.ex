@@ -370,12 +370,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         State.put(integration, sync_token: {path, nil})
         tier1_initial(integration, client, path, calendar_url)
 
-      # The server named the changed resources but did not inline their
-      # calendar data, so the delta cannot be applied on its own. The token is
-      # deliberately kept: it stays valid, and the next cycle is offered the
-      # same changes again, so nothing is lost if this fetch fails.
+      # The server named the changed resources but gave their calendar data
+      # neither inline nor by href, so the delta cannot be applied. The token
+      # is deliberately kept: it stays valid, and the next cycle is offered the
+      # same changes again, so nothing is lost if this fetch fails or reads
+      # only some of the events.
       {:error, :calendar_data_withheld} ->
-        Logger.info("CalDAV sync-collection returned no event data; falling back to full fetch",
+        Logger.info("CalDAV sync-collection data unavailable; falling back to full fetch",
           calendar_integration_id: integration.id,
           calendar_path: path
         )
