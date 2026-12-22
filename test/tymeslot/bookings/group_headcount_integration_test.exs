@@ -15,6 +15,7 @@ defmodule Tymeslot.Bookings.GroupHeadcountIntegrationTest do
   import Tymeslot.Factory
   import Tymeslot.SeatMoveTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.CancelSeat
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.Guests
@@ -22,6 +23,7 @@ defmodule Tymeslot.Bookings.GroupHeadcountIntegrationTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
 
   setup :seat_move_context
@@ -187,6 +189,41 @@ defmodule Tymeslot.Bookings.GroupHeadcountIntegrationTest do
 
       assert [_booker, _organiser] = emails = received_emails()
       assert Enum.filter(emails, &(&1.text_body =~ "Booked for:")) == []
+    end
+
+    test "remind the organiser of everyone coming, not of the bookings", ctx do
+      {:ok, meeting} = book(ctx, "four@example.com", 3)
+      {:ok, _meeting} = book(ctx, "two@example.com", 1)
+
+      assert :ok =
+               perform_job(EmailWorker, %{
+                 "action" => "send_reminder_emails",
+                 "relevant_until" => nil,
+                 "meeting_id" => meeting.id,
+                 "reminder_value" => 30,
+                 "reminder_unit" => "minutes"
+               })
+
+      assert [organiser] = received_emails()
+      assert organiser.text_body =~ "6 participants"
+    end
+
+    test "tell the organiser how many people a cancelled session had", ctx do
+      {:ok, meeting} = book(ctx, "four@example.com", 3)
+
+      MeetingSchema
+      |> Repo.get!(meeting.id)
+      |> Changeset.change(status: :cancelled, cancelled_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert :ok =
+               perform_job(EmailWorker, %{
+                 "action" => "send_cancellation_emails",
+                 "meeting_id" => meeting.id
+               })
+
+      assert [organiser] = received_emails()
+      assert organiser.text_body =~ "4 participants"
     end
   end
 

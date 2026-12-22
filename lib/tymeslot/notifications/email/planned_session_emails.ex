@@ -65,7 +65,7 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
 
     details =
       meeting
-      |> AppointmentBuilder.for_organizer_of_group(length(participants))
+      |> AppointmentBuilder.for_organizer_of_group()
       |> Map.put(:capacity, meeting.capacity)
 
     roster =

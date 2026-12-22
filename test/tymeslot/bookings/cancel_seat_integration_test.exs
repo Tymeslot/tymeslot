@@ -315,7 +315,8 @@ defmodule Tymeslot.Bookings.CancelSeatIntegrationTest do
 
     expect(EmailServiceMock, :send_cancellation_email_to_organizer, fn organizer_email, details ->
       assert organizer_email == "organizer@example.com"
-      assert details.attendee_name == "2 participants"
+      # The two bookers and the guest one of them brings.
+      assert details.attendee_name == "3 participants"
       {:ok, "sent"}
     end)
 

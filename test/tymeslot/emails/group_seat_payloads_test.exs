@@ -119,7 +119,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     # The count label was rendered in whatever locale the job process had,
     # never the organiser's.
     test "names the participant count in the organiser's own language", %{meeting: meeting} do
-      details = AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      details = AppointmentBuilder.for_organizer_of_group(meeting)
 
       assert details.organizer_locale == "uk"
       assert details.attendee_name == "2 учасники"
@@ -127,12 +127,20 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
       assert details.cancel_url == nil
     end
 
+    test "counts the guests each booker brings", %{meeting: meeting} do
+      insert(:participant, meeting: meeting, unnamed_guests: 3)
+
+      details = AppointmentBuilder.for_organizer_of_group(meeting)
+
+      assert details.attendee_name == "6 учасників"
+    end
+
     test "logs no missing-timezone warning: a group slot has no attendee of its own", %{
       meeting: meeting
     } do
       LogCapture.attach(scope: :test)
 
-      AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      AppointmentBuilder.for_organizer_of_group(meeting)
       ContentBuilder.build_appointment_details(meeting)
 
       logged = Enum.map(LogCapture.drain(), &LogCapture.message_text(&1.msg))
@@ -238,7 +246,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     # The group copy is addressed about every participant at once, so there
     # is no one person a reply could go to.
     test "a cancellation carries no Reply-To", %{meeting: meeting} do
-      details = AppointmentBuilder.for_organizer_of_group(meeting, 2)
+      details = AppointmentBuilder.for_organizer_of_group(meeting)
 
       email = AppointmentCancellation.render(:organizer, "host@example.com", details)
 
@@ -247,7 +255,7 @@ defmodule Tymeslot.Emails.GroupSeatPayloadsTest do
     end
 
     test "a reminder carries no Reply-To", %{meeting: meeting} do
-      details = AppointmentBuilder.for_organizer_of_group(meeting, 2, %{value: 1, unit: "hours"})
+      details = AppointmentBuilder.for_organizer_of_group(meeting, %{value: 1, unit: "hours"})
 
       email = AppointmentReminder.render(:organizer, "host@example.com", details)
 

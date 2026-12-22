@@ -235,7 +235,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
   end
 
   # Every action the payload has a link for; the bar leaves out the rest. A
-  # group meeting's reminder (`AppointmentBuilder.for_organizer_of_group/3`)
+  # group meeting's reminder (`AppointmentBuilder.for_organizer_of_group/2`)
   # and a meeting the host manages (`AppointmentBuilder.organizer_copy/2`)
   # carry only the dashboard link, since the public links to reschedule or
   # cancel are refused for both; a one-to-one booking carries those two and

@@ -23,10 +23,10 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
   when the job runs through `Tymeslot.Notifications.Email.SeatJobs`.
 
   The organiser's copies are built by
-  `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/3`: named after
-  the participant count in the organiser's own language, with their links
-  pointing at the dashboard rather than at the public booking links, which
-  are refused for a group meeting.
+  `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/2`: named after
+  how many people are on the slot in the organiser's own language, with
+  their links pointing at the dashboard rather than at the public booking
+  links, which are refused for a group meeting.
   """
 
   require Logger
@@ -200,7 +200,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
            end) do
       organizer_details =
         meeting
-        |> AppointmentBuilder.for_organizer_of_group(length(participants))
+        |> AppointmentBuilder.for_organizer_of_group()
         |> Map.put(:seat_money, seat_refund)
 
       meeting.organizer_email
@@ -232,8 +232,7 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
            end) do
       reminder = %{value: reminder_value, unit: reminder_unit}
 
-      organizer_details =
-        AppointmentBuilder.for_organizer_of_group(meeting, length(participants), reminder)
+      organizer_details = AppointmentBuilder.for_organizer_of_group(meeting, reminder)
 
       meeting.organizer_email
       |> Config.email_service_module().send_appointment_reminder_to_organizer(organizer_details)

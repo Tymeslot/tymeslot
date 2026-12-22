@@ -5,7 +5,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
   host can prepare for the session (print a list, order the catering, send
   material) without looking each booking up in the dashboard.
 
-  The payload is `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/3`
+  The payload is `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/2`
   for the session, and the roster, one entry per live participant in
   sign-up order: their details, the guests they brought (leaving out any who
   declined) and their answers
