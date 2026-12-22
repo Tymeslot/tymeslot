@@ -162,7 +162,12 @@ defmodule Tymeslot.BookingSeries.Check do
 
   defp judge({occurrence, screened}, {limits, accepted}, ctx) do
     session = session(occurrence, ctx)
-    occurrence = %{occurrence | seats_left: seats_left(session, ctx)}
+
+    occurrence = %{
+      occurrence
+      | end: end_time(occurrence, session),
+        seats_left: seats_left(session, ctx)
+    }
 
     with :ok <- screened,
          :ok <- check_calendar(occurrence, ctx),
@@ -400,6 +405,12 @@ defmodule Tymeslot.BookingSeries.Check do
   defp seated(_sessions, _email), do: MapSet.new()
 
   defp adds_meeting?(session), do: session in [nil, :none]
+
+  # A planned session may have a length of its own, not the type's.
+  defp end_time(_occurrence, {_state, %MeetingSchema{planned: true} = session, _seats_left}),
+    do: session.end_time
+
+  defp end_time(occurrence, _session), do: occurrence.end
 
   defp seats_left(nil, _ctx), do: nil
   defp seats_left({_join_or_full, _meeting, seats_left}, _ctx), do: seats_left

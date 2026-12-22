@@ -48,11 +48,13 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
+  alias Tymeslot.Validation.Constraints
 
   @type add_error ::
           :not_fixed_dates
           | :start_in_past
           | :invalid_registration_close
+          | :invalid_duration
           | :time_conflict
           | {:validation_error, Ecto.Changeset.t()}
           | term()
@@ -127,13 +129,15 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   @doc """
   Plans a session of `meeting_type`, which `user_id` must own, starting at
-  `starts_at` (UTC), lasting the type's duration and holding its
-  participant limit.
+  `starts_at` (UTC) and holding its participant limit.
 
-  `:registration_closes_at` is optional; when given it must lie in the
-  future and not after the start. The session must not overlap another of
-  the host's Tymeslot bookings, but the host's booking limits do not apply:
-  they meter bookings people make, and this is the host's own plan.
+  Both options may be left out. `:registration_closes_at` must lie in the
+  future and not after the start. `:duration_minutes` is how long this
+  session lasts, by default the type's own duration; any length a meeting
+  type may have will do, else `{:error, :invalid_duration}`. The session
+  must not overlap another of the host's Tymeslot bookings, but the host's
+  booking limits do not apply: they meter bookings people make, and this is
+  the host's own plan.
 
   Once it is stored, its calendar event, reminders and video room are
   scheduled exactly as for a slot a first booking created, and a one-off
@@ -154,12 +158,15 @@ defmodule Tymeslot.Meetings.PlannedSessions do
         nil -> nil
       end
 
+    duration = Keyword.get(opts, :duration_minutes) || meeting_type.duration_minutes
+
     with :ok <- check_fixed_dates(meeting_type),
+         :ok <- check_duration(duration, meeting_type),
          :ok <- check_start(starts_at, now),
          :ok <- check_registration_close(closes_at, starts_at, now),
          {:ok, session} <-
            meeting_type
-           |> session_attrs(starts_at, closes_at)
+           |> session_attrs(starts_at, duration, closes_at)
            |> Scheduling.create_group_meeting_with_conflict_check(enforce_booking_limits: false) do
       :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
@@ -255,6 +262,17 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     if FixedDates.sessions?(meeting_type), do: :ok, else: {:error, :not_fixed_dates}
   end
 
+  # The type's own duration is taken as it stands: one saved before the step
+  # applied may be off it.
+  defp check_duration(duration, %{duration_minutes: duration}), do: :ok
+
+  defp check_duration(duration, _meeting_type) do
+    if is_integer(duration) and duration in Constraints.duration_minutes_range() and
+         rem(duration, Constraints.duration_step_minutes()) == 0,
+       do: :ok,
+       else: {:error, :invalid_duration}
+  end
+
   defp check_start(starts_at, now) do
     if DateTime.compare(starts_at, now) == :gt, do: :ok, else: {:error, :start_in_past}
   end
@@ -273,9 +291,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   # `SeatEffects.slot_attrs/2` as a seat's slot is: a session has no booker,
   # so it holds no attendee copies of its texts until participants book in
   # a translated language (`Tymeslot.Meetings.GroupScheduling`).
-  defp session_attrs(meeting_type, starts_at, closes_at) do
-    duration = meeting_type.duration_minutes
-
+  defp session_attrs(meeting_type, starts_at, duration, closes_at) do
     %{
       meeting_uid: UUID.generate(),
       form_data: %{},
