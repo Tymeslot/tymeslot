@@ -45,6 +45,32 @@ defmodule Tymeslot.Precommit.RunnerHelpersTest do
     end
   end
 
+  describe "admitted/4" do
+    @launch {"nice", ["-n", "10", "mix", "dialyzer.incremental"]}
+
+    test "starts dialyzer through the wrapper that admits it" do
+      assert Runner.admitted(@launch, ["dialyzer.incremental"], "/ws/mix.sh", "/tmp/marker") ==
+               {"/ws/mix.sh",
+                ["--admit", "/tmp/marker", "nice", "-n", "10", "mix", "dialyzer.incremental"]}
+    end
+
+    test "starts dialyzer directly when no wrapper started the gate" do
+      assert Runner.admitted(@launch, ["dialyzer.incremental"], nil, "/tmp/marker") == @launch
+    end
+
+    test "leaves every other step as it is" do
+      launch = {"nice", ["-n", "10", "mix", "credo"]}
+      assert Runner.admitted(launch, ["credo"], "/ws/mix.sh", "/tmp/marker") == launch
+    end
+  end
+
+  describe "beside_suite_dialyzer_schedulers/1" do
+    test "is half the cores, between two and the usual cap, and never more than there are" do
+      assert Enum.map([1, 2, 3, 6, 10, 64], &Runner.beside_suite_dialyzer_schedulers/1) ==
+               [1, 2, 2, 3, 5, 8]
+    end
+  end
+
   # The fixture is a warning the compiler printed verbatim while building this
   # repository as a path dependency, so the pattern is pinned to the real
   # location format rather than to a guess at it.
@@ -130,7 +156,7 @@ defmodule Tymeslot.Precommit.RunnerHelpersTest do
     # `System.get_env/2` default; the branch that matters is tested above.
   end
 
-  # Beside the suite dialyzer is capped harder than its usual cap; the two
+  # Beside the suite dialyzer has a cap other than its usual one; the two
   # must not both reach the BEAM, whichever of them it would honour.
   describe "command_env/3" do
     test "an extra variable replaces the step's own instead of joining it" do
@@ -138,7 +164,7 @@ defmodule Tymeslot.Precommit.RunnerHelpersTest do
       env = Runner.command_env(["dialyzer.incremental"], :dev, [{"ERL_FLAGS", beside}])
 
       assert env == [{"MIX_ENV", "dev"}, {"ERL_FLAGS", beside}]
-      assert beside =~ ~r/\+S #{min(2, System.schedulers_online())}:\d+$/
+      assert beside =~ ~r/\+S \d+:\d+$/
     end
 
     test "keeps the step's own variables when nothing replaces them" do

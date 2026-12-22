@@ -100,8 +100,9 @@ defmodule Tymeslot.Precommit.Runner do
   result. `:rerun_switch` is the value of `PRECOMMIT_RERUN_FAILED`, which `mix
   precommit` reads; left out, the failed tests are rerun. `:failures_manifest`
   and `:cpu_sample` replace the manifest `mix test --failed` reads and the
-  CPU-quota sampler, and `:durations_dir` the directory the file durations are
-  kept under, for tests.
+  CPU-quota sampler, `:durations_dir` the directory the file durations are kept
+  under, and `:suite_marker` the file that exists while the suite runs (see
+  `admitted/4`), for tests.
   """
 
   alias Mix.Project
@@ -120,8 +121,8 @@ defmodule Tymeslot.Precommit.Runner do
   # The checks are not compiled into the build, so the literal is repeated here.
   @warning_marker "Soft limit:"
   @dialyzer_schedulers 8
-  # Schedulers for a static check running beside the suite, dialyzer included;
-  # see `beside_suite_env/1`.
+  # Schedulers for a static check running beside the suite, dialyzer aside; see
+  # `beside_suite_env/1`.
   @beside_suite_schedulers 2
 
   @type step :: {name :: String.t(), args :: [String.t()], env :: atom()}
@@ -150,18 +151,7 @@ defmodule Tymeslot.Precommit.Runner do
   def run(steps, fail_fast?, opts \\ []) do
     cmd_fun = Keyword.get(opts, :cmd, &cmd/2)
 
-    suite = %{
-      capture: Keyword.get(opts, :capture, &capture/3),
-      plan: Keyword.get(opts, :suite_plan, fn -> nil end),
-      failures_manifest:
-        Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
-      cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
-      rerun_switch: Keyword.get(opts, :rerun_switch),
-      # Where the suite's file durations are kept; see TestDurations.
-      durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0)
-    }
-
-    {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite)
+    {results, warnings, notes} = run_all(steps, fail_fast?, cmd_fun, suite_options(opts))
 
     Keyword.get(opts, :on_results, fn _results -> :ok end).(results)
     report(results, Keyword.get(opts, :skipped, []), warnings)
@@ -172,6 +162,20 @@ defmodule Tymeslot.Precommit.Runner do
     end
 
     :ok
+  end
+
+  defp suite_options(opts) do
+    %{
+      capture: Keyword.get(opts, :capture, &capture/3),
+      plan: Keyword.get(opts, :suite_plan, fn -> nil end),
+      failures_manifest:
+        Keyword.get_lazy(opts, :failures_manifest, &FailedTests.default_manifest/0),
+      cpu_sample: Keyword.get(opts, :cpu_sample, &Throttle.sample/0),
+      rerun_switch: Keyword.get(opts, :rerun_switch),
+      # Where the suite's file durations are kept; see TestDurations.
+      durations_dir: Keyword.get_lazy(opts, :durations_dir, &File.cwd!/0),
+      marker: Keyword.get_lazy(opts, :suite_marker, &suite_marker/0)
+    }
   end
 
   # `--fail-fast` keeps the plain sequential path: a run that stops at the first
@@ -313,15 +317,24 @@ defmodule Tymeslot.Precommit.Runner do
       "  mix #{Enum.join(args, " ")}  (#{CpuBudget.describe(plan)}in the background; output follows when it finishes)"
     ])
 
+    File.touch!(suite.marker)
+
     task =
       Tasks.async(fn ->
-        outcome = Suite.run(args, env, plan, Map.to_list(suite))
+        outcome = run_marked(args, env, plan, suite)
         announce(status(name, outcome.code))
         print_block(block_header(name, "  (background output)"), outcome.output)
         outcome
       end)
 
     {name, task}
+  end
+
+  # The marker goes even if the suite raises, or dialyzer would wait on it.
+  defp run_marked(args, env, plan, suite) do
+    Suite.run(args, env, plan, Map.to_list(suite))
+  after
+    File.rm(suite.marker)
   end
 
   # No timeout: the step takes as long as it takes, and a run that has already
@@ -449,7 +462,8 @@ defmodule Tymeslot.Precommit.Runner do
   @spec capture([String.t()], atom(), [{String.t(), String.t()}]) ::
           {String.t(), non_neg_integer()}
   def capture(args, env, extra_env) do
-    {command, argv} = launcher(args)
+    {command, argv} =
+      args |> launcher() |> admitted(args, System.get_env("MIX_STEP_ADMISSION"), suite_marker())
 
     run = fn ->
       System.cmd(command, argv, stderr_to_stdout: true, env: command_env(args, env, extra_env))
@@ -509,6 +523,25 @@ defmodule Tymeslot.Precommit.Runner do
     end
   end
 
+  # Dialyzer beside the suite is the gate's memory peak, and whether the machine
+  # has room for both depends on what else is running. The workspace `mix.sh`
+  # keeps the memory ledger that knows, and exports `MIX_STEP_ADMISSION` with its
+  # own path to a gate it started: dialyzer is then launched through it, which
+  # starts it at once when there is room and otherwise when room appears or the
+  # suite ends, whichever is first. The marker file tells it which: it exists
+  # while the suite runs. Without the variable dialyzer simply starts.
+  @doc false
+  @spec admitted({String.t(), [String.t()]}, [String.t()], String.t() | nil, Path.t()) ::
+          {String.t(), [String.t()]}
+  def admitted({command, argv}, [step | _rest], wrapper, marker)
+      when step in ~w[dialyzer dialyzer.incremental] and wrapper not in [nil, ""],
+      do: {wrapper, ["--admit", marker, command | argv]}
+
+  def admitted(launch, _args, _wrapper, _marker), do: launch
+
+  # One per gate, so that gates in other checkouts cannot release its dialyzer.
+  defp suite_marker, do: Path.join(System.tmp_dir!(), "precommit-suite-#{System.pid()}")
+
   # Dialyzer sizes its analysis worker pool to
   # `erlang:system_info(schedulers_online)` (`dialyzer_utils:parallelism/0`,
   # consumed by the regulator in `dialyzer_coordinator`), so the count decides
@@ -554,28 +587,31 @@ defmodule Tymeslot.Precommit.Runner do
   # and throttled. Beside the suite they get two each instead; they are mostly
   # Mix boot plus one tool, and their wall clock hides behind the suite's.
   #
-  # Dialyzer gets two as well, in place of its usual cap from `step_env/1`
-  # (`capture/3` lets this environment replace that one). Its usual run is
-  # incremental and re-analyses only what changed: about 5s in Core and 12s in
-  # the repository that consumes it (`Mix.Tasks.Dialyzer.Incremental`), far
-  # inside a suite that takes minutes on a quota, so the schedulers it gives up
-  # go to the partitions at no cost to the gate's wall clock. A run that could
-  # outlast the suite re-analyses hundreds of modules at once (173s for 312 at
-  # the usual cap); that is rare, and a change that wide usually selects most
-  # of the suite as well. `MIX_DIALYZER_SCHEDULERS`, when set, still
-  # decides on its own. Without a suite in the run (an `--affected` diff that
-  # reaches none), the checks have the machine to themselves and keep their
+  # Dialyzer gets half the cores instead, up to its usual cap (`capture/3` lets
+  # this environment replace the one from `step_env/1`). An ordinary change
+  # re-analyses hundreds of modules, which at two schedulers takes minutes and
+  # regularly outlasts the suite, and it runs under `nice`, so it takes from the
+  # partitions mostly what they leave idle. `MIX_DIALYZER_SCHEDULERS`, when set,
+  # still decides on its own. Without a suite in the run (an `--affected` diff
+  # that reaches none), the checks have the machine to themselves and keep their
   # usual caps.
   @doc false
   @spec beside_suite_env([String.t()]) :: [{String.t(), String.t()}]
   def beside_suite_env([command | _rest]) when command in ~w[dialyzer dialyzer.incremental] do
-    if System.get_env("MIX_DIALYZER_SCHEDULERS"), do: [], else: beside_suite_cap()
+    if System.get_env("MIX_DIALYZER_SCHEDULERS") do
+      []
+    else
+      [{"ERL_FLAGS", erl_flags(beside_suite_dialyzer_schedulers(System.schedulers_online()))}]
+    end
   end
 
-  def beside_suite_env(_args), do: beside_suite_cap()
-
-  defp beside_suite_cap,
+  def beside_suite_env(_args),
     do: [{"ERL_FLAGS", erl_flags(min(@beside_suite_schedulers, System.schedulers_online()))}]
+
+  @doc false
+  @spec beside_suite_dialyzer_schedulers(pos_integer()) :: pos_integer()
+  def beside_suite_dialyzer_schedulers(cores),
+    do: cores |> div(2) |> max(@beside_suite_schedulers) |> dialyzer_schedulers() |> min(cores)
 
   # A scheduler count is appended to the inherited ERL_FLAGS rather than set in
   # their place, so the flags the workspace `mix.sh` starts every BEAM with
