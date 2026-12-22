@@ -98,22 +98,7 @@ defmodule TymeslotWeb.Plugs.SecurityHeadersPlug do
       username ->
         case Profiles.get_profile_by_username(username) do
           %{} = profile ->
-            {frame_ancestors, x_frame_options} =
-              build_security_headers(profile.allowed_embed_domains, is_preview, env)
-
-            # Log when embedding is restricted (skip nil/[]/["none"] — those deny all)
-            if profile.allowed_embed_domains not in [nil, [], ["none"]] do
-              referer = List.first(get_req_header(conn, "referer"))
-
-              Logger.info("Embed security restrictions applied",
-                username: username,
-                profile_id: profile.id,
-                allowed_domains: profile.allowed_embed_domains,
-                referer: referer
-              )
-            end
-
-            {frame_ancestors, x_frame_options}
+            build_security_headers(profile.allowed_embed_domains, is_preview, env)
 
           nil ->
             {"'none'", "DENY"}
