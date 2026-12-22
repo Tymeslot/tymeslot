@@ -134,7 +134,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
   defp hard_delete(user, trigger) do
     case Purge.erase_account(user, only_if_pending: true) do
       {:ok, _deleted} ->
-        Logger.info("Account deleted", user_id: user.id)
+        Logger.info("Account deleted", user_id: user.id, trigger: trigger)
         Telemetry.account_deletion(:completed, trigger)
         {:ok, :deleted}
 
