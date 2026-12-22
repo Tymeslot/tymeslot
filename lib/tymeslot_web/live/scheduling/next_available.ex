@@ -24,6 +24,10 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
       an adjacent-month square, or none at all — `align_to/2` moves the
       month and the week to wherever the chosen day actually lives.
 
+    * The search starts where the host's minimum notice ends, since that is
+      where the calendar opens (`CalendarHelpers.anchor_on_opening_day/1`).
+      A notice of weeks or months therefore costs none of the months below.
+
     * When the whole range is dead the search steps forward a month at a
       time, bounded by the resolved booking window. That bound is the same
       one `CalendarNavigation.next_month_disabled?/4` uses to grey out the
@@ -128,7 +132,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
 
   The attempt is spent per *entry*, not per LiveView. `do_handle_schedule_entry/2`
   reopens the calendar every time the booker arrives (on the chosen day's month
-  and week, or today's), so a second arrival — back to the overview, a different
+  and week, or the opening day's), so a second arrival — back to the overview, a different
   duration, forward again — is a new landing and gets its own hop budget.
   Without the reset a search that spent its budget on a booked-out duration
   would silently disable itself for every duration chosen afterwards.
@@ -221,13 +225,13 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   Today can be another date in the new zone, and the day landed on was the
   first free one in the old zone's days: it can already be past in the new
   one, where it would stay selected with no times. The landing starts again,
-  dropping the selection, reopening the calendar on the new zone's today and
-  re-arming to run on the month's availability the caller fetches for the new
-  zone, in two cases:
+  dropping the selection, reopening the calendar on the new zone's opening day
+  and re-arming to run on the month's availability the caller fetches for the
+  new zone, in two cases:
 
     * the calendar is still where the page left it
-      (`CalendarHelpers.untouched?/1`), on a day it landed on or on today with
-      nothing selected;
+      (`CalendarHelpers.untouched?/1`), on a day it landed on or on the opening
+      day with nothing selected;
     * the day selected, whoever chose it, is outside the booking window in the
       new zone (`CalendarHelpers.selection_out_of_window?/1`). That covers a
       day the booker clicked, and the page's own pick once a visit to the
@@ -245,15 +249,41 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   @spec follow_timezone_change(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def follow_timezone_change(socket) do
     if CalendarHelpers.untouched?(socket.assigns) or
-         CalendarHelpers.selection_out_of_window?(socket.assigns) do
-      socket
-      |> assign(:selected_date, nil)
-      |> assign(:selected_time, nil)
-      |> CalendarHelpers.anchor_on_today()
-      |> reset()
-    else
-      socket
-    end
+         CalendarHelpers.selection_out_of_window?(socket.assigns),
+       do: land_again(socket),
+       else: socket
+  end
+
+  @doc """
+  Lets the landing follow the meeting type a booker has just picked, whose
+  minimum notice and booking window may differ from the ones the calendar was
+  opened with.
+
+  The landing starts again when the calendar is still where the page opened it
+  with no day selected, or when the day selected is outside the new type's
+  bookable days (`CalendarHelpers.selection_out_of_window?/1`). Otherwise the
+  calendar stays as it is: the day is one the booker may keep, or a month they
+  moved to themselves.
+
+  Run before the type's month is fetched, so the first fetch already asks for
+  the month its bookable days begin in.
+  """
+  @spec follow_meeting_type(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def follow_meeting_type(socket) do
+    unopened? =
+      not explicitly_chosen?(socket) and CalendarHelpers.untouched?(socket.assigns)
+
+    if unopened? or CalendarHelpers.selection_out_of_window?(socket.assigns),
+      do: land_again(socket),
+      else: socket
+  end
+
+  defp land_again(socket) do
+    socket
+    |> assign(:selected_date, nil)
+    |> assign(:selected_time, nil)
+    |> CalendarHelpers.anchor_on_opening_day()
+    |> reset()
   end
 
   # Nothing free in the loaded range: step the window forward and ask the

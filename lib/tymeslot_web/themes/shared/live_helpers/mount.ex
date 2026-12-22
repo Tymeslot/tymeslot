@@ -67,12 +67,12 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
       end
 
     # The week start falls back to the organiser's own, so it needs them
-    # resolved; the calendar then opens on the booker's today (after the
-    # timezone) in a week that starts on it.
+    # resolved; the calendar then opens on the first day the notice leaves
+    # open (after the timezone) in a week that starts on it.
     socket =
       socket
       |> SchedulingInit.assign_week_start()
-      |> CalendarHelpers.anchor_on_today()
+      |> CalendarHelpers.anchor_on_opening_day()
 
     # Verify an owner-preview token now that the organiser (and so the page
     # owner's user id) is resolved. Gates simulate-vs-persist downstream.

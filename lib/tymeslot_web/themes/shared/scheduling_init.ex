@@ -30,7 +30,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingInit do
     # gets that far on a defined value. The calendar window (current_year,
     # current_month, current_week_start, calendar_today, and calendar_landing,
     # where the page itself left the calendar) is set on it by
-    # `CalendarHelpers.anchor_on_today/1` once the booker's timezone is known;
+    # `CalendarHelpers.anchor_on_opening_day/1` once the booker's timezone is known;
     # `LiveHelpers.Mount` calls it.
     |> assign(:week_start, :monday)
     |> assign(:month_availability_map, nil)
@@ -52,7 +52,7 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingInit do
   Settles which day the booking calendar's weeks start on, once the
   organiser is resolved: the visitor's own (`:visitor_week_start`, read from
   their `Accept-Language` by `LocalePlug`), else the organiser's calendar
-  setting. Only assigns `:week_start`; `CalendarHelpers.anchor_on_today/1`
+  setting. Only assigns `:week_start`; `CalendarHelpers.anchor_on_opening_day/1`
   builds the calendar window on it.
   """
   @spec assign_week_start(LiveView.Socket.t()) :: LiveView.Socket.t()

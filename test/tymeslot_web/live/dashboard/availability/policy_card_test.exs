@@ -242,6 +242,49 @@ defmodule TymeslotWeb.Live.Dashboard.Availability.PolicyCardTest do
     end
   end
 
+  describe "a notice longer than a week" do
+    test "two weeks is one click away", %{conn: conn, schedule: schedule} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability")
+
+      view
+      |> element("[phx-value-min_advance_hours='336']", "2 weeks")
+      |> render_click()
+
+      assert Repo.reload!(schedule).min_advance_hours == 336
+      refute has_element?(view, "[data-testid='closed-window-warning']")
+    end
+
+    test "up to 90 days can be typed in, and no more", %{conn: conn, schedule: schedule} do
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability")
+
+      view
+      |> element("button[phx-value-setting='min_advance_hours']")
+      |> render_click()
+
+      assert has_element?(view, "input[name='min_advance_hours'][max='2160']")
+
+      view |> form("#min-advance-hours-form") |> render_change(%{min_advance_hours: "2160"})
+      assert Repo.reload!(schedule).min_advance_hours == 2160
+
+      view |> form("#min-advance-hours-form") |> render_change(%{min_advance_hours: "2161"})
+      assert Repo.reload!(schedule).min_advance_hours == 2160
+    end
+
+    test "warns while it leaves nothing to book in the window", %{conn: conn, schedule: schedule} do
+      {:ok, _schedule} =
+        Schedules.update_policy(schedule, %{min_advance_hours: 336, advance_booking_days: 14})
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/availability")
+      assert has_element?(view, "[data-testid='closed-window-warning']", "No times can be booked")
+
+      view
+      |> element("[phx-click='update_advance_booking_days'][phx-value-advance_booking_days='30']")
+      |> render_click()
+
+      refute has_element?(view, "[data-testid='closed-window-warning']")
+    end
+  end
+
   describe "preset tags against the list that validates a preset click" do
     # A `_preset` marker carrying a value `preset_value?/2` rejects is treated as
     # client tampering and leaves `custom_input_mode` untouched, so a tag the

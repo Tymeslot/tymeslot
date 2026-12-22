@@ -75,6 +75,23 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.SchedulingRulesLiveTest do
     assert has_element?(view, "#{@before}-hint", "Schedule: 35")
   end
 
+  test "warns when the type's own notice outlasts the window its schedule sets", %{
+    conn: conn,
+    default: default,
+    meeting_type: meeting_type
+  } do
+    {:ok, _default} = Schedules.update_policy(default, %{advance_booking_days: 14})
+    view = open_editor(conn, meeting_type)
+
+    refute has_element?(view, "[data-testid='closed-window-warning']")
+
+    change_rule(view, "min_advance_hours", "336")
+    assert has_element?(view, "[data-testid='closed-window-warning']")
+
+    change_rule(view, "advance_booking_days", "60")
+    refute has_element?(view, "[data-testid='closed-window-warning']")
+  end
+
   test "a value typed in is saved as this meeting type's own rule", %{
     conn: conn,
     user: user,

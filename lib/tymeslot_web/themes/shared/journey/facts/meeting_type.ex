@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.MeetingType do
 
   alias Tymeslot.MeetingTypes
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
+  alias TymeslotWeb.Live.Scheduling.NextAvailable
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.Journey.Fact
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
@@ -76,6 +77,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.MeetingType do
       socket
       |> assign(selected_duration: duration, duration: duration)
       |> StepEntry.maybe_assign_meeting_type(duration)
+      # The type's own notice may open the calendar on another month, which
+      # is the one to fetch
+      |> NextAvailable.follow_meeting_type()
       # Trigger availability refresh when duration changes
       |> AvailabilityHelpers.fetch_month_availability_async()
       # A week of times already on screen follows the new type too: on a

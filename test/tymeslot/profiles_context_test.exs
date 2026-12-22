@@ -252,8 +252,8 @@ defmodule Tymeslot.ProfilesContextTest do
     end
 
     test "update_policy rejects an out-of-range min_advance_hours value", %{schedule: schedule} do
-      assert {:error, changeset} = Schedules.update_policy(schedule, %{min_advance_hours: 200})
-      assert "must be less than or equal to 168" in errors_on(changeset).min_advance_hours
+      assert {:error, changeset} = Schedules.update_policy(schedule, %{min_advance_hours: 2161})
+      assert "must be less than or equal to 2160" in errors_on(changeset).min_advance_hours
     end
   end
 
