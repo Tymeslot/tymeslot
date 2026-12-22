@@ -424,7 +424,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
   `newly_flagged?` true. Only a new flag stamps `reauth_flagged_at`, so
-  re-flagging is not counted again by `count_reauth_flagged_by_provider/2`.
+  re-flagging is not counted again by `count_reauth_flagged_by_provider/2`;
+  the struct returned for it carries the time the row was first flagged.
   `{:error, :not_found}` when the row is gone.
   """
   @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
@@ -444,9 +445,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
         {:ok, struct(integration, [reauth_flagged_at: now] ++ flag), true}
 
       {0, _rows} ->
-        case Repo.update_all(row, set: flag) do
-          {1, _rows} -> {:ok, struct(integration, flag), false}
-          {0, _rows} -> {:error, :not_found}
+        case Repo.update_all(select(row, [c], c.reauth_flagged_at), set: flag) do
+          {1, [flagged_at]} ->
+            {:ok, struct(integration, [reauth_flagged_at: flagged_at] ++ flag), false}
+
+          {0, _rows} ->
+            {:error, :not_found}
         end
     end
   end

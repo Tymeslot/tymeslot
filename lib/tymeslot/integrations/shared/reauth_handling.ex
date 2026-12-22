@@ -250,7 +250,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   Marks an integration of `kind` `needs_reauth` with `message` (an untranslated
   msgid, see `t:cause/0`) as its sync error, and emails the owner when this
   is a new flag. The owner of a Google calendar whose grant is gone is also
-  sent one reminder a week later, if it is still flagged then.
+  sent one reminder a week after the flag, if it is still flagged then,
+  whichever flag diagnosed it: a sync may flag the calendar for refused
+  credentials before a token refresh learns that the grant is gone.
 
   Only a false to true transition is news: re-flagging an integration the
   owner has already been told about would email them again about a problem
@@ -282,7 +284,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
       Repo.transaction(fn ->
         case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message, cause) do
           {:ok, updated, true} -> {notify(kind, updated), :new_flag}
-          {:ok, updated, false} -> {updated, :already_flagged}
+          {:ok, updated, false} -> {remind(kind, updated), :already_flagged}
           {:error, :not_found} -> Repo.rollback(:not_found)
         end
       end)
@@ -310,10 +312,15 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   defp notify(kind, updated) do
     owner = %{id: updated.user_id}
 
-    with :ok <- EmailScheduler.schedule_integration_reauth_notification(owner, updated, kind),
-         :ok <- schedule_reminder(kind, owner, updated) do
-      updated
-    else
+    case EmailScheduler.schedule_integration_reauth_notification(owner, updated, kind) do
+      :ok -> remind(kind, updated)
+      {:error, _reason} -> Repo.rollback(:notification_failed)
+    end
+  end
+
+  defp remind(kind, updated) do
+    case schedule_reminder(kind, %{id: updated.user_id}, updated) do
+      :ok -> updated
       {:error, _reason} -> Repo.rollback(:notification_failed)
     end
   end

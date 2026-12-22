@@ -1,6 +1,7 @@
 defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   @moduledoc "Schedules integration health and admin alert emails via Oban."
 
+  alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Workers.EmailWorker
 
@@ -84,17 +85,31 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   Carries the time of the flag, `reauth_flagged_at`, by which its handler
   tells that the integration was reconnected in between, even if it has been
   flagged again since: that flag has a reminder of its own.
+
+  One flag gets one reminder, however often this is called for it. A flag
+  whose week is already over, or whose time was never recorded, gets none:
+  its reminder would go out at once, long after the fact.
   """
   @spec schedule_integration_reauth_reminder(
           entity_with_id(),
           %{
             required(:id) => pos_integer(),
-            required(:reauth_flagged_at) => DateTime.t(),
+            required(:reauth_flagged_at) => DateTime.t() | nil,
             optional(atom()) => term()
           },
           atom() | String.t()
         ) :: :ok | {:error, term()}
+  def schedule_integration_reauth_reminder(_user, %{reauth_flagged_at: nil}, _type), do: :ok
+
   def schedule_integration_reauth_reminder(user, integration, type) do
+    due_at = DateTime.add(integration.reauth_flagged_at, @reauth_reminder_days, :day)
+
+    if DateTime.after?(due_at, Clock.utc_now()),
+      do: insert_reauth_reminder(user, integration, type, due_at),
+      else: :ok
+  end
+
+  defp insert_reauth_reminder(user, integration, type, due_at) do
     %{
       "action" => "send_integration_reauth_reminder",
       "user_id" => user.id,
@@ -105,7 +120,7 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 2,
-      scheduled_at: DateTime.add(integration.reauth_flagged_at, @reauth_reminder_days, :day),
+      scheduled_at: due_at,
       unique: [
         period: 30 * 24 * 60 * 60,
         fields: [:args, :queue],

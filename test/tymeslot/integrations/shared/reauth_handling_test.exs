@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   import ExUnit.CaptureLog
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes
   alias Tymeslot.Test.TelemetryCapture
@@ -152,6 +153,40 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
       assert reminder.args["integration_id"] == integration.id
       assert reminder.args["flagged_at"] == DateTime.to_iso8601(flagged_at)
       assert DateTime.diff(reminder.scheduled_at, flagged_at, :day) == 7
+    end
+
+    # A sync meets the dead grant as a plain refusal, and flags the calendar
+    # before the token refresh learns why.
+    test "schedules the reminder when a calendar already flagged turns out to have no grant" do
+      stale = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, stale, :rejected_credentials)
+      two_days_ago = DateTime.add(DateTime.utc_now(:second), -2, :day)
+      stale |> Changeset.change(reauth_flagged_at: two_days_ago) |> Repo.update!()
+
+      assert :ok = ReauthHandling.flag(:calendar, stale, :expired_grant)
+      assert :ok = ReauthHandling.flag(:calendar, stale, :expired_grant)
+
+      assert [reminder] = reminders()
+      assert reminder.args["flagged_at"] == DateTime.to_iso8601(two_days_ago)
+      assert DateTime.diff(reminder.scheduled_at, two_days_ago, :day) == 7
+    end
+
+    test "schedules no reminder for a flag over a week old, or of unknown age" do
+      for flagged_at <- [DateTime.add(DateTime.utc_now(:second), -8, :day), nil] do
+        integration =
+          insert(:calendar_integration,
+            provider: "google",
+            needs_reauth: true,
+            reauth_cause: :rejected_credentials,
+            reauth_flagged_at: flagged_at
+          )
+
+        assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+        assert Repo.reload!(integration).reauth_cause == :expired_grant
+      end
+
+      assert reminders() == []
     end
 
     test "schedules no reminder for any other flag" do
