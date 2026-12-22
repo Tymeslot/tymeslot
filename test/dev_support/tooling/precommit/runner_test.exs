@@ -428,9 +428,34 @@ defmodule Tymeslot.Precommit.RunnerTest do
       assert_received {:env, "credo", %{"ERL_FLAGS" => credo_flags}}
       assert credo_flags =~ ~r/\+S #{cap}:#{cap}$/
       assert_received {:env, "dialyzer.incremental", %{"ERL_FLAGS" => dialyzer_flags}}
-      assert dialyzer_flags =~ ~r/\+S #{cap}:#{cap}$/
+      dialyzer_cap = Runner.beside_suite_dialyzer_schedulers(System.schedulers_online())
+      assert dialyzer_flags =~ ~r/\+S #{dialyzer_cap}:#{dialyzer_cap}$/
       assert_received {:env, "test", suite_env}
       assert suite_env == %{}
+    end
+
+    # The marker is how a dialyzer waiting for memory learns that the suite is
+    # over; one left behind would hold it back for good.
+    @tag :tmp_dir
+    test "the suite's marker exists exactly while the suite runs", %{tmp_dir: tmp_dir} do
+      marker = Path.join(tmp_dir, "marker")
+      test_pid = self()
+
+      capture_fun = fn ["test"], :test, _extra_env ->
+        send(test_pid, {:during, File.exists?(marker)})
+        {"", 0}
+      end
+
+      capture_plain(fn ->
+        Runner.run([{"compile", ["compile"], :dev}, {"test", ["test"], :test}], false,
+          cmd: stub(%{["compile"] => 0}),
+          capture: capture_fun,
+          suite_marker: marker
+        )
+      end)
+
+      assert_received {:during, true}
+      refute File.exists?(marker)
     end
   end
 
