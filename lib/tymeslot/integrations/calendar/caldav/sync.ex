@@ -437,18 +437,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # an otherwise capable server then costs the others their delta for a day,
   # which Tier 2's per-path CTag check keeps cheap; what it must never do is
   # fail the sync.
+  #
+  # An open host breaker leaves the tier as it is: the probe was not sent.
   defp demote_from_tier1(integration, client, reason) do
-    {:ok, tier} = TierDetector.detect_without_sync_collection(integration, client)
+    with {:ok, tier} <- TierDetector.detect_without_sync_collection(integration, client) do
+      Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
+        calendar_integration_id: integration.id,
+        error: LogFormat.reason(reason),
+        tier: tier
+      )
 
-    Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
-      calendar_integration_id: integration.id,
-      error: LogFormat.reason(reason),
-      tier: tier
-    )
-
-    integration
-    |> State.put_tier(tier)
-    |> dispatch(client, tier)
+      integration
+      |> State.put_tier(tier)
+      |> dispatch(client, tier)
+    end
   end
 
   defp apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token) do

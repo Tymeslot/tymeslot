@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport
+  alias Tymeslot.Integrations.Calendar.CalDAV.TierDetector
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.HealthCheck
@@ -111,6 +112,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
       end
     end
 
+    test "a sync that has yet to learn the server's tier does not guess one" do
+      integration = integration(caldav_sync_tier: nil)
+
+      assert {:error, :circuit_open} = Sync.run(integration, false)
+      assert requests() == []
+
+      {:ok, after_sync} = CalendarIntegrationQueries.get(integration.id)
+      assert after_sync.caldav_sync_tier == nil
+    end
+
     # Nothing was sent, so nothing was learnt about this integration.
     for provider <- ["caldav", "radicale"] do
       test "a scheduled health check of a #{provider} calendar is skipped, not failed" do
@@ -126,6 +137,36 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
                  Monitor.get_state(:calendar, integration.id, integration.user_id)
       end
     end
+  end
+
+  test "tier detection opens the breaker of a server that does not answer" do
+    stub_server(&ReqTest.transport_error(&1, :timeout))
+    integration = integration(caldav_sync_tier: nil)
+
+    for _attempt <- 1..3, do: TierDetector.detect(integration, @client)
+
+    assert %{status: :open} = CalendarCircuitBreaker.status(:caldav, @host)
+    assert {:error, :circuit_open} = TierDetector.detect(integration, @client)
+
+    assert {:error, :circuit_open} =
+             TierDetector.detect_without_sync_collection(integration, @client)
+  end
+
+  # The REPORT was let through, and the breaker opened before the CTag probe
+  # that picks the tier to fall back to.
+  test "a sync whose fallback probe the breaker refuses keeps its tier" do
+    stub_server(fn conn ->
+      open_breaker(@client)
+      Conn.send_resp(conn, 500, "Internal Server Error")
+    end)
+
+    integration = integration(caldav_sync_tier: 1, caldav_sync_tokens: %{@path => "token-1"})
+
+    assert {:error, :circuit_open} = Sync.run(integration, false)
+    assert requests() == ["REPORT"]
+
+    {:ok, after_sync} = CalendarIntegrationQueries.get(integration.id)
+    assert after_sync.caldav_sync_tier == 1
   end
 
   describe "one breaker for a server many accounts share" do
