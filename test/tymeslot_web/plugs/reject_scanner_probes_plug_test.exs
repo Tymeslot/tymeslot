@@ -29,7 +29,23 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
           "/wp-includes/js",
           "/wp-content/plugins",
           "/phpmyadmin",
-          "/cgi-bin/test"
+          "/cgi-bin/test",
+          "/actuator",
+          "/actuator/health",
+          "/solr/admin/info/system",
+          "/mongo-express",
+          "/db.sqlite",
+          "/data/app.sqlite3",
+          "/dump.sql",
+          "/backup/dump.sql.gz",
+          "/config.bak",
+          "/storage/logs/debug.log",
+          "/etc/passwd",
+          "/api/etc/passwd",
+          "/api/../../secrets",
+          "/api/%2e%2e/secrets",
+          "/api/..%2f..%2fsecrets",
+          "/api/..%5C..%5Csecrets"
         ] do
       test "#{path} gets an empty 404" do
         conn = run(unquote(path))
@@ -63,6 +79,12 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugTest do
           "/alice/intro-call",
           "/phpfan/meeting/abc/calendar.ics",
           "/alice/wp-admin",
+          "/alice/actuator",
+          "/alice/passwd",
+          "/etc",
+          "/solr-team",
+          "/assets/app.js.map",
+          "/alice/a..b",
           "/wp-admin-team",
           "/php",
           "/environment",
