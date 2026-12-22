@@ -16,6 +16,22 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
   Rotated files are gzipped on rotation — `app.log.0.gz`, `app.log.1.gz`, ...
   Total disk use is bounded at `LOG_FILE_MAX_BYTES * (LOG_FILE_MAX_FILES + 1)`,
   i.e. ≈310 MB at the defaults.
+
+  ## Bursts
+
+  A sync of several calendars writes hundreds of lines within a second, so the
+  sink has no limit per second and queues up to `@sync_mode_qlen` lines. Past
+  that, a process that logs waits until its own line is written, which holds
+  the queue to about one more line for each process logging at once. A queue
+  that reaches `@flush_qlen` even so is flushed.
+
+  A flush is the only way a line is lost, and it leaves its count in the file
+  itself, as a line like `Handler :tymeslot_file_sink flushed 5000 log events`.
+  The event being handled when the flush starts is lost too and not counted.
+  Erlang's other two ways of shedding load leave no count at all, which is why
+  the sink uses neither: a burst limit, and the drop mode that sits between
+  waiting and flushing (`drop_mode_qlen` equals `flush_qlen`, so the queue is
+  never in between).
   """
 
   require Logger
@@ -26,6 +42,10 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   @handler_id :tymeslot_file_sink
+
+  # In queued lines, at about half a kilobyte each: 10 MB at the most.
+  @sync_mode_qlen 1_000
+  @flush_qlen 20_000
 
   @doc """
   Resolves config from env vars and installs the rotating-file handler.
@@ -96,9 +116,13 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
         max_no_files: integer_env("LOG_FILE_MAX_FILES", 30),
         compress_on_rotate: true,
         file_check: 5_000,
-        # Failure-mode contract: under sustained overload, drop messages —
+        burst_limit_enable: false,
+        sync_mode_qlen: @sync_mode_qlen,
+        drop_mode_qlen: @flush_qlen,
+        flush_qlen: @flush_qlen,
+        # Failure-mode contract: under sustained overload, flush messages,
         # never kill the handler. A dead file sink loses logs forever (until
-        # the next reattach); a dropping one loses a burst and recovers.
+        # the next reattach); a flushing one loses a burst and recovers.
         overload_kill_enable: false
       },
       formatter: BasicFormatter.new(metadata: {:all_except, [:conn, :socket, :mfa, :pid, :gl]})
