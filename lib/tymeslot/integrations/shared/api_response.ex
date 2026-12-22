@@ -303,10 +303,9 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   defp unrecognised_status_reason(status) when status in 400..499, do: :refused
   defp unrecognised_status_reason(_status), do: :network_error
 
-  # The only place an unrecognised provider body is logged, and so the only
-  # one that has to redact. A body is free text that can name a mailbox or a
-  # server, so the line carries the provider's error code and message, or the
-  # start of a body that has neither; the rest is logged at debug.
+  # A body is free text that can name a mailbox or a server, so the line
+  # carries the provider's error code and message, or the start of a body that
+  # has neither; the rest is logged at debug.
   defp log_unmodelled(level, label, status, body) do
     Logger.log(
       level,
