@@ -61,15 +61,15 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   def update(%{consume_upload: field}, socket),
     do: {:ok, AssetUploads.consume(socket, field)}
 
+  # An uploaded video's conversion ended after the page was drawn.
+  def update(%{video_processed: true}, socket) do
+    %{profile: profile, theme_id: theme_id} = socket.assigns
+    {:ok, assign(socket, :customization, read_customization(profile, theme_id))}
+  end
+
   def update(assigns, socket) do
     theme_id = assigns[:theme_id] || Catalog.default_id()
-
-    %{customization: customization} =
-      ThemeCustomizations.initialize_customization(
-        ThemeCustomizations.scope_for(assigns.profile),
-        theme_id
-      )
-
+    customization = read_customization(assigns.profile, theme_id)
     option_groups = ThemeCustomizations.option_groups(theme_id)
     panels = Map.new(option_groups, &{&1.key, Panels.for_group(theme_id, &1)})
 
@@ -142,6 +142,16 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   def handle_event("upload_asset", _params, socket), do: {:noreply, socket}
 
   # Private functions
+
+  defp read_customization(profile, theme_id) do
+    %{customization: customization} =
+      ThemeCustomizations.initialize_customization(
+        ThemeCustomizations.scope_for(profile),
+        theme_id
+      )
+
+    customization
+  end
 
   defp with_group(socket, option, fun) do
     case Enum.find(socket.assigns.option_groups, &(Atom.to_string(&1.key) == option)) do

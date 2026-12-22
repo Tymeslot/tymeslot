@@ -189,12 +189,13 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
   the customisation no longer exists.
   """
   @spec update_video_processing_status_for(integer(), String.t(), String.t(), String.t()) ::
-          :ok | {:error, :replaced}
+          {:ok, ThemeCustomizationSchema.t()} | {:error, :replaced}
   def update_video_processing_status_for(id, field, video_path, status)
       when is_binary(field) and is_binary(video_path) and status in @video_processing_states do
     query =
       from(c in ThemeCustomizationSchema,
         where: c.id == ^id and fragment("?->>?", c.settings, ^field) == ^video_path,
+        select: c,
         update: [
           set: [
             video_processing_status:
@@ -210,8 +211,8 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
       )
 
     case Repo.update_all(query, []) do
-      {1, _rows} -> :ok
-      {0, _rows} -> {:error, :replaced}
+      {1, [customization]} -> {:ok, customization}
+      {0, []} -> {:error, :replaced}
     end
   end
 end

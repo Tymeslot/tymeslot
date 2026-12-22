@@ -9,11 +9,16 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.Uploade
   (`theme:set_option` with the kind and `"custom"`), and Remove deletes it
   (the field `"remove"`; a background that was showing it falls back to the
   theme's default). Nothing is drawn when no upload of the kind is stored.
+
+  Under a video is where its conversion into smaller versions stands, while it
+  runs and when it failed: only the organiser can put a failure right, and the
+  booking page plays the original either way, so nothing there shows it.
   """
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.ThemeCustomizations.Options.Background
+  alias Tymeslot.ThemeCustomizations.VideoProcessing
 
   attr :kind, :atom, required: true, values: [:image, :video]
   attr :option, :any, required: true, doc: "the background group's key"
@@ -29,7 +34,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.Uploade
       assign(assigns,
         url: path && Background.upload_url(path),
         shown?: Background.showing_upload?(settings, assigns.kind),
-        kind_name: Atom.to_string(assigns.kind)
+        kind_name: Atom.to_string(assigns.kind),
+        video_status: video_status(assigns)
       )
 
     ~H"""
@@ -106,7 +112,35 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.Uploade
             else: dgettext("dashboard_appearance", "Remove video")}
         </.action_button>
       </div>
+      <div :if={@kind == :video} role="status">
+        <.info_box
+          :if={@video_status == :pending}
+          spacing={:stacked}
+          data-testid="uploaded-video-pending"
+        >
+          {dgettext(
+            "dashboard_appearance",
+            "We are preparing smaller versions of this video for phones and slow connections. Visitors see the original until they are ready."
+          )}
+        </.info_box>
+        <.info_box
+          :if={@video_status == :failed}
+          variant={:warning}
+          spacing={:stacked}
+          data-testid="uploaded-video-failed"
+        >
+          {dgettext(
+            "dashboard_appearance",
+            "This video could not be converted. Visitors get the original file, which can be slow to load and may not play on every device. Try uploading a smaller or shorter MP4."
+          )}
+        </.info_box>
+      </div>
     </div>
     """
   end
+
+  defp video_status(%{kind: :video, customization: customization}),
+    do: VideoProcessing.status(customization, :background_video_path)
+
+  defp video_status(_image), do: nil
 end

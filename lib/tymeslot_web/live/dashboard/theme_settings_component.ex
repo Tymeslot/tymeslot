@@ -18,7 +18,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
 
   The dashboard forwards the owner's page changes from other tabs
   (`BookingPages.subscribe/1`) as `booking_pages_changed`, which re-reads the
-  pages and leaves a page that is gone.
+  pages and leaves a page that is gone, and the end of an uploaded video's
+  conversion as `theme_video_processed`, which goes on to the open editor.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -45,6 +46,17 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
   def update(%{booking_pages_changed: true}, socket),
     do: {:ok, assign_pages(socket, socket.assigns.params["page"])}
 
+  def update(%{theme_video_processed: true}, socket) do
+    if socket.assigns.show_customization && socket.assigns.customization_theme_id do
+      send_update(ThemeCustomizationComponent,
+        id: customization_id(socket.assigns),
+        video_processed: true
+      )
+    end
+
+    {:ok, socket}
+  end
+
   def update(assigns, socket) do
     customization_theme_id =
       if assigns.live_action == :theme_customization do
@@ -69,6 +81,11 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
       |> assign_pages(assigns[:params]["page"])
 
     {:ok, socket}
+  end
+
+  defp customization_id(assigns) do
+    "theme-customization-#{assigns.customization_theme_id}-#{assigns.customization_timestamp}" <>
+      page_suffix(assigns.selected_page)
   end
 
   # The pages, the one `page_param` selects, and which of them are drafts.
@@ -121,10 +138,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
             <fieldset disabled={@read_only} class="min-w-0 m-0 p-0 border-0">
               <.live_component
                 module={ThemeCustomizationComponent}
-                id={
-                  "theme-customization-#{@customization_theme_id}-#{@customization_timestamp}" <>
-                    page_suffix(@selected_page)
-                }
+                id={customization_id(assigns)}
                 profile={@page_profile}
                 theme_id={@customization_theme_id}
                 parent_component={@myself}

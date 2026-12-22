@@ -10,7 +10,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
   second video gets a job of its own while a replacement upload into the
   same field replaces the waiting job's args. The outcome is recorded under
   the field, and only while the field still holds the job's video
-  (`ThemeCustomizationQueries.update_video_processing_status_for/4`).
+  (`Tymeslot.ThemeCustomizations.VideoProcessing.settle/4`).
   """
 
   use Oban.Worker,
@@ -33,7 +33,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Media.Transcoder
   alias Tymeslot.Media.Uploads
-  alias Tymeslot.ThemeCustomizations.ThemeCustomizationQueries
+  alias Tymeslot.ThemeCustomizations.VideoProcessing
 
   @status_completed "completed"
   @status_failed "failed"
@@ -210,9 +210,8 @@ defmodule Tymeslot.Workers.VideoTranscoder do
     {:error, reason}
   end
 
-  defp settle({id, field, video_path}, status) do
-    ThemeCustomizationQueries.update_video_processing_status_for(id, field, video_path, status)
-  end
+  defp settle({id, field, video_path}, status),
+    do: VideoProcessing.settle(id, field, video_path, status)
 
   defp cleanup_variants(base_path) do
     Enum.each(Transcoder.variant_definitions(), fn %{suffix: suffix} ->
