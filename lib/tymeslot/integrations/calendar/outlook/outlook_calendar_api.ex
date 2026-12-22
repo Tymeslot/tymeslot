@@ -279,7 +279,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   them as stubs (`Outlook.OccurrenceStubs`). Through the circuit breaker,
   which counts only failures that say Graph is unwell, so a master that is
   gone (404) does not trip it; an open breaker answers `{:error,
-  :circuit_open}`.
+  :circuit_open}`. A failure is left for the caller to log: a series deleted
+  while its occurrences are still cached is an expected answer.
   """
   @impl CalendarAPIBehaviour
   @spec get_series_master(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
@@ -291,7 +292,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      CalendarCircuitBreaker.call(:outlook, fn ->
+      CalendarCircuitBreaker.with_breaker(:outlook, [quiet: true], fn ->
         make_request(:get, event_in(calendar_id, master_id), token, params)
       end)
     end)

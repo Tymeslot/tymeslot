@@ -21,6 +21,18 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleQueries do
     |> Map.new(&{&1.provider_master_id, &1})
   end
 
+  @doc "Which of `master_ids` a read made since `since` found to be gone."
+  @spec list_gone(integer(), [String.t()], DateTime.t()) :: [String.t()]
+  def list_gone(_integration_id, [], _since), do: []
+
+  def list_gone(integration_id, master_ids, since) do
+    SeriesRuleSchema
+    |> where([r], r.calendar_integration_id == ^integration_id)
+    |> where([r], r.provider_master_id in ^master_ids and r.gone_at >= ^since)
+    |> select([r], r.provider_master_id)
+    |> Repo.all()
+  end
+
   @doc """
   Up to `limit` masters the integration's cache holds occurrences of whose
   rule was never read, or last read before `stale_before`, leaving out
@@ -55,6 +67,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleQueries do
   """
   @spec put(integer(), String.t(), %{
           optional(:ical_uid) => String.t() | nil,
+          optional(:gone_at) => DateTime.t() | nil,
           rule: String.t() | nil,
           master_start: DateTime.t() | nil,
           fetched_at: DateTime.t()
@@ -66,7 +79,8 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleQueries do
       Map.merge(attrs, %{calendar_integration_id: integration_id, provider_master_id: master_id})
     )
     |> Repo.insert(
-      on_conflict: {:replace, [:rule, :master_start, :ical_uid, :fetched_at, :updated_at]},
+      on_conflict:
+        {:replace, [:rule, :master_start, :ical_uid, :fetched_at, :gone_at, :updated_at]},
       conflict_target: [:calendar_integration_id, :provider_master_id]
     )
   end

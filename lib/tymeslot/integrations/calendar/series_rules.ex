@@ -98,8 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRules do
   end
 
   defp read_due(integration_id, calendar_events, read, already_read, opts) do
-    now = DateTime.truncate(Clock.utc_now(), :second)
-    stale_before = DateTime.add(now, -@fresh_for_seconds, :second)
+    stale_before = stale_before()
 
     named = Enum.reject(named_masters(calendar_events), &is_map_key(already_read, elem(&1, 0)))
     due = due_named(integration_id, named, stale_before, Keyword.get(opts, :changed, false))
@@ -127,6 +126,17 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRules do
   end
 
   @doc """
+  Which of `master_ids` the provider was found within the last day not to have
+  any more, so that asking for them again now would bring the same answer.
+  """
+  @spec known_gone(integer(), [String.t()]) :: [String.t()]
+  def known_gone(integration_id, master_ids),
+    do: SeriesRuleQueries.list_gone(integration_id, master_ids, stale_before())
+
+  defp stale_before,
+    do: Clock.utc_now() |> DateTime.truncate(:second) |> DateTime.add(-@fresh_for_seconds)
+
+  @doc """
   Makes one read of a series' master for the integration, `read`, once it
   is charged to the integration's `:series_rule_read` limit: before it is
   made, whatever it then answers, so failures spend the budget as successes
@@ -147,8 +157,14 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRules do
   defp stored(integration_id, master_id, {:ok, found}),
     do: store(integration_id, master_id, Map.put_new(found, :ical_uid, nil))
 
-  defp stored(integration_id, master_id, :gone),
-    do: store(integration_id, master_id, %{rule: nil, master_start: nil, ical_uid: nil})
+  defp stored(integration_id, master_id, :gone) do
+    store(integration_id, master_id, %{
+      rule: nil,
+      master_start: nil,
+      ical_uid: nil,
+      gone_at: DateTime.truncate(Clock.utc_now(), :second)
+    })
+  end
 
   defp stored(_integration_id, _master_id, {:stop, _reason} = stop), do: stop
 
