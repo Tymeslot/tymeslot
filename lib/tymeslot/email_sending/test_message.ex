@@ -8,7 +8,7 @@ defmodule Tymeslot.EmailSending.TestMessage do
 
   alias Swoosh.Email
   alias Tymeslot.Auth.UserSchema
-  alias Tymeslot.EmailSending.{Connections, SendingIdentitySchema, Transport}
+  alias Tymeslot.EmailSending.{AccountProvider, Connections, SendingIdentitySchema, Transport}
   alias Tymeslot.Security.RateLimiter
 
   @doc """
@@ -53,11 +53,12 @@ defmodule Tymeslot.EmailSending.TestMessage do
      dgettext("dashboard_email_sending", "Your SMTP server accepted this test message.")}
   end
 
-  defp copy(:microsoft) do
+  defp copy(method) do
     {dgettext("dashboard_email_sending", "Email sending test"),
      dgettext(
        "dashboard_email_sending",
-       "Your Microsoft account can now send your booking emails."
+       "Your %{provider} account can now send your booking emails.",
+       provider: AccountProvider.name(method)
      )}
   end
 end

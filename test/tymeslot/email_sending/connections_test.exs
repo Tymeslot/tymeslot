@@ -41,6 +41,20 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     refute_received :unexpected_work
   end
 
+  test "Google limits how fast one account sends, so a third send at a time is refused" do
+    owner_id = System.unique_integer([:positive])
+    for _slot <- 1..2, do: hold(owner_id, :google)
+
+    assert {:error, :rate_limited} =
+             Connections.with_owner(
+               owner_id,
+               fn -> send(self(), :unexpected_work) end,
+               :google
+             )
+
+    refute_received :unexpected_work
+  end
+
   test "a dead holder cannot keep an owner permanently blocked" do
     owner_id = System.unique_integer([:positive])
     holders = for _slot <- 1..Connections.limit(), do: hold(owner_id)

@@ -1,7 +1,7 @@
 defmodule Tymeslot.EmailSending.Transport do
   @moduledoc """
   Sends as a user: through their SMTP account with mandatory TLS, AUTH, and
-  DNS pinning, or through a connected Microsoft account over Graph. Both run
+  DNS pinning, or through a connected account over its provider's API. Both run
   under the one send deadline and report the same failure categories.
 
   Configuration and credentials are runtime values only. The public boundary
@@ -14,8 +14,9 @@ defmodule Tymeslot.EmailSending.Transport do
   alias Swoosh.Email
   alias Tymeslot.AppEnv
   alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.AccountProvider
   alias Tymeslot.EmailSending.Destination
-  alias Tymeslot.EmailSending.Microsoft.Graph
+  alias Tymeslot.EmailSending.MailApi
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Mailer.{SMTPAdapter, SMTPConfig, SMTPResult}
   alias Tymeslot.Security.FieldValidators.EmailValidator
@@ -30,10 +31,10 @@ defmodule Tymeslot.EmailSending.Transport do
           | :delivery_failed
           | :timeout
 
-  @type classified_error :: Destination.error() | SMTPResult.failure() | Graph.send_error()
+  @type classified_error :: Destination.error() | SMTPResult.failure() | MailApi.send_error()
 
   @doc "Sends an email using a validated, currently enabled user identity."
-  @spec deliver(Email.t(), map()) :: {:ok, term()} | {:error, error() | Graph.send_error()}
+  @spec deliver(Email.t(), map()) :: {:ok, term()} | {:error, error() | MailApi.send_error()}
   def deliver(email, candidate) do
     case deliver_classified(email, candidate) do
       {:error, reason} when reason in [:session_timeout, :ambiguous_timeout] -> {:error, :timeout}
@@ -47,9 +48,9 @@ defmodule Tymeslot.EmailSending.Transport do
 
   The caller applies its ambiguity policy after this function returns. A
   deadline before connection/TLS/AUTH completes is certainly unsent; after
-  session opening the transaction may have reached the relay, as a Graph
-  request may have once it starts. No raw error, receipt, credential, or task
-  exception escapes this boundary.
+  session opening the transaction may have reached the relay, as a request to
+  a provider's API may have once it starts. No raw error, receipt, credential,
+  or task exception escapes this boundary.
   """
   @spec deliver_classified(Email.t(), map()) :: {:ok, :accepted} | {:error, classified_error()}
   def deliver_classified(email, candidate) do
@@ -65,7 +66,7 @@ defmodule Tymeslot.EmailSending.Transport do
     end
   end
 
-  defp valid_candidate?(%{method: :microsoft, access_token: token, fresh?: fresh?}),
+  defp valid_candidate?(%{method: _account, access_token: token, fresh?: fresh?}),
     do: is_binary(token) and token != "" and is_boolean(fresh?)
 
   defp valid_candidate?(%{
@@ -146,11 +147,11 @@ defmodule Tymeslot.EmailSending.Transport do
       {:error, :delivery_failed}
   end
 
-  # Nothing tells a connecting request from one Graph has received, so from
+  # Nothing tells a connecting request from one the provider has received, so from
   # its start a deadline is as ambiguous as one in an open SMTP session.
-  defp send_as(%{method: :microsoft} = token, email, {owner, reference}) do
+  defp send_as(%{method: method} = token, email, {owner, reference}) do
     send(owner, {reference, :smtp_session_opened})
-    Graph.send_mail(email, token)
+    AccountProvider.module(method).send_mail(email, token)
   end
 
   defp send_as(candidate, email, notification) do

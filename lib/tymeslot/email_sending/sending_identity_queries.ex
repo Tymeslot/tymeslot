@@ -8,6 +8,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
 
   alias Ecto.Changeset
   alias Tymeslot.Clock
+  alias Tymeslot.EmailSending.AccountProvider
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.EmailSending.Settings
@@ -45,22 +46,40 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   end
 
   @doc """
-  The `{id, revision}` of every connected account whose access token ran out
-  between `dead_before` and `quiet_since`, or whose expiry is not known,
-  switched on or off. An account already waiting for its owner to connect it
-  again is left out: refreshing cannot bring it back.
+  The `{id, revision}` of every account connected by `method` whose access
+  token ran out between `dead_before` and `quiet_since`, or whose expiry is
+  not known, switched on or off. An account already waiting for its owner to
+  connect it again is left out: refreshing cannot bring it back.
   """
-  @spec list_quiet_accounts(DateTime.t(), DateTime.t()) :: [Settings.version()]
-  def list_quiet_accounts(dead_before, quiet_since) do
+  @spec list_quiet_accounts(AccountProvider.method(), DateTime.t(), DateTime.t()) ::
+          [Settings.version()]
+  def list_quiet_accounts(method, dead_before, quiet_since) do
     Repo.all(
       from(s in SendingIdentitySchema,
         where:
-          s.method == :microsoft and not is_nil(s.refresh_token_encrypted) and
+          s.method == ^method and not is_nil(s.refresh_token_encrypted) and
             (is_nil(s.last_error) or s.last_error != "reconnect_required") and
             (is_nil(s.token_expires_at) or
                (s.token_expires_at > ^dead_before and s.token_expires_at <= ^quiet_since)),
         order_by: s.id,
         select: {s.id, s.revision}
+      )
+    )
+  end
+
+  @doc """
+  Whether a user other than `user_id` sends through the account
+  `provider_account_id` of `method`, switched on or off, and still holds its
+  tokens.
+  """
+  @spec account_held_by_other_user?(AccountProvider.method(), String.t(), pos_integer()) ::
+          boolean()
+  def account_held_by_other_user?(method, provider_account_id, user_id) do
+    Repo.exists?(
+      from(s in SendingIdentitySchema,
+        where:
+          s.method == ^method and s.provider_account_id == ^provider_account_id and
+            s.user_id != ^user_id and not is_nil(s.refresh_token_encrypted)
       )
     )
   end
@@ -99,17 +118,22 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
     |> stale_result()
   end
 
-  @doc "Deletes only the owner's matching revision, including its stored credentials."
-  @spec delete(pos_integer(), pos_integer(), pos_integer()) :: :ok | {:error, :stale}
+  @doc """
+  Deletes only the owner's matching revision, including its stored
+  credentials, and returns the row as it was.
+  """
+  @spec delete(pos_integer(), pos_integer(), pos_integer()) ::
+          {:ok, SendingIdentitySchema.t()} | {:error, :stale}
   def delete(user_id, id, revision) do
     query =
       from(s in SendingIdentitySchema,
-        where: s.user_id == ^user_id and s.id == ^id and s.revision == ^revision
+        where: s.user_id == ^user_id and s.id == ^id and s.revision == ^revision,
+        select: s
       )
 
     case Repo.delete_all(query) do
-      {1, _deleted_rows} -> :ok
-      {0, _deleted_rows} -> {:error, :stale}
+      {1, [deleted]} -> {:ok, deleted}
+      {0, []} -> {:error, :stale}
     end
   end
 
@@ -125,17 +149,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   @spec purge_credentials_batch(non_neg_integer(), pos_integer(), pos_integer()) ::
           [{pos_integer(), pos_integer(), atom()}]
   def purge_credentials_batch(after_id, limit, revision_ceiling) do
-    batch =
-      from(s in SendingIdentitySchema,
-        where:
-          s.id > ^after_id and
-            (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted) or
-               not is_nil(s.access_token_encrypted) or not is_nil(s.refresh_token_encrypted)),
-        order_by: s.id,
-        limit: ^limit,
-        select: s.id,
-        lock: "FOR UPDATE"
-      )
+    batch = after_id |> purgeable_batch(limit) |> select([s], s.id) |> lock("FOR UPDATE")
 
     purge =
       from(s in SendingIdentitySchema,
@@ -162,6 +176,30 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
 
     {_count, purged} = Repo.update_all(purge, [])
     Enum.sort(purged)
+  end
+
+  @doc """
+  The identities `purge_credentials_batch/3` would purge next that hold the
+  tokens of an account connected by `method`, in id order.
+  """
+  @spec list_purgeable_accounts(AccountProvider.method(), non_neg_integer(), pos_integer()) ::
+          [SendingIdentitySchema.t()]
+  def list_purgeable_accounts(method, after_id, limit) do
+    after_id
+    |> purgeable_batch(limit)
+    |> Repo.all()
+    |> Enum.filter(&(&1.method == method and not is_nil(&1.refresh_token_encrypted)))
+  end
+
+  defp purgeable_batch(after_id, limit) do
+    from(s in SendingIdentitySchema,
+      where:
+        s.id > ^after_id and
+          (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted) or
+             not is_nil(s.access_token_encrypted) or not is_nil(s.refresh_token_encrypted)),
+      order_by: s.id,
+      limit: ^limit
+    )
   end
 
   @doc """

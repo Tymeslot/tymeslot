@@ -972,11 +972,6 @@ msgstr "O limite conta os convites enviados na última hora e no último dia, po
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
 msgstr "Até o seu limite voltar a ter espaço, as marcações com convidados são recusadas. As marcações sem convidados não são afetadas."
 
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
-msgstr "Por precaução, a administração desta instância do Tymeslot removeu o acesso guardado à conta Microsoft que envia os seus e-mails de marcação."
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
@@ -986,11 +981,6 @@ msgstr "Abra Perfil > Envio de e-mails e volte a ligar a sua conta, ou desative 
 #, elixir-autogen, elixir-format
 msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
 msgstr "Por segurança, remova o Tymeslot das aplicações que podem aceder à sua conta Microsoft e, depois, volte a ligá-la. Se usa a mesma conta para calendários ou reuniões do Teams no Tymeslot, volte a ligar também essas integrações."
-
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Microsoft account was disconnected from sending"
-msgstr "A sua conta Microsoft foi desligada do envio de e-mails"
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -1011,3 +1001,23 @@ msgstr "O Tymeslot não conseguiu enviar os seus e-mails de marcação através 
 #, elixir-autogen, elixir-format
 msgid "the saved sign-in details could not be read"
 msgstr "não foi possível ler os dados de início de sessão guardados"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails."
+msgstr "Por precaução, a administração desta instância do Tymeslot removeu o acesso guardado à conta %{provider} que envia os seus e-mails de marcação."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot also asked Google to withdraw that access. This ends every connection between Tymeslot and the same Google account, so if you use it for calendars or Google Meet, reconnect those too, then connect it again for sending. To be safe, check in your Google account that Tymeslot no longer has access before you reconnect."
+msgstr "O Tymeslot também pediu à Google que retirasse esse acesso. Isto termina todas as ligações entre o Tymeslot e a mesma conta Google. Por isso, se a usa para calendários ou para o Google Meet, volte a ligar também essas integrações e, depois, volte a ligar a conta para o envio. Por segurança, antes de voltar a ligá-la, verifique na sua conta Google se o Tymeslot já não tem acesso."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account was disconnected from sending"
+msgstr "A sua conta %{provider} foi desligada do envio de e-mails"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your account has reached its provider's sending limit"
+msgstr "a sua conta atingiu o limite de envio do fornecedor"

@@ -1,7 +1,7 @@
-defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
+defmodule Tymeslot.EmailSending.Workers.AccountKeepAliveWorkerTest do
   @moduledoc """
-  A connected Microsoft account that sends nothing for weeks: its access is
-  renewed before Microsoft ends it, and a grant that is already gone is
+  A connected account that sends nothing for weeks: its access is renewed
+  before its provider ends it, and a grant that is already gone is
   reported to its owner.
   """
 
@@ -21,7 +21,7 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
   alias Tymeslot.Application.ObanCron
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.SendingIdentitySchema
-  alias Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker
+  alias Tymeslot.EmailSending.Workers.AccountKeepAliveWorker
   alias Tymeslot.Workers.EmailWorker
 
   @token_path "/common/oauth2/v2.0/token"
@@ -50,7 +50,7 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
     assert Enum.sort(sweep()) == Enum.sort([on.id, off.id])
 
     for job <- keep_alive_jobs(),
-        do: assert(:ok = perform_job(MicrosoftKeepAliveWorker, job.args))
+        do: assert(:ok = perform_job(AccountKeepAliveWorker, job.args))
 
     for identity <- [on, off] do
       stored = Repo.reload!(identity)
@@ -103,6 +103,47 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
     assert sweep() == [identity.id]
   end
 
+  describe "a Google account" do
+    setup :offer_google_sending
+
+    test "is swept for as long as Google keeps an unused token, with its own client" do
+      stub_provider(%{
+        "/token" => %{"access_token" => "fresh-access-token", "expires_in" => 3600}
+      })
+
+      identity =
+        :user
+        |> insert()
+        |> saved_google_identity(token_expires_at: days_ago(150))
+        |> Repo.reload!()
+
+      :user |> insert() |> saved_google_identity(token_expires_at: days_ago(181))
+
+      assert sweep() == [identity.id]
+      assert :ok = keep_alive(identity)
+
+      assert_received {:provider_request, "POST", "/token", %{"client_id" => "google-client"},
+                       nil}
+
+      # Google sends no new refresh token; the one stored stays.
+      stored = Repo.reload!(identity)
+      assert DateTime.after?(stored.token_expires_at, DateTime.utc_now())
+
+      assert SendingIdentitySchema.decrypt_token(stored, :refresh_token) ==
+               {:ok, "stored-refresh-token"}
+    end
+
+    test "is left out without Google's OAuth client, and Microsoft's are not" do
+      :user |> insert() |> saved_google_identity(token_expires_at: days_ago(40))
+      microsoft = connected(token_expires_at: days_ago(40))
+
+      with_scoped_config(:tymeslot, google_oauth: [state_secret: "state-secret"])
+      with_scoped_system_env(%{"GOOGLE_CLIENT_ID" => nil, "GOOGLE_CLIENT_SECRET" => nil})
+
+      assert sweep() == [microsoft.id]
+    end
+  end
+
   test "a grant that is gone is reported to its owner, once" do
     stub_provider(%{@token_path => &refuse(&1, 400, "invalid_grant")})
     identity = connected(token_expires_at: days_ago(40))
@@ -132,7 +173,7 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
     identity = connected(token_expires_at: days_ago(40))
 
     assert :ok =
-             perform_job(MicrosoftKeepAliveWorker, %{
+             perform_job(AccountKeepAliveWorker, %{
                "identity_id" => identity.id,
                "revision" => identity.revision + 1
              })
@@ -141,8 +182,8 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
   end
 
   test "the sweep runs daily" do
-    assert {schedule, MicrosoftKeepAliveWorker} =
-             List.keyfind(ObanCron.base_crontab(), MicrosoftKeepAliveWorker, 1)
+    assert {schedule, AccountKeepAliveWorker} =
+             List.keyfind(ObanCron.base_crontab(), AccountKeepAliveWorker, 1)
 
     assert {:ok, expression} = Expression.parse(schedule)
     assert {MapSet.size(expression.hours), MapSet.size(expression.minutes)} == {1, 1}
@@ -154,14 +195,14 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorkerTest do
 
   # The identities the sweep has a job waiting for.
   defp sweep do
-    assert :ok = perform_job(MicrosoftKeepAliveWorker, %{})
+    assert :ok = perform_job(AccountKeepAliveWorker, %{})
     Enum.map(keep_alive_jobs(), & &1.args["identity_id"])
   end
 
-  defp keep_alive_jobs, do: all_enqueued(worker: MicrosoftKeepAliveWorker)
+  defp keep_alive_jobs, do: all_enqueued(worker: AccountKeepAliveWorker)
 
   defp keep_alive(identity) do
-    perform_job(MicrosoftKeepAliveWorker, %{
+    perform_job(AccountKeepAliveWorker, %{
       "identity_id" => identity.id,
       "revision" => identity.revision
     })

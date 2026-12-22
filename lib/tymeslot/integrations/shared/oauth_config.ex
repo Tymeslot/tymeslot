@@ -66,6 +66,11 @@ defmodule Tymeslot.Integrations.Shared.OAuthConfig do
     end
   end
 
+  @doc "Whether the client id, client secret and state secret are all set."
+  @spec configured?(provider()) :: boolean()
+  def configured?(provider),
+    do: Enum.all?([:client_id, :client_secret, :state_secret], &(get(provider, &1) != nil))
+
   @doc """
   The configured value; raises naming what is missing.
   """

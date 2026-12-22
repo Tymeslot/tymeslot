@@ -19,7 +19,7 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Microsoft, SendingIdentitySchema}
+  alias Tymeslot.EmailSending.{AccountConnection, SendingIdentitySchema}
   alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Calendar.Outlook.OAuthHelper
   alias Tymeslot.Workers.EmailWorker
@@ -57,10 +57,10 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
     %{owner: owner}
   end
 
-  describe "start/2" do
+  describe "start/3" do
     test "asks Microsoft for permission to send, and for nothing calendars use", %{owner: owner} do
       assert {:ok, "https://login.microsoftonline.com/" <> _rest = url} =
-               Microsoft.start(owner, recent_auth(owner))
+               AccountConnection.start(:microsoft, owner, recent_auth(owner))
 
       params = authorise_params(url)
       assert params["redirect_uri"] =~ ~r{/auth/outlook/sending/callback\z}
@@ -75,31 +75,38 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
 
     test "suggests the account already connected", %{owner: owner} do
       saved_microsoft_identity(owner)
-      {:ok, url} = Microsoft.start(owner, recent_auth(owner))
+      {:ok, url} = AccountConnection.start(:microsoft, owner, recent_auth(owner))
       assert authorise_params(url)["login_hint"] == "host@example.com"
     end
 
     test "needs a recent sign-in", %{owner: owner} do
-      assert {:error, :reauthentication_required} = Microsoft.start(owner, session_token: nil)
+      assert {:error, :reauthentication_required} =
+               AccountConnection.start(:microsoft, owner, session_token: nil)
     end
 
     test "needs the owner's acknowledgement" do
       owner = insert(:user)
-      assert {:error, :not_acknowledged} = Microsoft.start(owner, recent_auth(owner))
+
+      assert {:error, :not_acknowledged} =
+               AccountConnection.start(:microsoft, owner, recent_auth(owner))
     end
 
     test "needs a verified account" do
       owner = custom_sender_owner(verified_at: nil)
-      assert {:error, :unverified_user} = Microsoft.start(owner, recent_auth(owner))
+
+      assert {:error, :unverified_user} =
+               AccountConnection.start(:microsoft, owner, recent_auth(owner))
     end
 
     test "is refused while the instance does not offer the method", %{owner: owner} do
       with_scoped_config(:tymeslot, custom_sender_microsoft_enabled: false)
-      assert {:error, :method_unavailable} = Microsoft.start(owner, recent_auth(owner))
+
+      assert {:error, :method_unavailable} =
+               AccountConnection.start(:microsoft, owner, recent_auth(owner))
     end
   end
 
-  describe "complete/3" do
+  describe "complete/4" do
     test "sends a test as the account, then saves it switched on", %{owner: owner} do
       assert {:ok, settings} = connect(owner)
 
@@ -195,19 +202,26 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
     end
 
     test "a callback completes once", %{owner: owner} do
-      {:ok, url} = Microsoft.start(owner, recent_auth(owner))
+      {:ok, url} = AccountConnection.start(:microsoft, owner, recent_auth(owner))
       state = authorise_params(url)["state"]
 
-      assert {:ok, _settings} = Microsoft.complete("code", state, owner)
-      assert {:error, :flow_not_found} = Microsoft.complete("code", state, owner)
+      assert {:ok, _settings} = AccountConnection.complete(:microsoft, "code", state, owner)
+
+      assert {:error, :flow_not_found} =
+               AccountConnection.complete(:microsoft, "code", state, owner)
     end
 
     test "a flow started by someone else completes nothing", %{owner: owner} do
       other = custom_sender_owner()
-      {:ok, url} = Microsoft.start(other, recent_auth(other))
+      {:ok, url} = AccountConnection.start(:microsoft, other, recent_auth(other))
 
       assert {:error, :state_user_mismatch} =
-               Microsoft.complete("code", authorise_params(url)["state"], owner)
+               AccountConnection.complete(
+                 :microsoft,
+                 "code",
+                 authorise_params(url)["state"],
+                 owner
+               )
 
       refute_received {:provider_request, _method, _path, _params, _authorization}
     end
@@ -217,7 +231,12 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
       {:ok, url} = CalendarOAuth.initiate(:outlook, owner.id, recent_auth(owner))
 
       assert {:error, :flow_not_found} =
-               Microsoft.complete("code", authorise_params(url)["state"], owner)
+               AccountConnection.complete(
+                 :microsoft,
+                 "code",
+                 authorise_params(url)["state"],
+                 owner
+               )
     end
 
     test "an identity saved while the test ran wins", %{owner: owner} do
@@ -258,11 +277,16 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
     end
 
     test "losing access between start and callback connects nothing", %{owner: owner} do
-      {:ok, url} = Microsoft.start(owner, recent_auth(owner))
+      {:ok, url} = AccountConnection.start(:microsoft, owner, recent_auth(owner))
       with_scoped_config(:tymeslot, custom_sender_enabled: false)
 
       assert {:error, :feature_disabled} =
-               Microsoft.complete("code", authorise_params(url)["state"], owner)
+               AccountConnection.complete(
+                 :microsoft,
+                 "code",
+                 authorise_params(url)["state"],
+                 owner
+               )
 
       assert Repo.get_by(SendingIdentitySchema, user_id: owner.id) == nil
     end
@@ -310,8 +334,8 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
   end
 
   defp connect(owner) do
-    {:ok, url} = Microsoft.start(owner, recent_auth(owner))
-    Microsoft.complete("code", authorise_params(url)["state"], owner)
+    {:ok, url} = AccountConnection.start(:microsoft, owner, recent_auth(owner))
+    AccountConnection.complete(:microsoft, "code", authorise_params(url)["state"], owner)
   end
 
   defp version(settings), do: {settings.id, settings.revision}

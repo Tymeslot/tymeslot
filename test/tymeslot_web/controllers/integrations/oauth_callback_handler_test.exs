@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
     {"/auth/google/video/callback", @video, false},
     {"/auth/teams/video/callback", @video, true},
     {"/auth/zoom/video/callback", @video, false},
+    {"/auth/google/sending/callback", @sending, false},
     {"/auth/outlook/sending/callback", @sending, true}
   ]
 

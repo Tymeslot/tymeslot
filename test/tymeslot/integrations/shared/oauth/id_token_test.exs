@@ -18,12 +18,14 @@ defmodule Tymeslot.Integrations.Shared.OAuth.IdTokenTest do
         build_jwt(%{
           "sub" => "118234567890",
           "email" => "mark@gmail.com",
+          "name" => "Mark Host",
           "iss" => "accounts.google.com"
         })
 
       assert {:ok, claims} = IdToken.decode(jwt)
       assert claims.sub == "118234567890"
       assert claims.email == "mark@gmail.com"
+      assert claims.name == "Mark Host"
     end
 
     test "decodes Microsoft id_token with oid, tid, and preferred_username" do

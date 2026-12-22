@@ -200,6 +200,25 @@ defmodule TymeslotWeb.AdminLiveTest do
       refute EmailSending.available?(user.id)
     end
 
+    test "the Google sending setting is off until an admin turns it on", %{conn: conn} do
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_google_enabled)
+      Application.put_env(:tymeslot, :custom_sender_google_enabled, false)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/email")
+
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="custom_sender_google_enabled"][phx-value-enabled="false"][disabled]|
+             )
+
+      html = lv |> setting_tag(:custom_sender_google_enabled, "true") |> render_click()
+
+      assert %{custom_sender_google_enabled: true} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :custom_sender_google_enabled) == true
+      assert html =~ "Users can now connect a Google account for sending."
+    end
+
     test "the Microsoft sending setting is off until an admin turns it on", %{conn: conn} do
       restore_app_settings_env(%{})
       unpin_setting(:custom_sender_microsoft_enabled)

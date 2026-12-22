@@ -972,11 +972,6 @@ msgstr "Ліміт враховує запрошення, надіслані з�
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
 msgstr "Доки у вашому ліміті знову не з'явиться запас, бронювання з гостями відхилятимуться. Бронювань без гостей це не стосується."
 
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
-msgstr "З міркувань безпеки адміністратор цього екземпляра Tymeslot видалив збережений доступ до облікового запису Microsoft, через який надсилаються ваші листи про бронювання."
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
@@ -986,11 +981,6 @@ msgstr "Відкрийте Профіль > Надсилання листів і
 #, elixir-autogen, elixir-format
 msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
 msgstr "Про всяк випадок видаліть Tymeslot зі списку застосунків, які мають доступ до вашого облікового запису Microsoft, а потім підключіть обліковий запис знову. Якщо ви використовуєте його в Tymeslot також для календарів або зустрічей у Teams, перепідключіть і їх."
-
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Microsoft account was disconnected from sending"
-msgstr "Ваш обліковий запис Microsoft від'єднано від надсилання листів"
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
@@ -1011,3 +1001,23 @@ msgstr "Tymeslot не зміг надіслати ваші листи про б�
 #, elixir-autogen, elixir-format
 msgid "the saved sign-in details could not be read"
 msgstr "не вдалося прочитати збережені дані для входу"
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails."
+msgstr "З міркувань безпеки адміністратор цього екземпляра Tymeslot видалив збережений доступ до облікового запису %{provider}, через який надсилаються ваші листи про бронювання."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot also asked Google to withdraw that access. This ends every connection between Tymeslot and the same Google account, so if you use it for calendars or Google Meet, reconnect those too, then connect it again for sending. To be safe, check in your Google account that Tymeslot no longer has access before you reconnect."
+msgstr "Tymeslot також надіслав до Google запит на відкликання цього доступу. Це розриває всі підключення між Tymeslot і цим обліковим записом Google, тож якщо ви використовуєте його також для календарів або Google Meet, перепідключіть і їх, а потім знову підключіть обліковий запис для надсилання листів. Про всяк випадок, перш ніж підключати його знову, перевірте у своєму обліковому записі Google, що Tymeslot більше не має доступу."
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account was disconnected from sending"
+msgstr "Ваш обліковий запис %{provider} від'єднано від надсилання листів"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your account has reached its provider's sending limit"
+msgstr "ваш обліковий запис досяг ліміту надсилання, встановленого провайдером"

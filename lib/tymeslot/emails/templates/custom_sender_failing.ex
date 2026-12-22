@@ -1,8 +1,8 @@
 defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
   @moduledoc """
   Tells an organiser that their own email server or connected account stopped
-  sending their booking emails. A failing custom sender has no fallback to the platform sender, so
-  until the owner acts their guests receive nothing.
+  sending their booking emails. A failing custom sender has no fallback to the
+  platform sender, so until the owner acts their guests receive nothing.
 
   The reason is one of `Tymeslot.EmailSending.DeliveryStatus`'s fixed codes,
   rendered as a short phrase. Host names, usernames and relay replies never
@@ -53,7 +53,9 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
     "reconnect_required" =>
       dgettext_noop("emails_account", "your provider no longer accepts Tymeslot's access"),
     "provider_unavailable" =>
-      dgettext_noop("emails_account", "your provider is not accepting messages at the moment")
+      dgettext_noop("emails_account", "your provider is not accepting messages at the moment"),
+    "sending_limit_reached" =>
+      dgettext_noop("emails_account", "your account has reached its provider's sending limit")
   }
 
   @doc """

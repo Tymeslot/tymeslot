@@ -1,9 +1,10 @@
 defmodule Tymeslot.EmailSending do
   @moduledoc """
-  User-owned sending identities: an SMTP server, or a connected Microsoft
-  account (`Tymeslot.EmailSending.Microsoft`). A successful send to the verified account owner
-  is required before saving and enabling a configuration. Booking notifications
-  snapshot the public sender once and load credentials separately at delivery.
+  User-owned sending identities: an SMTP server, or a connected Google or
+  Microsoft account (`Tymeslot.EmailSending.AccountConnection`). A successful
+  send to the verified account owner is required before saving and enabling a
+  configuration. Booking notifications snapshot the public sender once and load
+  credentials separately at delivery.
 
   A change that could send the owner's mail or credentials elsewhere (a
   server, login or From address, or switching on) needs a recent sign-in
@@ -28,10 +29,12 @@ defmodule Tymeslot.EmailSending do
 
   alias Tymeslot.EmailSending.{
     Access,
+    AccountProvider,
     Changes,
     CredentialPurge,
     Credentials,
     DeliveryStatus,
+    GrantRevocation,
     Sender,
     SendingIdentityQueries,
     SendingIdentitySchema,
@@ -40,6 +43,8 @@ defmodule Tymeslot.EmailSending do
   }
 
   @type result :: {:ok, Settings.t()} | {:error, term()}
+  @type purge_counts :: CredentialPurge.counts()
+
   @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
@@ -51,6 +56,14 @@ defmodule Tymeslot.EmailSending do
   """
   @spec deployment_enabled?() :: boolean()
   defdelegate deployment_enabled?(), to: Access
+
+  @doc """
+  The mail accounts this instance lets users connect to send from: each has a
+  switch of its own beside `deployment_enabled?/0`, which this does not check,
+  and needs its provider's OAuth app.
+  """
+  @spec offered_accounts() :: [AccountProvider.method()]
+  defdelegate offered_accounts(), to: Access
 
   @doc """
   Whether `user_id` may send from their own email server: the instance allows
@@ -309,7 +322,11 @@ defmodule Tymeslot.EmailSending do
     end
   end
 
-  @doc "Deletes the owner's current configuration, including encrypted credentials."
+  @doc """
+  Deletes the owner's current configuration, including encrypted credentials.
+  The access a Google account gave is withdrawn too, unless another connection
+  relies on it (`Tymeslot.EmailSending.GrantRevocation`).
+  """
   @spec delete_settings(UserSchema.t(), Settings.version()) :: :ok | {:error, term()}
   def delete_settings(user, expected_version) do
     with {:ok, user_id} <- Access.owner_id(user),
@@ -319,11 +336,20 @@ defmodule Tymeslot.EmailSending do
   end
 
   @doc """
+  Withdraws the access of the connected account of a user whose own account is
+  being deleted, before the deletion removes its tokens.
+  """
+  @spec revoke_grant_for_deleted_account(pos_integer()) :: :ok | {:error, term()}
+  defdelegate revoke_grant_for_deleted_account(user_id),
+    to: GrantRevocation,
+    as: :revoke_for_deleted_account
+
+  @doc """
   Removes every stored custom sender credential, for an operator responding
   to a suspected leak; see `Tymeslot.EmailSending.CredentialPurge`.
   """
   @spec purge_all_credentials(keyword()) ::
-          {:ok, %{purged: non_neg_integer(), notified: non_neg_integer()}}
+          {:ok, purge_counts()}
   def purge_all_credentials(opts \\ []), do: CredentialPurge.run(opts, @max_revision + 1)
 
   @doc """

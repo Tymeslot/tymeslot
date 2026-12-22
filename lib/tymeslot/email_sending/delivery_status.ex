@@ -5,6 +5,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   A transport acceptance clears an earlier failure. Recipient and local
   capacity refusals say nothing about the owner's account health, and an
   ambiguous timeout must remain a failure even when job policy assumes delivery.
+  So must an account's own sending limit, which can outlast a job's retries,
+  though the job waits for it as for any other rate limit.
   A refused access token is neither: the next attempt refreshes it, and tells
   whether the account still works.
 
@@ -24,7 +26,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   @notice_window_hours 24
   @codes ~w(authentication_failed tls_required dns_failed invalid_destination
             credentials_unavailable invalid_settings not_tested session_timeout
-            ambiguous_timeout delivery_failed reconnect_required provider_unavailable)
+            ambiguous_timeout delivery_failed reconnect_required provider_unavailable
+            sending_limit_reached)
   @ignored [
     :recipient_rejected,
     :rate_limited,

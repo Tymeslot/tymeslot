@@ -8,13 +8,14 @@ defmodule Tymeslot.EmailSending.Sender do
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.EmailSending.SendingIdentitySchema
 
   @enforce_keys [:kind, :from_name, :from_address]
   defstruct [:kind, :method, :owner_id, :settings_id, :revision, :from_name, :from_address]
 
   @type t :: %__MODULE__{
           kind: :platform | :custom_sender,
-          method: :smtp | :microsoft | nil,
+          method: SendingIdentitySchema.method() | nil,
           owner_id: pos_integer() | nil,
           settings_id: pos_integer() | nil,
           revision: pos_integer() | nil,
@@ -36,7 +37,7 @@ defmodule Tymeslot.EmailSending.Sender do
   end
 
   @doc "Snapshots the public identity and version of an enabled settings row."
-  @spec from_settings(Tymeslot.EmailSending.SendingIdentitySchema.t()) :: t()
+  @spec from_settings(SendingIdentitySchema.t()) :: t()
   def from_settings(settings) do
     %__MODULE__{
       kind: :custom_sender,

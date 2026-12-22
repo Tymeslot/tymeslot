@@ -8,7 +8,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   restore page before anything else. The success path checks the state belongs
   to the signed-in user, rate limits by IP, and hands the code to the owning
   context (`Calendar.OAuth.complete/4`, `Video.complete_oauth/4` or
-  `EmailSending.Microsoft.complete/3`), which connects the account and
+  `EmailSending.AccountConnection.complete/4`), which connects the account and
   refreshes whatever the dashboard caches about it. The error path turns the
   provider's error into a flash.
 
@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Auth.ErrorFormatter
-  alias Tymeslot.EmailSending.Microsoft, as: MicrosoftSending
+  alias Tymeslot.EmailSending.AccountConnection
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Video
@@ -44,11 +44,13 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
           | :google_meet
           | :teams
           | :zoom
+          | :google_sending
           | :microsoft_sending
 
   # `domain` and `provider` name the context function and the provider it
   # takes; `state_provider` names the secret the state was signed with, which
-  # Teams and sending share with Outlook and Google Meet with Google Calendar.
+  # Teams and sending share with Outlook, and Google Meet and sending with
+  # Google Calendar.
   @providers %{
     google_calendar: %{
       name: "Google Calendar",
@@ -83,6 +85,13 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
       domain: :video,
       provider: :zoom,
       state_provider: :zoom,
+      microsoft?: false
+    },
+    google_sending: %{
+      name: "Google",
+      domain: :sending,
+      provider: :google,
+      state_provider: :google,
       microsoft?: false
     },
     microsoft_sending: %{
@@ -208,13 +217,14 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   defp complete(%{domain: :video, provider: provider}, code, state, user),
     do: Video.complete_oauth(provider, code, state, user.id)
 
-  defp complete(%{domain: :sending, provider: :microsoft}, code, state, user),
-    do: MicrosoftSending.complete(code, state, user)
+  defp complete(%{domain: :sending, provider: provider}, code, state, user),
+    do: AccountConnection.complete(provider, code, state, user)
 
-  defp success_message(settings, %{domain: :sending}) do
+  defp success_message(settings, %{domain: :sending} = config) do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft account connected. Your scheduling emails are now sent from %{address}.",
+      "%{provider} account connected. Your scheduling emails are now sent from %{address}.",
+      provider: config.name,
       address: settings.from_address
     )
   end
@@ -252,8 +262,8 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     Logger.error("OAuth callback failed", provider: config.name, reason: LogFormat.reason(reason))
   end
 
-  defp failure_message(reason, %{domain: :sending}),
-    do: ErrorMessages.message(reason, :microsoft)
+  defp failure_message(reason, %{domain: :sending, provider: provider}),
+    do: ErrorMessages.message(reason, provider)
 
   defp failure_message({:total_reached, _kind} = refusal, _config),
     do: AccountTotals.message(refusal)

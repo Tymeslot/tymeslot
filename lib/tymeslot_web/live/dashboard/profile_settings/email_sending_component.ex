@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   @moduledoc """
   Manages the authenticated owner's tested sending identity: an SMTP server,
-  or a Microsoft account where the instance offers it.
+  or a Google or Microsoft account where the instance offers it.
 
   Initial settings are loaded by the connected dashboard. Later actions use
   owner-scoped domain APIs and the version held on the server. Credentials
@@ -22,13 +22,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   on again once confirmed, so a passwordless owner, who confirms by signing
   in again and leaves the page, does so before typing anything.
 
-  A Microsoft account is connected on Microsoft's own page: the component only
+  An account is connected on its provider's own page: the component only
   sends the owner there, and `OAuthCallbackHandler` brings them back with the
-  account saved and switched on, or with the reason it was not. Either method
-  replaces the other, so the picker chooses what to set up next and changes
+  account saved and switched on, or with the reason it was not. Each method
+  replaces the others, so the picker chooses what to set up next and changes
   nothing by itself. An account that is connected but switched off needs none of
   that again: the switch turns it back on, in a task, as its access may have to
-  be renewed at Microsoft first.
+  be renewed at its provider first.
 
   An owner who may not send from their own server (their plan or the instance
   does not offer it) but still has a saved identity sees only what the domain
@@ -46,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Microsoft, Settings}
+  alias Tymeslot.EmailSending.{AccountConnection, Settings}
   alias Tymeslot.Infrastructure.Tasks
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
 
@@ -65,7 +65,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
        initialized_owner_id: nil,
        settings_loaded: false,
        available: false,
-       microsoft_offered: false,
+       offered_accounts: [],
        method: :smtp,
        settings: nil,
        form_values: FormInput.values(nil),
@@ -118,7 +118,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
           initialized_owner_id: owner_id,
           settings_loaded: true,
           available: Map.get(assigns, :available, false) == true,
-          microsoft_offered: Microsoft.offered?()
+          offered_accounts: EmailSending.offered_accounts()
         )
         |> apply_settings(settings)
 
@@ -142,8 +142,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   def handle_event("choose_sending_method", %{"method" => method}, socket),
     do: with_ready(socket, &choose_method(&1, method), [])
 
-  def handle_event("connect_microsoft", _params, socket),
-    do: with_ready(socket, &connect_microsoft/1, recheck: true)
+  def handle_event("connect_account", _params, socket),
+    do: with_ready(socket, &connect_account/1, recheck: true)
 
   # The checkbox carries no value; the server holds whether it is ticked.
   def handle_event("custom_sending_acknowledgement_change", _params, socket) do
@@ -210,16 +210,19 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  defp choose_method(%{assigns: %{microsoft_offered: true}} = socket, method)
-       when method in ["microsoft", "smtp"] do
-    method = if method == "microsoft", do: :microsoft, else: :smtp
-    assign(socket, method: method, notice: nil, error_message: nil)
+  defp choose_method(socket, chosen) do
+    case Enum.find([:smtp | socket.assigns.offered_accounts], &(to_string(&1) == chosen)) do
+      nil -> socket
+      method -> assign(socket, method: method, notice: nil, error_message: nil)
+    end
   end
 
-  defp choose_method(socket, _unoffered), do: socket
+  # The button shows only for an account's method; a forged event finds no
+  # account to connect.
+  defp connect_account(%{assigns: %{method: :smtp}} = socket), do: socket
 
-  defp connect_microsoft(socket) do
-    case Microsoft.start(socket.assigns.current_user, session_opts(socket)) do
+  defp connect_account(%{assigns: %{method: method, current_user: user}} = socket) do
+    case AccountConnection.start(method, user, session_opts(socket)) do
       {:ok, url} -> redirect(socket, external: url)
       {:error, :not_acknowledged} -> not_acknowledged(socket)
       {:error, reason} -> failed(socket, reason)
@@ -291,10 +294,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp resume_connected(
          %{
            assigns: %{
-             microsoft_offered: true,
+             offered_accounts: offered,
              settings:
                %Settings{
-                 method: :microsoft,
+                 method: method,
                  enabled: false,
                  credentials_configured: true,
                  revision: revision,
@@ -302,7 +305,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
                } = settings
            }
          } = socket
-       ) do
+       )
+       when method != :smtp do
+    if method in offered, do: start_switch_on(socket, settings), else: socket
+  end
+
+  defp resume_connected(socket), do: socket
+
+  defp start_switch_on(socket, settings) do
     user = socket.assigns.current_user
     opts = session_opts(socket)
 
@@ -310,8 +320,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       EmailSending.enable_settings(user, Settings.version(settings), opts)
     end)
   end
-
-  defp resume_connected(socket), do: socket
 
   defp understood?(socket),
     do: match?(%{understood: true}, socket.assigns.custom_sender_acknowledgement_modal_data)
@@ -380,7 +388,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp recheck_access(socket) do
     assign(socket,
       available: EmailSending.available?(user_id(socket.assigns.current_user)),
-      microsoft_offered: Microsoft.offered?()
+      offered_accounts: EmailSending.offered_accounts()
     )
   end
 
@@ -482,7 +490,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   defp task_result(:switch_on, socket, {:ok, {:ok, %Settings{} = enabled}}) do
     socket
     |> apply_settings(enabled)
-    |> Flash.put_flash(:info, Outcomes.switched_on())
+    |> Flash.put_flash(:info, Outcomes.switched_on(enabled))
   end
 
   defp task_result(:switch_on, socket, {:ok, {:error, reason}}) do

@@ -1,7 +1,7 @@
 defmodule Tymeslot.Integrations.Shared.GoogleConfig do
   @moduledoc """
-  Google OAuth configuration for the Google Calendar and Google Meet
-  integrations: client credentials, state secret, endpoints and scopes.
+  Google OAuth configuration for Google Calendar, Google Meet and sending
+  email: client credentials, state secret, endpoints and scopes.
 
   Credentials are read through `Tymeslot.Integrations.Shared.OAuthConfig`
   (`:google_oauth` config, else `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
@@ -15,8 +15,10 @@ defmodule Tymeslot.Integrations.Shared.GoogleConfig do
   @scopes %{
     openid: "openid",
     email: "email",
+    profile: "profile",
     calendar: "https://www.googleapis.com/auth/calendar",
-    meet: "https://www.googleapis.com/auth/meetings.space.created"
+    meet: "https://www.googleapis.com/auth/meetings.space.created",
+    send: "https://www.googleapis.com/auth/gmail.send"
   }
 
   @doc "The client id; raises when it is not configured."

@@ -22,7 +22,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Ecto.Changeset
   alias Tymeslot.CredentialReencryption
   alias Tymeslot.CredentialReencryption.KeyReport
-  alias Tymeslot.EmailSending.Microsoft.Tokens, as: SendingTokens
+  alias Tymeslot.EmailSending.Tokens, as: SendingTokens
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens

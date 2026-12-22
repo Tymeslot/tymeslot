@@ -4,8 +4,10 @@ defmodule Tymeslot.Integrations.Shared.OAuth.GrantSharingTest do
   @moduletag :integrations
   @moduletag :oauth
 
+  import Tymeslot.EmailSendingTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Shared.OAuth.GrantSharing
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Security.Encryption
@@ -109,12 +111,80 @@ defmodule Tymeslot.Integrations.Shared.OAuth.GrantSharingTest do
       assert GrantSharing.shared?(meet)
     end
 
+    test "a calendar is shared when another account sends email through the same Google account",
+         %{leaving: leaving, staying: staying} do
+      calendar = oauth_calendar(leaving, "google-sub-1")
+      saved_google_identity(staying, provider_account_id: "google-sub-1", enabled: false)
+
+      assert GrantSharing.shared?(calendar)
+    end
+
+    test "a sending account on another provider or without tokens holds no Google grant",
+         %{leaving: leaving, staying: staying} do
+      calendar = oauth_calendar(leaving, "same-id")
+      saved_microsoft_identity(staying, provider_account_id: "same-id")
+
+      :user
+      |> insert()
+      |> saved_google_identity(provider_account_id: "same-id")
+      |> Changeset.change(
+        enabled: false,
+        access_token_encrypted: nil,
+        refresh_token_encrypted: nil,
+        tested_revision: nil,
+        tested_at: nil
+      )
+      |> Repo.update!()
+
+      refute GrantSharing.shared?(calendar)
+    end
+
     test "a row that never recorded its Google account reads as not shared",
          %{leaving: leaving, staying: staying} do
       calendar = oauth_calendar(leaving, nil)
       oauth_calendar(staying, nil)
 
       refute GrantSharing.shared?(calendar)
+    end
+  end
+
+  describe "held_elsewhere?/1" do
+    setup %{leaving: owner} do
+      %{sending: %{provider: "google", provider_account_id: "google-sub-1", user_id: owner.id}}
+    end
+
+    test "the owner's own calendar or Google Meet on the account holds the grant",
+         %{leaving: owner, sending: sending} do
+      refute GrantSharing.held_elsewhere?(sending)
+
+      calendar = oauth_calendar(owner, "google-sub-1", is_active: false)
+      assert GrantSharing.held_elsewhere?(sending)
+
+      Repo.delete!(calendar)
+      refute GrantSharing.held_elsewhere?(sending)
+
+      oauth_video(owner, "google_meet", "google-sub-1")
+      assert GrantSharing.held_elsewhere?(sending)
+    end
+
+    test "the owner's own calendar that never recorded its account may hold it",
+         %{leaving: owner, sending: sending} do
+      oauth_calendar(owner, nil)
+      assert GrantSharing.held_elsewhere?(sending)
+    end
+
+    test "the owner's connections to other accounts, and the sending account itself, do not",
+         %{leaving: owner, sending: sending} do
+      oauth_calendar(owner, "google-sub-2")
+      oauth_video(owner, "zoom", "google-sub-1")
+      saved_google_identity(owner, provider_account_id: "google-sub-1")
+
+      refute GrantSharing.held_elsewhere?(sending)
+    end
+
+    test "another user's connection does", %{staying: staying, sending: sending} do
+      saved_google_identity(staying, provider_account_id: "google-sub-1")
+      assert GrantSharing.held_elsewhere?(sending)
     end
   end
 
