@@ -1,9 +1,10 @@
 defmodule Tymeslot.EmailSending do
   @moduledoc """
   User-owned sending identities: an SMTP server, or a connected Google or
-  Microsoft account (`Tymeslot.EmailSending.AccountConnection`). A successful send to the verified account owner
-  is required before saving and enabling a configuration. Booking notifications
-  snapshot the public sender once and load credentials separately at delivery.
+  Microsoft account (`Tymeslot.EmailSending.AccountConnection`). A successful
+  send to the verified account owner is required before saving and enabling a
+  configuration. Booking notifications snapshot the public sender once and load
+  credentials separately at delivery.
 
   A change that could send the owner's mail or credentials elsewhere (a
   server, login or From address, or switching on) needs a recent sign-in
@@ -42,9 +43,9 @@ defmodule Tymeslot.EmailSending do
   }
 
   @type result :: {:ok, Settings.t()} | {:error, term()}
-  @max_id 9_223_372_036_854_775_807
   @type purge_counts :: CredentialPurge.counts()
 
+  @max_id 9_223_372_036_854_775_807
   @max_revision 2_147_483_646
   @public_form_fields [:host, :port, :security, :from_address, :from_name]
 

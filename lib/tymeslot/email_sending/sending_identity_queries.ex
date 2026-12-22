@@ -47,9 +47,9 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
 
   @doc """
   The `{id, revision}` of every account connected by `method` whose access
-  token ran out between `dead_before` and `quiet_since`, or whose expiry is not known,
-  switched on or off. An account already waiting for its owner to connect it
-  again is left out: refreshing cannot bring it back.
+  token ran out between `dead_before` and `quiet_since`, or whose expiry is
+  not known, switched on or off. An account already waiting for its owner to
+  connect it again is left out: refreshing cannot bring it back.
   """
   @spec list_quiet_accounts(AccountProvider.method(), DateTime.t(), DateTime.t()) ::
           [Settings.version()]

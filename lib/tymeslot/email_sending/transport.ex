@@ -1,8 +1,7 @@
 defmodule Tymeslot.EmailSending.Transport do
   @moduledoc """
   Sends as a user: through their SMTP account with mandatory TLS, AUTH, and
-  DNS pinning, or through a connected account over its
-  provider's API. Both run
+  DNS pinning, or through a connected account over its provider's API. Both run
   under the one send deadline and report the same failure categories.
 
   Configuration and credentials are runtime values only. The public boundary
@@ -50,8 +49,8 @@ defmodule Tymeslot.EmailSending.Transport do
   The caller applies its ambiguity policy after this function returns. A
   deadline before connection/TLS/AUTH completes is certainly unsent; after
   session opening the transaction may have reached the relay, as a request to
-  a provider's API may have once it starts. No raw error, receipt, credential, or task
-  exception escapes this boundary.
+  a provider's API may have once it starts. No raw error, receipt, credential,
+  or task exception escapes this boundary.
   """
   @spec deliver_classified(Email.t(), map()) :: {:ok, :accepted} | {:error, classified_error()}
   def deliver_classified(email, candidate) do
