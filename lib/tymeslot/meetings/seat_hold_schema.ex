@@ -18,6 +18,11 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   `ParticipantSchema.creation_changeset/2` (`BookerContact`), so a hold that
   saves can always convert.
 
+  A paid package reserves a seat on each of its dates: one hold per date,
+  sharing `series_id`, with `series_position` counting the dates from 1. Read
+  the position only together with `series_id`, which is nilified when the
+  series is deleted.
+
   Status transitions are conditional updates in
   `Tymeslot.Meetings.SeatHoldQueries` (`WHERE status = 'held'` for a
   release), never changesets of a loaded struct, so two racing callers
@@ -33,6 +38,7 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Meetings.BookerContact
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
@@ -53,6 +59,8 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
           meeting_id: Ecto.UUID.t() | nil,
           meeting_type_id: integer() | nil,
           participant_id: Ecto.UUID.t() | nil,
+          series_id: Ecto.UUID.t() | nil,
+          series_position: pos_integer() | nil,
           start_time: DateTime.t() | nil,
           seats: integer() | nil,
           status: status(),
@@ -87,10 +95,12 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
     field :locale, :string, default: "en"
     field :custom_field_answers, :map, default: %{}
     field :guests, {:array, :map}, default: []
+    field :series_position, :integer
 
     belongs_to :meeting, MeetingSchema
     belongs_to :meeting_type, MeetingTypeSchema, type: :id
     belongs_to :participant, ParticipantSchema
+    belongs_to :series, SeriesSchema
 
     timestamps(type: :utc_datetime)
   end
@@ -98,6 +108,7 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   @castable ~w(
     meeting_id meeting_type_id start_time seats expires_at guests
     name email phone company message timezone locale custom_field_answers
+    series_id series_position
   )a
 
   @required ~w(meeting_id start_time seats expires_at)a
@@ -110,7 +121,9 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
     |> BookerContact.validate()
     |> validate_number(:seats, greater_than_or_equal_to: 1)
     |> foreign_key_constraint(:meeting_id)
+    |> foreign_key_constraint(:series_id)
     |> unique_constraint(:email, name: :seat_holds_live_email_index)
+    |> unique_constraint(:series_position, name: :seat_holds_series_position_index)
     |> check_constraint(:seats, name: :seat_holds_seats_positive)
     |> check_constraint(:status, name: :seat_holds_status_must_be_known)
     |> check_constraint(:released_reason, name: :seat_holds_released_reason_must_be_known)

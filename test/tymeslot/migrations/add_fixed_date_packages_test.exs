@@ -1,7 +1,7 @@
 defmodule Tymeslot.Migrations.AddFixedDatePackagesTest do
   @moduledoc """
-  Rolls the fixed-date package migration down and back up: rows that predate
-  it survive, a rollback turns package types into types without a series and
+  Rolls the fixed-date package migrations down and back up: rows that predate
+  them survive, a rollback turns package types into types without a series and
   deletes no booked package, and going up again accepts what was kept.
   """
 
@@ -17,6 +17,7 @@ defmodule Tymeslot.Migrations.AddFixedDatePackagesTest do
   alias Tymeslot.Test.MigrationRunner
 
   @modes 20_261_222_172_020
+  @seat_holds 20_261_222_172_022
 
   defp type_mode(type) do
     [[mode]] =
@@ -86,5 +87,16 @@ defmodule Tymeslot.Migrations.AddFixedDatePackagesTest do
              "UPDATE booking_series SET mode = 'package' WHERE id = $1",
              UUID.dump!(series.id)
            ) == "booking_series_mode_check"
+  end
+
+  test "a hold survives a down and up, belonging to no series" do
+    hold = insert(:seat_hold)
+
+    MigrationRunner.rerun!(@seat_holds)
+
+    assert [[nil, nil]] =
+             Repo.query!("SELECT series_id, series_position FROM seat_holds WHERE id = $1", [
+               UUID.dump!(hold.id)
+             ]).rows
   end
 end
