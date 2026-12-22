@@ -79,6 +79,18 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
       assert reloaded.sync_error =~ "could not be decrypted"
     end
 
+    test "logs a warning for a new flag only" do
+      for {kind, integration} <- [
+            calendar: insert(:calendar_integration, provider: "outlook"),
+            video: insert(:video_integration, provider: "zoom")
+          ] do
+        flag = fn -> :ok = ReauthHandling.flag(kind, integration, :expired_grant) end
+
+        assert capture_log([level: :warning], flag) =~ "has expired or been revoked"
+        assert capture_log([level: :warning], flag) == ""
+      end
+    end
+
     test "reports a row that has gone instead of flagging it" do
       integration = insert(:calendar_integration, provider: "caldav")
       Repo.delete!(integration)

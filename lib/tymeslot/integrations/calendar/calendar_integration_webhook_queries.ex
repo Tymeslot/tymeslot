@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   import Ecto.Query
 
   alias Ecto.Changeset
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -191,13 +192,16 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # particular lapses a refresh token after roughly 90 days of inactivity;
   # excluding these integrations from the hourly sweep let their refresh
   # tokens go stale while the owner was still deciding what to reconnect,
-  # turning a fixable flag into a dead grant. `Tokens.persist_and_return/4`
+  # turning a fixable flag into a dead grant. The one exception is a Google
+  # grant already dead (`CalendarIntegrationQueries.without_expired_google_grants/1`),
+  # whose token never gets a new expiry and would be due every hour. `Tokens.persist_and_return/4`
   # and `TokenRefreshJob.handle_refresh_error/3` are responsible for keeping
   # `sync_error` intact for a flagged integration across both a successful and
   # a failed refresh, so exercising the token here does not erase the reason
   # the dashboard notice and reauth email depend on.
   @doc """
-  Lists Google Calendar integrations with tokens expiring before the given threshold.
+  Lists Google Calendar integrations with tokens expiring before the given
+  threshold, leaving out those Google will not refresh again.
   """
   @spec list_expiring_google_tokens(DateTime.t()) :: [CalendarIntegrationSchema.t()]
   def list_expiring_google_tokens(threshold_datetime) do
@@ -206,6 +210,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> where([c], c.is_active == true)
     |> where([c], c.token_expires_at < ^threshold_datetime)
     |> where([c], not is_nil(c.refresh_token_encrypted))
+    |> CalendarIntegrationQueries.without_expired_google_grants()
     |> Repo.all()
     |> Enum.map(&CalendarIntegrationSchema.decrypt_oauth_tokens/1)
   end

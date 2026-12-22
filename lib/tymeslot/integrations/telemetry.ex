@@ -99,6 +99,10 @@ defmodule Tymeslot.Integrations.Telemetry do
   @push_types [:notification, :lifecycle]
   @push_results [:accepted, :rejected]
 
+  @doc "Every `t:reauth_cause/0`."
+  @spec reauth_causes() :: [reauth_cause()]
+  def reauth_causes, do: @reauth_causes ++ [:other]
+
   @doc """
   List of all telemetry events emitted by the integrations system.
   """

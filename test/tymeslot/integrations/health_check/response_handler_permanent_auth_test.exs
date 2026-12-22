@@ -3,6 +3,8 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
   use Oban.Testing, repo: Tymeslot.Repo
   @moduletag :integrations
 
+  import ExUnit.CaptureLog
+
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
@@ -13,6 +15,20 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandlerPermanentAuthTest do
   alias Tymeslot.Workers.EmailWorker
 
   describe "handle_check_result/5 permanent-auth fast-path" do
+    test "logs the refusal of an integration not flagged yet, and not of one that is" do
+      user = insert(:user)
+      integration = insert(:calendar_integration, user: user, provider: "outlook")
+      refused = {:error, "Token refresh failed: invalid_grant"}
+
+      log = capture_log([level: :warning], fn -> check(:calendar, integration, refused) end)
+      assert log =~ "Permanent auth failure detected"
+
+      {:ok, flagged} = CalendarIntegrationQueries.get(integration.id)
+      log = capture_log([level: :warning], fn -> check(:calendar, flagged, refused) end)
+      refute log =~ "Permanent auth failure detected"
+      refute log =~ "flagging for reauth"
+    end
+
     test "flags video integration for reauth and enqueues the reauth email (not the unhealthy one) on invalid_grant" do
       user = insert(:user)
       integration = insert(:video_integration, user: user, is_active: true, needs_reauth: false)

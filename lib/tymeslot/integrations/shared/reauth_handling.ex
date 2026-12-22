@@ -196,7 +196,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   @doc """
   Flags an integration of `kind` for reauthentication with the diagnosis of
   `cause` (a `t:cause/0`, `:credentials_undecryptable` by default), through
-  `flag_and_notify/4`.
+  `flag_and_notify/4`. Logs a warning when this is a new flag.
 
   Returns `{:error, :not_found}` when the integration's row is gone, and
   `{:error, :notification_failed}` when nothing was flagged because the email
@@ -231,14 +231,18 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     if cause_key == :credentials_undecryptable,
       do: report_undecryptable(integration, log_name)
 
-    Logger.warning(log,
-      integration_type: log_name,
-      provider: integration.provider,
-      integration_id: integration.id,
-      user_id: integration.user_id
-    )
+    with {:ok, _updated, flag} <- write_flag(kind, integration, message, cause_key) do
+      if flag == :new_flag do
+        Logger.warning(log,
+          integration_type: log_name,
+          provider: integration.provider,
+          integration_id: integration.id,
+          user_id: integration.user_id
+        )
+      end
 
-    with {:ok, _updated} <- flag_and_notify(kind, integration, message, cause_key), do: :ok
+      :ok
+    end
   end
 
   @doc """
@@ -267,9 +271,14 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
         ) ::
           {:ok, struct()} | {:error, :not_found | :notification_failed}
   def flag_and_notify(kind, integration, message, cause \\ :other) do
+    with {:ok, updated, _flag} <- write_flag(kind, integration, message, cause),
+         do: {:ok, updated}
+  end
+
+  defp write_flag(kind, integration, message, cause) do
     result =
       Repo.transaction(fn ->
-        case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message) do
+        case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message, cause) do
           {:ok, updated, true} -> {notify(kind, updated), :new_flag}
           {:ok, updated, false} -> {updated, :already_flagged}
           {:error, :not_found} -> Repo.rollback(:not_found)
@@ -279,7 +288,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     case result do
       {:ok, {updated, flag}} ->
         if flag == :new_flag, do: Telemetry.reauth_required(kind, updated.provider, cause)
-        {:ok, updated}
+        {:ok, updated, flag}
 
       {:error, :not_found} = gone ->
         Logger.warning("Integration to flag for reauth no longer exists",

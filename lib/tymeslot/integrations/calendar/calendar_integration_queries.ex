@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
 
   @doc """
@@ -88,6 +89,34 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   """
   @spec active_query() :: Ecto.Query.t()
   def active_query, do: where(CalendarIntegrationSchema, [c], c.is_active == true)
+
+  @doc """
+  The query for every active integration a scheduled check can learn something
+  about: `active_query/0` without the Google calendars whose grant is gone
+  (`without_expired_google_grants/1`).
+  """
+  @spec probeable_query() :: Ecto.Query.t()
+  def probeable_query, do: without_expired_google_grants(active_query())
+
+  @doc """
+  Leaves out of `query` the Google integrations awaiting reconnection because
+  Google said their grant has expired or was revoked. Google never accepts such
+  a grant again, so asking it brings the same refusal every time until the
+  owner reconnects.
+
+  Narrow on purpose. An integration flagged for any other cause may still hold
+  a working grant, and Microsoft's answer is not as final: its refresh tokens
+  have to be used to be kept alive.
+  """
+  @spec without_expired_google_grants(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def without_expired_google_grants(query) do
+    where(
+      query,
+      [c],
+      c.provider != "google" or not c.needs_reauth or is_nil(c.reauth_cause) or
+        c.reauth_cause != :expired_grant
+    )
+  end
 
   @doc """
   The next page of active integrations not waiting to be reconnected, in id
@@ -303,7 +332,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Updates a calendar integration with credentials its owner has just supplied,
-  clearing `needs_reauth` and the `sync_error` that explained it. A failure
+  clearing `needs_reauth`, its cause and the `sync_error` that explained it. A failure
   after the reconnect that records no reason of its own (a refused bulk
   deletion, or any failure of a provider whose sync workers do not write
   one) would otherwise show the old reason on the card again.
@@ -323,6 +352,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     integration
     |> CalendarIntegrationSchema.changeset(attrs)
     |> Changeset.put_change(:needs_reauth, false)
+    |> Changeset.put_change(:reauth_cause, nil)
     |> Changeset.put_change(:sync_error, nil)
     |> Repo.update()
   end
@@ -356,14 +386,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   completed with something still to tell the owner (a mailbox it lists that
   refused its read).
 
-  Ecto skips the statement entirely when neither field has changed, so the
+  Ecto skips the statement entirely when no field has changed, so the
   overwhelming majority of cycles cost nothing here.
   """
   @spec clear_reauth_flag(CalendarIntegrationSchema.t(), String.t() | nil) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def clear_reauth_flag(%CalendarIntegrationSchema{} = integration, notice \\ nil) do
     integration
-    |> Changeset.change(%{sync_error: notice, needs_reauth: false})
+    |> Changeset.change(%{sync_error: notice, needs_reauth: false, reauth_cause: nil})
     |> Repo.update()
   end
 
@@ -387,8 +417,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def exists?(id), do: Repo.exists?(from(i in CalendarIntegrationSchema, where: i.id == ^id))
 
   @doc """
-  Flags an integration as needing reauthentication and records `message` as
-  its sync error, so the dashboard banner and the sync log stay consistent.
+  Flags an integration as needing reauthentication, for `cause`, and records
+  `message` as its sync error, so the dashboard banner and the sync log stay
+  consistent. Flagging it again replaces both with the latest diagnosis.
 
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
@@ -396,13 +427,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   re-flagging is not counted again by `count_reauth_flagged_by_provider/2`.
   `{:error, :not_found}` when the row is gone.
   """
-  @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
           {:ok, CalendarIntegrationSchema.t(), newly_flagged? :: boolean()}
           | {:error, :not_found}
-  def flag_needs_reauth(%CalendarIntegrationSchema{id: id} = integration, message) do
+  def flag_needs_reauth(
+        %CalendarIntegrationSchema{id: id} = integration,
+        message,
+        cause \\ :other
+      ) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     row = where(CalendarIntegrationSchema, id: ^id)
-    flag = [needs_reauth: true, sync_error: message, updated_at: now]
+    flag = [needs_reauth: true, reauth_cause: cause, sync_error: message, updated_at: now]
 
     case Repo.update_all(where(row, needs_reauth: false), set: [reauth_flagged_at: now] ++ flag) do
       {1, _rows} ->
