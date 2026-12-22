@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Ics.SyncCycle
+  alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Security.Encryption
@@ -52,25 +53,34 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
   end
 
   defp feed(uids) do
-    start = DateTime.utc_now() |> DateTime.add(1, :day) |> Calendar.strftime("%Y%m%dT090000Z")
-    finish = DateTime.utc_now() |> DateTime.add(1, :day) |> Calendar.strftime("%Y%m%dT100000Z")
+    start = DateTime.utc_now() |> DateTime.add(1, :day) |> DateTime.truncate(:second)
+    uids |> Enum.map(&{&1, start, DateTime.add(start, 1, :hour)}) |> feed_of()
+  end
 
+  # A feed of `{uid, start, finish}` events, all-day for dates.
+  defp feed_of(events) do
     events =
-      Enum.map_join(uids, "\n", fn uid ->
-        "BEGIN:VEVENT\nUID:#{uid}\nDTSTART:#{start}\nDTEND:#{finish}\nSUMMARY:Busy\nEND:VEVENT"
+      Enum.map_join(events, "\n", fn {uid, start, finish} ->
+        "BEGIN:VEVENT\nUID:#{uid}\nDTSTART#{ical(start)}\nDTEND#{ical(finish)}\n" <>
+          "SUMMARY:Busy\nEND:VEVENT"
       end)
 
     "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\n#{events}\nEND:VCALENDAR\n"
   end
 
-  defp cached_uids(integration) do
-    {from, to} = Sync.window()
+  defp ical(%DateTime{} = at), do: Calendar.strftime(at, ":%Y%m%dT%H%M%SZ")
+  defp ical(%Date{} = date), do: Calendar.strftime(date, ";VALUE=DATE:%Y%m%d")
 
-    [integration.id]
-    |> ProviderCalendarEventQueries.list_for_range(from, to)
-    |> Enum.map(& &1.uid)
-    |> Enum.sort()
+  # Everything cached, inside the sync window or not.
+  defp cached(integration) do
+    ProviderCalendarEventQueries.list_for_range(
+      [integration.id],
+      ~U[2000-01-01 00:00:00Z],
+      ~U[2100-01-01 00:00:00Z]
+    )
   end
+
+  defp cached_uids(integration), do: integration |> cached() |> Enum.map(& &1.uid) |> Enum.sort()
 
   test "replaces the cache with the feed and stamps a full read", %{integration: integration} do
     stub_feed(feed(["a@example.com", "b@example.com"]))
@@ -83,6 +93,65 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
 
     assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
              CalendarIntegrationQueries.get(integration.id)
+  end
+
+  describe "the sync window" do
+    setup do
+      {range_start, range_end} = Sync.window()
+      %{range_start: DateTime.truncate(range_start, :second), range_end: range_end}
+    end
+
+    test "keeps what overlaps it and leaves out what does not", ctx do
+      %{integration: integration, range_start: from, range_end: to} = ctx
+      first_day = DateTime.to_date(from)
+      hours = &DateTime.add(&1, &2, :hour)
+
+      stub_feed(
+        feed_of([
+          {"ended@example.com", hours.(from, -48), hours.(from, -24)},
+          {"running@example.com", hours.(from, -48), hours.(from, 24)},
+          {"inside@example.com", hours.(from, 24), hours.(from, 25)},
+          {"beyond@example.com", hours.(to, 24), hours.(to, 25)},
+          {"ended-day@example.com", Date.add(first_day, -3), Date.add(first_day, -2)},
+          {"running-day@example.com", Date.add(first_day, -3), Date.add(first_day, 2)}
+        ])
+      )
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert cached_uids(integration) ==
+               ["inside@example.com", "running-day@example.com", "running@example.com"]
+    end
+
+    test "leaves the nightly prune nothing to delete", ctx do
+      %{integration: integration, range_start: from} = ctx
+
+      stub_feed(
+        feed_of([
+          {"old@example.com", DateTime.add(from, -90, :day), DateTime.add(from, -89, :day)},
+          {"new@example.com", DateTime.add(from, 90, :day), DateTime.add(from, 91, :day)}
+        ])
+      )
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert IntegrationCacheQueries.prune_ended_before(from) == %{}
+      assert cached_uids(integration) == ["new@example.com"]
+    end
+
+    test "empties the cache for a feed left with only old events", ctx do
+      %{integration: integration, range_start: from} = ctx
+
+      stub_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+
+      stub_feed(
+        feed_of([{"old@example.com", DateTime.add(from, -9, :day), DateTime.add(from, -8, :day)}])
+      )
+
+      assert :ok = SyncCycle.run(integration)
+      assert cached_uids(integration) == []
+    end
   end
 
   test "a revoked feed URL is :unauthorised, with nothing recorded", %{integration: integration} do

@@ -133,6 +133,23 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
       not instant?(event[:start_time], event[:end_time])
   end
 
+  @doc """
+  Whether the event overlaps `{range_start, range_end}`, by the rule
+  `ProviderCalendarEventQueries.where_overlapping_range/3` reads the cache
+  with, so an event kept by one is found by the other.
+  """
+  @spec overlaps?(t(), {DateTime.t(), DateTime.t()}) :: boolean()
+  def overlaps?(%__MODULE__{all_day: true} = event, {range_start, range_end}) do
+    Date.compare(event.start_date, DateTime.to_date(range_end)) != :gt and
+      Date.compare(event.end_date, DateTime.to_date(range_start)) == :gt
+  end
+
+  def overlaps?(%__MODULE__{} = event, {range_start, range_end}) do
+    DateTime.before?(event.start_at, range_end) and
+      (DateTime.after?(event.end_at, range_start) or
+         not DateTime.before?(event.start_at, range_start))
+  end
+
   defp unavailable_status?(status) when is_binary(status),
     do: String.downcase(String.trim(status)) in ["cancelled", "declined"]
 

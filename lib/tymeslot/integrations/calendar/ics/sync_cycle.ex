@@ -10,6 +10,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   also what makes deletions visible: an event that has vanished from the
   feed simply isn't in the replacement set.
 
+  The cache holds the events overlapping `Sync.window/1`, the range every
+  provider's sync reads. A feed has no date range to ask for, and an older
+  event kept here would be deleted by `CalendarCachePruneWorker` every night
+  only for the next run to write it back.
+
   This is the only place the feed URL is fetched. The provider's own read
   path serves this cache, so the freshness of every availability check is
   bounded by how often a refresh runs rather than by the publisher's
@@ -19,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
@@ -57,9 +63,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
     # Every row a feed writes is `both`: a feed has no busy-only read and,
     # being read-only, no locally deleted rows, so the guard counts exactly
-    # the rows this refresh would replace.
-    case Sync.refuse_empty_over_populated(integration, EventRole.both(), events, Sync.window()) do
-      :ok -> write_cache(integration, events)
+    # the rows this refresh would replace. It judges the whole feed, before the
+    # window is applied: a feed left with only old events is not an empty one.
+    window = Sync.window()
+
+    case Sync.refuse_empty_over_populated(integration, EventRole.both(), events, window) do
+      :ok -> write_cache(integration, Enum.filter(events, &CalendarEvent.overlaps?(&1, window)))
       {:error, _reason} = error -> error
     end
   end

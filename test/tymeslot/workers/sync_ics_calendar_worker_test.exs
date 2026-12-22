@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers
 
   @moduletag :workers
   @moduletag :calendar
@@ -43,6 +44,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   """
 
   setup do
+    # The feeds' events are dated August 2026, and a sync keeps only its window.
+    freeze_clock(~U[2026-08-01 00:00:00Z])
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     user = insert(:user)
