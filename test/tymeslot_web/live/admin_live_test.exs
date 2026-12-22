@@ -91,7 +91,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       {:ok, _demoted} = AdminRoles.demote(admin_b, admin_a.id)
 
       # Sending any event through the now-demoted socket must be halted and redirected
-      assert {:error, {:live_redirect, %{to: redirect_to}}} =
+      assert {:error, {:redirect, %{to: redirect_to}}} =
                lv |> promote_button(target.id) |> render_click()
 
       assert redirect_to =~ "/dashboard"
@@ -112,7 +112,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       # A live_patch to the users tab runs handle_params → load_data, which
       # would re-query admin-only data for the just-revoked admin unless the
       # per-params re-auth hook halts first.
-      assert {:error, {:live_redirect, %{to: redirect_to}}} =
+      assert {:error, {:redirect, %{to: redirect_to}}} =
                render_patch(lv, ~p"/admin/users")
 
       assert redirect_to =~ "/dashboard"

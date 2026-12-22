@@ -9,7 +9,6 @@ defmodule TymeslotWeb.Themes.Rhythm.Meeting.Reschedule do
 
   import TymeslotWeb.Themes.Shared.Components.MeetingDetails, only: [meeting_detail_rows: 1]
 
-  alias Phoenix.LiveView.JS
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper
   alias TymeslotWeb.Themes.Shared.PathHandlers
@@ -88,14 +87,13 @@ defmodule TymeslotWeb.Themes.Rhythm.Meeting.Reschedule do
                 </div>
 
                 <div class="confirmation-actions centered">
-                  <button
-                    phx-click={JS.navigate(PathHandlers.organizer_scheduling_path(assigns))}
+                  <.link
+                    href={PathHandlers.organizer_scheduling_path(assigns)}
                     class="action-button-primary"
-                    type="button"
                   >
                     <span>{dgettext("booking_manage", "Go to Calendar")}</span>
                     <.icon name="hero-calendar" class="icon-sm" />
-                  </button>
+                  </.link>
                 </div>
               </div>
             </div>

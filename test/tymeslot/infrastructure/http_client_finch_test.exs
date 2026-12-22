@@ -8,6 +8,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
 
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Test.FakeSmtpRelay
+  alias Tymeslot.Test.TelemetryCapture
 
   # config/test.exs sets :req_test_plug, so every other HTTP client test routes
   # through the `:plug` branch of `req_transport_option/0`. That leaves the
@@ -37,6 +38,41 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
 
       refute stderr =~ "deprecated",
              "Req reported a deprecated adapter option: #{stderr}"
+    end
+
+    test "a pool timeout is passed without a deprecation warning, to the application's pool" do
+      ref = TelemetryCapture.attach([[:finch, :request, :start]])
+
+      stderr =
+        capture_io(:stderr, fn ->
+          assert {:error, %Req.TransportError{reason: :econnrefused}} =
+                   HTTPClient.get(@refused_url, [], pool_timeout: 1_000)
+        end)
+
+      assert stderr == ""
+      assert_received {[:finch, :request, :start], ^ref, _measurements, %{name: Tymeslot.Finch}}
+    end
+
+    for {name, options} <- [
+          {"alone", []},
+          {"with connection options", [connect_options: [timeout: 500]]}
+        ] do
+      test "a pool timeout bounds the checkout, #{name}" do
+        # A suspended pool hands out no connection, so the request waits for as
+        # long as it is allowed to: Finch's own default is five seconds.
+        TelemetryCapture.attach_handler([[:finch, :queue, :start]], fn _event, _measures, meta ->
+          :ok = :sys.suspend(meta.pool)
+          on_exit(fn -> :sys.resume(meta.pool) end)
+        end)
+
+        started = System.monotonic_time(:millisecond)
+
+        assert_raise RuntimeError, ~r/unable to provide a connection within the timeout/, fn ->
+          HTTPClient.get("http://127.0.0.1:2/probe", [], [pool_timeout: 50] ++ unquote(options))
+        end
+
+        assert System.monotonic_time(:millisecond) - started < 4_000
+      end
     end
   end
 

@@ -15,6 +15,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
   import Mox
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
+  import TymeslotWeb.LiveNavigationHelpers, only: [live_targets: 1]
 
   alias Ecto.UUID
   alias Tymeslot.BookingPages
@@ -54,12 +55,14 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
     {page, meeting}
   end
 
-  # Each theme words and marks its button its own way; all of them carry the
+  # Each theme words and marks its link its own way; all of them carry the
   # meeting being moved in the path they lead to.
-  @choose_new_time "button[phx-click*='reschedule_meeting_uid']"
+  @choose_new_time "a[href*='reschedule_meeting_uid']"
 
+  # A plain link: the meeting pages and the booking pages are in different
+  # live sessions, which live navigation cannot cross.
   defp click_navigation(view, selector, text \\ nil) do
-    assert {:error, {_redirect, %{to: to}}} =
+    assert {:error, {:redirect, %{to: to}}} =
              view |> element(selector, text) |> render_click()
 
     to
@@ -84,7 +87,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
 
         {:ok, confirmed, _html} = live(conn, confirmed_path)
 
-        assert click_navigation(confirmed, "button", "Schedule a New Meeting") == "/ben/espanol"
+        assert click_navigation(confirmed, "a", "Schedule a New Meeting") == "/ben/espanol"
       end
 
       @tag :capture_log
@@ -95,7 +98,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
         {:ok, view, _html} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
         view |> element("[data-testid='keep-meeting']") |> render_click()
 
-        assert click_navigation(view, "button", "Done") == "/ben/espanol"
+        assert click_navigation(view, "a", "Done") == "/ben/espanol"
       end
 
       @tag :capture_log
@@ -107,6 +110,29 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
 
         assert click_navigation(view, @choose_new_time) ==
                  "/ben/espanol?locale=en&reschedule_meeting_uid=#{meeting.uid}"
+      end
+
+      # LiveView writes the whole target of a live link it cannot follow to
+      # the log, and a reschedule link carries the uid that moves the meeting.
+      @tag :capture_log
+      test "no meeting page holds a live link out of its live session",
+           %{conn: conn, theme_id: theme_id} = context do
+        {_page, meeting} = booked_through_page(context, theme_id)
+
+        {:ok, _view, reschedule} = live(conn, ~p"/ben/meeting/#{meeting.uid}/reschedule")
+        assert reschedule =~ "reschedule_meeting_uid"
+
+        {:ok, view, cancel} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
+        kept = view |> element("[data-testid='keep-meeting']") |> render_click()
+
+        {:ok, view, _html} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
+
+        assert {:error, {:redirect, %{to: confirmed_path}}} =
+                 view |> element("[data-testid='cancel-meeting']") |> render_click()
+
+        {:ok, _view, confirmed} = live(conn, confirmed_path)
+
+        assert Enum.flat_map([reschedule, cancel, kept, confirmed], &live_targets/1) == []
       end
     end
   end
@@ -127,7 +153,7 @@ defmodule TymeslotWeb.BookingPageReturnLinksTest do
     {:ok, cancel, _html} = live(conn, ~p"/ben/meeting/#{meeting.uid}/cancel")
     cancel |> element("[data-testid='keep-meeting']") |> render_click()
 
-    assert click_navigation(cancel, "button", "Done") == "/ben"
+    assert click_navigation(cancel, "a", "Done") == "/ben"
   end
 
   test "an unknown meeting sends the guest to the host's booking page", %{conn: conn} do

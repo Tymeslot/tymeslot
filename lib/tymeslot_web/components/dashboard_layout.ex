@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Components.DashboardLayout do
   alias TymeslotWeb.Components.Dashboard.PublicPageNotice
   alias TymeslotWeb.Components.DashboardSidebar
   alias TymeslotWeb.Components.UserDropdownComponent
+  alias TymeslotWeb.LiveNavigation
 
   @doc """
   Renders the main dashboard layout with left sidebar and top navigation.
@@ -135,8 +136,8 @@ defmodule TymeslotWeb.Components.DashboardLayout do
           names: Enum.join(@names, ", ")
         )}
         <.link
-          navigate={~p"/dashboard/integrations?tab=calendars"}
           class="font-semibold underline hover:no-underline"
+          {LiveNavigation.link_attrs(~p"/dashboard/integrations?tab=calendars")}
         >
           {dgettext("dashboard_common", "Reconnect")}
         </.link>

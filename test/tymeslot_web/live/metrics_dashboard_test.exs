@@ -59,7 +59,7 @@ defmodule TymeslotWeb.MetricsDashboardTest do
       {:ok, view, _html} = live(conn, "/admin/metrics/home")
       {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
 
-      assert {:error, {:live_redirect, %{to: "/dashboard"}}} =
+      assert {:error, {:redirect, %{to: "/dashboard"}}} =
                render_patch(view, "/admin/metrics/metrics?nav=platform")
     end
 

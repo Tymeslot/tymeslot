@@ -273,7 +273,9 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationJourneyTest do
   defp reschedule(meeting) do
     {:ok, page, _html} = live(build_conn(), "/#{@username}/meeting/#{meeting.uid}/reschedule")
 
-    to = navigate_target(page, "[data-testid='reschedule-continue']")
+    assert {:error, {:redirect, %{to: to}}} =
+             page |> element("[data-testid='reschedule-continue']") |> render_click()
+
     refute to =~ "invite="
 
     {:ok, view, _html} = live(build_conn(), to <> "&timezone=#{@timezone}")
@@ -287,20 +289,6 @@ defmodule TymeslotWeb.Live.Scheduling.InvitationJourneyTest do
 
     wait_until(fn -> Repo.get!(MeetingSchema, meeting.id).start_time != meeting.start_time end)
     Repo.get!(MeetingSchema, meeting.id)
-  end
-
-  # The address a `JS.navigate` control sends the browser to; LiveViewTest
-  # runs no client commands, so the test follows it itself.
-  defp navigate_target(view, selector) do
-    [command] =
-      view
-      |> element(selector)
-      |> render()
-      |> Floki.parse_fragment!()
-      |> Floki.attribute("phx-click")
-
-    [["navigate", %{"href" => href}]] = Jason.decode!(command)
-    href
   end
 
   defp live_meetings(user) do

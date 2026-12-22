@@ -67,7 +67,8 @@ defmodule Tymeslot.Precommit.Runner do
   interrupted has still reported every step that finished.
 
   A concurrent step that passes but whose output carries warnings, today the
-  modules over the `CredoChecks.LargeModules` soft limit, also prints
+  modules over the soft limits of `CredoChecks.LargeModules` (length) and
+  `CredoChecks.WideModules` (public functions), also prints
   `precommit: warn credo (2)`, and the warnings are listed again under the
   summary, so a green run cannot bury them in credo's block.
 
@@ -114,7 +115,8 @@ defmodule Tymeslot.Precommit.Runner do
 
   @barrier_prefix "compile"
   @result_prefix "precommit: "
-  # The prefix `CredoChecks.LargeModules` starts a warning-band message with.
+  # The prefix `CredoChecks.LargeModules` and `CredoChecks.WideModules` start
+  # a warning's message with.
   # The checks are not compiled into the build, so the literal is repeated here.
   @warning_marker "Soft limit:"
   @dialyzer_schedulers 8
@@ -262,10 +264,11 @@ defmodule Tymeslot.Precommit.Runner do
 
   @doc """
   The warnings a step's output carries without failing it: one line per module
-  over the `CredoChecks.LargeModules` soft limit, found by the prefix that
-  check puts at the start of the message (`@warning_marker`, which its test
-  holds equal to the check's own). Credo prints each issue's first line with a
-  gutter in front of the message, so the line is returned from the marker on.
+  over a soft limit of `CredoChecks.LargeModules` or `CredoChecks.WideModules`,
+  found by the prefix both put at the start of the message (`@warning_marker`,
+  which their tests hold equal to the checks' own). Credo prints each issue's
+  first line with a gutter in front of the message, so the line is returned
+  from the marker on.
   """
   @spec warnings(String.t()) :: [String.t()]
   def warnings(output) do

@@ -9,7 +9,6 @@ defmodule TymeslotWeb.Themes.Rhythm.Meeting.Cancel do
 
   import TymeslotWeb.Themes.Shared.Components.MeetingDetails, only: [meeting_detail_rows: 1]
 
-  alias Phoenix.LiveView.JS
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias TymeslotWeb.Themes.Rhythm.Scheduling.Wrapper
 
@@ -125,13 +124,12 @@ defmodule TymeslotWeb.Themes.Rhythm.Meeting.Cancel do
 
                 <%= if @meeting_kept do %>
                   <div class="confirmation-actions centered">
-                    <button
-                      phx-click={JS.navigate(@booking_path)}
+                    <.link
+                      href={@booking_path}
                       class="action-button-primary action-button-success"
-                      type="button"
                     >
                       {dgettext("booking_manage", "Done")}
-                    </button>
+                    </.link>
                   </div>
                 <% else %>
                   <div class="confirmation-actions">

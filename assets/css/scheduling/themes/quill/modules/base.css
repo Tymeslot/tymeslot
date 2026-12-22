@@ -404,7 +404,9 @@ body.quill-theme {
     border: var(--border-width-thin) solid var(--print-line);
   }
 
-  button {
-    display: none;
+  /* Important, to outrank the classes' own display further down the cascade. */
+  button,
+  .action-button {
+    display: none !important;
   }
 }
