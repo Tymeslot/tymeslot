@@ -177,6 +177,20 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "check the charge in the Stripe dashboard"
   end
 
+  # One alert per run of `DeadChannelAlertWorker`, naming every integration.
+  def format_message(:calendar_channels_silent, metadata) do
+    ids = Map.get(metadata, :calendar_integration_ids, [])
+
+    providers =
+      metadata
+      |> Map.get(:providers, %{})
+      |> Enum.sort()
+      |> Enum.map_join(", ", fn {provider, count} -> "#{count} #{provider}" end)
+
+    "#{length(ids)} calendar push channel(s) stopped announcing changes (#{providers}), so " <>
+      "those calendars update up to 15 minutes late: integrations #{Enum.join(ids, ", ")}"
+  end
+
   # One alert per integration and sync run (`Calendar.InvalidEventReport`).
   def format_message(:invalid_calendar_event, %{count: count} = metadata) do
     provider = Map.get(metadata, :provider, "unknown")

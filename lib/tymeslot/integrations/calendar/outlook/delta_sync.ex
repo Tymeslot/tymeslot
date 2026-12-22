@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
@@ -120,6 +121,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   defp obsolete_delta_link?(url) when is_binary(url), do: String.contains?(url, "/events/delta")
 
   defp handle_fetch_result({:ok, {:ok, events, new_delta_link}}, {integration, feed}, read_at) do
+    # The subscription watches the default calendar alone.
+    if feed == :default,
+      do: PushSilence.observe(integration, Enum.map(events, & &1["lastModifiedDateTime"]))
+
     apply_delta({integration, feed}, events, new_delta_link, read_at)
   end
 

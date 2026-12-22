@@ -5,150 +5,111 @@ defmodule Tymeslot.Workers.DeadChannelAlertWorkerTest do
   @moduletag :workers
   @moduletag :calendar
 
-  import ExUnit.CaptureLog
+  import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.DeadChannelAlertWorker
 
-  @alert_message "Calendar integration silent"
+  @warning "Calendar push channel silent"
 
-  describe "perform/1" do
-    test "logs no alert when the database holds no integrations" do
-      log = run_worker()
+  setup :capture_scoped_admin_alerts
 
-      refute log =~ @alert_message
-      assert flagged_user_ids(log) == []
-    end
+  defp run do
+    LogCapture.with_capture([scope: :test], fn ->
+      assert :ok = perform_job(DeadChannelAlertWorker, %{})
+    end)
 
-    test "flags a silent google integration that has a recent confirmed meeting" do
-      user = silent_google_integration()
-
-      log = run_worker()
-
-      assert log =~ @alert_message
-      assert flagged_user_ids(log) == [user.id]
-    end
-
-    test "does not flag a google integration that received a recent notification" do
-      flagged = silent_google_integration()
-      quiet = insert(:user)
-
-      quiet
-      |> google_integration(last_google_notification_at: DateTime.utc_now())
-      |> confirmed_meeting(quiet)
-
-      assert flagged_user_ids(run_worker()) == [flagged.id]
-    end
-
-    test "does not flag a google integration with an expired channel" do
-      flagged = silent_google_integration()
-      quiet = insert(:user)
-
-      quiet
-      |> google_integration(google_channel_expires_at: DateTime.add(DateTime.utc_now(), -3_600))
-      |> confirmed_meeting(quiet)
-
-      assert flagged_user_ids(run_worker()) == [flagged.id]
-    end
-
-    test "does not flag a google integration that never had a channel id" do
-      flagged = silent_google_integration()
-      quiet = insert(:user)
-
-      quiet
-      |> google_integration(google_channel_id: nil, google_channel_expires_at: nil)
-      |> confirmed_meeting(quiet)
-
-      assert flagged_user_ids(run_worker()) == [flagged.id]
-    end
-
-    test "does not flag a google integration without a recent confirmed meeting" do
-      flagged = silent_google_integration()
-      quiet = insert(:user)
-      google_integration(quiet, [])
-
-      assert flagged_user_ids(run_worker()) == [flagged.id]
-    end
-
-    test "flags a silent outlook subscription and ignores one without a subscription id" do
-      flagged = insert(:user)
-
-      flagged
-      |> outlook_integration([])
-      |> confirmed_meeting(flagged)
-
-      quiet = insert(:user)
-
-      quiet
-      |> outlook_integration(graph_subscription_id: nil, graph_subscription_expires_at: nil)
-      |> confirmed_meeting(quiet)
-
-      log = run_worker()
-
-      assert log =~ @alert_message
-      assert flagged_user_ids(log) == [flagged.id]
-    end
+    for %{msg: msg, meta: meta} <- LogCapture.drain(),
+        LogCapture.message_text(msg) =~ @warning,
+        do: meta.calendar_integration_id
   end
 
-  defp run_worker do
-    capture_log(fn -> assert :ok = perform_job(DeadChannelAlertWorker, %{}) end)
-  end
-
-  # The worker logs one warning per flagged integration, carrying the owning
-  # user_id as structured metadata. Extracting those ids lets a test assert
-  # both who was flagged and who was left alone in a single comparison.
-  defp flagged_user_ids(log) do
-    ~r/#{@alert_message}.*?user_id=(\d+)/
-    |> Regex.scan(log)
-    |> Enum.map(fn [_line, id] -> String.to_integer(id) end)
-    |> Enum.sort()
-  end
-
-  defp silent_google_integration do
-    user = insert(:user)
-
-    user
-    |> google_integration([])
-    |> confirmed_meeting(user)
-
-    user
-  end
-
-  defp google_integration(user, overrides) do
+  defp google(overrides \\ []) do
     defaults = [
-      user: user,
       provider: "google",
-      is_active: true,
-      google_channel_id: unique_id("channel"),
-      google_channel_expires_at: DateTime.add(DateTime.utc_now(), 7 * 86_400),
-      last_google_notification_at: DateTime.add(DateTime.utc_now(), -48 * 3_600)
+      google_channel_id: "channel-#{System.unique_integer([:positive])}",
+      google_channel_expires_at: from_now(7, :day),
+      last_google_notification_at: from_now(-2, :day),
+      unannounced_change_seen_at: from_now(-2, :hour)
     ]
 
     insert(:calendar_integration, Keyword.merge(defaults, overrides))
   end
 
-  defp outlook_integration(user, overrides) do
+  defp outlook(overrides \\ []) do
     defaults = [
-      user: user,
       provider: "outlook",
-      is_active: true,
-      graph_subscription_id: unique_id("subscription"),
-      graph_subscription_expires_at: DateTime.add(DateTime.utc_now(), 2 * 86_400),
-      last_outlook_notification_at: DateTime.add(DateTime.utc_now(), -48 * 3_600)
+      graph_subscription_id: "subscription-#{System.unique_integer([:positive])}",
+      graph_subscription_expires_at: from_now(2, :day),
+      last_outlook_notification_at: nil,
+      unannounced_change_seen_at: from_now(-2, :hour)
     ]
 
     insert(:calendar_integration, Keyword.merge(defaults, overrides))
   end
 
-  defp confirmed_meeting(integration, user) do
-    insert(:meeting,
-      organizer_user_id: user.id,
-      calendar_integration_id: integration.id,
-      start_time: DateTime.truncate(DateTime.add(DateTime.utc_now(), -24 * 3_600), :second),
-      end_time: DateTime.truncate(DateTime.add(DateTime.utc_now(), -23 * 3_600), :second),
-      status: :confirmed
-    )
+  defp from_now(amount, unit), do: DateTime.add(DateTime.utc_now(:second), amount, unit)
+
+  test "one alert names every silent channel, Google's and Outlook's" do
+    google = google()
+    outlook = outlook()
+    ids = Enum.sort([google.id, outlook.id])
+
+    assert Enum.sort(run()) == ids
+
+    assert_received {:send_alert, :calendar_channels_silent, payload}
+    assert payload.calendar_integration_ids == ids
+    assert payload.providers == %{"google" => 1, "outlook" => 1}
+    refute_received {:send_alert, _type, _payload}
+
+    assert AlertTypes.format_message(:calendar_channels_silent, payload) ==
+             "2 calendar push channel(s) stopped announcing changes (1 google, 1 outlook), so " <>
+               "those calendars update up to 15 minutes late: integrations #{Enum.join(ids, ", ")}"
   end
 
-  defp unique_id(prefix), do: "#{prefix}-#{System.unique_integer([:positive])}"
+  test "a calendar that is merely quiet is no news" do
+    google(unannounced_change_seen_at: nil, last_google_notification_at: from_now(-60, :day))
+    outlook(unannounced_change_seen_at: nil)
+
+    assert run() == []
+    refute_received {:send_alert, _type, _payload}
+  end
+
+  test "a notification is given an hour to arrive" do
+    google(unannounced_change_seen_at: from_now(-50, :minute))
+
+    assert run() == []
+    refute_received {:send_alert, _type, _payload}
+  end
+
+  test "leaves out integrations without a live channel, paused or awaiting reauthorisation" do
+    google(google_channel_id: nil)
+    google(google_channel_expires_at: from_now(-1, :hour))
+    google(is_active: false)
+    google(needs_reauth: true)
+    outlook(graph_subscription_id: nil)
+
+    assert run() == []
+    refute_received {:send_alert, _type, _payload}
+  end
+
+  test "a channel still silent stays in the alert, but is logged only once" do
+    lasting = google(unannounced_change_seen_at: from_now(-8, :hour))
+
+    assert run() == []
+    assert_received {:send_alert, :calendar_channels_silent, first}
+    assert run() == []
+    assert_received {:send_alert, :calendar_channels_silent, second}
+
+    another = outlook()
+    assert run() == [another.id]
+    assert_received {:send_alert, :calendar_channels_silent, grown}
+
+    key = &AlertTypes.dedup_key(:calendar_channels_silent, &1)
+    assert first.calendar_integration_ids == [lasting.id]
+    assert key.(first) == key.(second)
+    refute key.(first) == key.(grown)
+  end
 end

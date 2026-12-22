@@ -106,6 +106,38 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
     end
   end
 
+  describe "fetch_and_apply/1 - a change the subscription never announced" do
+    test "is held against the subscription" do
+      integration =
+        outlook_integration(
+          graph_delta_link:
+            "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=a",
+          graph_subscription_id: "subscription-#{System.unique_integer([:positive])}",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
+        )
+
+      changed = DateTime.to_iso8601(DateTime.add(DateTime.utc_now(), -10, :minute))
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok,
+         %Req.Response{
+           status: 200,
+           body:
+             Jason.encode!(%{
+               "value" => [graph_event(%{"lastModifiedDateTime" => changed})],
+               "@odata.deltaLink" =>
+                 "https://graph.microsoft.com/v1.0/me/calendarView/delta?$deltatoken=b"
+             })
+         }}
+      end)
+
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+
+      {:ok, updated} = CalendarIntegrationQueries.get(integration.id)
+      assert updated.unannounced_change_seen_at
+    end
+  end
+
   describe "fetch_and_apply/1 - ownership flagging" do
     test "marks a delta event that mirrors one of our meetings" do
       # The delta sweep used to write straight to the queries module, skipping

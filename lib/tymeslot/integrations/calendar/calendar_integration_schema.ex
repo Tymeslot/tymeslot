@@ -76,6 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           graph_client_state: String.t() | nil,
           graph_delta_link: String.t() | nil,
           last_outlook_notification_at: DateTime.t() | nil,
+          unannounced_change_seen_at: DateTime.t() | nil,
           caldav_sync_tier: integer() | nil,
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
@@ -198,6 +199,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     field(:graph_delta_link, :string)
     field(:graph_calendar_feeds, :map, default: %{})
     field(:last_outlook_notification_at, :utc_datetime)
+
+    # When a sync first found a change that the Google channel or Outlook
+    # subscription had not announced; nil while it announces them
+    # (`PushSilence`).
+    field(:unannounced_change_seen_at, :utc_datetime)
 
     # CalDAV sync fields
     field(:caldav_sync_tier, :integer)
