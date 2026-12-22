@@ -25,7 +25,7 @@ defmodule Tymeslot.Auth.AdminBootstrap do
   require Logger
 
   alias Tymeslot.AppSettings.{AppSettingsQueries, Env}
-  alias Tymeslot.Auth.{AdminUserQueries, UserSchema}
+  alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, UserSchema}
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Repo
 
@@ -95,11 +95,15 @@ defmodule Tymeslot.Auth.AdminBootstrap do
       can sign up at all. Recovery is `Tymeslot.Release.reopen_registration/0`,
       or setting `REGISTRATION_ENABLED=true` when that variable fixes the
       setting, followed by `promote_admin/1`.
+
+  Nothing is logged where the admin UI is switched off (`:enable_admin_ui`):
+  such an install has no admins by design, and `promote_admin/1` refuses to
+  make one.
   """
   @spec warn_if_orphaned_install() :: :ok
   def warn_if_orphaned_install do
     cond do
-      AdminUserQueries.any_admin?() ->
+      not AdminRoles.admin_ui_enabled?() or AdminUserQueries.any_admin?() ->
         :ok
 
       AdminUserQueries.any_user?() ->
