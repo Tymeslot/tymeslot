@@ -14,12 +14,15 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
   import Ecto.Query, only: [from: 2]
   import Mox
   import Tymeslot.Factory
+  import Tymeslot.JourneyFixtureHelpers, only: [live_assigns: 1]
   import Tymeslot.PackageTestHelpers
 
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.MeetingTypes
+  alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
@@ -30,6 +33,13 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
   @form "form[data-fact='attendee']"
   @attendee %{name: "Ada Guest", email: "ada@example.com", message: ""}
   @nbsp <<0xA0::utf8>>
+  @question %{
+    "id" => "cf-goal",
+    "type" => "short_text",
+    "label" => "What would you like to make?",
+    "required" => true,
+    "position" => 0
+  }
 
   setup :verify_on_exit!
 
@@ -107,6 +117,16 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
     )
   end
 
+  defp answers(user) do
+    Repo.all(
+      from(p in ParticipantSchema,
+        join: m in assoc(p, :meeting),
+        where: m.organizer_user_id == ^user.id and p.email == "ada@example.com",
+        select: p.custom_field_answers
+      )
+    )
+  end
+
   for %{id: theme, name: name} <- ThemeTestMatrix.registered() do
     describe "#{name}, booking" do
       @tag :capture_log
@@ -126,6 +146,54 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
 
         assert [%{mode: :package}] =
                  Repo.all(from(s in SeriesSchema, where: s.meeting_type_id == ^type.id))
+      end
+
+      @tag :capture_log
+      test "asks the package's question once, for every date", %{user: user} do
+        %{profile: profile, type: type} = setup_package(user, unquote(theme))
+        {:ok, _type} = MeetingTypes.update_meeting_type(type, %{"custom_fields" => [@question]})
+
+        # A journey may ask the question before it shows the dates.
+        {:ok, view, _html} =
+          live(build_conn(), "/#{profile.username}/pottery-course?timezone=Etc/UTC")
+
+        BookingDriver.book(view, attendee: @attendee, answers: %{@question["id"] => "A teapot"})
+
+        assert seats(user) == [at(5), at(12), at(19)]
+        assert answers(user) == List.duplicate(%{@question["id"] => "A teapot"}, 3)
+      end
+
+      @tag :capture_log
+      test "is chosen on the organiser's page and booked to the end", %{user: user} do
+        %{profile: profile} = setup_package(user, unquote(theme))
+
+        insert(:meeting_type,
+          user: user,
+          name: "Solo Call",
+          duration_minutes: 30,
+          is_active: true
+        )
+
+        {:ok, view, _html} = live(build_conn(), "/#{profile.username}?timezone=Etc/UTC")
+
+        BookingDriver.book(view, meeting_type: "pottery-course", attendee: @attendee)
+
+        assert seats(user) == [at(5), at(12), at(19)]
+      end
+
+      @tag :capture_log
+      test "is booked to the end inside another site's page", %{user: user} do
+        %{profile: profile} = setup_package(user, unquote(theme))
+        {:ok, _profile} = Profiles.update_allowed_embed_domains(profile, ["example.com"])
+        conn = put_req_header(build_conn(), "referer", "https://example.com/page")
+
+        {:ok, view, _html} =
+          live(conn, "/#{profile.username}/pottery-course?timezone=Etc/UTC&embed=1")
+
+        assert live_assigns(view).embedded
+        BookingDriver.book(view, attendee: @attendee)
+
+        assert seats(user) == [at(5), at(12), at(19)]
       end
     end
   end
