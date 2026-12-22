@@ -33,6 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
@@ -71,6 +72,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
 
       stubs ->
         {masters, reads} = masters(raw_events, stubs, {integration, calendar_id})
+        log_unread(integration, reads)
 
         retried =
           retry
@@ -134,22 +136,35 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
             Map.put(reads, master_id, {:ok, SeriesMaster.found(master)})}}
 
         :gone ->
-          log_unread(integration, :gone)
           {:cont, {masters, Map.put(reads, master_id, :gone)}}
 
         {:stop, reason} ->
-          log_unread(integration, reason)
           {:halt, {masters, Map.put(reads, master_id, {:stop, reason})}}
       end
     end)
   end
 
-  defp log_unread(integration, reason) do
-    Logger.warning("Could not read an Outlook series master to complete its occurrences",
-      calendar_integration_id: integration.id,
-      error: LogFormat.reason(reason)
-    )
+  # One line for the run, however many masters are gone. A master's id is the
+  # owner's event in Graph, so it is logged as a fingerprint.
+  defp log_unread(integration, reads) do
+    case Enum.flat_map(reads, &unread/1) do
+      [] ->
+        :ok
+
+      unread ->
+        Logger.warning("Could not read Outlook series masters to complete their occurrences",
+          calendar_integration_id: integration.id,
+          unread_masters: unread
+        )
+    end
   end
+
+  defp unread({_master_id, {:ok, _found}}), do: []
+  defp unread({master_id, :gone}), do: [unread_label(master_id, :gone)]
+  defp unread({master_id, {:stop, reason}}), do: [unread_label(master_id, reason)]
+
+  defp unread_label(master_id, reason),
+    do: "#{Redactor.fingerprint(master_id)}: #{LogFormat.reason(reason)}"
 
   defp read_master(integration, calendar_id, master_id) do
     SeriesRules.charged_read(integration.id, fn ->

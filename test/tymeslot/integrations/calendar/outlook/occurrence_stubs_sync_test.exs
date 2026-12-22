@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
   import ExUnit.CaptureLog
   import Mox
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookAPI
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
@@ -23,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.LogCapture
 
   # The breaker is a GenServer, so stubs must be visible from its process.
   setup :set_mox_global
@@ -109,13 +111,38 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
         masters: %{"master-1" => {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}}
       )
 
-      log =
-        capture_log(fn ->
-          assert :ok = DeltaSync.fetch_and_apply(integration)
-        end)
+      capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
 
       assert %{summary: nil, all_day: false} = cached(integration, "occ-1")
-      assert log =~ "Could not read an Outlook series master"
+    end
+
+    test "names every master it could not read on one line, without its id",
+         %{integration: %{id: integration_id} = integration} do
+      gone = {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}
+
+      serve(
+        delta: [
+          stub("occ-1", "2026-11-09"),
+          Map.put(stub("occ-2", "2026-11-10"), "seriesMasterId", "master-2")
+        ],
+        masters: %{"master-1" => gone, "master-2" => gone}
+      )
+
+      LogCapture.attach(scope: :test)
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+
+      assert [%{level: :warning, meta: meta}] =
+               Enum.filter(
+                 LogCapture.drain(),
+                 &(LogCapture.message_text(&1.msg) =~ "Could not read Outlook series masters")
+               )
+
+      assert %{calendar_integration_id: ^integration_id, unread_masters: unread} = meta
+
+      assert Enum.sort(unread) ==
+               Enum.sort(
+                 for id <- ["master-1", "master-2"], do: "#{Redactor.fingerprint(id)}: :gone"
+               )
     end
 
     test "completes a stub a throttled master read left as it came on the next sweep",
