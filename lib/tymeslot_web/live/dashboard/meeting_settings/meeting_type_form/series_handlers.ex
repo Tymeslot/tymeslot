@@ -10,7 +10,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
   (`recurring_bookings_allowed`) and for a mode the type's other settings rule
   out (`SeriesSettings.conflicts/1`), and otherwise auto-saves. The other way
   round, a setting the series rules out cannot be turned on
-  (`setting_conflict/2`).
+  (`setting_conflict/2`). A type whose fixed dates are booked as one package
+  has none of these controls, so the event changes nothing there
+  (`PackageHandlers`).
   `Tymeslot.MeetingTypes.FormValidation` refuses a forged one on save all
   the same.
   """
@@ -60,6 +62,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
   fixed dates.
   """
   @spec apply_event(map(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def apply_event(_params, %{assigns: %{series: %{series_mode: :package}}} = socket), do: socket
+
   def apply_event(
         %{"series_action" => "toggle"},
         %{assigns: %{recurring_bookings_allowed: false, series: %{series_mode: mode} = series}} =
@@ -248,6 +252,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers d
   @doc "The schema fields the series state posts, which carry its errors."
   @spec fields() :: [atom()]
   def fields, do: @series_fields
+
+  @doc """
+  Why the type's fixed dates cannot be booked as one package with the form's
+  other settings, translated, or nil when they can.
+  """
+  @spec package_conflict(map()) :: String.t() | nil
+  def package_conflict(assigns), do: assigns |> settings() |> mode_conflict(:package)
 
   @doc """
   Why each mode cannot be offered with the form's other settings, translated,

@@ -56,6 +56,18 @@ defmodule Tymeslot.DashboardTestHelpers do
     view
   end
 
+  @doc "Opens the Meetings settings page and, on it, `meeting_type`'s editor."
+  @spec edit_meeting_type(Plug.Conn.t(), struct()) :: Phoenix.LiveViewTest.View.t()
+  def edit_meeting_type(conn, meeting_type) do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+    view
+    |> element("button[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+    |> render_click()
+
+    view
+  end
+
   @doc "Opens the series modal from `meeting`'s card on the Meetings page."
   @spec open_series_modal(Phoenix.LiveViewTest.View.t(), struct()) ::
           Phoenix.LiveViewTest.View.t()

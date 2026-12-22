@@ -12,7 +12,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
   A cap lower than what one series of this type can book in its period is
   pointed out (`series_notes`, from `SeriesHandlers.limit_notes/2`, empty
   while the series is paused), never refused: the series section says the
-  same.
+  same. The caps do not apply to fixed dates booked as one package
+  (`package`), and a line says so.
   """
 
   use TymeslotWeb, :html
@@ -24,6 +25,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
   attr :booking_limits, :map, required: true
   attr :week_start, :atom, required: true, values: [:monday, :sunday]
   attr :series_notes, :list, default: [], doc: "The series' booking-limit conflicts, worded"
+
+  attr :package, :boolean,
+    default: false,
+    doc: "whether its fixed dates are booked as one package"
+
   attr :myself, :any, required: true
 
   @spec limits_section(map()) :: Phoenix.LiveView.Rendered.t()
@@ -56,6 +62,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.LimitsSection do
           phx-target={@myself}
         />
       </.card>
+
+      <SeriesSection.note :if={@package} variant={:info} testid="package-limits">
+        {dgettext(
+          "dashboard_meeting_fixed_dates",
+          "These limits don't apply to a package. Its participant limit caps the bookings."
+        )}
+      </SeriesSection.note>
 
       <SeriesSection.note
         :for={note <- @series_notes}

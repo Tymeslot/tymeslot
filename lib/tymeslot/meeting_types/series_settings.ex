@@ -114,10 +114,9 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     package? = package?(settings)
 
     [
-      {:one_off, settings[:one_off] == true,
-       dgettext_noop("errors", "One-off meeting types cannot be booked as a series.")},
+      {:one_off, settings[:one_off] == true, unsuited_message(:one_off, package?)},
       {:invitation_only, settings[:invitation_only] == true,
-       dgettext_noop("errors", "Invitation-only meeting types cannot be booked as a series.")},
+       unsuited_message(:invitation_only, package?)},
       {:fixed_dates, settings[:series_mode] == :recurring and settings[:fixed_dates] == true,
        dgettext_noop(
          "errors",
@@ -130,10 +129,7 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
          "Only a group meeting type with fixed dates can be booked as one package."
        )},
       {:requires_email_verification, settings[:requires_email_verification] == true,
-       dgettext_noop(
-         "errors",
-         "Meeting types that ask invitees to confirm their email cannot be booked as a series."
-       )},
+       unsuited_message(:requires_email_verification, package?)},
       {:payment_required,
        not package? and settings[:payment_required] == true and
          is_integer(settings[:max_participants]) and settings[:max_participants] > 1,
@@ -142,6 +138,34 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     |> Enum.filter(fn {_field, conflict?, _message} -> conflict? end)
     |> Enum.map(fn {field, _conflict?, message} -> {field, message} end)
   end
+
+  # Hosts know a package by that name alone, never as a series.
+  defp unsuited_message(:one_off, false = _package?),
+    do: dgettext_noop("errors", "One-off meeting types cannot be booked as a series.")
+
+  defp unsuited_message(:invitation_only, false),
+    do: dgettext_noop("errors", "Invitation-only meeting types cannot be booked as a series.")
+
+  defp unsuited_message(field, true) when field in [:one_off, :invitation_only],
+    do:
+      dgettext_noop(
+        "errors",
+        "One-off and invitation-only meeting types cannot be booked as one package."
+      )
+
+  defp unsuited_message(:requires_email_verification, false),
+    do:
+      dgettext_noop(
+        "errors",
+        "Meeting types that ask invitees to confirm their email cannot be booked as a series."
+      )
+
+  defp unsuited_message(:requires_email_verification, true),
+    do:
+      dgettext_noop(
+        "errors",
+        "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+      )
 
   @typedoc "A booking limit one series can exceed: the period, the limit and what a series needs."
   @type limit_conflict :: {:per_week | :per_month, pos_integer(), pos_integer()}

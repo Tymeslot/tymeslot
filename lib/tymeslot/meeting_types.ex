@@ -362,7 +362,7 @@ defmodule Tymeslot.MeetingTypes do
   @spec upcoming_sign_ups(map()) :: {non_neg_integer(), non_neg_integer()}
   def upcoming_sign_ups(meeting_type) do
     sessions = PlannedSessions.upcoming(meeting_type)
-    {length(sessions), sessions |> Enum.map(&PlannedSessions.participant_count/1) |> Enum.sum()}
+    {length(sessions), PlannedSessions.booker_count(meeting_type, sessions)}
   end
 
   @doc """

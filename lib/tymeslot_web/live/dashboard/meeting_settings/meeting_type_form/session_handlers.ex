@@ -3,8 +3,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   Event handling for the meeting-type form's fixed dates
   (`MeetingTypeForm.FixedDatesSection`): the toggle, planning a date,
   editing one (moving it, or when its registration closes), and cancelling
-  one. A one-to-one type's offered times are handed on to
-  `OfferedTimeHandlers`.
+  one. How the dates are booked is handed on to `PackageHandlers`, and a
+  one-to-one type's offered times to `OfferedTimeHandlers`.
 
   The dates are the type's planned sessions (`Tymeslot.Meetings.PlannedSessions`),
   read fresh after every change rather than kept in the form's own state:
@@ -16,17 +16,20 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   alias Phoenix.Component
   alias Tymeslot.Clock
-  alias Tymeslot.Meetings.{PlannedSessions, Seats}
+  alias Tymeslot.Meetings.{PackageDates, PlannedSessions, Seats}
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.LocaleFormat
+  alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Components.CoreComponents.DateTimePicker.Value
 
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     Autosave,
     OfferedTimeHandlers,
+    PackageChoice,
+    PackageHandlers,
     SeriesHandlers
   }
 
@@ -45,6 +48,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     socket
     |> Component.assign(:host_timezone, timezone)
     |> Component.assign(:session_rows, rows(socket.assigns[:type]))
+    |> Component.assign(:dates_booked, dates_booked?(socket.assigns[:type]))
     |> Component.assign_new(:new_session, fn -> %{} end)
     |> Component.assign_new(:session_error, fn -> nil end)
     |> Component.assign_new(:session_notice, fn -> nil end)
@@ -59,13 +63,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   """
   @spec events() :: [String.t()]
   def events,
-    do: ~w(toggle_fixed_dates update_session_input add_session remove_session cancel_session
-           keep_session edit_session update_session_edit save_session_edit
+    do: ~w(toggle_fixed_dates choose_dates_booked update_session_input add_session
+           remove_session cancel_session keep_session edit_session update_session_edit save_session_edit
            discard_session_edit) ++ OfferedTimeHandlers.events()
 
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           Phoenix.LiveView.Socket.t()
   def handle_event("toggle_fixed_dates", _params, socket), do: toggle_fixed_dates(socket)
+
+  def handle_event("choose_dates_booked", params, socket),
+    do: PackageHandlers.choose(params, socket)
 
   def handle_event("update_session_input", params, socket), do: update_input(params, socket)
   def handle_event("add_session", _params, socket), do: add(socket)
@@ -103,6 +110,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       %{
         id: session.id,
         start_time: session.start_time,
+        end_time: session.end_time,
         registration_closes_at: session.registration_closes_at,
         capacity: session.capacity,
         seats_taken: seats_taken,
@@ -115,15 +123,24 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   def rows(_type), do: []
 
+  # Whether anyone is booked on a date of `type` that has not ended.
+  defp dates_booked?(%{id: id} = type) when is_integer(id),
+    do: FixedDates.sessions?(type) and PackageDates.booked?(type)
+
+  defp dates_booked?(_type), do: false
+
   @doc """
-  Whether the form's fixed dates are held on by upcoming planned dates:
-  neither fixed dates nor group bookings can be turned off until those are
-  cancelled (`Tymeslot.MeetingTypes.FixedDates.check_sessions_kept/2`).
+  Whether the form's fixed dates are held on by upcoming planned dates, or
+  by a package someone is booked on: neither fixed dates nor group bookings
+  can be turned off until those are cancelled
+  (`Tymeslot.MeetingTypes.FixedDates.check_sessions_kept/2` and
+  `check_package_kept/2`).
   """
   @spec dates_planned?(map()) :: boolean()
   def dates_planned?(assigns) do
     Map.get(assigns, :fixed_dates) == true and
-      Enum.any?(Map.get(assigns, :session_rows) || [], &(not &1.past?))
+      (PackageHandlers.booked?(assigns) or
+         Enum.any?(Map.get(assigns, :session_rows) || [], &(not &1.past?)))
   end
 
   @spec toggle_fixed_dates(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
@@ -135,6 +152,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       socket
     else
       socket
+      |> PackageHandlers.clear()
       |> Component.assign(:fixed_dates, not on?)
       |> Autosave.maybe_run()
     end
@@ -144,7 +162,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def update_input(%{"session" => params}, socket) when is_map(params) do
     Component.assign(socket,
       new_session:
-        Map.merge(socket.assigns[:new_session] || %{}, Map.take(params, ~w(date time closes_at))),
+        Map.merge(
+          socket.assigns[:new_session] || %{},
+          Map.take(params, ~w(date time length closes_at))
+        ),
       session_error: nil,
       session_notice: nil
     )
@@ -165,9 +186,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     with %{} = type <- type && MeetingTypes.get_meeting_type(type.id, user_id),
          true <- FixedDates.sessions?(type) || {:error, :not_fixed_dates},
          {:ok, starts_at} <- parse_start(input, timezone),
+         {:ok, length} <- parse_length(input["length"]),
          {:ok, closes_at} <- parse_close(input["closes_at"], timezone),
          {:ok, _session} <-
-           PlannedSessions.add(type, user_id, starts_at, registration_closes_at: closes_at) do
+           PlannedSessions.add(type, user_id, starts_at,
+             duration_minutes: length || type.duration_minutes,
+             registration_closes_at: closes_at
+           ) do
       socket
       |> Component.assign(
         new_session: %{},
@@ -177,7 +202,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       |> assign_sessions()
     else
       {:error, reason} ->
-        Component.assign(socket, session_error: error_message(reason), session_notice: nil)
+        socket
+        |> Component.assign(session_error: error_message(reason), session_notice: nil)
+        |> assign_sessions()
 
       _no_type ->
         Component.assign(socket,
@@ -192,7 +219,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   count is read at the click, not from the rows on screen, so a date someone
   booked a moment ago asks too; the rows are refreshed with it, so the
   question names everyone booked, and the paid seats the cancellation
-  refunds (`PlannedSessions.seat_refunds/1`).
+  refunds (`PlannedSessions.seat_refunds/1`). A date of a package someone is
+  booked on cannot be cancelled (`PackageDates.check_can_cancel/2`), so it is
+  refused rather than asked about.
   """
   @spec ask_to_cancel(String.t(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def ask_to_cancel(id, socket) do
@@ -201,7 +230,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
         socket
 
       session ->
-        if PlannedSessions.participant_count(session) == 0 do
+        if PlannedSessions.participant_count(session) == 0 or
+             PackageDates.check_can_cancel(session) != :ok do
           cancel(id, socket)
         else
           socket
@@ -225,19 +255,23 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   @spec cancel(String.t(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def cancel(id, socket) do
     with %{} = session <- owned_session(socket, id),
-         {:error, _reason} <- PlannedSessions.cancel(session, socket.assigns.current_user.id) do
-      Flash.error(
-        dgettext(
-          "dashboard_meeting_fixed_dates",
-          "The date could not be cancelled. Please try again."
-        )
-      )
+         {:error, reason} <- PlannedSessions.cancel(session, socket.assigns.current_user.id) do
+      Flash.error(cancel_error(reason))
     end
 
     socket
     |> Component.assign(confirming_session_id: nil, confirming_seat_refunds: nil)
     |> assign_sessions()
   end
+
+  defp cancel_error(:package_booked), do: PackageChoice.message(:booked)
+
+  defp cancel_error(_reason),
+    do:
+      dgettext(
+        "dashboard_meeting_fixed_dates",
+        "The date could not be cancelled. Please try again."
+      )
 
   # The planned date `id` of the form's type, re-read and scoped to the host,
   # or nil for an id that is not one of theirs.
@@ -371,6 +405,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> LocaleFormat.with_article(:none, Gettext.get_locale(TymeslotWeb.Gettext))
   end
 
+  # Left empty, the date takes the type's own length.
+  defp parse_length(value) when value in [nil, ""], do: {:ok, nil}
+
+  defp parse_length(value) when is_binary(value) do
+    case Integer.parse(String.trim(value)) do
+      {minutes, ""} -> {:ok, minutes}
+      _invalid -> {:error, :invalid_duration}
+    end
+  end
+
+  defp parse_length(_value), do: {:error, :invalid_duration}
+
   defp parse_close(value, _timezone) when value in [nil, ""], do: {:ok, nil}
 
   defp parse_close(value, timezone) when is_binary(value) do
@@ -421,6 +467,22 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
         "dashboard_meeting_fixed_dates",
         "This time is no longer available. Please choose another time."
       )
+
+  defp error_message(:invalid_duration) do
+    range = Constraints.duration_minutes_range()
+
+    dgettext(
+      "dashboard_meeting_fixed_dates",
+      "Enter a length from %{min} to %{max} minutes, in steps of %{step}.",
+      min: range.first,
+      max: range.last,
+      step: Constraints.duration_step_minutes()
+    )
+  end
+
+  defp error_message(:package_booked), do: PackageChoice.message(:booked)
+  defp error_message(:package_started), do: PackageChoice.message(:started)
+  defp error_message(:too_many_dates), do: PackageChoice.message(:too_many)
 
   defp error_message(:not_fixed_dates),
     do: dgettext("dashboard_meeting_fixed_dates", "Turn on fixed dates and group bookings first.")

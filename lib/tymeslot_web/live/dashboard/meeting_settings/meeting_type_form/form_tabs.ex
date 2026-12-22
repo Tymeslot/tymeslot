@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormTabs do
       :payment_required,
       :price_cents,
       :max_participants,
+      :fixed_dates,
       :last_spots_threshold,
       :approval_window_hours,
       :series_mode,

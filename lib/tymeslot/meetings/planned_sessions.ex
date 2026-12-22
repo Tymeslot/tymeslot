@@ -102,6 +102,20 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   def participant_count(%Meeting{id: id}), do: ParticipantQueries.count_live_for_meeting(id)
 
   @doc """
+  How many people are booked on `sessions` of `meeting_type`. Someone on two
+  dates booked one by one counts for each, as they are told of each; a
+  package's bookers are on every date still to come, so each counts once.
+  """
+  @spec booker_count(map(), [Meeting.t()]) :: non_neg_integer()
+  def booker_count(meeting_type, sessions) do
+    counts = Enum.map(sessions, &participant_count/1)
+
+    if SeriesSettings.package?(meeting_type),
+      do: Enum.max(counts, fn -> 0 end),
+      else: Enum.sum(counts)
+  end
+
+  @doc """
   The paid seats that cancelling `sessions` refunds in full (`cancel/3`):
   how many payments, and each currency's total
   (`BookingPayments.seat_money_summary/1`). A package booked on them counts

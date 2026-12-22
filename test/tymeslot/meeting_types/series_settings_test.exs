@@ -260,6 +260,15 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     assert errors(allowed, :series_mode) == []
   end
 
+  test "what rules a package out names the package, never a series" do
+    package = %{series_mode: :package, fixed_dates: true, max_participants: 5}
+
+    for field <- [:one_off, :invitation_only, :requires_email_verification] do
+      assert [{^field, message}] = SeriesSettings.conflicts(Map.put(package, field, true))
+      assert message =~ "cannot be booked as one package."
+    end
+  end
+
   test "a paid group type cannot offer a series" do
     assert SeriesSettings.conflicts(%{
              series_mode: :flexible,

@@ -19,7 +19,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   under the fields says so.
 
   While the type offers a series (`series`), the booking window bounds its
-  first session only, and a note beside the field says so.
+  first session only, and a note beside the field says so. The notice and the
+  window do not apply to fixed dates booked as one package (`package`), and a
+  line says so in place of the warning.
   """
 
   use TymeslotWeb, :html
@@ -42,6 +44,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   attr :series, :boolean,
     default: false,
     doc: "Whether the type offers a series (one paused by the plan does not)"
+
+  attr :package, :boolean,
+    default: false,
+    doc: "whether its fixed dates are booked as one package"
 
   attr :myself, :any, required: true
 
@@ -127,7 +133,21 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
         </div>
       </.card>
 
-      <.closed_window_warning notice_hours={@notice_hours} window_days={@window_days} />
+      <p
+        :if={@package}
+        class="text-token-sm text-tymeslot-600"
+        data-testid="package-scheduling-rules"
+      >
+        {dgettext(
+          "dashboard_meeting_fixed_dates",
+          "The notice and the booking window don't apply to a package: it can be booked until its first date starts, or registration for one of its dates closes."
+        )}
+      </p>
+      <.closed_window_warning
+        :if={not @package}
+        notice_hours={@notice_hours}
+        window_days={@window_days}
+      />
     </section>
     """
   end
