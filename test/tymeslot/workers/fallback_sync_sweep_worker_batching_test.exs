@@ -20,8 +20,16 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
 
   describe "perform/1 - batching" do
     test "enqueues every due integration past one batch, spread over the next minute" do
+      # Consecutive ids, so no two of these 51 share a second. Named here, since
+      # the sequence skips the ids other tests take meanwhile.
       integrations =
-        for _n <- 1..51, do: insert(:calendar_integration, provider: "google", is_active: true)
+        for n <- 1..51 do
+          insert(:calendar_integration,
+            id: 900_000_000_000 + n,
+            provider: "google",
+            is_active: true
+          )
+        end
 
       # The sweep times its jobs from the clock it read when it started.
       started = ~U[2026-11-04 09:00:00.000000Z]
@@ -34,7 +42,6 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerBatchingTest do
       assert jobs |> Enum.map(& &1.args["calendar_integration_id"]) |> Enum.sort() ==
                integrations |> Enum.map(& &1.id) |> Enum.sort()
 
-      # Consecutive ids, so no two of these 51 share a second.
       offsets = Enum.map(jobs, &DateTime.diff(&1.scheduled_at, started))
       assert Enum.reject(offsets, &(&1 in 0..59)) == []
       assert length(Enum.uniq(offsets)) == 51
