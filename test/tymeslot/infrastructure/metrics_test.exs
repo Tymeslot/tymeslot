@@ -318,7 +318,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
   describe "the log line of an HTTP request" do
     # Sent through the handler the application attaches at boot, so what is
     # asserted is the line an outbound request leaves behind.
-    defp request_log(url, opts \\ []) do
+    defp request_log(url, opts) do
       LogCapture.attach(logger_level: :info)
 
       Metrics.track_http_request(
