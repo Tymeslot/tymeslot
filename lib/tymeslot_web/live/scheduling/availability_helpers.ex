@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   alias TymeslotWeb.Live.Scheduling.SlotReads
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.SessionList
+  alias TymeslotWeb.Themes.Shared.PackageBooking
 
   require Logger
 
@@ -79,9 +80,18 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   The page's first render, before the browser connects, shows the month
   loading and starts nothing: its process ends with the response, so nobody
   would receive the answer, and the connected page asks for itself.
+
+  A package has no month to fetch: its dates are read instead
+  (`PackageBooking.load/1`).
   """
   @spec fetch_month_availability_async(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def fetch_month_availability_async(socket) do
+    if PackageBooking.package?(socket.assigns),
+      do: socket |> maybe_cancel_existing_task() |> PackageBooking.load(),
+      else: fetch_month(socket)
+  end
+
+  defp fetch_month(socket) do
     socket = assign_planned_sessions(socket)
 
     cond do

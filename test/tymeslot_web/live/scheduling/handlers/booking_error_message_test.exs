@@ -93,6 +93,26 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
     end
   end
 
+  describe "message/1 for a package" do
+    test "each refusal has copy that never sends the booker to another time" do
+      messages =
+        for reason <- [
+              :package_changed,
+              :package_unavailable,
+              :package_already_booked,
+              :package_payment_open
+            ],
+            do: BookingErrorMessage.message(reason)
+
+      assert hd(messages) ==
+               "The dates of this package have changed. Please check them before you book."
+
+      assert Enum.reject(messages, &(&1 =~ "package")) == []
+      assert Enum.filter(messages, &(&1 =~ ~r/another time|fewer|session/)) == []
+      assert Enum.uniq(messages) == messages
+    end
+  end
+
   describe "message/1 with binary reasons" do
     test "falls back to generic copy instead of leaking raw English" do
       reason = "Some short custom error"

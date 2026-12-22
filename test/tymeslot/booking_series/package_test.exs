@@ -19,6 +19,7 @@ defmodule Tymeslot.BookingSeries.PackageTest do
   import Tymeslot.PackageTestHelpers
 
   alias Ecto.Changeset
+  alias Ecto.UUID
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.BookingSeries.SeriesSchema
@@ -72,6 +73,20 @@ defmodule Tymeslot.BookingSeries.PackageTest do
     assert series_count() == 0
     assert seats() == []
     assert all_enqueued(worker: SeriesAnnouncementWorker) == []
+  end
+
+  describe "get_booked/1" do
+    test "reads the booking back with its dates in order", ctx do
+      {:ok, %{series: series}} = book_package(ctx.type, ctx.starts)
+
+      assert {:ok, %{series: read, meetings: meetings}} = BookingSeries.get_booked(series.id)
+      assert read.id == series.id
+      assert Enum.map(meetings, & &1.start_time) == ctx.starts
+    end
+
+    test "knows no series by another id" do
+      assert BookingSeries.get_booked(UUID.generate()) == {:error, :not_found}
+    end
   end
 
   describe "booking a package" do

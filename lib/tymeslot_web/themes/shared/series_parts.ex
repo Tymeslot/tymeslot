@@ -24,6 +24,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.BookingText
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageParts
 
   @total_id "series-total-amount"
 
@@ -83,9 +84,22 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
 
   @doc """
   The submit of a series booking: "Book 4 sessions", or "Request 4
-  sessions" on a type the host approves first.
+  sessions" on a type the host approves first; for a package, "Book all 4
+  dates".
   """
   @spec submit_label(map() | nil, pos_integer()) :: String.t()
+  def submit_label(%{series_mode: :package} = package, count) do
+    if Approval.required?(package),
+      do:
+        dngettext(
+          "booking_series",
+          "Request %{count} date",
+          "Request all %{count} dates",
+          count
+        ),
+      else: dngettext("booking_series", "Book %{count} date", "Book all %{count} dates", count)
+  end
+
   def submit_label(meeting_type, count) do
     if Approval.required?(meeting_type),
       do:
@@ -440,6 +454,10 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
   attr :organizer_profile, :any, default: nil
   attr :links, :boolean, default: true, doc: "each session's reschedule and cancel links"
 
+  attr :package, :boolean,
+    default: false,
+    doc: "a package's dates: each with its end, and no links of its own"
+
   @doc """
   The booked sessions, each with its own reschedule and cancel links where
   the booker has them: a one-to-one session, booked outright. A group
@@ -454,9 +472,9 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
       |> Enum.map(fn {meeting, position} ->
         %{
           position: position,
-          start: meeting.start_time,
+          when: booked_when(meeting, assigns),
           links:
-            if(assigns.links and own_links?(meeting),
+            if(assigns.links and not assigns.package and own_links?(meeting),
               do: MeetingLinks.for_meeting(meeting, assigns.organizer_profile)
             )
         }
@@ -475,7 +493,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
         <span class="series-list__position" aria-hidden="true">{row.position}</span>
         <span class="series-list__body">
           <span class="series-list__when">
-            {LocalizationHelpers.format_meeting_datetime_compact(row.start, @timezone)}
+            {row.when}
           </span>
           <span :if={row.links} class="series-list__links">
             <a href={row.links.reschedule_url} class="series-list__link">
@@ -490,6 +508,12 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
     </ol>
     """
   end
+
+  defp booked_when(meeting, %{package: true, timezone: timezone}),
+    do: PackageParts.span_label(meeting.start_time, meeting.end_time, timezone)
+
+  defp booked_when(meeting, %{timezone: timezone}),
+    do: LocalizationHelpers.format_meeting_datetime_compact(meeting.start_time, timezone)
 
   defp own_links?(%{capacity: capacity}) when is_integer(capacity) and capacity > 1, do: false
   defp own_links?(%{status: :confirmed, uid: uid}) when is_binary(uid), do: true

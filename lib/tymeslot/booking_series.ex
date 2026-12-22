@@ -131,6 +131,22 @@ defmodule Tymeslot.BookingSeries do
   defdelegate resolve_refund_choice(payment, params), to: Cancel
 
   @doc """
+  A series by id with its sessions in order, as `book/3` returns them, for a
+  page that learns of the booking only once its payment lands.
+  """
+  @spec get_booked(String.t()) ::
+          {:ok, %{series: SeriesSchema.t(), meetings: [MeetingSchema.t()]}}
+          | {:error, :not_found}
+  def get_booked(series_id) when is_binary(series_id) do
+    with {:ok, series} <- SeriesQueries.get(series_id),
+         do:
+           {:ok, %{series: series, meetings: series |> occurrences() |> Enum.map(&meeting_of/1)}}
+  end
+
+  defp meeting_of(%ParticipantSchema{meeting: meeting}), do: meeting
+  defp meeting_of(%MeetingSchema{} = meeting), do: meeting
+
+  @doc """
   Where a listed meeting sits in its series, `{position, count}`, read from
   its preloaded series; nil for a meeting outside any series, or whose
   series was not loaded.

@@ -107,6 +107,9 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
 
             <SessionList.session_list
               sessions={assigns[:planned_sessions]}
+              meeting_type={@meeting_type}
+              currency={assigns[:host_currency]}
+              locale={assigns[:locale]}
               selected_date={@selected_date}
               timezone={@user_timezone}
               target={@myself}

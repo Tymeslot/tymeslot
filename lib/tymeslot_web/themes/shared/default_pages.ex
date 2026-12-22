@@ -137,6 +137,7 @@ defmodule TymeslotWeb.Themes.Shared.DefaultPages do
     <PaymentReturnComponents.processing_body
       loading={@loading}
       series_count={assigns[:series_count]}
+      package_dates={assigns[:package_dates]}
       payment={@payment}
       meeting={@meeting}
       rebook_path={@rebook_path}

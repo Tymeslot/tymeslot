@@ -49,6 +49,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.InvitationGate
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.ReschedulePin
 
@@ -431,9 +432,17 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
         normalize_duration_param(params) || socket.assigns[:selected_duration]
       )
 
+    socket = assign(socket, :duration, normalized_duration)
+
+    # A package has no day to land on and no month to fetch.
+    if PackageBooking.package?(socket.assigns),
+      do: AvailabilityHelpers.fetch_month_availability_async(socket),
+      else: open_calendar(socket, params)
+  end
+
+  defp open_calendar(socket, params) do
     socket =
       socket
-      |> assign(:duration, normalized_duration)
       # Arriving at the step is a fresh landing: it gets its own hop budget,
       # even if an earlier visit spent one on a duration that was booked out.
       |> NextAvailable.reset()
@@ -472,12 +481,30 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
 
         {:ok, socket} ->
           socket
-          |> route_to_series_or_questions()
+          |> load_package()
+          |> route_to_open_moment()
           |> do_handle_booking_entry(params)
       end
     else
       redirect_to_schedule_step(socket, params)
     end
+  end
+
+  # The dates of a package as they stand, whatever date the address names.
+  defp load_package(socket) do
+    if PackageBooking.package?(socket.assigns), do: PackageBooking.load(socket), else: socket
+  end
+
+  # A package that can no longer be booked has no details to give: its dates
+  # say why.
+  defp route_to_open_moment(socket) do
+    journey = socket.assigns.journey
+    slot_moment = Progress.moment_for(journey, :slot)
+
+    if PackageBooking.package?(socket.assigns) and not PackageBooking.open?(socket.assigns) and
+         slot_moment != Progress.moment_for(journey, :attendee),
+       do: Runtime.transition_to(socket, slot_moment, %{}),
+       else: route_to_series_or_questions(socket)
   end
 
   # Either half of the selection can arrive on the socket (carried from an

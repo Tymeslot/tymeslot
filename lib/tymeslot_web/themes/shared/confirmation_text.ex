@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Shared.ConfirmationText do
 
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias Tymeslot.Themes.Catalog
   alias Tymeslot.Utils.LocaleFormat
@@ -46,6 +47,17 @@ defmodule TymeslotWeb.Themes.Shared.ConfirmationText do
   """
   @spec follow_ups?(map()) :: boolean()
   def follow_ups?(assigns), do: status(assigns) != :check_inbox
+
+  @doc """
+  Whether the step adds how to change the booking. A package's dates cannot
+  be moved, so a booked one has nothing to add; its request can still be
+  withdrawn.
+  """
+  @spec change_note?(map()) :: boolean()
+  def change_note?(assigns) do
+    follow_ups?(assigns) and
+      (pending?(assigns) or not SeriesSettings.package?(assigns[:meeting_type]))
+  end
 
   @doc """
   Whether the booking still waits on someone, its attendee's email or the

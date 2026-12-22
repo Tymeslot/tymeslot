@@ -69,6 +69,29 @@ defmodule Tymeslot.Meetings.PackageDates do
   end
 
   @doc """
+  `meeting_types` with each package's number of dates on it
+  (`:package_dates_count`), which a page shows in place of one length: the
+  dates of a package have lengths of their own. One query, and none without a
+  package.
+  """
+  @spec put_counts([map()]) :: [map()]
+  def put_counts(meeting_types) do
+    case Enum.filter(meeting_types, &SeriesSettings.package?/1) do
+      [] ->
+        meeting_types
+
+      packages ->
+        sessions_by_type = PlannedSessions.list_by_type(packages)
+
+        Enum.map(meeting_types, fn type ->
+          if SeriesSettings.package?(type),
+            do: %{type | package_dates_count: length(Map.get(sessions_by_type, type.id, []))},
+            else: type
+        end)
+    end
+  end
+
+  @doc """
   Whether anyone is booked on a date of `meeting_type` that has not ended,
   a booker still paying included (`Seats.seats_occupied/1`). For any
   fixed-date group type, package or not.

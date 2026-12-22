@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Availability.SlotKey
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Shared.BookingText
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -40,8 +41,11 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
       assign(assigns,
         type_href: href(assigns.journey, :meeting_type),
         slot_href: href(assigns.journey, :slot),
+        # A package's first date alone would read as its only one.
         slot_label:
-          slot_label(assigns.selected_date, assigns.selected_time, assigns.user_timezone)
+          if(not SeriesSettings.package?(assigns.meeting_type),
+            do: slot_label(assigns.selected_date, assigns.selected_time, assigns.user_timezone)
+          )
       )
 
     ~H"""

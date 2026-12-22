@@ -35,6 +35,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
     * `:series` and `:series_meetings`: the series a submission booked,
       forgotten by `clear/1` and by every new submission (`forget_booked/1`).
 
+  A package (`PackageBooking`) asks nothing here: its dates are the host's,
+  so the moment is passed over, and `request/1` books them all.
+
   Needed when the type's series is offered, the booking is not a reschedule
   (which moves one session) and the journey has a moment asking it; a
   journey without one books single sessions. Known once the booker chose a
@@ -72,6 +75,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.CarriedChoice
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series.Preview
   alias TymeslotWeb.Themes.Shared.Journey.Progress
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SeriesPicker
 
   @type choice ::
@@ -102,7 +106,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   @impl Fact
   def required?(assigns) do
     assigns[:series_offered?] == true and is_nil(assigns[:reschedule_meeting_uid]) and
-      is_nil(assigns[:reschedule_seat_token]) and asked?(assigns)
+      is_nil(assigns[:reschedule_seat_token]) and not PackageBooking.package?(assigns) and
+      asked?(assigns)
   end
 
   @impl Fact
@@ -277,6 +282,12 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   """
   @spec request(map()) :: map() | nil
   def request(assigns) do
+    if PackageBooking.package?(assigns),
+      do: %{mode: :package, starts: PackageBooking.starts(assigns)},
+      else: chosen_request(assigns)
+  end
+
+  defp chosen_request(assigns) do
     case {required?(assigns), assigns[:series_choice]} do
       {true, %{mode: :recurring, starts: [first | _rest], count: count}} ->
         %{mode: :recurring, first_start: first, count: count}
@@ -305,10 +316,14 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
   @spec key(map()) :: tuple()
   defdelegate key(choice), to: Preview
 
-  @doc "The number of sessions chosen, or nil when the booking is a single session."
+  @doc "The number of sessions chosen, a package's number of dates, or nil when the booking is a single session."
   @spec count(map()) :: pos_integer() | nil
   def count(assigns) do
-    if request(assigns), do: assigns.series_choice.count
+    case request(assigns) do
+      nil -> nil
+      %{mode: :package, starts: starts} -> length(starts)
+      _series -> assigns.series_choice.count
+    end
   end
 
   @doc """

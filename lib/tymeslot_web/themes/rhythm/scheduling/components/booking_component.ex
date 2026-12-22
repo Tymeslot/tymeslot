@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Meetings.Approval
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Rhythm.Shared.OrganizerHeader
   alias TymeslotWeb.Themes.Shared.BookingLabels
   alias TymeslotWeb.Themes.Shared.BookingLocation
@@ -93,7 +94,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
                     </div>
                   </div>
                 </div>
-                <div class="summary-item">
+                <div :if={not SeriesSettings.package?(@meeting_type)} class="summary-item">
                   <.icon name="hero-clock" class="summary-icon hero-icon hero-icon--md" />
                   <div>
                     <div class="summary-value">

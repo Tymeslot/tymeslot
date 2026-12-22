@@ -158,7 +158,7 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
        when is_map(request) do
     with {:ok, planned} <- planned_sessions(params, request) do
       sessions = Enum.map(planned, &%{mock_meeting(params, organizer, &1, rng) | uid: nil})
-      {:ok, %{series: %{uid: nil}, meetings: sessions}}
+      {:ok, %{series: %{uid: nil, mode: request[:mode]}, meetings: sessions}}
     end
   end
 

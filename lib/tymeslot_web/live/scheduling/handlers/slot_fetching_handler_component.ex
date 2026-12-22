@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.SlotReads
   alias TymeslotWeb.Live.Scheduling.Telemetry
+  alias TymeslotWeb.Themes.Shared.PackageBooking
 
   @doc """
   Fetches available slots for a given date and timezone.
@@ -146,11 +147,15 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   @spec maybe_reload_slots(Phoenix.LiveView.Socket.t()) ::
           {:ok, Phoenix.LiveView.Socket.t()}
   def maybe_reload_slots(socket) do
-    case socket.assigns[:selected_date] do
-      nil ->
+    # A package's day has no times to choose from (`PackageBooking`).
+    case {PackageBooking.package?(socket.assigns), socket.assigns[:selected_date]} do
+      {true, _date} ->
         {:ok, socket}
 
-      selected_date ->
+      {false, nil} ->
+        {:ok, socket}
+
+      {false, selected_date} ->
         duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
         timezone = socket.assigns[:user_timezone]
 

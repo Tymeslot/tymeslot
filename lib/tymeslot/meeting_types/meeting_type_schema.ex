@@ -112,6 +112,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:series_min_occurrences, :integer)
     field(:series_max_occurrences, :integer)
     field(:series_required, :boolean, default: true)
+    # A package's number of dates, for the pages that list the type; nil until
+    # `Tymeslot.Meetings.PackageDates.put_counts/1` has read them.
+    field(:package_dates_count, :integer, virtual: true)
     field(:show_seat_availability, :boolean, default: true)
     field(:last_spots_threshold, :integer)
     # Guests one booking may bring; nil is the public page's default (`Guests.limit_for/1`).

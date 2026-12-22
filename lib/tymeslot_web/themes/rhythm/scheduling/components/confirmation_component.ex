@@ -100,13 +100,9 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                     {dgettext("booking_confirmation", "Meeting Details")}
                   </span>
                   <span class="ticket-badge">
-                    {dgettext("booking_confirmation", "%{minutes} min",
-                      minutes:
-                        Offer.duration_minutes(
-                          @meeting_type,
-                          @duration,
-                          ChosenLength.minutes(assigns)
-                        )
+                    {BookingText.length_badge(
+                      @meeting_type,
+                      Offer.duration_minutes(@meeting_type, @duration, ChosenLength.minutes(assigns))
                     )}
                   </span>
                 </div>
@@ -265,7 +261,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   {dgettext("booking_confirmation", "Schedule Another Meeting")}
                 </button>
 
-                <p :if={@follow_ups} class="help-text">
+                <p :if={ConfirmationText.change_note?(assigns)} class="help-text">
                   {if ApprovalDisplay.awaiting_approval?(assigns),
                     do:
                       dgettext(

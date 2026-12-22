@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Themes.Shared.ChosenLength
+  alias TymeslotWeb.Themes.Shared.PackageParts
 
   @doc """
   Groups normalised slot maps (`TymeslotWeb.Components.MeetingUtils.slot/0`)
@@ -143,9 +144,12 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   @doc """
   `format_next_day_end/4` for a booking or confirmation step's assigns: the
   chosen date and time, the length being booked (`ChosenLength.meeting_type/1`,
-  or the bare `duration` without a meeting type) and the booker's timezone.
+  or the bare `duration` without a meeting type) and the booker's timezone. A
+  package lists each date's own end instead.
   """
   @spec booking_next_day_end(map()) :: String.t() | nil
+  def booking_next_day_end(%{meeting_type: %{series_mode: :package}}), do: nil
+
   def booking_next_day_end(assigns) do
     duration =
       case ChosenLength.meeting_type(assigns) do
@@ -317,9 +321,13 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
 
   @doc """
   The badge for a meeting type on the overview: its duration, or the span of
-  lengths it offers when the booker chooses one ("15–120 min").
+  lengths it offers when the booker chooses one ("15–120 min"), or a
+  package's number of dates, whose lengths can differ.
   """
   @spec format_length_badge(map()) :: String.t()
+  def format_length_badge(%{series_mode: :package} = package),
+    do: PackageParts.length_label(package)
+
   def format_length_badge(meeting_type) do
     case Lengths.offered(meeting_type) do
       [shortest, _next | _rest] = offered ->

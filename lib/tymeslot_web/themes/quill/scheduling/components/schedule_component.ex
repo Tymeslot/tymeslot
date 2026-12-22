@@ -20,6 +20,8 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PackageParts
   alias TymeslotWeb.Themes.Shared.StepEvents
   alias TymeslotWeb.Themes.Shared.TimezoneHelpers
 
@@ -96,6 +98,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
     assigns =
       assign(assigns,
+        package: PackageBooking.package?(assigns),
         navigable_steps: Runtime.navigable_steps(assigns),
         step_numbers: Runtime.step_numbers(assigns),
         month_days: month_days,
@@ -133,10 +136,12 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                         focus={assigns[:journey_focus]}
                         class="section-header schedule-title"
                       >
-                        {dgettext("booking", "Select a Date & Time")}
+                        {if @package,
+                          do: PackageParts.heading(),
+                          else: dgettext("booking", "Select a Date & Time")}
                       </JourneyComponents.moment_heading>
 
-                      <%= if @organizer_profile do %>
+                      <%= if @organizer_profile && not @package do %>
                         <p class="schedule-advance-notice text-glass-primary">
                           {dgettext("booking", "Bookings available up to %{advance}",
                             advance:
@@ -191,10 +196,19 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
                   <%!-- The card's one scrolling region, between the pinned header and
                        actions: a fixed-date type's dates scroll with the calendar
-                       rather than squeezing it. --%>
-                  <div class="schedule-scroll">
+                       rather than squeezing it. A package's dates hold no control
+                       to tab to, so the region itself takes the keyboard. --%>
+                  <div
+                    class="schedule-scroll"
+                    tabindex={@package && "0"}
+                    role={@package && "group"}
+                    aria-label={@package && PackageParts.heading()}
+                  >
                     <SessionList.session_list
                       sessions={assigns[:planned_sessions]}
+                      meeting_type={@meeting_type}
+                      currency={assigns[:host_currency]}
+                      locale={assigns[:locale]}
                       selected_date={@selected_date}
                       timezone={@user_timezone}
                       target={@myself}

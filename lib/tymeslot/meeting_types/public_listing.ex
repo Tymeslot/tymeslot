@@ -7,6 +7,7 @@ defmodule Tymeslot.MeetingTypes.PublicListing do
   drift apart.
   """
 
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.GroupAccess
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
@@ -24,6 +25,7 @@ defmodule Tymeslot.MeetingTypes.PublicListing do
     |> reject_invitation_only()
     |> GroupAccess.reject_paused()
     |> FixedDates.reject_unbookable()
+    |> PackageDates.put_counts()
     |> PaymentAccess.reject_unsellable()
     |> OneOffEvents.order_for_listing()
   end

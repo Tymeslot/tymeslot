@@ -85,9 +85,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
       <div class="paper-confirmation__details">
         <p class="paper-confirmation__meeting">
           <span :if={@meeting_type} class="paper-confirmation__meeting-name">{@meeting_type.name}</span>
-          <span class="paper-badge">{dgettext("booking_confirmation", "%{minutes} min",
-            minutes: @minutes
-          )}</span>
+          <span class="paper-badge">{BookingText.length_badge(@meeting_type, @minutes)}</span>
         </p>
         <SeriesSummary.booked
           :if={@series_count}
@@ -180,7 +178,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
         </button>
       </div>
 
-      <p :if={@follow_ups} class="paper-confirmation__help">
+      <p :if={ConfirmationText.change_note?(assigns)} class="paper-confirmation__help">
         {if @held,
           do:
             dgettext(

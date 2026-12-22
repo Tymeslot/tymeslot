@@ -77,6 +77,18 @@ defmodule Tymeslot.Meetings.PackageDatesTest do
 
   defp ago(minutes), do: DateTime.add(DateTime.utc_now(:second), -minutes, :minute)
 
+  describe "put_counts/1" do
+    test "counts every date of a package, and leaves other types alone", ctx do
+      other = fixed_date_type(ctx.user, name: "One by one")
+      plan!(other, at(8))
+      times!(ctx.first, at(-2), at(-2, ~T[11:00:00]))
+
+      assert [package, same] = PackageDates.put_counts([ctx.package, other])
+      assert package.package_dates_count == 2
+      assert same == other
+    end
+  end
+
   describe "a package somebody is booked on" do
     test "takes no new date and loses none, but a date can still move", ctx do
       seat = insert(:participant, meeting: ctx.second)

@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   alias Phoenix.Component
   alias Phoenix.LiveView
   alias Phoenix.PubSub
+  alias Tymeslot.BookingSeries
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Checkout
@@ -124,6 +125,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
           payment: nil,
           outcome: :loading,
           series_count: nil,
+          package_dates: nil,
           rebook_path: nil,
           invitation_held: false,
           invitation_withheld: false
@@ -203,10 +205,22 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
       meeting: shown_meeting(hold, socket.assigns.hold_meeting),
       outcome: outcome(false, hold, payment),
       series_count: nil,
+      package_dates: package_dates(hold),
       invitation_held: false,
       invitation_withheld: false
     )
   end
+
+  # The lead hold of a package stands for every date; they are the booker's
+  # once it became a seat.
+  defp package_dates(%SeatHoldSchema{status: :converted, series_id: id}) when is_binary(id) do
+    case BookingSeries.get_booked(id) do
+      {:ok, %{meetings: meetings}} -> meetings
+      {:error, :not_found} -> nil
+    end
+  end
+
+  defp package_dates(_hold), do: nil
 
   defp shown_meeting(%SeatHoldSchema{status: :converted, participant_id: id} = hold, meeting)
        when is_binary(id) do

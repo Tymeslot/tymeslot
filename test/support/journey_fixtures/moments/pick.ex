@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Pick do
 
   alias TymeslotWeb.Test.JourneyFixtures.Moments.You
   alias TymeslotWeb.Themes.Shared.Blocks.MonthCalendar
+  alias TymeslotWeb.Themes.Shared.Components.SessionList
   alias TymeslotWeb.Themes.Shared.Components.SlotList
   alias TymeslotWeb.Themes.Shared.CustomQuestions.Events
   alias TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.Renderer, as: InputRenderer
@@ -62,7 +63,14 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Pick do
       >
         Pick a time
       </JourneyComponents.moment_heading>
+      <SessionList.session_list
+        sessions={assigns[:planned_sessions]}
+        selected_date={@selected_date}
+        timezone={@user_timezone}
+        target={@myself}
+      />
       <MonthCalendar.month_calendar
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         current_year={@current_year}
         current_month={@current_month}
         user_timezone={@user_timezone}
@@ -76,6 +84,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Pick do
         target={@myself}
       />
       <SlotList.slot_list
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         selected_date={@selected_date}
         selected_time={@selected_time}
         available_slots={@available_slots}

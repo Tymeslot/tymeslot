@@ -109,7 +109,28 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
   def message(:package_changed) do
     dgettext(
       "booking_errors",
-      "The dates of this package have changed. Please check them again before you book."
+      "The dates of this package have changed. Please check them before you book."
+    )
+  end
+
+  def message(:package_unavailable) do
+    dgettext(
+      "booking_errors",
+      "This package can no longer be booked: at least one of its dates is full or closed."
+    )
+  end
+
+  def message(:package_already_booked) do
+    dgettext(
+      "booking_errors",
+      "You have already booked this package. Check your email for your booking confirmation."
+    )
+  end
+
+  def message(:package_payment_open) do
+    dgettext(
+      "booking_errors",
+      "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
     )
   end
 

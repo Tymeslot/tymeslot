@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           {:honeypot, updated_socket} -> {:noreply, updated_socket}
           {:slot_taken, updated_socket} -> {:noreply, updated_socket}
           {:series_unavailable, updated_socket} -> {:noreply, updated_socket}
+          {:package_refused, updated_socket} -> {:noreply, updated_socket}
           {:error, error_socket} -> {:noreply, error_socket}
         end
       end
@@ -53,10 +54,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingGuards
+  alias TymeslotWeb.Live.Scheduling.Handlers.PackageRefusal
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -99,6 +102,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       booked; the socket's series moment already names them
       (`Journey.Facts.Series.merge_lost/2`) and checks the series again, and
       the caller should return the booker to it
+    * `{:package_refused, socket}`: a package's dates are not what the page
+      showed (`PackageRefusal`); the caller shows them again
     * `{:honeypot, socket}` — the hidden honeypot field was filled in; the
       socket looks like a success so a bot cannot tell it was caught
     * `{:error, socket}` — validation or persistence failure
@@ -106,18 +111,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   A booked series is `{:ok, socket}` too, with `:series` and
   `:series_meetings` assigned and the booker's first session standing for
   the booking.
-
-  ## Examples
-
-      case BookingSubmissionHandlerComponent.submit_booking(socket, booking_params) do
-        {:ok, updated_socket} -> {:noreply, updated_socket}
-        {:redirect, redirect_socket} -> {:noreply, redirect_socket}
-        {:awaiting_payment, awaiting_socket} -> {:noreply, awaiting_socket}
-        {:honeypot, honeypot_socket} -> {:noreply, honeypot_socket}
-        {:slot_taken, retry_socket} -> {:noreply, retry_socket}
-        {:series_unavailable, series_socket} -> {:noreply, series_socket}
-        {:error, error_socket} -> {:noreply, error_socket}
-      end
   """
   @spec submit_booking(Phoenix.LiveView.Socket.t(), map()) ::
           {:ok, Phoenix.LiveView.Socket.t()}
@@ -126,6 +119,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           | {:honeypot, Phoenix.LiveView.Socket.t()}
           | {:slot_taken, Phoenix.LiveView.Socket.t()}
           | {:series_unavailable, Phoenix.LiveView.Socket.t()}
+          | {:package_refused, Phoenix.LiveView.Socket.t()}
           | {:error, Phoenix.LiveView.Socket.t()}
   def submit_booking(socket, booking_params) do
     Logger.info("Submit event triggered for booking form")
@@ -143,7 +137,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   # field the form rejects), or one that carried no payload, leaves the widget
   # as it is.
   defp reset_captcha_on_failure({outcome, socket})
-       when outcome in [:error, :slot_taken, :series_unavailable],
+       when outcome in [:error, :slot_taken, :series_unavailable, :package_refused],
        do: {outcome, SecurityFields.push_captcha_reset_if_reached(socket, :booking)}
 
   defp reset_captcha_on_failure(result), do: result
@@ -385,8 +379,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       {:ok, meeting} ->
         handle_booking_success(socket, meeting, sanitized_params, orchestrator)
 
+      {:error, :package_changed} ->
+        PackageRefusal.handle(socket, :package_changed)
+
       {:error, {:occurrences_unavailable, occurrences}} ->
-        handle_series_unavailable(socket, occurrences)
+        if PackageBooking.package?(socket.assigns),
+          do: PackageRefusal.handle(socket, occurrences),
+          else: handle_series_unavailable(socket, occurrences)
 
       {:error, :slot_taken} ->
         handle_slot_taken(socket)

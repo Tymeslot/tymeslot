@@ -6,13 +6,19 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
   import Phoenix.Component, only: [assign: 3]
 
   alias Phoenix.Component
+  alias Phoenix.LiveView
   alias Tymeslot.Security.InputProcessor
   alias TymeslotWeb.Live.Scheduling.BookingConfig
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Live.Scheduling.Telemetry
   alias TymeslotWeb.Themes.Shared.BookingLocation
+  alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
+  alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
+  alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.PackageBooking
 
   @type transition_fun :: (Phoenix.LiveView.Socket.t(), atom(), map() ->
                              Phoenix.LiveView.Socket.t())
@@ -80,6 +86,15 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
       {:series_unavailable, socket} ->
         {:noreply, return_to_series(socket, transition_fun)}
 
+      # The package on the page is not the one that can be booked: its dates,
+      # read again, say what changed.
+      {:package_refused, socket} ->
+        {:noreply,
+         socket
+         |> assign(:submitting, false)
+         |> show_package_dates(transition_fun)
+         |> PackageBooking.focus_dates()}
+
       # A bot must not be able to tell the honeypot from a real booking, so
       # it lands on the same confirmation step, with no flash, as a real one.
       {:honeypot, socket} ->
@@ -116,6 +131,64 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
         send(self(), {:load_slots, date})
         assign(socket, :loading_slots, true)
     end
+  end
+
+  @doc """
+  Reads a package's dates again after a seat on one was taken or given back,
+  or the host moved one, and shows them as they stand.
+
+  A visitor who has moved past the dates goes back to them when they are not
+  what they saw: other dates, or a package that can no longer be booked. An
+  outcome (a booking made, a payment waited for) is left alone.
+  """
+  @spec refresh_package(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def refresh_package(socket) do
+    before = socket.assigns
+
+    if Journey.moment(before.journey, before[:current_state]) do
+      refreshed = PackageBooking.load(socket)
+
+      case package_change(before, refreshed.assigns) do
+        nil -> refreshed
+        reason -> refreshed |> flash_package_change(reason) |> show_changed_package(before)
+      end
+    else
+      socket
+    end
+  end
+
+  defp package_change(before, now) do
+    cond do
+      PackageBooking.starts(before) != PackageBooking.starts(now) -> :package_changed
+      PackageBooking.open?(before) and not PackageBooking.open?(now) -> :package_unavailable
+      true -> nil
+    end
+  end
+
+  # Before the dates are on screen nothing has changed for the visitor.
+  defp flash_package_change(socket, reason) do
+    if Progress.collecting_now?(socket.assigns, :slot) or
+         not Progress.at_or_before?(socket.assigns, :slot),
+       do: LiveView.put_flash(socket, :error, BookingErrorMessage.message(reason)),
+       else: socket
+  end
+
+  defp show_changed_package(socket, before) do
+    if Progress.at_or_before?(before, :slot) do
+      Runtime.settle(socket)
+    else
+      socket |> show_package_dates(&Runtime.transition_to/3) |> PackageBooking.focus_dates()
+    end
+  end
+
+  # A page that shows its moments together already has the dates on it, and
+  # settling closes what a closed package rules out; a paged one goes back.
+  defp show_package_dates(socket, transition_fun) do
+    journey = socket.assigns.journey
+
+    if Reveal.journey?(journey) or Progress.collecting_now?(socket.assigns, :slot),
+      do: socket |> PackageBooking.load() |> Runtime.settle(),
+      else: transition_fun.(socket, Progress.moment_for(journey, :slot), %{})
   end
 
   # Back to the moment collecting the series, or to the slot's on a journey
