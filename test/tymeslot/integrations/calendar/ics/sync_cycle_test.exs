@@ -71,6 +71,35 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
   defp ical(%DateTime{} = at), do: Calendar.strftime(at, ":%Y%m%dT%H%M%SZ")
   defp ical(%Date{} = date), do: Calendar.strftime(date, ";VALUE=DATE:%Y%m%d")
 
+  # Serves `body` with an ETag, and a 304 to a request that names it. Each
+  # request is reported to the test as `{:requested, if_none_match}`.
+  defp stub_conditional_feed(body) do
+    test_pid = self()
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      asked = Conn.get_req_header(conn, "if-none-match")
+      send(test_pid, {:requested, asked})
+
+      if asked == [~s("v1")] do
+        Conn.send_resp(conn, 304, "")
+      else
+        conn |> Conn.put_resp_header("etag", ~s("v1")) |> Conn.send_resp(200, body)
+      end
+    end)
+  end
+
+  defp backdate_sync(integration) do
+    long_ago = ~U[2026-01-01 00:00:00Z]
+
+    {:ok, _updated} =
+      CalendarIntegrationQueries.update_sync_state(integration, %{
+        last_external_sync_at: long_ago,
+        last_full_sync_at: long_ago
+      })
+
+    long_ago
+  end
+
   # Everything cached, inside the sync window or not.
   defp cached(integration) do
     ProviderCalendarEventQueries.list_for_range(
@@ -93,6 +122,65 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
 
     assert {:ok, %{last_external_sync_at: %DateTime{}, last_full_sync_at: %DateTime{}}} =
              CalendarIntegrationQueries.get(integration.id)
+  end
+
+  describe "a feed that has not changed" do
+    test "is a successful sync that leaves the cache alone", %{integration: integration} do
+      stub_conditional_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+      assert_received {:requested, []}
+
+      long_ago = backdate_sync(integration)
+      [%{synced_at: written_at}] = cached(integration)
+
+      Phoenix.PubSub.subscribe(Tymeslot.PubSub, "calendar_events:#{integration.user_id}")
+
+      assert :ok = SyncCycle.run(integration)
+
+      assert_received {:requested, [~s("v1")]}
+      assert [%{synced_at: ^written_at}] = cached(integration)
+      assert_received {:calendar_sync_complete, _user_id, _integration_id}
+
+      {:ok, synced} = CalendarIntegrationQueries.get(integration.id)
+      assert DateTime.after?(synced.last_external_sync_at, long_ago)
+      assert DateTime.after?(synced.last_full_sync_at, long_ago)
+    end
+
+    test "is found by its body where the publisher ignores the conditions", %{
+      integration: integration
+    } do
+      stub_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+
+      # A second write would stamp the row again.
+      [%{synced_at: written_at}] = cached(integration)
+      assert :ok = SyncCycle.run(integration)
+      assert [%{synced_at: ^written_at}] = cached(integration)
+    end
+
+    test "is read in full once the cache holds nothing of it", %{integration: integration} do
+      stub_conditional_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+
+      # What a deactivated subscription's cache is left as.
+      {:ok, 0} = IntegrationCacheQueries.replace_cached_rows(integration.id, :all, [])
+
+      assert :ok = SyncCycle.run(integration)
+      assert cached_uids(integration) == ["a@example.com"]
+      assert_received {:requested, []}
+      assert_received {:requested, []}
+    end
+
+    test "is read in full when asked to", %{integration: integration} do
+      stub_conditional_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+      [%{synced_at: written_at}] = cached(integration)
+
+      assert :ok = SyncCycle.run(integration, full: true)
+      assert [%{synced_at: rewritten_at}] = cached(integration)
+      assert DateTime.after?(rewritten_at, written_at)
+      refute_received {:requested, [_etag]}
+    end
   end
 
   describe "the sync window" do

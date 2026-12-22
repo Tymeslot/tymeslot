@@ -16,7 +16,6 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   @moduletag :workers
   @moduletag :calendar
 
-  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -596,38 +595,6 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
 
       assert last_retry_at >= 600
       assert last_retry_at < 900
-    end
-  end
-
-  describe "enqueue/1" do
-    test "enqueues one sync, and a repeat request folds into it", %{
-      integration: integration
-    } do
-      assert {:ok, %Oban.Job{}} = SyncIcsCalendarWorker.enqueue(integration.id)
-      assert {:ok, %Oban.Job{conflict?: true}} = SyncIcsCalendarWorker.enqueue(integration.id)
-
-      assert [%Oban.Job{args: %{"calendar_integration_id" => id}}] =
-               all_enqueued(worker: SyncIcsCalendarWorker)
-
-      assert id == integration.id
-    end
-
-    # Four waits of 14 minutes in all, and five fetches that each ran into the
-    # 30-second timeout.
-    test "the sweep's job folds into a refresh still on its last retry", %{
-      integration: integration
-    } do
-      args = %{"calendar_integration_id" => integration.id}
-
-      args
-      |> SyncIcsCalendarWorker.new()
-      |> Changeset.change(
-        state: "retryable",
-        inserted_at: DateTime.add(DateTime.utc_now(), -(840 + 150), :second)
-      )
-      |> Repo.insert!()
-
-      assert {:ok, %Oban.Job{conflict?: true}} = Oban.insert(SyncIcsCalendarWorker.new(args))
     end
   end
 

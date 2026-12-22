@@ -4,11 +4,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   no knowledge of the job running it.
 
   A published feed has no delta mechanism: no sync token, no CTag, no
-  per-event ETags worth trusting. Every run therefore fetches the whole file
+  per-event ETags worth trusting. A run therefore reads the whole file
   and replaces the integration's cached events in one transaction
   (`IntegrationCacheQueries.replace_cached_rows/4`), which is
   also what makes deletions visible: an event that has vanished from the
-  feed simply isn't in the replacement set.
+  feed simply isn't in the replacement set. A run that finds the feed as the
+  last full read left it (`FeedValidators`) is a successful sync that parses
+  and writes nothing.
 
   The cache holds the events overlapping `Sync.window/1`, the range every
   provider's sync reads. A feed has no date range to ask for, and an older
@@ -25,9 +27,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -37,7 +41,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   @calendar_id "subscription"
 
   @doc """
-  Refreshes the subscription `integration` from its feed.
+  Refreshes the subscription `integration` from its feed. `full: true` reads
+  the feed in full even when it has not changed, for a refresh the owner asked
+  for.
 
   Returns `:ok`, or `{:error, reason}`: `:unauthorised` for a feed URL the
   publisher revoked, `:missing_url` for a subscription with none stored,
@@ -45,14 +51,41 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   populated cache, or a fetch or write failure. Nothing is recorded against
   the integration on a failure: what a failure means is the caller's.
   """
-  @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
-  def run(%CalendarIntegrationSchema{} = integration) do
-    with {:ok, raw_events} <- Provider.fetch_feed(feed_url(integration), integration) do
-      refresh_cache(integration, raw_events)
+  @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
+  def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
+    url = feed_url(integration)
+    window = Sync.window()
+    last_read = if opts[:full], do: nil, else: last_read(integration, url, window)
+
+    case Provider.fetch_feed_if_changed(url, integration, last_read) do
+      {:ok, raw_events, validator} ->
+        with :ok <- refresh_cache(integration, raw_events, window),
+             do: FeedValidators.record(integration.id, url, validator)
+
+      :not_modified ->
+        mark_synced(integration, "Calendar subscription unchanged")
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
-  defp refresh_cache(integration, raw_events) do
+  # An unchanged feed says nothing about the cache, whose rows can go without
+  # it: `CalendarCachePruneWorker` empties a deactivated subscription's. With
+  # none left the feed is read in full, whatever it looked like last time.
+  defp last_read(_integration, nil, _window), do: nil
+
+  defp last_read(integration, url, {range_start, range_end}) do
+    if CalendarEventQueries.any_in_range?(
+         integration.id,
+         EventRole.both(),
+         range_start,
+         range_end
+       ),
+       do: FeedValidators.last_read(integration.id, url)
+  end
+
+  defp refresh_cache(integration, raw_events, window) do
     context = %{
       calendar_integration_id: integration.id,
       provider_calendar_id: @calendar_id,
@@ -65,8 +98,6 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     # being read-only, no locally deleted rows, so the guard counts exactly
     # the rows this refresh would replace. It judges the whole feed, before the
     # window is applied: a feed left with only old events is not an empty one.
-    window = Sync.window()
-
     case Sync.refuse_empty_over_populated(integration, EventRole.both(), events, window) do
       :ok -> write_cache(integration, Enum.filter(events, &CalendarEvent.overlaps?(&1, window)))
       {:error, _reason} = error -> error
@@ -85,9 +116,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
         Sync.invalidate_cache_for_user(integration)
         SyncBroadcast.broadcast_cache_update(integration.user_id, Enum.map(events, & &1.uid))
 
-        mark_synced(integration, count)
-        SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
-        :ok
+        mark_synced(integration, "Calendar subscription refreshed", event_count: count)
 
       {:error, _reason} = error ->
         error
@@ -96,11 +125,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     error -> {:error, error}
   end
 
-  # A feed refresh is always a full one, so `last_full_sync_at` moves with the
-  # per-cycle marker rather than lagging behind it. Clearing `sync_error` and
+  # Every run accounts for the whole feed, read again or found unchanged, so
+  # `last_full_sync_at` moves with the per-cycle marker rather than lagging
+  # behind it. Clearing `sync_error` and
   # `needs_reauth` belongs to every provider's successful cycle alike, so
   # `SyncHealth.record_outcome/2` owns that at the job boundary.
-  defp mark_synced(integration, count) do
+  defp mark_synced(integration, message, metadata \\ []) do
     now = DateTime.utc_now(:second)
 
     attrs = %{
@@ -110,21 +140,17 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
-        Logger.info("Calendar subscription refreshed",
-          calendar_integration_id: integration.id,
-          event_count: count
-        )
-
-        :ok
+        Logger.info(message, [calendar_integration_id: integration.id] ++ metadata)
 
       {:error, changeset} ->
         Logger.warning("Failed to persist calendar subscription sync state",
           calendar_integration_id: integration.id,
           error: LogFormat.reason(changeset)
         )
-
-        :ok
     end
+
+    SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
+    :ok
   end
 
   defp feed_url(%{subscription_url: url}) when is_binary(url), do: url
