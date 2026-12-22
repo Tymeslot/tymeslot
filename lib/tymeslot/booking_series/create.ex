@@ -242,7 +242,7 @@ defmodule Tymeslot.BookingSeries.Create do
 
     Repo.transaction(fn ->
       :ok = MeetingConflictQueries.lock_organizer_schedule(plan.organizer_user_id)
-      if not Plan.current?(plan), do: Repo.rollback(:package_changed)
+      :ok = ensure_current(plan)
       series = insert_series(plan, booking_data)
 
       {booked, pending} =
@@ -255,6 +255,10 @@ defmodule Tymeslot.BookingSeries.Create do
 
       {series, booked, pending |> Enum.reverse() |> Enum.concat()}
     end)
+  end
+
+  defp ensure_current(plan) do
+    with {:error, reason} <- Plan.check_current(plan), do: Repo.rollback(reason)
   end
 
   # The confirmation (or, for a series held for approval, the request)

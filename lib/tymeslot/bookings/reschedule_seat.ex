@@ -479,9 +479,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
 
   # The mover already holds a live seat (`:already_booked`) or a checkout
   # still open (`:seat_held`) at the target slot, found under the lock before
-  # the insert; the index catches the rest below.
+  # the insert; the index catches the rest below. Or the type became a
+  # package since the seat was booked, and the target is one of its dates.
   defp handle_move({:error, reason}, old_meeting, participant)
-       when reason in [:already_booked, :seat_held],
+       when reason in [:already_booked, :seat_held, :package_only],
        do: log_and_bounce(old_meeting, participant, reason, reason)
 
   defp handle_move({:error, %Ecto.Changeset{} = changeset}, old_meeting, participant) do

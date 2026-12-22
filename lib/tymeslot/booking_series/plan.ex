@@ -23,6 +23,7 @@ defmodule Tymeslot.BookingSeries.Plan do
   alias Tymeslot.BookingSeries.Dates
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesSettings
 
@@ -186,20 +187,31 @@ defmodule Tymeslot.BookingSeries.Plan do
   end
 
   @doc """
-  Whether `plan` still asks for what the host offers: for a package, that
-  the stored type is still one and its dates are still the plan's; always,
-  for the other modes, whose sessions are the booker's choice. Asked under
-  the organiser's schedule lock, which every change to the dates takes.
+  Whether the host still offers what `plan` asks for, as the type is
+  stored: for a package, that it is still one and its dates are still the
+  plan's, else `{:error, :package_changed}`; for sessions the booker chose
+  among fixed dates, that these have not become a package, else
+  `{:error, :series_not_offered}`. Always, for any other plan, which is
+  answered without a query. Asked under the organiser's schedule lock, which
+  every such change takes.
   """
-  @spec current?(t()) :: boolean()
-  def current?(%__MODULE__{mode: :package, meeting_type: %{id: id}} = plan) do
-    case MeetingTypes.get_meeting_type(id, plan.organizer_user_id) do
-      nil -> false
-      stored -> package_sessions(stored) == plan.sessions
-    end
+  @spec check_current(t()) :: :ok | {:error, :package_changed | :series_not_offered}
+  def check_current(%__MODULE__{mode: :package} = plan) do
+    stored = stored_type(plan)
+
+    if stored && package_sessions(stored) == plan.sessions,
+      do: :ok,
+      else: {:error, :package_changed}
   end
 
-  def current?(%__MODULE__{}), do: true
+  def check_current(%__MODULE__{meeting_type: meeting_type} = plan) do
+    if FixedDates.sessions?(meeting_type) and SeriesSettings.package?(stored_type(plan)),
+      do: {:error, :series_not_offered},
+      else: :ok
+  end
+
+  defp stored_type(%__MODULE__{meeting_type: %{id: id}, organizer_user_id: user_id}),
+    do: MeetingTypes.get_meeting_type(id, user_id)
 
   @doc "The starts of the plan's sessions, in ascending order."
   @spec starts(t()) :: [DateTime.t(), ...]

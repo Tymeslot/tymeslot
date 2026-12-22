@@ -8,6 +8,7 @@ defmodule Tymeslot.Meetings.PackageDates do
   A booker buys every one of them, so:
 
     * it can be booked only while every date can (`open?/3`);
+    * none of its dates takes a seat on its own (`check_single_seat/1`);
     * once anyone is booked on it (`booked?/2`) the host can neither add nor
       cancel a date, only move one with everyone on it
       (`Tymeslot.Meetings.SessionMove`);
@@ -136,14 +137,29 @@ defmodule Tymeslot.Meetings.PackageDates do
   @spec check_can_cancel(Meeting.t(), DateTime.t()) :: :ok | {:error, :package_booked}
   def check_can_cancel(session, now \\ Clock.utc_now())
 
-  def check_can_cancel(%Meeting{planned: true, meeting_type_id: type_id} = session, now)
-      when is_integer(type_id) do
-    meeting_type = MeetingTypes.get_meeting_type(type_id, session.organizer_user_id)
-
-    if SeriesSettings.package?(meeting_type) and booked?(meeting_type, now),
-      do: {:error, :package_booked},
-      else: :ok
+  def check_can_cancel(%Meeting{} = session, now) do
+    package = stored_package(session)
+    if package && booked?(package, now), do: {:error, :package_booked}, else: :ok
   end
 
-  def check_can_cancel(%Meeting{}, _now), do: :ok
+  @doc """
+  Whether a seat on `session` can be booked, held or moved to on its own:
+  always, unless it is a date of a package. Asked while holding the
+  organiser's schedule lock, which making a type a package takes
+  (`Tymeslot.MeetingTypes.FixedDates.check_package_kept/2`), so the type
+  cannot change before the seat commits. A meeting the host did not plan is
+  answered without a query.
+  """
+  @spec check_single_seat(Meeting.t()) :: :ok | {:error, :package_only}
+  def check_single_seat(%Meeting{} = session),
+    do: if(stored_package(session), do: {:error, :package_only}, else: :ok)
+
+  # The package `session` is a date of, as stored, or nil.
+  defp stored_package(%Meeting{planned: true, meeting_type_id: type_id} = session)
+       when is_integer(type_id) do
+    meeting_type = MeetingTypes.get_meeting_type(type_id, session.organizer_user_id)
+    if SeriesSettings.package?(meeting_type), do: meeting_type
+  end
+
+  defp stored_package(%Meeting{}), do: nil
 end

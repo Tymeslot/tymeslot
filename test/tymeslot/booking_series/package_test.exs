@@ -20,6 +20,7 @@ defmodule Tymeslot.BookingSeries.PackageTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Bookings.Create
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Occurrence
   alias Tymeslot.BookingSeries.SeriesSchema
@@ -246,6 +247,32 @@ defmodule Tymeslot.BookingSeries.PackageTest do
     assert_nothing_booked()
   end
 
+  test "dates picked freely are refused once the type becomes a package under them", ctx do
+    make_flexible!(ctx.type)
+    once_locked(fn -> make_package!(ctx.type) end)
+
+    assert book_series(ctx.type, %{mode: :flexible, starts: Enum.take(ctx.starts, 2)}) ==
+             {:error, :series_not_offered}
+
+    assert_nothing_booked()
+  end
+
+  test "one date of a package is refused as sold only with the rest", ctx do
+    assert Create.execute(
+             %{
+               date: Date.add(Date.utc_today(), 5),
+               time: "10:00",
+               duration: "60min",
+               user_timezone: "Etc/UTC",
+               organizer_user_id: ctx.type.user_id,
+               meeting_type_id: ctx.type.id
+             },
+             %{"name" => "Ada Lovelace", "email" => "ada@example.com", "message" => ""}
+           ) == {:error, :package_only}
+
+    assert_nothing_booked()
+  end
+
   test "whether a date can be added is decided by the stored type", ctx do
     assert {:ok, _booked} = book_package(ctx.type, ctx.starts)
     held_since_before = %{ctx.type | series_mode: nil}
@@ -261,6 +288,17 @@ defmodule Tymeslot.BookingSeries.PackageTest do
       series_mode: :flexible,
       series_min_occurrences: 2,
       series_max_occurrences: 5
+    )
+    |> Repo.update!()
+  end
+
+  defp make_package!(type) do
+    type.id
+    |> stored_type()
+    |> Changeset.change(
+      series_mode: :package,
+      series_min_occurrences: nil,
+      series_max_occurrences: nil
     )
     |> Repo.update!()
   end

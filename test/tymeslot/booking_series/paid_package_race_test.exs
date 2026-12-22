@@ -21,7 +21,7 @@ defmodule Tymeslot.BookingSeries.PaidPackageRaceTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.PackageTestHelpers
   import Tymeslot.PaidPackageTestHelpers
-  import Tymeslot.Test.RaceConductor, only: [unboxed: 1]
+  import Tymeslot.Test.RaceConductor, only: [overlapping: 3, unboxed: 1]
 
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
@@ -84,27 +84,6 @@ defmodule Tymeslot.BookingSeries.PaidPackageRaceTest do
     end)
 
     ctx
-  end
-
-  # Runs `first` until the query `match` names, then `second` until it waits
-  # on a lock `first` holds, then lets both finish. Returns both results.
-  defp overlapping(first, match, second) do
-    hold = RaceConductor.park_here(self())
-
-    leader =
-      Task.async(fn ->
-        unboxed(fn ->
-          RaceConductor.arm(hold, match)
-          first.()
-        end)
-      end)
-
-    assert_receive {:parked, pid}, 10_000
-    follower = Task.async(fn -> unboxed(second) end)
-    assert RaceConductor.await_finished_or_blocked(follower) == :blocked
-
-    send(pid, :release)
-    {Task.await(leader, 30_000), Task.await(follower, 30_000)}
   end
 
   defp seat_taken, do: RaceConductor.insert_into("meeting_participants")

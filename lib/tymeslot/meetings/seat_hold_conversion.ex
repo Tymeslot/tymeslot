@@ -56,6 +56,9 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       longer has, so it never falls back to another meeting at that slot. A
       meeting cancelled because its last participant left is no host's decision:
       the hold converts onto its slot as a hold whose meeting lapsed does.
+    * A hold of one date whose type has since become a package
+      (`PackageDates.check_single_seat/1`) is refused as
+      `:hold_not_convertible`.
     * No room for the hold's seats, a closed registration it did not
       reserve against, or no meeting to join on a type that takes no new
       one, is refused as `:slot_full`.
@@ -223,6 +226,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
         hold = SeatHoldQueries.get_for_update(hold_id)
 
         with :ok <- convertible(hold, own),
+             :ok <- sold_singly(own),
              {:ok, target} <- conversion_target(hold, own, hooks) do
           convert_into(target, hold, own, hooks)
         end
@@ -230,6 +234,12 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       _gone ->
         {:refused, :hold_not_convertible}
     end
+  end
+
+  # The type may have become a package once the hold had lapsed.
+  defp sold_singly(own) do
+    with {:error, :package_only} <- PackageDates.check_single_seat(own),
+         do: {:refused, :hold_not_convertible}
   end
 
   defp convertible(%SeatHoldSchema{status: :converted}, _own),
