@@ -36,9 +36,9 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
 
   require Logger
 
-  alias LoggerJSON.Formatters.Basic, as: BasicFormatter
   alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.DeploymentType
+  alias Tymeslot.Infrastructure.Logging.JsonFormatter
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   @handler_id :tymeslot_file_sink
@@ -125,7 +125,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSink do
         # the next reattach); a flushing one loses a burst and recovers.
         overload_kill_enable: false
       },
-      formatter: BasicFormatter.new(metadata: {:all_except, [:conn, :socket, :mfa, :pid, :gl]})
+      formatter: JsonFormatter.new()
     }
 
     _previous = :logger.remove_handler(@handler_id)

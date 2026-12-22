@@ -5,10 +5,11 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
-  @moduletag sync: [:system_env, :app_env, :file_system]
+  @moduletag sync: [:system_env, :app_env, :file_system, :logger]
 
   require Logger
   alias Tymeslot.Infrastructure.Logging.FileSink
+  alias Tymeslot.Test.LogCapture
 
   setup do
     original = System.get_env("LOG_FILE_PATH")
@@ -185,6 +186,33 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
       assert {:error, _reason} = FileSink.attach()
       assert {:error, {:not_found, _id}} = :logger.get_handler_config(FileSink.handler_id())
     end
+  end
+
+  test "a line names its source file only from warning up" do
+    tmp =
+      Path.join(System.tmp_dir!(), "tymeslot_file_sink_#{System.unique_integer([:positive])}")
+
+    log_path = Path.join(tmp, "app.log")
+    System.put_env("LOG_FILE_PATH", log_path)
+    on_exit(fn -> File.rm_rf!(tmp) end)
+    :ok = FileSink.attach()
+
+    LogCapture.with_capture([logger_level: :info], fn ->
+      Logger.info("routine probe", probe_id: "abc-123")
+      Logger.warning("problem probe", probe_id: "abc-123")
+    end)
+
+    assert [routine] = lines(log_path, "routine probe")
+    assert Jason.decode!(routine)["metadata"] == %{"probe_id" => "abc-123"}
+
+    assert [problem] = lines(log_path, "problem probe")
+
+    assert %{"probe_id" => "abc-123", "file" => file, "line" => line} =
+             metadata = Jason.decode!(problem)["metadata"]
+
+    assert file =~ "file_sink_test.exs"
+    assert is_integer(line)
+    assert map_size(metadata) == 3
   end
 
   describe "a burst of lines" do
