@@ -106,6 +106,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     dgettext("booking_errors", "This meeting type can't be booked as a series at the moment.")
   end
 
+  def message(:package_changed) do
+    dgettext(
+      "booking_errors",
+      "The dates of this package have changed. Please check them again before you book."
+    )
+  end
+
   def message(:series_required) do
     dgettext(
       "booking_errors",

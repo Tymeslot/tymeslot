@@ -52,6 +52,7 @@ defmodule Tymeslot.Bookings.Telemetry do
     :series_required,
     :overlapping_starts,
     :invalid_count,
+    :package_changed,
     :guests_not_allowed_on_series,
     :guests_over_sending_limit,
     :occurrences_unavailable,

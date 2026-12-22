@@ -11,7 +11,8 @@ defmodule Tymeslot.BookingSeries.Check do
        outside the minimum notice (`Validation.validate_booking_time/2`). The
        later ones are checked for notice too, but not against the window;
        they must instead start within a year of the first
-       (`SeriesSettings.span_days/0`).
+       (`SeriesSettings.span_days/0`), save in a package, whose dates are
+       the host's own choice.
     2. **Schedule.** The host's schedule must offer the time
        (`Calculate.offers_slot/6`); a type with fixed dates must have an
        offered time, or an open planned session, at that start.
@@ -86,9 +87,11 @@ defmodule Tymeslot.BookingSeries.Check do
           {:ok, [Occurrence.t()]} | {:error, :availability_unverifiable}
   def check(%Plan{} = plan, opts \\ []) do
     occurrences =
-      plan.starts
+      plan.sessions
       |> Enum.with_index(1)
-      |> Enum.map(fn {start, position} -> occurrence(plan, start, position) end)
+      |> Enum.map(fn {session, position} ->
+        %Occurrence{position: position, start: session.start, end: session.end}
+      end)
 
     ctx = context(plan, opts)
 
@@ -116,15 +119,18 @@ defmodule Tymeslot.BookingSeries.Check do
       sessions_only?: FixedDates.sessions?(type),
       sessions: sessions,
       seated: seated(sessions, Keyword.get(opts, :booker_email)),
-      first_start: hd(plan.starts)
+      first_start: hd(plan.sessions).start
     }
   end
 
   # The schedule, overrides and time off, read once for every booker date
   # the series touches and the host dates each can reach, so the schedule
   # check reads them from memory.
-  defp prefetched_config(%Plan{config: config, starts: starts, booker_tz: booker_tz}) do
-    dates = Enum.map(starts, &(&1 |> DateTime.shift_zone!(booker_tz) |> DateTime.to_date()))
+  defp prefetched_config(%Plan{config: config, booker_tz: booker_tz} = plan) do
+    dates =
+      plan
+      |> Plan.starts()
+      |> Enum.map(&(&1 |> DateTime.shift_zone!(booker_tz) |> DateTime.to_date()))
 
     Calculate.prefetch_schedule_data(
       config,
@@ -132,14 +138,6 @@ defmodule Tymeslot.BookingSeries.Check do
       dates |> Enum.min(Date) |> Date.add(-Reach.owner_days()),
       dates |> Enum.max(Date) |> Date.add(Reach.owner_days())
     )
-  end
-
-  defp occurrence(plan, start, position) do
-    %Occurrence{
-      position: position,
-      start: start,
-      end: DateTime.add(start, plan.duration_minutes, :minute)
-    }
   end
 
   # Steps 1 and 2, which need nothing read per occurrence. A schedule that
@@ -186,6 +184,7 @@ defmodule Tymeslot.BookingSeries.Check do
 
   # 1. Time
 
+  defp check_time(_occurrence, %{plan: %Plan{mode: :package}}), do: :ok
   defp check_time(occurrence, %{sessions_only?: true} = ctx), do: check_span(occurrence, ctx)
 
   defp check_time(%Occurrence{position: 1, start: start}, ctx),
@@ -231,7 +230,7 @@ defmodule Tymeslot.BookingSeries.Check do
   # `offers_slot/6` also applies the notice and the window against the real
   # clock; both were judged in step 1, so they are lifted here and the
   # answer is about the schedule alone.
-  defp check_schedule(%Occurrence{start: start}, %{plan: plan} = ctx) do
+  defp check_schedule(%Occurrence{start: start} = occurrence, %{plan: plan} = ctx) do
     config =
       Map.merge(ctx.config, %{
         min_advance_hours: 0,
@@ -243,7 +242,7 @@ defmodule Tymeslot.BookingSeries.Check do
     case Calculate.offers_slot(
            date,
            start,
-           plan.duration_minutes,
+           DateTime.diff(occurrence.end, start, :minute),
            plan.booker_tz,
            plan.host_tz,
            config
@@ -378,8 +377,8 @@ defmodule Tymeslot.BookingSeries.Check do
       plan.organizer_user_id,
       Profiles.get_profile_settings(plan.organizer_user_id),
       plan.meeting_type,
-      host_day.(hd(plan.starts)),
-      host_day.(List.last(plan.starts))
+      host_day.(hd(plan.sessions).start),
+      host_day.(List.last(plan.sessions).start)
     )
   end
 
@@ -391,7 +390,7 @@ defmodule Tymeslot.BookingSeries.Check do
   defp sessions(_plan, false, _seats_requested), do: nil
 
   defp sessions(plan, true, seats_requested),
-    do: GroupScheduling.sessions_at(plan.meeting_type.id, plan.starts, seats_requested)
+    do: GroupScheduling.sessions_at(plan.meeting_type.id, Plan.starts(plan), seats_requested)
 
   defp session(_occurrence, %{sessions: nil}), do: nil
   defp session(%Occurrence{start: start}, %{sessions: sessions}), do: Map.fetch!(sessions, start)

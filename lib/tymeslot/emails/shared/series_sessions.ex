@@ -4,7 +4,8 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
   series email renders, in HTML (`html/3`) and plain text (`text/3`).
 
   Each session is the payload `Tymeslot.Emails.AppointmentBuilder` builds
-  for it, with its `:position` in the series and `:video_pending` (see
+  for it, with its `:position` in the series, `:video_pending` and
+  `:package`, which has it called a date instead of a session (see
   `Tymeslot.Emails.SeriesBuilder`). It lists when the session is, in the
   reader's timezone and clock, where it is (its join link, or the location),
   and the reader's links for it:
@@ -58,6 +59,13 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
     end)
   end
 
+  defp title(%{package: true} = session) do
+    dgettext("emails_booking_series", "Date %{position} of %{count}",
+      position: session.position,
+      count: session.series_count
+    )
+  end
+
   defp title(session) do
     dgettext("emails_booking_series", "Session %{position} of %{count}",
       position: session.position,
@@ -81,6 +89,9 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
 
   # Where the session is: its join link, the promise of one when its room is
   # still being made, or its location; or that it is no longer happening.
+  defp place(%{cancelled: true, package: true}, _audience, _opts),
+    do: {:text, dgettext("emails_booking_series", "This date has been cancelled.")}
+
   defp place(%{cancelled: true}, _audience, _opts),
     do: {:text, dgettext("emails_booking_series", "This session has been cancelled.")}
 

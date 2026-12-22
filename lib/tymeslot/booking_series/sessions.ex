@@ -32,6 +32,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   """
 
   alias Tymeslot.BookingSeries.Cancel
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
@@ -114,7 +115,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   `Cancel.cancellable?/2`, as for the booker), whether it is still an open
   request, the payment taken for it (nil when none was taken), and the
   refund cancelling the remaining sessions makes by default
-  (`Cancel.remaining_share_cents/3`, 0 without a payment).
+  (`Price.remaining_share_cents/3`, 0 without a payment).
   """
   @spec for_organizer(SeriesSchema.t(), DateTime.t()) :: organizer_overview()
   def for_organizer(%SeriesSchema{} = series, now \\ Clock.utc_now()) do
@@ -164,7 +165,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   defp remaining_refund(_series, nil, _count), do: 0
 
   defp remaining_refund(series, payment, count),
-    do: Cancel.remaining_share_cents(series, payment, count)
+    do: Price.remaining_share_cents(series, payment, count)
 
   defp session(%Meeting{} = meeting, organizer_profile, open_request, now) do
     status = status(meeting, true, now)

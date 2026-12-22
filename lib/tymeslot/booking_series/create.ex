@@ -27,7 +27,14 @@ defmodule Tymeslot.BookingSeries.Create do
   A full session, or one the booker already has a seat in, refuses the
   whole series. No seat sends a confirmation of its own.
 
-  On a paid one-to-one type (a paid group type offers no series) every
+  A package (`Plan.package/3`) is such a series of every date the host
+  planned. Its dates are read again under the schedule lock, which the host's
+  own changes to them take too, and a package that is no longer the one the
+  booker was shown is refused as `:package_changed`. A paid package is
+  refused before anything is written (`refuse_paid_package/1`): its seats
+  would be booked without the payment.
+
+  On a paid one-to-one type (no other paid group type offers a series) every
   session is held `awaiting_payment` instead, with nothing else done for it
   and no confirmation scheduled, and once the series commits one Stripe
   Checkout is opened for all of them (`Tymeslot.BookingSeries.Payment`).
@@ -69,6 +76,7 @@ defmodule Tymeslot.BookingSeries.Create do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesAccess
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
   alias Tymeslot.Timezones
 
@@ -117,9 +125,10 @@ defmodule Tymeslot.BookingSeries.Create do
     booking_data = Prepare.common(meeting_params, form_data)
 
     with :ok <- Prepare.validate_custom_field_answers(booking_data),
-         :ok <- ensure_offered(booking_data),
+         :ok <- ensure_offered(booking_data, Map.get(meeting_params, :series)),
          :ok <- refuse_guests(booking_data),
          :ok <- Prepare.validate_admission(booking_data),
+         :ok <- refuse_paid_package(booking_data),
          {:ok, plan} <- plan(booking_data, Map.get(meeting_params, :series)),
          {:ok, occurrences} <- check(plan, booking_data),
          :ok <- all_available(occurrences) do
@@ -131,14 +140,25 @@ defmodule Tymeslot.BookingSeries.Create do
 
   # `SeriesAccess.offered?/1` asks the host's plan, so it is asked once.
   # A booking made without a type (or for a type that is not the host's,
-  # refused by the admission check next) has no series to book.
-  defp ensure_offered(%{meeting_type: nil, meeting_type_id: nil}),
+  # refused by the admission check next) has no series to book. A package the
+  # host has since made something else is the booker's page being out of date.
+  defp ensure_offered(%{meeting_type: nil, meeting_type_id: nil}, _request),
     do: {:error, :series_not_offered}
 
-  defp ensure_offered(%{meeting_type: nil}), do: :ok
+  defp ensure_offered(%{meeting_type: nil}, _request), do: :ok
 
-  defp ensure_offered(%{meeting_type: %MeetingTypeSchema{} = type}) do
+  defp ensure_offered(%{meeting_type: %MeetingTypeSchema{series_mode: mode}}, %{mode: :package})
+       when mode != :package,
+       do: {:error, :package_changed}
+
+  defp ensure_offered(%{meeting_type: %MeetingTypeSchema{} = type}, _request) do
     if SeriesAccess.offered?(type), do: :ok, else: {:error, :series_not_offered}
+  end
+
+  defp refuse_paid_package(%{meeting_type: type} = booking_data) do
+    if SeriesSettings.package?(type) and Prepare.paid?(booking_data),
+      do: {:error, :payments_unavailable},
+      else: :ok
   end
 
   # Guests are not invited to a series' sessions yet, so a series takes
@@ -216,6 +236,7 @@ defmodule Tymeslot.BookingSeries.Create do
 
     Repo.transaction(fn ->
       :ok = MeetingConflictQueries.lock_organizer_schedule(plan.organizer_user_id)
+      if not Plan.current?(plan), do: Repo.rollback(:package_changed)
       series = insert_series(plan, booking_data)
 
       {booked, pending} =
@@ -284,8 +305,8 @@ defmodule Tymeslot.BookingSeries.Create do
       mode: plan.mode,
       frequency: if(recurring?, do: type.series_frequency),
       interval: if(recurring?, do: type.series_interval),
-      occurrences_count: length(plan.starts),
-      first_start_at: Enum.min(plan.starts, DateTime),
+      occurrences_count: length(plan.sessions),
+      first_start_at: hd(plan.sessions).start,
       attendee_name: booking_data.form_data["name"],
       attendee_email: booking_data.form_data["email"],
       attendee_timezone: Timezones.normalize(plan.booker_tz),

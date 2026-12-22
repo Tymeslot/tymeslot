@@ -47,6 +47,7 @@ defmodule Tymeslot.Bookings.Errors do
           | :series_required
           | :overlapping_starts
           | :invalid_count
+          | :package_changed
           | :guests_not_allowed_on_series
           | :guests_over_sending_limit
           | {:occurrences_unavailable, [Occurrence.t()]}
@@ -98,6 +99,7 @@ defmodule Tymeslot.Bookings.Errors do
     series_required: :series_required,
     overlapping_starts: :overlapping_starts,
     invalid_count: :invalid_count,
+    package_changed: :package_changed,
     guests_not_allowed_on_series: :guests_not_allowed_on_series,
     guests_over_sending_limit: :guests_over_sending_limit
   }

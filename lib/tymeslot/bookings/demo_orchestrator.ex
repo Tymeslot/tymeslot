@@ -156,31 +156,32 @@ defmodule Tymeslot.Bookings.DemoOrchestrator do
 
   defp simulate(%{meeting_params: %{series: request}} = params, organizer, _start_time, rng)
        when is_map(request) do
-    with {:ok, starts} <- session_starts(params, request) do
-      sessions = Enum.map(starts, &%{mock_meeting(params, organizer, &1, rng) | uid: nil})
+    with {:ok, planned} <- planned_sessions(params, request) do
+      sessions = Enum.map(planned, &%{mock_meeting(params, organizer, &1, rng) | uid: nil})
       {:ok, %{series: %{uid: nil}, meetings: sessions}}
     end
   end
 
-  defp simulate(params, organizer, start_time, rng),
-    do: {:ok, mock_meeting(params, organizer, start_time, rng)}
+  defp simulate(params, organizer, start_time, rng) do
+    end_time = DateTime.add(start_time, params.meeting_params.duration, :minute)
+    {:ok, mock_meeting(params, organizer, %{start: start_time, end: end_time}, rng)}
+  end
 
   # Only a stored meeting type offers a series, so it is read from the
   # database, and planned as the real booking plans it.
-  defp session_starts(%{meeting_params: meeting_params, organizer_user_id: user_id}, request) do
+  defp planned_sessions(%{meeting_params: meeting_params, organizer_user_id: user_id}, request) do
     with type_id when is_integer(type_id) <- meeting_params[:meeting_type_id],
          %MeetingTypeSchema{} = type <- MeetingTypes.get_meeting_type(type_id, user_id),
          {:ok, plan} <- Plan.for_request(type, request, duration_minutes: meeting_params.duration) do
-      {:ok, plan.starts}
+      {:ok, plan.sessions}
     else
       {:error, reason} -> {:error, Errors.classify_error(reason)}
       _no_type -> {:error, :series_not_offered}
     end
   end
 
-  defp mock_meeting(params, organizer, start_time, rng) do
+  defp mock_meeting(params, organizer, %{start: start_time, end: end_time}, rng) do
     %{meeting_params: meeting_params, form_data: form_data} = params
-    end_time = DateTime.add(start_time, meeting_params.duration, :minute)
     now = Clock.utc_now()
 
     meeting =

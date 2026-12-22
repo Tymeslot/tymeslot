@@ -23,6 +23,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   """
 
   alias Ecto.Changeset
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Money
@@ -326,18 +327,18 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   @doc """
   What a host's cancellation of one booking refunds by default: the
   remaining balance, or, when the payment paid for a whole series, one
-  session's price (`unit_price_cents` snapshotted on the series), capped at
-  what remains. A series payment whose series is gone falls back to the
+  session's share of it (`Price.remaining_share_cents/3`). A series payment whose series is gone falls back to the
   remaining balance.
   """
   @spec default_cancellation_refund_cents(BookingPaymentSchema.t()) :: non_neg_integer()
   def default_cancellation_refund_cents(%BookingPaymentSchema{series_id: id} = payment)
       when is_binary(id) do
-    remaining = refundable_remaining_cents(payment)
-
     case Repo.preload(payment, :series).series do
-      %{unit_price_cents: unit} when is_integer(unit) and unit > 0 -> min(unit, remaining)
-      _gone -> remaining
+      %{unit_price_cents: unit} = series when is_integer(unit) and unit > 0 ->
+        Price.remaining_share_cents(series, payment, 1)
+
+      _gone ->
+        refundable_remaining_cents(payment)
     end
   end
 

@@ -48,6 +48,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.Meetings.Telemetry
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
   alias Tymeslot.MeetingTypes.SeriesSettings
@@ -146,8 +147,9 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   A package takes no date once one has started or someone is booked, nor
   more than a series may have (`PackageDates.check_can_add/2`). That is
-  decided under the organiser's schedule lock, in the transaction that
-  stores the session, so no booking can land in between.
+  decided for the type as it is then stored, whatever `meeting_type` says,
+  under the organiser's schedule lock and in the transaction that stores the
+  session, so no booking can land in between.
 
   Once it is stored, its calendar event, reminders and video room are
   scheduled exactly as for a slot a first booking created, and a one-off
@@ -193,7 +195,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
     Repo.transaction(fn ->
       :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
 
-      with :ok <- PackageDates.check_can_add(meeting_type, now),
+      with {:ok, stored} <- stored_type(meeting_type),
+           :ok <- PackageDates.check_can_add(stored, now),
            {:ok, session} <-
              Scheduling.create_group_meeting_with_conflict_check(attrs,
                enforce_booking_limits: false
@@ -203,6 +206,13 @@ defmodule Tymeslot.Meetings.PlannedSessions do
         {:error, reason} -> Repo.rollback(reason)
       end
     end)
+  end
+
+  defp stored_type(%{id: id, user_id: user_id}) do
+    case MeetingTypes.get_meeting_type(id, user_id) do
+      nil -> {:error, :not_found}
+      stored -> {:ok, stored}
+    end
   end
 
   @doc """
