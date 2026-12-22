@@ -48,6 +48,7 @@ defmodule Tymeslot.Bookings.Errors do
           | :overlapping_starts
           | :invalid_count
           | :package_changed
+          | :part_of_package
           | :guests_not_allowed_on_series
           | :guests_over_sending_limit
           | {:occurrences_unavailable, [Occurrence.t()]}

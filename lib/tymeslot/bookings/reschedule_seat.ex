@@ -34,6 +34,9 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   duration, type and organiser; the booking page it was submitted from must
   belong to that organiser.
 
+  One date of a package is refused with `{:error, :part_of_package}`: only
+  its host moves it, with everyone on it (`Tymeslot.Meetings.SessionMove`).
+
   ## A move off the old meeting's last seat
 
   When the mover is the old meeting's only live seat, the old meeting is
@@ -68,6 +71,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Bookings.Validation
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
@@ -103,6 +107,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
          :ok <- ensure_live(participant),
          {:ok, old_meeting} <- MeetingQueries.get_meeting(participant.meeting_id),
          :ok <- ensure_same_organizer(old_meeting, organizer_user_id),
+         :ok <- PackageSeat.check_separate(participant),
          :ok <- check_movable(old_meeting) do
       meeting_type = resolve_meeting_type(old_meeting)
       # A series seat may move as far as the series reaches, past the window.

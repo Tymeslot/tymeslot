@@ -8,6 +8,7 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.RescheduleSeat
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Demo
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.SeatLookup
@@ -79,12 +80,15 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   `organizer_user_id`'s: a seat on another organiser's meeting (a hand-edited
   username) has none. A seat of this organiser's whose type has since been
   deleted, or no longer takes group bookings, cannot be moved at all, and is
-  `{:error, :seat_not_movable}`, the refusal the move itself would give.
+  `{:error, :seat_not_movable}`, the refusal the move itself would give, as is
+  `{:error, :part_of_package}` for one date of a package.
   """
   @spec seat_move_context(String.t() | nil, integer() | nil) ::
-          {:ok, SeatMoveContext.t()} | {:error, SeatLookup.dead_end() | :seat_not_movable}
+          {:ok, SeatMoveContext.t()}
+          | {:error, SeatLookup.dead_end() | :seat_not_movable | :part_of_package}
   def seat_move_context(seat_token, organizer_user_id) when is_binary(seat_token) do
     with {:ok, seat} <- Meetings.fetch_live_seat(seat_token),
+         :ok <- PackageSeat.check_separate(seat.participant),
          {:ok, meeting_type} <- seat_meeting_type(seat, organizer_user_id) do
       {:ok, SeatMoveContext.new(seat_token, seat, meeting_type)}
     end

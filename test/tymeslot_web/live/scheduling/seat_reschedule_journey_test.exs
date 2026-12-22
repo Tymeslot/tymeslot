@@ -372,6 +372,28 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
     end
   end
 
+  @tag :capture_log
+  test "one date of a package is refused on arrival, saying they belong together", %{
+    conn: conn,
+    user: user,
+    profile: profile,
+    seat: seat
+  } do
+    package =
+      insert(:booking_series, organizer_user: user, mode: :package, frequency: nil, interval: nil)
+
+    seat |> Changeset.change(series_id: package.id, series_position: 1) |> Repo.update!()
+
+    assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
+             live(
+               conn,
+               "/#{profile.username}/group-session?timezone=UTC&reschedule_seat_token=#{seat.management_token}"
+             )
+
+    assert to == "/#{profile.username}?timezone=UTC"
+    assert flash["error"] =~ "only the whole package"
+  end
+
   describe "the page a seat move opens on" do
     @tag :capture_log
     test "a hand-edited slug does not move the page off the seat's own type", %{

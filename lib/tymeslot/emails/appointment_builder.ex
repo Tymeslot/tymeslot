@@ -44,7 +44,8 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   For a `:participant` recipient this overlays their own name, email, phone,
   company, message, timezone, locale, custom-field answers, tokenised seat
   URLs and their seat's own calendar identity (UID and SEQUENCE) onto the
-  meeting before the payload is built. `:attendee` recipients see the
+  meeting before the payload is built. A date of a package has no seat URLs;
+  its `:package_url` is the page managing all the dates. `:attendee` recipients see the
   meeting unchanged. See `Recipient.as_seen_by/2`.
   """
   @spec from_meeting(MeetingSchema.t(), Recipient.t(), map() | nil) ::
@@ -55,6 +56,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     |> build(reminder_interval)
     |> with_seat_payment(recipient)
     |> with_seat_calendar(recipient)
+    |> with_package_url(meeting, recipient)
   end
 
   @doc """
@@ -193,6 +195,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     %{
       cancel_url: nil,
       reschedule_url: nil,
+      package_url: nil,
       view_url: nil,
       calendar_ics_url: nil,
       google_calendar_url: nil,
@@ -252,6 +255,12 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   end
 
   defp with_seat_calendar(details, _recipient), do: details
+
+  defp with_package_url(details, _meeting, %Recipient{package: nil}), do: details
+
+  defp with_package_url(details, meeting, %Recipient{package: package}),
+    do:
+      Map.put(details, :package_url, MeetingLinks.series_url(package, organizer_profile(meeting)))
 
   # The organiser's chosen clock, resolved once per payload rather than per
   # template. Deliberately namespaced away from the plain `:time_format` key the

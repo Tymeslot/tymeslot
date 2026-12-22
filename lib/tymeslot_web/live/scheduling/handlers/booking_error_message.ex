@@ -204,6 +204,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  def message(:part_of_package) do
+    dgettext(
+      "booking_errors",
+      "The dates of a package belong together. A single date can't be moved or cancelled, only the whole package."
+    )
+  end
+
   def message(:seat_time_unchanged) do
     dgettext(
       "booking_errors",

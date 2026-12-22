@@ -20,6 +20,9 @@ defmodule Tymeslot.BookingSeries.Sessions do
       its own cancel link;
     * `:awaiting_payment` - held for the series' checkout, no links.
 
+  A date of a package has no links in any state: its booker can only cancel
+  everything still to come.
+
   `upcoming` counts the sessions "Cancel all remaining" cancels, by the
   rule `Tymeslot.BookingSeries.Cancel` itself applies
   (`Cancel.cancellable?/2`), so the page never promises a different
@@ -226,6 +229,8 @@ defmodule Tymeslot.BookingSeries.Sessions do
   end
 
   defp seat_links(_meeting, _seat_without_token), do: nil
+
+  defp urls(%{reschedule_url: nil, cancel_url: nil}), do: nil
 
   defp urls(%{reschedule_url: reschedule_url, cancel_url: cancel_url}),
     do: %{reschedule_url: reschedule_url, cancel_url: cancel_url}

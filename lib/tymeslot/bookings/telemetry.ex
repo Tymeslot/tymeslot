@@ -62,6 +62,7 @@ defmodule Tymeslot.Bookings.Telemetry do
     :group_meeting_not_reschedulable,
     :managed_by_host,
     :seat_not_movable,
+    :part_of_package,
     :seat_time_unchanged,
     :invalid_datetime,
     :invalid_date,

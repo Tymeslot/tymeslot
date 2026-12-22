@@ -92,6 +92,8 @@ defmodule Tymeslot.Emails.Shared.TextBodyHelper do
         for {label, url} <- [
               {dgettext("emails", "Reschedule:"), Map.get(appointment_details, :reschedule_url)},
               {dgettext("emails", "Cancel:"), Map.get(appointment_details, :cancel_url)},
+              {dgettext("emails", "Manage your package:"),
+               Map.get(appointment_details, :package_url)},
               {dgettext("emails", "Open in dashboard:"),
                Map.get(appointment_details, :dashboard_url)}
             ],

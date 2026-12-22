@@ -7,10 +7,13 @@ defmodule TymeslotWeb.SeatControllerTest do
   import Tymeslot.AvailabilityTestHelpers, only: [open_schedule_for: 1]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.PackageTestHelpers
 
   alias Ecto.Changeset
+  alias Phoenix.Flash
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.BookingSeriesTestHelpers
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.ParticipantQueries
@@ -81,6 +84,25 @@ defmodule TymeslotWeb.SeatControllerTest do
     meeting
     |> Changeset.change(%{start_time: start, end_time: DateTime.add(start, 30, :minute)})
     |> Repo.update!()
+  end
+
+  test "a date of a package leads to the page of the whole package, unchanged", %{conn: conn} do
+    TestMocks.setup_email_mocks()
+    host = BookingSeriesTestHelpers.host()
+    type = package_type(host)
+    for days <- [5, 12], do: plan!(type, at(days))
+    {:ok, %{series: series, participants: [seat, _second]}} = book_package(type, [at(5), at(12)])
+
+    token = seat.management_token
+    {got, posted} = get_and_post(conn, token)
+    moving = conn |> recycle() |> get(~p"/seat/#{token}/reschedule")
+
+    for response <- [got, posted, moving] do
+      assert redirected_to(response) == "/#{host.profile.username}/series/#{series.uid}"
+      assert Flash.get(response.assigns.flash, :error) =~ "only the whole package"
+    end
+
+    assert Repo.reload!(seat).cancelled_at == nil
   end
 
   describe "the organiser's legal links" do
