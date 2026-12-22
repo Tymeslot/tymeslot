@@ -250,6 +250,40 @@ defmodule Tymeslot.Meetings.PackageDatesTest do
       assert Repo.reload!(single).series_mode == nil
     end
 
+    # Another tab still holds the type as it was before it became a package.
+    test "is judged by the type as stored, not as the form last read it", ctx do
+      stale = %{ctx.package | series_mode: nil}
+      insert(:participant, meeting: ctx.first)
+
+      changes = [
+        %{series_mode: :flexible, series_min_occurrences: 2, series_max_occurrences: 5},
+        %{fixed_dates: false},
+        %{max_participants: 1}
+      ]
+
+      # Nothing is upcoming but the first date, now running, so only the
+      # people on it stand in the way.
+      {:ok, _cancelled} = PlannedSessions.cancel(ctx.second, ctx.user.id, withdraw: true)
+      times!(ctx.first, ago(10), DateTime.add(ago(10), 60, :minute))
+
+      for change <- changes do
+        assert {:error, changeset} = MeetingTypes.update_meeting_type(stale, change)
+        assert errors_on(changeset).series_mode == [@refusal]
+      end
+
+      assert %{series_mode: :package, fixed_dates: true, max_participants: 3} =
+               Repo.reload!(ctx.package)
+    end
+
+    test "can be saved from a stale form that leaves the package as it is", ctx do
+      stale = %{ctx.package | series_mode: nil}
+      insert(:participant, meeting: ctx.first)
+
+      assert {:ok, _type} = MeetingTypes.update_meeting_type(stale, %{series_mode: :package})
+      assert {:ok, _type} = MeetingTypes.update_meeting_type(stale, %{max_participants: 6})
+      assert Repo.reload!(ctx.package).series_mode == :package
+    end
+
     test "can change while nobody is, and other settings always", ctx do
       assert {:ok, %{series_mode: nil} = single} =
                MeetingTypes.update_meeting_type(ctx.package, %{series_mode: nil})
