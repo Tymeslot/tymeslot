@@ -18,6 +18,7 @@ defmodule Tymeslot.Agenda do
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Utils.DateTimeUtils
 
@@ -194,14 +195,15 @@ defmodule Tymeslot.Agenda do
   end
 
   # Who a booking is with. A group meeting has no attendee: one live
-  # participant is named, several are counted (the list query loads only the
-  # live ones). A meeting the host manages (`HostManaged.managed?/1`) names no
+  # participant is named, with a "+3" for the guests they bring, and several
+  # are counted with their guests (the list query loads only the live ones,
+  # `Seats.seats_taken/2` says who counts). A meeting the host manages (`HostManaged.managed?/1`) names no
   # one, as on the calendar grid: its attendee is only the first of its
   # guests, so naming them would read as if they had booked it.
   defp who(meeting) do
     cond do
       HostManaged.managed?(meeting) -> nil
-      Meetings.group?(meeting) -> participants_label(meeting.participants)
+      Meetings.group?(meeting) -> participants_label(meeting)
       true -> presence(meeting.attendee_name)
     end
   end
@@ -219,14 +221,20 @@ defmodule Tymeslot.Agenda do
   defp participants_email([participant]), do: presence(participant.email)
   defp participants_email(_participants), do: nil
 
-  defp participants_label([participant]), do: presence(participant.name)
+  defp participants_label(%{participants: []}), do: nil
 
-  defp participants_label(participants) when is_list(participants) and participants != [] do
-    count = length(participants)
-    dngettext("dashboard_home", "%{count} participant", "%{count} participants", count)
+  defp participants_label(%{participants: participants, guests: guests}) do
+    case {participants, Seats.seats_taken(participants, guests)} do
+      {[participant], 1} ->
+        presence(participant.name)
+
+      {[participant], people} ->
+        "#{participant.name} +#{people - 1}"
+
+      {_several, people} ->
+        dngettext("dashboard_home", "%{count} participant", "%{count} participants", people)
+    end
   end
-
-  defp participants_label(_none), do: nil
 
   defp event_target(event), do: {:external, event.calendar_integration_id, event.uid}
 
