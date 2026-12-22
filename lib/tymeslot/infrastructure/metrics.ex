@@ -7,6 +7,7 @@ defmodule Tymeslot.Infrastructure.Metrics do
   require Logger
 
   alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
 
@@ -67,6 +68,10 @@ defmodule Tymeslot.Infrastructure.Metrics do
 
   @doc """
   Tracks HTTP request metrics.
+
+  The event's `url` carries the host's `HostLabel`, not the host. For a request
+  pinned to an address, pass the URL under its own hostname: the label of an
+  address matches no other line about the server.
   """
   @spec track_http_request(String.t(), String.t(), integer(), number()) :: :ok
   def track_http_request(method, url, status_code, duration_ms) do
@@ -205,10 +210,17 @@ defmodule Tymeslot.Infrastructure.Metrics do
     # (Telegram's `bot<id>:<secret>`, a CalDAV/feed token) never reaches
     # telemetry metadata in the first place — logging is not the only
     # consumer of this event. The query string is dropped outright rather
-    # than redacted piecemeal.
+    # than redacted piecemeal. The host is replaced by its label for the same
+    # reason: a customer's own server can identify them.
     uri = URI.parse(url)
 
-    URI.to_string(%{uri | userinfo: nil, path: redact_path(uri.path), query: nil})
+    URI.to_string(%{
+      uri
+      | userinfo: nil,
+        host: HostLabel.label(uri.host),
+        path: redact_path(uri.path),
+        query: nil
+    })
   end
 
   defp sanitize_url(url), do: inspect(url)
@@ -250,7 +262,8 @@ defmodule Tymeslot.Infrastructure.Metrics do
       %{host: host, path: path} = request_target(metadata[:url])
 
       # Log host and path only — the query string carries calendar ids and
-      # time-range parameters that are noisy and needlessly identifying.
+      # time-range parameters that are noisy and needlessly identifying. The
+      # host is already a label (`sanitize_url/1`).
       Logger.warning("HTTP request issue",
         method: metadata[:method],
         host: host,
@@ -327,7 +340,7 @@ defmodule Tymeslot.Infrastructure.Metrics do
         ) :: :ok
   def handle_circuit_breaker_event(_event_name, _measurements, metadata, _config) do
     Logger.warning("Circuit breaker state changed",
-      breaker: metadata[:breaker],
+      breaker: HostLabel.process_name(metadata[:breaker]),
       old_state: metadata[:old_state],
       new_state: metadata[:new_state]
     )
@@ -354,6 +367,7 @@ defmodule Tymeslot.Infrastructure.Metrics do
   defp alert_breaker_open(metadata) do
     context = %{
       breaker: breaker_label(metadata[:breaker]),
+      breaker_log_name: to_string(HostLabel.process_name(metadata[:breaker])),
       old_state: metadata[:old_state],
       failure_count: metadata[:failure_count],
       last_error: metadata[:last_error],
@@ -377,7 +391,9 @@ defmodule Tymeslot.Infrastructure.Metrics do
   defp iso8601(nil), do: nil
 
   # Statically supervised breakers are named by an atom; per-host breakers
-  # by their registry key, which names the provider and host.
+  # by their registry key, which names the provider and host. The operator
+  # needs the host to know which server is down; `breaker_log_name` is the
+  # name the log lines about the same breaker carry.
   defp breaker_label(name) when is_atom(name), do: Atom.to_string(name)
   defp breaker_label({:via, Registry, {_registry, key}}), do: inspect(key)
   defp breaker_label(name), do: inspect(name)

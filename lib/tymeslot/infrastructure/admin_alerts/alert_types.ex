@@ -87,6 +87,17 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   end
 
   @doc """
+  An alert's metadata as its log line carries it. A breaker's name can hold
+  the host of a customer's server, which the operator's email names and the
+  log does not, so the log takes `:breaker_log_name` in its place.
+  """
+  @spec log_metadata(atom(), map()) :: map()
+  def log_metadata(:circuit_breaker_open, %{breaker_log_name: name} = metadata),
+    do: Map.put(metadata, :breaker, name)
+
+  def log_metadata(_type, metadata), do: metadata
+
+  @doc """
   The reason as `AdminAlerts.report/2` flattens it into the metadata: the
   normalised message, falling back to the bare code. For a provider's messages
   and keys, so they read a reason the way Core's do.

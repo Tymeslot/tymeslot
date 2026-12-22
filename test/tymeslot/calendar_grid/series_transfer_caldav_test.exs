@@ -20,6 +20,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferCalDAVTest do
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
@@ -28,6 +29,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferCalDAVTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.EnqueuedJobs
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   setup :verify_on_exit!
@@ -438,6 +440,31 @@ defmodule Tymeslot.CalendarGrid.SeriesTransferCalDAVTest do
       assert deleted == copies
       assert {:ok, _row} = ProviderCalendarEventQueries.get_by_uid(source.id, occurrence.uid)
       assert EnqueuedJobs.for_user(user) == []
+    end
+
+    test "a stale copy that cannot be deleted again is logged without its address", %{
+      user: user,
+      destination: destination,
+      occurrence: occurrence
+    } do
+      expect_put(ok(201))
+
+      # The original changed since it was read, and the copy made of it is
+      # refused its delete.
+      stub(Tymeslot.HTTPClientMock, :delete, fn url, _headers, _opts ->
+        if url == @series_url, do: ok(412), else: ok(403)
+      end)
+
+      LogCapture.attach(scope: :test)
+
+      assert {:ok, %{uid: uid, source: :left_behind}} =
+               move(user, occurrence, destination, "/dav/team/")
+
+      event = LogCapture.await_log("could not take back a copy")
+
+      assert event.meta.copy_url ==
+               "https://#{Redactor.fingerprint("dest.example.net")}/dav/" <>
+                 "#{Redactor.fingerprint("team")}/#{Redactor.fingerprint(uid)}.ics"
     end
 
     test "an original the source will not delete is left behind, and the copy kept", %{

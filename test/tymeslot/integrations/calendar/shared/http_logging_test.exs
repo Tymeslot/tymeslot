@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.HttpLoggingTest do
   @moduletag :integrations
   @moduletag :security
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
 
   # Distinctive enough that a match cannot be a coincidence, and nowhere near a
@@ -18,29 +19,44 @@ defmodule Tymeslot.Integrations.Calendar.Shared.HttpLoggingTest do
   @leak_canary "corr3ct-horse-batt3ry-staple"
 
   describe "loggable_url/2" do
-    test "keeps scheme and host and drops everything else by default" do
+    test "keeps the scheme and a fingerprint of the customer's host by default" do
       assert HttpLogging.loggable_url("https://mail.example.com/EWS/Exchange.asmx?a=1") ==
-               "https://mail.example.com"
+               "https://" <> Redactor.fingerprint("mail.example.com")
     end
 
-    test "keeps the path when the caller asks for it" do
-      assert HttpLogging.loggable_url("https://dav.example.com/cal/user/home/",
-               include_path: true
-             ) == "https://dav.example.com/cal/user/home/"
+    test "keeps the host of a shared provider readable" do
+      assert HttpLogging.loggable_url("https://p110-caldav.icloud.com/123456/calendars/") ==
+               "https://p110-caldav.icloud.com"
+    end
+
+    test "keeps the path's CalDAV structure and fingerprints what names the customer" do
+      url =
+        "https://dav.example.com/remote.php/dav/calendars/alice%40example.com/personal/uid-1.ics"
+
+      logged = HttpLogging.loggable_url(url, include_path: true)
+
+      assert logged ==
+               "https://#{Redactor.fingerprint("dav.example.com")}/remote.php/dav/calendars/" <>
+                 "#{Redactor.fingerprint("alice%40example.com")}/" <>
+                 "#{Redactor.fingerprint("personal")}/#{Redactor.fingerprint("uid-1")}.ics"
+
+      for secret <- ["example", "alice", "personal", "uid-1"], do: refute(logged =~ secret)
     end
 
     test "drops userinfo whether or not the path is kept" do
       url = "https://svc:#{@leak_canary}@dav.example.com/cal/user/"
 
-      assert HttpLogging.loggable_url(url) == "https://dav.example.com"
+      origin = "https://" <> Redactor.fingerprint("dav.example.com")
+
+      assert HttpLogging.loggable_url(url) == origin
 
       assert HttpLogging.loggable_url(url, include_path: true) ==
-               "https://dav.example.com/cal/user/"
+               "#{origin}/#{Redactor.fingerprint("cal")}/#{Redactor.fingerprint("user")}/"
     end
 
     test "renders a URL with no path as its origin even when the path is wanted" do
       assert HttpLogging.loggable_url("https://dav.example.com", include_path: true) ==
-               "https://dav.example.com"
+               "https://" <> Redactor.fingerprint("dav.example.com")
     end
 
     test "reports a URL it cannot reduce rather than echoing it" do

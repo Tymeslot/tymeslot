@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsSplitSeriesTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
+  alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
   alias Tymeslot.Test.LogCapture
 
   setup :verify_on_exit!
@@ -221,7 +222,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsSplitSeriesTest do
       assert {:ok, %{tail: %{uid: _uid}}} = split_series(occurrence())
 
       assert_received {:put, first_tail_url, _tail, nil, "*"}
-      assert_receive {:captured_log, %{level: :warning, meta: %{tail_url: ^first_tail_url}}}
+      logged_url = HttpLogging.loggable_url(first_tail_url, include_path: true)
+      refute logged_url =~ "example"
+      assert_receive {:captured_log, %{level: :warning, meta: %{tail_url: ^logged_url}}}
     end
 
     test "a tail that cannot be created leaves the series alone" do

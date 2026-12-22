@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.RedirectLocation
   alias Tymeslot.Integrations.Video.Providers.SsrfOptions
   alias Tymeslot.Integrations.Video.TemplateConfig
@@ -254,7 +255,8 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   end
 
   @doc """
-  Reduces a URL to its scheme and host for logging, dropping the room path.
+  Reduces a URL to its scheme and its host's `HostLabel` for logging, dropping
+  the room path.
 
   Callers reach this on a failure path, where the URL may be whatever they
   were handed rather than a parsed one, so anything that is not a string
@@ -264,7 +266,7 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoom do
   @spec mask_url(any()) :: String.t()
   def mask_url(url) when is_binary(url) do
     uri = URI.parse(url)
-    "#{uri.scheme}://#{uri.host}/..."
+    "#{uri.scheme}://#{HostLabel.label(uri.host)}/..."
   end
 
   def mask_url(_url), do: "none"
