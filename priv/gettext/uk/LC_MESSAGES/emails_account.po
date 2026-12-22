@@ -1016,3 +1016,8 @@ msgstr "Tymeslot також надіслав до Google запит на від�
 #, elixir-autogen, elixir-format
 msgid "Your %{provider} account was disconnected from sending"
 msgstr "Ваш обліковий запис %{provider} від'єднано від надсилання листів"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your account has reached its provider's sending limit"
+msgstr "ваш обліковий запис досяг ліміту надсилання, встановленого провайдером"

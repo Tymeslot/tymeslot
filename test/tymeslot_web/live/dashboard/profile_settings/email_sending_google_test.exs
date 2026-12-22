@@ -15,6 +15,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingGoogleTest do
   import Tymeslot.Test.OAuthProviderStub, only: [authorise_params: 1, stub_provider: 1]
 
   alias Phoenix.Flash
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Sender, SendingIdentitySchema}
   alias Tymeslot.Repo
@@ -59,6 +61,27 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingGoogleTest do
     assert Repo.get_by(SendingIdentitySchema, user_id: user.id) == nil
   end
 
+  test "an account at its sending limit says the limit lifts by itself",
+       %{conn: conn, user: user} do
+    stub_google("openid #{@send_scope}", fn conn ->
+      conn
+      |> Conn.put_status(429)
+      |> ReqTest.json(%{
+        "error" => %{"message" => "User-rate limit exceeded.  (Mail sending)"}
+      })
+    end)
+
+    {:ok, view, _html} = open_smtp_settings(conn)
+    choose(view, "google")
+
+    conn = connect_google(conn, view)
+
+    assert Flash.get(conn.assigns.flash, :error) =~
+             "Your Google account has reached its sending limit."
+
+    assert Repo.get_by(SendingIdentitySchema, user_id: user.id) == nil
+  end
+
   test "shows each account the instance offers, and only those", %{conn: conn} do
     {:ok, view, _html} = open_smtp_settings(conn)
     assert has_element?(view, "#sending-method-google", "Google account")
@@ -82,7 +105,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingGoogleTest do
     })
   end
 
-  defp stub_google(scope) do
+  defp stub_google(scope, send_reply \\ %{"id" => "message-1"}) do
     stub_provider(%{
       "/token" => %{
         "access_token" => "access",
@@ -92,7 +115,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingGoogleTest do
         "id_token" =>
           id_token(%{"sub" => "account", "email" => "holly@gmail.com", "name" => "Holly"})
       },
-      "/gmail/v1/users/me/messages/send" => %{"id" => "message-1"}
+      "/gmail/v1/users/me/messages/send" => send_reply
     })
   end
 

@@ -616,3 +616,8 @@ msgstr "Il tuo account %{provider} invia conferme di prenotazione, promemoria, a
 #, elixir-autogen, elixir-format
 msgid "Your %{provider} account was disconnected and Tymeslot deleted its access."
 msgstr "Il tuo account %{provider} è stato scollegato e Tymeslot ha eliminato il proprio accesso."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account has reached its sending limit. It can send again once %{provider} lifts the limit, which can take several hours."
+msgstr "Il tuo account %{provider} ha raggiunto il limite di invio. Potrà inviare di nuovo quando %{provider} rimuoverà il limite: possono volerci diverse ore."

@@ -36,7 +36,13 @@ defmodule Tymeslot.EmailSending.Google.Gmail do
   end
 
   defp refusal_error(401, _reason, _message), do: :access_token_rejected
-  defp refusal_error(429, _reason, _message), do: :rate_limited
+
+  # Sending too fast passes in moments; the account's own limit on sending can
+  # last for hours. The reason is the same for both, and only the text tells.
+  defp refusal_error(429, _reason, message) do
+    if message =~ ~r/\(mail sending\)/i, do: :sending_limit_reached, else: :rate_limited
+  end
+
   defp refusal_error(403, reason, _message) when reason in @quota_reasons, do: :rate_limited
   # The owner took back the permission to send and left the rest.
   defp refusal_error(403, "insufficientPermissions", _message), do: :reconnect_required

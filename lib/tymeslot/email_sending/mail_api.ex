@@ -32,6 +32,7 @@ defmodule Tymeslot.EmailSending.MailApi do
           | :recipient_rejected
           | :no_mailbox
           | :rate_limited
+          | :sending_limit_reached
           | :provider_unavailable
           | :ambiguous_timeout
           | :delivery_failed

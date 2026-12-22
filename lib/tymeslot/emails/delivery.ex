@@ -151,6 +151,11 @@ defmodule Tymeslot.Emails.Delivery do
   defp user_delivery_result({:error, :recipient_rejected}, email),
     do: handle_delivery_error(:permanent, email, :recipient_rejected)
 
+  # Recorded for the owner by now. To the job it is one more rate limit to wait
+  # out, and the provider that answered it is working.
+  defp user_delivery_result({:error, :sending_limit_reached}, _email),
+    do: {:error, :rate_limited}
+
   defp user_delivery_result(result, email), do: handle_delivery_result(result, email)
 
   # `CircuitBreaker.call/3` is typed for every breaker's results, but the

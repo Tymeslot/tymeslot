@@ -24,7 +24,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
     "ambiguous_timeout" => :ambiguous_timeout,
     "delivery_failed" => :delivery_failed,
     "reconnect_required" => :reconnect_required,
-    "provider_unavailable" => :provider_unavailable
+    "provider_unavailable" => :provider_unavailable,
+    "sending_limit_reached" => :sending_limit_reached
   }
 
   # About the settings page rather than a method.
@@ -108,6 +109,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
     dgettext(
       "dashboard_email_sending",
       "%{provider} did not answer in time. It may have accepted the message; check before trying again.",
+      provider: provider
+    )
+  end
+
+  defp account(:sending_limit_reached, provider) do
+    dgettext(
+      "dashboard_email_sending",
+      "Your %{provider} account has reached its sending limit. It can send again once %{provider} lifts the limit, which can take several hours.",
       provider: provider
     )
   end

@@ -7,6 +7,7 @@ defmodule Tymeslot.EmailSending.Google.DeliveryTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :emails
   @moduletag :integration
@@ -21,6 +22,7 @@ defmodule Tymeslot.EmailSending.Google.DeliveryTest do
   alias Tymeslot.Emails.Delivery
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Sender, SendingIdentitySchema}
+  alias Tymeslot.Workers.EmailWorker
 
   @send_path "/gmail/v1/users/me/messages/send"
   @token_path "/token"
@@ -100,8 +102,7 @@ defmodule Tymeslot.EmailSending.Google.DeliveryTest do
         {"too many requests", 429, "rateLimitExceeded", "Too many", :rate_limited, :healthy},
         {"a quota refused with 403", 403, "userRateLimitExceeded", "Quota", :rate_limited,
          :healthy},
-        {"the account's daily sending limit", 403, "dailyLimitExceeded", "Limit", :rate_limited,
-         :healthy},
+        {"the app's daily quota", 403, "dailyLimitExceeded", "Limit", :rate_limited, :healthy},
         {"a permission taken back", 403, "insufficientPermissions", "Insufficient Permission",
          :reconnect_required, "reconnect_required"},
         {"an organisation's policy", 403, "domainPolicy", "Disabled", :delivery_failed,
@@ -118,6 +119,33 @@ defmodule Tymeslot.EmailSending.Google.DeliveryTest do
       assert {:error, unquote(result)} = sender |> email() |> Delivery.deliver(sender: sender)
       assert status(owner) == unquote(reported)
     end
+  end
+
+  # The job waits as for any rate limit, but the limit can outlast its retries,
+  # so the owner has to hear of it.
+  test "the account's own sending limit is retried, and its owner told", %{owner: owner} do
+    stub_refusal(
+      429,
+      "userRateLimitExceeded",
+      "User-rate limit exceeded.  Retry after 2026-12-23T08:00:00.000Z (Mail sending)"
+    )
+
+    sender = sender(owner)
+
+    for _attempt <- 1..4 do
+      assert {:error, :rate_limited} = sender |> email() |> Delivery.deliver(sender: sender)
+    end
+
+    assert status(owner) == "sending_limit_reached"
+
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{"action" => "send_custom_sender_failing", "category" => "sending_limit_reached"}
+    )
+
+    stub_provider(%{@send_path => %{"id" => "message-1"}})
+    assert {:ok, :accepted} = sender |> email() |> Delivery.deliver(sender: sender)
+    assert status(owner) == :healthy
   end
 
   test "a refused recipient is final and says nothing about the account", %{owner: owner} do

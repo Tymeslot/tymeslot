@@ -1016,3 +1016,8 @@ msgstr "Tymeslot ha anche chiesto a Google di revocare quell'accesso. In questo 
 #, elixir-autogen, elixir-format
 msgid "Your %{provider} account was disconnected from sending"
 msgstr "Il tuo account %{provider} è stato scollegato dall'invio email"
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your account has reached its provider's sending limit"
+msgstr "il tuo account ha raggiunto il limite di invio del provider"
