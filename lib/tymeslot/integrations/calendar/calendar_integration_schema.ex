@@ -261,6 +261,22 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     end
   end
 
+  @doc """
+  Whether the integration is a Google calendar awaiting reconnection because
+  its grant is gone. Nothing asks Google about one again
+  (`CalendarIntegrationQueries.without_expired_google_grants/1`), so nothing
+  but its owner can end it, and they are reminded once.
+  """
+  @spec expired_google_grant?(map()) :: boolean()
+  def expired_google_grant?(%{
+        provider: "google",
+        needs_reauth: true,
+        reauth_cause: :expired_grant
+      }),
+      do: true
+
+  def expired_google_grant?(_integration), do: false
+
   @doc false
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(calendar_integration, attrs) do

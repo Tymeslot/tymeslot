@@ -23,6 +23,11 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
   feed link is the whole connection, so it is removed and subscribed to again
   with the current link.
 
+  An owner is told once, when the integration is flagged. The exception is a
+  Google calendar whose grant is gone, which Tymeslot stops asking Google
+  about: its owner also gets one reminder a week later (`render_reminder/3`),
+  and the first email says so.
+
   Rendered in the recipient's locale.
   """
 
@@ -33,6 +38,7 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.{IntegrationLabels, IntegrationNotice}
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
   alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
@@ -47,6 +53,49 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
     RecipientLocale.with_user_locale(user, fn ->
       IntegrationNotice.email(user, copy(integration, kind))
     end)
+  end
+
+  @doc """
+  The reminder that follows the email of `render/3` a week later. Its reason,
+  steps and cost are the same; it is the last notice about the flag.
+  """
+  @spec render_reminder(
+          Tymeslot.Emails.EmailService.user_map(),
+          IntegrationLabels.integration(),
+          IntegrationLabels.kind()
+        ) :: Email.t()
+  def render_reminder(user, integration, kind) do
+    RecipientLocale.with_user_locale(user, fn ->
+      IntegrationNotice.email(user, reminder_copy(integration, kind))
+    end)
+  end
+
+  defp reminder_copy(integration, kind) do
+    provider = IntegrationLabels.provider_name(integration, kind)
+    name = IntegrationLabels.integration_name(integration, kind)
+
+    integration
+    |> copy(kind)
+    |> Map.merge(%{
+      subject:
+        dgettext("emails_integrations", "Reminder: reconnect your %{provider} integration",
+          provider: provider
+        ),
+      title: dgettext("emails_integrations", "Reminder: reconnect required"),
+      preheader:
+        dgettext(
+          "emails_integrations",
+          "Your %{integration} integration still needs reconnecting",
+          integration: name
+        ),
+      subtitle:
+        dgettext(
+          "emails_integrations",
+          "Your %{integration} integration stopped working a week ago and still needs reconnecting.",
+          integration: name
+        ),
+      footer: fix(integration, kind, provider, name).footer
+    })
   end
 
   defp copy(integration, kind) do
@@ -78,8 +127,18 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
       next: fix.steps,
       button: fix.button,
       settings_url: IntegrationLabels.settings_url(kind),
-      footer: fix.footer
+      footer: footer(integration, kind, fix)
     }
+  end
+
+  defp footer(integration, kind, fix) do
+    if kind == :calendar and CalendarIntegrationSchema.expired_google_grant?(integration),
+      do:
+        dgettext(
+          "emails_integrations",
+          "This notification is sent when an integration needs attention. If you have not reconnected it in a week, you will receive one reminder."
+        ),
+      else: fix.footer
   end
 
   # The stored reason is the English msgid of the sentence the dashboard badge
@@ -121,9 +180,9 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
 
   defp fix(_integration, kind, provider, name), do: reconnect_fix(kind, provider, name)
 
-  # The owner is not told again while the integration stays flagged: the reauth
-  # email goes out when the flag is set, and the unhealthy email is withheld
-  # from a flagged integration. Each fix says so with its own verb, in whole
+  # The owner is not told again while the integration stays flagged, bar the
+  # reminder of `render_reminder/3`: the reauth email goes out when the flag is
+  # set, and the unhealthy email is withheld from a flagged integration. Each fix says so with its own verb, in whole
   # sentences so that each translates as one.
   defp reconnect_fix(kind, provider, name) do
     %{

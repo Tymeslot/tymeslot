@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes
   alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   describe "reauth telemetry" do
@@ -139,6 +140,33 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
                "Der Zugriff auf das verbundene Konto ist abgelaufen oder wurde widerrufen. Bitte verbinden Sie die Integration erneut."
     end
 
+    test "schedules one reminder, a week on, for a Google calendar whose grant is gone" do
+      integration = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+
+      flagged_at = Repo.reload!(integration).reauth_flagged_at
+
+      assert [reminder] = reminders()
+      assert reminder.args["integration_id"] == integration.id
+      assert reminder.args["flagged_at"] == DateTime.to_iso8601(flagged_at)
+      assert DateTime.diff(reminder.scheduled_at, flagged_at, :day) == 7
+    end
+
+    test "schedules no reminder for any other flag" do
+      google = insert(:calendar_integration, provider: "google")
+      outlook = insert(:calendar_integration, provider: "outlook")
+      meet = insert(:video_integration, provider: "google_meet")
+
+      assert :ok = ReauthHandling.flag(:calendar, google, :rejected_credentials)
+      assert :ok = ReauthHandling.flag(:calendar, outlook, :expired_grant)
+      assert :ok = ReauthHandling.flag(:video, meet, :expired_grant)
+
+      assert length(all_enqueued(worker: EmailWorker)) == 3
+      assert reminders() == []
+    end
+
     # One sentence per operation rather than an interpolated action: only a
     # whole msgid can be looked up again when the dashboard renders it.
     test "Zoom's missing-scope reasons are msgids the dashboard can translate" do
@@ -231,6 +259,13 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
     |> Enum.filter(
       &(&1.args["action"] == "send_integration_reauth_notification" and
           &1.args["integration_id"] == integration.id)
+    )
+  end
+
+  defp reminders do
+    Enum.filter(
+      all_enqueued(worker: EmailWorker),
+      &(&1.args["action"] == "send_integration_reauth_reminder")
     )
   end
 end

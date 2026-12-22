@@ -4,6 +4,9 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Workers.EmailWorker
 
+  # The reminder's copy, and the first email's, say "a week".
+  @reauth_reminder_days 7
+
   @type entity_with_id :: %{required(:id) => pos_integer(), optional(atom()) => term()}
 
   @doc """
@@ -68,6 +71,45 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
         period: 30 * 24 * 60 * 60,
         fields: [:args, :queue],
         keys: [:action, :user_id, :integration_id, :integration_type]
+      ]
+    )
+    |> Helpers.insert(user_id: user.id, integration_id: integration.id, type: type)
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the one reminder that `integration` still needs reconnecting, a
+  week after it was flagged.
+
+  Carries the time of the flag, `reauth_flagged_at`, by which its handler
+  tells that the integration was reconnected in between, even if it has been
+  flagged again since: that flag has a reminder of its own.
+  """
+  @spec schedule_integration_reauth_reminder(
+          entity_with_id(),
+          %{
+            required(:id) => pos_integer(),
+            required(:reauth_flagged_at) => DateTime.t(),
+            optional(atom()) => term()
+          },
+          atom() | String.t()
+        ) :: :ok | {:error, term()}
+  def schedule_integration_reauth_reminder(user, integration, type) do
+    %{
+      "action" => "send_integration_reauth_reminder",
+      "user_id" => user.id,
+      "integration_id" => integration.id,
+      "integration_type" => to_string(type),
+      "flagged_at" => DateTime.to_iso8601(integration.reauth_flagged_at)
+    }
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 2,
+      scheduled_at: DateTime.add(integration.reauth_flagged_at, @reauth_reminder_days, :day),
+      unique: [
+        period: 30 * 24 * 60 * 60,
+        fields: [:args, :queue],
+        keys: [:action, :user_id, :integration_id, :integration_type, :flagged_at]
       ]
     )
     |> Helpers.insert(user_id: user.id, integration_id: integration.id, type: type)

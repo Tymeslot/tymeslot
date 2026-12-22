@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
@@ -248,7 +249,8 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   @doc """
   Marks an integration of `kind` `needs_reauth` with `message` (an untranslated
   msgid, see `t:cause/0`) as its sync error, and emails the owner when this
-  is a new flag.
+  is a new flag. The owner of a Google calendar whose grant is gone is also
+  sent one reminder a week later, if it is still flagged then.
 
   Only a false to true transition is news: re-flagging an integration the
   owner has already been told about would email them again about a problem
@@ -306,15 +308,23 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   # A uniqueness conflict is reported as :ok: an email for this flag is
   # already queued.
   defp notify(kind, updated) do
-    case EmailScheduler.schedule_integration_reauth_notification(
-           %{id: updated.user_id},
-           updated,
-           kind
-         ) do
-      :ok -> updated
+    owner = %{id: updated.user_id}
+
+    with :ok <- EmailScheduler.schedule_integration_reauth_notification(owner, updated, kind),
+         :ok <- schedule_reminder(kind, owner, updated) do
+      updated
+    else
       {:error, _reason} -> Repo.rollback(:notification_failed)
     end
   end
+
+  defp schedule_reminder(:calendar, owner, updated) do
+    if CalendarIntegrationSchema.expired_google_grant?(updated),
+      do: EmailScheduler.schedule_integration_reauth_reminder(owner, updated, :calendar),
+      else: :ok
+  end
+
+  defp schedule_reminder(:video, _owner, _updated), do: :ok
 
   defp cause_key(cause) when is_map_key(@causes, cause), do: cause
   defp cause_key(_unknown), do: @default_cause

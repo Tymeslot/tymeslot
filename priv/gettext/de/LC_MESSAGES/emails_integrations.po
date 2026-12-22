@@ -550,3 +550,28 @@ msgstr[1] "Ihre Integration %{integration} besteht seit mindestens %{count} Tage
 #, elixir-autogen, elixir-format
 msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
 msgstr "Der Kalender dieser Buchung ist nicht mehr in Ihrer Kalenderliste, daher hat Tymeslot den Termin dort weder angelegt noch geändert. Fügen Sie den Kalender wieder hinzu oder passen Sie den Termin in diesem Kalender selbst an."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect required"
+msgstr "Erinnerung: Erneutes Verbinden erforderlich"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect your %{provider} integration"
+msgstr "Erinnerung: Bitte verbinden Sie Ihre Integration %{provider} erneut"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "This notification is sent when an integration needs attention. If you have not reconnected it in a week, you will receive one reminder."
+msgstr "Diese Benachrichtigung wird verschickt, wenn eine Integration Ihre Aufmerksamkeit erfordert. Wenn Sie sie nach einer Woche noch nicht erneut verbunden haben, erhalten Sie eine einmalige Erinnerung."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration still needs reconnecting"
+msgstr "Ihre Integration %{integration} muss immer noch erneut verbunden werden"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
+msgstr "Ihre Integration %{integration} funktioniert seit einer Woche nicht mehr und muss immer noch erneut verbunden werden."
