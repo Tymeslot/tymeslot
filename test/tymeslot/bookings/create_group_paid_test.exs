@@ -13,8 +13,8 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
   alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
@@ -224,13 +224,15 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
     assert EnqueuedJobs.for_user(ctx.user) == []
   end
 
-  # The booking form prices its submit with `CreateGroup.seats_for/3`; the
+  # The booking form prices its submit with `BookerGuests.resolve/3`; the
   # hold must take, and the checkout charge, exactly those seats.
   test "a guest who is the booker takes no seat of their own, priced or held", ctx do
     expect_checkout()
     guests = ["One@Example.com ", "guest@example.com", "guest@example.com"]
 
-    assert CreateGroup.seats_for(guests, "one@example.com", ctx.meeting_type) == 2
+    assert %{guest_emails: guests}
+           |> BookerGuests.resolve("one@example.com", ctx.meeting_type)
+           |> BookerGuests.people() == 2
 
     assert {:ok, :payment_required, %{seat_hold: %{seats: 2} = hold}} =
              execute(ctx, "one@example.com", %{guest_emails: guests})
@@ -238,23 +240,30 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
     assert %{seats: 2, amount_cents: 4000} = SeatPaymentQueries.by_seat_hold_id(hold.id)
   end
 
-  describe "CreateGroup.seats_for/3" do
-    test "counts the booker alone with no guests", ctx do
-      assert CreateGroup.seats_for([], "one@example.com", ctx.meeting_type) == 1
-      assert CreateGroup.seats_for(nil, "one@example.com", ctx.meeting_type) == 1
+  describe "a type that asks for a number of guests" do
+    setup ctx do
+      meeting_type =
+        ctx.meeting_type
+        |> Changeset.change(guest_mode: :number, max_participants: 10)
+        |> Repo.update!()
+
+      %{meeting_type: meeting_type}
     end
 
-    test "drops invalid addresses and caps guests at the type's limit", ctx do
-      meeting_type = %{ctx.meeting_type | max_guests_per_booking: 2}
-      guests = ["a@example.com", "not-an-email", "b@example.com", "c@example.com"]
+    test "charges a booking of four for four, and seats all four once paid", ctx do
+      expect_checkout()
 
-      assert CreateGroup.seats_for(guests, "one@example.com", meeting_type) == 3
-    end
+      assert {:ok, :payment_required, %{seat_hold: %{seats: 4} = hold}} =
+               execute(ctx, "one@example.com", %{guest_count: 3})
 
-    test "counts no guests on a type that takes none", ctx do
-      meeting_type = %{ctx.meeting_type | allow_guests: false}
+      payment = SeatPaymentQueries.by_seat_hold_id(hold.id)
+      assert %{seats: 4, amount_cents: 8000} = payment
+      assert Seats.seats_left(Repo.get!(MeetingSchema, hold.meeting_id), 10) == 6
 
-      assert CreateGroup.seats_for(["a@example.com"], "one@example.com", meeting_type) == 1
+      assert :ok = CheckoutSessionCompleted.handle(checkout_event("evt_four", payment, %{}))
+
+      assert [%{unnamed_guests: 3}] = ParticipantQueries.list_live_for_meeting(hold.meeting_id)
+      assert Seats.seats_taken(hold.meeting_id) == 4
     end
   end
 

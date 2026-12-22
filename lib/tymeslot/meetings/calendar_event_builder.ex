@@ -43,7 +43,8 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   duplicates the invitation email Tymeslot already sends.
 
   Accepts an `:attendees` option (a list of `%{name:, email:}`-shaped
-  entries, defaulting to `[]`) used to list group-meeting participants in
+  entries, with `:unnamed_guests` for those they bring by number alone,
+  defaulting to `[]`) used to list group-meeting participants in
   the description. The builder is pure: it never loads the list itself, so
   callers looping over many meetings (calendar sync) must fetch it once per
   meeting and pass it in.
@@ -242,7 +243,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   # re-fetches the list, seat changes keep it current; this module never
   # loads it itself.
   defp attendee_identity_line(_meeting, attendees) when attendees != [] do
-    dgettext("emails_host", "Attendees (%{count}):", count: length(attendees)) <>
+    dgettext("emails_host", "Attendees (%{count}):", count: Enum.sum_by(attendees, &people/1)) <>
       "\n" <>
       Enum.map_join(attendees, "\n", &participant_line/1) <> "\n\n"
   end
@@ -255,15 +256,27 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
         name -> "#{name} <#{email}>"
       end
 
-    dgettext("emails_host", "Attendee: %{attendee}", attendee: identity) <> "\n\n"
+    dgettext("emails_host", "Attendee: %{attendee}", attendee: identity <> people_suffix(meeting)) <>
+      "\n\n"
   end
 
   defp attendee_identity_line(_meeting, _attendees), do: nil
 
-  defp participant_line(%{name: name, email: email}) when is_binary(name) and name != "",
-    do: "#{name} <#{email}>"
+  defp participant_line(%{name: name, email: email} = attendee)
+       when is_binary(name) and name != "",
+       do: "#{name} <#{email}>" <> people_suffix(attendee)
 
-  defp participant_line(%{email: email}), do: email
+  defp participant_line(%{email: email} = attendee), do: email <> people_suffix(attendee)
+
+  # A booker who gave their guests as a number stands for all of them.
+  defp people(attendee), do: 1 + (Map.get(attendee, :unnamed_guests) || 0)
+
+  defp people_suffix(attendee) do
+    case people(attendee) do
+      1 -> ""
+      people -> " " <> dngettext("emails_host", "(%{count} person)", "(%{count} people)", people)
+    end
+  end
 
   # `Map.get/2`: the builder is also handed plain maps that predate the field.
   defp organizer_note_section(meeting) do

@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
   alias TymeslotWeb.Themes.Shared.Components.LocationField
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.SeriesSummary
@@ -77,7 +78,10 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
 
         <VerificationNotice.resend :if={!@follow_ups} state={assigns[:verification_resend]} />
 
-        <GroupSession.confirmation_line meeting_type={@meeting_type} />
+        <GroupSession.confirmation_line
+          meeting_type={@meeting_type}
+          spots={GuestBooking.spots(assigns)}
+        />
 
         <section class="folio-details" aria-labelledby="folio-details-heading">
           <h2 id="folio-details-heading" class="folio-eyebrow">
@@ -146,9 +150,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
                 />
               </dd>
             </div>
-            <div :if={@guest_emails not in [nil, []]} class="folio-details__row">
-              <dt>{dgettext("booking_confirmation", "Guests")}</dt>
-              <dd>{Enum.join(@guest_emails, ", ")}</dd>
+            <div :if={guests = GuestBooking.summary(assigns)} class="folio-details__row">
+              <dt>{guests.label}</dt>
+              <dd>{guests.text}</dd>
             </div>
           </dl>
           <p class="folio-muted">

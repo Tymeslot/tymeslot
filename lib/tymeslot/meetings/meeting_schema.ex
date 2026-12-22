@@ -59,6 +59,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           attendee_company: String.t() | nil,
           attendee_timezone: String.t() | nil,
           attendee_locale: String.t(),
+          unnamed_guests: non_neg_integer(),
           view_url: String.t() | nil,
           reschedule_url: String.t() | nil,
           cancel_url: String.t() | nil,
@@ -230,6 +231,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:attendee_company, :string)
     field(:attendee_timezone, :string)
     field(:attendee_locale, :string, default: "en")
+    # Guests the booker brings without an address. A group meeting's are on
+    # its participants. See `Tymeslot.Bookings.BookerGuests`.
+    field(:unnamed_guests, :integer, default: 0)
 
     # URLs and links. `view_url`, `reschedule_url` and `cancel_url` are a copy
     # taken at booking time and go stale when the host's username or the base
@@ -443,6 +447,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :attendee_company,
     :attendee_timezone,
     :attendee_locale,
+    :unnamed_guests,
     :view_url,
     :reschedule_url,
     :cancel_url,

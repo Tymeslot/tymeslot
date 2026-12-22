@@ -59,6 +59,8 @@ defmodule Tymeslot.Meetings.MeetingRules do
       message: dgettext_noop("errors", "is not a supported locale")
     )
     |> validate_number(:capacity, greater_than: 0)
+    |> validate_number(:unnamed_guests, greater_than_or_equal_to: 0)
+    |> check_constraint(:unnamed_guests, name: :meetings_unnamed_guests_not_negative)
     |> TimeOrder.validate_time_order(:start_time, :end_time)
     |> validate_length(:title, max: @title_max_length)
     # An ad hoc meeting's title is written to these two as well.

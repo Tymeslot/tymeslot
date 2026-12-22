@@ -105,6 +105,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        payment_required: false,
        payment_price: "",
        allow_guests: false,
+       guest_mode: :email,
        guest_limit: nil,
        requires_approval: false,
        requires_email_verification: false,
@@ -454,6 +455,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   @impl Phoenix.LiveComponent
   def handle_event(event, params, socket) when event in @session_events,
     do: {:noreply, SessionHandlers.handle_event(event, params, socket)}
+
+  @impl Phoenix.LiveComponent
+  def handle_event("change_guest_mode", params, socket),
+    do: {:noreply, GuestLimit.change_mode(params, socket)}
 
   @impl Phoenix.LiveComponent
   def handle_event("toggle_guest_limit", _params, socket),

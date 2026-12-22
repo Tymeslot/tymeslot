@@ -110,6 +110,30 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
       assert AvailabilityHelpers.request(socket).reschedule_seat_token == token
     end
 
+    @tag :capture_log
+    test "keeps the people a booking was made for", %{conn: conn, profile: profile, seat: seat} do
+      seat |> Changeset.change(unnamed_guests: 1) |> Repo.update!()
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/#{profile.username}/group-session?reschedule_seat_token=#{seat.management_token}&timezone=UTC"
+        )
+
+      view = walk_from_schedule_to_booking_form(view, "UTC")
+      refute has_element?(view, "[data-testid='guest-count-people']")
+
+      submit_booking(view, "Moving Participant", "mover@example.com")
+      wait_until(fn -> has_element?(view, "[data-testid='group-session-line']") end)
+
+      html = render(view)
+      assert html =~ "Group session: you have 2 of 3 spots."
+      assert html =~ "2 people"
+
+      assert [%{unnamed_guests: 1} = moved] = live_participants("mover@example.com")
+      refute moved.meeting_id == seat.meeting_id
+    end
+
     for theme <- ThemeTestMatrix.all() do
       @tag theme: theme.id
       @tag :capture_log

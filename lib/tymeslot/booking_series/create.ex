@@ -50,6 +50,7 @@ defmodule Tymeslot.BookingSeries.Create do
 
   alias Tymeslot.Bookings.{
     Activation,
+    BookerGuests,
     BuildParams,
     CreateGroup,
     Errors,
@@ -144,9 +145,9 @@ defmodule Tymeslot.BookingSeries.Create do
   # none. Only guests the type would have taken count: a list the type
   # ignores (or the booker's own address) refuses nothing.
   defp refuse_guests(booking_data) do
-    case CreateGroup.guest_emails(booking_data) do
-      [] -> :ok
-      [_guest | _rest] -> {:error, :guests_not_allowed_on_series}
+    case BookerGuests.from_booking(booking_data) do
+      %{emails: [], unnamed: 0} -> :ok
+      _guests -> {:error, :guests_not_allowed_on_series}
     end
   end
 

@@ -581,3 +581,38 @@ msgstr "Не очікували цього листа? Поскаржтеся: %
 #, elixir-autogen, elixir-format
 msgid "Report it"
 msgstr "Поскаржтеся"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} особа"
+msgstr[1] "%{count} особи"
+msgstr[2] "%{count} осіб"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person, including you"
+msgid_plural "%{count} people, including you"
+msgstr[0] "%{count} особа разом із вами"
+msgstr[1] "%{count} особи разом із вами"
+msgstr[2] "%{count} осіб разом із вами"
+
+#: lib/tymeslot/emails/shared/meeting/hero.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Кількість осіб"
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/booking_approval_request.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for:"
+msgstr "Кількість осіб:"
+
+#: lib/tymeslot/emails/shared/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Групова зустріч: у вас %{taken} з %{count} місця."
+msgstr[1] "Групова зустріч: у вас %{taken} з %{count} місць."
+msgstr[2] "Групова зустріч: у вас %{taken} з %{count} місць."

@@ -87,6 +87,7 @@ defmodule Tymeslot.Notifications.Email.PlannedSessionEmails do
       phone: participant.phone,
       company: participant.company,
       message: participant.message,
+      unnamed_guests: participant.unnamed_guests,
       # A guest who declined is not coming, so the list leaves them out.
       guests:
         for(

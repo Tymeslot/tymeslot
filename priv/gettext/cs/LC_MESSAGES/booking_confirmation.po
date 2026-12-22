@@ -97,9 +97,7 @@ msgstr "Datum"
 msgid "Duration"
 msgstr "Délka"
 
-#: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Guests"
 msgstr "Hosté"
@@ -274,3 +272,16 @@ msgstr "Vaše místo bylo uvolněno, protože rezervace nebyla včas potvrzena. 
 #, elixir-autogen, elixir-format
 msgid "Add to Google Calendar"
 msgstr "Přidat do Google Calendar"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} osobu"
+msgstr[1] "%{count} osoby"
+msgstr[2] "%{count} osob"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Rezervace pro"

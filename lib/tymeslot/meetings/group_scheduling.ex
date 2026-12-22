@@ -63,7 +63,11 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   alias Tymeslot.Meetings.SeatWrites
   alias Tymeslot.Repo
 
-  @typedoc "One booker's request for seats at a slot."
+  @typedoc """
+  One booker's request for seats at a slot. `:participant` is the attributes
+  of the row it becomes, `:unnamed_guests` among them where the booker
+  brings guests without an address.
+  """
   @type seat_request :: %{
           required(:participant) => map(),
           required(:guest_emails) => [String.t()],
@@ -151,7 +155,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
              | Changeset.t()
              | term()}
   def book_seat(meeting_attrs, seat_request, opts \\ []) do
-    seats_requested = 1 + length(seat_request.guest_emails)
+    seats_requested = seats_requested(seat_request)
 
     hooks = %{
       on_booked: Keyword.get(opts, :on_booked, fn _booking -> {:ok, :noop} end),
@@ -182,6 +186,9 @@ defmodule Tymeslot.Meetings.GroupScheduling do
         attempt_booking(meeting_attrs, seat_request, seats_requested, hooks, retries)
     end
   end
+
+  defp seats_requested(%{participant: participant, guest_emails: guest_emails}),
+    do: 1 + Map.get(participant, :unnamed_guests, 0) + length(guest_emails)
 
   defp valid_hold?(nil), do: true
   defp valid_hold?(%{expires_at: %DateTime{}}), do: true

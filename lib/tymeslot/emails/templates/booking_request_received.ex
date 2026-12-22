@@ -218,7 +218,8 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
       duration: meeting.duration,
       location: meeting.location,
       location_type: BookingRequestLocation.type(meeting),
-      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting")
+      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting"),
+      unnamed_guests: meeting.unnamed_guests
     }
   end
 

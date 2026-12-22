@@ -2,8 +2,9 @@ defmodule Tymeslot.Meetings.Seats do
   @moduledoc """
   Seat arithmetic for group meetings.
 
-  A meeting's taken seats are its live participants plus their guests, so a
-  booking with G guest emails consumes `1 + G` seats. Its capacity is
+  A meeting's taken seats are its live participants plus the guests they
+  bring, by email address or only counted (`unnamed_guests`), so a booking
+  with G guests consumes `1 + G` seats. Its capacity is
   measured against the seats it occupies: those, plus seats awaiting email
   verification and the seats held for bookers still paying
   (`Tymeslot.Meetings.SeatHolds`), which the organiser is not shown. A guest who declines
@@ -48,7 +49,8 @@ defmodule Tymeslot.Meetings.Seats do
 
   @doc """
   Seats taken from already-loaded participant and guest lists: the
-  participants plus the guests who hold a seat.
+  participants, the guests they bring without an address, and the guests in
+  `guests` who hold a seat.
 
   For callers that already hold a meeting's preloaded associations (the
   dashboard meeting cards) and would otherwise re-derive this count
@@ -57,7 +59,10 @@ defmodule Tymeslot.Meetings.Seats do
   """
   @spec seats_taken(list(), list()) :: non_neg_integer()
   def seats_taken(participants, guests) when is_list(participants) and is_list(guests),
-    do: length(participants) + Enum.count(guests, &holds_seat?/1)
+    do: Enum.sum_by(participants, &own_seats/1) + Enum.count(guests, &holds_seat?/1)
+
+  defp own_seats(%{unnamed_guests: unnamed}), do: 1 + unnamed
+  defp own_seats(_participant), do: 1
 
   @doc "Whether a guest holds a seat: every guest does, until they decline."
   @spec holds_seat?(map()) :: boolean()

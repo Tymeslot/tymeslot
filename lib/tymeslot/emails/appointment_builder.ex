@@ -408,7 +408,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       attendee_message: meeting.attendee_message,
       organizer_note: meeting.organizer_note,
       attendee_phone: meeting.attendee_phone,
-      attendee_company: meeting.attendee_company
+      attendee_company: meeting.attendee_company,
+
+      # Guests booked for by number alone
+      unnamed_guests: Map.get(meeting, :unnamed_guests, 0)
     }
   end
 

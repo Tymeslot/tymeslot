@@ -55,6 +55,42 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormGuestLimitTest do
     assert reload(user, meeting_type.id).max_guests_per_booking == nil
   end
 
+  test "asks for the guests' addresses until the host settles for a number", %{
+    conn: conn,
+    user: user
+  } do
+    meeting_type = insert_type(user, allow_guests: true)
+    view = edit(conn, meeting_type)
+
+    assert view |> element("[data-testid='guest-mode-hint']") |> render() =~
+             "Each guest is emailed a confirmation"
+
+    view |> element("#guest-mode button", "Just a number") |> render_click()
+
+    assert reload(user, meeting_type.id).guest_mode == :number
+
+    assert view |> element("[data-testid='guest-mode-hint']") |> render() =~
+             "how many people are coming"
+
+    view |> element("#guest-mode button", "Email addresses") |> render_click()
+    assert reload(user, meeting_type.id).guest_mode == :email
+  end
+
+  test "keeps the choice of a number while other settings change", %{conn: conn, user: user} do
+    meeting_type = insert_type(user, allow_guests: true, guest_mode: :number)
+    view = edit(conn, meeting_type)
+
+    view |> element("input[phx-click='toggle_guest_limit']") |> render_click()
+
+    assert %{guest_mode: :number, max_guests_per_booking: 1} = reload(user, meeting_type.id)
+  end
+
+  test "offers the choice only while guests are allowed", %{conn: conn, user: user} do
+    view = edit(conn, insert_type(user, allow_guests: false))
+
+    refute has_element?(view, "#guest-mode")
+  end
+
   test "clamps a limit outside its range", %{conn: conn, user: user} do
     meeting_type = insert_type(user, allow_guests: true, max_guests_per_booking: 2)
     view = edit(conn, meeting_type)

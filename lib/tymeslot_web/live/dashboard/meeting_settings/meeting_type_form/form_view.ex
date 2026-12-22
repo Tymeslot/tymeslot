@@ -292,6 +292,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
 
           <.guests_section
             allow_guests={@allow_guests}
+            guest_mode={@guest_mode}
             guest_limit={@guest_limit}
             group_bookings_enabled={@group_bookings_enabled}
             form_errors={@form_errors}

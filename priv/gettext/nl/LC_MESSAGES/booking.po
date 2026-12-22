@@ -991,3 +991,51 @@ msgstr "Dit boekingsformulier kan hier de beveiligingscontrole niet uitvoeren, o
 #, elixir-autogen, elixir-format
 msgid "Report this page"
 msgstr "Deze pagina melden"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "How many people are coming?"
+msgstr "Hoeveel personen komen er?"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you"
+msgstr "Inclusief jezelf"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you, up to %{count} person"
+msgid_plural "Including you, up to %{count} people"
+msgstr[0] "Inclusief jezelf, maximaal %{count} persoon"
+msgstr[1] "Inclusief jezelf, maximaal %{count} personen"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person fewer"
+msgstr "Eén persoon minder"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person more"
+msgstr "Eén persoon meer"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This booking can only be for %{count} person."
+msgid_plural "This booking can be for up to %{count} people."
+msgstr[0] "Je kunt maar voor %{count} persoon boeken."
+msgstr[1] "Je kunt voor maximaal %{count} personen boeken."
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This time only has room for %{count} person, so the number was lowered."
+msgid_plural "This time only has room for %{count} people, so the number was lowered."
+msgstr[0] "Op deze tijd is maar plaats voor %{count} persoon, dus het aantal is verlaagd."
+msgstr[1] "Op deze tijd is maar plaats voor %{count} personen, dus het aantal is verlaagd."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Groepssessie: je hebt %{taken} van %{count} plek."
+msgstr[1] "Groepssessie: je hebt %{taken} van de %{count} plekken."

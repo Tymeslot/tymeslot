@@ -89,6 +89,30 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
       assert render(view) =~ "2/10 seats taken"
     end
 
+    test "says how many people a booker brings by number, and counts them as seats",
+         %{conn: conn, user: user} do
+      meeting_type =
+        insert(:meeting_type, user: user, max_participants: 10, guest_mode: :number)
+
+      meeting =
+        insert(:meeting,
+          organizer_user: user,
+          organizer_email: user.email,
+          meeting_type_ref: meeting_type,
+          capacity: 10
+        )
+
+      insert(:participant, meeting: meeting, name: "Ada Lovelace", unnamed_guests: 3)
+      insert(:participant, meeting: meeting, name: "Grace Hopper")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+
+      assert render(view) =~ "5/10 seats taken"
+
+      # Only the booker with companions gets a pill.
+      assert view |> element(~s([data-testid="participant-people"])) |> render() =~ "4 people"
+    end
+
     test "hides the guests of a booker who gave up their seat", %{conn: conn, user: user} do
       meeting_type = insert(:meeting_type, user: user, max_participants: 10)
 

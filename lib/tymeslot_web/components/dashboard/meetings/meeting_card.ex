@@ -196,6 +196,15 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
                 {@meeting.attendee_email}
               </a>
             </Containers.detail_line>
+            <Containers.detail_line
+              :if={!@group? && @meeting.unnamed_guests > 0}
+              variant={:tile}
+              icon="hero-user-group"
+              label={dgettext("dashboard_bookings", "Booked for")}
+              data-testid="meeting-people"
+            >
+              {people_label(@meeting)}
+            </Containers.detail_line>
           </div>
 
           <%!-- A series request is approved or declined whole, from any of
@@ -251,6 +260,13 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
                     data-testid="participant-released"
                   >
                     {dgettext("dashboard_bookings", "Left this slot")}
+                  </Feedback.pill>
+                  <Feedback.pill
+                    :if={participant.unnamed_guests > 0}
+                    class="flex-none"
+                    data-testid="participant-people"
+                  >
+                    {people_label(participant)}
                   </Feedback.pill>
                   <ParticipantPaymentPill.participant_payment_pill payment={
                     participant.booking_payment
@@ -501,6 +517,10 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
       capacity: meeting.capacity
     )
   end
+
+  # The booker and the guests they gave as a number.
+  defp people_label(%{unnamed_guests: guests}),
+    do: dngettext("dashboard_bookings", "%{count} person", "%{count} people", guests + 1)
 
   # A planned session (`PlannedSessions`) that has not started yet but takes
   # no more sign-ups. Once it has started, the card's status says enough.

@@ -37,6 +37,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           show_as_free: boolean(),
           allow_video: boolean(),
           allow_guests: boolean(),
+          guest_mode: :email | :number,
           sort_order: integer(),
           reminder_config: [map()],
           payment_required: boolean(),
@@ -93,6 +94,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:show_as_free, :boolean, default: false)
     field(:allow_video, :boolean, default: false)
     field(:allow_guests, :boolean, default: false)
+    # How a type that takes guests asks for them. See `Tymeslot.Bookings.BookerGuests`.
+    field(:guest_mode, Ecto.Enum, values: [:email, :number], default: :email)
     field(:sort_order, :integer, default: 0)
     field(:target_calendar_id, :string)
     field(:reminder_config, {:array, :map}, default: nil)
@@ -221,6 +224,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       :show_as_free,
       :allow_video,
       :allow_guests,
+      :guest_mode,
       :sort_order,
       :user_id,
       :video_integration_id,
@@ -259,7 +263,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     |> cast_embed(:locations, with: &location_changeset/2)
     |> validate_locations()
     |> project_video_fields()
-    |> validate_required([:name, :duration_minutes, :user_id])
+    |> validate_required([:name, :duration_minutes, :user_id, :guest_mode])
     |> validate_length(:name, Constraints.name_length_opts())
     |> validate_length(:description, max: Constraints.description_max_length())
     |> validate_numbers()
@@ -279,6 +283,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     |> GroupValidation.validate_changeset()
     |> SeriesSettings.validate_changeset()
     |> check_constraint(:series_mode, name: :meeting_types_series_check)
+    |> check_constraint(:guest_mode, name: :meeting_types_guest_mode_known)
     |> unique_constraint([:user_id, :name],
       error_key: :name,
       message: dgettext_noop("errors", "You already have a meeting type with this name")

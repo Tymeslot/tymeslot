@@ -577,3 +577,38 @@ msgstr "Ten e-mail dotarł do ciebie niespodziewanie? Zgłoś to: %{url}"
 #, elixir-autogen, elixir-format
 msgid "Report it"
 msgstr "Zgłoś to"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} osoba"
+msgstr[1] "%{count} osoby"
+msgstr[2] "%{count} osób"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person, including you"
+msgid_plural "%{count} people, including you"
+msgstr[0] "%{count} osoba, łącznie z tobą"
+msgstr[1] "%{count} osoby, łącznie z tobą"
+msgstr[2] "%{count} osób, łącznie z tobą"
+
+#: lib/tymeslot/emails/shared/meeting/hero.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Liczba osób"
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/booking_approval_request.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for:"
+msgstr "Liczba osób:"
+
+#: lib/tymeslot/emails/shared/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Sesja grupowa: masz %{taken} z %{count} miejsc."
+msgstr[1] "Sesja grupowa: masz %{taken} z %{count} miejsc."
+msgstr[2] "Sesja grupowa: masz %{taken} z %{count} miejsc."

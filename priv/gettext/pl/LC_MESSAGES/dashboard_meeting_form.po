@@ -94,11 +94,6 @@ msgstr "Czas trwania (minuty)"
 msgid "Duration must be a valid number"
 msgstr "Czas trwania musi być prawidłową liczbą"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest is emailed a confirmation with their own link to accept or decline. You'll see every guest's response on your dashboard."
-msgstr "Każdy gość dostanie e-mail z potwierdzeniem i własnym linkiem do przyjęcia lub odrzucenia. Odpowiedzi wszystkich gości zobaczysz w panelu."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a duration between %{min} and %{max} minutes"
@@ -114,20 +109,10 @@ msgstr "Podaj prawidłową cenę dla tego typu spotkania"
 msgid "Failed to save meeting type"
 msgstr "Nie udało się zapisać typu spotkania"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests"
-msgstr "Goście"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Icon"
 msgstr "Ikona"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Let invitees add up to %{max_guests} guests to this meeting"
-msgstr "Pozwól zaproszonym dodawać do tego spotkania kolejnych gości (maks. %{max_guests})"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
@@ -768,16 +753,6 @@ msgstr[2] "Liczba pojawia się, gdy zostanie %{count} miejsc lub mniej."
 msgid "Times are marked green, amber or red, labelled \"Plenty left\", \"Filling up\" or \"Almost full\"."
 msgstr "Terminy są oznaczane na zielono, żółto lub czerwono, z etykietami „Dużo miejsc”, „Zapełnia się” lub „Mało miejsc”."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests per booking"
-msgstr "Goście na rezerwację"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest takes one of the time's seats, as the booker does."
-msgstr "Każdy gość zajmuje jedno z miejsc w tym terminie, tak jak osoba rezerwująca."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_limit_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Weeks start on Monday, as set in Calendar Settings."
@@ -857,19 +832,6 @@ msgstr "Pokazuj na stronie %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Najpierw wybierz nazwę użytkownika na stronie Profil: na jej podstawie powstają adresy twoich stron rezerwacji, więc do tego czasu tego typu spotkania nie można zarezerwować."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Set the guests per booking"
-msgstr "Ustaw liczbę gości na rezerwację"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Without a number of your own, each booking may bring up to %{count} guest. Set one to allow fewer, or up to %{max}."
-msgid_plural "Without a number of your own, each booking may bring up to %{count} guests. Set one to allow fewer, or up to %{max}."
-msgstr[0] "Bez własnej liczby każda rezerwacja może obejmować do %{count} gościa. Ustaw mniej lub maksymalnie %{max}."
-msgstr[1] "Bez własnej liczby każda rezerwacja może obejmować do %{count} gości. Ustaw mniej lub maksymalnie %{max}."
-msgstr[2] "Bez własnej liczby każda rezerwacja może obejmować do %{count} gości. Ustaw mniej lub maksymalnie %{max}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format

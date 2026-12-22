@@ -541,6 +541,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       custom_fields_snapshot: Map.get(sanitized_params, "custom_fields_snapshot", []),
       custom_field_answers: Map.get(sanitized_params, "custom_field_answers", %{}),
       guest_emails: socket.assigns[:guest_emails] || [],
+      guest_count: socket.assigns[:guest_count] || 0,
       # Only the chosen option's id travels, with the provider picked within a
       # video option or the venue picked within an in-person one. What they
       # mean is re-derived from the host's own meeting type in
@@ -562,7 +563,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   defp put_series(params, nil), do: params
 
   defp put_series(params, series),
-    do: Map.merge(params, %{series: series, guest_emails: []})
+    do: Map.merge(params, %{series: series, guest_emails: [], guest_count: 0})
 
   # The invitation the entry gate let this booking in on, if any.
   defp invitation_id(%{id: id}), do: id

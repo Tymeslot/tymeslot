@@ -9,7 +9,8 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   participant fields so that participant can be built later.
 
   `custom_field_answers` is personal data and must not be logged.
-  `guests` is a list of `%{"name" => nil | String.t(), "email" => String.t()}`.
+  `guests` is a list of `%{"name" => nil | String.t(), "email" => String.t()}`;
+  guests brought without an address are only in `seats` (`unnamed_guests/1`).
   A converted hold keeps no database-enforced link to its participant
   (`participant_id` is nilified when the participant is deleted).
 
@@ -126,6 +127,14 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
       to_string(opts[:constraint_name] || "") == "seat_holds_live_email_index"
     end)
   end
+
+  @doc """
+  The guests the booker brings without an address: the seats held that are
+  neither the booker's own nor a guest's in `guests`.
+  """
+  @spec unnamed_guests(t()) :: non_neg_integer()
+  def unnamed_guests(%__MODULE__{seats: seats, guests: guests}),
+    do: max(seats - 1 - length(guests), 0)
 
   @spec statuses() :: [status()]
   def statuses, do: @statuses

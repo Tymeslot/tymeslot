@@ -176,6 +176,50 @@
   border-color: var(--theme-primary);
 }
 
+/* How many people are coming: the question and its hint beside a minus, the
+   number and a plus. The buttons take each theme's .guest-add__button surface
+   and are square, a full touch target each. */
+.scheduling-app .guest-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.scheduling-app .guest-count__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-hairline);
+}
+
+.scheduling-app .guest-count__stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2xs);
+}
+
+.scheduling-app .guest-add__button.guest-count__step {
+  display: grid;
+  place-items: center;
+  width: var(--min-touch-target);
+  height: var(--min-touch-target);
+  min-height: 0;
+  padding: 0;
+}
+
+.scheduling-app .guest-count__step[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.scheduling-app .guest-count__value {
+  min-width: 2ch;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
 .scheduling-app .guest-field__error {
   margin-top: var(--space-3xs);
   font-size: var(--theme-font-size-sm);

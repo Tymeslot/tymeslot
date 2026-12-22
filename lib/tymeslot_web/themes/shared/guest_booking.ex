@@ -1,24 +1,26 @@
 defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   @moduledoc """
-  Socket-state orchestration for the booking form's "add guests" field.
+  Socket-state orchestration for the booking form's guest field.
 
-  Owns the in-flight guest list while the invitee fills in the booking form:
-  adding (with inline validation), removing, and tracking the draft input.
-  The committed list lives in the `:guest_emails` assign; the booking
-  submission reads it from there.
+  Owns the in-flight guests while the invitee fills in the booking form, as
+  the meeting type asks for them (`Tymeslot.Bookings.BookerGuests`): a list of
+  addresses (adding with inline validation, removing, tracking the draft
+  input), in the `:guest_emails` assign, or just how many are coming with the
+  booker, in `:guest_count`. The booking submission reads them from there.
 
-  Client-side validation here is for fast UX feedback only — the authoritative
-  sanitisation (self-exclusion, de-dup, cap) is re-applied server-side in
-  `Tymeslot.Meetings.Guests.sanitize_emails/3` before persistence, with the
-  meeting type's own limit (`Tymeslot.Meetings.Guests.limit_for/1`).
+  Client-side validation here is for fast UX feedback only: the authoritative
+  rule, with the meeting type's own limit, is re-applied by `BookerGuests`
+  before persistence.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
 
   import Phoenix.Component, only: [assign: 3]
 
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Scheduling.SeatMoveContext
   alias Tymeslot.Security.FieldValidators.EmailValidator
   alias TymeslotWeb.Components.MeetingUtils
   alias TymeslotWeb.Themes.Shared.Components.SeatBadge
@@ -29,6 +31,7 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   def assign_defaults(socket) do
     socket
     |> assign(:guest_emails, [])
+    |> assign(:guest_count, 0)
     |> assign(:guest_input, "")
     |> assign(:guest_error, nil)
     |> assign(:guests_open, false)
@@ -85,6 +88,79 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   end
 
   @doc """
+  Changes the number of guests coming with the booker by `change`, never
+  below none. One more than the booking may bring is refused with
+  `:guest_error`, which is where a cap the field does not show
+  (`cap_visible?/1`) surfaces.
+  """
+  @spec change_count(Phoenix.LiveView.Socket.t(), integer()) :: Phoenix.LiveView.Socket.t()
+  def change_count(socket, change) do
+    count = max((socket.assigns[:guest_count] || 0) + change, 0)
+    max_guests = socket.assigns[:max_guests] || Guests.default_booking_limit()
+
+    if count > max_guests do
+      assign(socket, :guest_error, over_count_message(max_guests + 1))
+    else
+      socket
+      |> assign(:guest_count, count)
+      |> assign(:guests_open, true)
+      |> assign(:guest_error, nil)
+    end
+  end
+
+  defp over_count_message(people) do
+    dngettext(
+      "booking",
+      "This booking can only be for %{count} person.",
+      "This booking can be for up to %{count} people.",
+      people
+    )
+  end
+
+  @doc """
+  The guests as the confirmation states them, or `nil` for a booking without
+  any: their addresses, or how many people the booking is for. A series takes
+  no guests, so its confirmation names none.
+  """
+  @spec summary(map()) :: %{label: String.t(), text: String.t()} | nil
+  def summary(%{series: %{}}), do: nil
+
+  def summary(%{guest_emails: [_guest | _rest] = emails}),
+    do: %{label: dgettext("booking_confirmation", "Guests"), text: Enum.join(emails, ", ")}
+
+  def summary(assigns) do
+    if unnamed_guests(assigns) > 0 do
+      %{
+        label: dgettext("booking_confirmation", "Booked for"),
+        text:
+          dngettext(
+            "booking_confirmation",
+            "%{count} person",
+            "%{count} people",
+            spots(assigns)
+          )
+      }
+    end
+  end
+
+  @doc """
+  The spots of a group session the booker holds: their own and one for each
+  guest they gave only as a number. A guest invited by address is told of a
+  spot of their own.
+  """
+  @spec spots(map()) :: pos_integer()
+  def spots(assigns), do: 1 + unnamed_guests(assigns)
+
+  defp unnamed_guests(%{series: %{}}), do: 0
+
+  # A seat move keeps the guests its booking came with; the form does not ask
+  # for them again.
+  defp unnamed_guests(%{seat_move_context: %SeatMoveContext{seat: %{participant: participant}}}),
+    do: participant.unnamed_guests
+
+  defp unnamed_guests(assigns), do: assigns[:guest_count] || 0
+
+  @doc """
   Returns whether the booking form should show the guest field.
 
   Guests are allowed when the meeting type has `allow_guests: true` and the
@@ -113,7 +189,8 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
 
   @doc """
   Recomputes the `:max_guests` assign from the seats left on the selected slot,
-  trimming any guests the new slot has no room for.
+  trimming any guests the new slot has no room for, and forgetting those given
+  in the way the meeting type does not ask for (another type was chosen since).
 
   Call whenever the booker commits to a slot (booking-step entry) and after a
   live seat refresh — the cap must always reflect the seats the booker can
@@ -131,9 +208,10 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   def assign_seat_cap(socket) do
     prev_cap = socket.assigns[:max_guests]
     cap = seat_cap(socket.assigns)
-    before = socket.assigns[:guest_emails] || []
-    kept = Enum.take(before, cap)
-    notice = trim_notice(before, kept)
+    {emails, count} = guests_asked_for(socket.assigns)
+    kept = Enum.take(emails, cap)
+    kept_count = min(count, cap)
+    notice = trim_notice(emails, kept) || count_notice(count, kept_count)
 
     # A broadcast that leaves this booker's cap unchanged must not clobber an
     # in-flight validation error from the add form. One that does change the
@@ -149,7 +227,15 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
     |> assign(:max_guests, cap)
     |> assign(:guest_cap_visible, cap_visible?(socket.assigns))
     |> assign(:guest_emails, kept)
+    |> assign(:guest_count, kept_count)
     |> assign(:guest_error, error)
+  end
+
+  defp guests_asked_for(assigns) do
+    case BookerGuests.asks_for(assigns[:meeting_type]) do
+      :number -> {[], assigns[:guest_count] || 0}
+      _emails_or_none -> {assigns[:guest_emails] || [], 0}
+    end
   end
 
   defp trim_notice(before, kept) when length(before) > length(kept) do
@@ -162,6 +248,17 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   end
 
   defp trim_notice(_before, _kept), do: nil
+
+  defp count_notice(before, kept) when before > kept do
+    dngettext(
+      "booking",
+      "This time only has room for %{count} person, so the number was lowered.",
+      "This time only has room for %{count} people, so the number was lowered.",
+      kept + 1
+    )
+  end
+
+  defp count_notice(_before, _kept), do: nil
 
   @doc """
   Effective guest cap: the meeting type's guest limit (`Guests.limit_for/1`),

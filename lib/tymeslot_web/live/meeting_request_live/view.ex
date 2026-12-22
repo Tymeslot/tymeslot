@@ -107,6 +107,18 @@ defmodule TymeslotWeb.MeetingRequestLive.View do
           {from_line(@meeting)}
         </.detail_line>
         <.detail_line
+          :if={@meeting.unnamed_guests > 0}
+          icon="hero-user-group"
+          label={dgettext("dashboard_booking_requests", "Booked for")}
+        >
+          {dngettext(
+            "dashboard_booking_requests",
+            "%{count} person",
+            "%{count} people",
+            @meeting.unnamed_guests + 1
+          )}
+        </.detail_line>
+        <.detail_line
           :if={@meeting.attendee_message not in [nil, ""]}
           icon="hero-chat-bubble-left-ellipsis"
           label={dgettext("dashboard_booking_requests", "Message")}

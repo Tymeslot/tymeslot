@@ -31,6 +31,7 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
           timezone: String.t() | nil,
           locale: String.t(),
           custom_field_answers: map(),
+          unnamed_guests: non_neg_integer(),
           management_token: String.t() | nil,
           management_token_hash: String.t() | nil,
           ical_sequence: non_neg_integer(),
@@ -59,6 +60,9 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
     field(:timezone, :string)
     field(:locale, :string, default: "en")
     field(:custom_field_answers, :map, default: %{})
+    # Guests the booker brings without an address, each taking a seat like
+    # one in `guests`. See `Tymeslot.Bookings.BookerGuests`.
+    field(:unnamed_guests, :integer, default: 0)
     # Every email to the participant rebuilds their seat links from this
     # token, so it is encrypted rather than only hashed, and looked up by
     # `management_token_hash`.
@@ -127,6 +131,7 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
       :timezone,
       :locale,
       :custom_field_answers,
+      :unnamed_guests,
       :management_token,
       :verification_deadline_at,
       :email_verified_at,
@@ -135,6 +140,8 @@ defmodule Tymeslot.Meetings.ParticipantSchema do
     ])
     |> validate_required([:meeting_id])
     |> BookerContact.validate()
+    |> validate_number(:unnamed_guests, greater_than_or_equal_to: 0)
+    |> check_constraint(:unnamed_guests, name: :meeting_participants_unnamed_guests_not_negative)
     |> ensure_management_token()
     |> Token.put_hash(:management_token, :management_token_hash)
     |> unique_constraint(:management_token_hash)

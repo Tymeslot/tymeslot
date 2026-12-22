@@ -97,9 +97,7 @@ msgstr "Data"
 msgid "Duration"
 msgstr "Duração"
 
-#: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Guests"
 msgstr "Convidados"
@@ -274,3 +272,15 @@ msgstr "Sua vaga foi liberada porque o agendamento não foi confirmado a tempo. 
 #, elixir-autogen, elixir-format
 msgid "Add to Google Calendar"
 msgstr "Adicionar ao Google Calendar"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} pessoa"
+msgstr[1] "%{count} pessoas"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Agendamento para"

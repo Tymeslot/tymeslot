@@ -115,7 +115,8 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
           optional(:audience) => :host | :guest,
           optional(:all_day) => boolean(),
           optional(:last_date) => Date.t() | nil,
-          optional(:booking_page_name) => String.t() | nil
+          optional(:booking_page_name) => String.t() | nil,
+          optional(:unnamed_guests) => non_neg_integer()
         }
 
   @doc """
@@ -160,7 +161,7 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
   # keeps them.
   defp shared_meeting_details(appointment_details, start_time) do
     appointment_details
-    |> Map.take([:all_day, :last_date])
+    |> Map.take([:all_day, :last_date, :unnamed_guests])
     |> Map.merge(%{
       date: recipient_date(appointment_details, start_time),
       start_time: start_time,

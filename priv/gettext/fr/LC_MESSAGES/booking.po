@@ -991,3 +991,51 @@ msgstr "Ce formulaire de réservation ne peut pas effectuer sa vérification de 
 #, elixir-autogen, elixir-format
 msgid "Report this page"
 msgstr "Signaler cette page"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "How many people are coming?"
+msgstr "Combien de personnes viendront ?"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you"
+msgstr "Y compris vous"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you, up to %{count} person"
+msgid_plural "Including you, up to %{count} people"
+msgstr[0] "Jusqu’à %{count} personne, y compris vous"
+msgstr[1] "Jusqu’à %{count} personnes, y compris vous"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person fewer"
+msgstr "Une personne de moins"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person more"
+msgstr "Une personne de plus"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This booking can only be for %{count} person."
+msgid_plural "This booking can be for up to %{count} people."
+msgstr[0] "Cette réservation est limitée à %{count} personne."
+msgstr[1] "Cette réservation est limitée à %{count} personnes."
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This time only has room for %{count} person, so the number was lowered."
+msgid_plural "This time only has room for %{count} people, so the number was lowered."
+msgstr[0] "Ce créneau n’a de place que pour %{count} personne, le nombre a donc été réduit."
+msgstr[1] "Ce créneau n’a de place que pour %{count} personnes, le nombre a donc été réduit."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Session de groupe : vous avez %{taken} des %{count} places."
+msgstr[1] "Session de groupe : vous avez %{taken} des %{count} places."

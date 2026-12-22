@@ -572,3 +572,35 @@ msgstr "Deze e-mail onverwacht ontvangen? Meld het: %{url}"
 #, elixir-autogen, elixir-format
 msgid "Report it"
 msgstr "Meld het"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} persoon"
+msgstr[1] "%{count} personen"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person, including you"
+msgid_plural "%{count} people, including you"
+msgstr[0] "%{count} persoon, inclusief jezelf"
+msgstr[1] "%{count} personen, inclusief jezelf"
+
+#: lib/tymeslot/emails/shared/meeting/hero.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Geboekt voor"
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/booking_approval_request.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for:"
+msgstr "Geboekt voor:"
+
+#: lib/tymeslot/emails/shared/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Groepssessie: je hebt %{taken} van %{count} plek."
+msgstr[1] "Groepssessie: je hebt %{taken} van de %{count} plekken."

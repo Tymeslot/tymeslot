@@ -36,8 +36,8 @@ defmodule Tymeslot.Bookings.GuestBudget do
 
   alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.Create.Prepare
-  alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.Guests
 
@@ -50,7 +50,7 @@ defmodule Tymeslot.Bookings.GuestBudget do
   """
   @spec reserve(map()) :: :ok | {:error, :guests_over_sending_limit}
   def reserve(%{organizer_user_id: host_id} = booking_data) do
-    emails = CreateGroup.guest_emails(booking_data)
+    %{emails: emails} = BookerGuests.from_booking(booking_data)
 
     result =
       if confirmed_later?(booking_data),
@@ -116,7 +116,7 @@ defmodule Tymeslot.Bookings.GuestBudget do
   defp give_back(_booking_data, true), do: :ok
 
   defp give_back(%{organizer_user_id: host_id} = booking_data, false),
-    do: SendingBudget.release(host_id, CreateGroup.guest_emails(booking_data))
+    do: SendingBudget.release(host_id, BookerGuests.from_booking(booking_data).emails)
 
   # A paid booking waits for its checkout (a group's as a held seat), and
   # one on a type requiring verification for its booker's address.

@@ -1084,7 +1084,7 @@ msgstr[0] "To więcej osób, niż to konto może zaprosić naraz: najwyżej %{co
 msgstr[1] "To więcej osób, niż to konto może zaprosić naraz: najwyżej %{count} osoby. Zaproś mniej osób."
 msgstr[2] "To więcej osób, niż to konto może zaprosić naraz: najwyżej %{count} osób. Zaproś mniej osób."
 
-#: lib/tymeslot/security/rate_limiter/limits.ex
+#: lib/tymeslot/security/rate_limiter/limits/booking.ex
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "zgłoszeń nadużyć"

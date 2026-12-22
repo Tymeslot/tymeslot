@@ -825,3 +825,24 @@ msgstr "Повідомлення від учасника:"
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Відеозустріч:"
+
+#: lib/tymeslot/meetings/calendar_event_builder.ex
+#, elixir-autogen, elixir-format
+msgid "(%{count} person)"
+msgid_plural "(%{count} people)"
+msgstr[0] "(%{count} особа)"
+msgstr[1] "(%{count} особи)"
+msgstr[2] "(%{count} осіб)"
+
+#: lib/tymeslot/emails/templates/registration_closed.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for %{count} person"
+msgid_plural "Booked for %{count} people"
+msgstr[0] "Бронювання на %{count} особу"
+msgstr[1] "Бронювання на %{count} особи"
+msgstr[2] "Бронювання на %{count} осіб"
+
+#: lib/tymeslot/emails/templates/registration_closed.ex
+#, elixir-autogen, elixir-format
+msgid "People"
+msgstr "Кількість осіб"

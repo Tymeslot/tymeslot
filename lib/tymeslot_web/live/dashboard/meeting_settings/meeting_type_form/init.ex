@@ -71,6 +71,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   defp assign_booking_rules(socket, type) do
     Component.assign(socket,
       allow_guests: get_allow_guests(type),
+      guest_mode: Map.get(type || %{}, :guest_mode, :email),
       guest_limit: Map.get(type || %{}, :max_guests_per_booking),
       requires_approval: get_requires_approval(type),
       requires_email_verification: get_requires_email_verification(type),

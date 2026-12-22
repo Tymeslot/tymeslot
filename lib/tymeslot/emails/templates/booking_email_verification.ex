@@ -59,6 +59,7 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
           attendee_email: seat.email,
           attendee_timezone: seat.timezone,
           attendee_locale: seat.locale,
+          unnamed_guests: seat.unnamed_guests,
           verification_deadline_at: seat.verification_deadline_at
       },
       verify_url,
@@ -178,7 +179,8 @@ defmodule Tymeslot.Emails.Templates.BookingEmailVerification do
       start_time_attendee_tz: attendee_time,
       duration: meeting.duration,
       location: nil,
-      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting")
+      meeting_type: meeting.meeting_type || dgettext("emails_booking_requests", "Meeting"),
+      unnamed_guests: meeting.unnamed_guests
     }
   end
 

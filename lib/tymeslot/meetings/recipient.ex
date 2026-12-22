@@ -40,6 +40,7 @@ defmodule Tymeslot.Meetings.Recipient do
     :timezone,
     :locale,
     :custom_field_answers,
+    :unnamed_guests,
     :participant_id,
     :management_token,
     :calendar_uid,
@@ -57,6 +58,7 @@ defmodule Tymeslot.Meetings.Recipient do
           timezone: String.t() | nil,
           locale: String.t(),
           custom_field_answers: map(),
+          unnamed_guests: non_neg_integer(),
           participant_id: binary() | nil,
           management_token: String.t() | nil,
           calendar_uid: String.t() | nil,
@@ -111,6 +113,7 @@ defmodule Tymeslot.Meetings.Recipient do
       locale:
         Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale(),
       custom_field_answers: participant.custom_field_answers || %{},
+      unnamed_guests: participant.unnamed_guests,
       participant_id: participant.id,
       management_token: participant.management_token,
       calendar_uid: ParticipantSchema.calendar_uid(participant),
@@ -145,6 +148,7 @@ defmodule Tymeslot.Meetings.Recipient do
       attendee_timezone: recipient.timezone,
       attendee_locale: recipient.locale,
       custom_field_answers: recipient.custom_field_answers,
+      unnamed_guests: recipient.unnamed_guests,
       cancel_url: urls.cancel_url,
       reschedule_url: urls.reschedule_url,
       calendar_uid: recipient.calendar_uid,
@@ -214,6 +218,7 @@ defmodule Tymeslot.Meetings.Recipient do
         timezone: meeting.attendee_timezone,
         locale: meeting.attendee_locale,
         custom_field_answers: meeting.custom_field_answers,
+        unnamed_guests: meeting.unnamed_guests,
         notified_end_time: meeting.notified_end_time
       }
     ]

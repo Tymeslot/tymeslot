@@ -90,6 +90,8 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
       organizer: build_organizer_data(meeting),
       attendee: build_attendee_data(meeting),
       guests: build_guests_data(meeting),
+      # Guests booked for by number alone, so not listed in `guests`.
+      unnamed_guests: meeting.unnamed_guests,
       urls: build_urls(meeting),
       booking_page: build_booking_page_data(meeting),
       video: build_video_data(meeting),
