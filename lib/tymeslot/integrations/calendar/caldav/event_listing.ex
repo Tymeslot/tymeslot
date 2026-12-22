@@ -3,16 +3,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
   Reads the events out of a calendar-query answer, whichever way the server
   hands them over.
 
-  Most servers answer with each resource's calendar data inline. Some list the
-  resources and leave the data out, although the query asked for it. When none
-  of a listing could be read, the resources listed without data are asked for
-  by href instead, with calendar-multiget REPORTs (RFC 4791, Section 7.9).
+  Most servers answer with each resource's calendar data inline. Some list
+  resources, all of them or a few, and leave the data out, although the query
+  asked for it. Those are asked for by href instead, with calendar-multiget
+  REPORTs (RFC 4791, Section 7.9).
 
   A listing that stays unreadable is `{:error, :unreadable_calendar_data}`,
   never an empty list: the server did list events, and the sync deletes the
   cached events a listing does not hold. When only some of its resources stay
-  unreadable, their hrefs are answered beside the events, so that the sync
-  can tell them from deleted ones without one bad event failing the calendar.
+  unreadable, whatever the reason, their hrefs are answered beside the events,
+  so that the sync can tell them from deleted ones without one bad event
+  failing the calendar.
 
   A sync-collection delta that names changed resources without their data is
   completed the same way (`fetch_changed/3`), but there every resource counts:
@@ -59,8 +60,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
   @doc """
   Parses `body`, the answer to a calendar-query on `calendar_path`, fetching
-  the events by href when the listing came without their data. Those requests
-  end by `deadline`, or the read is `{:error, :timeout}`.
+  by href the events it lists without their data. Those requests end by
+  `deadline`. One that fails or runs out of time fails the read when the
+  listing held nothing readable (`{:error, :timeout}` for the deadline), and
+  otherwise leaves its events among the unreadable.
   """
   @spec read(Base.client(), String.t(), String.t(), deadline()) ::
           {:ok, listing()} | {:error, Base.error_reason()}
@@ -74,7 +77,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
     case XmlHandler.parse_calendar_query(body, calendar_url: url, log_context: log_context) do
       {:ok, listing} ->
-        {:ok, Map.take(listing, [:events, :unreadable_hrefs])}
+        listing = Map.take(listing, [:events, :unreadable_hrefs])
+        {:ok, complete(listing, client, url, body, deadline, log_context)}
 
       {:error, :unreadable_calendar_data} = unreadable ->
         case XmlHandler.hrefs_without_data(body, url) do
@@ -84,6 +88,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
       {:error, _reason} = error ->
         error
+    end
+  end
+
+  defp complete(%{unreadable_hrefs: []} = listing, _client, _url, _body, _deadline, _log_context),
+    do: listing
+
+  defp complete(listing, client, url, body, deadline, log_context) do
+    with [_first | _rest] = withheld <- XmlHandler.hrefs_without_data(body, url),
+         {:ok, fetched} <- fetch_by_href(client, url, withheld, deadline, log_context) do
+      %{
+        events: listing.events ++ fetched.events,
+        unreadable_hrefs: (listing.unreadable_hrefs -- withheld) ++ fetched.unreadable_hrefs
+      }
+    else
+      _nothing_more_read -> listing
     end
   end
 
