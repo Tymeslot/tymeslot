@@ -7,7 +7,7 @@ defmodule Tymeslot.Auth.Authentication do
 
   alias Tymeslot.Auth.ErrorFormatter
   alias Tymeslot.Auth.{RateLimit, Telemetry, UserQueries, Validation, Verification}
-  alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger}
+  alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger, ValidationLog}
 
   @doc """
   Authenticates a user with the given email and password.
@@ -44,12 +44,25 @@ defmodule Tymeslot.Auth.Authentication do
         check_rate_limit_and_authenticate(email, password, opts)
 
       {:error, errors} ->
+        log_rejected_input(errors, opts)
         {:error, :invalid_input, errors}
     end
   end
 
   defp strip_null_bytes(email) when is_binary(email), do: String.replace(email, "\x00", "")
   defp strip_null_bytes(email), do: email
+
+  # Nothing was checked against an account, so this is not a failed login, and
+  # autofill or an empty form gets here: under its own event it counts towards
+  # neither the failed-login alert nor the lockout. The submitted values stay
+  # out of it.
+  defp log_rejected_input(errors, opts) do
+    SecurityLogger.log_security_event("login_input_rejected", %{
+      reason: ValidationLog.field_names(errors),
+      ip_address: opts[:ip],
+      user_agent: opts[:user_agent]
+    })
+  end
 
   defp check_rate_limit_and_authenticate(email, password, opts) do
     RateLimit.with_limit(
