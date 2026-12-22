@@ -27,13 +27,13 @@ defmodule Tymeslot.Telegram do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
   alias Tymeslot.Notifications.EventOptions
-  alias Tymeslot.Repo
   alias Tymeslot.Security.SharedSecret
-  alias Tymeslot.Security.Token
 
   alias Tymeslot.Telegram.{
     API,
     ChannelReport,
+    Installation,
+    Linking,
     MessageBuilder,
     TelegramDeliverySchema,
     TelegramIntegrationSchema
@@ -41,8 +41,6 @@ defmodule Tymeslot.Telegram do
 
   alias Tymeslot.Telegram.TelegramQueries
   alias Tymeslot.Workers.TelegramWorker
-
-  @link_token_ttl_ms :timer.minutes(10)
 
   @impl Tymeslot.Security.EncryptedStorage
   def encrypted_storage,
@@ -184,40 +182,6 @@ defmodule Tymeslot.Telegram do
     end
   end
 
-  @spec disconnect_integration(TelegramIntegrationSchema.t()) ::
-          {:ok, TelegramIntegrationSchema.t()} | {:error, :own_bot_mode | :not_found}
-  def disconnect_integration(%TelegramIntegrationSchema{bot_mode: :own}),
-    do: {:error, :own_bot_mode}
-
-  def disconnect_integration(%TelegramIntegrationSchema{} = integration) do
-    integration
-    |> TelegramQueries.update_link_state(%{chat_id: nil})
-    |> ChannelReport.unlinked(integration)
-  end
-
-  @doc """
-  Clears a shared-bot integration's chat and issues a new link token, so a
-  chat can be linked to it again. Needs a recent sign-in
-  (`opts[:session_token]`, see the moduledoc).
-  """
-  @spec reconnect_integration(TelegramIntegrationSchema.t(), keyword()) ::
-          {:ok, TelegramIntegrationSchema.t(), String.t()}
-          | {:error, :own_bot_mode | :not_found | :reauthentication_required | Ecto.Changeset.t()}
-  def reconnect_integration(integration, opts \\ [])
-
-  def reconnect_integration(%TelegramIntegrationSchema{bot_mode: :own}, _opts),
-    do: {:error, :own_bot_mode}
-
-  def reconnect_integration(%TelegramIntegrationSchema{} = integration, opts) do
-    token = generate_link_token()
-
-    with :ok <- require_recent_auth(integration.user_id, opts),
-         {:ok, updated} <-
-           TelegramQueries.update_link_state(integration, %{chat_id: nil, link_token: token}) do
-      {:ok, updated, build_deep_link(token)}
-    end
-  end
-
   # ============================================================================
   # Testing
   # ============================================================================
@@ -313,109 +277,47 @@ defmodule Tymeslot.Telegram do
   # Account Linking (Shared Bot Mode)
   # ============================================================================
 
-  @doc """
-  How long a link token stays valid after it is issued, in milliseconds.
-  """
+  @doc "See `Linking.link_token_ttl_ms/0`."
   @spec link_token_ttl_ms() :: pos_integer()
-  def link_token_ttl_ms, do: @link_token_ttl_ms
+  defdelegate link_token_ttl_ms, to: Linking
 
-  @doc """
-  Starts linking a new Telegram chat through the shared bot.
+  @doc "See `Linking.start_link_flow/2`."
+  @spec start_link_flow(integer(), keyword()) :: Linking.start_result()
+  defdelegate start_link_flow(user_id, opts \\ []), to: Linking
 
-  Access and a recent sign-in (`opts[:session_token]`, see the moduledoc) are
-  checked before anything is written. The user's never-linked setup stubs are
-  then replaced by a fresh one holding a new link token, in one transaction.
-  The default name is translated in the calling process's locale.
-  """
-  @spec start_link_flow(integer(), keyword()) ::
-          {:ok, TelegramIntegrationSchema.t(), String.t()}
-          | {:error,
-             :feature_disabled
-             | :own_bot_mode
-             | :insufficient_plan
-             | :feature_access_checker_failed
-             | :reauthentication_required
-             | Ecto.Changeset.t()}
-  def start_link_flow(user_id, opts \\ []) do
-    with :ok <- check_link_flow_access(user_id),
-         :ok <- require_recent_auth(user_id, opts),
-         {:ok, stub} <- replace_pending_stubs(user_id) do
-      {:ok, stub, build_deep_link(stub.link_token)}
-    end
-  end
-
-  @doc """
-  Discards a setup stub the user abandoned. Does nothing if the stub has been
-  linked since it was loaded, or no longer exists.
-  """
+  @doc "See `Linking.discard_pending/1`."
   @spec discard_pending(TelegramIntegrationSchema.t()) :: :ok
-  def discard_pending(%TelegramIntegrationSchema{id: id, user_id: user_id}) do
-    TelegramQueries.delete_pending_stub(id, user_id)
-    :ok
-  end
+  defdelegate discard_pending(integration), to: Linking
 
+  @doc "See `Linking.generate_link_token/0`."
   @spec generate_link_token() :: String.t()
-  def generate_link_token do
-    Token.generate(24)
-  end
+  defdelegate generate_link_token, to: Linking
 
-  @doc """
-  Issues `integration` a new link token, for a link that expired before a
-  chat used it. Needs a recent sign-in (`opts[:session_token]`, see the
-  moduledoc): the token links whichever chat sends it to the bot.
-  """
+  @doc "See `Linking.refresh_link_token/2`."
   @spec refresh_link_token(TelegramIntegrationSchema.t(), keyword()) ::
           {:ok, String.t()}
           | {:error, :not_found | :reauthentication_required | Ecto.Changeset.t()}
-  def refresh_link_token(%TelegramIntegrationSchema{} = integration, opts \\ []) do
-    token = generate_link_token()
+  defdelegate refresh_link_token(integration, opts \\ []), to: Linking
 
-    with :ok <- require_recent_auth(integration.user_id, opts),
-         {:ok, _updated} <- TelegramQueries.update_link_state(integration, %{link_token: token}) do
-      {:ok, token}
-    end
-  end
-
+  @doc "See `Linking.build_deep_link/1`."
   @spec build_deep_link(String.t()) :: String.t()
-  def build_deep_link(token) do
-    bot_username = AppEnv.get_env(:tymeslot, :telegram_bot_username, "TymeslotBot")
-    "https://t.me/#{bot_username}?start=#{token}"
-  end
+  defdelegate build_deep_link(token), to: Linking
 
+  @doc "See `Linking.handle_start_payload/2`."
   @spec handle_start_payload(String.t(), String.t() | integer()) ::
           {:ok, TelegramIntegrationSchema.t()} | {:error, atom() | Ecto.Changeset.t()}
-  def handle_start_payload(token, chat_id) do
-    chat_id_str = to_string(chat_id)
-    issued_after = DateTime.add(DateTime.utc_now(), -@link_token_ttl_ms, :millisecond)
+  defdelegate handle_start_payload(token, chat_id), to: Linking
 
-    case TelegramQueries.find_by_link_token(token, issued_after) do
-      {:ok, %TelegramIntegrationSchema{bot_mode: :shared} = integration} ->
-        case TelegramQueries.update_link_state(integration, %{
-               chat_id: chat_id_str,
-               link_token: nil
-             }) do
-          {:ok, updated} ->
-            ChannelReport.linked(updated)
+  @doc "See `Linking.disconnect_integration/1`."
+  @spec disconnect_integration(TelegramIntegrationSchema.t()) ::
+          {:ok, TelegramIntegrationSchema.t()} | {:error, :own_bot_mode | :not_found}
+  defdelegate disconnect_integration(integration), to: Linking
 
-            Phoenix.PubSub.broadcast(
-              Tymeslot.PubSub,
-              "telegram_link:#{updated.user_id}",
-              {:telegram_linked, integration.id, chat_id_str}
-            )
-
-            {:ok, updated}
-
-          error ->
-            error
-        end
-
-      {:ok, _integration} ->
-        {:error, :wrong_bot_mode}
-
-      {:error, :not_found} ->
-        {:error, :not_found}
-    end
-  end
+  @doc "See `Linking.reconnect_integration/2`."
+  @spec reconnect_integration(TelegramIntegrationSchema.t(), keyword()) ::
+          {:ok, TelegramIntegrationSchema.t(), String.t()}
+          | {:error, :own_bot_mode | :not_found | :reauthentication_required | Ecto.Changeset.t()}
+  defdelegate reconnect_integration(integration, opts \\ []), to: Linking
 
   # ============================================================================
   # Delivery Outcome Tracking
@@ -514,10 +416,9 @@ defmodule Tymeslot.Telegram do
   @spec available_events() :: [EventOptions.option()]
   defdelegate available_events, to: EventOptions, as: :options
 
+  @doc "See `Installation.shared_bot_mode?/0`."
   @spec shared_bot_mode?() :: boolean()
-  def shared_bot_mode? do
-    AppEnv.get_env(:tymeslot, :telegram_shared_bot, false)
-  end
+  defdelegate shared_bot_mode?, to: Installation
 
   @doc """
   The bot mode the integration form validates and renders against. An edit
@@ -531,10 +432,9 @@ defmodule Tymeslot.Telegram do
 
   defp installation_bot_mode, do: if(shared_bot_mode?(), do: :shared, else: :own)
 
+  @doc "See `Installation.telegram_enabled?/0`."
   @spec telegram_enabled?() :: boolean()
-  def telegram_enabled? do
-    AppEnv.get_env(:tymeslot, :telegram_notifications_allowed, false)
-  end
+  defdelegate telegram_enabled?, to: Installation
 
   @doc """
   Whether `received` is the shared bot's webhook secret, as Telegram echoes it
@@ -552,34 +452,6 @@ defmodule Tymeslot.Telegram do
   # ============================================================================
   # Private Helpers
   # ============================================================================
-
-  defp check_link_flow_access(user_id) do
-    cond do
-      not telegram_enabled?() -> {:error, :feature_disabled}
-      not shared_bot_mode?() -> {:error, :own_bot_mode}
-      true -> Features.check_access(user_id, :automations_allowed)
-    end
-  end
-
-  defp replace_pending_stubs(user_id) do
-    attrs = %{
-      user_id: user_id,
-      bot_mode: :shared,
-      name: dgettext("dashboard_automation_chat", "My Telegram"),
-      # New bookings, single and series alike: a series sends its own
-      # event, never `meeting.created`, so it would otherwise go unheard.
-      events: ["meeting.created", "meeting.series_created"]
-    }
-
-    Repo.transaction(fn ->
-      TelegramQueries.delete_pending_stubs(user_id)
-
-      case TelegramQueries.create_link_stub(attrs, generate_link_token()) do
-        {:ok, stub} -> stub
-        {:error, changeset} -> Repo.rollback(changeset)
-      end
-    end)
-  end
 
   defp send_telegram_message(bot_token, chat_id, text) do
     case API.send_message(bot_token, chat_id, text) do

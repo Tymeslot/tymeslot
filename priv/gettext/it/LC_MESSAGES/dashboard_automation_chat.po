@@ -734,7 +734,7 @@ msgstr "limitato ripetutamente da Telegram"
 msgid "too many consecutive delivery failures"
 msgstr "troppi errori di consegna consecutivi"
 
-#: lib/tymeslot/telegram/telegram.ex
+#: lib/tymeslot/telegram/linking.ex
 #, elixir-autogen, elixir-format
 msgid "My Telegram"
 msgstr "Il mio Telegram"
