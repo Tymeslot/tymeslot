@@ -92,23 +92,26 @@ defmodule CredoChecks.WideModules do
     defined |> MapSet.difference(callbacks) |> MapSet.size()
   end
 
-  # The module's own attributes and functions in source order, including those
-  # inside an `if` or a `for` at module level. A function's body, a nested
-  # module and quoted code hold no functions of this module.
+  # The module's own `@impl` marks and definitions in source order, including
+  # those inside an `if` or a `for` at module level. A function's body, a
+  # nested module and quoted code hold no functions of this module.
   defp definitions({:@, _meta, [{:impl, _, [value]}]}), do: [{:impl, value != false}]
   defp definitions({:def, _meta, [head | _body]}), do: [{:def, name_and_arity(head)}]
 
   defp definitions({form, _meta, _args})
-       when form in [:defp, :defmacro, :defmacrop, :defdelegate, :defmodule, :quote, :@],
+       when form in [:defp, :defmacro, :defmacrop, :defdelegate],
        do: [:other]
+
+  defp definitions({form, _meta, _args}) when form in [:defmodule, :quote, :@], do: []
 
   defp definitions({_form, _meta, args}) when is_list(args), do: definitions(args)
   defp definitions(list) when is_list(list), do: Enum.flat_map(list, &definitions/1)
   defp definitions({left, right}), do: definitions(left) ++ definitions(right)
   defp definitions(_leaf), do: []
 
-  # `@impl` marks the next function defined, and only its first clause carries
-  # it, so the name is remembered for the later ones.
+  # `@impl` marks the next definition, which may be a delegate or a macro. Only
+  # a function's first clause carries it, so the name is remembered for the
+  # later ones.
   defp collect({:impl, impl?}, {defined, callbacks, _impl?}), do: {defined, callbacks, impl?}
 
   defp collect({:def, function}, {defined, callbacks, true}),
@@ -117,7 +120,7 @@ defmodule CredoChecks.WideModules do
   defp collect({:def, function}, {defined, callbacks, false}),
     do: {MapSet.put(defined, function), callbacks, false}
 
-  defp collect(:other, acc), do: acc
+  defp collect(:other, {defined, callbacks, _impl?}), do: {defined, callbacks, false}
 
   defp name_and_arity({:when, _meta, [head | _guards]}), do: name_and_arity(head)
   defp name_and_arity({name, _meta, args}) when is_list(args), do: {name, length(args)}

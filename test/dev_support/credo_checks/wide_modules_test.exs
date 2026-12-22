@@ -89,6 +89,13 @@ defmodule CredoChecks.WideModulesTest do
     (callbacks <> functions(3)) |> run() |> assert_issue()
   end
 
+  test "a delegated callback leaves the function after it counted" do
+    delegate = "@impl Oban.Worker\ndefdelegate backoff(job), to: Tymeslot.Meetings.Job\n"
+
+    (delegate <> functions(2)) |> run() |> refute_issues()
+    (delegate <> functions(3)) |> run() |> assert_issue()
+  end
+
   test "a nested module is counted by itself" do
     nested = "defmodule Nested do\n#{functions(2)}\nend\n"
 
