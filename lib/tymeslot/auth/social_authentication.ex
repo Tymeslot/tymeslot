@@ -134,7 +134,11 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     audit(
       provider,
       false,
-      %{email: Map.get(user, :email), error_reason: "email_not_verified"},
+      %{
+        user_id: Map.get(user, :id),
+        email: Map.get(user, :email),
+        error_reason: "email_not_verified"
+      },
       opts
     )
 

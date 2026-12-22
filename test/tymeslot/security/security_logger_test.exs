@@ -417,6 +417,19 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
       assert meta.provider == "github"
       assert meta.email_masked == nil
     end
+
+    test "records why a sign-in failed, and whose it was" do
+      capture_security_logs(fn ->
+        SecurityLogger.log_social_auth_event("google", false, %{
+          user_id: 42,
+          error_reason: "session_failed"
+        })
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "social_auth_failure"} = meta}}
+      assert meta.reason == "session_failed"
+      assert meta.user_id == 42
+    end
   end
 
   describe "monitoring webhook payload" do

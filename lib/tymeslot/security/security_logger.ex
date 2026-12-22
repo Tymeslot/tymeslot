@@ -20,8 +20,8 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   No shipped configuration sets `:security_monitoring_enabled`, so out of the
   box it is `false`, the webhook never fires, and the `additional_data` map the
-  builders below assemble (`error_reason`, `oauth_state_valid`,
-  `sessions_invalidated`, `failed_attempts`, `login_method`, …) reaches nothing.
+  builders below assemble (`oauth_state_valid`, `sessions_invalidated`,
+  `failed_attempts`, `login_method`, …) reaches nothing.
   **That is the intended default, not an oversight.** Those fields are the
   richer detail an operator unlocks by pointing this at their own monitoring
   system; until they do, the canonical allowlist is the whole story, and the
@@ -389,6 +389,11 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   @doc """
   Logs social authentication events.
+
+  `details[:error_reason]` says why a sign-in failed and is logged as `reason`,
+  so it must be a fixed string chosen in code, never a provider's response or a
+  message written for the user. `details[:user_id]` names the account, where
+  one is known.
   """
   @spec log_social_auth_event(String.t(), boolean(), event_metadata()) :: :ok
   def log_social_auth_event(provider, success, details) do
@@ -400,12 +405,13 @@ defmodule Tymeslot.Security.SecurityLogger do
     event_details = %{
       provider: provider,
       success: success,
+      user_id: details[:user_id],
       email: details[:email],
+      reason: details[:error_reason],
       ip_address: details[:ip_address],
       user_agent: details[:user_agent],
       additional_data: %{
-        oauth_state_valid: details[:oauth_state_valid],
-        error_reason: details[:error_reason]
+        oauth_state_valid: details[:oauth_state_valid]
       }
     }
 

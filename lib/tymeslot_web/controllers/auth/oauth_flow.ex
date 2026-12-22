@@ -340,6 +340,7 @@ defmodule TymeslotWeb.OAuthFlow do
         # Map.get/2 rather than user.email: an audit line must never be the
         # thing that fails an otherwise successful login.
         log_social_auth(provider, true, session_conn, %{
+          user_id: Map.get(user, :id),
           email: Map.get(user, :email),
           oauth_state_valid: true
         })
@@ -353,6 +354,7 @@ defmodule TymeslotWeb.OAuthFlow do
         )
 
         log_social_auth(provider, false, conn, %{
+          user_id: Map.get(user, :id),
           email: Map.get(user, :email),
           error_reason: "session_failed"
         })
