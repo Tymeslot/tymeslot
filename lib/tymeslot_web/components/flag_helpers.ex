@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Components.FlagHelpers do
 
   @doc """
   Renders a country flag with automatic fallback if the flag doesn't exist.
-  Logs a warning when a flag is missing to help identify unsupported countries.
+  A missing flag is logged at debug level.
   The fallback is an icon (`fallback_icon`, a `<.icon>` name), sized by
   `class` like the flag it stands in for.
 
@@ -39,9 +39,10 @@ defmodule TymeslotWeb.Components.FlagHelpers do
       {@flag_html}
       """
     else
-      # Log missing flag for monitoring
+      # Debug only, as this runs on every render: `FlagHelpersTest` pins the
+      # countries offered to users that have no flag.
       if assigns.country_code do
-        Logger.warning("Missing flag for country code",
+        Logger.debug("Missing flag for country code",
           country_code: LogFormat.reason(assigns.country_code)
         )
       end
