@@ -767,3 +767,23 @@ msgstr "Chyby"
 #, elixir-autogen, elixir-format
 msgid "Metrics"
 msgstr "Metriky"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Google account"
+msgstr "Povolit uživatelům odesílat přes vlastní účet Google"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect a Gmail or Google Workspace account instead of entering SMTP details. Uses the Google app set up for calendars, which first needs the Gmail API, the gmail.send permission and the redirect address /auth/google/sending/callback. Until Google has verified the app for that permission, people outside your organisation see a warning before they can connect. Without the app configured, users are not offered it."
+msgstr "Uživatelé mohou místo zadávání údajů SMTP připojit účet Gmail nebo Google Workspace. Používá se aplikace Google nastavená pro kalendáře, která k tomu nejprve potřebuje rozhraní Gmail API, oprávnění gmail.send a adresu pro přesměrování /auth/google/sending/callback. Dokud Google aplikaci pro toto oprávnění neověří, zobrazí se lidem mimo vaši organizaci před připojením varování. Pokud aplikace není nakonfigurovaná, uživatelům se tato možnost nenabízí."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Google account."
+msgstr "Uživatelé již nemohou odesílat přes účet Google."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Google account for sending."
+msgstr "Uživatelé nyní mohou pro odesílání připojit účet Google."

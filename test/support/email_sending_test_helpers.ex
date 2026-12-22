@@ -94,32 +94,82 @@ defmodule Tymeslot.EmailSendingTestHelpers do
     :ok
   end
 
+  @doc "As `offer_microsoft_sending/1`, for sending through Google."
+  @spec offer_google_sending(map()) :: :ok
+  def offer_google_sending(_context \\ %{}) do
+    with_scoped_config(:tymeslot,
+      custom_sender_enabled: true,
+      custom_sender_google_enabled: true,
+      google_oauth: [
+        client_id: "google-client",
+        client_secret: "google-secret",
+        state_secret: "google-state-secret"
+      ],
+      http_client_module: HTTPClient,
+      req_test_plug: {Req.Test, :tymeslot_http}
+    )
+
+    :ok
+  end
+
+  @doc "An unsigned id token carrying `claims`, as a token endpoint returns it."
+  @spec id_token(map()) :: String.t()
+  def id_token(claims) do
+    Enum.map_join([%{"alg" => "RS256"}, claims, "signature"], ".", fn part ->
+      part |> Jason.encode!() |> Base.url_encode64(padding: false)
+    end)
+  end
+
+  @doc """
+  Inserts a tested, enabled Google identity; `overrides` as for
+  `saved_microsoft_identity/2`.
+  """
+  @spec saved_google_identity(UserSchema.t(), keyword()) :: SendingIdentitySchema.t()
+  def saved_google_identity(user, overrides \\ []) do
+    saved_account_identity(
+      %SendingIdentitySchema{
+        user_id: user.id,
+        method: :google,
+        provider_account_id: "google-account-#{user.id}",
+        oauth_scope: "openid https://www.googleapis.com/auth/gmail.send"
+      },
+      overrides
+    )
+  end
+
   @doc """
   Inserts a tested, enabled Microsoft identity. `access_token:` and
   `refresh_token:` set the plaintext tokens; every other override is a column.
   """
   @spec saved_microsoft_identity(UserSchema.t(), keyword()) :: SendingIdentitySchema.t()
   def saved_microsoft_identity(user, overrides \\ []) do
+    saved_account_identity(
+      %SendingIdentitySchema{
+        user_id: user.id,
+        method: :microsoft,
+        provider_account_id: "microsoft-account-#{user.id}",
+        oauth_scope: "https://graph.microsoft.com/Mail.Send"
+      },
+      overrides
+    )
+  end
+
+  defp saved_account_identity(account, overrides) do
     {tokens, columns} = Keyword.split(overrides, [:access_token, :refresh_token])
 
     identity =
-      struct!(
-        %SendingIdentitySchema{
-          user_id: user.id,
-          method: :microsoft,
-          provider_account_id: "microsoft-account-#{user.id}",
-          provider_account_email: "host@example.com",
-          oauth_scope: "https://graph.microsoft.com/Mail.Send",
-          token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
-          from_address: "host@example.com",
-          from_name: "Contoso host",
-          enabled: true,
-          revision: 1,
-          tested_revision: 1,
-          tested_at: DateTime.utc_now()
-        },
-        columns
+      account
+      |> struct!(
+        provider_account_email: "host@example.com",
+        token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
+        from_address: "host@example.com",
+        from_name: "Contoso host",
+        enabled: true,
+        revision: 1,
+        tested_revision: 1,
+        tested_at: DateTime.utc_now()
       )
+      |> struct!(columns)
 
     identity
     |> struct!(

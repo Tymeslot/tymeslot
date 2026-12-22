@@ -322,7 +322,7 @@ Email configuration is **required for production deployments** to enable:
 
 `EMAIL_ADAPTER` picks how mail leaves the container. Every option below is equally supported; the API adapters differ from SMTP mainly in reporting failures usefully and in not needing an outbound SMTP port.
 
-Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. A second setting, **Let users send through their Microsoft account** (`CUSTOM_SENDER_MICROSOFT_ENABLED`, also off by default), lets them connect an Outlook.com or Microsoft 365 account instead, once the [Microsoft app](#microsoft-oauth-setup-outlook-calendar--teams) allows sending. It needs the first setting switched on, but sends over HTTPS only, not through ports 465 and 587. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
+Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Two more settings, also off by default, let them connect an account instead: **Let users send through their Google account** (`CUSTOM_SENDER_GOOGLE_ENABLED`) for Gmail and Google Workspace, once the [Google app](#google-oauth-setup) allows sending, and **Let users send through their Microsoft account** (`CUSTOM_SENDER_MICROSOFT_ENABLED`) for Outlook.com and Microsoft 365, once the [Microsoft app](#microsoft-oauth-setup-outlook-calendar--teams) does. Both need the first setting switched on, but send over HTTPS only, not through ports 465 and 587. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
 
 | `EMAIL_ADAPTER` | Additional variables |
 |---|---|
@@ -486,6 +486,7 @@ All outbound HTTP/HTTPS requests including:
 
 **Important**: If your proxy uses a whitelist-based access control, ensure the following domains are allowed:
 - `www.googleapis.com` (Google Calendar, Google Meet)
+- `gmail.googleapis.com` (sending email through Google accounts)
 - `graph.microsoft.com` (Outlook Calendar, Microsoft Teams, sending email through Microsoft accounts)
 - `login.microsoftonline.com` (OAuth)
 - `oauth2.googleapis.com` (OAuth)
@@ -1029,7 +1030,7 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
 
 ### Google OAuth Setup
 
-**Used for**: Google Calendar integration, Google Meet video integration, Google login/signup
+**Used for**: Google Calendar integration, Google Meet video integration, Google login/signup, sending email through users' Google accounts
 
 1. **Create Google Cloud Project**
    - Go to [Google Cloud Console](https://console.cloud.google.com/)
@@ -1040,17 +1041,22 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
    - Enable the following APIs:
      - Google Calendar API (required for calendar sync)
      - Google Meet API (required for Meet integration)
+     - Gmail API (only to let users send booking emails through their Google account)
 
 3. **Create OAuth Credentials**
    - Go to **APIs & Services** → **Credentials**
    - Click **Create Credentials** → **OAuth 2.0 Client IDs**
    - Configure OAuth consent screen if prompted
    - Application type: **Web application**
-   - Add authorized redirect URI:
+   - Add an authorized redirect URI for each feature you use:
      ```
      https://your-domain.com/auth/google/callback
+     https://your-domain.com/auth/google/calendar/callback
+     https://your-domain.com/auth/google/video/callback
+     https://your-domain.com/auth/google/sending/callback
      ```
    - Click **Create** and copy the **Client ID** and **Client Secret**
+   - To let users send booking emails through their Google account, also add the scope `https://www.googleapis.com/auth/gmail.send` to the consent screen. It is only requested when a user connects an account for sending. Then switch the setting on under Admin > Email, or with `CUSTOM_SENDER_GOOGLE_ENABLED=true`; see [Custom email senders](docs/CUSTOM_SENDER.md#google-accounts) for Google's verification of the app.
 
 4. **Configure Environment Variables**
    ```bash

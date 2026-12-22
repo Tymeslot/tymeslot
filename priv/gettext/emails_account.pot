@@ -972,11 +972,6 @@ msgstr ""
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
 msgstr ""
 
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
-msgstr ""
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
@@ -985,11 +980,6 @@ msgstr ""
 #: lib/tymeslot/emails/templates/custom_sender_changed.ex
 #, elixir-autogen, elixir-format
 msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
-msgstr ""
-
-#: lib/tymeslot/emails/templates/custom_sender_changed.ex
-#, elixir-autogen, elixir-format
-msgid "Your Microsoft account was disconnected from sending"
 msgstr ""
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
@@ -1010,4 +1000,19 @@ msgstr ""
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "the saved sign-in details could not be read"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot also asked Google to withdraw that access. This ends every connection between Tymeslot and the same Google account, so if you use it for calendars or Google Meet, reconnect those too, then connect it again for sending. To be safe, check in your Google account that Tymeslot no longer has access before you reconnect."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account was disconnected from sending"
 msgstr ""

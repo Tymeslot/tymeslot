@@ -11,7 +11,7 @@ defmodule Tymeslot.EmailSending.Changes do
   alias Tymeslot.Auth
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
-  alias Tymeslot.EmailSending.{SendingIdentityQueries, SendingIdentitySchema}
+  alias Tymeslot.EmailSending.{GrantRevocation, SendingIdentityQueries, SendingIdentitySchema}
   alias Tymeslot.Repo
 
   @type change :: String.t() | nil
@@ -62,17 +62,25 @@ defmodule Tymeslot.EmailSending.Changes do
   Saves the tested `changeset` over `settings` as a new tested revision.
 
   A save that leaves the identity switched off holds its notice for the
-  activation that usually follows.
+  activation that usually follows. Replacing a connected account releases it
+  (`GrantRevocation.release/1`); connecting the same one again does not, as
+  that would end the access just given.
   """
   @spec save_tested(SendingIdentitySchema.t(), Changeset.t()) :: written()
   def save_tested(settings, changeset) do
-    with_change_notice(
-      settings.user_id,
-      saved_change(settings, changeset),
-      fn -> persist_tested(settings, changeset) end,
-      awaiting_activation: not Changeset.get_field(changeset, :enabled)
-    )
+    with {:ok, saved} <-
+           with_change_notice(
+             settings.user_id,
+             saved_change(settings, changeset),
+             fn -> persist_tested(settings, changeset) end,
+             awaiting_activation: not Changeset.get_field(changeset, :enabled)
+           ) do
+      if account(settings) != account(saved), do: GrantRevocation.release(settings)
+      {:ok, saved}
+    end
   end
+
+  defp account(settings), do: {settings.method, settings.provider_account_id}
 
   @doc "Switches `settings` on or off, carrying its test evidence along."
   @spec set_enabled(SendingIdentitySchema.t(), boolean()) :: written()
@@ -82,12 +90,15 @@ defmodule Tymeslot.EmailSending.Changes do
     end)
   end
 
-  @doc "Deletes the owner's identity at exactly `revision`."
+  @doc "Deletes the owner's identity at exactly `revision`, and releases its account."
   @spec delete(pos_integer(), pos_integer(), pos_integer()) :: :ok | {:error, term()}
   def delete(user_id, id, revision) do
-    with_change_notice(user_id, "deleted", fn ->
-      SendingIdentityQueries.delete(user_id, id, revision)
-    end)
+    with {:ok, deleted} <-
+           with_change_notice(user_id, "deleted", fn ->
+             SendingIdentityQueries.delete(user_id, id, revision)
+           end) do
+      GrantRevocation.release(deleted)
+    end
   end
 
   defp persist_tested(settings, changeset) do
@@ -125,25 +136,19 @@ defmodule Tymeslot.EmailSending.Changes do
 
   # Runs `write` and schedules the owner's change notice in one transaction.
   # `nil` is no notice. `opts` go to the scheduler. Returns what `write`
-  # returned: `{:ok, result}`, a bare `:ok`, or its error.
+  # returned.
   defp with_change_notice(user_id, change, write, opts \\ [])
 
   defp with_change_notice(_user_id, nil, write, _opts), do: write.()
 
   defp with_change_notice(user_id, change, write, opts) do
-    transaction =
-      Repo.transaction(fn ->
-        with {:ok, written} <- written(write.()),
-             :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change, opts) do
-          written
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
-
-    if transaction == {:ok, :ok}, do: :ok, else: transaction
+    Repo.transaction(fn ->
+      with {:ok, written} <- write.(),
+           :ok <- EmailScheduler.schedule_custom_sender_changed(user_id, change, opts) do
+        written
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
   end
-
-  defp written(:ok), do: {:ok, :ok}
-  defp written(result), do: result
 end

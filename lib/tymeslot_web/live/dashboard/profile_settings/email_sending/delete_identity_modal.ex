@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.JS
+  alias Tymeslot.EmailSending.AccountProvider
 
   attr :method, :atom, required: true, doc: "the saved identity's method"
   attr :myself, :any, required: true
@@ -37,19 +38,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
     """
   end
 
-  defp copy(:microsoft) do
-    %{
-      title: dgettext("dashboard_email_sending", "Disconnect this Microsoft account?"),
-      confirm: dgettext("dashboard_email_sending", "Disconnect account"),
-      cancel: dgettext("dashboard_email_sending", "Keep it connected"),
-      body:
-        dgettext(
-          "dashboard_email_sending",
-          "Tymeslot deletes its access to the account, and scheduling emails will use the platform sender. Calendar and video connections are not affected."
-        )
-    }
-  end
-
   defp copy(:smtp) do
     %{
       title: dgettext("dashboard_email_sending", "Delete this SMTP identity?"),
@@ -59,6 +47,22 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
         dgettext(
           "dashboard_email_sending",
           "This removes the saved credentials. Scheduling emails will use the platform sender."
+        )
+    }
+  end
+
+  defp copy(method) do
+    %{
+      title:
+        dgettext("dashboard_email_sending", "Disconnect this %{provider} account?",
+          provider: AccountProvider.name(method)
+        ),
+      confirm: dgettext("dashboard_email_sending", "Disconnect account"),
+      cancel: dgettext("dashboard_email_sending", "Keep it connected"),
+      body:
+        dgettext(
+          "dashboard_email_sending",
+          "Tymeslot deletes its access to the account, and scheduling emails will use the platform sender. Calendar and video connections are not affected."
         )
     }
   end

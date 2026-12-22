@@ -35,14 +35,6 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   # account's address, which the email is sent from.
   @sending_scope "https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read offline_access"
 
-  @doc "Whether the client id, client secret and state secret are all set."
-  @spec configured?() :: boolean()
-  def configured? do
-    Enum.all?([:client_id, :client_secret, :state_secret], fn key ->
-      match?({:ok, _value}, OAuthConfig.fetch(:microsoft, key))
-    end)
-  end
-
   @doc "The client id; raises when it is not configured."
   @spec client_id!() :: String.t()
   def client_id!, do: OAuthConfig.fetch!(:microsoft, :client_id)

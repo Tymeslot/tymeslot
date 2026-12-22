@@ -34,8 +34,12 @@ defmodule Tymeslot.ReleasePurgeTest do
        %{identity: identity} do
     {result, output} = with_io(&Release.purge_custom_sender_credentials/0)
 
-    assert result == {:ok, %{purged: 1, notified: 1}}
-    assert output == "custom sender identities purged: 1, owners notified: 1\n"
+    assert result == {:ok, %{purged: 1, notified: 1, revoked: 0, revoke_failed: 0}}
+
+    assert output ==
+             "custom sender identities purged: 1, owners notified: 1, " <>
+               "Google access withdrawn: 0, not withdrawn: 0\n"
+
     assert %{username_encrypted: nil} = Repo.get!(SendingIdentitySchema, identity.id)
     assert [_notice] = all_enqueued(worker: EmailWorker)
   end
@@ -44,7 +48,7 @@ defmodule Tymeslot.ReleasePurgeTest do
     {result, output} =
       with_io(fn -> Release.purge_custom_sender_credentials(notify: false) end)
 
-    assert result == {:ok, %{purged: 1, notified: 0}}
+    assert result == {:ok, %{purged: 1, notified: 0, revoked: 0, revoke_failed: 0}}
     assert output =~ "owners notified: 0"
     assert all_enqueued(worker: EmailWorker) == []
   end

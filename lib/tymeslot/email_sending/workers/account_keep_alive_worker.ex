@@ -1,18 +1,19 @@
-defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker do
+defmodule Tymeslot.EmailSending.Workers.AccountKeepAliveWorker do
   @moduledoc """
-  Keeps connected Microsoft accounts that send little from losing their
-  connection.
+  Keeps connected accounts that send little from losing their connection.
 
-  Microsoft ends a refresh token 90 days after it was issued and replaces it
-  on every use, and a token is otherwise refreshed only when an email is sent.
-  An owner without a booking for three months would find their account
+  A provider ends a refresh token that goes unused: Microsoft 90 days after it
+  was issued, Google after six months (`AccountProvider`'s
+  `refresh_token_days`). A token is otherwise refreshed only when an email is
+  sent. An owner without a booking for that long would find their account
   disconnected at the next one, with that booking's emails the first to fail.
 
   The daily sweep enqueues one job for each account not refreshed for
   `@quiet_days`, and that job refreshes it as a send would. Accounts that are
   switched off are included, so that switching them on again keeps working, and
   so are those of an instance that has switched the method off for now; without
-  the OAuth client there is nothing to refresh with, and the sweep does nothing.
+  a provider's OAuth client there is nothing to refresh its accounts with, and
+  the sweep leaves them out.
 
   A grant found to be dead is recorded like a failed send, which tells the
   owner (`DeliveryStatus`) while there is still time before the next booking,
@@ -26,12 +27,10 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker do
 
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.Microsoft.Tokens
-  alias Tymeslot.EmailSending.{Sender, SendingIdentityQueries}
-  alias Tymeslot.Integrations.Shared.MicrosoftConfig
+  alias Tymeslot.EmailSending.{AccountProvider, Sender, SendingIdentityQueries, Tokens}
+  alias Tymeslot.Integrations.Shared.OAuthConfig
 
   @quiet_days 30
-  @refresh_token_days 90
   @sweep_spread_seconds 3600
 
   @impl Oban.Worker
@@ -44,16 +43,21 @@ defmodule Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker do
   end
 
   def perform(%Oban.Job{}) do
-    if MicrosoftConfig.configured?() do
-      now = Clock.utc_now()
+    AccountProvider.methods()
+    |> Enum.filter(&OAuthConfig.configured?/1)
+    |> Enum.each(&sweep/1)
+  end
 
-      now
-      |> DateTime.add(-@refresh_token_days, :day)
-      |> SendingIdentityQueries.list_quiet_accounts(DateTime.add(now, -@quiet_days, :day))
-      |> Enum.each(&enqueue/1)
-    end
+  defp sweep(method) do
+    now = Clock.utc_now()
+    dead_before = DateTime.add(now, -AccountProvider.module(method).refresh_token_days(), :day)
 
-    :ok
+    method
+    |> SendingIdentityQueries.list_quiet_accounts(
+      dead_before,
+      DateTime.add(now, -@quiet_days, :day)
+    )
+    |> Enum.each(&enqueue/1)
   end
 
   defp enqueue({id, revision}) do

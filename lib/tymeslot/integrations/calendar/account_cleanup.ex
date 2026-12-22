@@ -4,8 +4,8 @@ defmodule Tymeslot.Integrations.Calendar.AccountCleanup do
   deleted, for every calendar it connected:
 
     * Google: stops the push channel, then revokes the OAuth grant, unless
-      another account still holds a calendar or Google Meet on the same
-      Google account (`GrantSharing`): the revoke would end its grant too.
+      another account still holds a calendar, Google Meet or email sending on
+      the same Google account (`GrantSharing`): the revoke would end its grant too.
     * Outlook: deletes the Graph change-notification subscription. Microsoft
       offers no practical per-token revoke for this flow; the grant becomes
       unusable once the stored refresh token is deleted with the account.

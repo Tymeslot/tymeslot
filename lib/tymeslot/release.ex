@@ -176,7 +176,8 @@ defmodule Tymeslot.Release do
 
   @doc """
   Removes every stored custom sender credential and emails each affected
-  owner, for an incident in which they may have been exposed. See
+  owner, for an incident in which they may have been exposed. It withdraws
+  Google accounts' access at Google too; `notify: false` skips both. See
   `Tymeslot.EmailSending.purge_all_credentials/1` and the operator guide's
   *Incident response*.
 
@@ -187,14 +188,15 @@ defmodule Tymeslot.Release do
   them.
   """
   @spec purge_custom_sender_credentials(keyword()) ::
-          {:ok, %{purged: non_neg_integer(), notified: non_neg_integer()}}
+          {:ok, EmailSending.purge_counts()}
   def purge_custom_sender_credentials(opts \\ []) do
     ensure_running!()
 
     {:ok, counts} = result = EmailSending.purge_all_credentials(opts)
 
     IO.puts(
-      "custom sender identities purged: #{counts.purged}, owners notified: #{counts.notified}"
+      "custom sender identities purged: #{counts.purged}, owners notified: #{counts.notified}, " <>
+        "Google access withdrawn: #{counts.revoked}, not withdrawn: #{counts.revoke_failed}"
     )
 
     result

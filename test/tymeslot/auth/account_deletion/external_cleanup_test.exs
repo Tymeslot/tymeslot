@@ -6,6 +6,7 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanupTest do
 
   import ExUnit.CaptureLog
   import Mox
+  import Tymeslot.EmailSendingTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.Auth.AccountDeletion.ExternalCleanup
@@ -40,6 +41,37 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanupTest do
     assert ExternalCleanup.run(user) == :ok
     assert_received {:post, "https://oauth2.googleapis.com/revoke"}
     assert_received {:post, "https://slack.com/api/auth.revoke"}
+  end
+
+  test "the access of a connected Google sending account is withdrawn" do
+    user = insert(:user)
+    saved_google_identity(user, provider_account_id: "google-sub")
+
+    expect(Tymeslot.HTTPClientMock, :post, fn "https://oauth2.googleapis.com/revoke",
+                                              body,
+                                              _headers,
+                                              _opts ->
+      assert URI.decode_query(body) == %{"token" => "stored-refresh-token"}
+      {:ok, %Req.Response{status: 200, body: ""}}
+    end)
+
+    assert ExternalCleanup.run(user) == :ok
+  end
+
+  test "a Google account another user still sends through keeps its access" do
+    user = insert(:user)
+    saved_google_identity(user, provider_account_id: "google-sub")
+    saved_google_identity(insert(:user), provider_account_id: "google-sub")
+
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :post, fn url, _body, _headers, _opts ->
+      send(test_pid, {:post, url})
+      {:ok, %Req.Response{status: 200, body: ""}}
+    end)
+
+    assert ExternalCleanup.run(user) == :ok
+    refute_received {:post, _url}
   end
 
   test "a host's Stripe account is removed without counting the host disconnecting it" do

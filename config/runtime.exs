@@ -610,6 +610,19 @@ case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
     :ok
 end
 
+# Whether those users may also send through a connected Google account,
+# read and pinned exactly as CUSTOM_SENDER_ENABLED is.
+case String.downcase(System.get_env("CUSTOM_SENDER_GOOGLE_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_google_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_google_enabled, false
+
+  _ ->
+    :ok
+end
+
 # Whether those users may also send through a connected Microsoft account,
 # read and pinned exactly as CUSTOM_SENDER_ENABLED is.
 case String.downcase(System.get_env("CUSTOM_SENDER_MICROSOFT_ENABLED", "")) do

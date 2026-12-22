@@ -1,13 +1,14 @@
 defmodule Tymeslot.EmailSending.Connections do
   @moduledoc """
   Caps each owner's simultaneous sends on the running node: ten over SMTP,
-  four through Microsoft.
+  four through Microsoft and two through Google.
 
   Booking deliveries and configuration tests share monitored connection slots,
   regardless of configuration revision. Ten slots accommodate the normal email
   queue's concurrency without repeatedly snoozing a healthy group fan-out.
   Microsoft Graph serves at most four requests at a time for one mailbox and
-  refuses the rest.
+  refuses the rest. Gmail allows an account sixty sends a minute and refuses
+  parallel ones beyond a number it does not publish.
   When every slot is full, workers use their existing bounded rate-limit snooze
   without changing breaker state. Holders release slots on return or death.
 
@@ -16,16 +17,17 @@ defmodule Tymeslot.EmailSending.Connections do
   strict cluster-wide or restart-persistent concurrency guarantee.
   """
 
+  alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Integrations.Shared.Lock
 
   require Logger
 
-  @limits %{smtp: 10, microsoft: 4}
+  @limits %{smtp: 10, microsoft: 4, google: 2}
 
   @type refusal :: :rate_limited | :connection_unavailable | :invalid_owner
 
   @doc "The maximum simultaneous sends by `method` for one owner on this node."
-  @spec limit(:smtp | :microsoft) :: pos_integer()
+  @spec limit(SendingIdentitySchema.method()) :: pos_integer()
   def limit(method \\ :smtp), do: Map.fetch!(@limits, method)
 
   @doc """
@@ -37,7 +39,7 @@ defmodule Tymeslot.EmailSending.Connections do
   Whatever `fun` raises, throws or exits with propagates unchanged, after the
   reservation is released.
   """
-  @spec with_owner(pos_integer(), (-> result), :smtp | :microsoft) ::
+  @spec with_owner(pos_integer(), (-> result), SendingIdentitySchema.method()) ::
           result | {:error, refusal()}
         when result: term()
   def with_owner(owner_id, fun, method \\ :smtp)

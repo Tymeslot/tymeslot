@@ -248,6 +248,24 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
+  Whether `user_id`'s own integrations of `provider` hold a token on the
+  external account `provider_account_id`, or may: one that never recorded its
+  account counts.
+  """
+  @spec account_held_by_owner?(String.t(), String.t(), integer()) :: boolean()
+  def account_held_by_owner?(provider, provider_account_id, user_id)
+      when is_binary(provider) and is_binary(provider_account_id) and is_integer(user_id) do
+    CalendarIntegrationSchema
+    |> where([c], c.provider == ^provider and c.user_id == ^user_id)
+    |> where(
+      [c],
+      c.provider_account_id == ^provider_account_id or is_nil(c.provider_account_id)
+    )
+    |> where([c], not is_nil(c.refresh_token_encrypted) or not is_nil(c.access_token_encrypted))
+    |> Repo.exists?()
+  end
+
+  @doc """
   Finds any calendar integration (active or inactive) by provider and account ID for a user.
   Used to detect inactive duplicates before creating a new row.
   """

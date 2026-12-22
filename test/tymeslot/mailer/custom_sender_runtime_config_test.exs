@@ -21,6 +21,7 @@ defmodule Tymeslot.Mailer.CustomSenderRuntimeConfigTest do
 
   for {var, key} <- [
         {"CUSTOM_SENDER_ENABLED", :custom_sender_enabled},
+        {"CUSTOM_SENDER_GOOGLE_ENABLED", :custom_sender_google_enabled},
         {"CUSTOM_SENDER_MICROSOFT_ENABLED", :custom_sender_microsoft_enabled}
       ] do
     describe var do

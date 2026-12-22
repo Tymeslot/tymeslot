@@ -1,7 +1,7 @@
 defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   @moduledoc """
   One sending identity owned by a user: an SMTP server (`method: :smtp`) or a
-  connected mail account (`:microsoft`). A row holds the columns of its own
+  connected mail account (`:google` or `:microsoft`). A row holds the columns of its own
   method only, so switching method drops the other one's credentials.
 
   Submitted attributes cannot change the method's account, ownership,
@@ -14,10 +14,12 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   import Ecto.Changeset
 
   alias Tymeslot.ChangesetValidators.Email
+  alias Tymeslot.EmailSending.AccountProvider
   alias Tymeslot.EmailSending.Destination
   alias Tymeslot.Security.Encryption
 
   @type t :: %__MODULE__{}
+  @type method :: :smtp | AccountProvider.method()
   @fields [:host, :port, :security, :username, :password, :from_address, :from_name]
   @credential_fields [username: :username_encrypted, password: :password_encrypted]
   @token_fields [access_token: :access_token_encrypted, refresh_token: :refresh_token_encrypted]
@@ -34,7 +36,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
 
   schema "user_sending_identities" do
     belongs_to(:user, Tymeslot.Auth.UserSchema)
-    field(:method, Ecto.Enum, values: [:smtp, :microsoft], default: :smtp)
+    field(:method, Ecto.Enum, values: [:smtp, :google, :microsoft], default: :smtp)
     field(:host, :string)
     field(:port, :integer)
     field(:security, Ecto.Enum, values: [:implicit_tls, :starttls])
@@ -110,7 +112,7 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   Replaces whatever `settings` held with a connected `account`, switched on.
   Email is sent from the account's own address, under its own name.
   """
-  @spec connection_changeset(t(), :microsoft, account()) :: Ecto.Changeset.t()
+  @spec connection_changeset(t(), AccountProvider.method(), account()) :: Ecto.Changeset.t()
   def connection_changeset(settings, method, account) do
     identity = %{settings | method: method, provider_account_id: account.id}
 

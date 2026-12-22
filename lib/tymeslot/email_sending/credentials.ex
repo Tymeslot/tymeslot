@@ -5,8 +5,8 @@ defmodule Tymeslot.EmailSending.Credentials do
   never persisted, logged or put in an email.
   """
 
-  alias Tymeslot.EmailSending.Microsoft.Tokens
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSending.Tokens
 
   @doc """
   The transport settings of `identity`, a stored row or a candidate not yet
@@ -17,10 +17,6 @@ defmodule Tymeslot.EmailSending.Credentials do
   takes up to `budget_ms/0`.
   """
   @spec load(SendingIdentitySchema.t()) :: {:ok, map()} | {:error, atom()}
-  def load(%SendingIdentitySchema{method: :microsoft} = identity) do
-    with {:ok, token} <- Tokens.fetch(identity), do: {:ok, Map.put(token, :method, :microsoft)}
-  end
-
   def load(%SendingIdentitySchema{method: :smtp} = identity) do
     with {:ok, username} <- credential(identity, :username),
          {:ok, password} <- credential(identity, :password) do
@@ -33,6 +29,10 @@ defmodule Tymeslot.EmailSending.Credentials do
          password: password
        }}
     end
+  end
+
+  def load(%SendingIdentitySchema{method: method} = identity) do
+    with {:ok, token} <- Tokens.fetch(identity), do: {:ok, Map.put(token, :method, method)}
   end
 
   @doc "The longest `load/1` may take, in milliseconds."

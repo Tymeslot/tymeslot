@@ -146,6 +146,8 @@ defmodule Tymeslot.GettextAudience.Graph do
   @unfollowed_behaviours %{
     Tymeslot.AbuseReports.PageLinkPolicy => "a page link policy answers a boolean, never text",
     Tymeslot.Branding.Policy => "a branding policy answers a boolean, never text",
+    Tymeslot.EmailSending.AccountProvider =>
+      "a connected account's OAuth details and mail API; its errors are atoms, never text",
     Tymeslot.Features.CheckerBehaviour =>
       "a feature-access check answers :ok or an error atom, never text",
     Tymeslot.Infrastructure.ExpectedJobOutcome =>
@@ -156,8 +158,6 @@ defmodule Tymeslot.GettextAudience.Graph do
         "reads and writes go through the followed CalendarBehaviour",
     Tymeslot.Integrations.Calendar.Providers.OAuthProvider =>
       "the Google and Outlook API adapters behind a calendar provider return data, not text",
-    Tymeslot.Integrations.Shared.OAuthConfig =>
-      "a provider's OAuth client credentials and token address; its errors are for the operator",
     Tymeslot.Notifications.Channel =>
       "schedules deliveries to the host's own Slack, Telegram and webhook endpoints",
     Tymeslot.Security.EncryptedStorage =>

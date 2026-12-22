@@ -49,6 +49,7 @@ defmodule Tymeslot.AppSettings.EnvPins do
     {:admin_alert_email, "ADMIN_ALERT_EMAIL", :any},
     {:meeting_payments_enabled, "MEETING_PAYMENTS_ENABLED", :boolean_word_any_case},
     {:custom_sender_enabled, "CUSTOM_SENDER_ENABLED", :boolean_word_any_case},
+    {:custom_sender_google_enabled, "CUSTOM_SENDER_GOOGLE_ENABLED", :boolean_word_any_case},
     {:custom_sender_microsoft_enabled, "CUSTOM_SENDER_MICROSOFT_ENABLED", :boolean_word_any_case}
   ]
 

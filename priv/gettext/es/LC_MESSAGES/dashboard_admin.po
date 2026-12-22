@@ -767,3 +767,23 @@ msgstr "Errores"
 #, elixir-autogen, elixir-format
 msgid "Metrics"
 msgstr "Métricas"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Google account"
+msgstr "Permitir que los usuarios envíen correos a través de su cuenta de Google"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect a Gmail or Google Workspace account instead of entering SMTP details. Uses the Google app set up for calendars, which first needs the Gmail API, the gmail.send permission and the redirect address /auth/google/sending/callback. Until Google has verified the app for that permission, people outside your organisation see a warning before they can connect. Without the app configured, users are not offered it."
+msgstr "Los usuarios pueden conectar una cuenta de Gmail o Google Workspace en lugar de introducir datos SMTP. Se usa la aplicación de Google configurada para los calendarios, que antes necesita la Gmail API, el permiso gmail.send y la dirección de redirección /auth/google/sending/callback. Hasta que Google verifique la aplicación para ese permiso, las personas ajenas a tu organización verán una advertencia antes de poder conectar su cuenta. Si la aplicación no está configurada, esta opción no se ofrece a los usuarios."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Google account."
+msgstr "Los usuarios ya no pueden enviar correos a través de una cuenta de Google."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Google account for sending."
+msgstr "Los usuarios ya pueden conectar una cuenta de Google para enviar correos."

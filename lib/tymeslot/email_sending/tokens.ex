@@ -1,6 +1,6 @@
-defmodule Tymeslot.EmailSending.Microsoft.Tokens do
+defmodule Tymeslot.EmailSending.Tokens do
   @moduledoc """
-  The access token a connected Microsoft account sends with, refreshed when it
+  The access token a connected account sends with, refreshed when it
   is about to expire.
 
   A send loads its token before its own deadline starts, so the wait here is
@@ -8,7 +8,7 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
   request that gives up long before the client's defaults would.
   `budget_ms/0` is the sum, which email jobs count for every recipient.
 
-  A grant Microsoft no longer honours (the owner withdrew it, changed their
+  A grant its provider no longer honours (the owner withdrew it, changed their
   password, or an administrator did) or wants confirmed by its owner (a new
   sign-in requirement, a consent withdrawn) is `{:error, :reconnect_required}`:
   only the owner connecting the account again brings it back. Tokens written
@@ -16,11 +16,11 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
   `{:error, :credentials_unavailable}`: adding the key back recovers them.
   """
 
+  alias Tymeslot.EmailSending.AccountProvider
   alias Tymeslot.EmailSending.SendingIdentityQueries
   alias Tymeslot.EmailSending.SendingIdentitySchema
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.HTTPClient
-  alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.{Refresh, TokenEndpoint}
 
   require Logger
@@ -33,11 +33,11 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
     redirect: false
   ]
 
-  # The token endpoint's codes that send the owner back to Microsoft's page.
+  # The token endpoints' codes that send the owner back to the consent page.
   @reconnect_codes ~w(invalid_grant interaction_required consent_required)
 
   @typedoc """
-  `fresh?` is whether Microsoft issued the token just now, so that refusing it
+  `fresh?` is whether the provider issued the token just now, so that refusing it
   cannot be a matter of its age.
   """
   @type token :: %{access_token: String.t(), fresh?: boolean()}
@@ -118,7 +118,8 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
   defp unreadable(identity) do
     case SendingIdentitySchema.absent_token_key(identity, :refresh_token) do
       {:ok, key_id} ->
-        Logger.error("Microsoft sending tokens are under a key missing from the keyring",
+        Logger.error("Sending account tokens are under a key missing from the keyring",
+          provider: identity.method,
           user_id: identity.user_id,
           missing_key_id: key_id
         )
@@ -126,18 +127,21 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
         :credentials_unavailable
 
       :error ->
-        Logger.warning("Microsoft sending tokens cannot be decrypted", user_id: identity.user_id)
+        Logger.warning("Sending account tokens cannot be decrypted",
+          provider: identity.method,
+          user_id: identity.user_id
+        )
+
         :reconnect_required
     end
   end
 
   defp refresh_grant(refresh_token, identity) do
-    TokenEndpoint.refresh_grant(
-      MicrosoftConfig,
-      refresh_token,
-      MicrosoftConfig.sending_scope(),
+    provider = AccountProvider.module(identity.method)
+
+    TokenEndpoint.refresh_grant(provider.config(), refresh_token, provider.token_scope(),
       http_options: @http_options,
-      log_context: [user_id: identity.user_id, provider: :outlook]
+      log_context: [user_id: identity.user_id, provider: identity.method]
     )
   end
 

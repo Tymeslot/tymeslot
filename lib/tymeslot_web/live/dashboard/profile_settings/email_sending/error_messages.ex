@@ -9,6 +9,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.EmailSending.AccountProvider
+  alias Tymeslot.EmailSending.SendingIdentitySchema
+
   @stored_codes %{
     "authentication_failed" => :authentication_failed,
     "tls_required" => :tls_required,
@@ -24,7 +27,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
     "provider_unavailable" => :provider_unavailable
   }
 
-  # About the settings page rather than either method.
+  # About the settings page rather than a method.
   @shared_reasons [
     :stale,
     :invalid_version,
@@ -35,104 +38,122 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
   ]
 
   @doc "Safe, actionable copy for a domain refusal or saved delivery failure."
-  @spec message(term(), :smtp | :microsoft) :: String.t()
+  @spec message(term(), SendingIdentitySchema.method()) :: String.t()
   def message(reason, method \\ :smtp)
 
   def message(code, method) when is_binary(code),
     do: message(Map.get(@stored_codes, code, :delivery_failed), method)
 
-  def message(reason, :microsoft) when reason not in @shared_reasons, do: microsoft(reason)
-  def message(reason, _method), do: smtp(reason)
+  def message(reason, method) when method == :smtp or reason in @shared_reasons, do: smtp(reason)
+  def message(reason, method), do: account(reason, AccountProvider.name(method))
 
-  defp microsoft(:reconnect_required) do
+  defp account(:reconnect_required, provider) do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft no longer accepts Tymeslot's access to your account. Connect it again to resume sending."
+      "%{provider} no longer accepts Tymeslot's access to your account. Connect it again to resume sending.",
+      provider: provider
     )
   end
 
-  defp microsoft(:credentials_unavailable) do
+  defp account(:credentials_unavailable, _provider) do
     dgettext(
       "dashboard_email_sending",
       "Tymeslot cannot read its saved access to your account at the moment. Ask whoever runs this instance to restore it, or connect the account again."
     )
   end
 
-  defp microsoft(:permission_not_granted) do
+  # Google asks for each permission with a tick box of its own.
+  defp account(:permission_not_granted, "Google") do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft did not grant permission to send email. Connect again and accept the permission. Your organisation may have to approve it first."
+      "Google did not grant permission to send email. Connect again and tick the box that lets Tymeslot send email on your behalf."
     )
   end
 
-  defp microsoft(:no_mailbox) do
+  defp account(:permission_not_granted, provider) do
     dgettext(
       "dashboard_email_sending",
-      "This Microsoft account has no email address to send from. Choose another account."
+      "%{provider} did not grant permission to send email. Connect again and accept the permission. Your organisation may have to approve it first.",
+      provider: provider
     )
   end
 
-  defp microsoft(:delivery_failed) do
+  defp account(:no_mailbox, provider) do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft refused to send the message. Check that the account can send email, then try again."
+      "This %{provider} account has no email address to send from. Choose another account.",
+      provider: provider
     )
   end
 
-  defp microsoft(reason)
+  defp account(:delivery_failed, provider) do
+    dgettext(
+      "dashboard_email_sending",
+      "%{provider} refused to send the message. Check that the account can send email, then try again.",
+      provider: provider
+    )
+  end
+
+  defp account(reason, provider)
        when reason in [:provider_unavailable, :connection_unavailable, :breaker_unavailable] do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft is not responding at the moment. Try again shortly."
+      "%{provider} is not responding at the moment. Try again shortly.",
+      provider: provider
     )
   end
 
-  defp microsoft(reason) when reason in [:timeout, :ambiguous_timeout, :session_timeout] do
+  defp account(reason, provider)
+       when reason in [:timeout, :ambiguous_timeout, :session_timeout] do
     dgettext(
       "dashboard_email_sending",
-      "Microsoft did not answer in time. It may have accepted the message; check before trying again."
+      "%{provider} did not answer in time. It may have accepted the message; check before trying again.",
+      provider: provider
     )
   end
 
-  defp microsoft(:rate_limited) do
+  defp account(:rate_limited, _provider) do
     dgettext(
       "dashboard_email_sending",
       "Too many attempts or messages at once. Wait a few minutes and try again."
     )
   end
 
-  defp microsoft(:unverified_user) do
+  defp account(:unverified_user, provider) do
     dgettext(
       "dashboard_email_sending",
-      "Verify your account email before connecting a Microsoft account."
+      "Verify your account email before connecting a %{provider} account.",
+      provider: provider
     )
   end
 
-  defp microsoft(:not_acknowledged) do
+  defp account(:not_acknowledged, _provider) do
     dgettext(
       "dashboard_email_sending",
       "Confirm how custom sending works before connecting your account."
     )
   end
 
-  defp microsoft(:reauthentication_required) do
+  defp account(:reauthentication_required, _provider) do
     dgettext(
       "dashboard_email_sending",
       "Confirm it's you, then connect your account. Nothing was changed."
     )
   end
 
-  defp microsoft(:method_unavailable) do
+  defp account(:method_unavailable, provider) do
     dgettext(
       "dashboard_email_sending",
-      "Sending through Microsoft is no longer available on this instance."
+      "Sending through %{provider} is no longer available on this instance.",
+      provider: provider
     )
   end
 
-  defp microsoft(_unknown) do
+  defp account(_unknown, provider) do
     dgettext(
       "dashboard_email_sending",
-      "The Microsoft account could not be connected. Your email settings were not changed. Try again."
+      "The %{provider} account could not be connected. Your email settings were not changed. Try again.",
+      provider: provider
     )
   end
 

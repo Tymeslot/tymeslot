@@ -505,6 +505,24 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   end
 
   @doc """
+  Whether `user_id`'s own integrations of `provider` hold a token on the
+  external account `provider_account_id`, or may: one that never recorded its
+  account counts.
+  """
+  @spec account_held_by_owner?(String.t(), String.t(), integer()) :: boolean()
+  def account_held_by_owner?(provider, provider_account_id, user_id)
+      when is_binary(provider) and is_binary(provider_account_id) and is_integer(user_id) do
+    VideoIntegrationSchema
+    |> where([v], v.provider == ^provider and v.user_id == ^user_id)
+    |> where(
+      [v],
+      v.provider_account_id == ^provider_account_id or is_nil(v.provider_account_id)
+    )
+    |> where([v], not is_nil(v.refresh_token_encrypted) or not is_nil(v.access_token_encrypted))
+    |> Repo.exists?()
+  end
+
+  @doc """
   Deletes every integration matching `(provider, provider_account_id)` regardless
   of the owning user. Used by provider-initiated revocation flows (e.g. the Zoom
   deauthorization webhook) where the only identifier we receive is the provider's

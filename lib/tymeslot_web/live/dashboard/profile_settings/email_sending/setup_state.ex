@@ -41,9 +41,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.SetupState do
 
   # What setup shows: the saved identity's method, or without one the method
   # last chosen; only ever one the instance offers.
-  defp method(_settings, %{microsoft_offered: false}), do: :smtp
-  defp method(%Settings{method: method}, _assigns), do: method
-  defp method(nil, %{method: chosen}), do: chosen
+  defp method(settings, %{offered_accounts: offered, method: chosen}) do
+    wanted = if settings, do: settings.method, else: chosen
+    if wanted in offered, do: wanted, else: :smtp
+  end
 
   @doc """
   Reports a refusal and brings the page in line with what it says.
@@ -62,7 +63,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.SetupState do
           socket |> close_acknowledgement() |> assign(:available, false)
 
         reason == :method_unavailable ->
-          assign(socket, microsoft_offered: false, method: :smtp)
+          assign(socket, offered_accounts: EmailSending.offered_accounts(), method: :smtp)
 
         reason == :reauthentication_required ->
           ConfirmIdentityComponent.request()

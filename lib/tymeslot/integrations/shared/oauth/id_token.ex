@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.IdToken do
           sub: String.t() | nil,
           oid: String.t() | nil,
           email: String.t() | nil,
+          name: String.t() | nil,
           preferred_username: String.t() | nil,
           tid: String.t() | nil
         }
@@ -35,6 +36,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.IdToken do
          sub: payload["sub"],
          oid: payload["oid"],
          email: payload["email"] || payload["preferred_username"],
+         name: payload["name"],
          preferred_username: payload["preferred_username"],
          tid: payload["tid"]
        }}

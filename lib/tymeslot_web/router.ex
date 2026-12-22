@@ -292,6 +292,7 @@ defmodule TymeslotWeb.Router do
     get "/auth/google/video/callback", VideoOAuthController, :google_callback
     get "/auth/teams/video/callback", VideoOAuthController, :teams_callback
     get "/auth/zoom/video/callback", VideoOAuthController, :zoom_callback
+    get "/auth/google/sending/callback", EmailSendingOAuthController, :google_callback
     get "/auth/outlook/sending/callback", EmailSendingOAuthController, :outlook_callback
 
     # Session management routes

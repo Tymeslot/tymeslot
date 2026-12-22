@@ -60,6 +60,10 @@ config :tymeslot,
   # An admin setting, pinned by CUSTOM_SENDER_MICROSOFT_ENABLED. Off by default
   # because a Microsoft app set up for calendars may not have Mail.Send yet.
   custom_sender_microsoft_enabled: false,
+  # The same for a connected Google account, pinned by
+  # CUSTOM_SENDER_GOOGLE_ENABLED. Off by default because Google has to approve
+  # an app before it may offer permission to send to everyone.
+  custom_sender_google_enabled: false,
   # How long after signing in, or confirming their identity, a user may change
   # where their mail, bookings or credentials go (custom sender, calendar and
   # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.
@@ -184,7 +188,7 @@ config :tymeslot,
     {"30 5 * * *", Tymeslot.Workers.ZoomScopeAuditWorker},
     # Run daily at 05:15 UTC to refresh connected Microsoft sending accounts
     # that have sent nothing for a month, before Microsoft ends their access
-    {"15 5 * * *", Tymeslot.EmailSending.Workers.MicrosoftKeepAliveWorker},
+    {"15 5 * * *", Tymeslot.EmailSending.Workers.AccountKeepAliveWorker},
     # Run daily at 05:00 UTC to auto-pause integrations stuck unhealthy past the configured cutoff
     {"0 5 * * *", Tymeslot.Workers.IntegrationAutoPauseWorker},
     # Run every 15 min to reconcile awaiting_payment meetings whose webhook never arrived
