@@ -10,8 +10,14 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
   use Gettext, backend: TymeslotWeb.Gettext
   import TymeslotWeb.Shared.Auth.LayoutComponents
 
+  alias Tymeslot.Auth
+
   @doc """
   Renders the verify email page using shared auth components.
+
+  "Start again" shows whatever brought the visitor here, a real sign-up, a
+  decoyed one or a sign-in: a link only the decoy had would tell a bot it was
+  caught. It is left out only where sign-up is closed.
   """
   @spec verify_email_page(map()) :: Phoenix.LiveView.Rendered.t()
   def verify_email_page(assigns) do
@@ -27,6 +33,17 @@ defmodule TymeslotWeb.Registration.VerifyEmailComponent do
         <.email_verification_message email={
           get_in(assigns, [:form_data, :email]) || get_in(assigns, [:unverified_user, :email])
         } />
+        <div :if={Auth.check_password_flow(:signup) == :ok} class="text-center">
+          <button
+            type="button"
+            phx-click="navigate_to"
+            phx-value-to="signup"
+            class="btn-link bg-transparent pointer-coarse:inline-flex pointer-coarse:items-center pointer-coarse:min-h-11"
+            data-testid="start-signup-again"
+          >
+            {dgettext("auth", "Wrong address? Start again")}
+          </button>
+        </div>
         <div class="mt-6 sm:mt-8 space-y-4">
           <.resend_verification_button
             loading={assigns[:loading] || false}

@@ -881,3 +881,8 @@ msgstr "Usa un correo electrónico permanente."
 #, elixir-autogen, elixir-format
 msgid "Account created successfully. You can now log in."
 msgstr "Se creó la cuenta. Ya puedes iniciar sesión."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Wrong address? Start again"
+msgstr "¿Dirección incorrecta? Empieza de nuevo"
