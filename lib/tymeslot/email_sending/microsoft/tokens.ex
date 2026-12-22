@@ -38,9 +38,14 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
 
   @typedoc """
   `fresh?` is whether Microsoft issued the token just now, so that refusing it
-  cannot be a matter of its age.
+  cannot be a matter of its age. `method` is there once the token stands in for
+  the identity a message is sent as (`Tymeslot.EmailSending.Transport`).
   """
-  @type token :: %{access_token: String.t(), fresh?: boolean()}
+  @type token :: %{
+          :access_token => String.t(),
+          :fresh? => boolean(),
+          optional(:method) => :microsoft
+        }
   @type error ::
           :reconnect_required
           | :credentials_unavailable

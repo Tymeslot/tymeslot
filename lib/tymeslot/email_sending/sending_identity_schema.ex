@@ -63,13 +63,14 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
 
   @typedoc "A mail account its owner has just connected, with its fresh tokens."
   @type account :: %{
-          id: String.t(),
-          email: String.t(),
-          name: String.t(),
-          access_token: String.t(),
-          refresh_token: String.t(),
-          expires_at: DateTime.t(),
-          scope: String.t() | nil
+          :id => String.t(),
+          :email => String.t(),
+          :name => String.t(),
+          :access_token => String.t(),
+          :refresh_token => String.t(),
+          :expires_at => DateTime.t(),
+          :scope => String.t() | nil,
+          optional(atom()) => term()
         }
 
   @doc "The fields an owner edits: the server, the credentials and the From identity."
