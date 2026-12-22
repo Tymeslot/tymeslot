@@ -252,6 +252,38 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
     end
 
     @tag :capture_log
+    test "going back from a type with long notice to one with none opens on the first free day",
+         %{conn: conn, profile: profile, user: user} do
+      insert(:meeting_type,
+        user: user,
+        duration_minutes: 60,
+        name: "Case Review",
+        is_active: true,
+        min_advance_hours: 60 * 24
+      )
+
+      timezone = profile.timezone
+      today = timezone |> DateTime.now!() |> DateTime.to_date()
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{timezone}")
+
+      land_on_type = fn slug ->
+        view
+        |> element("button[data-testid='duration-option'][phx-value-duration='#{slug}']")
+        |> render_click()
+
+        wait_until(fn -> has_element?(view, "button[data-testid='time-slot']") end)
+        Date.from_iso8601!(:sys.get_state(view.pid).socket.assigns.selected_date)
+      end
+
+      assert Date.diff(land_on_type.("case-review"), today) in 60..61
+
+      view |> element("button[phx-click='back_step']") |> render_click()
+
+      # Today's last times may be gone, which leaves tomorrow.
+      assert Date.diff(land_on_type.("quick-chat"), today) in 0..1
+    end
+
+    @tag :capture_log
     test "a linked day the notice rules out gives way to the first bookable one",
          %{conn: conn, profile: profile, schedule: schedule} do
       schedule |> Changeset.change(min_advance_hours: 14 * 24) |> Repo.update!()

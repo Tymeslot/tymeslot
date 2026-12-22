@@ -56,7 +56,28 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTimezoneTest do
                type_picked(%{selected_date: "2027-02-03", selected_time: "10:00 AM"}).assigns
     end
 
-    test "keeps a selected day the type can still be booked on" do
+    # The page landed on 1 April for a type asking for 60 days; the type then
+    # picked asks for none.
+    defp less_notice_picked(changes) do
+      %Socket{assigns: Map.put(@spent_landing, :min_notice_hours, 60 * 24)}
+      |> CalendarHelpers.anchor_on_opening_day()
+      |> put_assigns(%{selected_date: "2027-04-01"})
+      |> CalendarHelpers.land_on(~D[2027-04-01])
+      |> put_assigns(Map.put(changes, :min_notice_hours, 0))
+      |> NextAvailable.follow_meeting_type()
+    end
+
+    test "leaves the day the page landed on for a type asking for more notice" do
+      assert %{selected_date: nil, current_month: 1, auto_select_settled: false} =
+               less_notice_picked(%{}).assigns
+    end
+
+    test "keeps the day the page landed on once the booker has picked a time on it" do
+      assert %{selected_date: "2027-04-01", selected_time: "10:00 AM", current_month: 4} =
+               less_notice_picked(%{selected_time: "10:00 AM"}).assigns
+    end
+
+    test "keeps a day the booker chose that the type can still be booked on" do
       assert %{selected_date: "2027-02-20", auto_select_settled: true} =
                type_picked(%{selected_date: "2027-02-20", current_month: 2}).assigns
     end
