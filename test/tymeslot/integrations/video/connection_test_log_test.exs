@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Video.ConnectionTestLogTest do
   alias Tymeslot.Test.LogCapture
 
   @failed "Connection test failed"
+  @meet_scope "https://www.googleapis.com/auth/meetings.space.created"
 
   setup :verify_on_exit!
 
@@ -28,13 +29,7 @@ defmodule Tymeslot.Integrations.Video.ConnectionTestLogTest do
     :ok
   end
 
-  defp google_meet(token_expires_in) do
-    insert(:video_integration,
-      user: insert(:user),
-      provider: "google_meet",
-      token_expires_at: DateTime.add(DateTime.utc_now(), token_expires_in, :second)
-    )
-  end
+  defp google_meet, do: insert(:video_integration, user: insert(:user), provider: "google_meet")
 
   defp mirotalk do
     insert(:video_integration, user: insert(:user), provider: "mirotalk", api_key: "key123")
@@ -49,52 +44,38 @@ defmodule Tymeslot.Integrations.Video.ConnectionTestLogTest do
         do: {level, message, meta}
   end
 
-  defp calendar_list_answers(status, body) do
-    expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-      {:ok, %Req.Response{status: status, body: body}}
+  # A Google Meet test has Google refresh the token and reads the scopes it names.
+  defp expect_refresh(scope) do
+    expect(GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
+      {:ok,
+       %{
+         access_token: "new-access",
+         refresh_token: "new-refresh",
+         expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+         scope: scope
+       }}
     end)
   end
 
-  describe "a passing test" do
-    test "logs nothing at info" do
-      integration = google_meet(3600)
-      calendar_list_answers(200, ~s({"items": []}))
+  test "a passing test logs nothing at info" do
+    integration = google_meet()
+    expect_refresh(@meet_scope)
 
-      assert {:ok, _message} = Connection.test_integration(integration, scope: :background)
-      assert visible_lines(~r//) == []
-    end
-
-    test "logs nothing at info when it refreshed the token first" do
-      integration = google_meet(-3600)
-
-      expect(GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
-        {:ok,
-         %{
-           access_token: "new-access",
-           refresh_token: "new-refresh",
-           expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
-           scope: nil
-         }}
-      end)
-
-      calendar_list_answers(200, ~s({"items": []}))
-
-      assert {:ok, _message} = Connection.test_integration(integration, scope: :background)
-      assert visible_lines(~r//) == []
-    end
+    assert {:ok, _message} = Connection.test_integration(integration, scope: :background)
+    assert visible_lines(~r//) == []
   end
 
   describe "a failing test" do
     test "of Google Meet is reported once, with its integration" do
-      %{id: id} = integration = google_meet(3600)
-      calendar_list_answers(403, ~s({"error": {"code": 403, "message": "Forbidden"}}))
+      %{id: id} = integration = google_meet()
+      expect_refresh("openid")
 
       assert {:error, _message} = Connection.test_integration(integration, scope: :background)
 
       assert [{:error, @failed, %{provider: :google_meet, integration_id: ^id, reason: reason}}] =
                visible_lines(~r/connection test/i)
 
-      assert reason =~ "HTTP 403"
+      assert reason =~ "insufficient_scope"
     end
 
     test "of a provider whose calls need no integration names it too" do
@@ -127,7 +108,7 @@ defmodule Tymeslot.Integrations.Video.ConnectionTestLogTest do
   end
 
   test "a refused token refresh names the integration" do
-    %{id: id} = integration = google_meet(-3600)
+    %{id: id} = integration = google_meet()
 
     expect(GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
       {:error, "Token refresh failed: invalid_grant"}
