@@ -22,7 +22,9 @@ defmodule TymeslotWeb.NotFound do
   which the branded template is also written to render under.
 
   Only an HTML view is registered: every caller sits behind a pipeline that
-  accepts `html` alone, so no other format can reach it.
+  accepts `html` alone, so no other format can reach it. The routes that only
+  answer 404 run `TymeslotWeb.Plugs.MissingPageFormatPlug` ahead of it, so a
+  client asking for another format gets this page and not a 406.
 
   The caller decides whether to halt; a plug must, a controller need not.
   """

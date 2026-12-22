@@ -1,5 +1,8 @@
 defmodule TymeslotWeb.FallbackControllerTest do
   use TymeslotWeb.ConnCase, async: true
+
+  import Tymeslot.Factory
+
   @moduletag :utils
 
   describe "GET / (fallback)" do
@@ -31,6 +34,52 @@ defmodule TymeslotWeb.FallbackControllerTest do
       # error response must render without it.
       conn = get(conn, "/invalid/path/to/trigger/fallback")
       refute response(conn, 404) =~ "rel=\"canonical\""
+    end
+  end
+
+  describe "an unknown path asked for in another format than HTML" do
+    for accept <- ["application/json", "image/png", "text/plain", "image/avif,image/webp"] do
+      test "answers the branded 404 to #{accept}", %{conn: conn} do
+        body =
+          conn
+          |> put_req_header("accept", unquote(accept))
+          |> get("/invalid/path/to/trigger/fallback")
+          |> response(404)
+
+        assert body =~ "This page doesn&#39;t exist"
+      end
+    end
+
+    # One, two and three segments, which the booking routes' wildcards take.
+    for path <- ["/ads.txt", "/.well-known/agent.json", "/docs/images/setup.webp"] do
+      test "answers the branded 404 at #{path}", %{conn: conn} do
+        {404, headers, body} =
+          assert_error_sent(404, fn ->
+            conn |> put_req_header("accept", "application/json") |> get(unquote(path))
+          end)
+
+        assert {"content-type", "text/html; charset=utf-8"} in headers
+        assert body =~ "This page doesn&#39;t exist"
+      end
+    end
+  end
+
+  describe "a page that exists, asked for in another format than HTML" do
+    test "still answers 406", %{conn: conn} do
+      assert_error_sent(406, fn ->
+        conn |> put_req_header("accept", "application/json") |> get("/auth/login")
+      end)
+    end
+
+    test "an organiser's booking page still answers 406, however the name is typed",
+         %{conn: conn} do
+      insert(:profile, username: "format-host")
+
+      for path <- ["/format-host", "/Format-Host", "/format-host/quick-chat"] do
+        assert_error_sent(406, fn ->
+          conn |> put_req_header("accept", "application/json") |> get(path)
+        end)
+      end
     end
   end
 end

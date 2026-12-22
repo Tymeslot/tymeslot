@@ -571,7 +571,11 @@ defmodule TymeslotWeb.Router do
 
   # Username-based scheduling routes (must be before catch-all)
   scope "/", TymeslotWeb do
-    pipe_through [:theme_browser, TymeslotWeb.Plugs.CaptureReferrerPlug]
+    pipe_through [
+      :maybe_missing_organiser,
+      :theme_browser,
+      TymeslotWeb.Plugs.CaptureReferrerPlug
+    ]
 
     live_session :username_scheduling,
       session: {__MODULE__, :scheduling_session, []},
@@ -607,7 +611,7 @@ defmodule TymeslotWeb.Router do
   # =============================================================================
 
   scope "/", TymeslotWeb do
-    pipe_through :browser
+    pipe_through [:missing_page, :browser]
 
     get "/*path", FallbackController, :index
   end
