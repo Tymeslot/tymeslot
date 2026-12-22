@@ -7,7 +7,8 @@ defmodule Tymeslot.Repo.Migrations.AddSeriesToSeatHolds do
   Both columns are nullable and nothing is backfilled: every existing hold is
   for a single session. A nilified `series_id` (the series row gone with its
   host) leaves the position behind; read `series_position` only together with
-  `series_id`. The unique index allows one hold per date of a series.
+  `series_id`. The unique index allows one hold per date of a series, and
+  serves the lookups by series alone.
   """
 
   use Ecto.Migration
@@ -18,7 +19,7 @@ defmodule Tymeslot.Repo.Migrations.AddSeriesToSeatHolds do
   # excellent_migrations:safety-assured-for-this-file raw_sql_executed
   #
   # The reference column is new and empty, so its foreign key validates no
-  # row and both partial indexes are built over none. `seat_holds` is small,
+  # row and the partial index is built over none. `seat_holds` is small,
   # as settled holds are pruned, so a plain (non-concurrent) build is
   # acceptable and keeps the migration in one transaction. The rollback drops
   # only the columns added here.
@@ -39,13 +40,6 @@ defmodule Tymeslot.Repo.Migrations.AddSeriesToSeatHolds do
     execute("UPDATE seat_holds SET series_id = NULL WHERE series_id IS NOT NULL")
 
     create(
-      index(:seat_holds, [:series_id],
-        name: :seat_holds_series_id_index,
-        where: "series_id IS NOT NULL"
-      )
-    )
-
-    create(
       unique_index(:seat_holds, [:series_id, :series_position],
         name: :seat_holds_series_position_index,
         where: "series_id IS NOT NULL"
@@ -57,8 +51,6 @@ defmodule Tymeslot.Repo.Migrations.AddSeriesToSeatHolds do
     drop_if_exists(
       index(:seat_holds, [:series_id, :series_position], name: :seat_holds_series_position_index)
     )
-
-    drop_if_exists(index(:seat_holds, [:series_id], name: :seat_holds_series_id_index))
 
     alter table(:seat_holds) do
       remove_if_exists(:series_position, :integer)
