@@ -121,6 +121,20 @@ defmodule TymeslotWeb.LiveSocketTest do
       refute_received {[:tymeslot, :ban, :enforced], ^ref, _measurements, _metadata}
     end
 
+    test "logs a banned source's refused connects once, as a security event" do
+      Ban.ban("203.0.113.9", :timer.minutes(10), "test")
+      LogCapture.attach(scope: :test)
+      visitor = Map.put(behind_proxy("203.0.113.9"), :user_agent, "scanner/1.0")
+
+      assert refused_connects(visitor, 5) == 5
+
+      assert_received {:captured_log,
+                       %{level: :warning, meta: %{event_type: "ban_enforced"} = meta}}
+
+      assert %{ip_address: "203.0.113.0/24", user_agent: "scanner/1.0"} = meta
+      refute_received {:captured_log, _second_line}
+    end
+
     test "closes a connection whose source is banned while it is open" do
       ref = TelemetryCapture.attach([[:tymeslot, :ban, :enforced]])
       state = connect(behind_proxy("203.0.113.9"))
