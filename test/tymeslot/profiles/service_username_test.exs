@@ -37,7 +37,7 @@ defmodule Tymeslot.Profiles.ServiceUsernameTest do
   test "names made only of service words are reserved", %{profile: profile} do
     usernames =
       ~w(support-team team-support official-billing-help security_team admin-supp0rt
-         equipo-soporte)
+         equipo-soporte equipa-suporte zespol-wsparcie squadra-supporto)
 
     assert not_reserved(profile, usernames) == []
   end

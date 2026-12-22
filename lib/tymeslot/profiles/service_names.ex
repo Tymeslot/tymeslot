@@ -34,11 +34,12 @@ defmodule Tymeslot.Profiles.ServiceNames do
 
     ayuda soporte seguridad equipo contacto facturacion
 
-    ajuda suporte seguranca contato faturamento faturacao
+    ajuda suporte seguranca contato faturamento faturacao equipa
 
     aiuto assistenza supporto sicurezza contatto contatti ufficiale fatturazione
+    squadra
 
-    pomoc wsparcie obsluga bezpieczenstwo oficjalny rozliczenia
+    pomoc wsparcie obsluga bezpieczenstwo oficjalny rozliczenia zespol
 
     podpora napoveda bezpecnost oficialni fakturace
 
