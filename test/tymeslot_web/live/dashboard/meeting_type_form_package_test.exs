@@ -199,6 +199,12 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
       assert reload(type).series_mode == :package
       assert chosen?(view, "package")
       assert has_element?(view, "[data-testid='dates-booked-each'][disabled]")
+      assert has_element?(view, "[data-testid='dates-booked-reason']")
+
+      # Nothing was tried and lost, so the form reports no failed save and
+      # gives the reason once.
+      assert has_element?(view, "[aria-live='polite']", "All changes saved")
+      refute has_element?(view, "[role='alert']", "People are booked on these dates")
     end
 
     test "a forged series change leaves the package alone", %{conn: conn, user: user} do
