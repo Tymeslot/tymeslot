@@ -514,8 +514,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   end
 
   # Auth failures, a missing booking calendar and an open host breaker are
-  # reported upwards for the caller to act on, and logging them here would double up on the log line the
-  # caller writes when it does.
+  # reported upwards for the caller to act on, and logging them here would
+  # double up on the log line the caller writes when it does.
   defp log_unless_actionable(_integration, _phase, reason)
        when reason in [:unauthorized, :forbidden, :booking_calendar_missing, :circuit_open],
        do: :ok

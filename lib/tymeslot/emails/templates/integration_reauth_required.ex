@@ -182,8 +182,9 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequired do
 
   # The owner is not told again while the integration stays flagged, bar the
   # reminder of `render_reminder/3`: the reauth email goes out when the flag is
-  # set, and the unhealthy email is withheld from a flagged integration. Each fix says so with its own verb, in whole
-  # sentences so that each translates as one.
+  # set, and the unhealthy email is withheld from a flagged integration. Each
+  # fix says so with its own verb, in whole sentences so that each translates
+  # as one.
   defp reconnect_fix(kind, provider, name) do
     %{
       happening: reconnect_happening(kind, name),

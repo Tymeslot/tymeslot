@@ -194,11 +194,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # tokens go stale while the owner was still deciding what to reconnect,
   # turning a fixable flag into a dead grant. The one exception is a Google
   # grant already dead (`CalendarIntegrationQueries.without_expired_google_grants/1`),
-  # whose token never gets a new expiry and would be due every hour. `Tokens.persist_and_return/4`
-  # and `TokenRefreshJob.handle_refresh_error/3` are responsible for keeping
-  # `sync_error` intact for a flagged integration across both a successful and
-  # a failed refresh, so exercising the token here does not erase the reason
-  # the dashboard notice and reauth email depend on.
+  # whose token never gets a new expiry and would be due every hour. `Tokens`
+  # (on a successful refresh) and `TokenRefreshJob` (on a failed one) keep a
+  # flagged integration's `sync_error` intact, so exercising the token here
+  # does not erase the reason the dashboard notice and reauth email depend on.
   @doc """
   Lists Google Calendar integrations with tokens expiring before the given
   threshold, leaving out those Google will not refresh again.
