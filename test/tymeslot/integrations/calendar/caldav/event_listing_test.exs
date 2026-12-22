@@ -133,7 +133,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     assert unreadable == [href("bad"), href("missing")]
   end
 
-  test "live availability reads the events alone" do
+  test "a client of no stored integration has no last known times to add" do
     serve([{href("a"), ical("a")}, {href("bad"), "not iCalendar"}], with_data())
 
     assert {:ok, [%{uid: "a"}]} =

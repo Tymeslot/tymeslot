@@ -12,8 +12,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
   never an empty list: the server did list events, and the sync deletes the
   cached events a listing does not hold. When only some of its resources stay
   unreadable, whatever the reason, their hrefs are answered beside the events,
-  so that the sync can tell them from deleted ones without one bad event
-  failing the calendar.
+  so that the sync can tell them from deleted ones, and live availability can
+  keep their time busy, without one bad event failing the calendar.
 
   A sync-collection delta that names changed resources without their data is
   completed the same way (`fetch_changed/3`), but there every resource counts:
