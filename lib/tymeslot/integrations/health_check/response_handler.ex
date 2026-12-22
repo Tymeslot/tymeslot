@@ -198,12 +198,15 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
   # flag was rolled back because its email could not be queued).
   defp apply_permanent_auth_failure(type, integration, {:error, reason}) do
     if BreakerOutcome.permanent_credential_error?(reason) do
-      Logger.warning("Permanent auth failure detected, flagging for reauth",
-        type: type,
-        integration_id: integration.id,
-        provider: integration.provider,
-        reason: LogFormat.reason(reason)
-      )
+      # A flagged integration that is still checked fails the same way each time.
+      unless integration.needs_reauth do
+        Logger.warning("Permanent auth failure detected, flagging for reauth",
+          type: type,
+          integration_id: integration.id,
+          provider: integration.provider,
+          reason: LogFormat.reason(reason)
+        )
+      end
 
       case ReauthHandling.flag(type, integration, ReauthHandling.rejection_cause(reason)) do
         :ok -> %{integration | needs_reauth: true}

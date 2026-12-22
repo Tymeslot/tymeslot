@@ -9,7 +9,9 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleSchema do
   occurrence as it is cached (`Tymeslot.Integrations.Calendar.Sync`).
 
   `rule` is stored without its `RRULE:` prefix, as every cached rule is, and
-  is nil when the master was read and found to be gone or not a series.
+  is nil when the master was read and found to be gone or not a series;
+  `gone_at` tells the two apart, set to the time of a read that found the
+  provider no longer has the master and nil otherwise.
   `master_start` is the series' first start, which a `COUNT` is counted
   from; `ical_uid` is the master's iCalendar UID, which Outlook gives no
   occurrence (each has its own), so an email about one occurrence names the
@@ -29,7 +31,8 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleSchema do
           rule: String.t() | nil,
           master_start: DateTime.t() | nil,
           ical_uid: String.t() | nil,
-          fetched_at: DateTime.t() | nil
+          fetched_at: DateTime.t() | nil,
+          gone_at: DateTime.t() | nil
         }
 
   schema "calendar_series_rules" do
@@ -38,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleSchema do
     field(:master_start, :utc_datetime)
     field(:ical_uid, :string)
     field(:fetched_at, :utc_datetime)
+    field(:gone_at, :utc_datetime)
 
     belongs_to(:calendar_integration, CalendarIntegrationSchema)
 
@@ -53,7 +57,8 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRuleSchema do
       :rule,
       :master_start,
       :ical_uid,
-      :fetched_at
+      :fetched_at,
+      :gone_at
     ])
     |> validate_required([:calendar_integration_id, :provider_master_id, :fetched_at])
     |> foreign_key_constraint(:calendar_integration_id)

@@ -187,7 +187,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpTest do
     end
 
     test "logs an unmodelled status without naming the customer's server or account" do
-      ReqTest.stub(:tymeslot_http, fn conn -> Conn.send_resp(conn, 415, "") end)
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        Conn.send_resp(conn, 415, "No /calendars/alice/ on caldav.example.com for al@example.org")
+      end)
+
       LogCapture.attach(scope: :test)
 
       assert {:error, {:unexpected_status, 415}} =

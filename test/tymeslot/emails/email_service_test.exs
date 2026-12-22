@@ -450,6 +450,20 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
+  describe "send_integration_reauth_reminder/3" do
+    test "delivers the reminder to the owner" do
+      user = build_user_data(%{email: "owner@example.com"})
+      integration = %{id: System.unique_integer([:positive]), provider: "google"}
+
+      assert {:ok, _response} =
+               EmailService.send_integration_reauth_reminder(user, integration, :calendar)
+
+      email = next_email()
+      assert email.subject == "Reminder: reconnect your Google Calendar integration"
+      assert_no_more_emails()
+    end
+  end
+
   describe "send_integration_paused_notification/4" do
     test "delivers the paused notice to the owner" do
       user = build_user_data(%{email: "owner@example.com", name: "Integration Owner"})

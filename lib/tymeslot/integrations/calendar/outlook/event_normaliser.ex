@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
@@ -27,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliser do
           {:error, reason} ->
             Logger.warning("Skipping invalid Outlook calendar event",
               reason: reason,
-              event_id: raw["id"],
+              event_id: Redactor.fingerprint(raw["id"]),
               calendar_integration_id: context.calendar_integration_id
             )
 

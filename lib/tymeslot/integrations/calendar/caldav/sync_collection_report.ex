@@ -16,8 +16,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
+  alias Tymeslot.Integrations.Calendar.CalDAV.EventListing
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
+  alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
   alias Tymeslot.Integrations.Calendar.Utils.SafeXml
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape
 
@@ -30,6 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   # caller reads the calendar through the sync window instead.
   @max_delta_bytes 4 * 1024 * 1024
 
+  @typedoc "Changed events, the hrefs of removed resources, and the new sync token."
+  @type delta :: {list(map()), list(String.t()), String.t() | nil}
+
   # ---------------------------------------------------------------------------
   # Sync-collection REPORT (Tier 1)
   # ---------------------------------------------------------------------------
@@ -40,17 +46,33 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   Sends the collection's stored `sync_token` to request only changes since
   the last sync.
 
+  Changes the server reports without inlining their calendar data (see
+  `parse_response/2`) are asked for by href before the delta is returned.
+
   Returns `{:ok, {events, deleted_hrefs, new_sync_token}}` on success,
   `{:error, :sync_token_expired}` when the server responds with 410 Gone,
   `{:error, :response_too_large}` when the delta outgrows the byte budget,
-  `{:error, :calendar_data_withheld}` when the server reported changes
-  without inlining their calendar data (see `parse_response/1`), or
-  `{:error, reason}` for other failures.
+  `{:error, :calendar_data_withheld}` when the data of any one change could
+  not be had by href either, or `{:error, reason}` for other failures.
+
+  Runs through the host's circuit breaker, which refuses with `{:error,
+  :circuit_open}` while it is open. A `:server_error` does not count towards
+  opening it: a server may answer 500 to this one report, which it advertises
+  and cannot serve, while it answers every other request
+  (`Errors.unsupported_request?/1`).
   """
-  @spec fetch(map(), String.t(), String.t()) ::
-          {:ok, {list(map()), list(String.t()), String.t() | nil}}
-          | {:error, term()}
+  @spec fetch(map(), String.t(), String.t()) :: {:ok, delta()} | {:error, term()}
   def fetch(client, calendar_url, sync_token) when is_binary(sync_token) do
+    result =
+      Breaker.run(client, [quiet: true], fn ->
+        with {:error, :server_error} <- request_delta(client, calendar_url, sync_token),
+             do: {:error, {:report_failed, :server_error}}
+      end)
+
+    with {:error, {:report_failed, reason}} <- result, do: {:error, reason}
+  end
+
+  defp request_delta(client, calendar_url, sync_token) do
     report_body = build_report(sync_token)
 
     # RFC 6578, Section 3.2: the sync-collection report is defined only for
@@ -64,7 +86,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
            max_response_bytes: @max_delta_bytes
          ) do
       {:ok, %Req.Response{status: 207, body: body}} ->
-        parse_response(body)
+        read_response(body, client, calendar_url)
 
       # Some servers answer with plain 200 instead of the mandated 207
       # Multi-Status. The body is a multistatus document either way.
@@ -74,10 +96,31 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
           expected: 207
         )
 
-        parse_response(body)
+        read_response(body, client, calendar_url)
 
       {:error, reason} ->
         {:error, reason}
+    end
+  end
+
+  defp read_response(body, client, calendar_url) do
+    with {:withheld, hrefs, {events, removed, new_sync_token}} <-
+           parse_response(body, calendar_url) do
+      case EventListing.fetch_changed(client, calendar_url, hrefs) do
+        {:ok, fetched} ->
+          {:ok, {events ++ fetched, removed, new_sync_token}}
+
+        {:error, reason} ->
+          Logger.warning("CalDAV server withheld event data and did not return it by href",
+            calendar_integration_id: Map.get(client, :calendar_integration_id),
+            withheld_count: length(hrefs),
+            changed_count: length(events),
+            removed_count: length(removed),
+            error: LogFormat.reason(reason)
+          )
+
+          {:error, :calendar_data_withheld}
+      end
     end
   end
 
@@ -110,7 +153,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   end
 
   @doc """
-  Parses a 207 Multi-Status sync-collection response body.
+  Parses a 207 Multi-Status sync-collection response body from the calendar at
+  `calendar_url`.
 
   Separates changed events (carrying calendar data) from removed resources
   and extracts the new sync token.
@@ -126,20 +170,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   deletion auto-cancels the linked meeting and emails both parties — with no
   bulk-deletion circuit breaker on this path, unlike the full fetch.
 
-  So a response that is neither a removal nor a carrier of calendar data
-  fails the whole delta with `{:error, :calendar_data_withheld}`, rather than
-  being applied in part or read as a deletion: the caller falls back
-  to a full fetch, which reads the calendar authoritatively and reconciles
-  deletions behind that circuit breaker. The stored sync token is left
-  untouched, so the same changes are offered again next cycle.
+  So the resources that are neither removed nor carriers of calendar data are
+  named in `{:withheld, hrefs, delta}`, `delta` being the rest. It must not be
+  applied, nor its token stored, before the events at `hrefs` are part of it.
+
+  Some servers list the calendar itself among its changes. It holds no event
+  data to ask for, so that entry is left out.
   """
-  @spec parse_response(String.t()) ::
-          {:ok, {list(map()), list(String.t()), String.t() | nil}}
-          | {:error, :invalid_response | :calendar_data_withheld}
-  def parse_response(xml_body) do
+  @spec parse_response(String.t(), String.t()) ::
+          {:ok, delta()}
+          | {:withheld, [String.t(), ...], delta()}
+          | {:error, :invalid_response}
+  def parse_response(xml_body, calendar_url) do
     case SafeXml.parse(xml_body) do
       {:ok, doc} ->
-        read_delta(doc)
+        read_delta(doc, calendar_url)
 
       {:error, reason} ->
         Logger.error("Failed to parse sync-collection response", error: LogFormat.reason(reason))
@@ -151,45 +196,44 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
       {:error, :invalid_response}
   end
 
-  defp read_delta(doc) do
+  defp read_delta(doc, calendar_url) do
     # Extract the new sync token from the response
     raw_sync_token = SafeXml.xpath(doc, ~x"//*[local-name()='sync-token']/text()"s)
     new_sync_token = if raw_sync_token == "", do: nil, else: raw_sync_token
 
     responses =
-      SafeXml.xpath(
-        doc,
+      doc
+      |> SafeXml.xpath(
         ~x"//*[local-name()='response']"l,
         href: ~x"./*[local-name()='href']/text()"s,
         status: ~x"./*[local-name()='status']/text()"s,
         etag: ~x".//*[local-name()='getetag']/text()"s,
         calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
       )
+      |> Enum.reject(&XmlHandler.calendar_itself?(&1, calendar_url))
 
     {removed, present} = Enum.split_with(responses, &removed?/1)
-    {changed, withheld} = Enum.split_with(present, &(&1.calendar_data != ""))
+    {changed, withheld} = Enum.split_with(present, &(String.trim(&1.calendar_data) != ""))
+    delta = {parse_events(changed), Enum.map(removed, & &1.href), new_sync_token}
 
-    if withheld == [] do
-      {unparseable, parsed} =
-        changed |> Enum.map(&parse_event/1) |> Enum.split_with(&(&1 == :unparseable))
-
-      if unparseable != [] do
-        Logger.warning("CalDAV sync-collection response held events that are not iCalendar",
-          unparseable_count: length(unparseable),
-          changed_count: length(changed)
-        )
-      end
-
-      {:ok, {Enum.concat(parsed), Enum.map(removed, & &1.href), new_sync_token}}
-    else
-      Logger.warning("CalDAV sync-collection response withheld event data",
-        withheld_count: length(withheld),
-        changed_count: length(changed),
-        removed_count: length(removed)
-      )
-
-      {:error, :calendar_data_withheld}
+    case withheld do
+      [] -> {:ok, delta}
+      _some -> {:withheld, withheld |> Enum.map(&String.trim(&1.href)) |> Enum.uniq(), delta}
     end
+  end
+
+  defp parse_events(changed) do
+    {unparseable, parsed} =
+      changed |> Enum.map(&parse_event/1) |> Enum.split_with(&(&1 == :unparseable))
+
+    if unparseable != [] do
+      Logger.warning("CalDAV sync-collection response held events that are not iCalendar",
+        unparseable_count: length(unparseable),
+        changed_count: length(changed)
+      )
+    end
+
+    Enum.concat(parsed)
   end
 
   # A 404 (or 410) on the `response` element itself, not on a nested
@@ -238,13 +282,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   Fetches the current CTag for a calendar via a lightweight PROPFIND.
 
   Returns `{:ok, ctag}` where `ctag` may be `nil` if the server does not
-  include one. Returns `{:error, reason}` on transport or auth failure.
+  include one. Returns `{:error, reason}` on transport or auth failure, and
+  `{:error, :circuit_open}` while the host's circuit breaker refuses calls.
   """
   @spec fetch_ctag(String.t(), map()) :: {:ok, String.t() | nil} | {:error, term()}
   def fetch_ctag(calendar_url, client) do
-    calendar_url
-    |> CalDAVHttp.propfind_ctag(client.username, client.password)
-    |> handle_property_response(&parse_ctag_response/1)
+    Breaker.run(client, [quiet: true], fn ->
+      calendar_url
+      |> CalDAVHttp.propfind_ctag(client.username, client.password)
+      |> handle_property_response(&parse_ctag_response/1)
+    end)
   end
 
   @doc """
@@ -258,13 +305,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   the events come from the time-bounded full fetch.
 
   Returns `{:ok, token}` where `token` may be `nil` if the server does not
-  expose the property, or `{:error, reason}` on transport or auth failure.
+  expose the property, or `{:error, reason}` as `fetch_ctag/2` does.
   """
   @spec fetch_sync_token(String.t(), map()) :: {:ok, String.t() | nil} | {:error, term()}
   def fetch_sync_token(calendar_url, client) do
-    calendar_url
-    |> CalDAVHttp.propfind_sync_token(client.username, client.password)
-    |> handle_property_response(&parse_property(&1, :sync_token))
+    Breaker.run(client, [quiet: true], fn ->
+      calendar_url
+      |> CalDAVHttp.propfind_sync_token(client.username, client.password)
+      |> handle_property_response(&parse_property(&1, :sync_token))
+    end)
   end
 
   @doc """

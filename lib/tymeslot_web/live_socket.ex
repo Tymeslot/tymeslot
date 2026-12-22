@@ -51,13 +51,21 @@ defmodule TymeslotWeb.LiveSocket do
 
   Sockets bypass `TymeslotWeb.Plugs.RejectBannedSourcePlug`, so a source
   `Tymeslot.Security.Ban` has banned is refused here: at connect, and on its
-  next frame if the ban came while it held a connection.
+  next frame if the ban came while it held a connection. `Ban` logs those
+  refusals itself, as `ban_enforced` security events, at most once a minute for
+  each ban.
+
+  ## Logging
+
+  Phoenix writes a line for every connect, accepted or refused, with the
+  client's parameters and nothing to tell whose it is. It is a debug line here:
+  the refusals that matter are the security events above.
 
   The size of a frame is bounded where the sockets are declared, in
   `TymeslotWeb.Endpoint`.
   """
 
-  use Phoenix.LiveView.Socket
+  use Phoenix.LiveView.Socket, log: :debug
 
   alias Phoenix.Socket
   alias Tymeslot.Security.Ban

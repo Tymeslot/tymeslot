@@ -234,6 +234,9 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_integration_reauth_notification(user, integration, type),
     to: IntegrationScheduler
 
+  defdelegate schedule_integration_reauth_reminder(user, integration, type),
+    to: IntegrationScheduler
+
   defdelegate schedule_integration_paused_notification(user, integration, type, days_unhealthy),
     to: IntegrationScheduler
 

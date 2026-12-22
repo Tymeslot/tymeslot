@@ -11,7 +11,8 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
 
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Integrations.Video.{TemplateConfig, TemplateSyntax}
-  alias Tymeslot.Security.{SecurityLogger, SsrfGuard, UniversalSanitizer, UrlValidation}
+  alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.{SsrfGuard, UniversalSanitizer, UrlValidation, ValidationLog}
 
   @malformed_escape ~r/%(?![0-9A-Fa-f]{2})/
 
@@ -125,12 +126,6 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_api_key} <- validate_api_key(params["api_key"], metadata),
          {:ok, sanitized_base_url} <- validate_base_url(params["base_url"], metadata) do
-      SecurityLogger.log_security_event("mirotalk_integration_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id]
-      })
-
       {:ok,
        %{
          "name" => sanitized_name,
@@ -139,13 +134,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("mirotalk_integration_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:mirotalk_form, errors)
         {:error, errors}
     end
   end
@@ -155,12 +144,6 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_meeting_url} <-
            validate_meeting_url(params["custom_meeting_url"], metadata) do
-      SecurityLogger.log_security_event("custom_video_integration_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id]
-      })
-
       {:ok,
        %{
          "name" => sanitized_name,
@@ -168,13 +151,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("custom_video_integration_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:custom_video_form, errors)
         {:error, errors}
     end
   end
@@ -187,13 +164,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
         {:ok, %{"name" => sanitized_name}}
 
       {:error, errors} ->
-        SecurityLogger.log_security_event("kmeet_integration_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:kmeet_form, errors)
         {:error, errors}
     end
   end
@@ -205,22 +176,10 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, api_key_params} <- whereby_api_key(params["api_key"], metadata, editing?) do
-      SecurityLogger.log_security_event("whereby_integration_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id]
-      })
-
       {:ok, Map.put(api_key_params, "name", sanitized_name)}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("whereby_integration_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:whereby_form, errors)
         {:error, errors}
     end
   end
@@ -237,8 +196,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   end
 
   defp validate_jitsi_form(params, metadata) do
-    with {:ok, sanitized} <-
-           validate_server_form(params, metadata, "jitsi_integration_validation_failure") do
+    with {:ok, sanitized} <- validate_server_form(params, metadata, :jitsi_form) do
       {:ok,
        Map.put(
          sanitized,
@@ -249,7 +207,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   end
 
   defp validate_nextcloud_talk_form(params, metadata),
-    do: validate_server_form(params, metadata, "nextcloud_talk_integration_validation_failure")
+    do: validate_server_form(params, metadata, :nextcloud_talk_form)
 
   # The shape shared by the providers that sign in to a server of the
   # organiser's choosing with a client id and secret (Jitsi's App ID and App
@@ -264,7 +222,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
   # sanitiser would remove. A blank credential is left out of the result
   # altogether, so an edit that does not touch the credentials does not count
   # as supplying them.
-  defp validate_server_form(params, metadata, failure_event) do
+  defp validate_server_form(params, metadata, form) do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_base_url} <- sanitize_server_url(params["base_url"], metadata) do
@@ -280,13 +238,7 @@ defmodule Tymeslot.Integrations.Video.InputValidation do
        )}
     else
       {:error, errors} ->
-        SecurityLogger.log_security_event(failure_event, %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(form, errors)
         {:error, errors}
     end
   end

@@ -301,15 +301,14 @@ defmodule Tymeslot.Auth.VerificationTest do
       refute inspect(meta) =~ token
     end
 
-    test "an invalid token's audit entry never carries the raw token" do
-      unknown_token = "unknown-token-value-not-in-the-database"
-
-      LogCapture.with_capture([logger_level: :info], fn ->
-        assert {:error, :invalid_token} = Verification.verify_user(unknown_token)
+    # The caller reports the rejection, once; see the session controller.
+    test "an invalid token is not logged here" do
+      LogCapture.with_capture([logger_level: :info, scope: :test], fn ->
+        assert {:error, :invalid_token} =
+                 Verification.verify_user("unknown-token-value-not-in-the-database")
       end)
 
-      assert_receive {:captured_log, %{meta: meta}}
-      refute inspect(meta) =~ unknown_token
+      assert LogCapture.drain() == []
     end
   end
 

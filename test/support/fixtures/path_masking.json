@@ -60,6 +60,41 @@
     "masked": "https://booking.example-company.co.uk/jane/poll/:id"
   },
   {
+    "case": "token padded with equals signs",
+    "path": "/calendar/url/Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zg==/open",
+    "masked": "/calendar/url/:id/open"
+  },
+  {
+    "case": "token with percent-encoded padding",
+    "path": "/events/AAMkAGI2TG93RXhhbXBsZUlkAAA%3D",
+    "masked": "/events/:id"
+  },
+  {
+    "case": "token holding a plus sign, a colon and a tilde",
+    "path": "/link/ab+cd:ef~ghijklmnopqrstu",
+    "masked": "/link/:id"
+  },
+  {
+    "case": "letters-only token",
+    "path": "/link/qwertyuiopasdfghjklz/open",
+    "masked": "/link/:id/open"
+  },
+  {
+    "case": "email address",
+    "path": "/people/jane@example.com/open",
+    "masked": "/people/:id/open"
+  },
+  {
+    "case": "percent-encoded email address",
+    "path": "/people/jane%40example.com",
+    "masked": "/people/:id"
+  },
+  {
+    "case": "19 characters (kept)",
+    "path": "/jane/quarterly-planning1",
+    "masked": "/jane/quarterly-planning1"
+  },
+  {
     "case": "username booking page",
     "path": "/jane-doe/30min",
     "masked": "/jane-doe/30min"

@@ -1,3 +1,34 @@
+defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperStub do
+  @moduledoc false
+  @spec authorization_url(integer(), String.t(), keyword()) :: String.t()
+  def authorization_url(_user_id, _redirect_uri, _opts),
+    do: "https://accounts.google.com/o/oauth2/v2/auth?state=test"
+end
+
+defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperRaisesStub do
+  @moduledoc false
+  @spec authorization_url(integer(), String.t(), keyword()) :: no_return()
+  def authorization_url(_user_id, _redirect_uri, _opts),
+    do: raise("Client ID not configured")
+end
+
+defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperHintStub do
+  @moduledoc false
+  # Echoes the forwarded options (bar the PKCE flow the context adds) into the
+  # URL query so the handler test can assert whether `login_hint` was passed
+  # through.
+  @spec authorization_url(integer(), String.t(), keyword()) :: String.t()
+  def authorization_url(_user_id, _redirect_uri, opts) do
+    query =
+      opts
+      |> Keyword.delete(:pkce)
+      |> Map.new(fn {k, v} -> {to_string(k), to_string(v)} end)
+      |> URI.encode_query()
+
+    "https://accounts.google.com/o/oauth2/v2/auth?" <> query
+  end
+end
+
 defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
   use TymeslotWeb.ConnCase, async: true
 
@@ -518,36 +549,5 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest do
     insert(:calendar_integration, user: user)
     {:ok, _confirmed} = Onboarding.confirm_meeting_step(user)
     log_in_user(conn, user)
-  end
-end
-
-defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperStub do
-  @moduledoc false
-  @spec authorization_url(integer(), String.t(), keyword()) :: String.t()
-  def authorization_url(_user_id, _redirect_uri, _opts),
-    do: "https://accounts.google.com/o/oauth2/v2/auth?state=test"
-end
-
-defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperRaisesStub do
-  @moduledoc false
-  @spec authorization_url(integer(), String.t(), keyword()) :: no_return()
-  def authorization_url(_user_id, _redirect_uri, _opts),
-    do: raise("Client ID not configured")
-end
-
-defmodule TymeslotWeb.OnboardingLive.CalendarHandlersTest.GoogleHelperHintStub do
-  @moduledoc false
-  # Echoes the forwarded options (bar the PKCE flow the context adds) into the
-  # URL query so the handler test can assert whether `login_hint` was passed
-  # through.
-  @spec authorization_url(integer(), String.t(), keyword()) :: String.t()
-  def authorization_url(_user_id, _redirect_uri, opts) do
-    query =
-      opts
-      |> Keyword.delete(:pkce)
-      |> Map.new(fn {k, v} -> {to_string(k), to_string(v)} end)
-      |> URI.encode_query()
-
-    "https://accounts.google.com/o/oauth2/v2/auth?" <> query
   end
 end

@@ -218,6 +218,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
            "EWS endpoint not found. It usually ends in /EWS/Exchange.asmx."
          )}
 
+      # Nothing was sent, so there is no failure to put into words: the
+      # scheduled health check leaves the calendar's health as it was.
+      {:error, :circuit_open} = refused ->
+        refused
+
       # Everything else goes through the shared vocabulary rather than growing
       # a per-provider sentence for each reason: a rejected credential and an
       # unreachable host mean the same thing here as they do on every other

@@ -28,6 +28,7 @@ defmodule Tymeslot.Infrastructure.Retry do
     max_delay: 16_000,
     max_rate_limit_wait: :infinity,
     jitter: 0.25,
+    log_context: [],
     retriable?: &BreakerOutcome.transient?/1
   ]
 
@@ -37,6 +38,7 @@ defmodule Tymeslot.Infrastructure.Retry do
           max_delay: non_neg_integer(),
           max_rate_limit_wait: non_neg_integer() | :infinity,
           jitter: float(),
+          log_context: keyword(),
           retriable?: (term() -> boolean())
         ]
 
@@ -55,6 +57,8 @@ defmodule Tymeslot.Infrastructure.Retry do
       only earns another rate limit, so the error is returned instead.
     * `:jitter` - each delay varies by up to this fraction either way
       (default 0.25; 0.0 for none)
+    * `:log_context` - metadata for the lines about the retries, naming what
+      only the caller knows, such as the integration (default none)
     * `:retriable?` - whether an error reason is worth another attempt
       (default `BreakerOutcome.transient?/1`)
   """
@@ -108,9 +112,9 @@ defmodule Tymeslot.Infrastructure.Retry do
         error
 
       attempt >= opts[:max_attempts] ->
-        Logger.warning("Retry attempts exhausted",
-          attempts: attempt,
-          error: LogFormat.reason(reason)
+        Logger.warning(
+          "Retry attempts exhausted",
+          [attempts: attempt, error: LogFormat.reason(reason)] ++ opts[:log_context]
         )
 
         error
@@ -118,11 +122,14 @@ defmodule Tymeslot.Infrastructure.Retry do
       true ->
         delay = delay_for(reason, attempt, opts)
 
-        Logger.info("Retrying after error",
-          attempt: attempt,
-          max_attempts: opts[:max_attempts],
-          delay_ms: delay,
-          error: LogFormat.reason(reason)
+        Logger.info(
+          "Retrying after error",
+          [
+            attempt: attempt,
+            max_attempts: opts[:max_attempts],
+            delay_ms: delay,
+            error: LogFormat.reason(reason)
+          ] ++ opts[:log_context]
         )
 
         Process.sleep(delay)

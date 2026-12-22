@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
+  alias Tymeslot.Integrations.Shared.FailureLevel
 
   # The furthest any timezone sits ahead of and behind UTC, for reading an
   # all-day event's dates without knowing the owner's timezone.
@@ -44,6 +45,16 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
         Logger.debug("Primary fetch reported unavailable calendars, skipping fallback",
           calendar_path: get_calendar_path(client),
           failed_count: length(failed)
+        )
+
+        wrap_events_result(client, error, :error)
+
+      {:error, :circuit_open} = error ->
+        # The fallback would go through the same open breaker and be refused
+        # too. The error stands: an empty answer here would offer slots over
+        # the host's real conflicts.
+        Logger.debug("Circuit breaker open, skipping fallback",
+          calendar_path: get_calendar_path(client)
         )
 
         wrap_events_result(client, error, :error)
@@ -98,7 +109,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
         {:ok, filtered}
 
       error ->
-        Logger.error("Fallback also failed for calendar",
+        Logger.log(FailureLevel.of(error), "Fallback also failed for calendar",
           calendar_path: get_calendar_path(client),
           error: Redactor.redact(error)
         )
@@ -186,7 +197,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   defp wrap_events_result(client, {:error, error}, _log_level) do
     path = get_calendar_path(client)
 
-    Logger.error("Failed to fetch from calendar",
+    Logger.log(FailureLevel.of(error), "Failed to fetch from calendar",
       calendar_path: path,
       error: Redactor.redact(error)
     )
@@ -197,7 +208,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   defp wrap_events_result(client, {:error, type, reason}, _log_level) do
     path = get_calendar_path(client)
 
-    Logger.error("Failed to fetch from calendar",
+    Logger.log(FailureLevel.of(type), "Failed to fetch from calendar",
       calendar_path: path,
       error_type: type,
       error: Redactor.redact(reason)

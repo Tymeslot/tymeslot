@@ -2,8 +2,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventNormaliserTest do
   use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser
+  alias Tymeslot.Test.LogCapture
 
   @context %{
     calendar_integration_id: 42,
@@ -262,6 +264,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventNormaliserTest do
       assert {:ok, events} = EventNormaliser.normalise_events(raw_events, @context)
       assert length(events) == 1
       assert hd(events).uid == "valid-uid@google.com"
+    end
+
+    # The id of an event Tymeslot created is derived from the meeting's uid,
+    # which is enough to cancel the booking.
+    test "an invalid event is logged by a fingerprint of its id" do
+      LogCapture.attach(scope: :test)
+      raw = %{"iCalUID" => "uid@google.com", "id" => "google-id-bad", "summary" => "No times"}
+
+      assert {:ok, []} = EventNormaliser.normalise_events([raw], @context)
+
+      log = LogCapture.await_log("Skipping invalid Google calendar event")
+      assert log.meta.event_id == Redactor.fingerprint("google-id-bad")
     end
 
     test "returns empty list when all events are invalid" do

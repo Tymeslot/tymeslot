@@ -11,7 +11,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
       write to the grid), which goes through `Tymeslot.Workers.SyncRequest`
       so that a request made while a sync runs reruns it rather than being
       folded into a run that may have read the calendar before the change;
-    * a sweep **interval**, how often the fallback sweep starts a sync;
+    * a sweep **interval**, how often the fallback sweep starts a sync
+      (`due?/2`);
     * a **stale threshold**, after which the grid shows the integration's
       events as out of date.
 
@@ -42,6 +43,17 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
   # (`SyncReconciler.process_full_fetch/6`), so the cache always commits
   # cleanly and a slow cadence does not risk persistent drift.
   @full_fetch_interval_seconds 24 * 3600
+
+  # How often `Tymeslot.Workers.FallbackSyncSweepWorker` runs, as its entry
+  # in `:oban_crontab` has it. Every interval below is a multiple of it.
+  @sweep_period_seconds 900
+
+  # `last_external_sync_at` is stamped when a sync ends, some way into the
+  # sweep period: the sweep spreads its jobs over a minute and the read takes
+  # its own time. At the sweep one interval later the sync is therefore
+  # slightly younger than the interval. Half a period of tolerance makes it
+  # due at that sweep, and never at the one before.
+  @due_tolerance_seconds div(@sweep_period_seconds, 2)
 
   # Google and Outlook are synced on every sweep (every 15 minutes): their
   # webhooks keep them current, and the sweep is the net for a missed one.
@@ -168,16 +180,25 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
 
   @doc """
   Whether the fallback sweep should start a sync of `integration` at `now`:
-  never synced, or last synced longer ago than its interval. False for a
-  provider the sweep leaves alone or does not know.
+  never synced, or last synced about its interval ago. A sync stamped up to
+  half a sweep period after the sweep that started it counts as a whole
+  interval old at the sweep one interval later. False for a provider the
+  sweep leaves alone or does not know.
   """
   @spec due?(CalendarIntegrationSchema.t(), DateTime.t()) :: boolean()
   def due?(integration, now) do
     case schedule(integration) do
-      {:ok, %{interval_seconds: nil}} -> false
-      {:ok, %{interval_seconds: @every_sweep}} -> true
-      {:ok, %{interval_seconds: interval}} -> older_than?(integration, now, interval)
-      {:error, :unsupported_provider} -> false
+      {:ok, %{interval_seconds: nil}} ->
+        false
+
+      {:ok, %{interval_seconds: @every_sweep}} ->
+        true
+
+      {:ok, %{interval_seconds: interval}} ->
+        older_than?(integration, now, interval - @due_tolerance_seconds)
+
+      {:error, :unsupported_provider} ->
+        false
     end
   end
 

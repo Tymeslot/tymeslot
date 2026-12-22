@@ -1,3 +1,20 @@
+defmodule IcsFeedSsrfPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
+defmodule IcsFeedSsrfPermissiveResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+end
+
 defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
   @moduledoc """
   Covers the SSRF-blocked and transport-failure branches of
@@ -232,21 +249,4 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedSsrfTest do
                Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
   end
-end
-
-defmodule IcsFeedSsrfPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
-end
-
-defmodule IcsFeedSsrfPermissiveResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
 end

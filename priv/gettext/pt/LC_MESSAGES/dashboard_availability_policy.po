@@ -205,3 +205,8 @@ msgstr "sem antecedência"
 #, elixir-autogen, elixir-format
 msgid "min"
 msgstr "min"
+
+#: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
+#, elixir-autogen, elixir-format
+msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
+msgstr "Nenhum horário pode ser agendado: a antecedência mínima é igual ou superior ao limite de antecedência. Reduza a antecedência mínima ou permita que as pessoas agendem com mais antecedência."

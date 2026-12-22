@@ -126,6 +126,84 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
     end
   end
 
+  describe "handle_event/4 - job lines" do
+    setup do
+      # The test env logger level is :warning; let this module's :debug lines
+      # through so a test can tell which level each event used.
+      :ok = Logger.put_module_level(ObanLogger, :debug)
+      on_exit(fn -> Logger.delete_module_level(ObanLogger) end)
+      LogCapture.attach(scope: :test)
+    end
+
+    test "logs a start at :debug" do
+      assert {:debug, %{event: "job:start"}} = job_line(:start, %{job: job()})
+    end
+
+    test "logs a success at :debug, or at :info from five seconds" do
+      success = %{job: job(), state: :success, result: :ok}
+
+      assert {:debug, %{event: "job:stop", state: :success, duration: 4_999_000}} =
+               job_line(:stop, success, 4_999)
+
+      assert {:info, %{state: :success, duration: 5_000_000}} = job_line(:stop, success, 5_000)
+    end
+
+    test "logs a snooze at :info" do
+      metadata = %{job: job(), state: :snoozed, result: {:snooze, 60}}
+
+      assert {:info, %{event: "job:stop", state: :snoozed}} = job_line(:stop, metadata)
+    end
+
+    test "logs a discard and a cancellation at :warning, with the masked reason" do
+      reason = {:rejected, "jane.doe@example.com", %{"access_token" => "secret-token-123"}}
+
+      for {state, result} <- [discard: {:discard, reason}, cancelled: {:cancel, reason}] do
+        assert {:warning, %{event: "job:stop", state: ^state, reason: logged}} =
+                 job_line(:stop, %{job: job(), state: state, result: result})
+
+        assert logged =~ ":rejected"
+        refute logged =~ "jane.doe@example.com"
+        refute logged =~ "secret-token-123"
+      end
+    end
+
+    test "logs a discard that gave no reason at :warning" do
+      assert {:warning, %{state: :discard} = line} =
+               job_line(:stop, %{job: job(), state: :discard, result: :discard})
+
+      refute Map.has_key?(line, :reason)
+    end
+
+    test "names a scheduled job by its crontab expression" do
+      meta = %{
+        "cron" => true,
+        "cron_expr" => "*/15 * * * *",
+        "cron_name" => "45268258",
+        "cron_tz" => "Etc/UTC"
+      }
+
+      assert {_level, %{cron_expr: "*/15 * * * *", worker: "MyApp.SomeWorker"} = line} =
+               job_line(:start, %{job: %{job() | meta: meta}})
+
+      refute inspect(line) =~ "45268258"
+    end
+
+    test "carries the job's identity and none of its meta or tags" do
+      job = %{job() | meta: %{"correlation_id" => "abc12345"}, tags: ["nightly"]}
+
+      assert job_line(:start, %{job: job}) ==
+               {:debug,
+                %{
+                  event: "job:start",
+                  id: 123,
+                  worker: "MyApp.SomeWorker",
+                  queue: "default",
+                  attempt: 1,
+                  max_attempts: 3
+                }}
+    end
+  end
+
   describe "handle_event/4 - job:exception level" do
     test "logs a retryable failure at :warning, not :error" do
       meta = %{job: job(), state: :failure, kind: :error, reason: %RuntimeError{message: "boom"}}
@@ -162,9 +240,9 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
 
   describe "handle_event/4 - sensitive args" do
     setup do
-      # The test env logger level is :warning, which would drop the :info
+      # The test env logger level is :warning, which would drop the :debug
       # start/stop lines before capture_log sees them.
-      :ok = Logger.put_module_level(ObanLogger, :info)
+      :ok = Logger.put_module_level(ObanLogger, :debug)
       on_exit(fn -> Logger.delete_module_level(ObanLogger) end)
     end
 
@@ -186,7 +264,7 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
              }}
           ] do
         output =
-          capture_log([level: :info], fn ->
+          capture_log([level: :debug], fn ->
             ObanLogger.handle_event(
               [:oban, :job, event],
               %{system_time: 0, duration: 1000, queue_time: 500},
@@ -268,7 +346,26 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
   end
 
   defp drain_plugin_events do
-    Enum.filter(LogCapture.drain(), &match?(%{msg: {:report, %{source: "oban"}}}, &1))
+    Enum.filter(LogCapture.drain(), &match?(%{msg: {:report, %{plugin: _name}}}, &1))
+  end
+
+  # The level and the fields of the one line a job event logs.
+  defp job_line(event, metadata, duration_ms \\ 20) do
+    duration = System.convert_time_unit(duration_ms, :millisecond, :native)
+
+    Task.await(
+      Task.async(fn ->
+        ObanLogger.handle_event(
+          [:oban, :job, event],
+          %{system_time: 0, duration: duration, queue_time: 0},
+          metadata,
+          []
+        )
+      end)
+    )
+
+    assert [%{level: level} = logged] = LogCapture.drain()
+    {level, report(logged)}
   end
 
   defp report(%{msg: {:report, report}}), do: report

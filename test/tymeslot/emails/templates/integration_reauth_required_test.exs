@@ -157,6 +157,44 @@ defmodule Tymeslot.Emails.Templates.IntegrationReauthRequiredTest do
     end
   end
 
+  describe "a Google calendar whose grant is gone" do
+    @dead_grant %{
+      provider: "google",
+      needs_reauth: true,
+      reauth_cause: :expired_grant,
+      sync_error:
+        "Access to the connected account has expired or been revoked. Please reconnect the integration."
+    }
+
+    test "is told in the first email that one reminder follows" do
+      text = IntegrationReauthRequired.render(@user, @dead_grant, :calendar).text_body
+
+      assert text =~ "If you have not reconnected it in a week, you will receive one reminder."
+      refute text =~ "You will not receive another notice"
+    end
+
+    test "is told of no reminder when it was flagged for another cause" do
+      integration = %{@dead_grant | reauth_cause: :calendar_gone}
+      text = IntegrationReauthRequired.render(@user, integration, :calendar).text_body
+
+      assert text =~ "You will not receive another notice about this until you reconnect it."
+      refute text =~ "one reminder"
+    end
+
+    test "gets a reminder with the same reason and steps, as the last notice" do
+      email = IntegrationReauthRequired.render_reminder(@user, @dead_grant, :calendar)
+      text = email.text_body
+
+      assert email.to == [{"Alice", "alice@example.com"}]
+      assert email.subject == "Reminder: reconnect your Google Calendar integration"
+      assert email.html_body =~ "stopped working a week ago and still needs reconnecting"
+      assert text =~ "Access to the connected account has expired or been revoked."
+      assert text =~ "- Select Reconnect on the Google Calendar row"
+      assert text =~ "You will not receive another notice about this until you reconnect it."
+      refute text =~ "one reminder"
+    end
+  end
+
   describe "the plain text part" do
     test "carries the same reason as the HTML part" do
       text = IntegrationReauthRequired.render(@user, integration(), :video).text_body

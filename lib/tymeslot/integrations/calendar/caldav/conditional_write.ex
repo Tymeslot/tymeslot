@@ -17,7 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
   """
 
   alias Tymeslot.Infrastructure.Retry
-  alias Tymeslot.Integrations.Calendar.CalDAV.{Base, ConflictResolution, Http, Scheduling}
+  alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Client, ConflictResolution, Http, Scheduling}
 
   require Logger
 
@@ -105,7 +105,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ConditionalWrite do
     # duplicate-creation risk only applies to If-None-Match: * creates, which
     # go through put_ical/5, not this function. So we always apply retry here,
     # regardless of whether we have a specific ETag or fell back to If-Match: *.
-    retry_opts = Base.retry_opts(opts)
+    retry_opts = [log_context: Client.log_context(client)] ++ Base.retry_opts(opts)
     raw_result = Retry.with_backoff(put_fun, retry_opts)
 
     case raw_result do

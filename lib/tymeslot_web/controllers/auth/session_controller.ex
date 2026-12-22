@@ -121,7 +121,11 @@ defmodule TymeslotWeb.SessionController do
         |> redirect(to: ~p"/auth/login")
 
       {:error, reason} ->
-        Logger.warning("Email verification link rejected", reason: LogFormat.reason(reason))
+        # A spent or unknown link is what a repeated post of the confirmation
+        # button gets; anything else is worth a warning.
+        level = if reason == :invalid_token, do: :info, else: :warning
+
+        Logger.log(level, "Email verification link rejected", reason: LogFormat.reason(reason))
 
         conn
         |> put_flash(:error, link_superseded_message())

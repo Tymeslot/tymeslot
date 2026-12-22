@@ -205,3 +205,8 @@ msgstr "instantané"
 #, elixir-autogen, elixir-format
 msgid "min"
 msgstr "min"
+
+#: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
+#, elixir-autogen, elixir-format
+msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
+msgstr "Aucun créneau ne peut être réservé : le préavis minimum est égal ou supérieur à la fenêtre de réservation. Réduisez le préavis ou permettez de réserver plus longtemps à l’avance."

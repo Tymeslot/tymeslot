@@ -569,8 +569,10 @@ config :phoenix, :json_library, Jason
 #
 # This lives in compile-time config rather than runtime.exs so it holds at every
 # log level and in every environment. Production pins the level to :info, where
-# the "Parameters:" line is not emitted at all, but dev runs at :debug and a
-# deployment raising the level must not start logging whatever an organiser
+# no "Parameters:" line is emitted: Phoenix logs a controller's at :debug, and a
+# socket connect's at the socket's own `log` option, which
+# `TymeslotWeb.LiveSocket` sets to :debug. But dev runs at :debug, and a
+# deployment lowering the level must not start logging whatever an organiser
 # typed into a connect form.
 #
 # SMTP usernames are credentials too. Filter the entire SMTP form map rather

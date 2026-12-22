@@ -200,6 +200,9 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_integration_reauth_notification" =>
       {["user_id", "integration_id", "integration_type"],
        {IntegrationEmails, :handle_integration_reauth_notification}},
+    "send_integration_reauth_reminder" =>
+      {["user_id", "integration_id", "integration_type", "flagged_at"],
+       {IntegrationEmails, :handle_integration_reauth_reminder}},
     "send_integration_paused_notification" =>
       {["user_id", "integration_id", "integration_type"],
        {IntegrationEmails, :handle_integration_paused_notification}},

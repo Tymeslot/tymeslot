@@ -80,7 +80,7 @@ defmodule Tymeslot.Profiles.Avatars do
   @spec update_avatar(profile, uploaded_entry) :: result(profile)
   def update_avatar(%ProfileSchema{} = profile, uploaded_entry) do
     old_avatar = profile.avatar
-    context = %{user_id: profile.id, operation: "avatar_update"}
+    context = %{profile_id: profile.id, operation: "avatar_update"}
 
     with {:ok, filename} <- store_avatar_file(uploaded_entry, profile),
          {:ok, updated_profile} <- ProfileQueries.update_avatar(profile, filename) do
@@ -123,7 +123,7 @@ defmodule Tymeslot.Profiles.Avatars do
   """
   @spec delete_avatar(profile) :: result(profile)
   def delete_avatar(%ProfileSchema{} = profile) do
-    context = %{user_id: profile.id, operation: "avatar_delete"}
+    context = %{profile_id: profile.id, operation: "avatar_delete"}
 
     case ProfileQueries.remove_avatar(profile) do
       {:ok, updated_profile} ->

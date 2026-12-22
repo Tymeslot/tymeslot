@@ -14,6 +14,9 @@ defmodule TymeslotWeb.Dashboard.Availability.PolicyCard do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import TymeslotWeb.Dashboard.Availability.ClosedWindowWarning
+
+  alias Tymeslot.Availability.Schedules
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.CustomInputModeHelper
 
@@ -59,6 +62,10 @@ defmodule TymeslotWeb.Dashboard.Availability.PolicyCard do
           schedule={@schedule}
           myself={@myself}
           custom_mode={Map.get(@custom_input_mode, :min_advance_hours, false)}
+        />
+        <.closed_window_warning
+          notice_hours={Schedules.policy(@schedule, :min_advance_hours)}
+          window_days={Schedules.policy(@schedule, :advance_booking_days)}
         />
       </div>
     </.card>
@@ -301,7 +308,8 @@ defmodule TymeslotWeb.Dashboard.Availability.PolicyCard do
     assigns =
       assign(assigns,
         notice_hours: if(assigns.schedule, do: assigns.schedule.min_advance_hours, else: 24),
-        presets: CustomInputModeHelper.presets(:min_advance_hours)
+        presets: CustomInputModeHelper.presets(:min_advance_hours),
+        range: Constraints.min_advance_hours_range()
       )
 
     ~H"""
@@ -344,8 +352,8 @@ defmodule TymeslotWeb.Dashboard.Availability.PolicyCard do
               <%!-- raw-input: borderless number box inside the active Custom tag pill beside its unit, not a standalone field --%>
               <input
                 type="number"
-                min="0"
-                max="168"
+                min={@range.first}
+                max={@range.last}
                 step="1"
                 inputmode="numeric"
                 value={@notice_hours}
@@ -427,4 +435,5 @@ defmodule TymeslotWeb.Dashboard.Availability.PolicyCard do
   defp notice_hours_label(24), do: dgettext("dashboard_availability_policy", "1 day")
   defp notice_hours_label(48), do: dgettext("dashboard_availability_policy", "2 days")
   defp notice_hours_label(168), do: dgettext("dashboard_availability_policy", "1 week")
+  defp notice_hours_label(336), do: dgettext("dashboard_availability_policy", "2 weeks")
 end

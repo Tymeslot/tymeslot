@@ -15,10 +15,33 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIPaginationTest do
 
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
 
   setup :verify_on_exit!
 
   describe "bootstrap_sync/1" do
+    test "a reply that is no object is logged without the calendar's address" do
+      LogCapture.attach(scope: :test)
+
+      integration =
+        insert(:calendar_integration,
+          user: insert(:user),
+          provider: "google",
+          access_token_encrypted: Encryption.encrypt("valid_token"),
+          token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
+          default_booking_calendar_id: "work@example.com"
+        )
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: "[]"}}
+      end)
+
+      CalendarAPI.bootstrap_sync(integration)
+
+      log = LogCapture.await_log("Google events listing returned a non-object body")
+      assert log.meta.path == "/calendars/:id/events"
+    end
+
     test "single-page response returns events and sync token with correct time params" do
       user = insert(:user)
 

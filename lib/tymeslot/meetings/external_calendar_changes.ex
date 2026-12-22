@@ -371,7 +371,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
 
   @spec ignore(Meeting.t(), signal() | :end_moved | :first_read, String.t()) :: :ok
   defp ignore(meeting, signal, reason) do
-    Logger.info("Ignoring external calendar signal",
+    Logger.debug("Ignoring external calendar signal",
       meeting_id: meeting.id,
       signal: signal,
       status: meeting.status,

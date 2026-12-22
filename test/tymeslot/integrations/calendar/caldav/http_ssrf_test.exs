@@ -1,3 +1,12 @@
+defmodule CalDAVSsrfPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
 defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpSsrfTest do
   @moduledoc """
   Verifies that every call site in `CalDAV.Http` passes `ssrf_protect: true`
@@ -108,13 +117,4 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HttpSsrfTest do
                )
     end
   end
-end
-
-defmodule CalDAVSsrfPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
 end

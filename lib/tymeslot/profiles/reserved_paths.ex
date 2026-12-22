@@ -116,7 +116,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   # `TymeslotWeb.Plugs.RejectScannerProbesPlug` answers 404 under these, so a
   # host with one as a username would have no booking page. `cgi-bin` is in
   # `system_words.txt`.
-  defp scanner_probe_paths, do: ~w(wp-admin wp-includes wp-content phpmyadmin)
+  defp scanner_probe_paths,
+    do: ~w(wp-admin wp-includes wp-content phpmyadmin actuator solr mongo-express)
 
   defp common_paths do
     ~w(

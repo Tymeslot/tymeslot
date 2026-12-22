@@ -283,6 +283,17 @@ defmodule Tymeslot.Availability.Schedules do
   def policy(nil, key), do: Map.fetch!(Constraints.scheduling_policy_defaults(), key)
   def policy(schedule, key), do: Map.fetch!(schedule, key)
 
+  @doc """
+  Whether a minimum notice of `notice_hours` reaches the end of a booking
+  window of `window_days`, so that no time can ever be booked.
+
+  Each rule is valid on its own, and a meeting type may take one from its
+  schedule and set the other itself, so no single record can refuse the
+  combination; the editors warn about it instead.
+  """
+  @spec notice_closes_window?(non_neg_integer(), pos_integer()) :: boolean()
+  def notice_closes_window?(notice_hours, window_days), do: notice_hours >= window_days * 24
+
   @typedoc "The scheduling rules every availability and booking config carries."
   @type config :: %{
           required(:schedule_id) => integer() | nil,

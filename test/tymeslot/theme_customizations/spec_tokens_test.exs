@@ -177,7 +177,7 @@ defmodule Tymeslot.ThemeCustomizations.SpecTokensTest do
         assert url == "/uploads/themes/1/1/images/bg.png"
       end
 
-      test "a preset video lists the five responsive sources and the preset poster" do
+      test "a preset video lists a source per screen width, then the original, and the preset poster" do
         assert %Tokens{media: %{background: %{kind: :video, sources: sources, poster: poster}}} =
                  ThemeCustomizations.tokens(
                    @theme_id,
@@ -185,19 +185,15 @@ defmodule Tymeslot.ThemeCustomizations.SpecTokensTest do
                  )
 
         assert poster == "/images/ui/posters/blue-wave-poster.jpg"
-        assert length(sources) == 5
 
-        assert hd(sources) == %{
-                 src: "/videos/backgrounds/blue-wave-desktop.webm",
-                 type: "video/webm",
-                 media: "(min-width: 1024px)"
-               }
-
-        assert List.last(sources) == %{
-                 src: "/videos/backgrounds/blue-wave-original.mp4",
-                 type: "video/mp4",
-                 media: nil
-               }
+        assert Enum.map(sources, &{&1.src, &1.type, &1.media}) == [
+                 {"/videos/backgrounds/blue-wave-desktop.webm", "video/webm",
+                  "(min-width: 1024px)"},
+                 {"/videos/backgrounds/blue-wave-desktop.mp4", "video/mp4",
+                  "(min-width: 1024px)"},
+                 {"/videos/backgrounds/blue-wave-mobile.mp4", "video/mp4", "(max-width: 768px)"},
+                 {"/videos/backgrounds/blue-wave-original.mp4", "video/mp4", nil}
+               ]
       end
 
       test "an uploaded video lists the transcoded variants, then the original, and has no poster" do

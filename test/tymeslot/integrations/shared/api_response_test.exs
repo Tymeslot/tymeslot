@@ -136,6 +136,22 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
       assert event.meta.body =~ "Room service is down"
     end
 
+    test "redacts a JSON body with no error object by key" do
+      event =
+        logged(
+          status(
+            403,
+            ~s({"reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT","domain":"googleapis.com","access_token":"ya29.leaked"})
+          )
+        )
+
+      assert Jason.decode!(event.meta.body) == %{
+               "reason" => "ACCESS_TOKEN_SCOPE_INSUFFICIENT",
+               "domain" => "googleapis.com",
+               "access_token" => "[REDACTED]"
+             }
+    end
+
     test "keeps the caller's level" do
       assert %{level: :warning} = logged(status(400, "nope"), log_level: :warning)
       assert %{level: :error} = logged(status(400, "nope"))

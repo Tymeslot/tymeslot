@@ -46,8 +46,14 @@ defmodule TymeslotWeb.OAuthFlowTest do
         assert {:error, :invalid_state, _conn} = callback(conn, :github, "not-the-real-state")
       end)
 
-      assert [%{event_type: "social_auth_failure", provider: "github", email_masked: nil}] =
-               social_auth_events()
+      assert [
+               %{
+                 event_type: "social_auth_failure",
+                 provider: "github",
+                 email_masked: nil,
+                 reason: "invalid_state"
+               }
+             ] = social_auth_events()
     end
   end
 
@@ -72,6 +78,7 @@ defmodule TymeslotWeb.OAuthFlowTest do
 
       assert [event] = social_auth_events()
       assert event.event_type == "social_auth_success"
+      assert event.user_id == user.id
       assert event.email_masked == "o***@example.com"
       refute inspect(event) =~ "owner@example.com"
     end
@@ -122,10 +129,13 @@ defmodule TymeslotWeb.OAuthFlowTest do
       {conn, flow} = fresh_flow()
 
       assert {:verification_required, result_conn, :github, :sent} =
-               callback(conn, :github, flow.state)
+               capture_at_info(fn -> callback(conn, :github, flow.state) end)
 
       assert Conn.get_session(result_conn, :user_token) == nil
       assert Conn.get_session(result_conn, :unverified_user_id) == user.id
+
+      assert [%{reason: "email_not_verified", user_id: audited}] = social_auth_events()
+      assert audited == user.id
       assert Repo.all(from s in UserSessionSchema, where: s.user_id == ^user.id) == []
     end
 
@@ -201,7 +211,7 @@ defmodule TymeslotWeb.OAuthFlowTest do
     end
 
     test "reports and audits a session that could not be created" do
-      insert(:user, provider: "github", github_user_id: "4245", email: "s@example.com")
+      user = insert(:user, provider: "github", github_user_id: "4245", email: "s@example.com")
       stub_github(%{"id" => 4245}, [])
       {conn, flow} = fresh_flow()
 
@@ -215,8 +225,11 @@ defmodule TymeslotWeb.OAuthFlowTest do
 
       assert {:error, :session_failed, :github, _conn} = result
 
-      assert [%{event_type: "social_auth_failure", email_masked: "s***@example.com"}] =
+      assert [%{event_type: "social_auth_failure", email_masked: "s***@example.com"} = event] =
                social_auth_events()
+
+      assert event.reason == "session_failed"
+      assert event.user_id == user.id
     end
 
     test "refuses a login whose email belongs to an account from another provider" do

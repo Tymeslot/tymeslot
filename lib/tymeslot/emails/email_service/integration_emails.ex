@@ -67,6 +67,28 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
   end
 
   @doc """
+  Sends the reminder that follows `send_integration_reauth_notification/3`
+  when the integration has not been reconnected.
+  """
+  @spec send_integration_reauth_reminder(
+          Tymeslot.Emails.EmailService.user_map(),
+          %{required(:provider) => atom(), optional(atom()) => term()},
+          atom() | String.t()
+        ) ::
+          {:ok, any()} | {:error, any()}
+  def send_integration_reauth_reminder(user, integration, type) do
+    Logger.info("Sending integration reauth reminder",
+      user_id: user.id,
+      integration_id: integration.id,
+      type: type
+    )
+
+    user
+    |> IntegrationReauthRequired.render_reminder(integration, type)
+    |> Delivery.deliver()
+  end
+
+  @doc """
   Sends an integration paused notification to the integration owner.
   `days_unhealthy` is how many whole days it had been failing when it was
   paused, which the email states.

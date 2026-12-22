@@ -47,12 +47,17 @@ defmodule Tymeslot.MeetingTypes.SchedulingOverridesTest do
              }).valid?
     end
 
+    test "saves a notice of 90 days", %{user: user} do
+      assert {:ok, saved} = user |> changeset(%{min_advance_hours: 2160}) |> Repo.insert()
+      assert Repo.reload!(saved).min_advance_hours == 2160
+    end
+
     test "holds each rule to the bounds a schedule has", %{user: user} do
       changeset =
         changeset(user, %{
           buffer_before_minutes: 121,
           buffer_after_minutes: -1,
-          min_advance_hours: 169,
+          min_advance_hours: 2161,
           advance_booking_days: 0
         })
 
@@ -72,7 +77,7 @@ defmodule Tymeslot.MeetingTypes.SchedulingOverridesTest do
       for {field, value} <- [
             buffer_before_minutes: 121,
             buffer_after_minutes: -1,
-            min_advance_hours: 169,
+            min_advance_hours: 2161,
             advance_booking_days: 0
           ] do
         changeset = user |> changeset(%{}) |> Changeset.force_change(field, value)

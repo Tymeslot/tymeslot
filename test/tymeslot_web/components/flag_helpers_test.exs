@@ -6,6 +6,8 @@ defmodule TymeslotWeb.Components.FlagHelpersTest do
 
   import Phoenix.LiveViewTest
 
+  alias Tymeslot.Locales
+  alias Tymeslot.Timezones
   alias TymeslotWeb.Components.CoreComponents.Icons
   alias TymeslotWeb.Components.FlagHelpers
 
@@ -75,6 +77,25 @@ defmodule TymeslotWeb.Components.FlagHelpersTest do
         )
 
       assert html =~ globe_icon()
+    end
+  end
+
+  describe "countries offered to users" do
+    # A missing flag falls back to the globe and is only logged at debug, so
+    # this list is what brings a new gap to anyone's attention.
+    test "all have a flag, bar the known gaps" do
+      zone_countries =
+        for {_label, zone} <- Timezones.all_options(), do: Timezones.country_code(zone)
+
+      locale_countries = Enum.map(Locales.supported(:booking), & &1.country_code)
+
+      unsupported =
+        (zone_countries ++ locale_countries)
+        |> Enum.reject(&(is_nil(&1) or Timezones.flag_exists?(&1)))
+        |> Enum.uniq()
+        |> Enum.sort()
+
+      assert unsupported == [:dza, :mmr, :myt]
     end
   end
 

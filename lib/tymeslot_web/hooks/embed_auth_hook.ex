@@ -86,7 +86,8 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHook do
 
                 Logger.warning("Embed auth rejected",
                   reason: reason,
-                  parent_origin: parent_origin
+                  parent_origin: parent_origin,
+                  username: params["username"]
                 )
 
                 {:halt, redirect(socket, to: embed_unavailable_path(parent_origin, params))}
@@ -95,7 +96,7 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHook do
 
       {:error, reason} ->
         Telemetry.embed_render(:rejected, reason)
-        Logger.warning("Embed auth rejected", reason: reason)
+        Logger.warning("Embed auth rejected", reason: reason, username: params["username"])
         {:halt, redirect(socket, to: embed_unavailable_path(nil, params))}
     end
   end

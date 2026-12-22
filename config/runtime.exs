@@ -130,13 +130,9 @@ if config_env() == :prod do
   # seeds this directory with the bundled release_ets data on first boot.
   config :tzdata, :data_dir, "/app/data/tzdata"
 
-  # Structured JSON logging for production containers.
-  #
-  # `:all_except` captures every keyword metadata field passed inline or set on
-  # the process, minus the noisy OTP internals listed below.
-  config :logger, :default_handler,
-    formatter:
-      LoggerJSON.Formatters.Basic.new(metadata: {:all_except, [:conn, :socket, :mfa, :pid, :gl]})
+  # Structured JSON logging for production containers, in the lines the
+  # rotating log file has too.
+  config :logger, :default_handler, formatter: Tymeslot.Infrastructure.Logging.JsonFormatter.new()
 
   # Database configuration based on deployment type (define early as it's used for URL scheme)
   # "cloudron" or the legacy "main"; "docker" if DEPLOYMENT_TYPE is unset or unknown

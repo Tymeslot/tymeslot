@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Helpers.ClientIP
 
-  import Component, only: [assign: 3]
+  import Component, only: [assign: 2, assign: 3]
 
   @default_booking_window_days 90
 
@@ -66,7 +66,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
         |> assign(:username_context, nil)
         |> assign(:organizer_profile, nil)
         |> assign(:legal_links, Profiles.public_legal_links(nil))
-        |> assign(:booking_window_days, booking_window_days(nil))
+        |> assign(booking_bounds(nil, nil))
         |> assign(:organizer_user_id, nil)
         |> assign(:meeting_types, [])
         |> assign(:host_currency, nil)
@@ -78,7 +78,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
         |> assign_localised_organizer(nil)
         |> assign(:username_context, context.username)
         |> assign(:legal_links, Profiles.public_legal_links(context.profile))
-        |> assign(:booking_window_days, booking_window_days(context.profile))
+        |> assign(booking_bounds(context.profile, nil))
         |> assign(:organizer_user_id, context.user_id)
         |> assign(:host_currency, host_currency(context))
     end
@@ -201,35 +201,48 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   carry no schedule and are answered by the demo provider.
   """
   @spec booking_window_days(map() | nil, map() | nil) :: pos_integer()
-  def booking_window_days(profile, meeting_type \\ nil)
+  def booking_window_days(profile, meeting_type \\ nil),
+    do: booking_bounds(profile, meeting_type).booking_window_days
 
-  def booking_window_days(nil, _meeting_type), do: @default_booking_window_days
+  # The dates a visitor can book between, as the assigns the calendar reads:
+  # the window's length and the minimum notice (`:min_notice_hours`), which
+  # decides the day it opens on (`CalendarHelpers.anchor_on_opening_day/1`).
+  # The demo provider states no notice, so a demo opens on today.
+  defp booking_bounds(nil, _meeting_type),
+    do: %{booking_window_days: @default_booking_window_days, min_notice_hours: 0}
 
-  def booking_window_days(profile, meeting_type) do
+  defp booking_bounds(profile, meeting_type) do
     if Demo.demo_profile?(profile) do
-      Demo.booking_window_days(profile)
+      %{booking_window_days: Demo.booking_window_days(profile), min_notice_hours: 0}
     else
-      meeting_type
-      |> Schedules.resolve_for(profile)
-      |> Schedules.effective_policy(meeting_type, :advance_booking_days)
+      schedule = Schedules.resolve_for(meeting_type, profile)
+      rule = &Schedules.effective_policy(schedule, meeting_type, &1)
+
+      %{
+        booking_window_days: rule.(:advance_booking_days),
+        min_notice_hours: rule.(:min_advance_hours)
+      }
     end
   end
 
   @doc """
-  Re-reads the booking window for whatever meeting type is now selected.
+  Re-reads the booking window and the minimum notice for whatever meeting type
+  is now selected.
 
-  Call after assigning `:meeting_type`; the window is first assigned at mount,
+  Call after assigning `:meeting_type`; both are first assigned at mount,
   when no meeting type has been picked yet. A reschedule of a series session
   reaches as far as the series does.
   """
   @spec assign_booking_window(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def assign_booking_window(socket) do
-    days =
-      socket.assigns[:organizer_profile]
-      |> booking_window_days(socket.assigns[:meeting_type])
-      |> BookingSeries.reach_days(series_reach(socket.assigns))
+    bounds = booking_bounds(socket.assigns[:organizer_profile], socket.assigns[:meeting_type])
 
-    assign(socket, :booking_window_days, days)
+    socket
+    |> assign(bounds)
+    |> assign(
+      :booking_window_days,
+      BookingSeries.reach_days(bounds.booking_window_days, series_reach(socket.assigns))
+    )
   end
 
   # Moving a session of a series, the page reaches as far as the series

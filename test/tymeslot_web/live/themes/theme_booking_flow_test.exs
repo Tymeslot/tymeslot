@@ -69,31 +69,38 @@ defmodule TymeslotWeb.Live.Themes.ThemeBookingFlowTest do
       # With a week of notice the first bookable day always falls in a later week
       # than today, so the page has to jump there before anything is clickable.
       # This is the Sunday-evening case, where the day's last slot has already
-      # passed, reproduced at any hour.
-      @tag :capture_log
-      test "visitor can book with #{theme.slug} theme when the first bookable day is a week out",
-           %{conn: conn} do
-        timezone = "America/New_York"
+      # passed, reproduced at any hour. Ninety days, the longest notice a host
+      # can ask for, puts it months away instead.
+      for {label, notice_hours} <- [{"a week", 168}, {"ninety days", 2160}] do
+        @tag :capture_log
+        test "visitor can book with #{theme.slug} theme when the first bookable day is #{label} out",
+             %{conn: conn} do
+          timezone = "America/New_York"
 
-        %{user: user, profile: profile} =
-          seed_booking_account(unquote(theme.id), "notice-#{unquote(theme.slug)}", timezone)
+          %{user: user, profile: profile} =
+            seed_booking_account(unquote(theme.id), "notice-#{unquote(theme.slug)}", timezone)
 
-        Repo.update_all(
-          from(s in AvailabilityScheduleSchema, where: s.profile_id == ^profile.id),
-          set: [min_advance_hours: 168]
-        )
+          Repo.update_all(
+            from(s in AvailabilityScheduleSchema, where: s.profile_id == ^profile.id),
+            set: [min_advance_hours: unquote(notice_hours), advance_booking_days: 180]
+          )
 
-        {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=#{timezone}")
-        attendee_email = "notice-#{unquote(theme.slug)}@example.com"
+          {:ok, view, _html} = live(conn, ~p"/#{profile.username}?timezone=#{timezone}")
+          attendee_email = "notice-#{unquote(theme.slug)}@example.com"
 
-        BookingDriver.book(view,
-          attendee: %{name: "Test Attendee", email: attendee_email, message: "Hello!"}
-        )
+          BookingDriver.book(view,
+            attendee: %{name: "Test Attendee", email: attendee_email, message: "Hello!"}
+          )
 
-        meeting =
-          Repo.get_by!(MeetingSchema, organizer_user_id: user.id, attendee_email: attendee_email)
+          meeting =
+            Repo.get_by!(MeetingSchema,
+              organizer_user_id: user.id,
+              attendee_email: attendee_email
+            )
 
-        assert DateTime.diff(meeting.start_time, DateTime.utc_now(), :hour) >= 167
+          assert DateTime.diff(meeting.start_time, DateTime.utc_now(), :hour) >=
+                   unquote(notice_hours) - 1
+        end
       end
     end
   end

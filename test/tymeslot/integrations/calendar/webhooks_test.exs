@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.ReregisterOutlookSubscriptionWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
@@ -362,11 +363,26 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
         lifecycle_event(integration, "reauthorizationRequired", %{
           "subscriptionId" => "sub-unknown"
         }),
-        lifecycle_event(integration, "missed")
+        lifecycle_event(integration, "somethingNew")
       ])
 
-      refute_enqueued(worker: TokenRefreshJob)
-      refute_enqueued(worker: ReregisterOutlookSubscriptionWorker)
+      assert all_enqueued() == []
+    end
+
+    @tag capture_log: true
+    test "missed refreshes the calendar once, and is not recorded as a change notification",
+         %{integration: integration} do
+      for _repeat <- 1..2 do
+        assert :ok =
+                 Webhooks.handle_outlook_lifecycle_notifications([
+                   lifecycle_event(integration, "missed")
+                 ])
+      end
+
+      assert [refresh] = all_enqueued()
+      assert refresh.worker == inspect(RefreshOutlookCalendarWorker)
+      assert refresh.args["calendar_integration_id"] == integration.id
+      assert reload(integration).last_outlook_notification_at == nil
     end
 
     @tag capture_log: true
@@ -501,7 +517,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
       assert_received {[:tymeslot, :calendar, :push_received], ^ref, %{count: 1},
                        %{provider: :outlook, type: :lifecycle, result: :accepted}}
 
-      Webhooks.handle_outlook_lifecycle_notifications([lifecycle_event(outlook, "missed")])
+      Webhooks.handle_outlook_lifecycle_notifications([lifecycle_event(outlook, "somethingNew")])
 
       assert_received {[:tymeslot, :calendar, :push_received], ^ref, %{count: 1},
                        %{provider: :outlook, type: :lifecycle, result: :rejected}}

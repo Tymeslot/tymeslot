@@ -110,6 +110,23 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
     def convert_events(events), do: events
   end
 
+  # Simulates a provider whose host's circuit breaker is open. Counts its
+  # calls in the process dictionary, as `DegradedAggregateProvider` does.
+  defmodule RefusedByBreakerProvider do
+    @spec list_events(any(), keyword()) :: {:error, :circuit_open}
+    def list_events(_client, _opts) do
+      Process.put(:refused_by_breaker_provider_calls, calls() + 1)
+      {:error, :circuit_open}
+    end
+
+    @spec calls() :: non_neg_integer()
+    def calls, do: Process.get(:refused_by_breaker_provider_calls, 0)
+
+    @spec convert_events([map()]) :: [map()]
+
+    def convert_events(events), do: events
+  end
+
   # Simulates a Google/Outlook provider whose own multi-calendar fetch
   # hard-failed on one selected calendar while another one succeeded, so the
   # `Outcome` carries the succeeded calendar's private event content
@@ -332,6 +349,22 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
                EventsRead.fetch_events_with_fallback(adapter_client, start_dt, end_dt)
 
       assert DegradedAggregateProvider.calls() == 1
+    end
+
+    test "skips the wide-range fallback when the host's breaker refused the read, and stays an error" do
+      adapter_client = %{
+        provider_type: :fake,
+        provider_module: RefusedByBreakerProvider,
+        client: %{calendar_path: "/cal/refused"}
+      }
+
+      start_dt = DateTime.add(@base_time, -3600, :second)
+      end_dt = DateTime.add(@base_time, 3600, :second)
+
+      assert {:error, :circuit_open, "/cal/refused"} =
+               EventsRead.fetch_events_with_fallback(adapter_client, start_dt, end_dt)
+
+      assert RefusedByBreakerProvider.calls() == 1
     end
 
     test "passes a partial outcome through without logging it again" do

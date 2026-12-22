@@ -205,3 +205,8 @@ msgstr "миттєво"
 #, elixir-autogen, elixir-format
 msgid "min"
 msgstr "хв"
+
+#: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
+#, elixir-autogen, elixir-format
+msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
+msgstr "Забронювати не можна жодного слота: мінімальний час до бронювання дорівнює вікну завчасного бронювання або перевищує його. Зменште мінімальний час до бронювання або дозвольте бронювати на пізніші дати."

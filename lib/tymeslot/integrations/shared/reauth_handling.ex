@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
@@ -196,7 +197,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   @doc """
   Flags an integration of `kind` for reauthentication with the diagnosis of
   `cause` (a `t:cause/0`, `:credentials_undecryptable` by default), through
-  `flag_and_notify/4`.
+  `flag_and_notify/4`. Logs a warning when this is a new flag.
 
   Returns `{:error, :not_found}` when the integration's row is gone, and
   `{:error, :notification_failed}` when nothing was flagged because the email
@@ -231,20 +232,27 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     if cause_key == :credentials_undecryptable,
       do: report_undecryptable(integration, log_name)
 
-    Logger.warning(log,
-      integration_type: log_name,
-      provider: integration.provider,
-      integration_id: integration.id,
-      user_id: integration.user_id
-    )
+    with {:ok, _updated, flag} <- write_flag(kind, integration, message, cause_key) do
+      if flag == :new_flag do
+        Logger.warning(log,
+          integration_type: log_name,
+          provider: integration.provider,
+          integration_id: integration.id,
+          user_id: integration.user_id
+        )
+      end
 
-    with {:ok, _updated} <- flag_and_notify(kind, integration, message, cause_key), do: :ok
+      :ok
+    end
   end
 
   @doc """
   Marks an integration of `kind` `needs_reauth` with `message` (an untranslated
   msgid, see `t:cause/0`) as its sync error, and emails the owner when this
-  is a new flag.
+  is a new flag. The owner of a Google calendar whose grant is gone is also
+  sent one reminder a week after the flag, if it is still flagged then,
+  whichever flag diagnosed it: a sync may flag the calendar for refused
+  credentials before a token refresh learns that the grant is gone.
 
   Only a false to true transition is news: re-flagging an integration the
   owner has already been told about would email them again about a problem
@@ -267,11 +275,16 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
         ) ::
           {:ok, struct()} | {:error, :not_found | :notification_failed}
   def flag_and_notify(kind, integration, message, cause \\ :other) do
+    with {:ok, updated, _flag} <- write_flag(kind, integration, message, cause),
+         do: {:ok, updated}
+  end
+
+  defp write_flag(kind, integration, message, cause) do
     result =
       Repo.transaction(fn ->
-        case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message) do
+        case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message, cause) do
           {:ok, updated, true} -> {notify(kind, updated), :new_flag}
-          {:ok, updated, false} -> {updated, :already_flagged}
+          {:ok, updated, false} -> {remind(kind, updated), :already_flagged}
           {:error, :not_found} -> Repo.rollback(:not_found)
         end
       end)
@@ -279,7 +292,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     case result do
       {:ok, {updated, flag}} ->
         if flag == :new_flag, do: Telemetry.reauth_required(kind, updated.provider, cause)
-        {:ok, updated}
+        {:ok, updated, flag}
 
       {:error, :not_found} = gone ->
         Logger.warning("Integration to flag for reauth no longer exists",
@@ -297,15 +310,28 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   # A uniqueness conflict is reported as :ok: an email for this flag is
   # already queued.
   defp notify(kind, updated) do
-    case EmailScheduler.schedule_integration_reauth_notification(
-           %{id: updated.user_id},
-           updated,
-           kind
-         ) do
+    owner = %{id: updated.user_id}
+
+    case EmailScheduler.schedule_integration_reauth_notification(owner, updated, kind) do
+      :ok -> remind(kind, updated)
+      {:error, _reason} -> Repo.rollback(:notification_failed)
+    end
+  end
+
+  defp remind(kind, updated) do
+    case schedule_reminder(kind, %{id: updated.user_id}, updated) do
       :ok -> updated
       {:error, _reason} -> Repo.rollback(:notification_failed)
     end
   end
+
+  defp schedule_reminder(:calendar, owner, updated) do
+    if CalendarIntegrationSchema.expired_google_grant?(updated),
+      do: EmailScheduler.schedule_integration_reauth_reminder(owner, updated, :calendar),
+      else: :ok
+  end
+
+  defp schedule_reminder(:video, _owner, _updated), do: :ok
 
   defp cause_key(cause) when is_map_key(@causes, cause), do: cause
   defp cause_key(_unknown), do: @default_cause

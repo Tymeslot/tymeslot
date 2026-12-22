@@ -110,7 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
 
     test "logs an unmodelled status without naming the customer's server" do
       LogCapture.attach()
-      respond_with(415, "")
+      respond_with(415, "Mail.acme-corp.example refused jane@acme-corp.example")
 
       assert {:error, {:unexpected_status, 415}} =
                Client.call(
@@ -124,7 +124,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
                "https://" <> Redactor.fingerprint("mail.acme-corp.example")
 
       logged = Enum.map_join([event | LogCapture.drain()], "\n", &LogCapture.dump/1)
-      refute logged =~ "acme-corp"
+      refute logged =~ ~r/mail\.acme-corp/i
+      refute logged =~ "jane"
     end
 
     test "maps a 5xx that is not a fault to :server_error" do

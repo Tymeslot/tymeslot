@@ -83,7 +83,7 @@ defmodule TymeslotWeb.AuthLive do
       |> StateHelper.clear_errors()
       |> PageMetaHelper.assign_page_meta()
 
-    Logger.info("AuthLive: handle_params completed", current_state: socket.assigns.current_state)
+    Logger.debug("AuthLive: handle_params completed", current_state: socket.assigns.current_state)
 
     {:noreply, socket}
   end
@@ -93,7 +93,7 @@ defmodule TymeslotWeb.AuthLive do
 
   @impl Phoenix.LiveView
   def handle_event("navigate_to", %{"to" => state}, socket) do
-    Logger.info("AuthLive: navigate_to event received", state: state)
+    Logger.debug("AuthLive: navigate_to event received", state: state)
 
     case check_navigation(state) do
       :ok -> navigate(state, socket)
@@ -176,7 +176,7 @@ defmodule TymeslotWeb.AuthLive do
   defp navigate(state, socket) do
     if StateHelper.valid_state?(state) do
       path = StateHelper.get_path_for_state(String.to_existing_atom(state))
-      Logger.info("AuthLive: navigating", path: path)
+      Logger.debug("AuthLive: navigating", path: path)
       {:noreply, push_patch(socket, to: path)}
     else
       Logger.warning("AuthLive: invalid state", state: state)

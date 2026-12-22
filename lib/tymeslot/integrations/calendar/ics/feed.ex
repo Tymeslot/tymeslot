@@ -102,14 +102,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   def fetch_if_changed(url, validator, opts \\ []) when is_binary(url) do
     opts = Keyword.put(opts, :validator, validator)
 
-    with {:ok, response} <- fetch_body(normalise_url(url), opts, @max_redirects) do
-      current = validator(response)
+    case fetch_body(normalise_url(url), opts, @max_redirects) do
+      {:ok, response} -> parse_if_changed(response, validator)
+      # Only an answer to our own conditions says the feed we hold is current.
+      {:error, {:http_status, 304}} when validator != nil -> :not_modified
+      {:error, reason} -> {:error, reason}
+    end
+  end
 
-      if validator != nil and current.digest == validator.digest do
-        :not_modified
-      else
-        with {:ok, events} <- parse(response.body), do: {:ok, events, current}
-      end
+  defp parse_if_changed(response, validator) do
+    current = validator(response)
+
+    if validator != nil and current.digest == validator.digest do
+      :not_modified
+    else
+      with {:ok, events} <- parse(response.body), do: {:ok, events, current}
     end
   end
 
@@ -320,11 +327,6 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp handle_response(%{status: status} = response, _url, _opts, _redirects_left)
        when status in 200..299 do
     within_size_limit(response)
-  end
-
-  # Only an answer to our own conditions says the feed we hold is current.
-  defp handle_response(%{status: 304}, _url, opts, _redirects_left) do
-    if opts[:validator], do: :not_modified, else: {:error, {:http_status, 304}}
   end
 
   defp handle_response(%{status: status, headers: headers}, url, opts, redirects_left)

@@ -87,7 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
            GoogleOAuthHelper.exchange_code_for_tokens(code, redirect_uri,
              code_verifier: flow[:code_verifier]
            ),
-         :ok <- ensure_calendar_write_scope(tokens, user_id),
+         :ok <- ensure_calendar_write_scope(tokens),
          {:ok, integration} <-
            CallbackPersistence.upsert("google", user_id, integration_id, tokens) do
       register_push_channel_async(integration)
@@ -99,18 +99,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.OAuthHelper do
   # Validates that Google returned a token whose granted scope grants calendar
   # event write access. Without it, downstream Google Meet creation will fail
   # with HTTP 403 (ACCESS_TOKEN_SCOPE_INSUFFICIENT) — so we reject the callback
-  # before any database write happens.
-  defp ensure_calendar_write_scope(%{scope: scope}, user_id) do
-    if GoogleProvider.has_calendar_write_scope?(scope) do
-      :ok
-    else
-      Logger.info("Google Calendar OAuth callback rejected: calendar write scope not granted",
-        user_id: user_id,
-        granted_scope: scope
-      )
-
-      {:error, :calendar_scope_missing}
-    end
+  # before any database write happens. The callback's caller logs the
+  # rejection.
+  defp ensure_calendar_write_scope(%{scope: scope}) do
+    if GoogleProvider.has_calendar_write_scope?(scope),
+      do: :ok,
+      else: {:error, :calendar_scope_missing}
   end
 
   # After a successful (re-)connection, kick the user's confirmed upcoming

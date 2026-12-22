@@ -64,7 +64,6 @@ defmodule Tymeslot.Migrations.LegacyThemeRowsRenderAsBeforeTest do
     {"/videos/backgrounds/rhythm-background-desktop.webm", "video/webm", "(min-width: 1024px)"},
     {"/videos/backgrounds/rhythm-background-desktop.mp4", "video/mp4", "(min-width: 1024px)"},
     {"/videos/backgrounds/rhythm-background-mobile.mp4", "video/mp4", "(max-width: 768px)"},
-    {"/videos/backgrounds/rhythm-background-low.mp4", "video/mp4", "(max-width: 480px)"},
     {"/videos/backgrounds/rhythm-background-original.mp4", "video/mp4", nil}
   ]
 

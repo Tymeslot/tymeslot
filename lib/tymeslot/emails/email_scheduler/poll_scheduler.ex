@@ -292,10 +292,13 @@ defmodule Tymeslot.Emails.EmailScheduler.PollScheduler do
   defp insert_job(args, opts) do
     opts = opts |> Keyword.put(:queue, :emails) |> Keyword.put(:priority, 2)
 
+    # A job names a poll or one of its participants, never both.
+    ids = [poll_id: args["poll_id"], participant_id: args["participant_id"]]
+
     _result =
       args
       |> EmailWorker.new(opts)
-      |> Helpers.insert(poll_id: args["poll_id"], participant_id: args["participant_id"])
+      |> Helpers.insert(Enum.reject(ids, fn {_key, id} -> is_nil(id) end))
 
     :ok
   end

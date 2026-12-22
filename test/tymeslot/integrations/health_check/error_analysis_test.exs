@@ -116,6 +116,10 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysisTest do
       assert ErrorAnalysis.classify_error("access_denied") == :hard
     end
 
+    test "classifies a grant without the scope it needs as hard" do
+      assert ErrorAnalysis.classify_error(:insufficient_scope) == :hard
+    end
+
     # The same calendar meets the same cap on every retry.
     test "classifies a read past the page cap as hard" do
       assert ErrorAnalysis.classify_error(:too_many_pages) == :hard

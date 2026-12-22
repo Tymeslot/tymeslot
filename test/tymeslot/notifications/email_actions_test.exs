@@ -16,7 +16,8 @@ defmodule Tymeslot.Notifications.EmailActionsTest do
     send_confirmation_emails send_email_change_confirmations send_email_change_notification
     send_email_change_verification send_email_verification send_end_change_emails
     send_event_update_notification send_guest_invitations send_integration_paused_notification
-    send_integration_reauth_notification send_integration_unhealthy_notification
+    send_integration_reauth_notification send_integration_reauth_reminder
+    send_integration_unhealthy_notification
     send_no_password_to_reset send_password_reset send_poll_deadline_reminders
     send_poll_host_nudge send_reminder_emails send_reschedule_emails send_reschedule_request
     send_reschedule_request_expired send_reschedule_request_lapsed

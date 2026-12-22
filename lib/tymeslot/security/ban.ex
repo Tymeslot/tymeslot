@@ -8,20 +8,24 @@ defmodule Tymeslot.Security.Ban do
   A source is banned on evidence no ordinary visitor produces, reported
   through `signal/2` and counted over the last ten minutes:
 
-    * five scanner probes (`TymeslotWeb.Plugs.RejectScannerProbesPlug`), or
+    * five scanner probes (`TymeslotWeb.Plugs.RejectScannerProbesPlug` and
+      `TymeslotWeb.Plugs.RejectMalformedPathPlug`), or
     * refusals by three different rate limits keyed on the source
       (`Tymeslot.Security.RateLimiter`; an entry can opt out with
       `ban_evidence: false`).
 
-  A honeypot trip is not evidence. The forms answer one with a fake success so
-  that a bot does not learn it was caught, which a ban would tell it, and a
-  browser's autofill can trip one for a real person.
+  A page that does not exist is not evidence: search engine crawlers and
+  visitors with stale links ask for those. Neither is a honeypot trip. The
+  forms answer one with a fake success so that a bot does not learn it was
+  caught, which a ban would tell it, and a browser's autofill can trip one for
+  a real person.
 
   Many people can share one address (an office NAT, a mobile carrier), so bans
   are short and grow only with repeated offences: the first lasts ten minutes,
   each one within a day of the last ban's end twice as long as the one
   before, up to an hour. A ban is logged as a `source_banned` security event,
-  and its refusals as `ban_enforced`, at most once a minute.
+  and its refusals as `ban_enforced`, at most once a minute. Both name what
+  the ban was for and which offence it is.
 
   Never banned, since each could stand for every visitor at once: an address
   in a private range (it reaches the app only as a proxy hop), one in
@@ -76,8 +80,10 @@ defmodule Tymeslot.Security.Ban do
     key = scoped(ip)
 
     case :ets.lookup(@bans, key) do
-      [{^key, until, _strikes, _forget_at, logged_until}] when until > now ->
-        if now >= logged_until, do: log_enforced(key, now, ip, details)
+      [{^key, until, strikes, _forget_at, _logged_until, reason}] when until > now ->
+        if claim_enforcement_log?(key, now),
+          do: log_enforced(ip, details, reason, until - now, strikes)
+
         Telemetry.ban_enforced(details[:surface])
         {:banned, ceil((until - now) / 1000)}
 
@@ -175,8 +181,9 @@ defmodule Tymeslot.Security.Ban do
   defp forget_evidence(key),
     do: :ets.select_delete(@signals, [{{{key, :_}, :_}, [], [true]}])
 
+  # A row is `{key, until, strikes, forget_at, log_due_at, reason}`.
   defp impose(key, until, strikes, ip, {signal, reason}, now) do
-    :ets.insert(@bans, {key, until, strikes, until + @strike_memory_us, now})
+    :ets.insert(@bans, {key, until, strikes, until + @strike_memory_us, now, reason})
     forget_evidence(key)
     Telemetry.ban_imposed(signal, div(until - now, 1000))
 
@@ -192,19 +199,34 @@ defmodule Tymeslot.Security.Ban do
     :ok
   end
 
-  defp log_enforced(key, now, ip, details) do
-    :ets.update_element(@bans, key, {5, now + @enforcement_log_every_us})
+  # Takes this minute's log line in one step, so that refusals arriving
+  # together write it once between them.
+  defp claim_enforcement_log?(key, now) do
+    row = {key, :"$1", :"$2", :"$3", :"$4", :"$5"}
+    next = now + @enforcement_log_every_us
+    claimed = {{{:const, key}, :"$1", :"$2", :"$3", next, :"$5"}}
+
+    :ets.select_replace(@bans, [{row, [{:"=<", :"$4", now}], [claimed]}]) == 1
+  end
+
+  defp log_enforced(ip, details, reason, left_us, strikes) do
+    # Rounded up: a ban with seconds to run has not ended.
+    minutes_left = minutes(left_us + @minute_us - 1)
 
     SecurityLogger.log_security_event(
       "ban_enforced",
-      %{ip_address: to_string_ip(ip), user_agent: details[:user_agent]},
+      %{
+        ip_address: to_string_ip(ip),
+        user_agent: details[:user_agent],
+        reason: "#{reason}; #{minutes_left} min left, offence #{strikes}"
+      },
       :warning
     )
   end
 
   defp banned_until(key, now) do
     case :ets.lookup(@bans, key) do
-      [{^key, until, _strikes, _forget_at, _logged_until}] -> until
+      [{^key, until, _strikes, _forget_at, _log_due_at, _reason}] -> until
       [] -> now
     end
   end
@@ -212,7 +234,7 @@ defmodule Tymeslot.Security.Ban do
   # Offences are remembered for a day after the ban they earned ends.
   defp strikes(key, now) do
     case :ets.lookup(@bans, key) do
-      [{^key, _until, strikes, forget_at, _logged_until}] when forget_at > now -> strikes
+      [{^key, _until, strikes, forget_at, _log_due_at, _reason}] when forget_at > now -> strikes
       _none_or_forgotten -> 0
     end
   end
@@ -259,7 +281,7 @@ defmodule Tymeslot.Security.Ban do
   # Removes every expired row; for the sweep and for tests.
   @spec sweep(integer()) :: :ok
   def sweep(now \\ now()) do
-    :ets.select_delete(@bans, [{{:_, :_, :_, :"$1", :_}, [{:"=<", :"$1", now}], [true]}])
+    :ets.select_delete(@bans, [{{:_, :_, :_, :"$1", :_, :_}, [{:"=<", :"$1", now}], [true]}])
     :ets.select_delete(@signals, [{{:_, :"$1"}, [{:"=<", :"$1", now}], [true]}])
     :ok
   end

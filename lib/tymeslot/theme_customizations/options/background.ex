@@ -51,7 +51,6 @@ defmodule Tymeslot.ThemeCustomizations.Options.Background do
     {"-desktop.webm", "video/webm", "(min-width: 1024px)"},
     {"-desktop.mp4", "video/mp4", "(min-width: 1024px)"},
     {"-mobile.mp4", "video/mp4", "(max-width: 768px)"},
-    {"-low.mp4", "video/mp4", "(max-width: 480px)"},
     {"-original.mp4", "video/mp4", nil}
   ]
 
@@ -284,8 +283,8 @@ defmodule Tymeslot.ThemeCustomizations.Options.Background do
     end
   end
 
-  # A preset ships five sizes, tried in this order; the original is the last
-  # fallback.
+  # The browser plays the first source whose media query matches, so the
+  # original, which has none, comes last.
   defp preset_sources(desktop_file) do
     base =
       desktop_file

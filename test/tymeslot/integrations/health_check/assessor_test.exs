@@ -245,12 +245,17 @@ defmodule Tymeslot.Integrations.HealthCheck.AssessorTest do
       integration =
         insert(:video_integration,
           user: user,
-          provider: "google_meet",
-          token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+          provider: "google_meet"
         )
 
-      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"items" => []})}}
+      expect(Tymeslot.GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
+        {:ok,
+         %{
+           access_token: "new_token",
+           refresh_token: "refresh_token",
+           expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour),
+           scope: "https://www.googleapis.com/auth/meetings.space.created"
+         }}
       end)
 
       {result, duration} = Assessor.assess(:video, integration)
