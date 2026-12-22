@@ -59,9 +59,9 @@ defmodule Tymeslot.Meetings.Seats do
   """
   @spec seats_taken(list(), list()) :: non_neg_integer()
   def seats_taken(participants, guests) when is_list(participants) and is_list(guests),
-    do: Enum.sum_by(participants, &own_seats/1) + Enum.count(guests, &holds_seat?/1)
+    do: Enum.reduce(participants, Enum.count(guests, &holds_seat?/1), &(own_seats(&1) + &2))
 
-  defp own_seats(%{unnamed_guests: unnamed}), do: 1 + unnamed
+  defp own_seats(%{unnamed_guests: unnamed}) when is_integer(unnamed), do: 1 + unnamed
   defp own_seats(_participant), do: 1
 
   @doc "Whether a guest holds a seat: every guest does, until they decline."

@@ -133,7 +133,7 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   neither the booker's own nor a guest's in `guests`.
   """
   @spec unnamed_guests(t()) :: non_neg_integer()
-  def unnamed_guests(%__MODULE__{seats: seats, guests: guests}),
+  def unnamed_guests(%__MODULE__{seats: seats, guests: guests}) when is_integer(seats),
     do: max(seats - 1 - length(guests), 0)
 
   @spec statuses() :: [status()]

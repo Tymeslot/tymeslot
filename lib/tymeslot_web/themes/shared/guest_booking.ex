@@ -149,7 +149,7 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   spot of their own.
   """
   @spec spots(map()) :: pos_integer()
-  def spots(assigns), do: 1 + unnamed_guests(assigns)
+  def spots(assigns), do: BookerGuests.people(%{emails: [], unnamed: unnamed_guests(assigns)})
 
   defp unnamed_guests(%{series: %{}}), do: 0
 

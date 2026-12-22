@@ -50,7 +50,8 @@ defmodule Tymeslot.Bookings.BookerGuests do
 
   @doc "How many people the booking is for: the booker and every guest they bring."
   @spec people(t()) :: pos_integer()
-  def people(%{emails: emails, unnamed: unnamed}), do: 1 + length(emails) + unnamed
+  def people(%{emails: emails, unnamed: unnamed}) when is_integer(unnamed),
+    do: 1 + length(emails) + unnamed
 
   @doc """
   The guests a booking of `meeting_type` brings without an address: the
