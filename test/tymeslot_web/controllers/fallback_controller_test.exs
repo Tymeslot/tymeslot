@@ -50,8 +50,15 @@ defmodule TymeslotWeb.FallbackControllerTest do
       end
     end
 
-    # One, two and three segments, which the booking routes' wildcards take.
-    for path <- ["/ads.txt", "/.well-known/agent.json", "/docs/images/setup.webp"] do
+    # Paths the wildcards of the pages under a username take.
+    for path <- [
+          "/ads.txt",
+          "/.well-known/agent.json",
+          "/docs/images/setup.webp",
+          "/nobody/poll/abc",
+          "/nobody/series/abc",
+          "/nobody/meeting/abc/cancel"
+        ] do
       test "answers the branded 404 at #{path}", %{conn: conn} do
         {404, headers, body} =
           assert_error_sent(404, fn ->
@@ -71,11 +78,17 @@ defmodule TymeslotWeb.FallbackControllerTest do
       end)
     end
 
-    test "an organiser's booking page still answers 406, however the name is typed",
+    test "an organiser's pages still answer 406, however the name is typed",
          %{conn: conn} do
       insert(:profile, username: "format-host")
 
-      for path <- ["/format-host", "/Format-Host", "/format-host/quick-chat"] do
+      for path <- [
+            "/format-host",
+            "/Format-Host",
+            "/format-host/quick-chat",
+            "/format-host/poll/abc",
+            "/format-host/meeting/abc/cancel"
+          ] do
         assert_error_sent(406, fn ->
           conn |> put_req_header("accept", "application/json") |> get(path)
         end)

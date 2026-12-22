@@ -12,9 +12,9 @@ defmodule TymeslotWeb.Plugs.MissingPageFormatPlug do
   ## Options
 
     * `:missing` - which requests are for a missing page. `:always` for a
-      route that only answers 404. `:unknown_username` for the public booking
-      routes, whose wildcards also match every other unknown path of up to three
-      segments (`/ads.txt`, `/.well-known/x`): the page is missing when its first
+      route that only answers 404. `:unknown_username` for the public pages
+      under an organiser's username, whose wildcards also match other unknown
+      paths (`/ads.txt`, `/.well-known/x`): the page is missing when its first
       segment names no organiser.
   """
 

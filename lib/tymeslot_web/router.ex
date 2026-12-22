@@ -447,7 +447,7 @@ defmodule TymeslotWeb.Router do
 
   # Meeting management routes
   scope "/", TymeslotWeb do
-    pipe_through :theme_browser
+    pipe_through [:maybe_missing_organiser, :theme_browser]
 
     live_session :meeting_management,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
@@ -556,7 +556,7 @@ defmodule TymeslotWeb.Router do
   # `/:username/poll/:token` route is matched ahead of the `/:username/:slug`
   # scheduling catch-all, which would otherwise swallow it.
   scope "/", TymeslotWeb do
-    pipe_through :theme_browser
+    pipe_through [:maybe_missing_organiser, :theme_browser]
 
     live_session :poll_voting,
       session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
