@@ -332,6 +332,7 @@ defmodule TymeslotWeb.OAuthController do
                 :invalid_email,
                 :disposable_email,
                 :terms_not_accepted,
+                :name_too_long,
                 :email_already_taken
               ] do
     log_completion_failure(conn, pending, "validation_failed")

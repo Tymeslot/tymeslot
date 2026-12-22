@@ -511,6 +511,18 @@ defmodule TymeslotWeb.OAuthSignInJourneyTest do
       assert Flash.get(second.assigns.flash, :info) == "Successfully signed in with GitHub."
     end
 
+    test "cuts a provider's name too long to store, which the visitor cannot correct" do
+      stub_github(%{"id" => 8005, "name" => String.duplicate("é", 1_500)}, [
+        %{"email" => "long-name@example.com", "primary" => true, "verified" => true}
+      ])
+
+      form = sign_in(build_conn(), "github")
+      assert get_session(form, :pending_oauth_registration).name == String.duplicate("é", 255)
+
+      assert form |> complete() |> redirected_to() == "/dashboard"
+      assert Repo.get_by(UserSchema, github_user_id: "8005")
+    end
+
     test "submitted twice with a typed email answers the same both times and creates nothing" do
       stub_github(%{"id" => 8004, "email" => nil}, [])
 

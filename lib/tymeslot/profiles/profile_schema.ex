@@ -67,6 +67,8 @@ defmodule Tymeslot.Profiles.ProfileSchema do
           updated_at: DateTime.t() | nil
         }
 
+  @full_name_max_length 255
+
   schema "profiles" do
     field(:username, :string)
     field(:full_name, :string)
@@ -128,6 +130,15 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     timestamps(type: :utc_datetime)
   end
 
+  @doc "The longest `full_name` a profile holds, in code points."
+  @spec full_name_max_length() :: pos_integer()
+  def full_name_max_length, do: @full_name_max_length
+
+  # The column is a varchar, which counts code points; a longer name must fail
+  # here, not at insert.
+  defp validate_full_name(changeset),
+    do: validate_length(changeset, :full_name, max: @full_name_max_length, count: :codepoints)
+
   @doc """
   Changeset for inserting a user's profile. A second profile for the same
   user, or one for a user deleted meanwhile, comes back as a changeset error
@@ -138,7 +149,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
     profile
     |> cast(attrs, [:user_id, :full_name])
     |> validate_required([:user_id])
-    |> validate_length(:full_name, max: 255)
+    |> validate_full_name()
     |> unique_constraint(:user_id)
     |> foreign_key_constraint(:user_id)
   end
@@ -152,8 +163,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   def basic_changeset(profile, attrs) do
     profile
     |> cast(attrs, [:full_name, :timezone])
-    # The column is a varchar(255); a longer name must fail here, not at insert.
-    |> validate_length(:full_name, max: 255)
+    |> validate_full_name()
     |> validate_timezone()
   end
 
@@ -185,7 +195,7 @@ defmodule Tymeslot.Profiles.ProfileSchema do
   def identity_changeset(profile, attrs) do
     profile
     |> cast(attrs, [:full_name, :avatar])
-    |> validate_length(:full_name, max: 255)
+    |> validate_full_name()
   end
 
   @doc "The booking page theme and whether it carries a customisation."

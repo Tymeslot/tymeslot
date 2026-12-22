@@ -87,18 +87,39 @@ defmodule TymeslotWeb.OAuthCompletionControllerTest do
       assert hook_job.args["metadata"]["terms_accepted"] == true
     end
 
-    test "reports a display name too long to store and creates no account", %{conn: conn} do
+    test "a display name too long to store comes back with the error beside the field, and creates no account",
+         %{conn: conn} do
       conn =
-        conn
-        |> Test.init_test_session(%{pending_oauth_registration: pending()})
-        |> post(~p"/auth/complete", %{"profile" => %{"full_name" => String.duplicate("a", 256)}})
+        complete(conn, pending(), %{"profile" => %{"full_name" => String.duplicate("a", 256)}})
 
-      assert redirected_to(conn) == "/auth/complete-registration?error=validation_failed"
-
-      assert Flash.get(conn.assigns.flash, :error) ==
-               "Registration failed due to validation errors. Please check your information and try again."
-
+      assert redirected_to(conn) == "/auth/complete-registration?error=name_too_long"
       refute Repo.get_by(UserSchema, github_user_id: "12345")
+
+      {:ok, view, _html} = live(recycle(conn), redirected_to(conn))
+
+      assert has_element?(view, "#full-name[maxlength='255']")
+      assert has_element?(view, "#full-name-error", "at most 255 characters")
+    end
+
+    test "a display name of exactly the longest length is stored", %{conn: conn} do
+      name = String.duplicate("a", 255)
+      conn = complete(conn, pending(), %{"profile" => %{"full_name" => name}})
+
+      assert redirected_to(conn) == "/dashboard"
+      user = Repo.get_by!(UserSchema, github_user_id: "12345")
+      assert Repo.preload(user, :profile).profile.full_name == name
+    end
+
+    test "with a typed address, a display name too long is refused before any email is queued",
+         %{conn: conn} do
+      conn =
+        complete(conn, pending(email: "", email_from_provider: false), %{
+          "profile" => %{"full_name" => String.duplicate("a", 256)},
+          "auth" => %{"email" => "typed-long-name@example.com"}
+        })
+
+      assert redirected_to(conn) == "/auth/complete-registration?error=name_too_long"
+      refute_enqueued(worker: EmailWorker)
     end
 
     test "an empty email comes back to the form with the error beside the field", %{conn: conn} do

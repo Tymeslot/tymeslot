@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Security.{RateLimiter, SecurityLogger}
 
   @type provider :: Providers.provider()
@@ -56,6 +57,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
           | :invalid_email
           | :disposable_email
           | :terms_not_accepted
+          | :name_too_long
           | :email_already_taken
           | Ecto.Changeset.t()
           | term()
@@ -287,11 +289,17 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     %{
       provider: to_string(provider),
       email: identity.email || "",
-      name: identity.name || "",
+      name: fit_name(identity.name || ""),
       email_from_provider: identity.email_from_provider == true,
       provider_uid: identity.provider_uid,
       created_at: DateTime.to_unix(Clock.utc_now())
     }
+  end
+
+  # The visitor cannot correct the provider's name on the form, so one too long
+  # to store is cut rather than refused.
+  defp fit_name(name) do
+    name |> String.codepoints() |> Enum.take(ProfileSchema.full_name_max_length()) |> Enum.join()
   end
 
   @doc """
@@ -342,7 +350,10 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   defp register(provider, oauth_data, params, metadata, opts) do
     metadata = Map.put(metadata, :terms_accepted, oauth_data.terms_accepted)
 
-    with :ok <- UserRegistration.validate_completion_data(oauth_data) do
+    profile_params = profile_params(params)
+
+    with :ok <- UserRegistration.validate_completion_data(oauth_data),
+         :ok <- check_name_length(profile_params) do
       case taken_account(oauth_data) do
         {:typed, existing} ->
           {:ok, provider, :check_email,
@@ -350,13 +361,13 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
         :typed_free ->
           {:ok, provider, :check_email,
-           SignupConfirmation.request(provider, oauth_data, profile_params(params), opts)}
+           SignupConfirmation.request(provider, oauth_data, profile_params, opts)}
 
         {:vouched, _existing} ->
           {:error, :email_already_taken}
 
         :vouched_free ->
-          create(provider, oauth_data, params, metadata)
+          create(provider, oauth_data, profile_params, metadata)
       end
     end
   end
@@ -376,9 +387,9 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     end
   end
 
-  defp create(provider, oauth_data, params, metadata) do
+  defp create(provider, oauth_data, profile_params, metadata) do
     with {:ok, user} <-
-           UserRegistration.create_oauth_user(provider, oauth_data, profile_params(params),
+           UserRegistration.create_oauth_user(provider, oauth_data, profile_params,
              metadata: metadata
            ) do
       {:ok, provider, user, :created}
@@ -426,7 +437,20 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     }
   end
 
-  defp profile_params(params), do: %{full_name: get_in(params, ["profile", "full_name"])}
+  defp profile_params(%{"profile" => %{"full_name" => name}}) when is_binary(name),
+    do: %{full_name: String.trim(name)}
+
+  defp profile_params(_no_name), do: %{full_name: nil}
+
+  # Checked while the form can still show the error: past this point the name
+  # travels in an emailed link's token, whose refusal could not name the cause.
+  defp check_name_length(%{full_name: name}) when is_binary(name) do
+    if length(String.codepoints(name)) <= ProfileSchema.full_name_max_length(),
+      do: :ok,
+      else: {:error, :name_too_long}
+  end
+
+  defp check_name_length(_no_name), do: :ok
 
   defp user_queries_module do
     Config.user_queries_module()
