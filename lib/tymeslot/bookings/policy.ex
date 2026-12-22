@@ -5,8 +5,8 @@ defmodule Tymeslot.Bookings.Policy do
   may bring guests.
 
   The verdict predicates read the system clock (`Tymeslot.Clock`). They log
-  nothing, as pages ask them on every render; a caller that refuses an action
-  on their answer logs the refusal. The scheduling policy a booking time is
+  nothing, as pages ask them on every render: a refusal worth a log line is
+  logged by the caller that refuses. The scheduling policy a booking time is
   checked against is `Tymeslot.Availability.Schedules.booking_config/2`. The
   attributes a booking is written with are assembled by
   `Tymeslot.Bookings.MeetingAttributes`, and its links by
