@@ -455,8 +455,26 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
         Keyword.get(user_opts_clean, :connect_options, [])
       )
 
-    {Keyword.merge(options_with_cap, Keyword.delete(user_opts_clean, :connect_options)),
-     connect_options}
+    req_options =
+      options_with_cap
+      |> Keyword.merge(Keyword.drop(user_opts_clean, [:connect_options, :pool_timeout]))
+      |> put_pool_timeout(user_options)
+
+    {req_options, connect_options}
+  end
+
+  # Req takes the checkout timeout among the Finch adapter's own settings, next
+  # to the pool's name. Callers pass it flat, beside the request's other
+  # timeouts, where `request_budget_ms/2` reads it too: a `finch:` option of
+  # theirs would replace the pool's name along with it. A request that does not
+  # go through Finch checks out no connection, so it has nothing to bound.
+  defp put_pool_timeout(req_options, user_options) do
+    with {:ok, pool_timeout} <- Keyword.fetch(user_options, :pool_timeout),
+         {:ok, finch_options} <- Keyword.fetch(req_options, :finch) do
+      Keyword.put(req_options, :finch, Keyword.put(finch_options, :pool_timeout, pool_timeout))
+    else
+      :error -> req_options
+    end
   end
 
   # The request carries the correlation id of the work that made it as
