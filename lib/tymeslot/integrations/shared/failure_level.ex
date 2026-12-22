@@ -1,15 +1,18 @@
 defmodule Tymeslot.Integrations.Shared.FailureLevel do
   @moduledoc """
-  The level a failed provider call is logged at.
+  The level a failed calendar call is logged at.
 
-  A calendar or video call fails for many reasons nobody has to act on: the
+  A calendar call fails for many reasons nobody has to act on: the
   server is down, the event is gone, the owner mistyped an address or changed
   a password. Those are `:warning`. `:error` is kept for a reason nobody
   anticipated, which is what someone reading the log has to look at, so a
   reason this module does not know is an `:error`.
 
-  Every layer that logs such a failure takes its level from here, so one
-  outage reads the same wherever it is reported. A layer whose caller logs
+  Calendar reads, syncs and event writes take their level from here, as does
+  the breaker they share with video calls, so one outage reads the same at
+  every layer it passes. The lines a video provider writes itself do not:
+  their reasons are often plain text, which says too little to be judged
+  here. A layer whose caller logs
   the same failure stays silent instead (`quiet: true` in
   `Tymeslot.Integrations.Shared.ProviderBreakers.with_breaker/4`).
 

@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
+  alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
@@ -35,6 +36,15 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
   defmodule AnsweringProvider do
     @spec list_events(map(), keyword()) :: term()
     def list_events(%{answer: answer}, _opts), do: answer
+
+    @spec create_event(map(), map()) :: term()
+    def create_event(%{answer: answer}, _event), do: answer
+
+    @spec update_event(map(), String.t(), map()) :: term()
+    def update_event(%{answer: answer}, _uid, _event), do: answer
+
+    @spec delete_event(map(), String.t(), keyword()) :: term()
+    def delete_event(%{answer: answer}, _uid, _opts), do: answer
   end
 
   setup :verify_on_exit!
@@ -268,6 +278,79 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
         assert {:error, "Fallback also failed for calendar"} in lines
         assert {:error, "Failed to fetch from calendar"} in lines
       end
+    end
+  end
+
+  describe "an event write" do
+    setup do
+      user = insert(:user)
+
+      integration =
+        insert(:calendar_integration,
+          user: user,
+          provider: "google",
+          oauth_scope: "https://www.googleapis.com/auth/calendar",
+          default_booking_calendar_id: "primary"
+        )
+
+      starts = DateTime.add(DateTime.utc_now(), 1, :day)
+
+      %{
+        context: {integration.id, user.id},
+        event: %{summary: "Call", start_time: starts, end_time: DateTime.add(starts, 1, :hour)}
+      }
+    end
+
+    for {reason, level} <- [network_error: :warning, refused: :error] do
+      test "that fails with #{inspect(reason)} is logged at #{level} at every layer",
+           %{context: context, event: event} do
+        failure = {:error, unquote(reason), "What Google said"}
+        stub(GoogleCalendarAPIMock, :create_event, fn _int, _calendar, _attrs -> failure end)
+        stub(GoogleCalendarAPIMock, :update_event, fn _int, _calendar, _id, _attrs -> failure end)
+        stub(GoogleCalendarAPIMock, :delete_event, fn _int, _calendar, _id -> failure end)
+
+        assert {:error, unquote(reason)} = Operations.create_event(event, context)
+        assert_write_logged(unquote(level), "create")
+
+        assert {:error, unquote(reason)} = Operations.update_event("event-1", event, context)
+        assert_write_logged(unquote(level), "update")
+
+        assert {:error, unquote(reason)} = Operations.delete_event("event-1", context, [])
+        assert_write_logged(unquote(level), "delete")
+      end
+    end
+
+    test "of an event that is not valid is one error", %{context: context} do
+      assert {:error, :invalid_event_data} = Operations.create_event(%{}, context)
+
+      assert failure_lines() == [
+               {:error, "Failed to create calendar event - the event data is invalid"}
+             ]
+    end
+
+    # A provider answering with a bare reason, as the CalDAV family does.
+    for {reason, level} <- [timeout: :warning, boom: :error] do
+      test "answered with a bare #{inspect(reason)} is logged at #{level}", %{event: event} do
+        client = client({:error, unquote(reason)})
+
+        assert {:error, unquote(reason)} = ProviderAdapter.create_event(client, event)
+        assert failure_lines() == [{unquote(level), "Failed to create event"}]
+
+        assert {:error, unquote(reason)} = ProviderAdapter.update_event(client, "event-1", event)
+        assert failure_lines() == [{unquote(level), "Failed to update event"}]
+
+        assert {:error, unquote(reason)} = ProviderAdapter.delete_event(client, "event-1")
+        assert failure_lines() == [{unquote(level), "Failed to delete event"}]
+      end
+    end
+
+    defp assert_write_logged(level, action) do
+      # The API client's own line is a warning whatever the reason.
+      assert failure_lines() == [
+               {:warning, "Calendar provider API call failed"},
+               {level, "Failed to #{action} event"},
+               {level, "Failed to #{action} calendar event"}
+             ]
     end
   end
 end

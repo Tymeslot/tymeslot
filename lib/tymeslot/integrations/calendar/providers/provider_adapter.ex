@@ -189,7 +189,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             result
 
           {:error, type, reason} = error ->
-            Logger.error("Failed to create event",
+            Logger.log(FailureLevel.of(error), "Failed to create event",
               provider: adapter_client.provider_type,
               error_type: type,
               reason: LogFormat.reason(reason)
@@ -198,7 +198,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             error
 
           {:error, reason} = error ->
-            Logger.error("Failed to create event",
+            Logger.log(FailureLevel.of(error), "Failed to create event",
               provider: adapter_client.provider_type,
               reason: LogFormat.reason(reason)
             )
@@ -261,7 +261,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             :ok
 
           {:error, type, reason} = error ->
-            Logger.error("Failed to update event",
+            Logger.log(FailureLevel.of(error), "Failed to update event",
               provider: adapter_client.provider_type,
               error_type: type,
               uid: uid,
@@ -271,7 +271,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             error
 
           {:error, reason} = error ->
-            Logger.error("Failed to update event",
+            Logger.log(FailureLevel.of(error), "Failed to update event",
               provider: adapter_client.provider_type,
               uid: uid,
               reason: LogFormat.reason(reason)
@@ -369,7 +369,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             :ok
 
           {:error, type, reason} = error ->
-            Logger.error("Failed to delete event",
+            Logger.log(FailureLevel.of(error), "Failed to delete event",
               provider: adapter_client.provider_type,
               error_type: type,
               uid: uid,
@@ -379,7 +379,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
             error
 
           {:error, reason} = error ->
-            Logger.error("Failed to delete event",
+            Logger.log(FailureLevel.of(error), "Failed to delete event",
               provider: adapter_client.provider_type,
               uid: uid,
               reason: LogFormat.reason(reason)

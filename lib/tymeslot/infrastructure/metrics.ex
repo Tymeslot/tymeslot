@@ -65,8 +65,7 @@ defmodule Tymeslot.Infrastructure.Metrics do
   end
 
   # An operation that returns {:error, _} failed just as surely as one that
-  # raised, so it is recorded as an error and logged as a failed calendar
-  # operation.
+  # raised, so it is recorded as an error.
   defp result_status({:error, reason}), do: %{status: :error, error: LogFormat.reason(reason)}
   defp result_status(_result), do: %{status: :success}
 
@@ -231,23 +230,17 @@ defmodule Tymeslot.Infrastructure.Metrics do
 
   # Telemetry handlers
 
+  # Always an info line: the operation that failed logs its failure itself, at
+  # the level the reason deserves.
   @spec handle_calendar_event(list(atom()), calendar_measurements(), calendar_metadata(), term()) ::
           :ok
   def handle_calendar_event(event_name, measurements, metadata, _config) do
-    operation = List.last(event_name)
-
     Logger.info("Calendar operation completed",
-      operation: operation,
+      operation: List.last(event_name),
       duration_ms: measurements[:duration],
-      status: metadata[:status]
+      status: metadata[:status],
+      error: metadata[:error]
     )
-
-    if metadata[:status] == :error do
-      Logger.error("Calendar operation failed",
-        operation: operation,
-        error: metadata[:error]
-      )
-    end
 
     :ok
   end
