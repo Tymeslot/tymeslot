@@ -28,8 +28,12 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersResetLogTest do
     end
   end
 
-  # Read through the breaker, so its reply means the reset has been handled.
-  defp status(host), do: ProviderBreakers.status(:calendar, :caldav, host)
+  # Answered by the breaker itself, so whatever was sent to it before has been
+  # handled: failures and resets are casts.
+  defp state(host) do
+    %{status: status, failure_count: count} = ProviderBreakers.status(:calendar, :caldav, host)
+    {status, count}
+  end
 
   defp reset_lines do
     for %{level: :info, msg: msg, meta: meta} <- LogCapture.drain(),
@@ -39,20 +43,20 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersResetLogTest do
 
   test "resetting a closed breaker clears its failure count without a line at info", %{host: host} do
     fail(host, 1)
-    assert %{status: :closed, failure_count: 1} = status(host)
+    assert state(host) == {:closed, 1}
 
     assert :ok = ProviderBreakers.reset(:calendar, :caldav, host)
 
-    assert %{status: :closed, failure_count: 0} = status(host)
+    assert state(host) == {:closed, 0}
     assert reset_lines() == []
   end
 
   test "resetting an open breaker is one line with its provider and host", %{host: host} do
     fail(host, ProviderBreakers.config(:calendar, :caldav).failure_threshold)
-    assert %{status: :open} = status(host)
+    assert {:open, _count} = state(host)
 
     assert :ok = ProviderBreakers.reset(:calendar, :caldav, host)
-    assert %{status: :closed} = status(host)
+    assert state(host) == {:closed, 0}
 
     label = HostLabel.label(host)
     assert [%{service: "Calendar", provider: :caldav, host: ^label}] = reset_lines()
