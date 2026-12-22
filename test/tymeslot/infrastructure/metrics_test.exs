@@ -318,8 +318,8 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
   describe "the log line of an HTTP request" do
     # Sent through the handler the application attaches at boot, so what is
     # asserted is the line an outbound request leaves behind.
-    defp request_meta(url, opts \\ []) do
-      LogCapture.attach()
+    defp request_log(url, opts \\ []) do
+      LogCapture.attach(logger_level: :info)
 
       Metrics.track_http_request(
         Keyword.get(opts, :method, "get"),
@@ -328,14 +328,46 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
         Keyword.get(opts, :duration, 100)
       )
 
-      LogCapture.await_log("HTTP request issue").meta
+      LogCapture.await_log("HTTP request")
     end
 
-    test "is not written for a fast success" do
-      LogCapture.attach()
-      Metrics.track_http_request("get", "https://example.com", 200, 100)
+    defp request_meta(url, opts \\ []), do: request_log(url, opts).meta
+
+    test "is not written for a success within five seconds" do
+      LogCapture.attach(logger_level: :info)
+      Metrics.track_http_request("get", "https://example.com", 200, 5_000)
 
       refute_receive {:captured_log, _}, 100
+    end
+
+    test "calls a slow success slow, at info" do
+      event = request_log("https://example.com", status: 207, duration: 5_001)
+
+      assert event.level == :info
+      assert LogCapture.message_text(event.msg) == "Slow HTTP request"
+
+      assert %{reason: :slow, status_code: 207, duration_ms: 5_001, method: "get"} = event.meta
+    end
+
+    for {status, duration} <- [{400, 100}, {404, 100}, {410, 100}, {500, 9_000}] do
+      test "warns of a #{status} answer" do
+        event =
+          request_log("https://example.com", status: unquote(status), duration: unquote(duration))
+
+        assert event.level == :warning
+        assert LogCapture.message_text(event.msg) == "HTTP request issue"
+        assert %{reason: :error, status_code: unquote(status)} = event.meta
+      end
+    end
+
+    for duration <- [10, 30_000] do
+      test "warns of a request that got no answer after #{duration} ms" do
+        event = request_log("https://example.com", status: 0, duration: unquote(duration))
+
+        assert event.level == :warning
+        assert LogCapture.message_text(event.msg) == "HTTP request issue"
+        assert %{reason: :transport_error, duration_ms: unquote(duration)} = event.meta
+      end
     end
 
     test "carries the host and the redacted path without the query string" do

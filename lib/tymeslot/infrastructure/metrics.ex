@@ -12,6 +12,9 @@ defmodule Tymeslot.Infrastructure.Metrics do
   alias Tymeslot.Infrastructure.Logging.OutboundPath
   alias Tymeslot.Infrastructure.Tasks
 
+  # A successful request slower than this is worth a log line.
+  @slow_request_ms 5_000
+
   @doc """
   Emits a calendar operation metric.
   """
@@ -251,21 +254,39 @@ defmodule Tymeslot.Infrastructure.Metrics do
 
   @spec handle_http_event(list(atom()), http_measurements(), http_metadata(), term()) :: :ok
   def handle_http_event(_event_name, measurements, metadata, _config) do
-    if metadata[:status_code] >= 400 or measurements[:duration] > 5000 do
-      # Host and path are already reduced to what may be logged
-      # (`sanitize_url/2`).
-      uri = URI.parse(metadata[:url])
+    case request_issue(metadata[:status_code], measurements[:duration]) do
+      nil ->
+        :ok
 
-      Logger.warning("HTTP request issue",
-        method: metadata[:method],
-        host: uri.host,
-        path: uri.path,
-        status_code: metadata[:status_code],
-        duration_ms: measurements[:duration]
-      )
+      :slow ->
+        Logger.info("Slow HTTP request", request_fields(:slow, measurements, metadata))
+
+      reason ->
+        Logger.warning("HTTP request issue", request_fields(reason, measurements, metadata))
     end
 
     :ok
+  end
+
+  # A request that got no answer at all is tracked with status 0. A 404 or 410
+  # counts as a failure like any other: not every caller logs its own.
+  defp request_issue(0, _duration_ms), do: :transport_error
+  defp request_issue(status, _duration_ms) when status >= 400, do: :error
+  defp request_issue(_status, duration_ms) when duration_ms > @slow_request_ms, do: :slow
+  defp request_issue(_status, _duration_ms), do: nil
+
+  # Host and path are already reduced to what may be logged (`sanitize_url/2`).
+  defp request_fields(reason, measurements, metadata) do
+    uri = URI.parse(metadata[:url])
+
+    [
+      reason: reason,
+      method: metadata[:method],
+      host: uri.host,
+      path: uri.path,
+      status_code: metadata[:status_code],
+      duration_ms: measurements[:duration]
+    ]
   end
 
   @spec handle_circuit_breaker_event(
