@@ -30,7 +30,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -89,7 +89,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
       assert bp.meeting_id == meeting.id
       assert bp.participant_id == nil
       assert bp.status == :pending
-      assert bp.stripe_checkout_session_id == "cs_SEAT"
+      assert bp.provider_checkout_id == "cs_SEAT"
     end
 
     test "the fee is calculated on the total", %{
@@ -270,8 +270,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
         seat_hold_id: hold.id,
         seat_payment: true,
         host_user_id: user.id,
-        stripe_account_id: "acct_HOST",
-        stripe_checkout_session_id: "cs_OPEN"
+        provider_account_id: "acct_HOST",
+        provider_checkout_id: "cs_OPEN"
       )
 
       StripeStub.expect(
@@ -310,7 +310,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsSeatTest do
         seat_payment: true,
         host_user_id: user.id,
         status: :paid,
-        stripe_checkout_session_id: "cs_PAID"
+        provider_checkout_id: "cs_PAID"
       )
 
       assert :ok = Checkout.abandon_seat_checkout(hold.id)

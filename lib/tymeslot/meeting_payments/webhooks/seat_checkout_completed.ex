@@ -1,7 +1,7 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   @moduledoc """
-  `checkout.session.completed` for the payment of a held group seat
-  (`Tymeslot.Meetings.SeatHolds`): `Webhooks.CheckoutSessionCompleted`
+  The completed checkout of a held group seat
+  (`Tymeslot.Meetings.SeatHolds`): `Webhooks.CheckoutCompleted`
   resolves the payment, checks the amount and that it is paid, and hands a
   payment owned by a seat hold here.
 
@@ -31,7 +31,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   back (a confirmed meeting of the organiser's colliding at the slot has
   aborted it in Postgres), so its refund runs in a fresh one: for a slot
   lost meanwhile, and for a changeset error no retry would change, logged
-  as an error, so the money is never kept while Stripe retries.
+  as an error, so the money is never kept while the provider
+  retries.
 
   Locks: the payment row (`LockedPayment`), then the organiser's schedule
   lock, the hold's meeting and the hold. The booker's page waits on the
@@ -50,6 +51,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   alias Tymeslot.Bookings.Telemetry, as: BookingTelemetry
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.MeetingPayments.Provider.Checkout
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
   alias Tymeslot.MeetingPayments.Webhooks.LockedPayment
@@ -70,24 +72,24 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   ]
 
   @doc """
-  Completes the seat payment `payment` (a paid checkout session `object`,
-  delivered as `event_id`). Returns `:ok`, or `{:error, reason}` for Stripe
-  (or the reconciler) to try again.
+  Completes the seat payment `payment` (by the paid `checkout`, reported
+  as `event_id`). Returns `:ok`, or `{:error, reason}` for the provider (or
+  the reconciler) to try again.
   """
-  @spec run(BookingPaymentSchema.t(), String.t(), map()) :: :ok | {:error, term()}
-  def run(%BookingPaymentSchema{seat_hold_id: hold_id} = payment, event_id, object)
+  @spec run(BookingPaymentSchema.t(), String.t(), Checkout.t()) :: :ok | {:error, term()}
+  def run(%BookingPaymentSchema{seat_hold_id: hold_id} = payment, event_id, checkout)
       when is_binary(hold_id) do
     payment
-    |> complete(event_id, object)
-    |> settle_outcome(object, log_meta(payment, event_id))
+    |> complete(event_id, checkout)
+    |> settle_outcome(checkout, log_meta(payment, event_id))
   end
 
   # A conversion that fails has rolled the transaction back, so the payment
   # is settled in a fresh one: refunded when the slot was lost meanwhile, or
   # when the conversion can never succeed (a changeset no retry changes),
-  # which would otherwise keep the money while Stripe retries for days.
-  defp complete(payment, event_id, object) do
-    case LockedPayment.run(payment, event_id, &convert_or_refund(&1, event_id, object)) do
+  # which would otherwise keep the money while the provider retries for days.
+  defp complete(payment, event_id, checkout) do
+    case LockedPayment.run(payment, event_id, &convert_or_refund(&1, event_id, checkout)) do
       {:error, reason} = error ->
         case refund_cause(reason) do
           nil ->
@@ -99,7 +101,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
             LockedPayment.run(
               payment,
               event_id,
-              &refund_if_settleable(&1, event_id, object, cause)
+              &refund_if_settleable(&1, event_id, checkout, cause)
             )
         end
 
@@ -108,19 +110,19 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     end
   end
 
-  defp convert_or_refund(locked, event_id, object) do
+  defp convert_or_refund(locked, event_id, checkout) do
     if settleable?(locked),
-      do: convert_settleable(locked, event_id, object),
+      do: convert_settleable(locked, event_id, checkout),
       else: {:ok, :no_op}
   end
 
   # Refusals decided before anything is written leave the transaction
   # usable, so they are refunded in place; any error has rolled it back and
   # is left to `complete/3`.
-  defp convert_settleable(locked, event_id, object) do
+  defp convert_settleable(locked, event_id, checkout) do
     with :ok <- PaymentCompletion.host_accepting(%{organizer_user_id: locked.host_user_id}),
          {:ok, booking} <- CreateGroup.complete_paid_hold(locked.seat_hold_id),
-         {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, object),
+         {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, checkout),
          {:ok, linked} <-
            SeatPaymentQueries.link_seat(paid, %{
              participant_id: booking.participant.id,
@@ -129,22 +131,22 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
       {:ok, {:converted, linked, booking}}
     else
       {:refuse, :host_pending_deletion, _host} ->
-        refund(locked, event_id, object, :host_pending_deletion)
+        refund(locked, event_id, checkout, :host_pending_deletion)
 
       {:refused, :slot_full} ->
-        refund(locked, event_id, object, :slot_full)
+        refund(locked, event_id, checkout, :slot_full)
 
       {:refused, :hold_not_convertible} ->
-        refund_unless_converted(locked, event_id, object)
+        refund_unless_converted(locked, event_id, checkout)
 
       {:error, _reason} = error ->
         error
     end
   end
 
-  defp refund_if_settleable(locked, event_id, object, cause) do
+  defp refund_if_settleable(locked, event_id, checkout, cause) do
     if settleable?(locked),
-      do: refund(locked, event_id, object, cause),
+      do: refund(locked, event_id, checkout, cause),
       else: {:ok, :no_op}
   end
 
@@ -163,7 +165,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   # A hold converts only with its payment, in one transaction, so a
   # converted hold beside a payment still unsettled is a broken invariant,
   # not a payment to refund.
-  defp refund_unless_converted(locked, event_id, object) do
+  defp refund_unless_converted(locked, event_id, checkout) do
     case SeatHolds.get(locked.seat_hold_id) do
       %SeatHoldSchema{status: :converted} ->
         Logger.error("checkout.session.completed: seat hold converted but its payment unsettled",
@@ -174,7 +176,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
         {:ok, :no_op}
 
       _refundable ->
-        refund(locked, event_id, object, :hold_not_convertible)
+        refund(locked, event_id, checkout, :hold_not_convertible)
     end
   end
 
@@ -184,9 +186,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   # backfills the charge id it needs. A hold still held is released as
   # failed, its meeting locked first. A payment disputed already stays
   # `disputed`, and its refund is recorded failed for the dispute's close
-  # (`Webhooks.ChargeDisputeClosed`).
-  defp refund(locked, event_id, object, cause) do
-    with {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, object),
+  # (`Webhooks.DisputeClosed`).
+  defp refund(locked, event_id, checkout, cause) do
+    with {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, checkout),
          {:ok, released} <- release_hold(locked.seat_hold_id),
          {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
       {:ok, {:refund_scheduled, paid, released, cause}}
@@ -236,9 +238,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
 
   defp slot_lost?(_reason), do: false
 
-  defp settle_outcome({:ok, {:converted, paid, booking}}, object, _meta) do
+  defp settle_outcome({:ok, {:converted, paid, booking}}, checkout, _meta) do
     GuestBudget.spend(booking.meeting, booking.participant)
-    PaymentCompletion.backfill_charge_id(paid, object)
+    PaymentCompletion.backfill_charge_id(paid, checkout)
     PaymentCompletion.emit_payment_succeeded(paid, booking.meeting)
     BookingTelemetry.booking_created(:group_seat, :payment)
     :ok = Activation.after_commit(booking.on_booked_result)
@@ -247,13 +249,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     :ok
   end
 
-  defp settle_outcome({:ok, {:refund_scheduled, paid, released, cause}}, object, meta) do
+  defp settle_outcome({:ok, {:refund_scheduled, paid, released, cause}}, checkout, meta) do
     Logger.warning(
       "checkout.session.completed: seat not booked, refund scheduled",
       [cause: cause] ++ meta
     )
 
-    PaymentCompletion.backfill_charge_id(paid, object)
+    PaymentCompletion.backfill_charge_id(paid, checkout)
     if released, do: SeatRelease.announce_released(released)
 
     # The booker paid, so their page is told even when the hold had lapsed

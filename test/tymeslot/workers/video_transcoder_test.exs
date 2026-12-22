@@ -255,6 +255,27 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
     end
   end
 
+  describe "perform/1 - a video whose frames are too large" do
+    test "marks the video failed on the first attempt, without a retry" do
+      customization = insert_theme_customization()
+
+      expect(Tymeslot.Media.TranscoderMock, :available?, fn -> true end)
+
+      expect(Tymeslot.Media.TranscoderMock, :transcode, fn _src, _out, _opts ->
+        {:error, :frame_too_large}
+      end)
+
+      assert {:cancel, "Video frames too large to encode" = reason} =
+               perform_job(VideoTranscoder, args(customization, "uploads/test-video.mp4"),
+                 attempt: 1
+               )
+
+      # The owner's to fix, so not recorded for the operator.
+      assert VideoTranscoder.expected_outcome?(reason)
+      assert statuses(customization) == %{@field => "failed"}
+    end
+  end
+
   describe "perform/1 - path traversal" do
     test "cancels without retrying and records the field as failed" do
       customization = insert_theme_customization("../../etc/passwd")

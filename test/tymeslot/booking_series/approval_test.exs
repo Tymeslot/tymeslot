@@ -29,7 +29,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema

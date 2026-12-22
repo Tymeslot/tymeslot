@@ -757,3 +757,13 @@ msgstr "Los usuarios ya no pueden enviar correos a través de una cuenta de Micr
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Microsoft account for sending."
 msgstr "Los usuarios ya pueden conectar una cuenta de Microsoft para enviar correos."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Errores"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Métricas"

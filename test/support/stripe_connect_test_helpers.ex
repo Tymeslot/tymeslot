@@ -12,7 +12,7 @@ defmodule Tymeslot.StripeConnectTestHelpers do
 
   alias Plug.Conn
   alias Req.Test, as: ReqTest
-  alias Tymeslot.MeetingPayments.ConnectAccounts
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Onboarding
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
 
@@ -30,7 +30,7 @@ defmodule Tymeslot.StripeConnectTestHelpers do
   @doc "Starts onboarding for the user and returns the OAuth `state` value."
   @spec started_state(map()) :: String.t()
   def started_state(user) do
-    {:ok, %{url: url}} = ConnectAccounts.start_onboarding(user, recent_auth(user))
+    {:ok, %{url: url}} = Onboarding.start_onboarding(user, recent_auth(user))
     url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("state")
   end
 
@@ -42,7 +42,7 @@ defmodule Tymeslot.StripeConnectTestHelpers do
     expect_exchange(code, stripe_account_id)
     expect_retrieve(stripe_account_id, %{"country" => "FR", "default_currency" => "eur"})
 
-    assert {:ok, _account} = ConnectAccounts.complete_oauth_callback(user, code, state)
+    assert {:ok, _account} = Onboarding.complete_oauth_callback(user, code, state)
     :ok
   end
 

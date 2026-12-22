@@ -757,3 +757,13 @@ msgstr "Nutzer können nicht mehr über ein Microsoft-Konto senden."
 #, elixir-autogen, elixir-format
 msgid "Users can now connect a Microsoft account for sending."
 msgstr "Nutzer können jetzt ein Microsoft-Konto für den Versand verbinden."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Fehler"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Metriken"

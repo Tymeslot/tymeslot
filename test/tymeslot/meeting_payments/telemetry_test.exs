@@ -4,9 +4,9 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
   @moduletag :payments
   @moduletag :integration
 
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.Telemetry, as: PaymentsTelemetry
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Test.TelemetryCapture
 
   describe "connect/2" do
@@ -49,10 +49,10 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_TEL_OK"
+          provider_checkout_id: "cs_TEL_OK"
         )
 
       TelemetryCapture.attach([PaymentsTelemetry.webhook_event() ++ [:stop]])
@@ -83,11 +83,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
           currency: "eur",
-          stripe_checkout_session_id: "cs_TEL_ANALYTICS"
+          provider_checkout_id: "cs_TEL_ANALYTICS"
         )
 
       ref =
@@ -129,11 +129,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :failed,
           currency: "usd",
-          stripe_checkout_session_id: "cs_TEL_RECOVERED"
+          provider_checkout_id: "cs_TEL_RECOVERED"
         )
 
       ref =
@@ -171,11 +171,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
           currency: "jpy",
-          stripe_checkout_session_id: "cs_TEL_JPY"
+          provider_checkout_id: "cs_TEL_JPY"
         )
 
       ref =
@@ -207,11 +207,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :paid,
           paid_at: DateTime.utc_now(:second),
-          stripe_checkout_session_id: "cs_TEL_REPLAY",
+          provider_checkout_id: "cs_TEL_REPLAY",
           last_event_id: "evt_TEL_REPLAY"
         )
 
@@ -251,10 +251,10 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_STATUS"
+          provider_checkout_id: "cs_STATUS"
         )
 
       TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])

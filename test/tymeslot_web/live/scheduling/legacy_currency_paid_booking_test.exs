@@ -101,7 +101,7 @@ defmodule TymeslotWeb.Live.Scheduling.LegacyCurrencyPaidBookingTest do
   defp legacy_account(user, currency) do
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_LEGACY",
+      provider_account_id: "acct_LEGACY",
       default_currency: currency,
       charges_enabled: true,
       payouts_enabled: true,

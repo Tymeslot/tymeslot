@@ -114,6 +114,7 @@ defmodule Tymeslot.Security.RateLimiterKeysTest do
     calendar_visibility: {42, ["calendar_visibility:42"]},
     calendar_event_edit: {42, ["calendar_event_edit:42"]},
     calendar_ics_import: {42, ["calendar_ics_import:42"]},
+    calendar_ics_read: {42, ["calendar_ics_read:42"]},
     calendar_event_move:
       {42,
        [

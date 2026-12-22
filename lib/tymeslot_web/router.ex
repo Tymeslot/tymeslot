@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Router do
   use TymeslotWeb, :router
 
-  import Phoenix.LiveDashboard.Router
+  import TymeslotWeb.AdminDashboards
 
   alias Plug.Conn
   alias TymeslotWeb.Plugs.LocalePlug
@@ -217,7 +217,11 @@ defmodule TymeslotWeb.Router do
     # guarded route sent the visitor from is kept for after sign-in. When SSO
     # is the only way in, the login page starts it straight away.
     scope "/" do
-      pipe_through [TymeslotWeb.Plugs.ReturnTo, TymeslotWeb.Plugs.AutoOAuthRedirect]
+      pipe_through [
+        TymeslotWeb.Plugs.ReturnTo,
+        TymeslotWeb.Plugs.AutoOAuthRedirect,
+        TymeslotWeb.Plugs.SignupBrowser
+      ]
 
       live_session :auth,
         session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
@@ -278,8 +282,9 @@ defmodule TymeslotWeb.Router do
 
     get "/auth/:provider/callback", OAuthController, :callback
     post "/auth/complete", OAuthController, :complete
-    get "/auth/oauth/confirm/:token", OAuthController, :confirm_signup
-    post "/auth/oauth/confirm/:token", OAuthController, :finish_signup
+    get "/auth/oauth/confirm/:token", SocialSignupController, :show
+    post "/auth/oauth/confirm/:token", SocialSignupController, :create
+    get "/auth/oauth/confirm/:token/sign-in", SocialSignupController, :sign_in
 
     # Calendar, video and email sending OAuth callbacks
     get "/auth/google/calendar/callback", CalendarOAuthController, :google_callback
@@ -366,7 +371,7 @@ defmodule TymeslotWeb.Router do
       live "/dashboard/payments", DashboardLive, :payments
     end
 
-    # Where Stripe sends the host back; must equal `StripeConnectOAuth.redirect_uri/0`.
+    # Where Stripe sends the host back; must equal `Stripe.OAuth.redirect_uri/0`.
     get "/dashboard/payments/connect/callback", Dashboard.PaymentsController, :callback
 
     # The booking pages screen is also reached by these older addresses, which
@@ -405,15 +410,8 @@ defmodule TymeslotWeb.Router do
     end
   end
 
-  # The metrics dashboard (`Phoenix.LiveDashboard` over
-  # `TymeslotWeb.Telemetry.metrics/0`), behind the same checks as the admin
-  # pages above; its hooks keep rechecking admin status once it is open
-  # (`TymeslotWeb.Hooks.EnsureAdminHook`). Its charts show only what
-  # arrives while the page is open. Nothing on it can change the running
-  # system: killing a process is off and no environment variable is shown.
-  # The Ecto stats page needs ecto_psql_extras, which is not installed, and
-  # the Request Logger page needs its plug in the endpoint, which is not
-  # there, so both are left out.
+  # The metrics and errors dashboards, behind the same checks as the admin
+  # pages above.
   scope "/admin" do
     pipe_through [
       :browser,
@@ -422,17 +420,7 @@ defmodule TymeslotWeb.Router do
       TymeslotWeb.Plugs.RequireAdmin
     ]
 
-    live_dashboard "/metrics",
-      metrics: TymeslotWeb.Telemetry,
-      csp_nonce_assign_key: :csp_nonce,
-      on_mount: [
-        {TymeslotWeb.Hooks.AuthLiveSessionHook, :ensure_authenticated},
-        TymeslotWeb.Hooks.EnsureAdminHook
-      ],
-      live_session_name: :admin_metrics,
-      ecto_repos: [],
-      request_logger: false,
-      allow_destructive_actions: false
+    admin_dashboards()
   end
 
   # Onboarding routes. The deployment's additional dashboard gates (plugs and

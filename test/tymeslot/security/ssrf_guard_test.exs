@@ -66,6 +66,7 @@ defmodule Tymeslot.Security.SsrfGuardTest do
 
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Test.LogCapture
 
@@ -261,7 +262,7 @@ defmodule Tymeslot.Security.SsrfGuardTest do
       assert message =~ "8000-8999, 3000, 9000-9100"
     end
 
-    test "logs the refused port and host, never the rest of the address" do
+    test "logs the refused port and the host's fingerprint, never the address" do
       LogCapture.attach(scope: :test)
 
       assert {:error, _message} =
@@ -270,7 +271,8 @@ defmodule Tymeslot.Security.SsrfGuardTest do
       event = LogCapture.await_log("refused for its port")
 
       assert LogCapture.user_metadata(event)[:port] == 25
-      assert LogCapture.user_metadata(event)[:host] == "victim.example"
+      assert LogCapture.user_metadata(event)[:host] == Redactor.fingerprint("victim.example")
+      refute LogCapture.dump(event) =~ "victim.example"
       refute LogCapture.dump(event) =~ "secret"
       refute LogCapture.dump(event) =~ "token-abc"
     end

@@ -213,7 +213,7 @@ defmodule Tymeslot.Workers.BookingPaymentSmtpTest do
   test "financial dispute and payout restriction notices retain the platform despite broken SMTP",
        context do
     use_relay(context.certificates, auth: :reject)
-    payment = payment(context.owner, status: :disputed, stripe_charge_id: "ch_platform_notice")
+    payment = payment(context.owner, status: :disputed, provider_charge_id: "ch_platform_notice")
     dispute = persisted_job(SendChargeDisputeOpened, %{"booking_payment_id" => payment.id})
     assert :ok = SendChargeDisputeOpened.perform(dispute)
 

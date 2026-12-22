@@ -204,7 +204,7 @@ defmodule Tymeslot.Meetings.Approval do
   The paid path needs this: a booking on a gated type is stamped with its
   deadline at submission, but the host is only asked once Stripe confirms the
   money cleared, so the clock restarts at the webhook
-  (`MeetingPayments.Webhooks.CheckoutSessionCompleted`). The window itself
+  (`MeetingPayments.Webhooks.CheckoutCompleted`). The window itself
   must survive that restart, and it is read back off the row rather than from
   the meeting type for the same reason the gate decision is: the type's
   `approval_window_hours` can be edited, or the type archived, while a Checkout

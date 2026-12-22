@@ -79,7 +79,8 @@ defmodule Tymeslot.Workers.SyncHealth do
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
   end
 
-  # A snooze is the host's circuit breaker declining to place the call, not the
+  # A snooze for this node's own load says nothing about the integration. Any
+  # other is the host's circuit breaker declining to place the call, not the
   # remote declining to answer it — nothing was sent and nothing about this
   # integration was learnt. The breaker is keyed by provider rather than by
   # integration, so one account's outage opens it for every account on that

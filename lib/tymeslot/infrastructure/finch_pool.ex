@@ -31,6 +31,10 @@ defmodule Tymeslot.Infrastructure.FinchPool do
 
   @finch Tymeslot.Finch
 
+  # The standard hybrid post-quantum key-exchange groups that OTP supports but
+  # leaves out of `:ssl.groups(:default)`.
+  @extra_tls_groups [:secp256r1mlkem768, :secp384r1mlkem1024]
+
   @doc """
   The pool configuration `Tymeslot.Finch` itself starts with.
 
@@ -51,12 +55,23 @@ defmodule Tymeslot.Infrastructure.FinchPool do
   `inet6: true` is not set here, because it tries IPv6 first and waits the
   whole connect timeout on a host whose IPv6 route drops packets.
   `Tymeslot.Infrastructure.HTTPClient` falls back to IPv6 itself.
+
+  `supported_groups` adds the key-exchange groups a hardened server may insist
+  on to the ones OTP offers by default. They go last because OTP sends a key
+  share for the first group only: a server that wants another one has to ask for
+  it, which costs a round trip, so the first has to be the one most servers
+  accept. Finch drops the option for `http://` destinations.
   """
   @spec default_options() :: keyword()
   def default_options do
     [size: 50, count: 1, conn_max_idle_time: 30_000]
     |> Keyword.merge(AppEnv.get_env(:tymeslot, :finch_default_pool, []))
-    |> Keyword.put(:conn_opts, transport_opts: [timeout: 10_000])
+    |> Keyword.put(:conn_opts,
+      transport_opts: [
+        timeout: 10_000,
+        supported_groups: :ssl.groups(:default) ++ @extra_tls_groups
+      ]
+    )
   end
 
   @doc """

@@ -212,7 +212,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
          %{conn: conn, user: user} do
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_hub_ready",
+        provider_account_id: "acct_hub_ready",
         charges_enabled: true,
         payouts_enabled: true,
         details_submitted: true
@@ -229,7 +229,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
          %{conn: conn, user: user} do
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_hub_restricted",
+        provider_account_id: "acct_hub_restricted",
         details_submitted: true,
         disabled_reason: "requirements.past_due"
       )
@@ -245,7 +245,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
       # Inserted directly: the changeset would refuse the currency now.
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_hub_jpy",
+        provider_account_id: "acct_hub_jpy",
         default_currency: "jpy",
         details_submitted: true,
         charges_enabled: true,
@@ -262,7 +262,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubPaymentsTest do
          %{conn: conn, user: user} do
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_hub_pending",
+        provider_account_id: "acct_hub_pending",
         details_submitted: true,
         charges_enabled: false,
         payouts_enabled: false

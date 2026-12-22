@@ -79,7 +79,7 @@ defmodule Tymeslot.GroupCancellationTestHelpers do
           host_user_id: host.id,
           host_email: host.email,
           attendee_email: email,
-          stripe_account_id: @account
+          provider_account_id: @account
         ],
         payment_attrs
       )
@@ -98,8 +98,8 @@ defmodule Tymeslot.GroupCancellationTestHelpers do
       seats: 1,
       amount_cents: @price_cents,
       host_user_id: host.id,
-      stripe_account_id: @account,
-      stripe_checkout_session_id: "cs_open_#{hold.id}"
+      provider_account_id: @account,
+      provider_checkout_id: "cs_open_#{hold.id}"
     )
 
     hold

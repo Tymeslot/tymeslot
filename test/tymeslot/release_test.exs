@@ -158,7 +158,7 @@ defmodule Tymeslot.ReleaseTest do
       # dispute losses apart, so its figures may hold one the old way.
       payment =
         insert(:paid_booking_payment,
-          stripe_charge_id: "ch_release",
+          provider_charge_id: "ch_release",
           amount_cents: 10_000,
           refunded_amount_cents: 4_000,
           status: :partially_refunded,

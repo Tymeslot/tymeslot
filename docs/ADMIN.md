@@ -174,7 +174,7 @@ A value saved on the admin page before its variable was set is kept, not deleted
 
 ## Metrics dashboard
 
-Admins also get a live metrics dashboard at `/admin/metrics`. Its menu has these pages:
+Admins also get a live metrics dashboard at `/admin/metrics`, linked beside the tabs on the admin page. Its menu has these pages:
 
 - **Home**: the Elixir and Phoenix versions, uptime, and the server's memory use and system limits.
 - **OS Data**: listed but greyed out, since Tymeslot does not run Erlang's `os_mon` application.
@@ -187,3 +187,12 @@ There is no Request Logger page and no Ecto Stats page.
 Only signed-in admins can open it, and an admin who loses admin rights while it is open is sent away from it within a few seconds. When the admin UI is switched off (`config :tymeslot, enable_admin_ui: false`) it is not found, like the rest of `/admin`. Nothing on it can change the running server: killing processes is switched off and no environment variables are shown.
 
 The charts keep no history. Each starts empty when the page opens and shows only what arrives while it stays open; closing the tab or losing the connection clears it. For something that has already happened, look in the logs.
+
+## Errors dashboard
+
+Admins can look through the errors Tymeslot has recorded at `/admin/errors`, also linked beside the tabs on the admin page. Errors of the same kind from the same place in the code are grouped into one entry, which shows when it last happened, its stack trace and the context of each occurrence. Email addresses, credentials and visitors' IP addresses are removed from that context before it is stored. With `ERROR_TRACKING_ENABLED=false` nothing is recorded, so the page shows no new errors.
+
+- **Resolve** marks an error as dealt with. If it happens again it returns to unresolved and, with admin alerts on, you are alerted again. An error not seen for 30 days is resolved automatically, and deleted 30 days later.
+- **Mute** keeps recording an error but stops its alerts, for a known error you have accepted. Deleting a muted error deletes its mute with it, so if it returns after that you are alerted as for a new one.
+
+Access works as for the metrics dashboard: signed-in admins only, and not found when the admin UI is switched off.

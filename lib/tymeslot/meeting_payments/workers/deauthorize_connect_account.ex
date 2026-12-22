@@ -37,7 +37,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   alias Tymeslot.Integrations.Stripe.ConnectOAuth, as: StripeOAuthClient
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
-  alias Tymeslot.MeetingPayments.StripeConnectOAuth
+  alias Tymeslot.MeetingPayments.Providers.Stripe.OAuth
 
   @doc """
   Schedules the revocation of `stripe_account_id` to run in `delay_seconds`.
@@ -66,7 +66,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"stripe_account_id" => stripe_account_id}} = job)
       when is_binary(stripe_account_id) do
-    case ConnectAccountQueries.by_stripe_account_id(stripe_account_id) do
+    case ConnectAccountQueries.by_provider_account(:stripe, stripe_account_id) do
       nil -> revoke(job, stripe_account_id)
       %ConnectAccountSchema{} -> :ok
     end
@@ -81,7 +81,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   end
 
   defp revoke(job, stripe_account_id) do
-    if StripeConnectOAuth.configured?(),
+    if OAuth.configured?(),
       do: request_revocation(job, stripe_account_id),
       else: fail(job, stripe_account_id, :oauth_not_configured)
   end

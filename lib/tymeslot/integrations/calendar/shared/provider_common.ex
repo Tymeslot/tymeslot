@@ -177,7 +177,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ProviderCommon do
         provider: normalize_provider(integration.provider)
       )
 
-    case CaldavCommon.test_connection(client) do
+    case CaldavCommon.test_connection(client, CaldavCommon.test_opts(integration)) do
       {:ok, _response} ->
         {:ok, success_msg}
 

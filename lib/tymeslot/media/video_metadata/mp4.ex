@@ -19,46 +19,62 @@ defmodule Tymeslot.Media.VideoMetadata.Mp4 do
   """
 
   alias Tymeslot.Media.VideoMetadata
+  alias Tymeslot.Media.VideoMetadata.Walk
 
   @descend ~w(moov trak mdia)
   @neutralise ~w(udta meta uuid)
   @timestamped ~w(mvhd tkhd mdhd)
 
+  # The boxes walked into nest three deep, `moov` > `trak` > `mdia`. Every
+  # level is held until the walk is back out of it, so a file nesting them
+  # further is refused.
+  @max_depth 3
+
   @doc """
-  Returns the patches that remove the metadata from a file of `size` bytes, or
-  `{:error, :malformed}` when its boxes do not exactly fill it.
+  Returns the patches that remove the metadata from a file of `size` bytes,
+  `{:error, :malformed}` when its boxes do not exactly fill it, or
+  `{:error, :too_many_elements}` when it is over the bounds of
+  `Tymeslot.Media.VideoMetadata.Walk`.
   """
   @spec patches(VideoMetadata.reader(), non_neg_integer()) ::
-          {:ok, [VideoMetadata.patch()]} | {:error, :malformed | term()}
-  def patches(read, size), do: scan(read, 0, size, [])
+          {:ok, [VideoMetadata.patch()]} | {:error, :malformed | :too_many_elements | term()}
+  def patches(read, size) do
+    with {:ok, walk} <- scan(read, 0, size, 0, Walk.new()), do: {:ok, walk.patches}
+  end
 
-  defp scan(_read, position, limit, patches) when position == limit, do: {:ok, patches}
+  defp scan(_read, position, limit, _depth, walk) when position == limit, do: {:ok, walk}
 
-  defp scan(read, position, limit, patches) do
-    with {:ok, type, header_length, box_size} <- box_header(read, position, limit) do
-      box = %{start: position, payload: position + header_length, end: position + box_size}
-
-      with {:ok, patches} <- box_patches(type, read, box, patches) do
-        scan(read, box.end, limit, patches)
-      end
+  defp scan(read, position, limit, depth, walk) do
+    with {:ok, walk} <- Walk.step(walk),
+         {:ok, type, header_length, box_size} <- box_header(read, position, limit),
+         box = %{start: position, payload: position + header_length, end: position + box_size},
+         {:ok, walk} <- walk_box(type, read, box, depth, walk) do
+      scan(read, box.end, limit, depth, walk)
     end
   end
 
-  defp box_patches(type, read, box, patches) when type in @descend,
-    do: scan(read, box.payload, box.end, patches)
+  defp walk_box(type, _read, _box, @max_depth, _walk) when type in @descend,
+    do: {:error, :malformed}
+
+  defp walk_box(type, read, box, depth, walk) when type in @descend,
+    do: scan(read, box.payload, box.end, depth + 1, walk)
 
   # The type always follows the 32-bit size field, whichever form the size
   # takes, so renaming it leaves the size, and every offset, intact.
-  defp box_patches(type, _read, box, patches) when type in @neutralise,
-    do: {:ok, [{box.start + 4, "free"}, {box.payload, {:zeros, box.end - box.payload}} | patches]}
+  defp walk_box(type, _read, box, _depth, walk) when type in @neutralise do
+    Walk.remove(walk, [
+      {box.start + 4, "free"},
+      {box.payload, {:zeros, box.end - box.payload}}
+    ])
+  end
 
-  defp box_patches(type, read, box, patches) when type in @timestamped do
+  defp walk_box(type, read, box, _depth, walk) when type in @timestamped do
     with {:ok, timestamps} <- timestamp_patches(read, box.payload, box.end) do
-      {:ok, timestamps ++ patches}
+      Walk.remove(walk, timestamps)
     end
   end
 
-  defp box_patches(_type, _read, _box, patches), do: {:ok, patches}
+  defp walk_box(_type, _read, _box, _depth, walk), do: {:ok, walk}
 
   # A box opens with a 32-bit size and its type. A size of 1 means a 64-bit
   # size follows the type; 0 means the box runs to the end of its parent.

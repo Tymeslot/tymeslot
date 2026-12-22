@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_#{System.unique_integer([:positive])}",
       charges_enabled: true,
       payouts_enabled: true,
       details_submitted: true
@@ -56,7 +56,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
     defaults = %{
       host_user_id: user.id,
       host_email: user.email,
-      stripe_account_id: "acct_REFUND",
+      provider_account_id: "acct_REFUND",
       meeting: meeting,
       attendee_email: "outofpocket@example.com",
       amount_cents: 5000,
@@ -224,7 +224,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
       payment =
         cancelled_payment_for(host, %{
           meeting: meeting,
-          stripe_charge_id: "ch_DECLINED_#{System.unique_integer([:positive])}",
+          provider_charge_id: "ch_DECLINED_#{System.unique_integer([:positive])}",
           paid_at: DateTime.utc_now(:second)
         })
 
@@ -307,7 +307,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsOutstandingRefundsTest do
       payment =
         cancelled_payment_for(host, %{
           meeting: meeting,
-          stripe_charge_id: "ch_LAPSED_#{System.unique_integer([:positive])}",
+          provider_charge_id: "ch_LAPSED_#{System.unique_integer([:positive])}",
           paid_at: now
         })
 

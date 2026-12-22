@@ -109,46 +109,6 @@ msgstr "Ваш список налаштування"
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
-msgid "Add a holiday on the availability page and those days stop being offered, across every schedule and every meeting type, without a blocking event in any calendar you have connected. Give the first and last day a time when you leave mid-afternoon or come back mid-morning. Bookings already in your diary keep their times, and you are shown which ones before you save. Nobody booking you sees why the days are closed."
-msgstr "Додайте відсутність на сторінці «Доступність», і ці дні більше не пропонуватимуться, у кожному розкладі та для кожного типу зустрічі, без блокувальної події в жодному під'єднаному календарі. Задайте час для першого та останнього дня, якщо ви їдете по обіді або повертаєтеся зранку. Наявні бронювання зберігають свій час, і ви побачите їх перелік перед збереженням. Той, хто вас бронює, не бачить, чому ці дні закриті."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Close the days you are away"
-msgstr "Закрийте дні вашої відсутності"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Meet on Jitsi, kMeet or Nextcloud Talk"
-msgstr "Зустрічі в Jitsi, kMeet або Nextcloud Talk"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Three more video providers join Zoom, Google Meet, Teams and MiroTalk in the integrations picker. Point Tymeslot at your own Jitsi or Nextcloud and every booking gets a room of its own: a Talk conversation keeps its lobby shut until the meeting starts, moves when you reschedule and is deleted when you cancel. kMeet needs no setup at all."
-msgstr "Ще три відеопровайдери приєдналися до Zoom, Google Meet, Teams і MiroTalk у виборі інтеграцій. Вкажіть Tymeslot власний Jitsi чи Nextcloud, і кожне бронювання отримає окрему кімнату: розмова в Talk тримає зал очікування зачиненим до початку зустрічі, переноситься разом із нею та видаляється, коли ви скасовуєте. kMeet не потребує жодного налаштування."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "A meeting type can now offer several places to meet: in person at an address, a video call or a phone call. The person booking picks the one that suits them, and can change it when they reschedule. Offer more than one video service and they choose which one the meeting runs on."
-msgstr "Тип зустрічі тепер може пропонувати кілька місць: особисто за адресою, відеодзвінок або телефонний дзвінок. Людина, яка бронює, обирає зручний варіант і може змінити його під час перенесення. Запропонуйте кілька відеосервісів, і вона обере, на якому пройде зустріч."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Let people choose where you meet"
-msgstr "Дозвольте обирати, де зустрітися"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Host webinars, workshops and classes"
-msgstr "Проводьте вебінари, воркшопи та заняття"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Turn any meeting type into a group session. Set how many people can join and each slot stays open until it's full, so one booking page can run your webinar, workshop, class or office hours. Everyone books themselves in, gets their own confirmation and calendar invite, and can cancel or reschedule without asking you."
-msgstr "Перетворіть будь-який тип зустрічі на групову сесію. Вкажіть, скільки людей може долучитися, і кожен слот залишатиметься відкритим, доки не заповниться, тож одна сторінка бронювання обслужить ваш вебінар, воркшоп, заняття чи консультації. Кожен записується сам, отримує власне підтвердження й запрошення в календар, а скасувати чи перенести бронювання може, не питаючи вас."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
 msgid "Two new booking page themes: Folio and Paper"
 msgstr "Дві нові теми сторінки бронювання: Folio і Paper"
 
@@ -211,3 +171,23 @@ msgstr "Приймайте оплату за групові зустрічі"
 #, elixir-autogen, elixir-format
 msgid "Go create your first meeting type - and let people book you."
 msgstr "Створіть свій перший тип зустрічі - і дайте людям змогу бронювати у вас зустрічі."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "A live metrics dashboard for your instance"
+msgstr "Панель із метриками вашого екземпляра в реальному часі"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "As an admin, you can now watch how your Tymeslot instance is doing: response and database query times, memory, background jobs, calendar syncs, bookings and more, as live charts. They start empty and fill in while the page is open. You'll find the Metrics button in Admin Settings."
+msgstr "Тепер ви як адміністратор можете стежити за роботою свого екземпляра Tymeslot на графіках у реальному часі: час відповіді й виконання запитів до бази даних, пам'ять, фонові завдання, синхронізація календарів, бронювання тощо. Спочатку графіки порожні й заповнюються, поки сторінка відкрита. Кнопку «Метрики» ви знайдете на сторінці «Налаштування адміністратора»."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "See the errors your instance has recorded"
+msgstr "Переглядайте помилки, які зафіксував ваш екземпляр"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
+msgstr "Коли щось іде не так, Tymeslot це фіксує, і тепер ви як адміністратор можете самі переглядати ці помилки. Однотипні помилки згруповано; для кожної групи показано трасування стека й час останнього випадку. Позначте вирішеною помилку, з якою вже розібралися, або заглушіть відому, щоб більше не отримувати сповіщень про неї. Кнопку «Помилки» ви знайдете на сторінці «Налаштування адміністратора»."

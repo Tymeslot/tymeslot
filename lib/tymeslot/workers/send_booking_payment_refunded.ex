@@ -18,7 +18,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   queue.
 
   The email names the refunds made at Stripe
-  (`MeetingPayments.stripe_refunded_cents/1`), never what a lost dispute
+  (`MeetingPayments.refunds_made_cents/1`), never what a lost dispute
   took back: the attendee's bank has told them about the chargeback, and
   a payment that only a dispute repaid sends nothing.
 
@@ -86,7 +86,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         {:discard, @payment_gone}
 
       %BookingPaymentSchema{} = payment ->
-        if MeetingPayments.stripe_refunded_cents(payment) > 0 do
+        if MeetingPayments.refunds_made_cents(payment) > 0 do
           send_email(payment, job)
         else
           Logger.info("Refund email skipped — no refund recorded on booking_payment",
@@ -161,7 +161,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   defp build_context(%BookingPaymentSchema{} = payment) do
     # A series payment is named after its first session.
     meeting = payment |> BookingPayments.meetings_for_payment() |> List.first()
-    refunded = MeetingPayments.stripe_refunded_cents(payment)
+    refunded = MeetingPayments.refunds_made_cents(payment)
     locale = booker_locale(payment, meeting)
 
     context = %RefundContext{

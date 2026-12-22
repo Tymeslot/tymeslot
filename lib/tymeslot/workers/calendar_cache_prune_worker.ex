@@ -45,20 +45,31 @@ defmodule Tymeslot.Workers.CalendarCachePruneWorker do
     retention_days = retention_days()
     cutoff = DateTime.add(DateTime.utc_now(), -retention_days, :day)
 
-    old_count = IntegrationCacheQueries.prune_ended_before(cutoff)
-    inactive_count = IntegrationCacheQueries.prune_inactive_integrations()
+    old = IntegrationCacheQueries.prune_ended_before(cutoff)
+    inactive = IntegrationCacheQueries.prune_inactive_integrations()
     SeriesRules.forget_all_orphans()
     series_entries_count = SeriesEntries.forget_stale(cutoff)
 
+    # A calendar losing many rows every night is one whose sync writes back
+    # what is deleted here, which the totals alone cannot show.
+    Enum.each(old, fn {integration_id, count} ->
+      Logger.info("Old calendar events pruned",
+        calendar_integration_id: integration_id,
+        old_events_pruned: count
+      )
+    end)
+
     Logger.info("Calendar cache prune completed",
-      old_events_pruned: old_count,
-      inactive_events_pruned: inactive_count,
+      old_events_pruned: total(old),
+      inactive_events_pruned: total(inactive),
       series_entries_pruned: series_entries_count,
       retention_days: retention_days
     )
 
     :ok
   end
+
+  defp total(pruned), do: pruned |> Map.values() |> Enum.sum()
 
   # Read at runtime rather than folded into a module attribute. Calling
   # `ProviderConfig` at compile time makes this worker a compile-time

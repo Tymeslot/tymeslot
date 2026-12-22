@@ -45,6 +45,8 @@ defmodule Tymeslot.Auth.Registration do
   ## Options
     - `:ip` (required), `:user_agent` - the requesting client, for the rate
       limit, the audit trail and the registration broadcast
+    - `:browser` - the id of the browser signing up, where the verification
+      link may sign the new account in (`Tymeslot.Auth.SignupBrowser`)
     - `:form_shown_at` - when the sign-up form appeared, as
       `Tymeslot.Security.SubmitTiming.start/0` read it; a form sent sooner
       after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
@@ -356,7 +358,7 @@ defmodule Tymeslot.Auth.Registration do
   # then rejected as a duplicate on retry and the account can never be reached.
   defp verify_and_notify_user(user, opts) do
     case create_profile_and_announce(user) do
-      :ok -> send_verification_email(user, opts[:ip])
+      :ok -> send_verification_email(user, opts)
       {:error, _reason, _message} = error -> error
     end
   end
@@ -387,8 +389,8 @@ defmodule Tymeslot.Auth.Registration do
   # A send that is refused or fails must not change the reply, because a taken
   # address never reaches this point and would answer differently. The user
   # can resend from the verify-email screen, or sign in to be sent a new link.
-  defp send_verification_email(%UserSchema{verified_at: nil} = user, ip) do
-    case Verification.send_verification_email(user, ip) do
+  defp send_verification_email(%UserSchema{verified_at: nil} = user, opts) do
+    case Verification.send_verification_email(user, opts) do
       {:ok, _updated_user} ->
         :ok
 
@@ -402,7 +404,7 @@ defmodule Tymeslot.Auth.Registration do
     {:ok, user}
   end
 
-  defp send_verification_email(verified_user, _ip), do: {:ok, verified_user}
+  defp send_verification_email(verified_user, _opts), do: {:ok, verified_user}
 
   # Only the bootstrap makes a new account an admin, so this is the install's
   # first account and never a later sign-up.

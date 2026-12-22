@@ -10,16 +10,17 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
   code path. What it cannot cover is the task itself, so this module
   turns the flag back on and drives it.
 
-  Three things are asserted, because each fails differently:
+  What it asserts, because each fails differently:
 
     * the fetch genuinely runs off the LiveView process, and the booker
       still ends up on a bookable day with its times listed;
     * a calendar that errors leaves the page on the error state rather
       than a permanent spinner, with the landing attempt spent;
     * a result for a superseded fetch is discarded rather than painted
-      over the window the booker has since moved to.
+      over the window the booker has since moved to;
+    * the first render, whose process ends with the response, starts none.
 
-  The first assertion is what makes this module more than a duplicate of
+  The first of these is what makes this module more than a duplicate of
   `NextAvailableTest`: it fails if the flag stops selecting the task
   path, which is exactly the regression the deterministic harness would
   otherwise hide.
@@ -38,6 +39,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.{AvailabilityHelpers, CalendarHelpers}
+  alias TymeslotWeb.ThemeTestMatrix
 
   setup :verify_on_exit!
 
@@ -159,6 +161,40 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
     assert state.auto_select_settled == true
 
     assert render(view) =~ "Calendar is loading slowly"
+  end
+
+  for theme <- ThemeTestMatrix.all() do
+    @theme theme
+
+    describe "#{theme.key}" do
+      setup %{conn: conn, profile: profile} do
+        %{conn: conn, url: "/#{profile.username}/quick-chat?theme=#{@theme.id}"}
+      end
+
+      # LiveView renders the first response in the process handling the
+      # request, here the test itself, so a fetch it started would be linked
+      # to the test and answer it.
+      test "the first render starts no calendar read", %{conn: conn, url: url} do
+        test_pid = self()
+
+        stub_calendar(fn ->
+          send(test_pid, :calendar_read)
+          {:ok, []}
+        end)
+
+        {:links, links} = Process.info(self(), :links)
+        assert conn |> get(url) |> html_response(200)
+
+        assert Process.info(self(), :links) == {:links, links}
+        refute_receive :calendar_read, 100
+      end
+    end
+  end
+
+  defp stub_calendar(answer) do
+    stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+      answer.()
+    end)
   end
 
   @tag :capture_log

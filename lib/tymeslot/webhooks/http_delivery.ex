@@ -13,6 +13,7 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   require Logger
 
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.RedirectLocation
   alias Tymeslot.Security.ConnectionPinning
   alias Tymeslot.Webhooks.SsrfValidator
@@ -100,7 +101,10 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
       )
     else
       {:error, :missing_location} ->
-        Logger.warning("Webhook redirect missing Location header", from_url: from_url)
+        Logger.warning("Webhook redirect missing Location header",
+          from_host: host_label(from_url)
+        )
+
         {:error, :redirect_missing_location}
 
       # The target did not resolve: a failed connection, retried as one.
@@ -111,13 +115,16 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
       # re-check refused. Both are a redirect we will not chase.
       {:error, reason} ->
         Logger.warning("Webhook redirect blocked by SSRF protection",
-          from_url: from_url,
+          from_host: host_label(from_url),
           reason: reason
         )
 
         {:error, :blocked_redirect}
     end
   end
+
+  # The host only: a webhook URL usually carries its secret in the path or query.
+  defp host_label(url), do: HostLabel.label(URI.parse(url).host)
 
   defp redirect_method(_method, _body, status) when status in [301, 302, 303], do: {:get, nil}
   defp redirect_method(method, body, _status), do: {method, body}

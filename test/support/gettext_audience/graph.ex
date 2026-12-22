@@ -123,12 +123,14 @@ defmodule Tymeslot.GettextAudience.Graph do
   # module literals and called back through the behaviour. Their callbacks are
   # read from each behaviour's `@callback` declarations. Besides the booking
   # journey's own: the field validators a form picks by field type, the
-  # booking submitter the booking form picks, and the demo provider
-  # `Tymeslot.Demo` reads from config with `Tymeslot.Demo.NoOp` as default.
+  # booking submitter the booking form picks, the payment provider a checkout
+  # opens with, and the demo provider `Tymeslot.Demo` reads from config with
+  # `Tymeslot.Demo.NoOp` as default.
   @literal_behaviours [
     Tymeslot.Bookings.Submitter,
     Tymeslot.Demo.Behaviour,
     Tymeslot.Integrations.Calendar.CalendarBehaviour,
+    Tymeslot.MeetingPayments.Provider,
     Tymeslot.Security.FieldValidators.DefinitionValidator,
     Tymeslot.Security.FieldValidators.FieldValidator,
     Tymeslot.Security.RateLimiter.Limits.Area,

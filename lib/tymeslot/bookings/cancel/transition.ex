@@ -141,7 +141,7 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   # by a job committed with the cancellation, so its attendee cannot pay for
   # it afterwards, and Stripe is not called under these locks. A payment
   # that completes before the close is refunded in full when it does
-  # (`Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted`).
+  # (`Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted`).
   defp cancel_with_held_seats(meeting, changes) do
     Repo.transaction(fn ->
       unpaid? = locked_awaiting_payment?(meeting.id)

@@ -124,7 +124,7 @@ defmodule TymeslotWeb.Live.Scheduling.RhythmSeriesTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_RHYTHM_SERIES",
+      provider_account_id: "acct_RHYTHM_SERIES",
       default_currency: "usd",
       charges_enabled: true
     )

@@ -161,7 +161,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
           <.lifetime_stats stats={@stats} account={@connect_account} />
         </div>
 
-        <.disconnect_zone :if={not is_nil(@connect_account.stripe_account_id)} myself={@myself} />
+        <.disconnect_zone :if={not is_nil(@connect_account.provider_account_id)} myself={@myself} />
       </div>
 
       <.refund_modal

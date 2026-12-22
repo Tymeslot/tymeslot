@@ -20,7 +20,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
 
   alias Phoenix.Router
   alias Tymeslot.Emails.Shared.IntegrationLabels
-  alias Tymeslot.MeetingPayments.StripeConnectOAuth
+  alias Tymeslot.MeetingPayments.Providers.Stripe.OAuth
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Recipient
@@ -36,10 +36,10 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
     MeetingCalendarController,
     MeetingLinkController,
     MeetingRequestLive,
-    OAuthController,
     RootRedirectController,
     SeatController,
-    SessionController
+    SessionController,
+    SocialSignupController
   }
 
   alias TymeslotWeb.Dashboard.{IntegrationsHubComponent, PaymentsController}
@@ -65,7 +65,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
          {"/auth/invitation/:token", InvitationController, :show}},
         {UrlBuilder.sign_in_url(), {"/auth/login", AuthLive, :login}},
         {UrlBuilder.oauth_signup_confirmation_url("tok"),
-         {"/auth/oauth/confirm/:token", OAuthController, :confirm_signup}},
+         {"/auth/oauth/confirm/:token", SocialSignupController, :show}},
         {UrlBuilder.poll_url("alice", "ptok"),
          {"/:username/poll/:token", Dispatcher, :poll_voting}},
         {UrlBuilder.poll_url("alice", "ptok", p: "participant"),
@@ -74,7 +74,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
          {"/dashboard/integrations", DashboardLive, :integrations}},
         {IntegrationLabels.settings_url(:video),
          {"/dashboard/integrations", DashboardLive, :integrations}},
-        {StripeConnectOAuth.redirect_uri(),
+        {OAuth.redirect_uri(),
          {"/dashboard/payments/connect/callback", PaymentsController, :callback}}
       ])
     end

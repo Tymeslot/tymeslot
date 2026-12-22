@@ -7,6 +7,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
   @moduletag :infrastructure
 
   alias Tymeslot.Infrastructure.HTTPClient
+  alias Tymeslot.Test.FakeSmtpRelay
 
   # config/test.exs sets :req_test_plug, so every other HTTP client test routes
   # through the `:plug` branch of `req_transport_option/0`. That leaves the
@@ -37,5 +38,51 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
       refute stderr =~ "deprecated",
              "Req reported a deprecated adapter option: #{stderr}"
     end
+  end
+
+  describe "TLS key exchange" do
+    for group <- [:secp256r1mlkem768, :secp384r1mlkem1024] do
+      test "reaches a server that accepts only #{group}" do
+        certs = FakeSmtpRelay.certificates()
+        port = start_https_server(certs, unquote(group))
+
+        assert {:ok, %{status: 200, body: "ok"}} =
+                 HTTPClient.get("https://localhost:#{port}/", [],
+                   connect_options: [transport_opts: [cacertfile: certs.cacertfile]]
+                 )
+      end
+    end
+  end
+
+  # Answers one request over TLS 1.3, agreeing to `group` and no other.
+  defp start_https_server(certs, group) do
+    {:ok, listen} =
+      :ssl.listen(0,
+        mode: :binary,
+        active: false,
+        packet: :raw,
+        ip: {127, 0, 0, 1},
+        versions: [:"tlsv1.3"],
+        supported_groups: [group],
+        cert: certs.cert,
+        key: certs.key,
+        log_level: :none
+      )
+
+    {:ok, {_address, port}} = :ssl.sockname(listen)
+
+    start_supervised!(
+      {Task,
+       fn ->
+         {:ok, socket} = :ssl.transport_accept(listen)
+
+         with {:ok, tls} <- :ssl.handshake(socket),
+              {:ok, _request} <- :ssl.recv(tls, 0) do
+           :ssl.send(tls, "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok")
+         end
+       end}
+    )
+
+    port
   end
 end

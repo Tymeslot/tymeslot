@@ -14,6 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
   - This fits within the task_await_timeout (45s)
   - The coalescer_call_timeout (50s) provides buffer for GenServer overhead
 
+  A server that lists events without their data is asked for them in further
+  requests (`CalDAV.EventListing`), which share the read's own budget
+  (`read_budget_ms/0`, 40s) with the calendar-query before them.
+
   ## Retry Strategy
 
   Retry logic is applied at specific layers to avoid double-retrying:
@@ -23,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
   | `Http.propfind/4`               | ✓          | 2 retries for discovery    |
   | `Http.report/5`                 | ✗          | Low-level, no retry        |
   | `Events.fetch_events/5`         | ✓          | 1 retry, wraps report/5    |
+  | `EventListing.read/4`           | ✗          | Within the read's budget   |
   | `Http.put_event/5`              | ✗          | No retry (write operation) |
   | `Http.delete_event/4`           | ✗          | No retry (write operation) |
 
@@ -61,6 +66,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
   # privileges in a 200 propstat, the calendar-only properties in a 404 one)
   # is about 1 KB, so this holds about 10,000 events.
   @max_propfind_bytes 10 * 1024 * 1024
+
+  # How long one calendar's read may go on sending requests, retries included.
+  # Under the task await timeout, which would otherwise end the caller's
+  # process rather than answer an error.
+  @read_budget_ms 40_000
   @task_await_timeout_ms 45_000
   @coalescer_call_timeout_ms 50_000
 
@@ -86,6 +96,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
   @doc "The body budget for every PROPFIND; see `@max_propfind_bytes`."
   @spec max_propfind_bytes() :: pos_integer()
   def max_propfind_bytes, do: @max_propfind_bytes
+
+  @doc "How long one calendar's read may take in all; see `@read_budget_ms`."
+  @spec read_budget_ms() :: pos_integer()
+  def read_budget_ms, do: @read_budget_ms
 
   @spec task_await_timeout_ms() :: non_neg_integer()
   def task_await_timeout_ms, do: @task_await_timeout_ms
@@ -117,6 +131,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
           | :rate_limited
           | :network_error
           | :invalid_response
+          # A calendar-query listed resources, and none of them carried
+          # calendar data that could be read.
+          | :unreadable_calendar_data
           # The response body outgrew the request's byte budget and was
           # abandoned mid-transfer.
           | :response_too_large

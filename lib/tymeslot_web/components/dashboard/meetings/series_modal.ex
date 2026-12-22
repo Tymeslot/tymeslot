@@ -228,7 +228,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
   # The refunds made, and apart from them what a lost dispute took back.
   defp refunded_so_far(payment) do
     refunded_so_far(
-      MeetingPayments.stripe_refunded_cents(payment),
+      MeetingPayments.refunds_made_cents(payment),
       payment.disputed_lost_cents,
       payment.currency
     )

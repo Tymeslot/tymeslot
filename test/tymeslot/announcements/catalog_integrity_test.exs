@@ -172,10 +172,17 @@ defmodule Tymeslot.Announcements.CatalogIntegrityTest do
       assert DateTime.after?(entry.expires_at, entry.published_at)
     end
 
-    test "the paid group sessions announcement is listed first", %{entries: entries} do
-      entry = hd(entries)
+    test "the dashboards for running an instance are announced to its admins only",
+         %{entries: entries} do
+      admin_keys = for %{audience: :instance_admins, key: key} <- entries, do: key
 
-      assert entry.key == "paid_group_sessions"
+      assert admin_keys == ["metrics_dashboard", "errors_dashboard"]
+    end
+
+    test "the catalogue announces paid group sessions", %{entries: entries} do
+      entry = Enum.find(entries, &(&1.key == "paid_group_sessions"))
+
+      assert entry, "expected a paid_group_sessions announcement"
       assert entry.cta_docs_slug == "payments"
       assert DateTime.after?(entry.expires_at, entry.published_at)
     end

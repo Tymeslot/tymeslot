@@ -232,6 +232,23 @@ defmodule Tymeslot.Security.ConnectionPinningTest do
     defp transport_error(reason), do: {:error, %Req.TransportError{reason: reason}}
   end
 
+  describe "requested_url/2" do
+    test "undoes a pin, to either address family" do
+      url = "https://dav.example.com:8443/calendars/x?y=1"
+
+      for address <- [{93, 184, 216, 34}, {0x2606, 0x2800, 0, 0, 0, 0, 0, 1}] do
+        assert {:ok, pinned_url, options} = ConnectionPinning.pin(url, [address])
+        refute pinned_url =~ "dav.example.com"
+        assert ConnectionPinning.requested_url(pinned_url, options[:connect_options]) == url
+      end
+    end
+
+    test "leaves an unpinned URL as it is" do
+      assert ConnectionPinning.requested_url("https://a.test/x", timeout: 5_000) ==
+               "https://a.test/x"
+    end
+  end
+
   describe "pin_request/3" do
     test "merges the pinning options into the caller's own" do
       assert {url, opts} =

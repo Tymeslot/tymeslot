@@ -103,7 +103,7 @@ defmodule Tymeslot.Bookings.CancelRefusedJobTest do
       meeting_id: meeting.id,
       host_user_id: host.id,
       host_email: host.email,
-      stripe_account_id: "acct_REFUSED_JOB"
+      provider_account_id: "acct_REFUSED_JOB"
     )
   end
 

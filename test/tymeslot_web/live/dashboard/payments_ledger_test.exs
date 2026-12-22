@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_LEDGER",
+      provider_account_id: "acct_LEDGER",
       default_currency: "eur",
       charges_enabled: true,
       payouts_enabled: true,
@@ -98,7 +98,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLedgerTest do
         [
           host_user_id: user.id,
           host_email: user.email,
-          stripe_account_id: "acct_LEDGER",
+          provider_account_id: "acct_LEDGER",
           attendee_email: attendee_email
         ],
         attrs

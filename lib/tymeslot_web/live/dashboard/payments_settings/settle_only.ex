@@ -58,7 +58,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.SettleOnly do
       />
 
       <.disconnect_zone
-        :if={@account && @account.stripe_account_id}
+        :if={@account && @account.provider_account_id}
         settle_only
         myself={@myself}
       />

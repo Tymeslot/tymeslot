@@ -84,7 +84,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
   defp settle_payment(
          _hold,
-         %BookingPaymentSchema{status: :pending, stripe_checkout_session_id: id} = payment
+         %BookingPaymentSchema{status: :pending, provider_checkout_id: id} = payment
        )
        when is_binary(id),
        do: reconcile_tally(CheckoutReconciliation.reconcile(payment))
@@ -93,7 +93,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
   defp settle_payment(hold, %BookingPaymentSchema{
          status: :pending,
-         stripe_checkout_session_id: nil
+         provider_checkout_id: nil
        }),
        do: release(hold)
 
@@ -104,7 +104,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
   # completion handler books the seat or refunds it.
   defp settle_payment(
          _hold,
-         %BookingPaymentSchema{status: :disputed, paid_at: nil, stripe_checkout_session_id: id} =
+         %BookingPaymentSchema{status: :disputed, paid_at: nil, provider_checkout_id: id} =
            payment
        )
        when is_binary(id),

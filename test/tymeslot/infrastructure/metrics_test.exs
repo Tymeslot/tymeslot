@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Test.LogCapture
 
@@ -201,7 +202,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
       assert_receive {:telemetry, ^ref, %{duration: 150.5},
                       %{method: "GET", status_code: 200, url: url}}
 
-      assert url =~ "api.example.com"
+      assert url == "https://#{Redactor.fingerprint("api.example.com")}/events"
     end
   end
 
@@ -232,6 +233,22 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
       # breaker from a task; it is waited for here so it cannot log into a
       # later test.
       assert_receive {:send_alert, :circuit_breaker_open, %{breaker: "my_breaker"}}
+    end
+
+    test "a customer's host reaches the operator's alert but not the log" do
+      LogCapture.attach()
+      host = "cloud.jane-doe.example"
+      name = {:via, Registry, {SomeRegistry, {:calendar, :caldav, host}}}
+
+      Metrics.track_circuit_breaker_state(name, :closed, :open)
+
+      event = LogCapture.await_log("Circuit breaker state changed")
+      refute LogCapture.dump(event) =~ host
+      assert event.meta.breaker =~ Redactor.fingerprint(host)
+
+      assert_receive {:send_alert, :circuit_breaker_open, alert}
+      assert alert.breaker =~ host
+      assert alert.breaker_log_name == event.meta.breaker
     end
   end
 
@@ -444,8 +461,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
       Metrics.track_http_request("GET", "https://user:pass@api.example.com/path", 200, 100)
 
       assert_receive {:telemetry, ^ref, %{url: url}}
-      refute url =~ "user:pass"
-      assert url =~ "api.example.com"
+      assert url == "https://#{Redactor.fingerprint("api.example.com")}/path"
     end
 
     test "redacts a Telegram bot token carried in the URL path", %{handler_id: handler_id} do

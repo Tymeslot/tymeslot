@@ -4,14 +4,14 @@ defmodule Tymeslot.MeetingPayments.Webhooks.LockedPayment do
   stands under its row lock, never against the copy the handler resolved.
 
   Handlers resolve their row (`PaymentLookup`) before any transaction opens,
-  and several different events move the same row: Stripe's
-  `checkout.session.completed`, the reconciler's replay of it under its own
-  event id, `charge.refunded`, `charge.dispute.*`. Deciding from the resolved
-  copy lets one handler write over what another committed in between. Here
-  the row is locked (`SELECT … FOR UPDATE`) inside the transaction, the
-  `last_event_id` replay guard is checked again on the locked row, and only
-  then is the change decided, so concurrent handlers of one payment run one
-  after the other and each sees what the previous one committed.
+  and several different events move the same row: a completed checkout, the
+  reconciler's report of it under its own event id, refunds, disputes.
+  Deciding from the resolved copy lets one handler write over what another
+  committed in between. Here the row is locked (`SELECT … FOR UPDATE`) inside
+  the transaction, the `last_event_id` replay guard is checked again on the
+  locked row, and only then is the change decided, so concurrent handlers of
+  one payment run one after the other and each sees what the previous one
+  committed.
 
   Lock order. A booking payment (one meeting): the organiser's schedule
   lock first (taken only by a late completion recovering an expired
@@ -29,10 +29,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.LockedPayment do
 
   This lock is the one concurrency mechanism for a webhook's status change;
   there is deliberately no compare-and-set alternative beside it. The writes
-  outside it (`ChargeBackfill` filling `stripe_charge_id`,
-  `CheckoutSessions` attaching the session and intent ids to the row it has
-  just created) touch only those Stripe ids. No transition decides on them,
-  every writer sets them to the same value Stripe assigned, and Ecto writes
+  outside it (`ChargeBackfill` filling the charge id, `CheckoutSessions`
+  attaching the checkout and payment ids to the row it has just created)
+  touch only those ids of the provider's. No transition decides on them,
+  every writer sets them to the same value the provider assigned, and Ecto writes
   only the fields a changeset changes, so a stale copy cannot undo a status.
   """
 

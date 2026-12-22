@@ -292,9 +292,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   @doc """
   Deletes cached events that ended before `cutoff`, timed events by `end_at`
   and all-day events by `end_date`, one integration at a time under its cache
-  lock. Returns the number of deleted rows.
+  lock. Returns how many rows each integration that lost any lost, by id.
   """
-  @spec prune_ended_before(DateTime.t()) :: non_neg_integer()
+  @spec prune_ended_before(DateTime.t()) :: %{pos_integer() => pos_integer()}
   def prune_ended_before(cutoff) do
     cutoff_date = DateTime.to_date(cutoff)
 
@@ -310,10 +310,10 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
   @doc """
   Deletes all cached events belonging to inactive integrations, one
-  integration at a time under its cache lock. Returns the number of deleted
-  rows.
+  integration at a time under its cache lock. Returns how many rows each
+  integration that lost any lost, by id.
   """
-  @spec prune_inactive_integrations() :: non_neg_integer()
+  @spec prune_inactive_integrations() :: %{pos_integer() => pos_integer()}
   def prune_inactive_integrations do
     prune_per_integration(
       from(e in ProviderCalendarEventSchema,
@@ -328,7 +328,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
     |> distinct(true)
     |> select([e], e.calendar_integration_id)
     |> Repo.all()
-    |> Enum.reduce(0, fn integration_id, total ->
+    |> Enum.reduce(%{}, fn integration_id, pruned ->
       case under_lock(integration_id, fn ->
              {count, _rows} =
                rows
@@ -337,8 +337,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
              count
            end) do
-        {:ok, count} -> total + count
-        {:error, :integration_gone} -> total
+        {:ok, 0} -> pruned
+        {:ok, count} -> Map.put(pruned, integration_id, count)
+        {:error, :integration_gone} -> pruned
       end
     end)
   end

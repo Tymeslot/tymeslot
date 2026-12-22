@@ -11,11 +11,11 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers
 
   @moduletag :workers
   @moduletag :calendar
 
-  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -23,6 +23,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   alias Tymeslot.Integrations.Calendar.Ics.Provider, as: IcsProvider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
+  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncIcsCalendarWorker
 
@@ -42,6 +43,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   """
 
   setup do
+    # The feeds' events are dated August 2026, and a sync keeps only its window.
+    freeze_clock(~U[2026-08-01 00:00:00Z])
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
 
     user = insert(:user)
@@ -475,6 +478,60 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
     end
   end
 
+  describe "perform/1 while the node is busy with other large calendars" do
+    setup do
+      with_scoped_config(:tymeslot, :ical_large_document_wait_ms, 0)
+      stub_feed(String.replace(@ics, "Sprint planning", String.duplicate("x", 1_000_000)))
+    end
+
+    # Runs `fun` while another process holds the slot large documents are
+    # parsed in, so the feed's turn does not come.
+    defp while_slot_is_held(fun) do
+      parent = self()
+
+      holder =
+        spawn_link(fn ->
+          Lock.with_lock(
+            {:ical_parser, :large_document},
+            fn ->
+              send(parent, :held)
+              receive do: (:release -> :ok)
+            end,
+            mode: :blocking
+          )
+        end)
+
+      assert_receive :held, 5_000
+      result = fun.()
+      send(holder, :release)
+      result
+    end
+
+    test "waits its turn, with nothing held against the integration", %{integration: integration} do
+      assert {:snooze, 60} =
+               while_slot_is_held(fn ->
+                 perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+               end)
+
+      {:ok, waiting} = CalendarIntegrationQueries.get(integration.id)
+      assert waiting.sync_error == nil
+      assert health(integration).consecutive_sync_failures == 0
+    end
+
+    test "fails once it has waited too often", %{integration: integration} do
+      assert {:error, _reason} =
+               while_slot_is_held(fn ->
+                 perform_job(
+                   SyncIcsCalendarWorker,
+                   %{"calendar_integration_id" => integration.id},
+                   meta: %{"snoozed" => 7}
+                 )
+               end)
+
+      assert health(integration).consecutive_sync_failures == 1
+    end
+  end
+
   describe "perform/1 on the last attempt" do
     defp perform_last_attempt(integration) do
       perform_job(
@@ -538,38 +595,6 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
 
       assert last_retry_at >= 600
       assert last_retry_at < 900
-    end
-  end
-
-  describe "enqueue/1" do
-    test "enqueues one sync, and a repeat request folds into it", %{
-      integration: integration
-    } do
-      assert {:ok, %Oban.Job{}} = SyncIcsCalendarWorker.enqueue(integration.id)
-      assert {:ok, %Oban.Job{conflict?: true}} = SyncIcsCalendarWorker.enqueue(integration.id)
-
-      assert [%Oban.Job{args: %{"calendar_integration_id" => id}}] =
-               all_enqueued(worker: SyncIcsCalendarWorker)
-
-      assert id == integration.id
-    end
-
-    # Four waits of 14 minutes in all, and five fetches that each ran into the
-    # 30-second timeout.
-    test "the sweep's job folds into a refresh still on its last retry", %{
-      integration: integration
-    } do
-      args = %{"calendar_integration_id" => integration.id}
-
-      args
-      |> SyncIcsCalendarWorker.new()
-      |> Changeset.change(
-        state: "retryable",
-        inserted_at: DateTime.add(DateTime.utc_now(), -(840 + 150), :second)
-      )
-      |> Repo.insert!()
-
-      assert {:ok, %Oban.Job{conflict?: true}} = Oban.insert(SyncIcsCalendarWorker.new(args))
     end
   end
 

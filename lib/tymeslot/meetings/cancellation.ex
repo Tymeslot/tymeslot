@@ -64,7 +64,7 @@ defmodule Tymeslot.Meetings.Cancellation do
   is recorded as held back by the dispute
   (`MeetingPayments.request_remaining_refund/3`), so a dispute the host
   later wins refunds the attendee what came back
-  (`Webhooks.ChargeDisputeClosed`). That follows the host's choice: a
+  (`Webhooks.DisputeClosed`). That follows the host's choice: a
   host who chose no refund records none. A session whose only paid seats
   are disputed offers the host no choice, and is settled as the default,
   a full refund.

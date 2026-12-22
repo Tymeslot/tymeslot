@@ -4,7 +4,8 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   (`Tymeslot.Bookings.GuestBudget`): only the guests are charged, never the
   booker; a booking that counts as it is made is charged then; and one that
   waits for payment or verification is only checked for room as it is made,
-  and charged once it is confirmed, whatever the budget says by then.
+  and charged once it is confirmed, whatever the budget says by then. One
+  waiting for verification takes up that room while it is held.
   """
 
   use Tymeslot.DataCase, async: true
@@ -20,9 +21,10 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   import Tymeslot.SeatCheckoutTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
+  alias Ecto.Changeset
   alias Tymeslot.AccountLimits.SendingBudget.RefusedBookings
   alias Tymeslot.Bookings.Create
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
@@ -63,10 +65,10 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
   end
 
   # The booker's own address is among the guests typed, and is never one.
-  defp book(user, type, guests) do
+  defp book(user, type, guests, days_ahead \\ 1) do
     Create.execute(
       %{
-        date: Date.add(Date.utc_today(), 1),
+        date: Date.add(Date.utc_today(), days_ahead),
         time: "14:00",
         duration: "60min",
         user_timezone: "Europe/Berlin",
@@ -164,6 +166,52 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert {:ok, :verified, _verified} = EmailVerification.verify(meeting)
       assert room(user) == 0
     end
+
+    test "takes up room in the host's budget while it is held", %{user: user, type: type} do
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 27)
+      assert {:ok, held} = book(user, type, @guests)
+
+      others = ["guest3@example.com", "guest4@example.com"]
+      assert {:error, :guests_over_sending_limit} = book(user, type, others, 2)
+      assert {:error, :guests_over_sending_limit} = book(user, guest_type(user), others, 2)
+      assert {:ok, _without_guests} = book(user, type, [], 2)
+
+      # Nothing is spent, so there is nothing to tell the host.
+      assert RefusedBookings.notice(user.id) == nil
+
+      # Released, it gives its room back.
+      assert {:ok, _released} = EmailVerification.release(held)
+      assert {:ok, _meeting} = book(user, type, others, 3)
+    end
+
+    test "takes up room in its guests' own limits, whoever the host is", %{
+      user: user,
+      type: type
+    } do
+      assert :ok = RateLimiter.consume(:first_contact_recipient_new, "guest1@example.com", 4)
+      assert {:ok, _held} = book(user, type, ["guest1@example.com"])
+
+      %{user: other} = create_always_bookable_profile(timezone: "Europe/Berlin")
+      other_type = guest_type(other, requires_email_verification: true)
+
+      assert {:error, :guests_over_sending_limit} =
+               book(other, other_type, ["guest1@example.com"])
+
+      assert {:ok, _meeting} = book(other, other_type, ["guest2@example.com"])
+    end
+
+    test "takes up no room once past its deadline", %{user: user, type: type} do
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 28)
+      assert {:ok, held} = book(user, type, @guests)
+
+      held
+      |> Changeset.change(
+        verification_deadline_at: DateTime.add(DateTime.utc_now(:second), -1, :minute)
+      )
+      |> Repo.update!()
+
+      assert {:ok, _meeting} = book(user, type, ["guest3@example.com", "guest4@example.com"], 2)
+    end
   end
 
   describe "a seat waiting for its booker to verify their address" do
@@ -177,6 +225,25 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
       assert {:ok, :verified, _slot} = EmailVerification.verify_seat(seat)
 
       assert room(user) == 28
+    end
+
+    test "takes up room while it is held, and none beside its charge once verified", %{
+      user: user
+    } do
+      type = guest_type(user, max_participants: 5, requires_email_verification: true)
+      others = ["guest3@example.com", "guest4@example.com"]
+
+      assert :ok = RateLimiter.consume(:sending_budget_new, user.id, 26)
+      assert {:ok, slot} = book(user, type, @guests)
+
+      assert {:error, :guests_over_sending_limit} =
+               book(user, type, ["g5@example.com" | others], 2)
+
+      seat = Repo.get_by!(ParticipantSchema, meeting_id: slot.id)
+      assert {:ok, :verified, _slot} = EmailVerification.verify_seat(seat)
+
+      assert room(user) == 2
+      assert {:ok, _slot} = book(user, type, others, 2)
     end
   end
 
@@ -209,7 +276,7 @@ defmodule Tymeslot.Bookings.GuestBudgetTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_GUEST_BUDGET",
+        provider_account_id: "acct_GUEST_BUDGET",
         default_currency: "eur",
         charges_enabled: true
       )

@@ -22,9 +22,9 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
@@ -78,7 +78,7 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
     |> Map.merge(%{"id" => "evt_after_cancel", "account" => @account})
     |> update_in(["data", "object"], fn session ->
       Map.merge(session, %{
-        "id" => payment.stripe_checkout_session_id,
+        "id" => payment.provider_checkout_id,
         "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
         "payment_intent" => "pi_#{payment.seat_hold_id}",
         "payment_status" => "paid",
@@ -339,7 +339,7 @@ defmodule Tymeslot.Meetings.CancellationGroupTest do
       seat_payment: true,
       amount_cents: @price,
       host_user_id: ctx.host.id,
-      stripe_account_id: @account
+      provider_account_id: @account
     )
 
     assert {:ok, _cancelled} =

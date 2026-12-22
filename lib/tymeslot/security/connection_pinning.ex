@@ -176,6 +176,19 @@ defmodule Tymeslot.Security.ConnectionPinning do
     end)
   end
 
+  @doc """
+  The URL a request was asked for: a pinned one's hostname, carried in its
+  `connect_options`, in place of the address it connects to. Any other URL
+  comes back unchanged.
+  """
+  @spec requested_url(String.t(), keyword()) :: String.t()
+  def requested_url(url, connect_options) do
+    case Keyword.fetch(connect_options, :hostname) do
+      {:ok, hostname} -> URI.to_string(%{URI.parse(url) | host: hostname})
+      :error -> url
+    end
+  end
+
   @doc "Whether `host`, as a URL writes it, is already an IP address rather than a name."
   @spec ip_literal?(String.t()) :: boolean()
   def ip_literal?(host) do

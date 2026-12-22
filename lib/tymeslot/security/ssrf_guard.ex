@@ -98,6 +98,7 @@ defmodule Tymeslot.Security.SsrfGuard do
   require Logger
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Security.{DnsResolution, DnsResolutionBehaviour, UrlValidation}
 
   # No port (the scheme's own), 80, 443, the calendar servers that keep a
@@ -207,8 +208,9 @@ defmodule Tymeslot.Security.SsrfGuard do
   time; see "Ports" in the moduledoc. Gated
   and relaxed as `validate_pinned/2` is: outside `:prod`, or with private
   addresses allowed (`allow_private:`, defaulting to the calendar opt-out),
-  every port passes. A refusal is logged with its port and host, the evidence
-  for widening the list, and returns a message naming the ports allowed.
+  every port passes. A refusal is logged with its port, the evidence for
+  widening the list, and the host's `HostLabel`, and returns a message naming
+  the ports allowed.
 
   `saved:` is the address the integration already has, when `url` replaces
   it. A `url` on the same host and port is not a new address, whatever its
@@ -286,7 +288,11 @@ defmodule Tymeslot.Security.SsrfGuard do
         if Enum.any?(allowed_ports(), &(port in &1)) do
           :ok
         else
-          Logger.warning("Integration address refused for its port", port: port, host: host)
+          Logger.warning("Integration address refused for its port",
+            port: port,
+            host: HostLabel.label(host)
+          )
+
           {:error, port_refusal_message()}
         end
 

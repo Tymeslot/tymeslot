@@ -16,9 +16,9 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Bookings.CreateGroup
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
@@ -58,7 +58,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -185,7 +185,7 @@ defmodule Tymeslot.Bookings.CreateGroupPaidTest do
       StripeStub.expect(
         :retrieve_checkout_session,
         StripeFixtures.object("checkout_session_payment", %{
-          "id" => payment.stripe_checkout_session_id,
+          "id" => payment.provider_checkout_id,
           "status" => "expired",
           "payment_status" => "unpaid"
         })

@@ -47,7 +47,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
 
     insert(:connect_account,
       user: host.user,
-      stripe_account_id: account(),
+      provider_account_id: account(),
       default_currency: "eur",
       charges_enabled: true
     )

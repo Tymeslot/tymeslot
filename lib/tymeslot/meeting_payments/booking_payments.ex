@@ -2,17 +2,17 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   @moduledoc """
   Reading booking payment records: a host's payments and the refunds they
   still owe, the payment behind a meeting or a series and the meetings it
-  paid for, and a charge's Stripe receipt.
+  paid for, and a payment's receipt.
 
   A public sibling of `Tymeslot.MeetingPayments`, callable from anywhere the
   context is.
   """
 
-  alias Tymeslot.Integrations.Stripe.Charges
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.Providers
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -176,7 +176,7 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   @doc """
   Splits seat payments into those Tymeslot can still refund
   (`Refunds.refundable?/1`) and the rest, paid more than 60 days ago, which
-  only the host's Stripe dashboard can refund. Each keeps its order.
+  only the host's provider's dashboard can refund. Each keeps its order.
   """
   @spec split_by_refund_window([BookingPaymentSchema.t()]) ::
           {[BookingPaymentSchema.t()], [BookingPaymentSchema.t()]}
@@ -187,7 +187,7 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   `payments`: the seats Tymeslot can still refund, summarised as
   `seat_money_summary/1` does, and under `:outside_window` the seats paid
   too long ago for that (`split_by_refund_window/1`), which the host must
-  refund from Stripe.
+  refund from their provider's dashboard.
 
   Pure, like `seat_money_summary/1`.
   """
@@ -281,18 +281,17 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
     do: BookingPaymentQueries.for_meeting_for_host(meeting_id, host_user_id)
 
   @doc """
-  Fetches the Stripe-hosted receipt URL for a charge via the Connect API.
+  Fetches the URL of `payment`'s receipt, hosted by its provider.
 
   Returns `{:ok, url}` when a URL is present, `{:ok, nil}` when the charge
-  has no receipt URL, or `{:error, reason}` when the Stripe call fails.
+  has none, or `{:error, reason}` when the provider could not be read.
   """
-  @spec retrieve_charge_receipt_url(charge_id :: String.t(), account_id :: String.t()) ::
+  @spec retrieve_receipt_url(BookingPaymentSchema.t()) ::
           {:ok, String.t() | nil} | {:error, term()}
-  def retrieve_charge_receipt_url(charge_id, account_id) do
-    case Charges.retrieve(charge_id, connect_account: account_id) do
-      {:ok, %{"receipt_url" => url}} when is_binary(url) and url != "" -> {:ok, url}
-      {:ok, _other} -> {:ok, nil}
-      {:error, reason} -> {:error, reason}
-    end
+  def retrieve_receipt_url(%BookingPaymentSchema{} = payment) do
+    Providers.module_for(payment).fetch_receipt_url(
+      payment.provider_charge_id,
+      payment.provider_account_id
+    )
   end
 end

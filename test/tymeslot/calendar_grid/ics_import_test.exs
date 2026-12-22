@@ -146,6 +146,16 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert IcsImport.plan(:binary.copy("x", IcsImport.max_bytes() + 1)) == {:error, :too_large}
     end
 
+    test "refuses a file of more lines than a calendar holds, however few its bytes" do
+      padded = timed("a", "Padded", "20260810T090000Z", "20260810T100000Z", [])
+
+      content =
+        ics([String.replace(padded, "\r\nEND:", String.duplicate("\rX:", 600_000) <> "\r\nEND:")])
+
+      assert byte_size(content) < IcsImport.max_bytes()
+      assert IcsImport.plan(content) == {:error, :too_large}
+    end
+
     test "reads a floating time as a wall-clock time in the given zone, series and all" do
       content =
         ics([

@@ -16,7 +16,9 @@ defmodule Tymeslot.Auth.Authentication do
     - email: String.t() (user email)
     - password: String.t() (user password)
     - opts: Keyword list; `:ip` and `:user_agent` identify the client for
-      the rate limit, the lockout tracker and the audit trail
+      the rate limit, the lockout tracker and the audit trail, and `:browser`
+      (`Tymeslot.Auth.SignupBrowser`) is the one a verification link sent
+      from here will sign in
 
   ## Returns
     - {:ok, user, flash_info} on success
@@ -115,7 +117,7 @@ defmodule Tymeslot.Auth.Authentication do
         log_auth_attempt(user, :email_not_verified, opts)
         Telemetry.login_failed(:email_not_verified)
         record_auth_attempt(user, false, opts)
-        Verification.send_link_after_sign_in(user, opts[:ip])
+        Verification.send_link_after_sign_in(user, opts)
         {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
 
       true ->

@@ -25,6 +25,11 @@
     "masked": "/auth/verify-complete/:id"
   },
   {
+    "case": "email verification link bound to a browser",
+    "path": "/auth/verify-complete/1z0-CLgTcLWVn9AUdFsXHz-tRmv5AaLN8gphYE-2QIQ.9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "masked": "/auth/verify-complete/:id"
+  },
+  {
     "case": "poll voting link",
     "path": "/jane/poll/fxwU20dKoWWL43ubhQ_ktpdcikDD5ziL",
     "masked": "/jane/poll/:id"

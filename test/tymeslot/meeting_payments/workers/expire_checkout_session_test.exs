@@ -26,8 +26,8 @@ defmodule Tymeslot.MeetingPayments.Workers.ExpireCheckoutSessionTest do
       insert(:booking_payment,
         meeting: meeting,
         status: :pending,
-        stripe_account_id: @account,
-        stripe_checkout_session_id: @session_id
+        provider_account_id: @account,
+        provider_checkout_id: @session_id
       )
 
     %{meeting: meeting, payment: payment}

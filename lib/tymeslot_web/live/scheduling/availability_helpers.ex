@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   require Logger
 
   import Component, only: [assign: 3]
+  import Phoenix.LiveView, only: [connected?: 1]
 
   @doc """
   The `Tymeslot.Availability.Offer` request for what this page is showing.
@@ -58,30 +59,35 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   def perform_availability_fetch(socket) do
     start_time = System.monotonic_time()
 
-    socket =
-      socket
-      |> assign(:month_availability_map, :loading)
-      |> assign(:availability_status, :loading)
-      |> assign(:availability_fetch_start_time, start_time)
+    socket
+    |> assign_loading()
+    |> assign(:availability_fetch_start_time, start_time)
+    |> start_availability_task()
+  end
 
-    start_availability_task(socket)
+  defp assign_loading(socket) do
+    socket
+    |> assign(:month_availability_map, :loading)
+    |> assign(:availability_status, :loading)
   end
 
   @doc """
   Safely initiates an asynchronous month availability fetch if all requirements are met.
   Cancels any existing fetch task before starting a new one (see
   `ensure_month_availability/1` for the exception).
+
+  The page's first render, before the browser connects, shows the month
+  loading and starts nothing: its process ends with the response, so nobody
+  would receive the answer, and the connected page asks for itself.
   """
   @spec fetch_month_availability_async(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def fetch_month_availability_async(socket) do
     socket = assign_planned_sessions(socket)
 
-    if can_fetch_availability?(socket) do
-      socket
-      |> maybe_cancel_existing_task()
-      |> perform_availability_fetch()
-    else
-      socket
+    cond do
+      !can_fetch_availability?(socket) -> socket
+      connected?(socket) -> socket |> maybe_cancel_existing_task() |> perform_availability_fetch()
+      true -> assign_loading(socket)
     end
   end
 

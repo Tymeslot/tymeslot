@@ -55,8 +55,8 @@ defmodule Tymeslot.Meetings.ApprovalTest do
 
     insert(:booking_payment, %{
       meeting_id: meeting.id,
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_TEST",
       amount_cents: 5000,
       refunded_amount_cents: 0,
       application_fee_cents: 0,
@@ -492,7 +492,7 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       payment = BookingPaymentQueries.by_meeting_id(meeting.id)
 
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == payment.stripe_charge_id
+        assert request.form["charge"] == payment.provider_charge_id
         assert request.form["amount"] == "5000"
         StripeStubResponses.refund(request, "re_declined")
       end)
@@ -518,7 +518,7 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       # `release/3`, this would fail on a second Stripe request instead of
       # quietly double-refunding the invitee.
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == payment.stripe_charge_id
+        assert request.form["charge"] == payment.provider_charge_id
         StripeStubResponses.refund(request, "re_declined_once")
       end)
 
@@ -571,7 +571,7 @@ defmodule Tymeslot.Meetings.ApprovalTest do
 
       insert(:booking_payment, %{
         meeting_id: meeting.id,
-        stripe_charge_id: nil,
+        provider_charge_id: nil,
         amount_cents: 5000,
         refunded_amount_cents: 0,
         status: :pending,
@@ -588,7 +588,7 @@ defmodule Tymeslot.Meetings.ApprovalTest do
 
       insert(:booking_payment, %{
         meeting_id: meeting.id,
-        stripe_charge_id: "ch_TEST_already_refunded",
+        provider_charge_id: "ch_TEST_already_refunded",
         amount_cents: 5000,
         refunded_amount_cents: 5000,
         status: :refunded,

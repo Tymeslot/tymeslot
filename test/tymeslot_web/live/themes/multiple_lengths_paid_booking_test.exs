@@ -24,7 +24,7 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Live.Themes.MultipleLengthsPaidBookingTest do
 
         insert(:connect_account,
           user: user,
-          stripe_account_id: "acct_LENGTHS",
+          provider_account_id: "acct_LENGTHS",
           default_currency: "usd",
           charges_enabled: true
         )

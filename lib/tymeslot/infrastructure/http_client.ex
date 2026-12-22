@@ -16,6 +16,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   alias Req.{Request, Response}
   alias Tymeslot.AppEnv
 
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   alias Tymeslot.Infrastructure.{
@@ -118,16 +119,17 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   end
 
   @doc """
-  Reduces a URL to `scheme://host` for logging: never the path or query,
-  since some destinations (the Telegram Bot API) carry their credential in
-  the URL path. Falls back to `"unknown"` for a URL with no scheme/host
-  (relative or malformed) rather than logging a bare `"://"`.
+  Reduces a URL to `scheme://host` for logging, with the host as its
+  `HostLabel`: never the path or query, since some destinations (the Telegram
+  Bot API) carry their credential in the URL path. Falls back to `"unknown"`
+  for a URL with no scheme/host (relative or malformed) rather than logging a
+  bare `"://"`.
   """
   @spec log_safe_origin(String.t()) :: String.t()
   def log_safe_origin(url) do
     case URI.parse(url) do
       %URI{scheme: scheme, host: host} when is_binary(scheme) and is_binary(host) ->
-        "#{scheme}://#{host}"
+        "#{scheme}://#{HostLabel.label(host)}"
 
       _other ->
         "unknown"
@@ -252,6 +254,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     if Keyword.has_key?(options, :into) do
       result
     else
+      url = ConnectionPinning.requested_url(url, connect_options)
       finish_capped_body(result, url, max_response_bytes(options))
     end
   end
@@ -288,7 +291,9 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   # The result, and whether a redirect was followed on the way to it.
   defp send_request(method, url, req_options, connect_options) do
     with_connect_options(req_options, url, connect_options, fn req_options ->
-      {request, result} = track_request(method, url, fn -> Req.run(req_options) end)
+      requested_url = ConnectionPinning.requested_url(url, connect_options)
+      {request, result} = track_request(method, requested_url, fn -> Req.run(req_options) end)
+
       {tagged(result), Request.get_private(request, :req_redirect_count, 0) > 0}
     end)
   end

@@ -110,6 +110,28 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifierTest do
       assert job.args["message"] =~ "(account closed)"
     end
 
+    test "a breaker alert's email names the customer's host and its log line does not" do
+      events =
+        LogCapture.with_capture([scope: :test], fn ->
+          AdminAlerts.send_alert(:circuit_breaker_open, %{
+            breaker: ~s({:calendar, :caldav, "cloud.jane-doe.example"}),
+            breaker_log_name: ~s({:calendar, :caldav, "1a2b3c4d"}),
+            failure_count: 3,
+            last_error: "HTTP 503"
+          })
+
+          LogCapture.drain()
+        end)
+
+      assert [event] = logged(events, "ADMIN ALERT")
+      refute LogCapture.dump(event) =~ "jane-doe"
+      assert event.meta.message =~ "1a2b3c4d"
+
+      [job] = all_enqueued(worker: EmailWorker)
+      assert job.args["message"] =~ "cloud.jane-doe.example"
+      assert job.args["metadata"]["breaker_log_name"] =~ "1a2b3c4d"
+    end
+
     test "enqueued job carries the registry severity as a string" do
       assert :ok =
                AdminAlerts.send_alert(:refund_failed, %{refund_id: "rf_sev"})

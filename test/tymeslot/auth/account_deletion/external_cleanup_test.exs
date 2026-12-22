@@ -44,7 +44,7 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanupTest do
 
   test "a host's Stripe account is removed without counting the host disconnecting it" do
     user = insert(:user)
-    insert(:connect_account, user: user, stripe_account_id: "acct_DELETING")
+    insert(:connect_account, user: user, provider_account_id: "acct_DELETING")
     ref = TelemetryCapture.attach([[:tymeslot, :meeting_payments, :connect]])
 
     assert ExternalCleanup.run(user) == :ok

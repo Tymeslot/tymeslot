@@ -15,6 +15,10 @@ defmodule Tymeslot.Announcements.Announcement do
       is what stops an aged entry left in the catalogue from resurfacing as fake
       "new" on a much later install. `nil` means the entry never expires.
 
+  `audience` narrows who an entry is for. `:everyone` is the default;
+  `:instance_admins` is for news about running the instance, shown only to
+  admins of a deployment whose admin UI is enabled.
+
   The CTA, when present, links to a documentation article. `cta_docs_slug`
   holds just the slug; the full URL is composed from the configurable
   `:docs_article_base_url` (see `Tymeslot.Announcements.docs_url/1`). Docs live
@@ -22,10 +26,13 @@ defmodule Tymeslot.Announcements.Announcement do
   always point at the canonical public docs rather than an internal path.
   """
 
+  @type audience :: :everyone | :instance_admins
+
   @type t :: %__MODULE__{
           key: String.t(),
           title: String.t(),
           body: String.t(),
+          audience: audience(),
           bullets: [String.t()],
           image_path: String.t() | nil,
           cta_label: String.t() | nil,
@@ -38,6 +45,7 @@ defmodule Tymeslot.Announcements.Announcement do
   defstruct key: nil,
             title: nil,
             body: nil,
+            audience: :everyone,
             bullets: [],
             image_path: nil,
             cta_label: nil,

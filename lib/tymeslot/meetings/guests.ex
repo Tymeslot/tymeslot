@@ -410,6 +410,22 @@ defmodule Tymeslot.Meetings.Guests do
   @spec list_for_meeting(binary()) :: [GuestSchema.t()]
   def list_for_meeting(meeting_id), do: GuestQueries.list_for_meeting(meeting_id)
 
+  @doc """
+  The invitations owed by bookings still held for their booker's email
+  verification, which go out once those are verified: `account`, to all the
+  guests brought to `organizer_user_id`'s bookings, and `addresses`, to each
+  of `emails` on any host's.
+  """
+  @spec held_invitations(integer(), [String.t()]) :: SendingBudget.held()
+  def held_invitations(organizer_user_id, emails) when is_integer(organizer_user_id) do
+    now = Clock.utc_now()
+
+    %{
+      account: GuestQueries.count_held_for_organizer(organizer_user_id, now),
+      addresses: GuestQueries.count_held_by_email(emails, now)
+    }
+  end
+
   @doc "The guests one participant of a group meeting brought, oldest first."
   @spec list_for_participant(binary()) :: [GuestSchema.t()]
   def list_for_participant(participant_id), do: GuestQueries.list_for_participant(participant_id)

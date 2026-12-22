@@ -892,3 +892,8 @@ msgstr "Tymeslot nie może odczytać kalendarza skrzynki %{address}: poproś jej
 #, elixir-autogen, elixir-format
 msgid "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
 msgstr "Kanał kalendarza przekierowuje na port, z którym Tymeslot się nie łączy. Tymeslot obsługuje przekierowania kanałów tylko na standardowe porty WWW."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot is busy reading other large calendars. Please try again in a moment."
+msgstr "Tymeslot przetwarza teraz inne duże kalendarze. Spróbuj ponownie za chwilę."

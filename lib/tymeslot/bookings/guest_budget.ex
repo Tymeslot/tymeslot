@@ -19,19 +19,29 @@ defmodule Tymeslot.Bookings.GuestBudget do
   it is made, and spends the budget once it is confirmed (`spend/1`,
   `spend/2`), as its invitations go out. By then the visitor has paid, or
   proved their address, so a budget spent meanwhile does not hold the
-  invitations back: they go, and the budget is passed by the guests of
-  every booking checked while it had room and confirmed after it ran out
-  (`SendingBudget.spend/2`). Holding the budget at the check instead would
-  let a visitor who never pays or verifies spend it.
+  invitations back.
+
+  Verifying costs nothing, so bookings waiting for it take up room while
+  they are held (`Guests.held_invitations/2`): otherwise a visitor could
+  make any number while the budget has room, then verify them all and send
+  far past it. A booking never verified gives its room back at its deadline.
+  Until then it can keep other visitors from bringing guests, though not
+  from booking, nor the host from inviting anyone. Bookings waiting for
+  payment take up none: each costs its visitor a payment, and the budget
+  can be passed by the guests of those paid for after it ran out.
+
+  The room is read before the booking is written, so submissions made at
+  the same moment may each find it and pass the budget by their guests.
 
   A booking charged as it is made and then not made after all (its slot
   taken meanwhile, a failed write) gives the charge back (`settle/2`), so
   a visitor retrying it does not spend the budget, or the guests' own
   limits, on invitations that never went.
 
-  Only a budget that cannot take the guests is the host's to hear about. A
-  guest whose own address has had too many invitations recently is refused
-  whichever account invites them, and the host's budget is not the cause.
+  Only a spent budget that cannot take the guests is the host's to hear
+  about. A guest whose own address has had too many invitations recently is
+  refused whichever account invites them, and bookings held for verification
+  are not shown to the host.
   """
 
   alias Tymeslot.AccountLimits.SendingBudget
@@ -46,24 +56,29 @@ defmodule Tymeslot.Bookings.GuestBudget do
   sending budget, once it has passed every other check: at once for a
   booking that counts as it is made, or, for one confirmed later, only
   checks there is room for them. `{:error, :guests_over_sending_limit}`
-  when there is not.
+  when there is not, beside the guests of bookings held for verification.
   """
   @spec reserve(map()) :: :ok | {:error, :guests_over_sending_limit}
   def reserve(%{organizer_user_id: host_id} = booking_data) do
     emails = CreateGroup.guest_emails(booking_data)
 
-    result =
-      if confirmed_later?(booking_data),
-        do: SendingBudget.check(host_id, emails),
-        else: SendingBudget.charge(host_id, emails)
-
-    case result do
+    case take_room(host_id, emails, confirmed_later?(booking_data)) do
       :ok ->
         :ok
 
       {:error, :sending_limit, _owner_message} ->
         :ok = record_refusal(host_id, emails)
         {:error, :guests_over_sending_limit}
+    end
+  end
+
+  defp take_room(_host_id, [], _confirmed_later?), do: :ok
+
+  defp take_room(host_id, emails, confirmed_later?) do
+    held = Guests.held_invitations(host_id, emails)
+
+    with :ok <- SendingBudget.check(host_id, emails, held) do
+      if confirmed_later?, do: :ok, else: SendingBudget.charge(host_id, emails)
     end
   end
 

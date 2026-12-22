@@ -29,7 +29,7 @@ defmodule Tymeslot.Auth.Telemetry do
   @oauth_reasons ~w(none invalid_state oauth_error general_error session_failed registration_disabled
                     email_already_taken invitation_pending email_not_verified invalid_token
                     token_expired provider_disabled rate_limited identity_in_use
-                    access_denied incomplete_callback)a
+                    invalid_link not_holder access_denied incomplete_callback)a
 
   @doc """
   Emits `[:tymeslot, :auth, :signed_up]` for an account that has just been

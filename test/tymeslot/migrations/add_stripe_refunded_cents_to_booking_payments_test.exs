@@ -37,10 +37,10 @@ defmodule Tymeslot.Migrations.AddStripeRefundedCentsToBookingPaymentsTest do
 
     MigrationRunner.rerun!(@version)
 
-    assert Repo.reload!(paid).stripe_refunded_cents == 0
-    assert Repo.reload!(refunded).stripe_refunded_cents == 4_000
-    assert Repo.reload!(partly_lost).stripe_refunded_cents == 4_000
-    assert Repo.reload!(only_lost).stripe_refunded_cents == 0
+    assert Repo.reload!(paid).refunds_made_cents == 0
+    assert Repo.reload!(refunded).refunds_made_cents == 4_000
+    assert Repo.reload!(partly_lost).refunds_made_cents == 4_000
+    assert Repo.reload!(only_lost).refunds_made_cents == 0
 
     assert_raise Postgrex.Error, ~r/stripe_refunded_within_amount/, fn ->
       Repo.query!("UPDATE booking_payments SET stripe_refunded_cents = 10001 WHERE id = $1", [

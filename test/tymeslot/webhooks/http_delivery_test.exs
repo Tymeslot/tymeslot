@@ -14,7 +14,9 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
   import Mox
   import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Security.{PrivateIPv4, PrivateIPv6}
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Webhooks.HttpDelivery
 
   # Must match @max_redirects in HttpDelivery.
@@ -352,6 +354,36 @@ defmodule Tymeslot.Webhooks.HttpDeliveryTest do
       end)
 
       assert {:error, :too_many_redirects} = HttpDelivery.post(hop_url(0), "payload", [])
+    end
+
+    test "logs a redirect it cannot follow without the webhook's URL" do
+      # The URL is itself the credential for many receivers.
+      secret = "T000-s3cret-hook"
+
+      for {headers, message} <- [
+            {%{}, "Webhook redirect missing Location header"},
+            {%{"location" => ["ftp://files.example.com/x"]},
+             "Webhook redirect blocked by SSRF protection"}
+          ],
+          {host, label} <- [
+            {"example.com", Redactor.fingerprint("example.com")},
+            {"hooks.slack.com", "hooks.slack.com"}
+          ] do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+          {:ok, %Req.Response{status: 302, body: "", headers: headers}}
+        end)
+
+        LogCapture.with_capture([scope: :test], fn ->
+          assert {:error, _reason} =
+                   HttpDelivery.post("https://#{host}/hook/#{secret}?key=#{secret}", "{}", [])
+
+          event = LogCapture.await_log(message)
+          assert event.meta.from_host == label
+
+          logged = Enum.map_join([event | LogCapture.drain()], "\n", &LogCapture.dump/1)
+          refute logged =~ secret
+        end)
+      end
     end
 
     test "returns {:error, :redirect_missing_location} when 3xx response has no Location header" do

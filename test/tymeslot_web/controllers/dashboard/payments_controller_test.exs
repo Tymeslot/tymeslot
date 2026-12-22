@@ -59,7 +59,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
       assert redirected_to(conn) == "/dashboard/payments?return=1"
       assert Flash.get(conn.assigns.flash, :info) == "Stripe connected."
 
-      assert Repo.get_by!(ConnectAccountSchema, user_id: user.id).stripe_account_id == "acct_cb"
+      assert Repo.get_by!(ConnectAccountSchema, user_id: user.id).provider_account_id == "acct_cb"
     end
 
     test "a denied connection flashes cancelled and needs no state", %{user: user} do
@@ -83,7 +83,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
         conn = callback(user, state)
 
         assert Flash.get(conn.assigns.flash, :error) =~ "no longer valid"
-        refute Repo.get_by!(ConnectAccountSchema, user_id: user.id).stripe_account_id
+        refute Repo.get_by!(ConnectAccountSchema, user_id: user.id).provider_account_id
       end
     end
 
@@ -153,7 +153,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
 
       assert redirected_to(resumed) == "/dashboard/payments?return=1"
 
-      assert Repo.get_by!(ConnectAccountSchema, user_id: user.id).stripe_account_id ==
+      assert Repo.get_by!(ConnectAccountSchema, user_id: user.id).provider_account_id ==
                "acct_resumed"
     end
 
@@ -305,7 +305,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsControllerTest do
 
   defp refuse(:account_already_linked, user) do
     state = started_state(user)
-    insert(:connect_account, stripe_account_id: "acct_taken")
+    insert(:connect_account, provider_account_id: "acct_taken")
 
     expect_exchange("c1", "acct_taken")
 

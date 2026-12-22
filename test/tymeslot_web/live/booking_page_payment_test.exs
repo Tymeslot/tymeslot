@@ -154,7 +154,7 @@ defmodule TymeslotWeb.BookingPagePaymentTest do
       meeting: meeting,
       host_user_id: ctx.user.id,
       status: "failed",
-      stripe_checkout_session_id: "cs_TEST"
+      provider_checkout_id: "cs_TEST"
     )
   end
 end

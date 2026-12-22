@@ -17,7 +17,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
 
   test "revokes an account with no live row" do
     insert(:connect_account,
-      stripe_account_id: "acct_GONE",
+      provider_account_id: "acct_GONE",
       user: nil,
       status: :deleted,
       deleted_at: DateTime.utc_now(:second)
@@ -30,7 +30,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccountTest do
   end
 
   test "leaves an account that has been reconnected" do
-    insert(:connect_account, stripe_account_id: "acct_BACK")
+    insert(:connect_account, provider_account_id: "acct_BACK")
 
     # No OAuth stub: a request fails the job.
     assert :ok = perform_job(DeauthorizeConnectAccount, %{"stripe_account_id" => "acct_BACK"})

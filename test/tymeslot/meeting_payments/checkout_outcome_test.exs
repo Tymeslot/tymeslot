@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -46,8 +46,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
     insert(:booking_payment, %{
       meeting_id: meeting.id,
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_TEST",
       amount_cents: 5000,
       refunded_amount_cents: 0,
       application_fee_cents: 0,
@@ -95,21 +95,17 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
       insert(:booking_payment,
         meeting_id: meeting.id,
-        stripe_account_id: "acct_TEST",
+        provider_account_id: "acct_TEST",
         status: :pending,
         paid_at: nil
       )
 
       assert :ok =
-               FailAndExpire.handle(
-                 %{
-                   "id" => "evt_async_failed",
-                   "account" => "acct_TEST",
-                   "data" => %{"object" => %{"client_reference_id" => meeting.id}}
-                 },
-                 "checkout.session.async_payment_failed",
-                 :async_payment_failed
-               )
+               CheckoutSessionAsyncPaymentFailed.handle(%{
+                 "id" => "evt_async_failed",
+                 "account" => "acct_TEST",
+                 "data" => %{"object" => %{"client_reference_id" => meeting.id}}
+               })
 
       assert outcome(meeting) == :failed
     end

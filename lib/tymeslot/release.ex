@@ -327,13 +327,13 @@ defmodule Tymeslot.Release do
   end
 
   defp print_dispute_loss({:error, payment, reason}),
-    do: IO.puts("ERROR #{payment.id} #{payment.stripe_charge_id}: #{error_text(reason)}")
+    do: IO.puts("ERROR #{payment.id} #{payment.provider_charge_id}: #{error_text(reason)}")
 
   defp print_dispute_loss({written, payment, correction}) do
     IO.puts(
-      "#{dispute_loss_label(written)} #{payment.id} #{payment.stripe_charge_id} " <>
+      "#{dispute_loss_label(written)} #{payment.id} #{payment.provider_charge_id} " <>
         "lost #{correction.disputed_lost_cents}, refunds made " <>
-        "#{payment.stripe_refunded_cents} -> #{correction.stripe_refunded_cents}, refunded " <>
+        "#{payment.refunds_made_cents} -> #{correction.refunds_made_cents}, refunded " <>
         "#{payment.refunded_amount_cents} -> #{correction.refunded_amount_cents}"
     )
   end
@@ -441,7 +441,7 @@ defmodule Tymeslot.Release do
       "the charge's refunded total includes this refund, so it is between " <>
         "#{refund.amount_cents} and #{payment.amount_cents} (cents, Stripe's amount_refunded)"
 
-  defp refusal_text(:stripe_refund_taken, _refund, _payment, {:succeeded, stripe_id, _total}),
+  defp refusal_text(:provider_refund_taken, _refund, _payment, {:succeeded, stripe_id, _total}),
     do: "Stripe refund #{stripe_id} is already recorded on another refund"
 
   defp refusal_text(reason, _refund, _payment, _outcome), do: error_text(reason)
@@ -450,13 +450,13 @@ defmodule Tymeslot.Release do
     IO.puts(
       "#{label} refund #{refund.id} #{refund.status} (#{refund.source}): " <>
         "#{refund.amount_cents} cents, attempt #{refund.attempt}, " <>
-        "stripe refund #{refund.stripe_refund_id || "none"}, " <>
+        "stripe refund #{refund.provider_refund_id || "none"}, " <>
         "failure code #{refund.failure_code || "none"}"
     )
 
     IO.puts(
       "#{label} payment #{payment.id} #{payment.status} (#{payment.currency}): " <>
-        "refunds made #{payment.stripe_refunded_cents}, lost in dispute " <>
+        "refunds made #{payment.refunds_made_cents}, lost in dispute " <>
         "#{payment.disputed_lost_cents}, refunded #{payment.refunded_amount_cents} " <>
         "of #{payment.amount_cents}"
     )

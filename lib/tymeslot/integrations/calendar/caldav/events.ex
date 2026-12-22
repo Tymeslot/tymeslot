@@ -36,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
     Breaker,
     ConditionalWrite,
     ConflictResolution,
+    EventListing,
     EventProcessor,
     FreeBusy,
     Http,
@@ -47,6 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
 
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ICalBuilder
+  alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
 
   require Logger
 
@@ -54,17 +56,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   Fetches events from a calendar within the given time range.
 
   Applies retry logic for transient failures — reads are safe to retry.
-  Returns parsed event maps with domain fields (`uid`, `summary`, etc.).
+  Returns parsed event maps with domain fields (`uid`, `summary`, etc.), read
+  as `CalDAV.EventListing` describes.
   """
   @spec fetch_events(Base.client(), String.t(), DateTime.t(), DateTime.t(), keyword()) ::
           {:ok, list(XmlHandler.parsed_event())} | {:error, Base.error_reason()}
   def fetch_events(client, calendar_path, start_time, end_time, opts \\ []) do
+    deadline = EventListing.deadline()
+
     report(
       client,
       calendar_path,
       XmlHandler.build_calendar_query(start_time, end_time),
       opts,
-      {207, &XmlHandler.parse_calendar_query/1}
+      {207, &EventListing.read(client, calendar_path, &1, deadline)}
     )
   end
 
@@ -117,7 +122,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
             Logger.warning("CalDAV REPORT returned unexpected status",
               status: status,
               expected: expected,
-              url: url,
+              url: HttpLogging.loggable_url(url, include_path: true),
               provider: Map.get(client, :provider, :caldav)
             )
 
@@ -579,6 +584,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
           {:ok, [map()]} | {:error, :not_found} | {:error, term()}
   def find_calendar_event(client, calendar_path, uid) do
     url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
+    deadline = EventListing.deadline()
 
     # As in `fetch_calendar_event/4`, a missing calendar travels back through
     # the breaker as a success.
@@ -587,9 +593,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
         case Http.report(url, client.username, client.password, XmlHandler.build_uid_query(uid),
                max_response_bytes: Base.max_report_bytes()
              ) do
-          {:ok, %Req.Response{body: body}} -> XmlHandler.parse_calendar_query(body)
-          {:error, reason} when reason in [:not_found, :gone] -> {:ok, []}
-          {:error, reason} -> {:error, reason}
+          {:ok, %Req.Response{body: body}} ->
+            EventListing.read(client, calendar_path, body, deadline)
+
+          {:error, reason} when reason in [:not_found, :gone] ->
+            {:ok, []}
+
+          {:error, reason} ->
+            {:error, reason}
         end
       end)
 

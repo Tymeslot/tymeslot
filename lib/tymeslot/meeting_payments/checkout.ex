@@ -1,6 +1,6 @@
 defmodule Tymeslot.MeetingPayments.Checkout do
   @moduledoc """
-  Taking a payment for a booking: opening the Stripe Checkout for a meeting,
+  Taking a payment for a booking: opening the checkout for a meeting,
   a paid series or a held group seat, recognising a guest back from it,
   abandoning it, reading its outcome, and releasing the booking held while
   it was open.
@@ -43,9 +43,9 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate announce_expired(meeting), to: HeldMeetings
 
   @doc """
-  Creates a Stripe Checkout Session for an `awaiting_payment` meeting.
+  Creates a checkout for an `awaiting_payment` meeting.
 
-  Returns the Stripe-hosted checkout URL and the persisted `booking_payment` row.
+  Returns the checkout's URL and the persisted `booking_payment` row.
   """
   @spec create_checkout_session(MeetingSchema.t()) ::
           {:ok, CheckoutSessions.create_result()} | {:error, term()}
@@ -54,7 +54,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
     as: :create_session_for_booking
 
   @doc """
-  Opens a Stripe Checkout for a held group seat. See
+  Opens a checkout for a held group seat. See
   `CheckoutSessions.create_session_for_seat_hold/1`.
   """
   @spec create_seat_checkout_session(SeatHoldSchema.t()) ::
@@ -76,7 +76,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate fail_seat_payment(hold_id), to: SeatHoldCheckouts
 
   @doc """
-  Opens one Stripe Checkout for every session of a paid series, held
+  Opens one checkout for every session of a paid series, held
   `awaiting_payment`, at the series' unit price times its sessions. See
   `CheckoutSessions.create_session_for_series/1`.
   """
@@ -109,7 +109,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate returned_from_seat_checkout?(hold_id, return_token), to: CheckoutSessions
 
   @doc """
-  Expires the open Stripe Checkout of a booking its guest has just left, so
+  Expires the open checkout of a booking its guest has just left, so
   its hold ends now rather than at the checkout's timeout. See
   `CheckoutSessions.abandon_checkout/1`.
   """
@@ -117,7 +117,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate abandon_checkout(meeting_id), to: CheckoutSessions
 
   @doc """
-  Schedules the end of the open Stripe Checkout of a booking being
+  Schedules the end of the open checkout of a booking being
   cancelled while it awaits payment, inside the cancelling transaction. See
   `CheckoutSessions.schedule_close/1`.
   """
@@ -138,7 +138,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate abandon_released_seat_holds(holds), to: SeatHoldCheckouts
 
   @doc """
-  What an attendee returning from Stripe Checkout should be told about their
+  What an attendee returning from checkout should be told about their
   booking: still `:processing`, `:failed`, `:awaiting_approval`, `:declined`,
   `:expired`, `:confirmed` or `:cancelled`. See `CheckoutOutcome` for the rules.
   """
@@ -147,7 +147,7 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   defdelegate checkout_outcome(payment, meeting), to: CheckoutOutcome, as: :classify
 
   @doc """
-  What a booker returning from a held group seat's Stripe Checkout should be
+  What a booker returning from a held group seat's checkout should be
   told, judged by the hold rather than the shared meeting: still
   `:processing`, `:confirmed`, `:cancelled`, `:moved`, `:failed` or
   `:expired`. See `CheckoutOutcome.classify_seat/2` for the rules.

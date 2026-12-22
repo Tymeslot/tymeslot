@@ -127,15 +127,16 @@ No add-ons and no per-feature upsells: self-hosted gets all of it.
 
 | | What you get |
 |---|---|
-| **Booking pages** | Four themes (Quill, Rhythm, Paper, Folio), custom colours and backgrounds, white-label. Guests need no account and see their own language and time zone. |
-| **Meeting types** | Durations, custom questions, booking limits, approval before confirming, several locations per type for the guest to pick from. |
+| **Booking pages** | Four themes (Quill, Rhythm, Paper, Folio), custom colours and backgrounds, white-label. Up to ten extra pages for different audiences, each with its own address, theme, texts and meeting types. Guests need no account and see their own language and time zone. |
+| **Meeting types** | Durations, group bookings (several guests per slot), recurring bookings (a series of sessions in one go), custom questions, booking limits, approval before confirming, several locations per type for the guest to pick from. |
 | **Availability** | Named schedules with hours, breaks and date overrides; buffers, minimum notice and booking window per type. |
 | **Calendars** | Two-way sync with Google, Outlook, iCloud and any CalDAV server (Nextcloud, Radicale, Zimbra, Baikal, mailbox.org). A conflict anywhere blocks the slot everywhere. Full in-app calendar. |
 | **Video & location** | Rooms created automatically on Google Meet, Teams, Zoom, Jitsi, MiroTalk, kMeet, Whereby or Nextcloud Talk; in person, phone or a custom link. |
 | **Emails** | Branded, responsive templates with an `.ics` invite, configurable reminders, cancel or reschedule links that need no login, and optional custom email senders for scheduling email. [Setup →](docs/CUSTOM_SENDER.md) |
-| **Automation** | `meeting_created`, `meeting_cancelled` and `meeting_rescheduled` webhooks (HMAC-signed) for n8n, Zapier, Make or your backend; Slack and Telegram notifications. |
+| **Automation** | HMAC-signed webhooks for eleven events, such as `meeting.created`, `meeting.cancelled` and `meeting.rescheduled`, for n8n, Zapier, Make or your backend; Slack and Telegram notifications. |
 | **Embed** | Inline, popup or floating button. Tokens are signed and domain-locked. |
 | **Payments** | Optional paid bookings through Stripe Connect, off by default and fee-free for self-hosters. [Setup →](https://tymeslot.app/docs/stripe-self-hosting?utm_source=github&utm_medium=readme&utm_campaign=core) |
+| **Analytics** | Cookieless booking-page visits, sources and conversion, off until you switch it on in the [admin settings](docs/ADMIN.md). |
 | **Sign-in & admin** | Email and password, Google, GitHub, generic OAuth/OIDC (Keycloak, Authentik, Okta, Azure AD). Toggle registration and password sign-in from `/admin` without a redeploy. |
 | **Privacy & security** | No third-party trackers or pixels, credentials encrypted at rest, rate-limited public endpoints, CSRF protection and signed tokens. |
 | **Languages** | English, German, French, Italian, Czech, Polish, Ukrainian, Brazilian and European Portuguese, and Spanish, across the dashboard, booking pages and every email; Dutch on booking pages and in the emails your guests receive. |
@@ -173,8 +174,8 @@ Same product either way. Self-hosted is not a trial edition: it gets every featu
 | **Setup** | One Docker command | Sign up, nothing to install |
 | **Hosting & data** | Your server, your database | Hosted in the EU |
 | **Updates & backups** | You run them | Done for you |
-| **Support** | Community, through [issues](https://github.com/tymeslot/tymeslot/issues) | Priority |
-| | **[Self-host now ↑](#self-host)** | **[Try it free →](https://tymeslot.app?utm_source=github&utm_medium=readme&utm_campaign=core)**<br /><sub>7-day Pro trial, no card</sub> |
+| **Support** | Community, through [issues](https://github.com/tymeslot/tymeslot/issues) | Priority on Pro |
+| | **[Self-host now ↑](#self-host)** | **[Try it free →](https://tymeslot.app?utm_source=github&utm_medium=readme&utm_campaign=core)**<br /><sub>Free plan without a card · 7-day Pro trial</sub> |
 
 <a id="faq"></a>
 

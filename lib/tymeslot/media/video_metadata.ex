@@ -13,9 +13,15 @@ defmodule Tymeslot.Media.VideoMetadata do
   `Tymeslot.Media.VideoMetadata.Mp4` and `Tymeslot.Media.VideoMetadata.Webm`.
 
   A file that is neither, or whose structure does not parse to the end, is
-  refused rather than stored with metadata nobody could vouch for.
+  refused rather than stored with metadata nobody could vouch for. So is one
+  built of more structures than a video holds
+  (`Tymeslot.Media.VideoMetadata.Walk`).
+
+  Strips run one at a time on each node, as image strips do: walking a long
+  recording takes seconds of disk reads.
   """
 
+  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Media.VideoMetadata.Mp4
   alias Tymeslot.Media.VideoMetadata.Webm
 
@@ -28,7 +34,11 @@ defmodule Tymeslot.Media.VideoMetadata do
   @type reader :: (non_neg_integer(), non_neg_integer() ->
                      {:ok, binary()} | :eof | {:error, term()})
 
-  @type error :: :unsupported_container | :malformed | File.posix()
+  @type error ::
+          :unsupported_container | :malformed | :too_many_elements | :busy | File.posix()
+
+  @lock_key {:video_metadata, :strip}
+  @lock_wait_ms 30_000
 
   @zero_chunk_bytes 65_536
 
@@ -57,9 +67,13 @@ defmodule Tymeslot.Media.VideoMetadata do
 
   Returns `{:ok, :stripped}` when something was removed and `{:ok, :unchanged}`
   when the file carried nothing to remove, so running it twice is harmless.
+  Returns `{:error, :busy}` when other strips kept this one waiting longer
+  than 30 seconds.
   """
   @spec strip(Path.t()) :: {:ok, :stripped | :unchanged} | {:error, error()}
-  def strip(path) do
+  def strip(path), do: Lock.with_slot(@lock_key, @lock_wait_ms, fn -> do_strip(path) end)
+
+  defp do_strip(path) do
     case File.open(path, [:read, :write, :binary, :raw], &strip_open_file/1) do
       {:ok, result} -> result
       {:error, reason} -> {:error, reason}

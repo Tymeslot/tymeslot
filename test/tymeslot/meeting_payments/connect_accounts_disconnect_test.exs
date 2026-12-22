@@ -43,7 +43,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
     test "is reported as disconnected only when there was a Stripe account to remove" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_TEL")
+      insert(:connect_account, user: user, provider_account_id: "acct_TEL")
       ref = TelemetryCapture.attach([@connect_event])
 
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
@@ -55,7 +55,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
     test "report: false removes the account without counting a disconnect" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_QUIET")
+      insert(:connect_account, user: user, provider_account_id: "acct_QUIET")
       ref = TelemetryCapture.attach([@connect_event])
 
       assert {:ok, _result} = MeetingPayments.disconnect(user, report: false)
@@ -87,7 +87,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       payment =
         insert(:booking_payment,
           host_user_id: user.id,
-          stripe_checkout_session_id: "cs_race_test",
+          provider_checkout_id: "cs_race_test",
           status: :pending
         )
 
@@ -119,7 +119,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       insert(:booking_payment,
         host_user_id: user.id,
         meeting: meeting,
-        stripe_checkout_session_id: "cs_LEGACY",
+        provider_checkout_id: "cs_LEGACY",
         status: :pending
       )
 
@@ -146,7 +146,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
           meeting: meeting,
           seat_hold_id: hold.id,
           seat_payment: true,
-          stripe_checkout_session_id: "cs_SEAT_OPEN",
+          provider_checkout_id: "cs_SEAT_OPEN",
           status: :pending
         )
 
@@ -200,7 +200,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_OA",
+        provider_account_id: "acct_OA",
         oauth_connected_at: DateTime.utc_now(:second)
       )
 
@@ -215,7 +215,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
 
     test "disconnecting a legacy account schedules its revocation too" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_LEG")
+      insert(:connect_account, user: user, provider_account_id: "acct_LEG")
 
       assert {:ok, _result} = ConnectAccountRetirement.disconnect(user)
 
@@ -239,7 +239,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       assert %{success: 1, failure: 0} =
                Oban.drain_queue(queue: :payments, with_scheduled: true)
 
-      assert ConnectAccountQueries.live_for_user(user.id).stripe_account_id == "acct_DROPPED"
+      assert ConnectAccountQueries.live_for_user(user.id).provider_account_id == "acct_DROPPED"
     end
 
     test "a later disconnect pushes back a revocation still pending" do

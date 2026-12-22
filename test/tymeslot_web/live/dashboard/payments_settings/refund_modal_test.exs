@@ -32,7 +32,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
         meeting_type_name: "Consult",
         amount_cents: 5000,
         refunded_amount_cents: 1500,
-        stripe_refunded_cents: 1500,
+        refunds_made_cents: 1500,
         currency: "eur",
         pending_refund_cents: 0
       }
@@ -92,7 +92,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
         render_modal(
           payment(
             refunded_amount_cents: 10_000,
-            stripe_refunded_cents: 4_000,
+            refunds_made_cents: 4_000,
             disputed_lost_cents: 6_000
           )
         )
@@ -107,7 +107,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
         render_modal(
           payment(
             refunded_amount_cents: 10_000,
-            stripe_refunded_cents: 10_000,
+            refunds_made_cents: 10_000,
             disputed_lost_cents: 10_000
           )
         )
@@ -125,7 +125,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
     end
 
     test "the refund dialog wording is unchanged without a dispute" do
-      html = render_modal(payment(refunded_amount_cents: 4_000, stripe_refunded_cents: 4_000))
+      html = render_modal(payment(refunded_amount_cents: 4_000, refunds_made_cents: 4_000))
 
       assert html =~ ~r/Already refunded:\s*<strong>€40.00<\/strong>/
       refute html =~ "dispute"
@@ -136,7 +136,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.RefundModalTest do
         render_modal(
           payment(
             refunded_amount_cents: 2_000,
-            stripe_refunded_cents: 2_000,
+            refunds_made_cents: 2_000,
             pending_refund_cents: 3_000
           )
         )
