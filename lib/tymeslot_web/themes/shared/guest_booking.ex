@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
   alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Scheduling.RescheduleContext
   alias Tymeslot.Scheduling.SeatMoveContext
   alias Tymeslot.Security.FieldValidators.EmailValidator
   alias TymeslotWeb.Components.MeetingUtils
@@ -153,10 +154,13 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
 
   defp unnamed_guests(%{series: %{}}), do: 0
 
-  # A seat move keeps the guests its booking came with; the form does not ask
-  # for them again.
+  # Moving a seat or a meeting keeps the guests its booking came with; the form
+  # does not ask for them again.
   defp unnamed_guests(%{seat_move_context: %SeatMoveContext{seat: %{participant: participant}}}),
     do: participant.unnamed_guests
+
+  defp unnamed_guests(%{reschedule_context: %RescheduleContext{meeting: meeting}}),
+    do: meeting.unnamed_guests
 
   defp unnamed_guests(assigns), do: assigns[:guest_count] || 0
 
