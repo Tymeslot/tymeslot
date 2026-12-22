@@ -100,6 +100,33 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderTest do
       assert String.contains?(message, "Connection test failed")
     end
 
+    test "tells the owner the status, and gives a background health probe the status itself" do
+      config = valid_token_config()
+
+      expect(HTTPClientMock, :request, 2, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 403, body: google_403("insufficientPermissions")}}
+      end)
+
+      assert {:error, "Connection test failed: HTTP 403" <> _rest} =
+               GoogleMeetProvider.perform_connection_test(config)
+
+      assert {:error, {:http_error, 403, _message}} =
+               config
+               |> Map.put(:connection_test_scope, :background)
+               |> GoogleMeetProvider.perform_connection_test()
+    end
+
+    test "reports a 403 Google throttled with as a 429, so it is not counted as permanent" do
+      expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 403, body: google_403("rateLimitExceeded")}}
+      end)
+
+      assert {:error, {:http_error, 429, _message}} =
+               valid_token_config()
+               |> Map.put(:connection_test_scope, :background)
+               |> GoogleMeetProvider.perform_connection_test()
+    end
+
     test "returns error when API returns malformed JSON in connection test" do
       config = valid_token_config()
 
@@ -139,6 +166,16 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderTest do
 
       assert {:ok, _result} = GoogleMeetProvider.perform_connection_test(config)
     end
+  end
+
+  defp google_403(reason) do
+    Jason.encode!(%{
+      "error" => %{
+        "code" => 403,
+        "message" => "Request refused.",
+        "errors" => [%{"reason" => reason}]
+      }
+    })
   end
 
   describe "create_join_url/5" do

@@ -246,6 +246,42 @@ defmodule Tymeslot.Integrations.HealthCheckTest do
     end
   end
 
+  # Only hard failures advance `consecutive_hard_failures`, which is what
+  # pauses an integration nobody repairs.
+  describe "a video probe refused for good" do
+    test "advances the hard failure streak for a Meet account without the scope" do
+      integration =
+        insert(:video_integration,
+          provider: "google_meet",
+          access_token: "token",
+          refresh_token: "refresh",
+          token_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour)
+        )
+
+      stub(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 403, body: "Forbidden"}}
+      end)
+
+      run_health_checks()
+      run_health_checks()
+
+      assert %{consecutive_hard_failures: 2} = health_status(:video, integration.id)
+    end
+
+    test "advances the hard failure streak for a MiroTalk base URL answering 404" do
+      integration = insert(:video_integration, provider: "mirotalk")
+
+      stub(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404}}
+      end)
+
+      run_health_checks()
+      run_health_checks()
+
+      assert %{consecutive_hard_failures: 2} = health_status(:video, integration.id)
+    end
+  end
+
   describe "health_states_for_user/1" do
     test "maps each kind's unhealthy, active integrations to their health state" do
       user = insert(:user)

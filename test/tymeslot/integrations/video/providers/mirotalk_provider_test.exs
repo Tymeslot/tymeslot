@@ -123,6 +123,23 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       assert {:error, {:unreachable, _message}} = MiroTalkProvider.perform_connection_test(config)
     end
 
+    test "keeps the status of a 404, but not of a 403, for a background health probe" do
+      config = %{
+        api_key: "test_key",
+        base_url: "https://mirotalk.example.com",
+        connection_test_scope: :background
+      }
+
+      for {status, tag} <- [{404, :http_error}, {403, :unreachable}] do
+        expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _http_opts ->
+          {:ok, %Req.Response{status: status}}
+        end)
+
+        assert {:error, reason} = MiroTalkProvider.perform_connection_test(config)
+        assert elem(reason, 0) == tag
+      end
+    end
+
     test "tags a rejected base URL as :unreachable without touching the network" do
       config = %{api_key: "test_key", base_url: "not a url"}
 

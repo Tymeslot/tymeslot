@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Infrastructure.Logging.Redactor
+  alias Tymeslot.Integrations.Calendar.Google.ApiStatus
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.HttpAuth
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
@@ -189,11 +190,27 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
     else
       {:error, reason} ->
         Logger.error("Google Meet connection test failed", reason: Redactor.redact(reason))
-
-        {:error,
-         dgettext("integrations_video", "Connection test failed: %{reason}", reason: reason)}
+        {:error, test_failure(reason, config)}
     end
   end
+
+  # The scheduled health probe classifies a failure by its status
+  # (`HealthCheck.ErrorAnalysis`); a test the owner asked for is read by them.
+  defp test_failure({:http_error, _status, _message} = reason, %{
+         connection_test_scope: :background
+       }),
+       do: reason
+
+  defp test_failure({:http_error, status, _message}, _config) do
+    test_failure_message(
+      dgettext("integrations_video", "HTTP %{status} (see logs for details)", status: status)
+    )
+  end
+
+  defp test_failure(reason, _config), do: test_failure_message(reason)
+
+  defp test_failure_message(reason),
+    do: dgettext("integrations_video", "Connection test failed: %{reason}", reason: reason)
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   defdelegate build_config(integration, decrypted, opts), to: OAuthCredentials
@@ -388,12 +405,23 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
       {:error, :malformed_response} ->
         {:error, dgettext("integrations_video", "Invalid JSON response from Google Calendar API")}
 
-      {:error, {:http_error, status, _message}} ->
-        {:error,
-         dgettext("integrations_video", "HTTP %{status} (see logs for details)", status: status)}
+      {:error, {:http_error, 403, message}} ->
+        {:error, {:http_error, forbidden_status(response), message}}
+
+      {:error, {:http_error, _status, _message}} = error ->
+        error
 
       {:error, reason} ->
         {:error, inspect(reason)}
+    end
+  end
+
+  # Google also answers 403 when it throttles, which clears by itself; that
+  # one is reported as the 429 it stands for.
+  defp forbidden_status(response) do
+    case ApiStatus.classify(response) do
+      {:error, :rate_limited, _message} -> 429
+      _refused -> 403
     end
   end
 
