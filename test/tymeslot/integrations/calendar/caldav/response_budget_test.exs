@@ -115,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ResponseBudgetTest do
       assert XmlHandler.parse_calendar_query(padded(@calendar_query_xml, @report_budget + 1)) ==
                {:error, "Failed to parse calendar query response"}
 
-      assert {:ok, [%{uid: "meeting-abc@example.com"}]} =
+      assert {:ok, %{events: [%{uid: "meeting-abc@example.com"}]}} =
                XmlHandler.parse_calendar_query(padded(@calendar_query_xml, @report_budget))
     end
   end

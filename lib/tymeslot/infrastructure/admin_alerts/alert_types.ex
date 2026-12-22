@@ -25,6 +25,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   @registry %{
     calendar_sync_error: %{category: "Calendar", severity: :error},
     invalid_calendar_event: %{category: "Calendar", severity: :warning},
+    calendar_channels_silent: %{category: "Calendar", severity: :warning},
     integration_health_failure: %{category: "System", severity: :error},
     integration_health_recovery: %{category: "System", severity: :info},
     oban_queue_stuck: %{category: "Queue", severity: :error},

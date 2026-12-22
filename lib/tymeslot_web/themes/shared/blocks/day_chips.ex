@@ -26,6 +26,8 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChips do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias TymeslotWeb.Live.Scheduling.CalendarHelpers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
@@ -82,6 +84,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChips do
         <% @availability_status == :error -> %>
           <p class="day-chips__error" role="status">
             {dgettext("booking", "Calendar is loading slowly")}
+            <.retry_availability target={@target} />
           </p>
         <% is_nil(@availability) or @availability == :loading or @availability_status == :loading -> %>
           <p class="day-chips__loading" role="status">

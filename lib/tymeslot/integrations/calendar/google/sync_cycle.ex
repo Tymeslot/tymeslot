@@ -37,6 +37,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
@@ -88,6 +89,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           calendar_integration_id: integration.id,
           event_count: event_count
         )
+
+        PushSilence.observe(integration, Enum.map(events, & &1["updated"]))
 
         relist =
           if Keyword.get(opts, :list_booking_calendar, false),

@@ -194,9 +194,10 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
        "CalDAV integration has no calendar selected — user action required",
        "CalDAV server returned a server error; the next scheduled sync will retry",
        "CalDAV server did not respond; the next scheduled sync will retry",
-       "CalDAV server returned more data than Tymeslot can process at once"
+       "CalDAV server returned more data than Tymeslot can process at once",
+       "CalDAV deletion circuit breaker refused a suspicious bulk deletion"
      ],
-     recorded: ["CalDAV deletion circuit breaker refused a suspicious bulk deletion"]},
+     recorded: []},
     {Workers.SyncExchangeCalendarWorker,
      expected: [
        "Integration not found",

@@ -28,6 +28,7 @@ defmodule Tymeslot.Release do
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Repo
+  alias Tymeslot.ThemeCustomizations.LowVideoSweep
 
   @doc """
   Runs every pending migration of `app`'s repos (its `:ecto_repos`), each
@@ -217,6 +218,31 @@ defmodule Tymeslot.Release do
   """
   @spec strip_upload_metadata() :: UploadMetadataSweep.report()
   def strip_upload_metadata, do: UploadMetadataSweep.run()
+
+  @doc """
+  Deletes the low-quality copies of uploaded theme videos that no browser
+  plays. See `Tymeslot.ThemeCustomizations.LowVideoSweep`.
+
+  The sweep runs once by itself after the upgrade that introduced it; this is
+  for running it again, for instance after restoring an old uploads backup.
+
+      bin/tymeslot rpc 'Tymeslot.Release.delete_low_quality_videos()'
+
+  Prints how many files were deleted and the space freed, which `rpc` shows
+  in the caller's terminal, and returns them.
+  """
+  @spec delete_low_quality_videos() :: LowVideoSweep.report()
+  def delete_low_quality_videos do
+    ensure_running!()
+    report = LowVideoSweep.run()
+
+    IO.puts(
+      "low-quality videos deleted: #{report.deleted}, bytes freed: #{report.freed_bytes}, " <>
+        "not deleted: #{report.failed}"
+    )
+
+    report
+  end
 
   @doc """
   Checks that outbound HTTP goes through the configured proxy, and prints a

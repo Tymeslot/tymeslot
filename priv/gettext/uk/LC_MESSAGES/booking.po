@@ -33,6 +33,7 @@ msgstr "Доступний час"
 msgid "Bookings available up to %{advance}"
 msgstr "Період бронювання наперед: %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
@@ -709,6 +710,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Не вдалося відкрити цей крок. Спробуйте ще раз."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Спробувати ще раз"

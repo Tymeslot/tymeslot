@@ -55,11 +55,34 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerUnreadableDataTest do
   test "a resource that is iCalendar without an event was read" do
     todo = calendar_data("BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t\nEND:VTODO\nEND:VCALENDAR")
 
-    assert XmlHandler.parse_calendar_query(multistatus([resource("todo", todo)])) == {:ok, []}
+    assert XmlHandler.parse_calendar_query(multistatus([resource("todo", todo)])) ==
+             {:ok,
+              %{
+                events: [],
+                read_hrefs: ["/calendars/user/personal/todo.ics"],
+                unreadable_hrefs: []
+              }}
+  end
 
-    assert XmlHandler.parse_calendar_query(
-             multistatus([resource("todo", todo), resource("empty", "<C:calendar-data/>")])
-           ) == {:ok, []}
+  test "names the resources it could not read beside the ones it could" do
+    todo = calendar_data("BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:t\nEND:VTODO\nEND:VCALENDAR")
+
+    xml =
+      multistatus([
+        resource("todo", todo),
+        resource("empty", "<C:calendar-data/>"),
+        resource("garbled", calendar_data("not iCalendar"))
+      ])
+
+    assert {:ok, %{events: [], read_hrefs: read, unreadable_hrefs: unreadable}} =
+             XmlHandler.parse_calendar_query(xml)
+
+    assert read == ["/calendars/user/personal/todo.ics"]
+
+    assert unreadable == [
+             "/calendars/user/personal/empty.ics",
+             "/calendars/user/personal/garbled.ics"
+           ]
   end
 
   # How a WebDAV server says that it cut its answer short.

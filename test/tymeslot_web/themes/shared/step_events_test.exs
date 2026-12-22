@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
     {:schedule, "select_slot", %{"date" => "2027-01-05", "time" => "10:00 AM"},
      {:select_slot, {"2027-01-05", "10:00 AM"}}},
     {:schedule, "first_available_week", %{}, {:first_available_week, nil}},
+    {:schedule, "retry_availability", %{}, {:retry_availability, nil}},
     {:schedule, "back_step", %{}, {:back_step, nil}},
     {:schedule, "next_step", %{}, {:next_step, nil}},
     {:booking, "validate", %{"booking" => %{"name" => "A"}}, {:validate, %{"name" => "A"}}},

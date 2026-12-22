@@ -40,7 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncSchedule do
   # A CalDAV sync skips collections and events it judges unchanged, so a
   # change those checks miss would stay missed; a full fetch once a day
   # recovers it. Its reconcile transaction is atomic
-  # (`SyncReconciler.process_full_fetch/6`), so the cache always commits
+  # (`SyncReconciler.process_full_fetch/7`), so the cache always commits
   # cleanly and a slow cadence does not risk persistent drift.
   @full_fetch_interval_seconds 24 * 3600
 

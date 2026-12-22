@@ -33,6 +33,7 @@ msgstr "Horários disponíveis"
 msgid "Bookings available up to %{advance}"
 msgstr "Agendamentos disponíveis %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
@@ -703,6 +704,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Não foi possível abrir esta etapa. Tente novamente."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Tentar novamente"

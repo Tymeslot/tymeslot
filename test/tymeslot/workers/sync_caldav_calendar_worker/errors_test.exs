@@ -408,6 +408,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.ErrorsTest do
                })
 
       assert reason =~ "circuit breaker"
+      # Nor is it recorded in error tracking: nobody has anything to fix.
+      assert SyncCalDavCalendarWorker.expected_outcome?(reason)
 
       # The cache survived and the sync token was not advanced.
       assert {:ok, _event} =

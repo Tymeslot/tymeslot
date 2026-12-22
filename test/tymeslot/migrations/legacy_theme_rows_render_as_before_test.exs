@@ -71,7 +71,6 @@ defmodule Tymeslot.Migrations.LegacyThemeRowsRenderAsBeforeTest do
     {"/uploads/7/2/backgrounds/clip-desktop.webm", "video/webm", "(min-width: 1024px)"},
     {"/uploads/7/2/backgrounds/clip-desktop.mp4", "video/mp4", "(min-width: 1024px)"},
     {"/uploads/7/2/backgrounds/clip-mobile.mp4", "video/mp4", "(max-width: 1023px)"},
-    {"/uploads/7/2/backgrounds/clip-low.mp4", "video/mp4", "(max-width: 480px)"},
     {"/uploads/7/2/backgrounds/clip.mp4", "video/mp4", nil}
   ]
 

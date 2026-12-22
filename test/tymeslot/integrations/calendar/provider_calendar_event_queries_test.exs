@@ -150,7 +150,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
     end
   end
 
-  describe "list_uids_in_range/4" do
+  describe "list_refs_in_range/5" do
     test "returns uid of timed event overlapping the range" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user)
@@ -165,14 +165,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
         )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
           cutoff
         )
 
-      assert result == [event.uid]
+      assert result == [{event.uid, event.provider_event_id}]
     end
 
     test "does not return timed event outside the range" do
@@ -188,7 +188,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
       )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
@@ -215,14 +215,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
         )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
           cutoff
         )
 
-      assert result == [event.uid]
+      assert result == [{event.uid, event.provider_event_id}]
     end
 
     test "does not return all-day event outside the range" do
@@ -241,7 +241,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
       )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
@@ -265,7 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
       )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
@@ -298,7 +298,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
       )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
@@ -306,7 +306,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
           "/calendars/work/"
         )
 
-      assert result == [matching.uid]
+      assert result == [{matching.uid, matching.provider_event_id}]
     end
 
     test "calendar_path with underscores is treated literally, not as a wildcard" do
@@ -334,7 +334,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
       )
 
       result =
-        ProviderCalendarEventQueries.list_uids_in_range(
+        ProviderCalendarEventQueries.list_refs_in_range(
           integration.id,
           ~U[2026-06-01 00:00:00Z],
           ~U[2026-06-30 23:59:59Z],
@@ -342,7 +342,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventCacheQueriesTest do
           "/calendars/my_calendar/"
         )
 
-      assert result == [matching.uid]
+      assert result == [{matching.uid, matching.provider_event_id}]
     end
   end
 

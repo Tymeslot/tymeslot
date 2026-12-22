@@ -29,6 +29,8 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.NextSlots do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias Phoenix.LiveView.JS
   alias TymeslotWeb.Live.Scheduling.{CalendarHelpers, WeekSlots}
   alias TymeslotWeb.Themes.Shared.Blocks.DayChips
@@ -82,7 +84,10 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.NextSlots do
       </div>
       <%= case @state do %>
         <% :error -> %>
-          <p class="next-slots__error">{@error}</p>
+          <p class="next-slots__error">
+            {@error}
+            <.retry_availability target={@target} message={@error} />
+          </p>
         <% :loading -> %>
           <p class="next-slots__loading">{dgettext("booking", "Loading available times...")}</p>
         <% :loaded -> %>

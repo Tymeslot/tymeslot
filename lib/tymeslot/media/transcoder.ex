@@ -86,14 +86,6 @@ defmodule Tymeslot.Media.Transcoder do
       codec: "libx264",
       type: "video/mp4",
       media: "(max-width: 1023px)"
-    },
-    %{
-      suffix: "-low.mp4",
-      format: "mp4",
-      max_height: 480,
-      codec: "libx264",
-      type: "video/mp4",
-      media: "(max-width: 480px)"
     }
   ]
 

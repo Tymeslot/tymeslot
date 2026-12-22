@@ -243,16 +243,16 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
-  Returns UIDs of cached events for the given integration within a time window,
-  filtered to events synced before the given cutoff.
+  Returns `{uid, provider_event_id}` of cached events for the given integration
+  within a time window, filtered to events synced before the given cutoff.
 
   When `calendar_path` is provided, only events whose `provider_event_id` starts
   with that path are returned. This scopes deletion detection to a single calendar
   within a multi-calendar integration.
   """
-  @spec list_uids_in_range(integer(), DateTime.t(), DateTime.t(), DateTime.t(), String.t() | nil) ::
-          [String.t()]
-  def list_uids_in_range(
+  @spec list_refs_in_range(integer(), DateTime.t(), DateTime.t(), DateTime.t(), String.t() | nil) ::
+          [{String.t(), String.t() | nil}]
+  def list_refs_in_range(
         calendar_integration_id,
         range_start,
         range_end,
@@ -264,7 +264,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     |> where_overlapping_range(range_start, range_end)
     |> where([e], e.synced_at < ^synced_before)
     |> maybe_filter_calendar_path(calendar_path)
-    |> select([e], e.uid)
+    |> select([e], {e.uid, e.provider_event_id})
     |> Repo.all()
   end
 

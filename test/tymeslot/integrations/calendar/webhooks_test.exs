@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
   alias Tymeslot.Integrations.Calendar.Webhooks
@@ -63,6 +64,21 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
         )
 
       %{integration: integration}
+    end
+
+    test "forgets a change the channel had left unannounced: it works", %{
+      integration: integration
+    } do
+      integration
+      |> Changeset.change(unannounced_change_seen_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      Webhooks.handle_google_notification(
+        integration.google_channel_id,
+        integration.google_channel_secret
+      )
+
+      assert reload(integration).unannounced_change_seen_at == nil
     end
 
     test "enqueues a sync for the channel's integration and records the notification",
@@ -253,7 +269,7 @@ defmodule Tymeslot.Integrations.Calendar.WebhooksTest do
 
       Webhooks.handle_outlook_notifications([change_notification(integration)])
 
-      # The timestamp is what `DeadChannelAlertWorker` reads to spot a silent
+      # The timestamp is what `PushSilence` reads to spot a silent
       # channel, so a run of failed inserts must not read as a healthy one.
       assert reload(integration).last_outlook_notification_at == nil
     end

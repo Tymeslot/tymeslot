@@ -23,6 +23,8 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.AgendaIndex do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias Phoenix.LiveView.JS
   alias TymeslotWeb.Live.Scheduling.{CalendarHelpers, CalendarNavigation, WeekSlots}
   alias TymeslotWeb.Themes.Shared.Blocks.DayChips
@@ -86,7 +88,10 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.AgendaIndex do
       </div>
       <%= cond do %>
         <% @state == :error -> %>
-          <p class="agenda-index__error" role="status">{@error}</p>
+          <p class="agenda-index__error" role="status">
+            {@error}
+            <.retry_availability target={@target} message={@error} />
+          </p>
         <% @state == :loading -> %>
           <p class="agenda-index__loading" role="status">
             {dgettext("booking", "Loading available times...")}
