@@ -266,8 +266,9 @@ defmodule Tymeslot.Precommit.Runner do
   The warnings a step's output carries without failing it: one line per module
   over a soft limit of `CredoChecks.LargeModules` or `CredoChecks.WideModules`,
   found by the prefix both put at the start of the message (`@warning_marker`,
-  which their tests hold equal to the checks' own). Credo prints each issue's first line with a
-  gutter in front of the message, so the line is returned from the marker on.
+  which their tests hold equal to the checks' own). Credo prints each issue's
+  first line with a gutter in front of the message, so the line is returned
+  from the marker on.
   """
   @spec warnings(String.t()) :: [String.t()]
   def warnings(output) do

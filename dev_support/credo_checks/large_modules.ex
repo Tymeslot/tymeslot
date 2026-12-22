@@ -20,9 +20,10 @@ defmodule CredoChecks.LargeModules do
 
   ## What counts as a line of code
 
-  Blank lines, comment lines, `@moduledoc`, `@doc` and `@typedoc` do not count, so an explanation never has to be cut to bring a
-  module under the limit. Everything else does, including HEEx and other
-  strings: a line starting with `#` inside a heredoc is content, not a comment.
+  Blank lines, comment lines, `@moduledoc`, `@doc` and `@typedoc` do not count,
+  so an explanation never has to be cut to bring a module under the limit.
+  Everything else does, including HEEx and other strings: a line starting with
+  `#` inside a heredoc is content, not a comment.
 
   ## Configuration
 
