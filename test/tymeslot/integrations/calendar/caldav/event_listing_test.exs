@@ -115,6 +115,34 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     assert length(first_batch) == 100
   end
 
+  describe "a server that lists the calendar itself among its events" do
+    test "is read as an empty calendar when it lists nothing else" do
+      # A server may spell its own path otherwise than the stored one.
+      for itself <- [@path, "/calendars/user/personal", "/calendars/us%65r/personal/"] do
+        serve([{itself, ""}], with_data())
+
+        assert {itself, fetch()} == {itself, {:ok, []}}
+        assert Events.find_calendar_event(@client, @path, "a") == {:error, :not_found}
+      end
+
+      refute_received {:multiget, _path, _depth, _hrefs}
+    end
+
+    test "is asked for its events only" do
+      serve([{@path, ""}, {href("a"), ""}], with_data())
+
+      assert {:ok, [%{uid: "a"}]} = fetch()
+      assert_received {:multiget, _path, _depth, hrefs}
+      assert hrefs == [href("a")]
+    end
+
+    test "is still unreadable when an event beside it is" do
+      serve([{@path, ""}, {href("a"), "not a calendar"}], with_data())
+
+      assert fetch() == {:error, :unreadable_calendar_data}
+    end
+  end
+
   test "a listing with data in it, or with something else as data, asks nothing more" do
     serve([{href("a"), ical("a")}, {href("b"), ""}], with_data())
     assert {:ok, [%{uid: "a"}]} = fetch()

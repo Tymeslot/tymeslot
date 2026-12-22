@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.Utils.SafeXml
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape
+  alias Tymeslot.Utils.UriUtils
 
   @moduledoc """
   Secure XML parsing and building for CalDAV operations.
@@ -226,28 +227,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   `{:error, :unreadable_calendar_data}`: those events exist but are unknown,
   and an empty list would have the sync delete them and cancel the meetings
   linked to them. A resource that is iCalendar but holds no `VEVENT` was read.
+
+  Options:
+
+    * `:calendar_url` — the calendar asked. Some servers list it among its own
+      events, as the only resource when there are none; it is then left out.
+    * `:log_context` — metadata for the log line.
   """
   @spec parse_calendar_query(String.t(), keyword()) ::
           {:ok, list(parsed_event())} | {:error, :unreadable_calendar_data | String.t()}
-  def parse_calendar_query(xml_body, log_context \\ []) do
-    doc = parse_with_security(xml_body, CalDAVBase.max_report_bytes())
-
-    # Use namespace-agnostic XPath throughout — CalDAV servers use many different
-    # namespace prefixes (D:, d:, no prefix, C:, cal:, etc.). local-name() matching
-    # is the only portable approach across all server implementations.
+  def parse_calendar_query(xml_body, opts \\ []) do
     {readable, unreadable} =
-      doc
-      |> SafeXml.xpath(
-        ~x"//*[local-name()='response']"l,
-        href: ~x"./*[local-name()='href']/text()"s,
-        etag: ~x".//*[local-name()='getetag']/text()"s,
-        statuses: ~x".//*[local-name()='status']/text()"sl,
-        calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
-      )
+      xml_body
+      |> listed_resources(opts[:calendar_url])
       |> Enum.map(&{&1, ICalParser.parse(&1.calendar_data)})
       |> Enum.split_with(&match?({_resource, {:ok, _events}}, &1))
 
-    log_unreadable(Enum.map(unreadable, &elem(&1, 0)), length(readable), log_context)
+    log_unreadable(
+      Enum.map(unreadable, &elem(&1, 0)),
+      length(readable),
+      Keyword.get(opts, :log_context, [])
+    )
 
     if readable == [] and unreadable != [] do
       {:error, :unreadable_calendar_data}
@@ -258,6 +258,36 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     e ->
       Logger.error("XML parsing error", error: LogFormat.reason(e))
       {:error, "Failed to parse calendar query response"}
+  end
+
+  # Namespace-agnostic XPath throughout: CalDAV servers use many different
+  # prefixes (D:, d:, none, C:, cal:), so only local-name() matches them all.
+  defp listed_resources(xml_body, calendar_url) do
+    xml_body
+    |> parse_with_security(CalDAVBase.max_report_bytes())
+    |> SafeXml.xpath(
+      ~x"//*[local-name()='response']"l,
+      href: ~x"./*[local-name()='href']/text()"s,
+      etag: ~x".//*[local-name()='getetag']/text()"s,
+      status: ~x"./*[local-name()='status']/text()"s,
+      statuses: ~x".//*[local-name()='status']/text()"sl,
+      calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
+    )
+    |> Enum.reject(&calendar_itself?(&1, calendar_url))
+  end
+
+  # A status of its own, outside a propstat, is the server's verdict on the
+  # request (507 for an answer cut short), so that entry has to count.
+  defp calendar_itself?(%{status: ""} = resource, calendar_url) when is_binary(calendar_url) do
+    without_data?(resource) and
+      UriUtils.uri_safe_match?(collection_path(resource.href), collection_path(calendar_url))
+  end
+
+  defp calendar_itself?(_resource, _calendar_url), do: false
+
+  defp collection_path(url) do
+    with path when is_binary(path) <- URI.parse(String.trim(url)).path,
+         do: String.trim_trailing(path, "/")
   end
 
   # One response, one calendar resource, but not one event: a recurring event's
@@ -300,19 +330,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   defp without_data?(%{calendar_data: data}), do: String.trim(data) == ""
 
   @doc """
-  The hrefs of the resources a calendar-query response lists without any
-  calendar data, in its order. A resource whose data is there but is not
-  iCalendar is not among them: asking for it again brings the same data.
+  The hrefs of the resources a calendar-query response from `calendar_url`
+  lists without any calendar data, in its order. A resource whose data is there
+  but is not iCalendar is not among them: asking for it again brings the same.
   """
-  @spec hrefs_without_data(String.t()) :: [String.t()]
-  def hrefs_without_data(xml_body) do
+  @spec hrefs_without_data(String.t(), String.t()) :: [String.t()]
+  def hrefs_without_data(xml_body, calendar_url) do
     xml_body
-    |> parse_with_security(CalDAVBase.max_report_bytes())
-    |> SafeXml.xpath(
-      ~x"//*[local-name()='response']"l,
-      href: ~x"./*[local-name()='href']/text()"s,
-      calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
-    )
+    |> listed_resources(calendar_url)
     |> Enum.filter(&without_data?/1)
     |> Enum.map(&String.trim(&1.href))
     |> Enum.reject(&(&1 == ""))

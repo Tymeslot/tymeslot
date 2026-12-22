@@ -62,6 +62,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerUnreadableDataTest do
            ) == {:ok, []}
   end
 
+  # How a WebDAV server says that it cut its answer short.
+  test "a listing that holds only an error for the calendar itself is not an empty one" do
+    xml =
+      multistatus([
+        """
+        <D:response>
+          <D:href>/calendars/user/personal/</D:href>
+          <D:status>HTTP/1.1 507 Insufficient Storage</D:status>
+        </D:response>
+        """
+      ])
+
+    assert XmlHandler.parse_calendar_query(xml,
+             calendar_url: "https://caldav.example.com/calendars/user/personal/"
+           ) == {:error, :unreadable_calendar_data}
+  end
+
   test "logs the unreadable resources once, by count and never by content" do
     xml =
       multistatus([
@@ -70,7 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerUnreadableDataTest do
       ])
 
     LogCapture.attach(scope: :test)
-    XmlHandler.parse_calendar_query(xml, calendar_integration_id: 4_217)
+    XmlHandler.parse_calendar_query(xml, log_context: [calendar_integration_id: 4_217])
 
     assert_receive {:captured_log, %{level: :warning, meta: meta} = log}
     refute_receive {:captured_log, _second}, 50

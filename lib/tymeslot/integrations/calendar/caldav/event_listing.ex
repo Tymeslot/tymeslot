@@ -56,18 +56,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
       calendar_path: calendar_path
     ]
 
+    url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
+
     with {:error, :unreadable_calendar_data} = unreadable <-
-           XmlHandler.parse_calendar_query(body, log_context) do
-      case XmlHandler.hrefs_without_data(body) do
+           XmlHandler.parse_calendar_query(body, calendar_url: url, log_context: log_context) do
+      case XmlHandler.hrefs_without_data(body, url) do
         [] -> unreadable
-        hrefs -> fetch_by_href(client, calendar_path, hrefs, deadline, log_context)
+        hrefs -> fetch_by_href(client, url, hrefs, deadline, log_context)
       end
     end
   end
 
-  defp fetch_by_href(client, calendar_path, hrefs, deadline, log_context) do
-    url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
-
+  defp fetch_by_href(client, url, hrefs, deadline, log_context) do
     batches = Enum.chunk_every(hrefs, @batch_size)
 
     case fetch_batches(batches, &fetch_batch(client, url, &1, deadline, log_context)) do
@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
              timeout: timeout,
              max_response_bytes: Base.max_report_bytes()
            ) do
-      case XmlHandler.parse_calendar_query(body, log_context) do
+      case XmlHandler.parse_calendar_query(body, log_context: log_context) do
         # Judged over all the batches, so that one bad event alone in the last
         # of them does not fail a calendar that was otherwise read.
         {:error, :unreadable_calendar_data} -> {:ok, []}
