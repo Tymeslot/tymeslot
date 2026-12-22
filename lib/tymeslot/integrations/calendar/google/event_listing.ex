@@ -44,7 +44,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventListing do
 
   Each page goes through the Google circuit breaker unless `breaker: false`
   is given, for a caller that has never gone through it and handles errors
-  without a `{:error, :circuit_open}` clause. `instances_of:` a master's id
+  without a `{:error, :circuit_open}` clause. `quiet: true` leaves logging a
+  failed page to the caller. `instances_of:` a master's id
   lists that recurring event's instances (`events.instances`) in place of
   the calendar's events.
   """
@@ -53,7 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventListing do
   def fetch_all(token, calendar_id, base_params, opts \\ []) do
     request =
       if Keyword.get(opts, :breaker, true),
-        do: &CalendarCircuitBreaker.call(:google, &1),
+        do: &CalendarCircuitBreaker.with_breaker(:google, Keyword.take(opts, [:quiet]), &1),
         else: & &1.()
 
     path =

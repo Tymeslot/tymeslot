@@ -34,6 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   alias Tymeslot.Integrations.Calendar.CalDAV.{
     Base,
     Breaker,
+    Client,
     ConditionalWrite,
     ConflictResolution,
     EventListing,
@@ -100,7 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       Breaker.run(client, opts, fn ->
         url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
 
-        retry_opts = Base.retry_opts(opts)
+        retry_opts = [log_context: Client.log_context(client)] ++ Base.retry_opts(opts)
 
         report_opts =
           opts

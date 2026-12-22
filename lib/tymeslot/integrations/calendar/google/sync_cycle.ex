@@ -41,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Shared.FailureLevel
 
   @failures [:unauthorized, :booking_calendar_missing, :not_a_calendar_user, :circuit_open]
 
@@ -159,8 +160,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         error
 
+      # The level comes from `failure`: `classify/1` keeps only the message of
+      # a reason nobody acts on.
       {:error, reason} = error ->
-        Logger.error("Google Calendar read failed",
+        Logger.log(FailureLevel.of(failure), "Google Calendar read failed",
           calendar_integration_id: integration.id,
           phase: phase,
           error: LogFormat.reason(reason)
@@ -431,8 +434,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         :skipped
 
-      {:error, _type, reason} ->
-        Logger.error("Google Calendar secondary sync failed",
+      {:error, type, reason} ->
+        Logger.log(FailureLevel.of(type), "Google Calendar secondary sync failed",
           calendar_integration_id: integration.id,
           calendar_id: calendar_id,
           error: LogFormat.reason(reason)
@@ -441,7 +444,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         {:halt, {:error, reason}}
 
       {:error, reason} ->
-        Logger.error("Google Calendar secondary sync failed",
+        Logger.log(FailureLevel.of(reason), "Google Calendar secondary sync failed",
           calendar_integration_id: integration.id,
           calendar_id: calendar_id,
           error: LogFormat.reason(reason)

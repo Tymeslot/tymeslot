@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Utils.UriUtils
 
   @typedoc """
@@ -113,7 +114,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     range_now = DateTime.utc_now()
     {start_time, end_time} = Sync.window(range_now)
 
-    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time) do
+    # Every failure is logged below, or by the caller, with the integration.
+    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time, quiet: true) do
       {:ok, events} ->
         event_count = length(events)
 
@@ -128,13 +130,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       {:error, :not_found} ->
         :not_found
 
-      # Auth failures are reported upwards for the caller to act on, not
-      # logged here.
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      # Auth failures and an open breaker are reported upwards for the caller
+      # to act on, not logged here.
+      {:error, reason} when reason in [:unauthorized, :forbidden, :circuit_open] ->
         {:error, reason}
 
       {:error, reason} ->
-        Logger.error("CalDAV sync failed",
+        Logger.log(FailureLevel.of(reason), "CalDAV sync failed",
           calendar_integration_id: integration.id,
           phase: "full fetch",
           calendar_path: calendar_path,
@@ -157,6 +159,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       :ok ->
         State.put(integration, sync_token_opt(calendar_path, opts))
         :ok
+
+      # The reconciler has logged the refusal, with the counts behind it.
+      {:error, :suspicious_bulk_deletion} = refused ->
+        refused
 
       {:error, reason} ->
         Logger.error("CalDAV full fetch event processing failed; sync token NOT updated",

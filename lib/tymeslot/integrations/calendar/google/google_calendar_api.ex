@@ -409,7 +409,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
   Returns `{:ok, %{events: [...], next_sync_token: token}}` on success,
   `{:error, :gone, message}` when the sync token has expired (HTTP 410),
-  or another error tuple on failure.
+  or another error tuple on failure. Logging a failure is the caller's, here
+  and in `bootstrap_sync/1`.
   """
   @impl CalendarAPIBehaviour
   @spec list_events_incremental(CalendarIntegrationSchema.t()) ::
@@ -434,7 +435,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
       EventListing.fetch_all(
         token,
         calendar_id,
-        %{"syncToken" => sync_token, "singleEvents" => "true"}
+        %{"syncToken" => sync_token, "singleEvents" => "true"},
+        quiet: true
       )
     end)
   end
@@ -463,7 +465,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      EventListing.fetch_all(token, calendar_id, base)
+      EventListing.fetch_all(token, calendar_id, base, quiet: true)
     end)
   end
 

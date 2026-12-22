@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
   # Unused when `@scoped` (below) compiles the scoped branch out.
   alias Tymeslot.ProcessScope, warn: false
@@ -390,7 +391,8 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   end
 
   defp log_failure(reason, kind, context) do
-    Logger.error(
+    Logger.log(
+      FailureLevel.of(reason),
       prefixed(context, "Operation failed"),
       [service: label(kind), error: LogFormat.reason(reason)] ++ context
     )
