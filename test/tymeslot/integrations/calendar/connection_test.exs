@@ -2,9 +2,14 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
   use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Mox
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Connection
+  alias Tymeslot.Security.Encryption
 
   setup :verify_on_exit!
 
@@ -147,6 +152,26 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
                Connection.test_connection(server_integration(user, "caldav", ["/work/"]))
 
       assert requests() > 1
+    end
+
+    # The body is no calendar, so only a test that reads it can refuse it.
+    test "a background probe of a subscribed feed does not read it, a test somebody waits for does" do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      ReqTest.stub(:tymeslot_http, &Conn.send_resp(&1, 200, "not a calendar"))
+
+      integration =
+        CalendarIntegrationSchema.decrypt_credentials(
+          insert(:calendar_integration,
+            provider: "ics_url",
+            base_url: "https://feeds.example.com",
+            username_encrypted: nil,
+            password_encrypted: nil,
+            subscription_url_encrypted: Encryption.encrypt("https://feeds.example.com/basic.ics")
+          )
+        )
+
+      assert {:ok, _message} = Connection.test_connection(integration, scope: :background)
+      assert {:error, _message} = Connection.test_connection(integration)
     end
 
     # Each provider's own test answers a timeout in its own form (a raw
