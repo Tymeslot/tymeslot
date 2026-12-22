@@ -471,6 +471,35 @@ defmodule Tymeslot.Emails.Shared.Formatting do
   def booked_through(_details), do: nil
 
   @doc """
+  How many people a booking is for, when the booker gave their guests as a
+  number: nil for any other booking, and for a guest, whom it does not
+  concern. The booker reads that they are counted themselves.
+
+  Must be called within a `Gettext.with_locale` block.
+  """
+  @spec booked_for(map()) :: String.t() | nil
+  def booked_for(%{audience: :guest}), do: nil
+
+  def booked_for(%{unnamed_guests: guests} = details) when is_integer(guests) and guests > 0 do
+    people = guests + 1
+
+    case details do
+      %{audience: :host} ->
+        dngettext("emails", "%{count} person", "%{count} people", people)
+
+      _booker ->
+        dngettext(
+          "emails",
+          "%{count} person, including you",
+          "%{count} people, including you",
+          people
+        )
+    end
+  end
+
+  def booked_for(_details), do: nil
+
+  @doc """
   `details` without the arranged-after-booking note: an in-person meeting
   whose address was still to be arranged reads as a plain in-person one.
 

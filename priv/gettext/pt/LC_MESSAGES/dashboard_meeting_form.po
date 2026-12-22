@@ -97,11 +97,6 @@ msgstr "Duração (minutos)"
 msgid "Duration must be a valid number"
 msgstr "A duração precisa ser um número válido"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest is emailed a confirmation with their own link to accept or decline. You'll see every guest's response on your dashboard."
-msgstr "Cada convidado recebe por e-mail uma confirmação com o próprio link para aceitar ou recusar. Você vê a resposta de cada um no seu painel."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a duration between %{min} and %{max} minutes"
@@ -117,20 +112,10 @@ msgstr "Digite um preço válido para este tipo de reunião"
 msgid "Failed to save meeting type"
 msgstr "Não foi possível salvar o tipo de reunião"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests"
-msgstr "Convidados"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Icon"
 msgstr "Ícone"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Let invitees add up to %{max_guests} guests to this meeting"
-msgstr "Deixe quem agenda adicionar até %{max_guests} convidados a esta reunião"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
@@ -767,16 +752,6 @@ msgstr[1] "O número aparece quando restam %{count} vagas ou menos."
 msgid "Times are marked green, amber or red, labelled \"Plenty left\", \"Filling up\" or \"Almost full\"."
 msgstr "Os horários aparecem em verde, amarelo ou vermelho, com os rótulos “Muitas vagas”, “Enchendo” ou “Quase cheio”."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests per booking"
-msgstr "Convidados por reserva"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest takes one of the time's seats, as the booker does."
-msgstr "Cada convidado ocupa uma das vagas do horário, assim como quem agenda."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_limit_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Weeks start on Monday, as set in Calendar Settings."
@@ -856,18 +831,6 @@ msgstr "Mostrar em %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Escolha primeiro um nome de usuário na página Perfil: os endereços das suas páginas de agendamento são formados a partir dele, então até lá este tipo de reunião não pode ser agendado."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Set the guests per booking"
-msgstr "Definir os convidados por reserva"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Without a number of your own, each booking may bring up to %{count} guest. Set one to allow fewer, or up to %{max}."
-msgid_plural "Without a number of your own, each booking may bring up to %{count} guests. Set one to allow fewer, or up to %{max}."
-msgstr[0] "Sem um número próprio, cada reserva pode trazer até %{count} convidado. Defina menos ou até %{max}."
-msgstr[1] "Sem um número próprio, cada reserva pode trazer até %{count} convidados. Defina menos ou até %{max}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format

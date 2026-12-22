@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
 
   alias Plug.Test
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
@@ -87,6 +88,30 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
 
       # One booker who brought a guest occupies two of the ten seats.
       assert render(view) =~ "2/10 seats taken"
+    end
+
+    test "says how many people a booker brings by number, and counts them as seats",
+         %{conn: conn, user: user} do
+      meeting_type =
+        insert(:meeting_type, user: user, max_participants: 10, guest_mode: :number)
+
+      meeting =
+        insert(:meeting,
+          organizer_user: user,
+          organizer_email: user.email,
+          meeting_type_ref: meeting_type,
+          capacity: 10
+        )
+
+      insert(:participant, meeting: meeting, name: "Ada Lovelace", unnamed_guests: 3)
+      insert(:participant, meeting: meeting, name: "Grace Hopper")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+
+      assert render(view) =~ "5/10 seats taken"
+
+      # Only the booker with companions gets a pill.
+      assert view |> element(~s([data-testid="participant-people"])) |> render() =~ "4 people"
     end
 
     test "hides the guests of a booker who gave up their seat", %{conn: conn, user: user} do
@@ -260,6 +285,31 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
       assert render(view) =~ "Grace Hopper"
       assert view |> element("li", "Left Early") |> render() =~ "Left this slot"
       refute view |> element("li", "Ada Lovelace") |> render() =~ "Left this slot"
+    end
+
+    test "count the guests who were coming, not those of a released spot",
+         %{conn: conn, meeting: meeting, cancelled_at: cancelled_at} do
+      insert(:participant, meeting: meeting, name: "Ada Lovelace", unnamed_guests: 3)
+
+      left =
+        insert(:participant,
+          meeting: meeting,
+          name: "Left Early",
+          unnamed_guests: 2,
+          cancelled_at: DateTime.add(cancelled_at, -3600)
+        )
+
+      Repo.insert!(%GuestSchema{
+        meeting_id: meeting.id,
+        participant_id: left.id,
+        email: "left-guest@example.com",
+        invited_by: :booker
+      })
+
+      view = cancelled_tab(conn)
+
+      assert view |> element("[data-testid='group-seats-badge']") |> render() =~
+               "4 people were booked"
     end
 
     test "say so when every spot had been released", %{conn: conn, meeting: meeting} do

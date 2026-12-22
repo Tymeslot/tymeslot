@@ -1,12 +1,15 @@
 defmodule TymeslotWeb.Themes.Shared.Components.GuestField do
   @moduledoc """
-  Shared "add guests" token field for scheduling themes.
+  Shared guest field for scheduling themes, as the meeting type asks for
+  guests (`Tymeslot.Bookings.BookerGuests.asks_for/1`).
 
-  Renders a collapsible chip/token input the invitee uses to add guest email
-  addresses to their booking. All state lives in the parent LiveView
-  (`guest_emails`, `guest_input`, `guest_error`, `guests_open`); this component
-  is purely presentational and forwards its events to the booking-step
-  component via `phx-target`, which relays them to the LiveView.
+  By email, it is a collapsible chip/token input the invitee adds addresses
+  to. By number, it is a picker of how many people are coming, the booker
+  included, always open. All state lives in the parent LiveView
+  (`guest_emails`, `guest_count`, `guest_input`, `guest_error`,
+  `guests_open`); this component is purely presentational and forwards its
+  events to the booking-step component via `phx-target`, which relays them to
+  the LiveView.
 
   The markup is theme-agnostic and ships no styling of its own. The shared
   structure of the `guest-*` classes lives in
@@ -24,7 +27,11 @@ defmodule TymeslotWeb.Themes.Shared.Components.GuestField do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
+  alias Tymeslot.Bookings.BookerGuests
+
+  attr :meeting_type, :any, required: true, doc: "decides how the field asks for guests"
   attr :guest_emails, :list, required: true
+  attr :guest_count, :integer, required: true, doc: "guests coming with the booker, by number"
   attr :guest_input, :string, default: ""
   attr :guest_error, :string, default: nil
   attr :guests_open, :boolean, default: false
@@ -38,6 +45,76 @@ defmodule TymeslotWeb.Themes.Shared.Components.GuestField do
 
   @spec guest_field(map()) :: Phoenix.LiveView.Rendered.t()
   def guest_field(assigns) do
+    case BookerGuests.asks_for(assigns.meeting_type) do
+      :number -> people_picker(assigns)
+      _by_email -> address_field(assigns)
+    end
+  end
+
+  # Neither button is ever `disabled`: the one just pressed would lose the
+  # keyboard focus at the end of its range. At a cap the page may not show,
+  # the "more" button stays plain and the refusal says why.
+  defp people_picker(assigns) do
+    ~H"""
+    <div class="guest-field" data-testid="guest-field">
+      <div class="guest-count" role="group" aria-labelledby="guest-count-label">
+        <div class="guest-count__text">
+          <span id="guest-count-label" class="guest-field__label">
+            {dgettext("booking", "How many people are coming?")}
+          </span>
+          <span class="guest-field__count" data-testid="guest-count-hint">{count_hint(assigns)}</span>
+        </div>
+        <div class="guest-count__stepper">
+          <button
+            type="button"
+            class="guest-add__button guest-count__step"
+            phx-click="change_guest_count"
+            phx-value-change="-1"
+            phx-target={@target}
+            aria-label={dgettext("booking", "One person fewer")}
+            aria-disabled={to_string(@guest_count == 0)}
+            data-testid="guest-count-fewer"
+          >
+            <.icon name="hero-minus" class="w-4 h-4 stroke-2" />
+          </button>
+          <output
+            class="guest-field__label guest-count__value"
+            aria-live="polite"
+            data-testid="guest-count-people"
+          >
+            {@guest_count + 1}
+          </output>
+          <button
+            type="button"
+            class="guest-add__button guest-count__step"
+            phx-click="change_guest_count"
+            phx-value-change="1"
+            phx-target={@target}
+            aria-label={dgettext("booking", "One person more")}
+            aria-disabled={to_string(@show_cap and @guest_count >= @max_guests)}
+            data-testid="guest-count-more"
+          >
+            <.icon name="hero-plus" class="w-4 h-4 stroke-2" />
+          </button>
+        </div>
+      </div>
+      <p :if={@guest_error} class="guest-field__error" role="alert">{@guest_error}</p>
+    </div>
+    """
+  end
+
+  defp count_hint(%{show_cap: true} = assigns) do
+    dngettext(
+      "booking",
+      "Including you, up to %{count} person",
+      "Including you, up to %{count} people",
+      assigns.max_guests + 1
+    )
+  end
+
+  defp count_hint(_assigns), do: dgettext("booking", "Including you")
+
+  defp address_field(assigns) do
     ~H"""
     <div class="guest-field" data-testid="guest-field">
       <%= if @guests_open or @guest_emails != [] do %>

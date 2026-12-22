@@ -801,3 +801,15 @@ msgstr[1] "Pagato %{amount} · %{count} posti"
 #, elixir-autogen, elixir-format
 msgid "%{amount} refunded"
 msgstr "Rimborsato %{amount}"
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} persona"
+msgstr[1] "%{count} persone"
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Prenotazione per"

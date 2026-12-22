@@ -222,8 +222,9 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
   end
 
   @doc """
-  Counts the seats taken on a meeting: live participants plus their guests,
-  except guests who declined, whose seats are free again. Visible: excludes
+  Counts the seats taken on a meeting: live participants plus the guests they
+  bring, those counted without an address and those invited by email, except
+  guests who declined, whose seats are free again. Visible: excludes
   seats awaiting email verification.
   """
   @spec count_seats_taken(binary()) :: non_neg_integer()
@@ -242,10 +243,21 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
 
   defp seats_query(meeting_id) do
     from(p in Participant,
-      left_join: g in Guest,
-      on: g.participant_id == p.id and g.status != :declined,
+      as: :participant,
+      left_lateral_join: g in subquery(seated_guests()),
+      on: true,
       where: p.meeting_id == ^meeting_id and is_nil(p.cancelled_at),
-      select: count(p.id, :distinct) + count(g.id)
+      select: type(coalesce(sum(1 + p.unnamed_guests + g.count), 0), :integer)
+    )
+  end
+
+  # The guests holding a seat of the outer query's `:participant`, counted
+  # before the join: joined row by row, a participant with several would
+  # repeat, and its `unnamed_guests` be summed once for each.
+  defp seated_guests do
+    from(g in Guest,
+      where: g.participant_id == parent_as(:participant).id and g.status != :declined,
+      select: %{count: count(g.id)}
     )
   end
 
@@ -279,11 +291,12 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
 
   defp counts_query(meeting_ids) do
     from(p in Participant,
-      left_join: g in Guest,
-      on: g.participant_id == p.id and g.status != :declined,
+      as: :participant,
+      left_lateral_join: g in subquery(seated_guests()),
+      on: true,
       where: p.meeting_id in ^meeting_ids and is_nil(p.cancelled_at),
       group_by: p.meeting_id,
-      select: {p.meeting_id, count(p.id, :distinct), count(p.id, :distinct) + count(g.id)}
+      select: {p.meeting_id, count(p.id), type(sum(1 + p.unnamed_guests + g.count), :integer)}
     )
   end
 
@@ -316,10 +329,16 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
     |> MeetingState.where_slot_live()
     |> where([m], m.meeting_type_id == ^meeting_type_id)
     |> where([m], m.start_time >= ^from_utc and m.start_time < ^to_utc)
-    |> join(:inner, [m], p in Participant, on: p.meeting_id == m.id and is_nil(p.cancelled_at))
-    |> join(:left, [m, p], g in Guest, on: g.participant_id == p.id and g.status != :declined)
+    |> join(:inner, [m], p in Participant,
+      as: :participant,
+      on: p.meeting_id == m.id and is_nil(p.cancelled_at)
+    )
+    |> join(:left_lateral, [m], g in subquery(seated_guests()), as: :guests, on: true)
     |> group_by([m], m.start_time)
-    |> select([m, p, g], {m.start_time, count(p.id, :distinct) + count(g.id)})
+    |> select(
+      [m, participant: p, guests: g],
+      {m.start_time, type(sum(1 + p.unnamed_guests + g.count), :integer)}
+    )
     |> Repo.all()
     |> Map.new()
   end

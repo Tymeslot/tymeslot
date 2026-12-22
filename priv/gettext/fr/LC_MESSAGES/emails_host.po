@@ -818,3 +818,22 @@ msgstr "Message du participant :"
 #, elixir-autogen, elixir-format
 msgid "Video meeting:"
 msgstr "Visioconférence :"
+
+#: lib/tymeslot/meetings/calendar_event_builder.ex
+#, elixir-autogen, elixir-format
+msgid "(%{count} person)"
+msgid_plural "(%{count} people)"
+msgstr[0] "(%{count} personne)"
+msgstr[1] "(%{count} personnes)"
+
+#: lib/tymeslot/emails/templates/registration_closed.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for %{count} person"
+msgid_plural "Booked for %{count} people"
+msgstr[0] "Réservation pour %{count} personne"
+msgstr[1] "Réservation pour %{count} personnes"
+
+#: lib/tymeslot/emails/templates/registration_closed.ex
+#, elixir-autogen, elixir-format
+msgid "People"
+msgstr "Nombre de personnes"

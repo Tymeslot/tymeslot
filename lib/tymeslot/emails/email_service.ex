@@ -47,6 +47,7 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:organizer_locale) => String.t(),
           optional(:booking_page_name) => String.t() | nil,
           optional(:organizer_note) => String.t() | nil,
+          optional(:unnamed_guests) => non_neg_integer(),
           optional(:start_time_attendee_tz) => DateTime.t(),
           optional(:start_time_owner_tz) => DateTime.t(),
           optional(:attendee_timezone) => String.t(),

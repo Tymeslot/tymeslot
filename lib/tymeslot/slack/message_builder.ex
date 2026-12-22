@@ -261,7 +261,12 @@ defmodule Tymeslot.Slack.MessageBuilder do
 
   defp contact_section(details) do
     fields =
-      for {key, label} <- [location: "*Where*", phone: "*Phone*", company: "*Company*"],
+      for {key, label} <- [
+            people: "*People*",
+            location: "*Where*",
+            phone: "*Phone*",
+            company: "*Company*"
+          ],
           value = details[key],
           do: mrkdwn_field(label, escape(value))
 

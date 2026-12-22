@@ -319,7 +319,8 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
   end
 
   @doc """
-  Get the organiser's upcoming live bookings, soonest first, up to `limit`.
+  Get the organiser's upcoming live bookings, soonest first, up to `limit`,
+  each with its live participants and guests.
   """
   @spec upcoming_meetings_for_organizer(pos_integer(), non_neg_integer()) :: [Meeting.t()]
   def upcoming_meetings_for_organizer(organizer_user_id, limit) do
@@ -331,7 +332,7 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
     |> for_organizer(organizer_user_id)
     |> order_by_start_asc()
     |> apply_limit(limit)
-    |> preload(participants: ^live_participants_preload())
+    |> preload(participants: ^live_participants_preload(), guests: ^live_guests_preload())
     |> Repo.all()
   end
 

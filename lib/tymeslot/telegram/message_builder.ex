@@ -315,9 +315,12 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   end
 
   defp contact_lines(details) do
-    for {key, icon} <- [location: :location, phone: :phone, company: :company],
-        value = details[key],
-        do: "#{emoji(icon)} #{esc(value)}"
+    people = if details.people, do: ["#{emoji(:people)} #{details.people} people"], else: []
+
+    people ++
+      for {key, icon} <- [location: :location, phone: :phone, company: :company],
+          value = details[key],
+          do: "#{emoji(icon)} #{esc(value)}"
   end
 
   defp note_lines(%{note: nil}), do: []
@@ -352,6 +355,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   defp emoji(:note), do: "\u{1F4DD}"
   defp emoji(:check), do: "\u2705"
   defp emoji(:location), do: "\u{1F4CD}"
+  defp emoji(:people), do: "\u{1F465}"
   defp emoji(:phone), do: "\u{1F4DE}"
   defp emoji(:company), do: "\u{1F3E2}"
 end

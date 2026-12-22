@@ -46,6 +46,8 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
     {:booking, "guest_input_change", %{"guest_email" => "a@b.c"}, {:guest_input, "a@b.c"}},
     {:booking, "add_guest", %{"guest_email" => "a@b.c"}, {:add_guest, "a@b.c"}},
     {:booking, "remove_guest", %{"email" => "a@b.c"}, {:remove_guest, "a@b.c"}},
+    {:booking, "change_guest_count", %{"change" => "1"}, {:guest_count, 1}},
+    {:booking, "change_guest_count", %{"change" => "-1"}, {:guest_count, -1}},
     {:confirmation, "schedule_another", %{}, {:schedule_another, nil}}
   ]
 

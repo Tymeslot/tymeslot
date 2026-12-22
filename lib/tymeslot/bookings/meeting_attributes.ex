@@ -61,6 +61,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
           required(:attendee_company) => String.t() | nil,
           required(:attendee_timezone) => String.t(),
           required(:attendee_locale) => String.t(),
+          required(:unnamed_guests) => non_neg_integer(),
           required(:status) => MeetingState.status(),
           required(:approval_requested_at) => DateTime.t() | nil,
           required(:approval_deadline_at) => DateTime.t() | nil,
@@ -287,7 +288,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
       attendee_message: form_data["message"],
       attendee_company: nil,
       attendee_timezone: Timezones.normalize(user_timezone),
-      attendee_locale: params.attendee_locale || default_locale()
+      attendee_locale: params.attendee_locale || default_locale(),
+      unnamed_guests: params.unnamed_guests
     }
   end
 

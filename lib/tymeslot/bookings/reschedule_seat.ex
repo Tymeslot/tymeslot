@@ -56,6 +56,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
 
   alias Tymeslot.Auth
   alias Tymeslot.Availability.Schedules
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.CalendarCheck
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.Cancel
@@ -200,6 +201,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     |> Enum.map(& &1.email)
   end
 
+  # The seats the move takes with it: the booker's and all their guests'.
+  defp seats(participant, guest_emails),
+    do: BookerGuests.people(%{emails: guest_emails, unnamed: participant.unnamed_guests})
+
   defp ensure_group_type(meeting_type) do
     if movable_type?(meeting_type), do: :ok, else: {:error, :seat_not_movable}
   end
@@ -261,7 +266,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
       GroupScheduling.join_target(
         old_meeting.meeting_type_id,
         new_times.start_time,
-        1 + length(guest_emails)
+        seats(participant, guest_emails)
       )
 
     vacated = if last_live_seat?(old_meeting, participant), do: old_meeting
@@ -307,7 +312,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
       case GroupScheduling.join_target(
              old_meeting.meeting_type_id,
              new_times.start_time,
-             1 + length(guest_emails)
+             seats(participant, guest_emails)
            ) do
         %{planned: true} = session ->
           if PlannedSessions.open?(session), do: :ok, else: {:error, :slot_taken}
@@ -503,6 +508,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
         timezone: participant.timezone,
         locale: participant.locale,
         custom_field_answers: participant.custom_field_answers,
+        unnamed_guests: participant.unnamed_guests,
         series_id: participant.series_id,
         series_position: participant.series_position
       },

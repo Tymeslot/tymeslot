@@ -8,8 +8,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.GroupSession do
 
     * `hint/1`: beside a group type in the overview list, how many people
       the session takes.
-    * `confirmation_line/1`: on the thank-you screen, that the booking is
-      one of those spots. It names nobody else on the session.
+    * `confirmation_line/1`: on the thank-you screen, how many of those
+      spots the booking takes. It names nobody else on the session.
     * `seat_move_notice/1`: on the date step of a seat move, the time the
       spot is moving from.
 
@@ -56,9 +56,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.GroupSession do
   end
 
   attr :meeting_type, :any, required: true
+  attr :spots, :integer, default: 1, doc: "how many of the session's spots the booker holds"
   attr :class, :string, default: nil
 
-  @doc "The thank-you screen's line: the booking is one spot of the session."
+  @doc "The thank-you screen's line: which part of the session's spots the booking takes."
   @spec confirmation_line(map()) :: Phoenix.LiveView.Rendered.t()
   def confirmation_line(assigns) do
     assigns = assign(assigns, :capacity, capacity(assigns.meeting_type))
@@ -70,17 +71,28 @@ defmodule TymeslotWeb.Themes.Shared.Components.GroupSession do
       data-testid="group-session-line"
     >
       <.icon name="hero-user-group-mini" class="group-session-line-icon" />
-      <span>
-        {dngettext(
-          "booking",
-          "Group session: you have one of %{count} spot.",
-          "Group session: you have one of %{count} spots.",
-          @capacity,
-          count: @capacity
-        )}
-      </span>
+      <span>{spots_line(@spots, @capacity)}</span>
     </p>
     """
+  end
+
+  defp spots_line(1, capacity) do
+    dngettext(
+      "booking",
+      "Group session: you have one of %{count} spot.",
+      "Group session: you have one of %{count} spots.",
+      capacity
+    )
+  end
+
+  defp spots_line(spots, capacity) do
+    dngettext(
+      "booking",
+      "Group session: you have %{taken} of %{count} spot.",
+      "Group session: you have %{taken} of %{count} spots.",
+      capacity,
+      taken: spots
+    )
   end
 
   attr :from, :any, required: true, doc: "the start of the spot being moved, or nil"

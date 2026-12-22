@@ -12,9 +12,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
   require Logger
 
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.Create.Prepare
   alias Tymeslot.Bookings.Errors
-  alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.SlotActivation
@@ -26,7 +26,6 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GroupScheduling
-  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
@@ -72,7 +71,8 @@ defmodule Tymeslot.Bookings.CreateGroup do
   @spec join_target(map()) :: MeetingSchema.t() | nil
   def join_target(%{meeting_type: meeting_type, start_datetime: start} = booking_data) do
     if applicable?(booking_data) do
-      GroupScheduling.join_target(meeting_type.id, start, 1 + length(guest_emails(booking_data)))
+      seats = booking_data |> BookerGuests.from_booking() |> BookerGuests.people()
+      GroupScheduling.join_target(meeting_type.id, start, seats)
     end
   end
 
@@ -443,6 +443,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   defp build_seat_request(meeting_attrs, booking_data, deadline) do
     %{form_data: form_data, meeting_type: meeting_type} = booking_data
+    guests = BookerGuests.from_booking(booking_data)
 
     %{
       participant: %{
@@ -454,42 +455,13 @@ defmodule Tymeslot.Bookings.CreateGroup do
         timezone: booking_data.user_timezone,
         locale: booking_data.attendee_locale,
         custom_field_answers: booking_data.custom_field_answers,
+        unnamed_guests: guests.unnamed,
         verification_deadline_at: deadline,
         series_id: Map.get(meeting_attrs, :series_id),
         series_position: Map.get(meeting_attrs, :series_position)
       },
-      guest_emails: guest_emails(booking_data),
+      guest_emails: guests.emails,
       max_participants: meeting_type.max_participants
     }
-  end
-
-  @doc """
-  The guests the booker brings to the seat: those submitted, cleaned and
-  capped by the type's guest limit, or none on a type that takes no guests.
-  Each takes a seat of their own.
-  """
-  @spec guest_emails(map()) :: [String.t()]
-  def guest_emails(%{meeting_type: meeting_type, form_data: form_data} = booking_data) do
-    booker_guests(Map.get(booking_data, :guest_emails, []), form_data["email"], meeting_type)
-  end
-
-  @doc """
-  The seats a booking of `meeting_type` takes: the booker's, and one for
-  each guest they bring, counted by the rule the booking is held and
-  charged by (`guest_emails/1`): the booker's own address, a repeat or an
-  invalid address takes no seat, and guests past the type's limit or on a
-  type that takes none are dropped. The booking form shows its total from
-  this, so the submit never promises a price the checkout does not charge.
-  """
-  @spec seats_for([String.t()] | nil, String.t() | nil, map() | nil) :: pos_integer()
-  def seats_for(guest_emails, booker_email, meeting_type),
-    do: 1 + length(booker_guests(guest_emails, booker_email, meeting_type))
-
-  defp booker_guests(guest_emails, booker_email, meeting_type) do
-    if Policy.guests_allowed?(%{meeting_type: meeting_type}) do
-      Guests.sanitize_emails(guest_emails, booker_email, Guests.limit_for(meeting_type))
-    else
-      []
-    end
   end
 end

@@ -54,5 +54,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGroupBookingTest do
 
     assert has_element?(lv, "#calendar-preview")
     refute has_element?(lv, "#calendar-preview-seats")
+    refute has_element?(lv, "#calendar-preview-people")
+  end
+
+  test "a one-to-one booking says how many people it is for", %{conn: conn, user: user} do
+    solo = meeting(user, unnamed_guests: 3)
+
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+    open(lv, "booking-#{solo.id}")
+
+    assert has_element?(lv, "#calendar-preview-people", "4 people")
   end
 end

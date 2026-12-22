@@ -40,6 +40,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
     :guest_input,
     :add_guest,
     :remove_guest,
+    :guest_count,
     :submit
   ]
 
@@ -97,6 +98,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   def handle(socket, :guest_input, data), do: {:noreply, GuestBooking.set_input(socket, data)}
   def handle(socket, :add_guest, data), do: {:noreply, GuestBooking.add(socket, data)}
   def handle(socket, :remove_guest, data), do: {:noreply, GuestBooking.remove(socket, data)}
+
+  def handle(socket, :guest_count, change),
+    do: {:noreply, GuestBooking.change_count(socket, change)}
 
   def handle(socket, :submit, data),
     do: BookingFlow.submit_booking(socket, data, &Runtime.transition_to/3)

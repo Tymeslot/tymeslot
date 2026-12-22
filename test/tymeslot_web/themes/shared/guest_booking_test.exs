@@ -204,4 +204,68 @@ defmodule TymeslotWeb.Themes.Shared.GuestBookingTest do
              })
     end
   end
+
+  describe "a type that asks for a number" do
+    setup do
+      type = %Tymeslot.MeetingTypes.MeetingTypeSchema{
+        max_participants: 10,
+        allow_guests: true,
+        guest_mode: :number
+      }
+
+      %{type: type}
+    end
+
+    test "a slot with less room lowers the number, with a notice", %{type: type} do
+      socket =
+        3
+        |> group_assigns(%{meeting_type: type, guest_count: 5, guest_emails: []})
+        |> socket_with()
+        |> GuestBooking.assign_seat_cap()
+
+      assert socket.assigns.guest_count == 2
+      assert socket.assigns.guest_error =~ "only has room for 3 people"
+    end
+
+    test "forgets guests given the way another type asked", %{type: type} do
+      given = %{guest_count: 2, guest_emails: ["a@example.com"]}
+
+      cap = fn type ->
+        9
+        |> group_assigns(Map.put(given, :meeting_type, type))
+        |> socket_with()
+        |> GuestBooking.assign_seat_cap()
+      end
+
+      assert %{guest_count: 2, guest_emails: []} = cap.(type).assigns
+
+      assert %{guest_count: 0, guest_emails: ["a@example.com"]} =
+               cap.(%{type | guest_mode: :email}).assigns
+    end
+  end
+
+  describe "summary/1" do
+    test "words either kind of guests, and nothing for a booker alone" do
+      assert %{text: "a@example.com, b@example.com"} =
+               GuestBooking.summary(%{guest_emails: ["a@example.com", "b@example.com"]})
+
+      assert %{text: "4 people"} = GuestBooking.summary(%{guest_emails: [], guest_count: 3})
+      assert GuestBooking.summary(%{guest_emails: [], guest_count: 0}) == nil
+    end
+
+    test "a series takes no guests, whatever was picked before" do
+      assert GuestBooking.summary(%{series: %{id: 1}, guest_count: 3}) == nil
+    end
+  end
+
+  describe "spots/1" do
+    test "the booker's own and their guests by number, not those invited by address" do
+      assert GuestBooking.spots(%{guest_emails: [], guest_count: 3}) == 4
+      assert GuestBooking.spots(%{guest_emails: ["a@example.com"], guest_count: 0}) == 1
+    end
+
+    test "a series holds one spot a session, whatever was picked before" do
+      assert GuestBooking.spots(%{series: %{id: 1}, guest_count: 3}) == 1
+    end
+  end
 end

@@ -214,7 +214,10 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       end
 
     seat_request = %{
-      participant: SeatWrites.hold_snapshot(hold),
+      participant:
+        hold
+        |> SeatWrites.hold_snapshot()
+        |> Map.put(:unnamed_guests, SeatHoldSchema.unnamed_guests(hold)),
       guest_emails: Enum.map(hold.guests, & &1["email"]),
       max_participants: max_participants
     }

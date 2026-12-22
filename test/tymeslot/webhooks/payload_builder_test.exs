@@ -325,6 +325,13 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
       assert guest.responded_at == "2026-09-01T10:00:00Z"
     end
 
+    test "reports the number of guests booked for without an address" do
+      payload =
+        PayloadBuilder.build_payload("meeting.created", build(:meeting, unnamed_guests: 3), "t")
+
+      assert payload.data.meeting.unnamed_guests == 3
+    end
+
     test "reports an empty list for a meeting booked without guests" do
       meeting = build(:meeting, guests: [])
 

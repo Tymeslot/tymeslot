@@ -25,7 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SubmitPrice do
   @doc """
   The price text to show, or `nil` when none is (a free type, one without a
   price, or a reschedule). `seats` is what the booking takes
-  (`Tymeslot.Bookings.CreateGroup.seats_for/3`); a group type's price for
+  (`Tymeslot.Bookings.BookerGuests`); a group type's price for
   more than one is their total.
   """
   @spec label(map() | nil, String.t() | nil, String.t() | nil, boolean(), pos_integer()) ::

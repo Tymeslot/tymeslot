@@ -1179,10 +1179,11 @@ Choosing a meeting type is the way on; a theme that wants a separate Next sends 
 | `validation_errors` | booking | mount | the booking form's visible errors |
 | `submitting` | booking | mount | whether the booking is being submitted |
 | `is_rescheduling` | length, schedule, booking, confirmation | mount | whether this booking replaces an earlier one |
-| `guest_emails` | booking, confirmation | mount | the guests added |
+| `guest_emails` | booking, confirmation | mount | the guests added, on a meeting type asking for their addresses |
+| `guest_count` | booking, confirmation | mount | how many guests come with the booker, on a meeting type asking for a number only; the confirmation words either through `GuestBooking.summary/1` |
 | `guests_open` | booking | mount | whether the guest field is open |
 | `guest_input` | booking | mount | the guest address being typed |
-| `guest_error` | booking | mount | why a guest address was refused |
+| `guest_error` | booking | mount | why a guest address, or one more person, was refused |
 | `max_guests` | booking | mount | how many guests the meeting type allows |
 | `location_options` | booking | mount | the meeting type's locations |
 | `location_video_choices` | booking | mount | the video providers per location |
@@ -1354,6 +1355,7 @@ The step appears only when the meeting type has custom questions. The engine ren
 | `[data-testid="submit-booking"]` | a `<button type="submit" form="booking-form">`, `disabled` until the form is valid and while submitting; its label comes from `BookingLabels.submit_label/3` (it must read "Request meeting", not "Book Meeting", when approval is required) | theme | approval suite, visual harness; it carries `data-intent="submit"` |
 | `[data-testid="back-step"]` | a `<button>` with `phx-click="back_step"` | theme | `custom_fields_booking_flow_test.exs`, e2e, visual harness |
 | `[data-testid="guest-toggle"]`, `guest-input`, `guest-add`, `guest-chip`, `guest-close` (and `form.guest-add` with `novalidate`) | the guest field, inside the form's block | shared (`GuestField`) | `guest_booking_flow_test.exs`, visual harness |
+| `[data-testid="guest-count-fewer"]`, `guest-count-more`, `guest-count-people` | the same field on a meeting type that asks how many people are coming | shared (`GuestField`) | `guest_count_flow_test.exs` |
 | `[data-testid="location-field"]`, `location-option`, `location-error`, `video-provider-field`, `video-provider-option` (`data-video-integration-id`) | the location choice, when the meeting type offers one | shared (`LocationField`) | `location_choice_flow_test.exs`, visual harness |
 | `[data-testid="approval-notice"]` | a block above the submit button, when the meeting type needs approval | shared (`ApprovalNotice.block/1`), placed by the theme | `theme_approval_disclosure_test.exs` |
 | `[data-testid="verification-notice"]` | a line directly after the approval notice, when the meeting type requires the attendee to confirm their email | shared (`VerificationNotice.line/1`), placed by the theme | `verification_preview_test.exs` |

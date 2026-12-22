@@ -28,6 +28,7 @@ defmodule Tymeslot.Notifications.BookingDetailsTest do
   describe "from_meeting/1" do
     test "carries the booker's notes, contact details, location and answered questions" do
       assert BookingDetails.from_meeting(@meeting) == %{
+               people: nil,
                note: "Please call me first.",
                phone: "+44 20 7946 0000",
                company: "Acme Ltd",
@@ -35,6 +36,11 @@ defmodule Tymeslot.Notifications.BookingDetailsTest do
                answers: [{"What should we cover?", "Pricing"}, {"First call?", "Yes"}],
                more_answers: 0
              }
+    end
+
+    test "counts the booker among the people of a booking made for a number" do
+      assert BookingDetails.from_meeting(Map.put(@meeting, :unnamed_guests, 3)).people == "4"
+      assert BookingDetails.from_meeting(Map.put(@meeting, :unnamed_guests, 0)).people == nil
     end
 
     test "leaves out a video meeting's location, which is its room link" do
@@ -57,6 +63,7 @@ defmodule Tymeslot.Notifications.BookingDetailsTest do
         BookingDetails.from_meeting(%{attendee_message: " ", attendee_phone: nil, location: nil})
 
       assert details == %{
+               people: nil,
                note: nil,
                phone: nil,
                company: nil,

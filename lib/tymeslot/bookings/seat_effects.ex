@@ -45,7 +45,8 @@ defmodule Tymeslot.Bookings.SeatEffects do
     :attendee_phone,
     :attendee_company,
     :attendee_timezone,
-    :custom_field_answers
+    :custom_field_answers,
+    :unnamed_guests
   ]
 
   @doc """

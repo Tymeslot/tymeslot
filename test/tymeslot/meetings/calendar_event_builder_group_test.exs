@@ -31,6 +31,19 @@ defmodule Tymeslot.Meetings.CalendarEventBuilderGroupTest do
     assert description =~ "Alice <alice@example.com>"
   end
 
+  test "counts everyone booked for, and says how many each booker brings" do
+    attendees = [
+      %{name: "Alice", email: "alice@example.com", unnamed_guests: 3},
+      %{name: "Bob", email: "bob@example.com", unnamed_guests: 0}
+    ]
+
+    description =
+      CalendarEventBuilder.build_event_description(@group_meeting, attendees: attendees)
+
+    assert description =~ "Attendees (5):"
+    assert description =~ "Alice <alice@example.com> (4 people)\nBob <bob@example.com>\n"
+  end
+
   test "group meeting with no attendees passed in renders no attendee line" do
     description = CalendarEventBuilder.build_event_description(@group_meeting)
 
@@ -44,5 +57,17 @@ defmodule Tymeslot.Meetings.CalendarEventBuilderGroupTest do
 
     assert description =~ "Attendee: Solo <solo@example.com>"
     refute description =~ "Attendees ("
+  end
+
+  test "a solo booking for a number of people says how many" do
+    meeting =
+      Map.merge(@group_meeting, %{
+        attendee_name: "Solo",
+        attendee_email: "solo@example.com",
+        unnamed_guests: 1
+      })
+
+    assert CalendarEventBuilder.build_event_description(meeting) =~
+             "Attendee: Solo <solo@example.com> (2 people)"
   end
 end

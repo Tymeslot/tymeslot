@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
-  alias Tymeslot.Bookings.CreateGroup
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Meetings.MeetingLinks
   alias TymeslotWeb.Themes.Shared.Components.SubmitPrice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
@@ -81,14 +81,17 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   @doc """
   The seats the booking form books: the booker's, and one for each guest
-  added, counted as the booking will be charged
-  (`CreateGroup.seats_for/3`), so a guest the booking would drop (the
+  they bring, counted as the booking will be charged
+  (`Tymeslot.Bookings.BookerGuests`), so a guest the booking would drop (the
   booker's own address, one past the type's limit) is not priced.
   """
   @spec seats(map()) :: pos_integer()
-  def seats(assigns),
-    do:
-      CreateGroup.seats_for(assigns[:guest_emails], booker_email(assigns), assigns[:meeting_type])
+  def seats(assigns) do
+    assigns
+    |> Map.take([:guest_emails, :guest_count])
+    |> BookerGuests.resolve(booker_email(assigns), assigns[:meeting_type])
+    |> BookerGuests.people()
+  end
 
   defp booker_email(%{form: %{params: %{"email" => email}}}) when is_binary(email), do: email
   defp booker_email(_assigns), do: nil

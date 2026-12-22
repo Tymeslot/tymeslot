@@ -85,6 +85,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
       notes: present(Map.get(event, :description)),
       guests: GuestReplies.of_event(event),
       seats: seats(event),
+      people: 1 + Map.get(event, :unnamed_guests, 0),
       join_url: web_url(Map.get(event, :video_link) || Map.get(event, :join_url)),
       availability: availability(event, integration, entry),
       sync_note: sync_note(event, integration),
@@ -185,6 +186,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.Preview do
             {dgettext("dashboard_calendar", "%{count}/%{capacity} seats taken",
               count: @preview.seats.taken,
               capacity: @preview.seats.capacity
+            )}
+          </span>
+        </.row>
+        <.row :if={@preview.people > 1} icon="hero-users">
+          <span id="calendar-preview-people">
+            {dngettext(
+              "dashboard_calendar_booking",
+              "%{count} person",
+              "%{count} people",
+              @preview.people
             )}
           </span>
         </.row>

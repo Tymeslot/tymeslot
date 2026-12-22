@@ -16,6 +16,17 @@ defmodule Tymeslot.Emails.Shared.GroupSession do
 
   @doc "The line for `details`, in the current Gettext locale, or `nil`."
   @spec line(map()) :: String.t() | nil
+  def line(%{capacity: capacity, unnamed_guests: guests})
+      when is_integer(capacity) and capacity > 1 and is_integer(guests) and guests > 0 do
+    dngettext(
+      "emails",
+      "Group session: you have %{taken} of %{count} spot.",
+      "Group session: you have %{taken} of %{count} spots.",
+      capacity,
+      taken: guests + 1
+    )
+  end
+
   def line(%{capacity: capacity}) when is_integer(capacity) and capacity > 1 do
     dngettext(
       "emails",

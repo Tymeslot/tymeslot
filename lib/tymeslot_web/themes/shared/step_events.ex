@@ -28,7 +28,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   (series); `validate`, `field_blur`, `submit`, `back_step`,
   `select_location`, `select_video_provider`, `select_venue`,
   `location_phone_change`, `toggle_guests`, `close_guests`, `guest_input_change`, `add_guest`,
-  `remove_guest` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
+  `remove_guest`, `change_guest_count` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
   (questions, relayed by `Shared.CustomQuestions.Events`); `schedule_another`
   (confirmation).
 
@@ -173,6 +173,8 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("guest_input_change", params), do: {:guest_input, params["guest_email"] || ""}
   defp message("add_guest", params), do: {:add_guest, params["guest_email"] || ""}
   defp message("remove_guest", %{"email" => email}), do: {:remove_guest, email}
+  defp message("change_guest_count", %{"change" => "1"}), do: {:guest_count, 1}
+  defp message("change_guest_count", %{"change" => "-1"}), do: {:guest_count, -1}
   defp message("schedule_another", _params), do: {:schedule_another, nil}
   defp message("series_set_count", %{"count" => count}), do: {:series_set_count, count}
   defp message("series_as_series", _params), do: {:series_as_series, nil}

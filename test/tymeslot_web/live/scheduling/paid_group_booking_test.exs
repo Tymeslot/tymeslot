@@ -87,6 +87,23 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         %{profile: seed_group_organiser(unquote(theme.id), "group-#{unquote(theme.slug)}")}
       end
 
+      test "the submit shows the total for the number of people picked",
+           %{conn: conn, profile: profile} do
+        MeetingTypeSchema
+        |> Repo.get_by!(user_id: profile.user_id, payment_required: true)
+        |> Changeset.change(guest_mode: :number)
+        |> Repo.update!()
+
+        view = open_form(conn, "/#{profile.username}?timezone=UTC")
+
+        for _guest <- 1..2 do
+          view |> element("[data-testid='guest-count-more']") |> render_click()
+          _drained = :sys.get_state(view.pid)
+        end
+
+        assert has_element?(view, @submit_price, "€60.00 for 3 seats")
+      end
+
       test "the submit shows the total for the booker and their guests",
            %{conn: conn, profile: profile} do
         view = open_form(conn, "/#{profile.username}?timezone=UTC")

@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.AttendeeTest do
              :guest_input,
              :add_guest,
              :remove_guest,
+             :guest_count,
              :submit
            ]
   end

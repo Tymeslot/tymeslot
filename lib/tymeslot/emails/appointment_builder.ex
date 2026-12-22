@@ -118,20 +118,20 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   @doc """
   The organiser's copy of a meeting-level email about a whole group meeting
   (its reminder, its cancellation): the slot itself, named after how many
-  people are on it in the organiser's own language, with its links pointing
-  at the organiser's dashboard, since the public booking links are refused
-  for a group meeting.
+  people are on it, guests included (`Tymeslot.Meetings.Seats.seats_taken/1`),
+  in the organiser's own language, with its links pointing at the
+  organiser's dashboard, since the public booking links are refused for a
+  group meeting.
   """
-  @spec for_organizer_of_group(MeetingSchema.t(), non_neg_integer(), map() | nil) ::
+  @spec for_organizer_of_group(MeetingSchema.t(), map() | nil) ::
           Tymeslot.Emails.EmailService.appointment_details()
-  def for_organizer_of_group(%MeetingSchema{} = meeting, participant_count, reminder \\ nil) do
+  def for_organizer_of_group(%MeetingSchema{} = meeting, reminder \\ nil) do
     details = meeting |> from_meeting(reminder) |> with_original_texts()
+    people = Seats.seats_taken(meeting.id)
 
     label =
       Gettext.with_locale(TymeslotWeb.Gettext, details.organizer_locale, fn ->
-        dngettext("emails", "%{count} participant", "%{count} participants", participant_count,
-          count: participant_count
-        )
+        dngettext("emails", "%{count} participant", "%{count} participants", people)
       end)
 
     details
@@ -408,7 +408,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       attendee_message: meeting.attendee_message,
       organizer_note: meeting.organizer_note,
       attendee_phone: meeting.attendee_phone,
-      attendee_company: meeting.attendee_company
+      attendee_company: meeting.attendee_company,
+
+      # Guests booked for by number alone
+      unnamed_guests: Map.get(meeting, :unnamed_guests, 0)
     }
   end
 

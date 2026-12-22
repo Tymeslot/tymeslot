@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
   alias TymeslotWeb.Themes.Shared.Components.MeetingPrice
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.SeriesSummary
@@ -84,7 +85,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   state={assigns[:verification_resend]}
                 />
 
-                <GroupSession.confirmation_line meeting_type={@meeting_type} />
+                <GroupSession.confirmation_line
+                  meeting_type={@meeting_type}
+                  spots={GuestBooking.spots(assigns)}
+                />
               </div>
 
               <div class="meeting-ticket">
@@ -202,13 +206,13 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                     </div>
                   </div>
 
-                  <div :if={@guest_emails not in [nil, []]} class="ticket-row">
+                  <div :if={guests = GuestBooking.summary(assigns)} class="ticket-row">
                     <div class="ticket-icon">
                       <.icon name="hero-user-group" class="hero-icon hero-icon--md" />
                     </div>
                     <div class="ticket-info">
-                      <span class="ticket-value">{Enum.join(@guest_emails, ", ")}</span>
-                      <span class="ticket-sublabel">{dgettext("booking_confirmation", "Guests")}</span>
+                      <span class="ticket-value">{guests.text}</span>
+                      <span class="ticket-sublabel">{guests.label}</span>
                     </div>
                   </div>
                 </div>

@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
   alias TymeslotWeb.Themes.Shared.Components.LocationField
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.SeriesSummary
@@ -76,7 +77,10 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
 
       <VerificationNotice.resend :if={!@follow_ups} state={assigns[:verification_resend]} />
 
-      <GroupSession.confirmation_line meeting_type={@meeting_type} />
+      <GroupSession.confirmation_line
+        meeting_type={@meeting_type}
+        spots={GuestBooking.spots(assigns)}
+      />
 
       <div class="paper-confirmation__details">
         <p class="paper-confirmation__meeting">
@@ -120,8 +124,8 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
           <Components.fact :if={@location} icon="hero-map-pin" data-testid="confirmation-location">
             {@location}
           </Components.fact>
-          <Components.fact :if={@guest_emails not in [nil, []]} icon="hero-user-group">
-            {Enum.join(@guest_emails, ", ")}
+          <Components.fact :if={guests = GuestBooking.summary(assigns)} icon="hero-user-group">
+            {guests.text}
           </Components.fact>
         </ul>
         <LocationField.arranged_note

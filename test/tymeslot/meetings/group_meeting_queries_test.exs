@@ -191,5 +191,36 @@ defmodule Tymeslot.Meetings.GroupMeetingQueriesTest do
 
       assert Repo.get!(MeetingSchema, meeting.id).capacity == 4
     end
+
+    test "a lowered limit stops at the seats of guests given as a number", ctx do
+      meeting =
+        insert_group_meeting(ctx.user, ctx.meeting_type, start_at(3, 10), %{capacity: 10})
+
+      booker = insert(:participant, meeting: meeting, unnamed_guests: 3)
+
+      # Several guests by address on the same booker must not repeat the number.
+      for n <- 1..2 do
+        {:ok, _guest} =
+          GuestQueries.insert_guest(%{
+            meeting_id: meeting.id,
+            email: "guest#{n}@example.com",
+            participant_id: booker.id
+          })
+      end
+
+      insert(:participant,
+        meeting: meeting,
+        unnamed_guests: 2,
+        cancelled_at: DateTime.utc_now(:second)
+      )
+
+      assert GroupMeetingQueries.set_future_group_capacity(
+               ctx.meeting_type.id,
+               2,
+               DateTime.utc_now()
+             ) == 1
+
+      assert Repo.get!(MeetingSchema, meeting.id).capacity == 6
+    end
   end
 end

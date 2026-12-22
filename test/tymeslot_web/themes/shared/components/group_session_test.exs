@@ -34,6 +34,13 @@ defmodule TymeslotWeb.Themes.Shared.Components.GroupSessionTest do
       assert html =~ "Group session: you have one of 4 spots."
     end
 
+    test "says how many spots a booking for several people takes" do
+      html =
+        render_component(&GroupSession.confirmation_line/1, %{meeting_type: @group, spots: 3})
+
+      assert html =~ "Group session: you have 3 of 4 spots."
+    end
+
     test "renders nothing for a one-to-one type" do
       assert render_component(&GroupSession.confirmation_line/1, %{meeting_type: @solo}) == ""
     end

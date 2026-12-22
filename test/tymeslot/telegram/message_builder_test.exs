@@ -227,6 +227,13 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
       end
     end
 
+    test "says how many people a booking made for a number is for" do
+      message = &MessageBuilder.build_message("meeting.created", &1, @timezone)
+
+      assert message.(%{@meeting | unnamed_guests: 3}) =~ "\u{1F465} 4 people"
+      refute message.(@meeting) =~ "\u{1F465}"
+    end
+
     test "a cancellation leaves them out" do
       message =
         MessageBuilder.build_message(

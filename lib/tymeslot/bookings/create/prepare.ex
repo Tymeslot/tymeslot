@@ -15,7 +15,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
   alias Tymeslot.Auth
   alias Tymeslot.Availability.Offer
   alias Tymeslot.BookingPages
-  alias Tymeslot.Bookings.{CreateGroup, Validation}
+  alias Tymeslot.Bookings.{BookerGuests, CreateGroup, Validation}
   alias Tymeslot.CustomFields
   alias Tymeslot.Invitations
   alias Tymeslot.Locales
@@ -98,6 +98,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
       custom_fields_snapshot: Map.get(meeting_params, :custom_fields_snapshot, []),
       custom_field_answers: Map.get(meeting_params, :custom_field_answers, %{}),
       guest_emails: Map.get(meeting_params, :guest_emails, []),
+      unnamed_guests: BookerGuests.unnamed(Map.get(meeting_params, :guest_count), meeting_type),
       utm_source: Map.get(meeting_params, :utm_source),
       utm_medium: Map.get(meeting_params, :utm_medium),
       utm_campaign: Map.get(meeting_params, :utm_campaign),

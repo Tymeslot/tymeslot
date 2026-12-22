@@ -246,6 +246,30 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
                "rescheduling must move the existing meeting, not book a duplicate"
       end
     end
+
+    for theme <- ThemeTestMatrix.all() do
+      @tag theme: theme.id
+      @tag :capture_log
+      test "#{theme.name}: the confirmation repeats how many people the booking is for", %{
+        conn: conn,
+        profile: profile,
+        meeting: meeting
+      } do
+        meeting |> Changeset.change(unnamed_guests: 3) |> Repo.update!()
+
+        {:ok, view, _html} =
+          live(conn, "/#{profile.username}?timezone=UTC&reschedule_meeting_uid=#{meeting.uid}")
+
+        html =
+          BookingDriver.book(view,
+            meeting_type: "quick-chat",
+            attendee: %{name: "Test Attendee", email: "attendee@example.com"}
+          )
+
+        assert html =~ "4 people"
+        assert Repo.get!(MeetingSchema, meeting.id).unnamed_guests == 3
+      end
+    end
   end
 
   describe "a reschedule interrupted by a reconnect" do

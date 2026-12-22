@@ -1,7 +1,8 @@
 defmodule Tymeslot.Notifications.BookingDetails do
   @moduledoc """
   What the booker told the organiser, for the chat notifications (Telegram
-  and Slack): their notes, phone and company, where the meeting is held when
+  and Slack): how many people the booking is for (nil unless the guests were
+  given as a number), their notes, phone and company, where the meeting is held when
   that is not a video call, and their answers to the meeting type's questions.
 
   Every value is the booker's own input, so each is cut to a length that keeps
@@ -26,6 +27,7 @@ defmodule Tymeslot.Notifications.BookingDetails do
   @max_answers 10
 
   @type t :: %{
+          people: String.t() | nil,
           note: String.t() | nil,
           phone: String.t() | nil,
           company: String.t() | nil,
@@ -40,6 +42,7 @@ defmodule Tymeslot.Notifications.BookingDetails do
     {shown, hidden} = Enum.split(AnswerRenderer.labelled_answers(meeting), @max_answers)
 
     %{
+      people: people(meeting),
       note: present(Map.get(meeting, :attendee_message), @max_note_length),
       # A phone meeting held on the booker's own number already names it.
       phone: present(Map.get(meeting, :attendee_phone), @max_contact_length, [location]),
@@ -52,6 +55,11 @@ defmodule Tymeslot.Notifications.BookingDetails do
       more_answers: length(hidden)
     }
   end
+
+  defp people(%{unnamed_guests: guests}) when is_integer(guests) and guests > 0,
+    do: Integer.to_string(guests + 1)
+
+  defp people(_meeting), do: nil
 
   # A video meeting's location is its room link, which the channels already
   # offer as a button or link of their own.

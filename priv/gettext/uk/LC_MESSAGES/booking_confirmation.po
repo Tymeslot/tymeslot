@@ -97,9 +97,7 @@ msgstr "Дата"
 msgid "Duration"
 msgstr "Тривалість"
 
-#: lib/tymeslot_web/themes/folio/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/confirmation_component.ex
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/confirmation_component.ex
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
 #, elixir-autogen, elixir-format
 msgid "Guests"
 msgstr "Гості"
@@ -274,3 +272,16 @@ msgstr "Ваше місце звільнено, бо бронювання не �
 #, elixir-autogen, elixir-format
 msgid "Add to Google Calendar"
 msgstr "Додати до Google Calendar"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} особа"
+msgstr[1] "%{count} особи"
+msgstr[2] "%{count} осіб"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Кількість осіб"

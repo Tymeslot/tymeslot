@@ -267,6 +267,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     :attendee_message,
     :attendee_phone,
     :attendee_company,
+    :unnamed_guests,
     :custom_field_answers,
     :custom_fields_snapshot
   ]

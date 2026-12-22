@@ -268,7 +268,9 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
     >
       <GuestField.guest_field
         :if={GuestBooking.guests_allowed?(assigns)}
+        meeting_type={@meeting_type}
         guest_emails={@guest_emails}
+        guest_count={@guest_count}
         guest_input={@guest_input}
         guest_error={@guest_error}
         guests_open={@guests_open}
