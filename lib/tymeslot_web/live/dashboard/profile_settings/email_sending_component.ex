@@ -37,6 +37,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import TymeslotWeb.Dashboard.ProfileSettings.EmailSending.SetupState
+
   require Logger
 
   alias Ecto.Changeset
@@ -44,17 +46,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Microsoft, Settings}
   alias Tymeslot.Infrastructure.Tasks
-  alias Tymeslot.Profiles
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
 
-  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{
-    ErrorMessages,
-    FormInput,
-    Outcomes,
-    View
-  }
-
-  alias TymeslotWeb.Helpers.FormErrors
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.{FormInput, Outcomes, View}
   alias TymeslotWeb.Hooks.ModalHook
 
   @impl Phoenix.LiveComponent
@@ -289,12 +283,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       socket
     end
   end
-
-  defp open_acknowledgement(socket),
-    do: ModalHook.show_modal(socket, :custom_sender_acknowledgement, %{understood: false})
-
-  defp close_acknowledgement(socket),
-    do: ModalHook.hide_modal(socket, :custom_sender_acknowledgement)
 
   defp understood?(socket),
     do: match?(%{understood: true}, socket.assigns.custom_sender_acknowledgement_modal_data)
@@ -540,92 +528,6 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   end
 
   defp cancel_pending(socket), do: socket
-
-  defp reload_settings(socket) do
-    case EmailSending.get_settings(socket.assigns.current_user) do
-      {:ok, settings} ->
-        apply_settings(socket, settings)
-
-      {:error, :not_found} ->
-        apply_settings(socket, nil)
-
-      # The caller, failed/3, reports the original failure.
-      {:error, _reason} ->
-        socket
-    end
-  end
-
-  defp apply_settings(socket, settings) do
-    smtp_settings = FormInput.smtp_settings(settings)
-
-    socket
-    |> ModalHook.hide_modal(:delete_custom_sender)
-    |> assign(
-      settings: settings,
-      method: method(settings, socket.assigns),
-      custom_smtp_open:
-        match?(%Settings{enabled: true}, settings) or
-          (settings != nil and socket.assigns.custom_smtp_open),
-      form_values: FormInput.values(smtp_settings, Profiles.display_name(socket.assigns.profile)),
-      from_address_edited: smtp_settings != nil,
-      form_errors: %{},
-      form_generation: socket.assigns.form_generation + 1,
-      notice: nil,
-      error_message: nil
-    )
-  end
-
-  # What setup shows: the saved identity's method, or without one the method
-  # last chosen; only ever one the instance offers.
-  defp method(_settings, %{microsoft_offered: false}), do: :smtp
-  defp method(%Settings{method: method}, _assigns), do: method
-  defp method(nil, %{method: chosen}), do: chosen
-
-  # `quiet: true` keeps the error inline without a toast, for validation.
-  defp failed(socket, reason, opts \\ []) do
-    message = ErrorMessages.message(reason, socket.assigns.method)
-
-    socket =
-      cond do
-        reason in [:stale, :invalid_version, :settings_changed, :not_found] ->
-          reload_settings(socket)
-
-        reason == :feature_disabled ->
-          socket |> close_acknowledgement() |> assign(:available, false)
-
-        reason == :method_unavailable ->
-          assign(socket, microsoft_offered: false, method: :smtp)
-
-        reason == :reauthentication_required ->
-          ConfirmIdentityComponent.request()
-          socket
-
-        true ->
-          socket
-      end
-
-    if Keyword.get(opts, :quiet, false),
-      do: assign(socket, error_message: message, notice: nil),
-      else: show_error(socket, message)
-  end
-
-  defp invalid_form(socket, changeset) do
-    socket
-    |> assign(
-      form_values: FormInput.values(changeset),
-      form_errors: FormErrors.to_map(changeset),
-      form_generation: socket.assigns.form_generation + 1
-    )
-    |> show_error(ErrorMessages.message(:invalid_settings, :smtp))
-  end
-
-  # The toast announces the error; the inline copy stays for reference and
-  # carries no live-region role, so a screen reader hears it once.
-  defp show_error(socket, message) do
-    socket
-    |> assign(error_message: message, notice: nil)
-    |> Flash.put_flash(:error, message)
-  end
 
   defp session_opts(socket), do: [session_token: socket.assigns.session_token]
 
