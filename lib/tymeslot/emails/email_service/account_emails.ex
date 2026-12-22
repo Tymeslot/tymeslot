@@ -82,11 +82,6 @@ defmodule Tymeslot.Emails.EmailService.AccountEmails do
         |> Delivery.deliver()
       end
 
-    Logger.info("Email change confirmations sent",
-      old_sent: match?({:ok, _}, old_result),
-      new_sent: match?({:ok, _}, new_result)
-    )
-
     {old_result, new_result}
   end
 
