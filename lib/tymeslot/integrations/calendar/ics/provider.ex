@@ -129,7 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   @spec perform_connection_test(map()) :: {:ok, String.t()} | {:error, term()}
   def perform_connection_test(%{connection_test_scope: :background} = config) do
-    with :ok <- with_url(feed_url(config), &Feed.probe(&1, feed_opts(config))),
+    with {:ok, url} <- require_url(feed_url(config)),
+         :ok <- Feed.probe(url, feed_opts(config)),
          do: {:ok, "Subscribed calendar reachable"}
   end
 
@@ -163,17 +164,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   to the port rule on its redirects (`Feed.fetch_events/2`).
   """
   @spec fetch_feed(String.t() | nil, map()) :: {:ok, [map()]} | {:error, Feed.error()}
-  def fetch_feed(url, subscription \\ %{}),
-    do: with_url(url, &Feed.fetch_events(&1, feed_opts(subscription)))
+  def fetch_feed(url, subscription \\ %{}) do
+    with {:ok, url} <- require_url(url),
+         do: Feed.fetch_events(url, feed_opts(subscription))
+  end
 
   @doc "`fetch_feed/2` for a feed read before; see `Feed.fetch_if_changed/3`."
   @spec fetch_feed_if_changed(String.t() | nil, map(), Feed.validator() | nil) ::
           {:ok, [map()], Feed.validator()} | :not_modified | {:error, Feed.error()}
-  def fetch_feed_if_changed(url, subscription, validator),
-    do: with_url(url, &Feed.fetch_if_changed(&1, validator, feed_opts(subscription)))
+  def fetch_feed_if_changed(url, subscription, validator) do
+    with {:ok, url} <- require_url(url),
+         do: Feed.fetch_if_changed(url, validator, feed_opts(subscription))
+  end
 
-  defp with_url(url, fetch) when is_binary(url) and url != "", do: fetch.(url)
-  defp with_url(_url, _fetch), do: {:error, :missing_url}
+  defp require_url(url) when is_binary(url) and url != "", do: {:ok, url}
+  defp require_url(_url), do: {:error, :missing_url}
 
   defp feed_opts(subscription), do: [redirect_port_rule_exempt: exempt?(subscription)]
 
