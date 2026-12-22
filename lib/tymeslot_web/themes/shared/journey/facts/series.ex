@@ -97,6 +97,16 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
     :series_picker_retry
   ]
 
+  # What `SeriesAccess.offer/1` reads of a meeting type, and which type it is.
+  @offer_settings [
+    :id,
+    :max_participants,
+    :payment_required,
+    :requires_email_verification,
+    :series_mode,
+    :series_required
+  ]
+
   @impl Fact
   def key, do: :series
 
@@ -243,20 +253,21 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
       series_meetings: [],
       series_offered?: false,
       series_single_allowed?: true,
-      series_offer_type_id: nil
+      series_offer_settings: nil
     )
   end
 
   @doc """
   Settles whether `meeting_type`'s series is offered and whether it takes a
   single session (`SeriesAccess.offer/1`), once per meeting type: the same
-  type assigned again keeps what was settled.
+  type assigned again keeps what was settled, unless the host has changed a
+  setting the offer rests on.
   """
   @spec assign_offer(Socket.t(), map()) :: Socket.t()
   def assign_offer(socket, meeting_type) do
-    id = Map.get(meeting_type, :id)
+    settings = Map.take(meeting_type, @offer_settings)
 
-    if id != nil and socket.assigns[:series_offer_type_id] == id do
+    if settings[:id] != nil and socket.assigns[:series_offer_settings] == settings do
       socket
     else
       %{offered?: offered, single_allowed?: single} = offer(meeting_type)
@@ -264,7 +275,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Series do
       assign(socket,
         series_offered?: offered,
         series_single_allowed?: single,
-        series_offer_type_id: id
+        series_offer_settings: settings
       )
     end
   end

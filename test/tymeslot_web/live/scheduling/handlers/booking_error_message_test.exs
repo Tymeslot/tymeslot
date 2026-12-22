@@ -98,6 +98,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
       messages =
         for reason <- [
               :package_changed,
+              :package_only,
+              :package_ended,
               :package_unavailable,
               :package_already_booked,
               :package_payment_open

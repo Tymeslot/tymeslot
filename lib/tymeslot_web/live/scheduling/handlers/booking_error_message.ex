@@ -113,6 +113,20 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  def message(:package_only) do
+    dgettext(
+      "booking_errors",
+      "The dates of this meeting type are now booked together, as one package."
+    )
+  end
+
+  def message(:package_ended) do
+    dgettext(
+      "booking_errors",
+      "This meeting type is no longer booked as a package. Please choose a date and time."
+    )
+  end
+
   def message(:package_unavailable) do
     dgettext(
       "booking_errors",

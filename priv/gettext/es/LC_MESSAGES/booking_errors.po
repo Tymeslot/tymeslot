@@ -370,3 +370,13 @@ msgstr "Este paquete ya no se puede reservar: al menos una de sus fechas ya no t
 #, elixir-autogen, elixir-format
 msgid "You have already booked this package. Check your email for your booking confirmation."
 msgstr "Ya reservaste este paquete. Consulta tu correo para ver la confirmación de la reserva."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this meeting type are now booked together, as one package."
+msgstr ""
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type is no longer booked as a package. Please choose a date and time."
+msgstr ""

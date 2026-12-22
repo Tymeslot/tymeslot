@@ -95,6 +95,11 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
          |> show_package_dates(transition_fun)
          |> PackageBooking.focus_dates()}
 
+      # The host changed how the type is booked, and the page holds it as it
+      # now is: the booker chooses again from what there is.
+      {:offer_changed, socket} ->
+        {:noreply, socket |> assign(:submitting, false) |> show_offer(transition_fun)}
+
       # A bot must not be able to tell the honeypot from a real booking, so
       # it lands on the same confirmation step, with no flash, as a real one.
       {:honeypot, socket} ->
@@ -179,6 +184,12 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
     else
       socket |> show_package_dates(&Runtime.transition_to/3) |> PackageBooking.focus_dates()
     end
+  end
+
+  defp show_offer(socket, transition_fun) do
+    if PackageBooking.package?(socket.assigns),
+      do: socket |> show_package_dates(transition_fun) |> PackageBooking.focus_dates(),
+      else: transition_fun.(socket, Progress.moment_for(socket.assigns.journey, :slot), %{})
   end
 
   # A page that shows its moments together already has the dates on it, and

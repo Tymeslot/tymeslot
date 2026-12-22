@@ -25,9 +25,11 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   import Ecto.Query, only: [from: 2]
   import Tymeslot.BookingTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.PackageTestHelpers, only: [plan!: 2]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.Validation
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
@@ -370,6 +372,41 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
         assert {:ok, %{cancelled_at: nil}} = ParticipantQueries.get(seat.id)
       end
     end
+  end
+
+  # Nothing else on the page can be chosen for it, so it stays on the form.
+  @tag :capture_log
+  test "a type made a package while the page is open takes no moved seat, saying why", %{
+    conn: conn,
+    profile: profile,
+    group_type: group_type,
+    seat: seat
+  } do
+    {:ok, view, _html} =
+      live(
+        conn,
+        "/#{profile.username}/group-session?reschedule_seat_token=#{seat.management_token}&timezone=UTC"
+      )
+
+    view = walk_from_schedule_to_booking_form(view, "UTC")
+
+    # The time the seat is moving to is one of the package's dates.
+    package =
+      group_type |> Changeset.change(fixed_dates: true, series_mode: :package) |> Repo.update!()
+
+    %{selected_date: date, selected_time: time} = :sys.get_state(view.pid).socket.assigns
+    {:ok, {starts_at, _ends_at}} = Validation.parse_meeting_times(date, time, 30, "UTC")
+    plan!(package, starts_at)
+
+    submit_booking(view, "Moving Participant", "mover@example.com")
+
+    wait_until(fn ->
+      render(view) =~ "The dates of this meeting type are now booked together, as one package."
+    end)
+
+    assert has_element?(view, "form[data-fact='attendee']")
+    assert [%{id: id}] = live_participants("mover@example.com")
+    assert id == seat.id
   end
 
   @tag :capture_log
