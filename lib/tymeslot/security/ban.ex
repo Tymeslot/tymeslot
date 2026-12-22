@@ -8,14 +8,17 @@ defmodule Tymeslot.Security.Ban do
   A source is banned on evidence no ordinary visitor produces, reported
   through `signal/2` and counted over the last ten minutes:
 
-    * five scanner probes (`TymeslotWeb.Plugs.RejectScannerProbesPlug`), or
+    * five scanner probes (`TymeslotWeb.Plugs.RejectScannerProbesPlug` and
+      `TymeslotWeb.Plugs.RejectMalformedPathPlug`), or
     * refusals by three different rate limits keyed on the source
       (`Tymeslot.Security.RateLimiter`; an entry can opt out with
       `ban_evidence: false`).
 
-  A honeypot trip is not evidence. The forms answer one with a fake success so
-  that a bot does not learn it was caught, which a ban would tell it, and a
-  browser's autofill can trip one for a real person.
+  A page that does not exist is not evidence: search engine crawlers and
+  visitors with stale links ask for those. Neither is a honeypot trip. The
+  forms answer one with a fake success so that a bot does not learn it was
+  caught, which a ban would tell it, and a browser's autofill can trip one for
+  a real person.
 
   Many people can share one address (an office NAT, a mobile carrier), so bans
   are short and grow only with repeated offences: the first lasts ten minutes,

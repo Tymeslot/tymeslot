@@ -10,11 +10,17 @@ defmodule TymeslotWeb.Plugs.RejectMalformedPathPlug do
   up by it), and PostgreSQL refuses it with a `Postgrex.Error` that is tracked
   and alerted on as a server fault. It is scanner noise, so it stops here,
   before the router, for every route that takes a path param.
+
+  No page links to such a path, so each one is reported to
+  `Tymeslot.Security.Ban` as a scanner probe.
   """
 
   @behaviour Plug
 
   import Plug.Conn
+
+  alias Tymeslot.Security.Ban
+  alias TymeslotWeb.Helpers.ClientIP
 
   @impl Plug
   def init(opts), do: opts
@@ -24,6 +30,8 @@ defmodule TymeslotWeb.Plugs.RejectMalformedPathPlug do
     if Enum.all?(segments, &(&1 |> URI.decode() |> storable?())) do
       conn
     else
+      conn |> ClientIP.get() |> Ban.signal(:scanner_probe)
+
       conn
       |> put_resp_content_type("text/plain")
       |> send_resp(400, "Bad Request")

@@ -4,6 +4,8 @@ defmodule TymeslotWeb.Plugs.RejectMalformedPathPlugTest do
   @moduletag :plugs
   @moduletag :infrastructure
 
+  alias Tymeslot.Security.Ban
+  alias TymeslotWeb.NotFoundError
   alias TymeslotWeb.Plugs.RejectMalformedPathPlug
 
   defp run(path), do: :get |> build_conn(path) |> RejectMalformedPathPlug.call([])
@@ -40,6 +42,26 @@ defmodule TymeslotWeb.Plugs.RejectMalformedPathPlugTest do
   end
 
   describe "through the endpoint" do
+    test "five malformed paths ban the source, and four do not" do
+      ip = "203.0.113.9"
+
+      for _request <- 1..4, do: assert(ip |> get_from("/alice/%ff%fe") |> response(400))
+      assert Ban.check(ip) == :ok
+
+      assert ip |> get_from("/alice/%00") |> response(400)
+      assert {:banned, _wait} = Ban.check(ip)
+    end
+
+    test "pages that do not exist are no evidence" do
+      ip = "203.0.113.9"
+
+      for page <- 1..6 do
+        assert_raise NotFoundError, fn -> get_from(ip, "/no-such-host-#{page}") end
+      end
+
+      assert Ban.check(ip) == :ok
+    end
+
     test "every username route answers 400 without reaching the database", %{conn: conn} do
       for path <- [
             "/%c0",
@@ -53,4 +75,7 @@ defmodule TymeslotWeb.Plugs.RejectMalformedPathPlugTest do
       end
     end
   end
+
+  defp get_from(ip, path),
+    do: build_conn() |> put_req_header("x-forwarded-for", ip) |> get(path)
 end
