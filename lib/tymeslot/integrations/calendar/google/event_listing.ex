@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventListing do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.PathMasker
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Integrations.Calendar.HTTP
@@ -104,7 +105,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.EventListing do
       # result and the case is logged.
       {:ok, body} ->
         Logger.warning("Google events listing returned a non-object body",
-          path: path,
+          path: PathMasker.mask(path),
           body: LogFormat.reason(body)
         )
 
