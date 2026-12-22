@@ -53,7 +53,8 @@ defmodule Tymeslot.Workers.EmailWorker do
   # Most job args do not say how many, so the larger limit is allowed for.
   # Calendar updates carry an unbounded attendee list: budget each entry there
   # instead of truncating their delivery window to a poll's participant limit.
-  # Each send includes a bounded SMTP status write after transport acceptance.
+  # Each send includes a bounded status write after transport acceptance, and
+  # the token refresh a connected account may need before it.
   # `:email_timeout_ms` overrides it (e.g. lowered in tests).
   @sends_beyond_guests 2
   @headroom_deadlines 1

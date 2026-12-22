@@ -84,7 +84,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
 
     * `:headers` — replaces the default form content-type header (Zoom sends
       its client credentials as basic auth).
-    * `:log_context` — see `refresh/3`.
+    * `:log_context`, `:http_options` — see `refresh/3`.
     * `:fallback_scope` — the scope to report when the response names none.
   """
   @spec exchange_code(String.t(), map(), keyword()) :: {:ok, tokens()} | {:error, token_error()}
@@ -102,6 +102,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
       neighbouring lines. Only `:integration_id`, `:user_id` and `:provider`
       are kept, and nils are dropped. Pass ids, never the integration struct: it carries the OAuth
       credentials, and the response body is redacted here for the same reason.
+    * `:http_options` — passed to the HTTP client, for a caller that has to
+      bound the request more tightly than the client's defaults.
     * `:fallback_refresh_token` — kept when the provider does not rotate the
       refresh token (Google omits it from a refresh response).
     * `:fallback_scope` — the scope to report when the response names none.
@@ -117,7 +119,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   `scope` is sent when given and reported when the response names none. A
   refresh token the provider does not rotate is kept.
 
-  Takes `:log_context` as `refresh/3` does.
+  Takes `:log_context` and `:http_options` as `refresh/3` does.
   """
   @spec refresh_grant(module(), String.t(), String.t() | nil, keyword()) ::
           {:ok, tokens()} | {:error, refresh_error()}
@@ -139,7 +141,8 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
       refresh(config.token_url(), params,
         fallback_refresh_token: refresh_token,
         fallback_scope: scope,
-        log_context: Keyword.get(opts, :log_context, [])
+        log_context: Keyword.get(opts, :log_context, []),
+        http_options: Keyword.get(opts, :http_options, [])
       )
     else
       {:error, message} -> {:error, {:not_configured, message}}
@@ -198,7 +201,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
            token_url,
            URI.encode_query(params),
            headers,
-           []
+           Keyword.get(opts, :http_options, [])
          ) do
       {:ok, %{status: 200, body: body}} ->
         decode(body, opts, log_context, messages)

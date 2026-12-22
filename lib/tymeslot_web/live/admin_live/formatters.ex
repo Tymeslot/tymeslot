@@ -40,6 +40,9 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def humanise(:custom_sender_enabled),
     do: dgettext("dashboard_admin", "Let users send booking emails from their own email server")
 
+  def humanise(:custom_sender_microsoft_enabled),
+    do: dgettext("dashboard_admin", "Let users send through their Microsoft account")
+
   def humanise(:booking_analytics_enabled), do: dgettext("dashboard_admin", "Booking analytics")
   def humanise(:email_brand_accent), do: dgettext("dashboard_admin", "Email accent colour")
   def humanise(:email_brand_name), do: dgettext("dashboard_admin", "Email brand name")
@@ -131,6 +134,12 @@ defmodule TymeslotWeb.AdminLive.Formatters do
         "dashboard_admin",
         "Users can no longer send booking emails from their own email server."
       )
+
+  def toggled(:custom_sender_microsoft_enabled, true),
+    do: dgettext("dashboard_admin", "Users can now connect a Microsoft account for sending.")
+
+  def toggled(:custom_sender_microsoft_enabled, false),
+    do: dgettext("dashboard_admin", "Users can no longer send through a Microsoft account.")
 
   def toggled(:booking_analytics_enabled, true),
     do: dgettext("dashboard_admin", "Booking analytics turned on.")
@@ -248,6 +257,13 @@ defmodule TymeslotWeb.AdminLive.Formatters do
     dgettext(
       "dashboard_admin",
       "Users can connect their own SMTP server for booking, poll and calendar emails. Off hides the option entirely."
+    )
+  end
+
+  def describe(:custom_sender_microsoft_enabled) do
+    dgettext(
+      "dashboard_admin",
+      "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
     )
   end
 
@@ -468,6 +484,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   def section(:email_brand_name), do: :email_branding
   def section(:email_logo_path), do: :email_branding
   def section(:custom_sender_enabled), do: :custom_sender
+  def section(:custom_sender_microsoft_enabled), do: :custom_sender
   def section(:admin_default_locale), do: :localisation
   def section(:booking_default_locale), do: :localisation
 
@@ -493,6 +510,7 @@ defmodule TymeslotWeb.AdminLive.Formatters do
   """
   @spec depends_on(atom()) :: {atom(), [term(), ...]} | nil
   def depends_on(:admin_alert_email), do: {:admin_alerts_enabled, [true]}
+  def depends_on(:custom_sender_microsoft_enabled), do: {:custom_sender_enabled, [true]}
 
   def depends_on(key) when key in [:captcha_signup_enabled, :captcha_booking_enabled],
     do: {:captcha_provider, Choices.captcha_providers() -- ["none"]}

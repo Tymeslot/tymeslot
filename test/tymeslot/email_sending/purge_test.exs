@@ -76,6 +76,31 @@ defmodule Tymeslot.EmailSending.PurgeTest do
     assert email.text_body =~ "the operator of this Tymeslot instance removed"
   end
 
+  test "purge removes a connected account's tokens and tells its owner to withdraw access" do
+    EmailSendingTestHelpers.offer_microsoft_sending()
+    connected = EmailSendingTestHelpers.saved_microsoft_identity(insert(:user), enabled: false)
+
+    assert {:ok, %{purged: 4}} = EmailSending.purge_all_credentials()
+
+    purged = Repo.get!(SendingIdentitySchema, connected.id)
+    assert %{access_token_encrypted: nil, refresh_token_encrypted: nil} = purged
+    assert %{token_expires_at: nil, tested_revision: nil, tested_at: nil} = purged
+    assert purged.provider_account_email == connected.provider_account_email
+
+    assert [%{args: %{"change" => "purged_microsoft"}} = job] =
+             all_enqueued(worker: EmailWorker, args: %{"user_id" => connected.user_id})
+
+    stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
+    assert :ok = perform_job(EmailWorker, job.args)
+    assert_received {:email, email}
+    assert email.subject == "Your Microsoft account was disconnected from sending"
+
+    assert email.text_body =~
+             "remove Tymeslot from the apps that can access your Microsoft account"
+
+    assert {:ok, %{purged: 0}} = EmailSending.purge_all_credentials()
+  end
+
   test "a purged identity resolves to the platform sender", %{identities: [enabled | _]} do
     owner = %{organizer_user_id: enabled.user_id}
     assert {:ok, %Sender{kind: :custom_sender}} = EmailSending.resolve_booking_sender(owner)

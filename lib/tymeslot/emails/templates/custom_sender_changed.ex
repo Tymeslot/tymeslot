@@ -11,9 +11,10 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
 
   Each change the owner can make is one whole sentence, so that it translates
   as one, followed by "if this was you". A new kind of such change is one more
-  row in `@sentences`. `"purged"` is the exception: the instance's operator
-  removed the stored credentials, so the owner did not make it and is asked
-  to act instead (`EmailSending.purge_all_credentials/1`).
+  row in `@sentences`. `"purged"` and `"purged_microsoft"` are the exception:
+  the instance's operator removed the stored credentials, or the stored access
+  to a Microsoft account, so the owner did not make it and is asked to act
+  instead (`EmailSending.purge_all_credentials/1`).
 
   Rendered in the recipient's locale.
   """
@@ -67,15 +68,20 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   }
 
   @owner_changes Map.keys(@sentences)
-  @changes ["purged" | @owner_changes]
+  @operator_changes ["purged", "purged_microsoft"]
+  @changes @operator_changes ++ @owner_changes
 
   @doc "Every change this email can describe, as stored in its job's args."
   @spec changes() :: [String.t()]
   def changes, do: @changes
 
-  @doc "The changes an owner makes to their own sender: every change but `\"purged\"`."
+  @doc "The changes an owner makes to their own sender."
   @spec owner_changes() :: [String.t()]
   def owner_changes, do: @owner_changes
+
+  @doc "The changes the instance's operator makes to every sender at once."
+  @spec operator_changes() :: [String.t()]
+  def operator_changes, do: @operator_changes
 
   @doc """
   The email, addressed and rendered in the recipient's locale, saying that
@@ -114,6 +120,29 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
         dgettext(
           "emails_account",
           "To be safe, change the email password or app password you used, then set up custom sending again."
+        ),
+      button: dgettext("emails_account", "Open email sending settings")
+    }
+  end
+
+  defp copy(_user, "purged_microsoft", _changed_at) do
+    %{
+      subject: dgettext("emails_account", "Your Microsoft account was disconnected from sending"),
+      lead: [
+        dgettext(
+          "emails_account",
+          "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
+        ),
+        dgettext(
+          "emails_account",
+          "Your booking emails are being sent by Tymeslot's sender for now."
+        )
+      ],
+      callout_title: dgettext("emails_account", "What to do"),
+      callout:
+        dgettext(
+          "emails_account",
+          "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
         ),
       button: dgettext("emails_account", "Open email sending settings")
     }

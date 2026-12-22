@@ -6,15 +6,16 @@ defmodule Tymeslot.EmailSending.CredentialPurge do
   the counts.
 
   In batches of 500, each identity still holding a credential
-  (or enabled) is disabled, loses both credentials and its test evidence, and
+  (or enabled) is disabled, loses its credentials or tokens and its test evidence, and
   moves to a new revision, so every send that has not yet loaded credentials
   fails closed in `Tymeslot.EmailSending.delivery_credentials/1`. A send that
   loaded them before the purge still holds them in memory and can
   authenticate with them until its send deadline; rotate the credentials on
-  the mail server itself to cut that off.
+  the mail server itself to cut that off. Deleting a Microsoft account's
+  tokens does not withdraw them at Microsoft either; only the owner can.
   Rows are kept: the owner's host and From values stay for setting up again.
-  Each batch commits with its owners' `"purged"` notices, so no owner is
-  purged without being told. Already-purged identities are skipped, so a
+  Each batch commits with its owners' notices, worded for what each was using,
+  so no owner is purged without being told. Already-purged identities are skipped, so a
   re-run purges and emails only what was saved since.
 
   `notify: false` sends no emails, for a trial run on a copy of the data.
@@ -62,7 +63,7 @@ defmodule Tymeslot.EmailSending.CredentialPurge do
       nil ->
         counts
 
-      {last_id, _user_id} ->
+      {last_id, _user_id, _method} ->
         notified = if notify?, do: length(purged), else: 0
 
         purge_from(last_id, notify?, revision_ceiling, %{
@@ -81,8 +82,11 @@ defmodule Tymeslot.EmailSending.CredentialPurge do
       )
 
     if notify? and purged != [],
-      do: EmailScheduler.schedule_custom_sender_purged(Enum.map(purged, &elem(&1, 1)))
+      do: EmailScheduler.schedule_custom_sender_purged(Enum.map(purged, &notice/1))
 
     purged
   end
+
+  defp notice({_id, user_id, :smtp}), do: {user_id, "purged"}
+  defp notice({_id, user_id, :microsoft}), do: {user_id, "purged_microsoft"}
 end

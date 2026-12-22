@@ -286,14 +286,13 @@ defmodule TymeslotWeb.Router do
     post "/auth/oauth/confirm/:token", SocialSignupController, :create
     get "/auth/oauth/confirm/:token/sign-in", SocialSignupController, :sign_in
 
-    # Calendar OAuth routes
+    # Calendar, video and email sending OAuth callbacks
     get "/auth/google/calendar/callback", CalendarOAuthController, :google_callback
     get "/auth/outlook/calendar/callback", CalendarOAuthController, :outlook_callback
-
-    # Video OAuth routes
     get "/auth/google/video/callback", VideoOAuthController, :google_callback
     get "/auth/teams/video/callback", VideoOAuthController, :teams_callback
     get "/auth/zoom/video/callback", VideoOAuthController, :zoom_callback
+    get "/auth/outlook/sending/callback", EmailSendingOAuthController, :outlook_callback
 
     # Session management routes
     get "/auth/verify-complete/:token", SessionController, :confirm_verification

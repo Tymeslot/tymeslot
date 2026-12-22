@@ -1,14 +1,16 @@
 defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   @moduledoc """
-  The one callback path for every calendar and video OAuth provider.
+  The one callback path for every calendar, video and email sending OAuth
+  provider.
 
   A provider sends the browser back with either a `code` and `state`, an
   `error`, or something malformed. An account pending deletion is sent to the
   restore page before anything else. The success path checks the state belongs
   to the signed-in user, rate limits by IP, and hands the code to the owning
-  context (`Calendar.OAuth.complete/4` or `Video.complete_oauth/4`), which
-  connects the integration and refreshes the dashboard's cached status. The
-  error path turns the provider's error into a flash.
+  context (`Calendar.OAuth.complete/4`, `Video.complete_oauth/4` or
+  `EmailSending.Microsoft.complete/3`), which connects the account and
+  refreshes whatever the dashboard caches about it. The error path turns the
+  provider's error into a flash.
 
   What differs per provider lives in `@providers`: the name shown to the user,
   which context and provider the code belongs to, which secret signed the
@@ -26,19 +28,27 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Auth
   alias Tymeslot.Auth.ErrorFormatter
+  alias Tymeslot.EmailSending.Microsoft, as: MicrosoftSending
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.OAuth, as: CalendarOAuth
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Security.RateLimiter
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Helpers.MicrosoftOAuth
   alias TymeslotWeb.Helpers.OAuthStateGuard
 
-  @type provider_key :: :google_calendar | :outlook_calendar | :google_meet | :teams | :zoom
+  @type provider_key ::
+          :google_calendar
+          | :outlook_calendar
+          | :google_meet
+          | :teams
+          | :zoom
+          | :microsoft_sending
 
   # `domain` and `provider` name the context function and the provider it
   # takes; `state_provider` names the secret the state was signed with, which
-  # Teams shares with Outlook and Google Meet with Google Calendar.
+  # Teams and sending share with Outlook and Google Meet with Google Calendar.
   @providers %{
     google_calendar: %{
       name: "Google Calendar",
@@ -74,6 +84,13 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
       provider: :zoom,
       state_provider: :zoom,
       microsoft?: false
+    },
+    microsoft_sending: %{
+      name: "Microsoft",
+      domain: :sending,
+      provider: :microsoft,
+      state_provider: :outlook,
+      microsoft?: true
     }
   }
 
@@ -170,14 +187,12 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   end
 
   defp connect(conn, code, state, {return_to, failure_path}, config) do
-    case complete(config, code, state, conn.assigns.current_user.id) do
-      {:ok, _integration} ->
+    case complete(config, code, state, conn.assigns.current_user) do
+      {:ok, connected} ->
         flash_and_redirect(
           conn,
           :info,
-          dgettext("dashboard_integrations", "%{service} connected successfully!",
-            service: config.name
-          ),
+          success_message(connected, config),
           return_to || success_path(config)
         )
 
@@ -187,11 +202,26 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     end
   end
 
-  defp complete(%{domain: :calendar, provider: provider}, code, state, user_id),
-    do: CalendarOAuth.complete(provider, code, state, user_id)
+  defp complete(%{domain: :calendar, provider: provider}, code, state, user),
+    do: CalendarOAuth.complete(provider, code, state, user.id)
 
-  defp complete(%{domain: :video, provider: provider}, code, state, user_id),
-    do: Video.complete_oauth(provider, code, state, user_id)
+  defp complete(%{domain: :video, provider: provider}, code, state, user),
+    do: Video.complete_oauth(provider, code, state, user.id)
+
+  defp complete(%{domain: :sending, provider: :microsoft}, code, state, user),
+    do: MicrosoftSending.complete(code, state, user)
+
+  defp success_message(settings, %{domain: :sending}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Microsoft account connected. Your scheduling emails are now sent from %{address}.",
+      address: settings.from_address
+    )
+  end
+
+  defp success_message(_integration, config) do
+    dgettext("dashboard_integrations", "%{service} connected successfully!", service: config.name)
+  end
 
   defp log_failure(reason, config) when reason in @actionable_reasons do
     Logger.warning("OAuth callback rejected", provider: config.name, reason: reason)
@@ -212,9 +242,18 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
     Logger.warning("OAuth callback for a spent or expired flow", provider: config.name)
   end
 
+  # Each of these is a fixed category the owner is told about: a refused test,
+  # a permission not granted, an account with no mailbox.
+  defp log_failure(reason, %{domain: :sending} = config) when is_atom(reason) do
+    Logger.warning("OAuth callback rejected", provider: config.name, reason: reason)
+  end
+
   defp log_failure(reason, config) do
     Logger.error("OAuth callback failed", provider: config.name, reason: LogFormat.reason(reason))
   end
+
+  defp failure_message(reason, %{domain: :sending}),
+    do: ErrorMessages.message(reason, :microsoft)
 
   defp failure_message({:total_reached, _kind} = refusal, _config),
     do: AccountTotals.message(refusal)
@@ -305,12 +344,14 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandler do
   # A successful calendar connect lands on the calendar (unless the flow asked
   # to return somewhere specific, e.g. onboarding): the reward for connecting
   # is seeing the week fill in. Failures, and every video outcome, return to
-  # the integrations tab, where retrying makes sense.
+  # the integrations tab, where retrying makes sense. Sending has its own card
+  # in the settings, which shows the result either way.
   defp success_path(%{domain: :calendar}), do: ~p"/dashboard"
   defp success_path(config), do: integrations_path(config)
 
   defp integrations_path(%{domain: :calendar}), do: ~p"/dashboard/integrations?tab=calendars"
   defp integrations_path(%{domain: :video}), do: ~p"/dashboard/integrations?tab=video"
+  defp integrations_path(%{domain: :sending}), do: ~p"/dashboard/settings#email-sending-settings"
 
   defp flash_and_redirect(conn, kind, message, path) do
     conn

@@ -11,6 +11,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailingTest do
 
   alias Tymeslot.Emails.Shared.MjmlEmail
   alias Tymeslot.Emails.Templates.CustomSenderFailing
+  alias Tymeslot.EmailSending.DeliveryStatus
   alias Tymeslot.EmailSendingTestHelpers
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
@@ -31,7 +32,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailingTest do
       end
 
       assert email.text_body =~
-               "Tymeslot could not send your booking emails through your email server (the server refused the username or password)."
+               "Tymeslot could not send your booking emails through your email provider (the server refused the username or password)."
 
       assert email.text_body =~
                "your guests will not receive confirmations, reminders or cancellations"
@@ -41,6 +42,30 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailingTest do
       email = CustomSenderFailing.render(@user, "tls_required")
 
       assert email.from == MjmlEmail.base_email().from
+    end
+
+    test "gives every other stored code a reason of its own" do
+      codes = DeliveryStatus.codes() -- ["delivery_failed"]
+
+      reasons =
+        for code <- ["delivery_failed" | codes] do
+          email = CustomSenderFailing.render(@user, code)
+          [_text, reason] = Regex.run(~r/email provider \((.+)\)\./, email.text_body)
+          reason
+        end
+
+      assert length(codes) > 1
+      assert Enum.uniq(reasons) == reasons
+    end
+
+    test "asks for the account to be connected again only when that is the fix" do
+      lost = CustomSenderFailing.render(@user, "reconnect_required")
+      assert lost.text_body =~ "your provider no longer accepts Tymeslot's access"
+      assert lost.text_body =~ "connect your account again"
+
+      outage = CustomSenderFailing.render(@user, "provider_unavailable")
+      assert outage.text_body =~ "your provider is not accepting messages at the moment"
+      refute outage.text_body =~ "connect your account again"
     end
 
     test "describes an unknown stored code generically" do

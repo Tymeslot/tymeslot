@@ -200,6 +200,25 @@ defmodule TymeslotWeb.AdminLiveTest do
       refute EmailSending.available?(user.id)
     end
 
+    test "the Microsoft sending setting is off until an admin turns it on", %{conn: conn} do
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_microsoft_enabled)
+      Application.put_env(:tymeslot, :custom_sender_microsoft_enabled, false)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/email")
+
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="custom_sender_microsoft_enabled"][phx-value-enabled="false"][disabled]|
+             )
+
+      html = lv |> setting_tag(:custom_sender_microsoft_enabled, "true") |> render_click()
+
+      assert %{custom_sender_microsoft_enabled: true} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :custom_sender_microsoft_enabled) == true
+      assert html =~ "Users can now connect a Microsoft account for sending."
+    end
+
     test "the tag matching the effective value is disabled so re-clicks are no-ops", %{conn: conn} do
       AppSettings.load!()
       {:ok, _settings} = AppSettings.update(%{registration_enabled: false})
