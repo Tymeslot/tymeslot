@@ -104,7 +104,7 @@ defmodule Tymeslot.Auth.Registration do
   # malformed form is still told what is wrong with it rather than answered
   # as a sign-up.
   defp validate_and_register(params, opts) do
-    with {:ok, validated_params} <- validate_input(params) do
+    with {:ok, validated_params} <- validate_input(params, opts) do
       case recipient_allowance(validated_params["email"], opts) do
         :ok ->
           register_validated(params, validated_params, opts)
@@ -204,13 +204,13 @@ defmodule Tymeslot.Auth.Registration do
     {"password", :password}
   ]
 
-  defp validate_input(params) do
+  defp validate_input(params, opts) do
     with {:ok, validated_params} <- InputProcessor.validate_form(params, @signup_field_spec),
          :ok <- check_permanent_email(validated_params["email"]) do
-      validate_terms(params, validated_params)
+      validate_terms(params, validated_params, opts)
     else
       {:error, errors} ->
-        AccountLogging.log_validation_failure("signup", params["email"], errors)
+        log_invalid_signup(params, errors, opts)
         {:error, :input, errors}
     end
   end
@@ -219,7 +219,7 @@ defmodule Tymeslot.Auth.Registration do
     with {:error, message} <- DisposableEmail.check(email), do: {:error, %{email: message}}
   end
 
-  defp validate_terms(params, validated_params) do
+  defp validate_terms(params, validated_params, opts) do
     if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do
       if Validation.terms_accepted?(params["terms_accepted"]) do
         {:ok, validated_params}
@@ -228,7 +228,7 @@ defmodule Tymeslot.Auth.Registration do
           terms_accepted: dgettext("auth", "Terms of service must be accepted")
         }
 
-        AccountLogging.log_validation_failure("signup", params["email"], errors)
+        log_invalid_signup(params, errors, opts)
         formatted = ErrorFormatter.format_validation_errors(errors)
 
         {:error, :input,
@@ -238,6 +238,14 @@ defmodule Tymeslot.Auth.Registration do
       {:ok, validated_params}
     end
   end
+
+  defp log_invalid_signup(params, errors, opts),
+    do: AccountLogging.log_validation_failure("signup", params["email"], errors, client(opts))
+
+  # Sign-up runs in a LiveView process, whose log lines carry no request
+  # metadata, so the client's address is named on each. Under `remote_ip`, the
+  # metadata filter truncates it.
+  defp client(opts), do: %{remote_ip: opts[:ip]}
 
   # A taken address is answered exactly as a free one is: the same reply, and
   # the same dominant cost, one bcrypt hash (the new-user branch pays it in the
@@ -257,7 +265,7 @@ defmodule Tymeslot.Auth.Registration do
   defp create_new_user(validated_params, opts) do
     case create_user(validated_params, opts) do
       {:ok, user} ->
-        AccountLogging.log_user_created(user)
+        AccountLogging.log_user_created(user, client(opts))
         verify_and_notify_user(user, opts)
 
       # Another sign-up for the address committed between the lookup and the
