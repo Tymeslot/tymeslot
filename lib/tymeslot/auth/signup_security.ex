@@ -81,11 +81,11 @@ defmodule Tymeslot.Auth.SignupSecurity do
 
     cond do
       bot_checks? and Honeypot.tripped?(user_params) ->
-        log_decoyed_signup("signup_honeypot_triggered", metadata)
+        log_decoyed_signup("signup_honeypot_triggered", user_params, opts)
         :honeypot
 
       bot_checks? and refused_headless?(metadata[:user_agent]) ->
-        log_decoyed_signup("signup_headless_browser", metadata)
+        log_decoyed_signup("signup_headless_browser", user_params, opts)
         :honeypot
 
       true ->
@@ -126,11 +126,23 @@ defmodule Tymeslot.Auth.SignupSecurity do
     })
   end
 
-  defp log_decoyed_signup(event_type, metadata) do
+  # Carries what tells a person caught by mistake from a bot: how long the form
+  # was open, and whether the ALTCHA widget had posted a payload. Never what the
+  # hidden field held, which may be a person's own data.
+  defp log_decoyed_signup(event_type, user_params, opts) do
     SecurityLogger.log_security_event(event_type, %{
-      ip_address: metadata[:ip],
-      user_agent: metadata[:user_agent]
+      ip_address: opts[:ip],
+      user_agent: opts[:user_agent],
+      elapsed_ms: SubmitTiming.elapsed_ms(opts[:form_shown_at]),
+      altcha_payload: altcha_payload(user_params)
     })
+  end
+
+  # `nil` when sign-up runs no ALTCHA check. The payload is not verified: that
+  # costs an Argon2id derivation, which nothing has rate-limited at this point.
+  defp altcha_payload(user_params) do
+    if Captcha.provider() == :altcha and Captcha.active?(:signup),
+      do: Captcha.altcha_payload?(user_params)
   end
 
   defp check_rate_limit(user_params, metadata) do
