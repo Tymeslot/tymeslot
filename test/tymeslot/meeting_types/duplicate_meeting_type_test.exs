@@ -37,6 +37,24 @@ defmodule Tymeslot.MeetingTypes.DuplicateMeetingTypeTest do
       assert copy.requires_email_verification == true
     end
 
+    test "duplicating a package keeps it a package" do
+      user = insert(:user)
+
+      source =
+        insert(:meeting_type,
+          user: user,
+          fixed_dates: true,
+          max_participants: 5,
+          series_mode: :package,
+          locations: [in_person_location([insert(:venue, user: user)])]
+        )
+
+      assert {:ok, copy} = MeetingTypes.duplicate_meeting_type(source)
+      assert copy.series_mode == :package
+      assert copy.fixed_dates
+      assert copy.max_participants == 5
+    end
+
     test "copies the settings under a (copy) name, switched off" do
       user = insert(:user)
       schedule_profile = insert(:profile, user: user)

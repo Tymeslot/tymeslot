@@ -254,8 +254,11 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
 
   # Switching a series on needs access; changing the settings of a series that
   # is already on, or switching it off, never does, so a host who lost access
-  # keeps what they set up.
-  defp gate_series(user_id, %{series_mode: mode}, nil) when mode != nil do
+  # keeps what they set up. A package is a way to book a group type's dates,
+  # which group bookings already gates, so it never needs this access, and
+  # turning one into a recurring or flexible series is switching a series on.
+  defp gate_series(user_id, %{series_mode: mode}, current)
+       when mode not in [nil, :package] and current in [nil, :package] do
     case Features.check_access(user_id, SeriesAccess.feature()) do
       :ok -> :ok
       {:error, :feature_access_checker_failed} = error -> error

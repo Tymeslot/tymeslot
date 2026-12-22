@@ -5,8 +5,9 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
   Every occurrence is an ordinary `meetings` row (or a `meeting_participants`
   row on a group type) carrying `series_id` and `series_position`. A
   `recurring` series repeats at one time on a fixed rhythm (`frequency` and
-  `interval`); a `flexible` one has its sessions picked at different times and
-  needs no rule. `uid` is the bearer for the attendee's series page.
+  `interval`); a `flexible` one has its sessions picked at different times, and
+  a `package` holds every date its host planned for a group type, so neither
+  needs a rule. `uid` is the bearer for the attendee's series page.
 
   `first_start_at` is when the first session started as booked. It stays
   put as sessions move, so the year a later session may be moved within
@@ -30,7 +31,7 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
           uid: Ecto.UUID.t() | nil,
           organizer_user_id: integer() | nil,
           meeting_type_id: integer() | nil,
-          mode: :recurring | :flexible | nil,
+          mode: :recurring | :flexible | :package | nil,
           frequency: :daily | :weekly | :monthly | nil,
           interval: pos_integer() | nil,
           occurrences_count: pos_integer() | nil,
@@ -52,7 +53,7 @@ defmodule Tymeslot.BookingSeries.SeriesSchema do
 
   schema "booking_series" do
     field :uid, Ecto.UUID, autogenerate: true
-    field :mode, Ecto.Enum, values: [:recurring, :flexible]
+    field :mode, Ecto.Enum, values: [:recurring, :flexible, :package]
     field :frequency, Ecto.Enum, values: [:daily, :weekly, :monthly]
     field :interval, :integer
     field :occurrences_count, :integer

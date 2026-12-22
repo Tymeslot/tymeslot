@@ -45,7 +45,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           max_participants: integer(),
           fixed_dates: boolean(),
           one_off: boolean(),
-          series_mode: :recurring | :flexible | nil,
+          series_mode: :recurring | :flexible | :package | nil,
           series_frequency: :daily | :weekly | :monthly | nil,
           series_interval: pos_integer(),
           series_min_occurrences: pos_integer() | nil,
@@ -106,7 +106,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:fixed_dates, :boolean, default: false)
     field(:one_off, :boolean, default: false)
     # See `Tymeslot.MeetingTypes.SeriesSettings`; nil mode is no series.
-    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible])
+    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible, :package])
     field(:series_frequency, Ecto.Enum, values: [:daily, :weekly, :monthly])
     field(:series_interval, :integer, default: 1)
     field(:series_min_occurrences, :integer)
