@@ -709,16 +709,6 @@ msgstr "Serie cancelada"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
-msgid "Triggers once when someone books a series of sessions, instead of Meeting Created for each session"
-msgstr "Se activa una vez cuando alguien reserva una serie de sesiones, en lugar de «Reunión creada» para cada sesión"
-
-#: lib/tymeslot/notifications/event_options.ex
-#, elixir-autogen, elixir-format
-msgid "Triggers once when the remaining sessions of a series are cancelled together, instead of Meeting Cancelled for each session"
-msgstr "Se activa una vez cuando se cancelan juntas las sesiones restantes de una serie, en lugar de «Reunión cancelada» para cada sesión"
-
-#: lib/tymeslot/notifications/event_options.ex
-#, elixir-autogen, elixir-format
 msgid "Series Declined"
 msgstr "Serie rechazada"
 
@@ -761,3 +751,13 @@ msgstr "Esta automatización no está activada en esta instalación."
 #, elixir-autogen, elixir-format
 msgid "Automation is not included in your current plan."
 msgstr "La automatización no está incluida en tu plan actual."
+
+#: lib/tymeslot/notifications/event_options.ex
+#, elixir-autogen, elixir-format
+msgid "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
+msgstr ""
+
+#: lib/tymeslot/notifications/event_options.ex
+#, elixir-autogen, elixir-format
+msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
+msgstr ""
