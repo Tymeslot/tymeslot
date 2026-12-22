@@ -50,6 +50,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
 
@@ -253,18 +254,33 @@ defmodule Tymeslot.Meetings.PlannedSessions do
           {:ok, Meeting.t()} | {:error, SessionMove.error()}
   defdelegate move(session, user_id, starts_at, closes_at), to: SessionMove
 
-  @doc "The type's next session people can still sign up for, or `nil`."
+  @doc """
+  The type's next session people can still sign up for, or `nil`. For a
+  package, its first session, and `nil` while it cannot be booked
+  (`PackageDates.open?/3`).
+  """
   @spec next_open(map(), DateTime.t()) :: Meeting.t() | nil
   def next_open(meeting_type, now \\ Clock.utc_now()),
-    do: meeting_type |> upcoming(now) |> Enum.find(&open?(&1, now))
+    do: [meeting_type] |> next_open_by_type(now) |> Map.fetch!(meeting_type.id)
 
-  @doc "`next_open/2` for each of `meeting_types` in one query, keyed by type id."
+  @doc """
+  `next_open/2` for each of `meeting_types`, keyed by type id: one query for
+  the types whose dates are booked one by one, and those of
+  `PackageDates.offered_by_type/2` for the packages.
+  """
   @spec next_open_by_type([map()], DateTime.t()) :: %{integer() => Meeting.t() | nil}
   def next_open_by_type(meeting_types, now \\ Clock.utc_now()) do
-    meeting_types
+    {packages, others} = Enum.split_with(meeting_types, &SeriesSettings.package?/1)
+    offered = PackageDates.offered_by_type(packages, now)
+
+    others
     |> upcoming_by_type(now)
     |> Map.new(fn {id, sessions} -> {id, Enum.find(sessions, &open?(&1, now))} end)
+    |> Map.merge(Map.new(packages, &{&1.id, first_offered(offered[&1.id])}))
   end
+
+  defp first_offered({session, _seats_left}), do: session
+  defp first_offered(nil), do: nil
 
   @doc """
   Cancels a planned session the host owns, through the host's own cancel

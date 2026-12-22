@@ -48,7 +48,8 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   @doc """
   `meeting_types` without the fixed-date ones nobody can book any more: a
   group type whose sessions have all passed, closed registration or filled
-  up, and a one-to-one type with no offered time a booker can pick now
+  up, a package any one of whose sessions has, and a one-to-one type with
+  no offered time a booker can pick now
   (`Tymeslot.MeetingTypes.OfferedTimes.next_by_type/2`). Such a type is
   left off the public booking page, as an inactive one is. A group type's
   direct link still says why it cannot be booked; a one-to-one type's leads

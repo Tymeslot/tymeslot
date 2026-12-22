@@ -50,6 +50,25 @@ defmodule Tymeslot.Meetings.PackageDates do
   end
 
   @doc """
+  What each of `packages` offers a booker: its first date, standing for all
+  of them, with the seats left on the date that has fewest, keyed by type
+  id. A package that cannot be booked (`open?/3`) is absent. Three queries,
+  whatever the number of packages, and none without any.
+  """
+  @spec offered_by_type([map()], DateTime.t()) :: %{integer() => {Meeting.t(), pos_integer()}}
+  def offered_by_type(packages, now) do
+    sessions_by_type = PlannedSessions.list_by_type(packages)
+
+    seats_left =
+      sessions_by_type |> Map.values() |> List.flatten() |> Seats.seats_left_by_meeting()
+
+    for {type_id, sessions} <- sessions_by_type, open?(sessions, seats_left, now), into: %{} do
+      fewest = sessions |> Enum.map(&Map.fetch!(seats_left, &1.id)) |> Enum.min()
+      {type_id, {hd(sessions), fewest}}
+    end
+  end
+
+  @doc """
   Whether anyone is booked on a date of `meeting_type` that has not ended,
   a booker still paying included (`Seats.seats_occupied/1`). For any
   fixed-date group type, package or not.
