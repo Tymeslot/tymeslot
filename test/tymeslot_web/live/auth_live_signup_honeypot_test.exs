@@ -32,7 +32,7 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
       "email" => "honeypot@example.com",
       "password" => "ValidPassword123!",
       "terms_accepted" => "true",
-      "website" => website_value
+      "feedback" => website_value
     }
 
     view

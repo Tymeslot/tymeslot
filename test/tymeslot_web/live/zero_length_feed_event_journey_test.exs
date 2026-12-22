@@ -215,7 +215,7 @@ defmodule TymeslotWeb.ZeroLengthFeedEventJourneyTest do
         "name" => "Moment Booker",
         "email" => "moment-booker@example.com",
         "message" => "",
-        "website" => ""
+        "feedback" => ""
       }
     })
     |> render_submit()

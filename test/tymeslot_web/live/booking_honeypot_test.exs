@@ -82,7 +82,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
       "name" => "Honeypot Bot",
       "email" => "bot@example.com",
       "message" => "I am a bot",
-      "website" => website_value
+      "feedback" => website_value
     }
 
     view
@@ -90,7 +90,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
     |> render_submit()
   end
 
-  test "honeypot submission with filled website field is dropped", %{
+  test "honeypot submission with filled hidden field is dropped", %{
     conn: conn,
     profile: profile,
     event_type: event_type
@@ -154,7 +154,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
       "name" => "John Doe",
       "email" => "john@example.com",
       "message" => "Looking forward to meeting",
-      "website" => ""
+      "feedback" => ""
     }
 
     view

@@ -108,7 +108,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Rate Limited",
       "email" => "rate@example.com",
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     view
@@ -142,7 +142,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Mailbox Bomb",
       "email" => victim_email,
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     view
@@ -387,7 +387,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
            "name" => "Script Blocked",
            "email" => "retry-blocked@example.com",
            "message" => "",
-           "website" => "",
+           "feedback" => "",
            "g-recaptcha-response" => "RECAPTCHA_SCRIPT_BLOCKED"
          }}
       )
@@ -428,7 +428,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
            "name" => "Altcha Booker",
            "email" => "altcha-ok@example.com",
            "message" => "",
-           "website" => "",
+           "feedback" => "",
            "altcha" => AltchaHelpers.solved_payload()
          }}
       )
@@ -564,7 +564,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Retry Booker",
       "email" => email,
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     # The ALTCHA widget writes its hidden input on the client, so the payload

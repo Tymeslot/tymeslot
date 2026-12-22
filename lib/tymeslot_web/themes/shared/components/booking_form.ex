@@ -97,7 +97,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
       novalidate
       {SecurityFields.captcha_form_attrs(:booking, "booking_form", "booking")}
     >
-      <.honeypot_field id="booking-website" param_root="booking" />
+      <.honeypot_field id="booking-feedback" param_root="booking" />
 
       <div :if={@contact_class} class={@contact_class}>
         <.contact_fields

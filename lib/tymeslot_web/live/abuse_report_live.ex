@@ -171,7 +171,7 @@ defmodule TymeslotWeb.AbuseReportLive do
             label={dgettext("booking_manage", "What did you see? (optional)")}
           />
 
-          <Forms.honeypot_field id="report_website" param_root={@param_root} />
+          <Forms.honeypot_field id="report_feedback" param_root={@param_root} />
           <SecurityFields.captcha_field form={:contact} id_prefix="report" param_root={@param_root} />
           <SecurityFields.captcha_notice form={:contact} />
 

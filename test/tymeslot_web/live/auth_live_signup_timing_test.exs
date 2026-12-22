@@ -35,7 +35,7 @@ defmodule TymeslotWeb.AuthLiveSignupTimingTest do
         "email" => email,
         "password" => "ValidPassword123!",
         "terms_accepted" => "true",
-        "website" => ""
+        "feedback" => ""
       }
     })
     |> render_submit()

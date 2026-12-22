@@ -83,7 +83,7 @@ defmodule TymeslotWeb.AuthLiveTest do
           "password" => "ValidPassword123!",
           "terms_accepted" => "true",
           # honeypot
-          "website" => ""
+          "feedback" => ""
         }
       })
       |> render_submit()
@@ -483,7 +483,7 @@ defmodule TymeslotWeb.AuthLiveTest do
             "email" => "test@example.com",
             "password" => "ValidPassword123!",
             "terms_accepted" => "true",
-            "website" => ""
+            "feedback" => ""
           },
           "_csrf_token" => "invalid_token"
         })
@@ -551,7 +551,7 @@ defmodule TymeslotWeb.AuthLiveTest do
         "email" => email,
         "password" => "ValidPassword123!",
         "terms_accepted" => "true",
-        "website" => ""
+        "feedback" => ""
       }
     })
     |> render_submit()

@@ -139,7 +139,9 @@ defmodule Tymeslot.AbuseReportsTest do
     end
 
     test "answers a tripped honeypot as a success and stores nothing", %{profile: profile} do
-      assert :honeypot = submit(profile, %{"reason" => "spam", "website" => "http://bot.example"})
+      assert :honeypot =
+               submit(profile, %{"reason" => "spam", "feedback" => "http://bot.example"})
+
       assert reports() == []
       refute_receive {:send_alert, _type, _payload}
     end

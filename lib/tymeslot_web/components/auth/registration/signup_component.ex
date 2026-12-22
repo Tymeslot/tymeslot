@@ -45,7 +45,7 @@ defmodule TymeslotWeb.Registration.SignupComponent do
           csrf_token={@csrf_token}
           rest={SecurityFields.captcha_form_attrs(:signup, "signup_form", "user")}
         >
-          <.honeypot_field id="signup-website" param_root="user" />
+          <.honeypot_field id="signup-feedback" param_root="user" />
           <div class="space-y-4 sm:space-y-5 mb-2">
             <.input
               name="user[email]"

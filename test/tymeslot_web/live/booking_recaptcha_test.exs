@@ -188,7 +188,7 @@ defmodule TymeslotWeb.BookingRecaptchaTest do
       "name" => "Bot User",
       "email" => "bot@example.com",
       "message" => "Bot message",
-      "website" => "http://bot.example"
+      "feedback" => "http://bot.example"
     }
 
     view

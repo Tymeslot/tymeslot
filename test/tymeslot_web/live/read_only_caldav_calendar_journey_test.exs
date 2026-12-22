@@ -141,7 +141,7 @@ defmodule TymeslotWeb.ReadOnlyCalDAVCalendarJourneyTest do
         "name" => "Late Booker",
         "email" => "late-booker@example.com",
         "message" => "",
-        "website" => ""
+        "feedback" => ""
       }
     })
     |> render_submit()

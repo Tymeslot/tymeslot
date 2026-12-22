@@ -36,7 +36,7 @@ defmodule TymeslotWeb.AuthLiveSignupRateLimitTest do
           "user" => %{
             "email" => email,
             "password" => "ValidPassword123!",
-            "website" => ""
+            "feedback" => ""
           }
         })
         |> render_submit()
@@ -54,7 +54,7 @@ defmodule TymeslotWeb.AuthLiveSignupRateLimitTest do
         "user" => %{
           "email" => email,
           "password" => "ValidPassword123!",
-          "website" => ""
+          "feedback" => ""
         }
       })
       |> render_submit()

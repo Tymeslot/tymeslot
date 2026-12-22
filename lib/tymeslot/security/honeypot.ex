@@ -11,9 +11,15 @@ defmodule Tymeslot.Security.Honeypot do
   A tripped honeypot is answered with the same success the form shows a human,
   never with an error: telling the bot the truth would let it learn to skip
   the field. Each caller logs the hit as a security event of its own.
+
+  The name matters: browsers and password managers often ignore
+  `autocomplete="off"`, so a name they know a value for (a website, a company,
+  a phone number) gets filled in for a real person, who is then taken for a
+  bot. This one matches no kind of data they store. The same goes for the ids
+  the forms give the field.
   """
 
-  @field "website"
+  @field "feedback"
 
   @doc """
   The name of the honeypot input, under the form's param root if it has one.

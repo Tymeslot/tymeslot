@@ -118,7 +118,7 @@ defmodule TymeslotWeb.AuthLive.SignedInVisitorTest do
           "email" => email,
           "password" => "ValidPassword123!",
           "terms_accepted" => "true",
-          "website" => ""
+          "feedback" => ""
         },
         "_csrf_token" => csrf_token
       })
