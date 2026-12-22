@@ -265,6 +265,17 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
       end
     end
 
+    test "says how many people a booking made for a number is for" do
+      texts = fn meeting ->
+        "meeting.created"
+        |> MessageBuilder.build_blocks(meeting, @timezone)
+        |> block_texts()
+      end
+
+      assert "*People*\n4" in texts.(Map.put(@meeting, :unnamed_guests, 3))
+      refute Enum.any?(texts.(Map.put(@meeting, :unnamed_guests, 0)), &(&1 =~ "*People*"))
+    end
+
     test "a cancellation leaves them out" do
       json =
         "meeting.cancelled"
