@@ -205,3 +205,8 @@ msgstr "sofort"
 #, elixir-autogen, elixir-format
 msgid "min"
 msgstr "Min."
+
+#: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
+#, elixir-autogen, elixir-format
+msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
+msgstr "Es gibt keine buchbaren Zeiten: Die Mindestvorlaufzeit ist genauso lang wie der Vorausbuchungszeitraum oder länger. Verkürzen Sie die Mindestvorlaufzeit oder lassen Sie Buchungen weiter im Voraus zu."

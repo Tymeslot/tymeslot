@@ -282,6 +282,28 @@ defmodule Tymeslot.Availability.BookableWindowsTest do
       assert {:ok, nil} = Availability.next_bookable(user.id, meeting_type.id, DateTime.utc_now())
     end
 
+    test "reaches as far as the meeting type's own booking window" do
+      %{user: user, schedule: schedule} = create_bookable_profile(days: [])
+      schedule |> Changeset.change(advance_booking_days: 30) |> Repo.update!()
+      far = Date.add(Date.utc_today(), 60)
+
+      meeting_type =
+        insert(:meeting_type, user: user, duration_minutes: 30, advance_booking_days: 90)
+
+      insert(:availability_override,
+        schedule: schedule,
+        date: far,
+        override_type: "custom_hours",
+        start_time: ~T[11:00:00],
+        end_time: ~T[12:00:00]
+      )
+
+      assert {:ok, next} =
+               Availability.next_bookable(user.id, meeting_type.id, DateTime.utc_now())
+
+      assert DateTime.compare(next, at(far, ~T[11:00:00])) == :eq
+    end
+
     test "answers nil for a host who is never open" do
       %{user: user} = create_bookable_profile(days: [])
       meeting_type = insert(:meeting_type, user: user, duration_minutes: 30)

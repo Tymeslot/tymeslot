@@ -52,7 +52,7 @@ defmodule TymeslotWeb.CustomInputModeHelper do
     buffer_before_minutes: @buffer_presets,
     buffer_after_minutes: @buffer_presets,
     advance_booking_days: [7, 14, 30, 60, 90, 180, 365],
-    min_advance_hours: [0, 1, 3, 6, 12, 24, 48, 168],
+    min_advance_hours: [0, 1, 3, 6, 12, 24, 48, 168, 336],
     slot_interval_minutes: [5, 10, 15, 20, 30, 45, 60, 90, 120]
   }
 

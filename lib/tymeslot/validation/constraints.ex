@@ -28,8 +28,12 @@ defmodule Tymeslot.Validation.Constraints do
   @spec advance_booking_days_range() :: Range.t()
   def advance_booking_days_range, do: 1..365
 
+  @doc """
+  The bounds of the minimum notice, in hours: up to 90 days, for a host who
+  needs weeks to prepare. The `meeting_types` check constraint repeats them.
+  """
   @spec min_advance_hours_range() :: Range.t()
-  def min_advance_hours_range, do: 0..168
+  def min_advance_hours_range, do: 0..2160
 
   @doc """
   How many years ahead of the owner's today a time-off period may end.

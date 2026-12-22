@@ -15,12 +15,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   element); each change dispatches `update_scheduling_rules` back to the parent
   `MeetingTypeForm` (`@myself`), which owns the socket state and auto-save.
 
+  When the notice and the window in effect leave nothing to book, a warning
+  under the fields says so.
+
   While the type offers a series (`series`), the booking window bounds its
   first session only, and a note beside the field says so.
   """
 
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
+
+  import TymeslotWeb.Dashboard.Availability.ClosedWindowWarning
 
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Validation.Constraints
@@ -47,6 +52,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
     assigns =
       assign(assigns,
         id: @id,
+        notice_hours: rule_in_effect(assigns.scheduling_rules, schedule, :min_advance_hours),
+        window_days: rule_in_effect(assigns.scheduling_rules, schedule, :advance_booking_days),
         fields:
           Enum.map(Constraints.scheduling_policy_fields(), fn field ->
             %{
@@ -119,6 +126,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
           </div>
         </div>
       </.card>
+
+      <.closed_window_warning notice_hours={@notice_hours} window_days={@window_days} />
     </section>
     """
   end
@@ -129,14 +138,19 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SchedulingRulesS
   """
   @spec booking_window_days(map(), list(), integer() | nil) :: pos_integer()
   def booking_window_days(scheduling_rules, schedules, selected_availability_schedule_id) do
-    case Integer.parse(Map.get(scheduling_rules, "advance_booking_days") || "") do
-      {days, ""} when days > 0 ->
-        days
+    schedule = inherited_schedule(schedules, selected_availability_schedule_id)
+    rule_in_effect(scheduling_rules, schedule, :advance_booking_days)
+  end
 
-      _schedule_window ->
-        schedules
-        |> inherited_schedule(selected_availability_schedule_id)
-        |> Schedules.policy(:advance_booking_days)
+  # The value the form holds for `field`, or the schedule's while the field is
+  # empty or not a value the rule can take.
+  defp rule_in_effect(scheduling_rules, schedule, field) do
+    case Integer.parse(Map.get(scheduling_rules, Atom.to_string(field)) || "") do
+      {value, ""} ->
+        if value >= range(field).first, do: value, else: Schedules.policy(schedule, field)
+
+      _empty_or_invalid ->
+        Schedules.policy(schedule, field)
     end
   end
 
