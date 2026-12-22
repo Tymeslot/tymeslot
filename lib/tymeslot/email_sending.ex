@@ -274,13 +274,15 @@ defmodule Tymeslot.EmailSending do
   Enables only the owner's current tested revision. Testing needs the owner's
   acknowledgement (`acknowledge/1`), so enabling asks for none of its own.
   Switching a disabled identity on needs a recent sign-in (see the
-  moduledoc).
+  moduledoc). A connected account's access is renewed first when it has run
+  out, over the network, so its caller should not hold up a page meanwhile.
   """
   @spec enable_settings(UserSchema.t(), Settings.version(), keyword()) :: result()
   def enable_settings(user, expected_version, opts \\ []) do
     with {:ok, owner} <- Access.verified_owner(user),
          :ok <- valid_version(expected_version),
          {:ok, settings} <- load_existing_revision(owner.id, expected_version),
+         :ok <- Access.require_method(settings.method),
          change = Changes.lifecycle_change(settings, true),
          :ok <- Changes.require_recent_auth(change, owner.id, opts),
          :ok <- tested?(settings),

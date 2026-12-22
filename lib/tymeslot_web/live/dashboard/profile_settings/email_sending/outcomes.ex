@@ -17,6 +17,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.Outcomes do
     )
   end
 
+  @doc "The connected account is switched on again."
+  @spec switched_on() :: String.t()
+  def switched_on,
+    do: dgettext("dashboard_email_sending", "Scheduling emails use your Microsoft account.")
+
   @doc "The identity is switched off; `available?` is whether it could be switched on again."
   @spec switched_off(Settings.t(), boolean()) :: String.t()
   def switched_off(_settings, true = _available?),

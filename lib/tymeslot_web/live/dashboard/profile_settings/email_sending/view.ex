@@ -15,7 +15,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   Outcomes are announced by their toasts, so the inline notice, error and
   delivery status carry no live-region role and a screen reader hears each
   outcome once. A visually hidden status region announces only that a test
-  has started.
+  or a switch-on has started.
   """
 
   use TymeslotWeb, :html
@@ -107,9 +107,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
 
             <p :for={text <- coverage(@method)} class="text-sm text-tymeslot-600">{text}</p>
 
-            <%!-- Only the start of a test is announced here; its outcome is the toast. --%>
+            <%!-- Only the start of a task is announced here; its outcome is the toast. --%>
             <p id="smtp-testing-announcement" role="status" class="sr-only">
-              {if @state == "testing", do: status_title("testing", :smtp)}
+              {if @state in ["testing", "switching-on"], do: status_title(@state, :smtp)}
             </p>
 
             <div
@@ -138,6 +138,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               :if={@method == :microsoft}
               settings={@settings}
               verified={@verified}
+              pending={@pending != nil}
               myself={@myself}
             />
 
@@ -471,6 +472,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
     ]
   end
 
+  defp state(%{pending: %{key: {:switch_on, _reference}}}), do: "switching-on"
   defp state(%{pending: %{}}), do: "testing"
   defp state(%{error_message: error}) when is_binary(error), do: "attention"
 
@@ -491,6 +493,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
 
   defp status_title("testing", _method),
     do: dgettext("dashboard_email_sending", "Testing SMTP settings")
+
+  defp status_title("switching-on", _method),
+    do: dgettext("dashboard_email_sending", "Switching on your Microsoft account")
 
   defp status_title("attention", _method),
     do: dgettext("dashboard_email_sending", "Email settings need attention")
@@ -519,6 +524,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         "The server is being tested. Existing email settings stay unchanged if the test fails."
       )
 
+  defp status_description("switching-on", _settings),
+    do:
+      dgettext(
+        "dashboard_email_sending",
+        "Checking that Microsoft still accepts Tymeslot's access to your account."
+      )
+
   defp status_description("unavailable", _settings),
     do:
       dgettext(
@@ -539,6 +551,11 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         "dashboard_email_sending",
         "Custom SMTP remains selected. Failed scheduling emails are retried without switching to the platform sender."
       )
+
+  # Switched off, and left off by a switch-on that failed.
+  defp status_description("attention", %Settings{method: :microsoft}),
+    do:
+      dgettext("dashboard_email_sending", "Scheduling emails currently use the platform sender.")
 
   defp status_description("attention", _settings),
     do:

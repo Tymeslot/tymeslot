@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.MicrosoftPanel do
 
   attr :settings, Settings, default: nil, doc: "the saved identity, of either method"
   attr :verified, :boolean, required: true
+  attr :pending, :boolean, required: true, doc: "whether the account is being switched on"
   attr :myself, :any, required: true
 
   @spec microsoft_panel(map()) :: Phoenix.LiveView.Rendered.t()
@@ -45,7 +46,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.MicrosoftPanel do
       <.action_button
         id="microsoft-connect"
         class="self-start"
-        disabled={!@verified}
+        disabled={@pending or !@verified}
         phx-click="connect_microsoft"
         phx-target={@myself}
       >

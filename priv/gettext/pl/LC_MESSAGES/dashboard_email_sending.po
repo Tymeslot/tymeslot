@@ -466,6 +466,7 @@ msgstr "Serwer SMTP"
 msgid "Saving SMTP settings replaces your connected Microsoft account."
 msgstr "Zapisanie ustawień SMTP zastąpi podłączone konto Microsoft."
 
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduling emails use your Microsoft account."
@@ -585,6 +586,16 @@ msgstr "Twoje konto Microsoft może teraz wysyłać e-maile o rezerwacjach."
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
 msgstr "Serwer SMTP zaakceptował tę wiadomość testową."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Checking that Microsoft still accepts Tymeslot's access to your account."
+msgstr "Sprawdzanie, czy Microsoft nadal akceptuje dostęp Tymeslot do twojego konta."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Switching on your Microsoft account"
+msgstr "Włączanie konta Microsoft"
 
 #: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
 #, elixir-autogen, elixir-format

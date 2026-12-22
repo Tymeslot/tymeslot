@@ -289,6 +289,16 @@ defmodule Tymeslot.EmailSending.Microsoft.ConnectTest do
              EmailSending.enable_settings(owner, version(off), recent_auth(owner))
   end
 
+  test "an account cannot be switched on where the method is not offered", %{owner: owner} do
+    connected = saved_microsoft_identity(owner, enabled: false)
+    with_scoped_config(:tymeslot, custom_sender_microsoft_enabled: false)
+
+    assert {:error, :method_unavailable} =
+             EmailSending.enable_settings(owner, version(connected), recent_auth(owner))
+
+    refute identity(owner).enabled
+  end
+
   defp connect(owner) do
     {:ok, url} = Microsoft.start(owner, recent_auth(owner))
     Microsoft.complete("code", authorise_params(url)["state"], owner)

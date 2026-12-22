@@ -26,7 +26,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
   sends the owner there, and `OAuthCallbackHandler` brings them back with the
   account saved and switched on, or with the reason it was not. Either method
   replaces the other, so the picker chooses what to set up next and changes
-  nothing by itself.
+  nothing by itself. An account that is connected but switched off needs none of
+  that again: the switch turns it back on, in a task, as its access may have to
+  be renewed at Microsoft first.
 
   An owner who may not send from their own server (their plan or the instance
   does not offer it) but still has a saved identity sees only what the domain
@@ -224,9 +226,10 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  # Opening setup never activates an identity, and asks for the stored
-  # acknowledgement first. Closing it cancels tests and returns active sending
-  # to the platform through the existing version guard.
+  # Opening setup activates nothing but a connected account, whose setup holds
+  # nothing left to test, and asks for the stored acknowledgement first. Closing
+  # it cancels tests and returns active sending to the platform through the
+  # existing version guard.
   @spec switch_on(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   defp switch_on(socket) do
     if EmailSending.acknowledged?(socket.assigns.current_user),
@@ -279,10 +282,36 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
       socket
       |> apply_settings(socket.assigns.settings)
       |> assign(:custom_smtp_open, true)
+      |> resume_connected()
     else
       socket
     end
   end
+
+  defp resume_connected(
+         %{
+           assigns: %{
+             microsoft_offered: true,
+             settings:
+               %Settings{
+                 method: :microsoft,
+                 enabled: false,
+                 credentials_configured: true,
+                 revision: revision,
+                 tested_revision: revision
+               } = settings
+           }
+         } = socket
+       ) do
+    user = socket.assigns.current_user
+    opts = session_opts(socket)
+
+    start_pending(socket, :switch_on, fn ->
+      EmailSending.enable_settings(user, Settings.version(settings), opts)
+    end)
+  end
+
+  defp resume_connected(socket), do: socket
 
   defp understood?(socket),
     do: match?(%{understood: true}, socket.assigns.custom_sender_acknowledgement_modal_data)
@@ -383,8 +412,8 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
 
     case EmailSending.change_settings(user, attrs) do
       {:ok, %Changeset{valid?: true} = changeset} ->
-        key = {:smtp_test, make_ref()}
         version = version(socket.assigns.settings)
+        opts = session_opts(socket)
 
         socket
         |> ModalHook.hide_modal(:delete_custom_sender)
@@ -392,14 +421,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
           form_values: FormInput.values(changeset),
           form_errors: %{},
           form_generation: socket.assigns.form_generation + 1,
-          pending: %{key: key, owner_id: user.id},
           notice: nil,
           error_message: nil
         )
-        |> start_async(
-          key,
-          Tasks.with_context(fn -> test_safely(user, attrs, version, session_opts(socket)) end)
-        )
+        |> start_pending(:smtp_test, fn ->
+          EmailSending.test_and_save_settings(user, attrs, version, opts)
+        end)
 
       {:ok, changeset} ->
         invalid_form(socket, changeset)
@@ -409,36 +436,65 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingComponent do
     end
   end
 
-  # A task crash report must not inspect arguments containing submitted SMTP
+  # One task at a time; its key also tells a late result from the current one.
+  defp start_pending(socket, kind, action) do
+    key = {kind, make_ref()}
+
+    socket
+    |> assign(:pending, %{key: key, owner_id: socket.assigns.current_user.id})
+    |> start_async(key, Tasks.with_context(fn -> run_safely(action) end))
+  end
+
+  # A task crash report must not inspect a closure holding submitted SMTP
   # credentials. The domain returns safe outcomes; unexpected failures become
   # one fixed category before Phoenix observes the task result.
-  defp test_safely(user, attrs, version, opts) do
-    EmailSending.test_and_save_settings(user, attrs, version, opts)
+  defp run_safely(action) do
+    action.()
   rescue
     _error ->
-      Logger.warning("SMTP settings test failed unexpectedly")
+      Logger.warning("Email sending settings task failed unexpectedly")
       {:error, :unexpected_failure}
   catch
     _kind, _reason ->
-      Logger.warning("SMTP settings test terminated unexpectedly")
+      Logger.warning("Email sending settings task terminated unexpectedly")
       {:error, :unexpected_failure}
   end
 
   @impl Phoenix.LiveComponent
-  def handle_async({:smtp_test, _reference} = key, result, socket) do
+  def handle_async({kind, _reference} = key, result, socket)
+      when kind in [:smtp_test, :switch_on] do
     case socket.assigns.pending do
       %{key: ^key, owner_id: owner_id} when owner_id == socket.assigns.current_user.id ->
         socket = assign(socket, :pending, nil)
 
         # Activation re-checks availability in the domain.
         if socket.assigns.custom_smtp_open,
-          do: {:noreply, test_result(socket, result)},
+          do: {:noreply, task_result(kind, socket, result)},
           else: {:noreply, socket}
 
       _stale_or_cancelled ->
         {:noreply, socket}
     end
   end
+
+  defp task_result(:smtp_test, socket, result), do: test_result(socket, result)
+
+  defp task_result(:switch_on, socket, {:ok, {:ok, %Settings{} = enabled}}) do
+    socket
+    |> apply_settings(enabled)
+    |> Flash.put_flash(:info, Outcomes.switched_on())
+  end
+
+  defp task_result(:switch_on, socket, {:ok, {:error, reason}}) do
+    # The switch goes back to off, unless connecting again is the way forward:
+    # that button is in setup.
+    socket
+    |> assign(:custom_smtp_open, reason in [:reconnect_required, :credentials_unavailable])
+    |> failed(reason)
+  end
+
+  defp task_result(:switch_on, socket, _unexpected),
+    do: socket |> assign(:custom_smtp_open, false) |> failed(:unexpected_failure)
 
   # Activate only after accepting the current task's result in this LiveView.
   # Task cancellation or switching off first prevents late activation, even if
