@@ -127,9 +127,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
   # Every run accounts for the whole feed, read again or found unchanged, so
   # `last_full_sync_at` moves with the per-cycle marker rather than lagging
-  # behind it. Clearing `sync_error` and
-  # `needs_reauth` belongs to every provider's successful cycle alike, so
-  # `SyncHealth.record_outcome/2` owns that at the job boundary.
+  # behind it. Clearing `sync_error` and `needs_reauth` belongs to every
+  # provider's successful cycle alike, so `SyncHealth.record_outcome/2` owns
+  # that at the job boundary.
   defp mark_synced(integration, message, metadata \\ []) do
     now = DateTime.utc_now(:second)
 
