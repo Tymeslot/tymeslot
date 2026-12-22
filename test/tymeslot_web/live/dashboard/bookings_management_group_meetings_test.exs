@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
 
   alias Plug.Test
   alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Repo
 
   setup %{conn: conn} do
@@ -284,6 +285,31 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementGroupMeetingsTest do
       assert render(view) =~ "Grace Hopper"
       assert view |> element("li", "Left Early") |> render() =~ "Left this slot"
       refute view |> element("li", "Ada Lovelace") |> render() =~ "Left this slot"
+    end
+
+    test "count the guests who were coming, not those of a released spot",
+         %{conn: conn, meeting: meeting, cancelled_at: cancelled_at} do
+      insert(:participant, meeting: meeting, name: "Ada Lovelace", unnamed_guests: 3)
+
+      left =
+        insert(:participant,
+          meeting: meeting,
+          name: "Left Early",
+          unnamed_guests: 2,
+          cancelled_at: DateTime.add(cancelled_at, -3600)
+        )
+
+      Repo.insert!(%GuestSchema{
+        meeting_id: meeting.id,
+        participant_id: left.id,
+        email: "left-guest@example.com",
+        invited_by: :booker
+      })
+
+      view = cancelled_tab(conn)
+
+      assert view |> element("[data-testid='group-seats-badge']") |> render() =~
+               "4 people were booked"
     end
 
     test "say so when every spot had been released", %{conn: conn, meeting: meeting} do

@@ -485,13 +485,13 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
   defp guest_list(_meeting), do: []
 
   # A cancelled group meeting holds no seats any more, so "0/3" would only
-  # say that it is cancelled. What the host wants to know is who was still
-  # booked when it was called off: the participants whose own seat was never
-  # released (the host cancelled the slot, or its calendar event was deleted).
-  # A slot cancelled because its last seat was released had nobody left.
-  defp seats_label(%{status: :cancelled} = meeting, _guests) do
-    case Enum.count(Helpers.participants(meeting), &is_nil(&1.cancelled_at)) do
-      0 ->
+  # say that it is cancelled. What the host wants to know is how many people
+  # were still booked when it was called off: the participants whose own seat
+  # was never released (the host cancelled the slot, or its calendar event was
+  # deleted), with the guests they were bringing. A slot cancelled because its last seat was released had nobody left.
+  defp seats_label(%{status: :cancelled} = meeting, guests) do
+    case Enum.filter(Helpers.participants(meeting), &is_nil(&1.cancelled_at)) do
+      [] ->
         dgettext("dashboard_bookings", "Every spot was released")
 
       booked ->
@@ -499,7 +499,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
           "dashboard_bookings",
           "%{count} person was booked",
           "%{count} people were booked",
-          booked
+          Seats.seats_taken(booked, guests)
         )
     end
   end
