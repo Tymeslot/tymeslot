@@ -16,6 +16,8 @@ defmodule Tymeslot.Infrastructure.Logging.Redactor do
   # name only.
   @capability_name "invite"
 
+  @secret_key ~r/#{@secret_name}|\A#{@capability_name}\z/i
+
   # Error reports stored before a change here keep the old masking until
   # they are masked again: bump `ReasonScrubber`'s `@rules_version` with any
   # change to these patterns or to `@secret_name`.
@@ -55,6 +57,13 @@ defmodule Tymeslot.Infrastructure.Logging.Redactor do
   end
 
   @doc """
+  Whether a value under the key `name` is one `redact/1` masks, for a caller
+  that holds decoded data rather than text.
+  """
+  @spec secret_name?(String.t()) :: boolean()
+  def secret_name?(name) when is_binary(name), do: Regex.match?(@secret_key, name)
+
+  @doc """
   A short, non-reversible reference to a secret-bearing identifier, for logs.
 
   Some identifiers are credentials in their own right: a video room id is the
@@ -92,7 +101,12 @@ defmodule Tymeslot.Infrastructure.Logging.Redactor do
     |> truncate(max_bytes)
   end
 
-  defp truncate(text, max_bytes) when is_binary(text) do
+  @doc """
+  Cuts `text` to `max_bytes`, on a character boundary, and marks the cut. For
+  text that is already redacted.
+  """
+  @spec truncate(binary(), non_neg_integer()) :: binary()
+  def truncate(text, max_bytes) when is_binary(text) do
     if byte_size(text) > max_bytes do
       text
       |> binary_part(0, max_bytes)
