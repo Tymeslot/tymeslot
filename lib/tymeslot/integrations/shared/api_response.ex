@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.Logging.EmailMasker
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Infrastructure.Retry
   alias Tymeslot.Integrations.Calendar.HTTP
@@ -72,6 +73,13 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   # Long enough for a provider's one-line explanation, short enough that an
   # echoed request cannot fill the returned reason.
   @detail_max_bytes 512
+
+  # What a log line carries of a provider's error text.
+  @excerpt_max_bytes 200
+
+  # With or without dashes; the bare form also covers a hex dump. Unanchored,
+  # since either can run straight into the text around it.
+  @guid ~r/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|(?:0x)?[0-9a-f]{32,}/i
 
   @doc """
   Handles a response whose 404 should name the missing resource.
@@ -296,13 +304,53 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   defp unrecognised_status_reason(_status), do: :network_error
 
   # The only place an unrecognised provider body is logged, and so the only
-  # one that has to redact.
+  # one that has to redact. A body is free text that can name a mailbox or a
+  # server, so the line carries the provider's error code and message, or the
+  # start of a body that has neither; the rest is logged at debug.
   defp log_unmodelled(level, label, status, body) do
-    Logger.log(level, "Provider API error",
+    Logger.log(
+      level,
+      "Provider API error",
+      [provider: label, status: status] ++ error_summary(body)
+    )
+
+    Logger.debug("Provider API error body",
       provider: label,
       status: status,
       body: Redactor.redact_and_truncate(body)
     )
+  end
+
+  defp error_summary(body) do
+    with {:ok, decoded} <- decode_tagged(body),
+         {code, message} <- error_code_and_message(decoded) do
+      for {key, value} <- [error_code: code, error_message: message],
+          value != nil,
+          do: {key, excerpt(value)}
+    else
+      _no_error_object -> [body: excerpt(body)]
+    end
+  end
+
+  # Google puts the name of the error in `status` and repeats the HTTP status
+  # in `code`; Graph names it in `code`.
+  defp error_code_and_message(%{"error" => %{"status" => status} = error}),
+    do: {status, error["message"]}
+
+  defp error_code_and_message(%{"error" => %{"code" => code} = error}),
+    do: {code, error["message"]}
+
+  defp error_code_and_message(%{"error" => %{"message" => message}}), do: {nil, message}
+  defp error_code_and_message(_decoded), do: nil
+
+  # Masked before the cut to the excerpt, which could otherwise leave part of
+  # an identifier too short to recognise.
+  defp excerpt(text) do
+    text
+    |> Redactor.redact_and_truncate()
+    |> String.replace(@guid, "[GUID]")
+    |> EmailMasker.mask_emails()
+    |> Redactor.redact_and_truncate(@excerpt_max_bytes)
   end
 
   defp decode_body(""), do: {:ok, %{}}
