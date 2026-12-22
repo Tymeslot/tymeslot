@@ -127,7 +127,7 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
              )
 
     assert_received {[:tymeslot, :http, :request], ^ref, _measurements, %{url: url}}
-    assert url == "http://#{Redactor.fingerprint("localhost")}:#{port}/echo"
+    assert url == "http://#{Redactor.fingerprint("localhost")}:#{port}/:id"
   end
 
   test "log an oversized response under the hostname's label", %{port: port} do

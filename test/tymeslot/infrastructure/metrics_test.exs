@@ -197,12 +197,12 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
 
       on_exit(fn -> :telemetry.detach(handler_id) end)
 
-      Metrics.track_http_request("GET", "https://api.example.com/events", 200, 150.5)
+      Metrics.track_http_request("GET", "https://api.zoom.us/v2/meetings", 200, 150.5)
 
       assert_receive {:telemetry, ^ref, %{duration: 150.5},
                       %{method: "GET", status_code: 200, url: url}}
 
-      assert url == "https://#{Redactor.fingerprint("api.example.com")}/events"
+      assert url == "https://api.zoom.us/v2/meetings"
     end
   end
 
@@ -315,115 +315,81 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
     end
   end
 
-  describe "handle_http_event/4" do
-    test "does not log for successful fast requests" do
+  describe "the log line of an HTTP request" do
+    # Sent through the handler the application attaches at boot, so what is
+    # asserted is the line an outbound request leaves behind.
+    defp request_meta(url, opts \\ []) do
       LogCapture.attach()
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 100},
-        %{method: "GET", url: "https://example.com", status_code: 200},
-        nil
+      Metrics.track_http_request(
+        Keyword.get(opts, :method, "get"),
+        url,
+        Keyword.get(opts, :status, 404),
+        Keyword.get(opts, :duration, 100)
       )
+
+      LogCapture.await_log("HTTP request issue").meta
+    end
+
+    test "is not written for a fast success" do
+      LogCapture.attach()
+      Metrics.track_http_request("get", "https://example.com", 200, 100)
 
       refute_receive {:captured_log, _}, 100
     end
 
-    test "logs host and redacted path but drops the URL query string on errors" do
-      LogCapture.attach()
+    test "carries the host and the redacted path without the query string" do
+      meta =
+        request_meta(
+          "https://www.googleapis.com/calendar/v3/calendars/secret@import.calendar.google.com/events?maxResults=2500&timeMin=2025-06-07T18:15:04Z"
+        )
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 100},
-        %{
-          method: "GET",
-          url:
-            "https://www.googleapis.com/calendar/v3/calendars/secret@import.calendar.google.com/events?maxResults=2500&timeMin=2025-06-07T18:15:04Z",
-          status_code: 404
-        },
-        nil
-      )
-
-      assert_receive {:captured_log, %{meta: %{status_code: 404} = meta}}
+      assert meta.status_code == 404
       assert meta.host == "www.googleapis.com"
       assert meta.path == "/calendar/v3/calendars/:id/events"
       refute Map.has_key?(meta, :url)
-      refute meta.path =~ "maxResults"
-      refute meta.path =~ "@"
     end
 
-    test "redacts a Google ical feed secret on a 401 response" do
-      LogCapture.attach()
+    test "carries no path for a slow fetch of a private feed" do
+      meta =
+        request_meta(
+          "https://calendar.example.org/api/calendar/v1/url/#{String.duplicate("aB3-", 21)}ab==/calendar.ics",
+          status: 200,
+          duration: 5_500
+        )
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 100},
-        %{
-          method: "GET",
-          url:
-            "https://calendar.google.com/calendar/ical/user%40gmail.com/private-abc123def456/basic.ics",
-          status_code: 401
-        },
-        nil
-      )
-
-      assert_receive {:captured_log, %{meta: %{status_code: 401} = meta}}
-      refute meta.path =~ "private-abc123def456"
-      refute meta.path =~ "%40"
-      refute meta.path =~ "user@gmail.com"
+      assert meta.host == Redactor.fingerprint("calendar.example.org")
+      assert meta.path == nil
     end
 
-    test "redacts a Telegram bot token carried in the request path" do
-      LogCapture.attach()
+    test "masks a Graph event id with encoded padding" do
+      meta =
+        request_meta("https://graph.microsoft.com/v1.0/me/events/AAMkAGI2TG93RXhhbXBsZUlkAAA%3D")
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 100},
-        %{
-          method: "POST",
-          url:
-            "https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/sendMessage",
-          status_code: 403
-        },
-        nil
-      )
-
-      assert_receive {:captured_log, %{meta: %{status_code: 403} = meta}}
-      assert meta.path == "/:id/sendMessage"
-      refute meta.path =~ "AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"
+      assert meta.path == "/v1.0/me/events/:id"
     end
 
-    test "redacts a Telegram bot token on a request slow enough to log" do
-      LogCapture.attach()
+    test "masks a short CalDAV account and calendar" do
+      meta =
+        request_meta("https://cloud.example.org/remote.php/dav/calendars/jane/work/",
+          method: "REPORT"
+        )
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 10_001},
-        %{
-          method: "POST",
-          url:
-            "https://api.telegram.org/bot987654321:BBGxrUdwDI2wHXKygTfpgTBt1L6QBMEtbx/setWebhook",
-          status_code: 0
-        },
-        nil
-      )
-
-      assert_receive {:captured_log, %{meta: meta}}
-      refute meta.path =~ "BBGxrUdwDI2wHXKygTfpgTBt1L6QBMEtbx"
+      assert meta.path == "/remote.php/dav/calendars/:id/:id/"
     end
 
-    test "leaves an ordinary API path unredacted on a slow response" do
-      LogCapture.attach()
+    test "masks a Telegram bot token carried in the path" do
+      url =
+        "https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/sendMessage"
 
-      Metrics.handle_http_event(
-        [:tymeslot, :http, :request],
-        %{duration: 5001},
-        %{method: "GET", url: "https://api.example.com/api/v1/meetings/123", status_code: 200},
-        nil
-      )
+      assert request_meta(url, method: "post", status: 403).path == "/:id/sendMessage"
+    end
 
-      assert_receive {:captured_log, %{meta: meta}}
-      assert meta.path == "/api/v1/meetings/123"
+    test "keeps an ordinary API path readable on a slow response" do
+      meta =
+        request_meta("https://api.zoom.us/v2/users/me/meetings", status: 200, duration: 5_001)
+
+      assert meta.path == "/v2/users/me/meetings"
     end
   end
 
@@ -443,7 +409,7 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
   end
 
   describe "sanitize_url (via track_http_request)" do
-    test "removes userinfo from URLs", %{handler_id: handler_id} do
+    test "keeps nothing of a customer's URL but its origin's label", %{handler_id: handler_id} do
       ref = make_ref()
       parent = self()
 
@@ -458,10 +424,15 @@ defmodule Tymeslot.Infrastructure.MetricsTest do
 
       on_exit(fn -> :telemetry.detach(handler_id) end)
 
-      Metrics.track_http_request("GET", "https://user:pass@api.example.com/path", 200, 100)
+      Metrics.track_http_request(
+        "GET",
+        "https://user:pass@api.example.com/jane?key=k#fragment",
+        200,
+        100
+      )
 
       assert_receive {:telemetry, ^ref, %{url: url}}
-      assert url == "https://#{Redactor.fingerprint("api.example.com")}/path"
+      assert url == "https://#{Redactor.fingerprint("api.example.com")}/:id"
     end
 
     test "redacts a Telegram bot token carried in the URL path", %{handler_id: handler_id} do

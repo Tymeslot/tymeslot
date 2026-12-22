@@ -92,8 +92,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         } =
           job
       ) do
-    Logger.metadata(graph_resource_id: graph_resource_id)
-
     CalendarSyncJob.run(job, &sync_event(&1, graph_resource_id),
       max_snoozes: @max_unavailable_snoozes,
       exhausted_reason: "Outlook Calendar did not recover within the maximum wait"
@@ -143,12 +141,11 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         handle_event_deleted(integration, graph_resource_id)
 
       {:ok, event} when is_map(event) ->
-        handle_event_fetched(integration, graph_resource_id, event, read_at)
+        handle_event_fetched(integration, event, read_at)
 
       {:error, :unauthorized, _message} ->
         Logger.warning("Outlook Calendar sync unauthorised; flagging for reauth",
-          calendar_integration_id: integration.id,
-          graph_resource_id: graph_resource_id
+          calendar_integration_id: integration.id
         )
 
         handle_credentials_rejected(integration)
@@ -203,8 +200,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
   defp handle_event_deleted(integration, graph_resource_id) do
     Logger.info("Outlook Calendar event deleted; removing from cache",
-      calendar_integration_id: integration.id,
-      graph_resource_id: graph_resource_id
+      calendar_integration_id: integration.id
     )
 
     FeedHoldings.remove(integration, :notification, [
@@ -224,7 +220,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   # calendar another person shares with the account, which a notification
   # can never come from, and an event filed there is addressed through it
   # (`Outlook.EventAddress`), where Graph cannot find it.
-  defp handle_event_fetched(integration, graph_resource_id, event, read_at) do
+  defp handle_event_fetched(integration, event, read_at) do
     context = %{
       calendar_integration_id: integration.id,
       provider_calendar_id: FeedCalendar.id(integration),
@@ -250,7 +246,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
           {:error, reason} ->
             Logger.error("Outlook event could not be written to the cache",
               calendar_integration_id: integration.id,
-              graph_resource_id: graph_resource_id,
               error: LogFormat.reason(reason)
             )
 
@@ -259,8 +254,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
       {:ok, []} ->
         Logger.warning("Outlook event could not be normalised; skipping",
-          calendar_integration_id: integration.id,
-          graph_resource_id: graph_resource_id
+          calendar_integration_id: integration.id
         )
 
         stamp_external_sync(integration)
