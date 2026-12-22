@@ -160,7 +160,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   @doc """
   Records now as the time a sync found a change the integration's channel or
   subscription has not announced, unless one is already recorded, it has no
-  live channel, or a notification came at or after `changed_at`.
+  live channel, the channel was registered at or after `changed_at`, or a
+  notification came at or after it.
 
   One conditional update, so a notification that arrives while the sync runs
   is not overlooked.
@@ -174,6 +175,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
         |> where([c], c.id == ^integration.id)
         |> where([c], is_nil(c.unannounced_change_seen_at))
         |> where([c], is_nil(field(c, ^notified_at)) or field(c, ^notified_at) < ^changed_at)
+        |> where(
+          [c],
+          is_nil(c.push_channel_registered_at) or c.push_channel_registered_at < ^changed_at
+        )
         |> Repo.update_all(set: [unannounced_change_seen_at: DateTime.utc_now(:second)])
 
         :ok
@@ -254,8 +259,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
 
   @doc """
   Persists Google push channel fields and touches last_external_sync_at. Every
-  registration is a new channel, so a change the last one left unannounced is
-  forgotten.
+  registration is a new channel, so its time is recorded and a change the last
+  one left unannounced is forgotten.
   """
   @spec update_push_channel(CalendarIntegrationSchema.t(), map()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -264,15 +269,15 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> CalendarIntegrationSchema.bookkeeping_changeset(
       Map.put(attrs, :last_external_sync_at, DateTime.utc_now(:second))
     )
-    |> forget_unannounced_change()
+    |> start_channel()
     |> Repo.update()
   end
 
   @doc """
   Persists Microsoft Graph subscription fields and touches
   last_external_sync_at. `attrs` naming a `:graph_subscription_id` is a new
-  subscription, so a change the last one left unannounced is forgotten; a
-  renewal is the same one, and keeps it.
+  subscription, so its time is recorded and a change the last one left
+  unannounced is forgotten; a renewal is the same one, and keeps both.
   """
   @spec update_graph_subscription(CalendarIntegrationSchema.t(), map()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -284,7 +289,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
       )
 
     if Map.has_key?(attrs, :graph_subscription_id),
-      do: changeset |> forget_unannounced_change() |> Repo.update(),
+      do: changeset |> start_channel() |> Repo.update(),
       else: Repo.update(changeset)
   end
 
@@ -468,6 +473,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> where([c], c.provider == ^provider)
     |> where([c], not is_nil(field(c, ^id)))
     |> where([c], field(c, ^expires_at) > ^now)
+  end
+
+  defp start_channel(changeset) do
+    changeset
+    |> Changeset.put_change(:push_channel_registered_at, DateTime.utc_now(:second))
+    |> forget_unannounced_change()
   end
 
   # A channel registered or heard from starts with nothing held against it.

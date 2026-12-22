@@ -124,6 +124,24 @@ defmodule Tymeslot.Integrations.Calendar.PushSilenceTest do
       assert Enum.map([google, outlook], &seen_at/1) == [nil, nil]
     end
 
+    test "is not blamed for a change made before it existed, only for later ones" do
+      {:ok, google} =
+        CalendarIntegrationWebhookQueries.update_push_channel(google(), %{
+          google_channel_id: "new-#{System.unique_integer([:positive])}"
+        })
+
+      {:ok, outlook} =
+        CalendarIntegrationWebhookQueries.update_graph_subscription(outlook(), %{
+          graph_subscription_id: "new-#{System.unique_integer([:positive])}"
+        })
+
+      Enum.each([google, outlook], &PushSilence.observe(&1, [iso(-10, :minute)]))
+      assert Enum.map([google, outlook], &seen_at/1) == [nil, nil]
+
+      Enum.each([google, outlook], &PushSilence.observe(&1, [iso(10, :minute)]))
+      assert [%DateTime{}, %DateTime{}] = Enum.map([google, outlook], &seen_at/1)
+    end
+
     test "but a renewed subscription is still the silent one" do
       integration = outlook()
       PushSilence.observe(integration, [iso(-10, :minute)])
@@ -134,6 +152,7 @@ defmodule Tymeslot.Integrations.Calendar.PushSilenceTest do
         })
 
       assert seen_at(integration)
+      assert Repo.reload!(integration).push_channel_registered_at == nil
     end
   end
 end

@@ -14,7 +14,9 @@ defmodule Tymeslot.Integrations.Calendar.PushSilence do
 
   Only deltas are observed, and only of the calendar the channel watches: a
   full listing returns events that did not change, and nothing announces a
-  change in another calendar.
+  change in another calendar. Nor does a channel announce what changed before
+  it was registered, which the first delta after a gap between two channels
+  still returns.
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -27,7 +29,8 @@ defmodule Tymeslot.Integrations.Calendar.PushSilence do
   @doc """
   Takes the modification times (ISO 8601, as the provider sent them) of the
   events a delta returned, and records the integration's channel as silent
-  when it announced nothing since the newest of them. Events without a
+  when it was there for the newest of them and has announced nothing since.
+  Events without a
   readable time, such as Graph's removals, say nothing.
   """
   @spec observe(CalendarIntegrationSchema.t(), [term()]) :: :ok
