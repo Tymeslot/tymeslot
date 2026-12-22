@@ -26,6 +26,7 @@ defmodule Tymeslot.BookingSeries.PaidPackageRaceTest do
   alias Ecto.Changeset
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
@@ -269,6 +270,56 @@ defmodule Tymeslot.BookingSeries.PaidPackageRaceTest do
                overlapping(deleting, holds_released(), paying(ctx.event))
 
       assert_refunded(ctx, lead)
+    end
+  end
+
+  describe "a booked package whose type is deleted" do
+    setup ctx do
+      lead = unboxed(fn -> hold_package!(ctx.type) end)
+      event = paid_event(lead)
+      :ok = unboxed(paying(event))
+      %{lead: lead, series: unboxed(fn -> Repo.get!(SeriesSchema, lead.series_id) end)}
+    end
+
+    defp refund_recorded, do: RaceConductor.insert_into("booking_payment_refunds")
+
+    test "twice at once is refunded once", ctx do
+      deleting = fn -> MeetingTypes.delete_meeting_type(ctx.type) end
+
+      overlapping(deleting, refund_recorded(), deleting)
+      assert settled(ctx) == {:paid, [{:cancellation, package_price_cents()}]}
+    end
+
+    test "as the host cancels the booking is refunded once", ctx do
+      cancelling = fn ->
+        BookingSeries.cancel_remaining(ctx.series,
+          caller: :organizer,
+          acting_user: ctx.host.user
+        )
+      end
+
+      deleting = fn -> MeetingTypes.delete_meeting_type(ctx.type) end
+
+      assert {{:ok, _cancelled}, {:ok, _deleted}} =
+               overlapping(cancelling, refund_recorded(), deleting)
+
+      assert settled(ctx) == {:paid, [{:series_host, package_price_cents()}]}
+    end
+
+    test "before the host's cancellation gets to it is refunded once", ctx do
+      cancelling = fn ->
+        BookingSeries.cancel_remaining(ctx.series,
+          caller: :organizer,
+          acting_user: ctx.host.user
+        )
+      end
+
+      deleting = fn -> MeetingTypes.delete_meeting_type(ctx.type) end
+
+      assert {{:ok, _deleted}, _cancelled} =
+               overlapping(deleting, refund_recorded(), cancelling)
+
+      assert settled(ctx) == {:paid, [{:cancellation, package_price_cents()}]}
     end
   end
 

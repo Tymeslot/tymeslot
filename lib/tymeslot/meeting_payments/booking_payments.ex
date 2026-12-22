@@ -12,6 +12,7 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
   alias Tymeslot.MeetingPayments.OutstandingRefundQueries
+  alias Tymeslot.MeetingPayments.PackageRefunds
   alias Tymeslot.MeetingPayments.Providers
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
@@ -156,15 +157,19 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   alphabetical order: the seats a host's cancellation of a group meeting
   refunds, or leaves to be refunded by hand, as its emails tell the organiser.
 
+  A package's payment, which paid for other dates too, comes as the share of it
+  meant (`t:PackageRefunds.share/0`) and counts for that much.
+
   Pure: summarises the list it is given, so a caller that reads the seats
   under the meeting's lock and sizes the refunds from them reports exactly
   those seats.
   """
-  @spec seat_money_summary([BookingPaymentSchema.t()]) :: outstanding_refunds_summary()
+  @spec seat_money_summary([BookingPaymentSchema.t() | PackageRefunds.share()]) ::
+          outstanding_refunds_summary()
   def seat_money_summary(payments) do
     totals =
       payments
-      |> Enum.group_by(& &1.currency, &Refunds.refundable_remaining_cents/1)
+      |> Enum.group_by(&payment_of(&1).currency, &held_cents/1)
       |> Enum.sort_by(fn {currency, _amounts} -> currency end)
       |> Enum.map(fn {currency, amounts} ->
         %{currency: currency, amount_cents: Enum.sum(amounts)}
@@ -173,14 +178,22 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
     %{count: length(payments), totals: totals}
   end
 
+  defp payment_of({%BookingPaymentSchema{} = payment, _share_cents}), do: payment
+  defp payment_of(%BookingPaymentSchema{} = payment), do: payment
+
+  defp held_cents({_payment, share_cents}), do: share_cents
+  defp held_cents(payment), do: Refunds.refundable_remaining_cents(payment)
+
   @doc """
   Splits seat payments into those Tymeslot can still refund
   (`Refunds.refundable?/1`) and the rest, paid more than 60 days ago, which
-  only the host's provider's dashboard can refund. Each keeps its order.
+  only the host's provider's dashboard can refund. Each keeps its order. A
+  package's share (`t:PackageRefunds.share/0`) goes by its payment.
   """
-  @spec split_by_refund_window([BookingPaymentSchema.t()]) ::
-          {[BookingPaymentSchema.t()], [BookingPaymentSchema.t()]}
-  def split_by_refund_window(payments), do: Enum.split_with(payments, &Refunds.refundable?/1)
+  @spec split_by_refund_window([paid]) :: {[paid], [paid]}
+        when paid: BookingPaymentSchema.t() | PackageRefunds.share()
+  def split_by_refund_window(payments),
+    do: Enum.split_with(payments, &(&1 |> payment_of() |> Refunds.refundable?()))
 
   @doc """
   What a host's cancellation of a group meeting does with the money of
@@ -191,10 +204,29 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
 
   Pure, like `seat_money_summary/1`.
   """
-  @spec seat_money([BookingPaymentSchema.t()]) :: seat_money()
+  @spec seat_money([BookingPaymentSchema.t() | PackageRefunds.share()]) :: seat_money()
   def seat_money(payments) do
     {refundable, outside_window} = split_by_refund_window(payments)
     Map.put(seat_money_summary(refundable), :outside_window, seat_money_summary(outside_window))
+  end
+
+  @doc """
+  The money `host_user_id` keeps for the live seats of the group meeting
+  `meeting_id` when it goes without a refund: `seat_money/1` of its paid
+  seats, a package's counting for the one date, and under `:disputed` how
+  many a dispute holds.
+  """
+  @spec seat_money_kept(Ecto.UUID.t(), integer()) :: map()
+  def seat_money_kept(meeting_id, host_user_id) when is_integer(host_user_id) do
+    {seats, disputed} = live_seat_payments_for_meeting(meeting_id, host_user_id)
+    packages = PackageRefunds.booked_on([meeting_id], host_user_id)
+    disputed_packages = Enum.count(packages, &(&1.payment.status == :disputed))
+
+    Map.put(
+      seat_money(seats ++ PackageRefunds.date_shares(packages)),
+      :disputed,
+      length(disputed) + disputed_packages
+    )
   end
 
   @doc """
@@ -224,8 +256,9 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   oldest first: what cancelling the meeting refunds.
 
   Only the seats live when it is read count: a payment linked to a
-  participant who has not cancelled. A payment whose hold never became a
-  seat is settled by its own path (one refused at checkout gets a
+  participant who has not cancelled. A package's payment is not among them,
+  being for its other dates too (`PackageRefunds.booked_on/3`). A payment
+  whose hold never became a seat is settled by its own path (one refused at checkout gets a
   `:late_payment` refund), so it is not refunded twice, nor counted as a
   paid seat. A participant who left before the host cancelled is not
   refunded here either: leaving refunds nothing automatically, and the

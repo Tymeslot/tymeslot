@@ -366,8 +366,9 @@ defmodule Tymeslot.MeetingTypes do
   end
 
   @doc """
-  The paid seats on the upcoming planned dates of `meeting_type` that
-  deleting the type refunds in full (`PlannedSessions.seat_refunds/1`).
+  What deleting `meeting_type` refunds of the paid seats on its upcoming
+  planned dates, each in full, and a package for its dates still to come
+  (`PlannedSessions.seat_refunds/1`).
   """
   @spec upcoming_seat_refunds(map()) :: BookingPayments.outstanding_refunds_summary()
   def upcoming_seat_refunds(meeting_type),

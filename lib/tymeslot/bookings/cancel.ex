@@ -442,32 +442,26 @@ defmodule Tymeslot.Bookings.Cancel do
   # refunded, so the organiser's email says what they still hold. A seat a
   # dispute holds is counted apart, its money being with the card network;
   # no refund is held back for it, so one the dispute returns stays with
-  # the host.
+  # the host. A package's payment is told as the share of this one date.
   defp settle_seats_external(meeting) do
     if Meetings.group?(meeting) do
       fn cancelled ->
         released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
-        {outstanding, disputed} = paid_seats(cancelled)
-
-        {:ok,
-         %{
-           released_holds: released,
-           seat_money:
-             outstanding |> BookingPayments.seat_money() |> Map.put(:disputed, length(disputed))
-         }}
+        {:ok, %{released_holds: released, seat_money: money_kept(cancelled)}}
       end
     end
   end
 
-  defp paid_seats(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
-    do: BookingPayments.live_seat_payments_for_meeting(meeting.id, host_id)
+  defp money_kept(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
+    do: BookingPayments.seat_money_kept(meeting.id, host_id)
 
-  defp paid_seats(_meeting), do: {[], []}
+  defp money_kept(_meeting), do: nil
 
   defp released_holds(nil), do: []
   defp released_holds(%{released_holds: released}), do: released
 
   defp seat_refund_external(nil), do: nil
+  defp seat_refund_external(%{seat_money: nil}), do: nil
   defp seat_refund_external(%{seat_money: money}), do: Map.put(money, :choice, :none)
 
   # A session of a series request is withdrawn with its whole series

@@ -39,6 +39,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.PackageRefunds
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.MeetingConflictQueries
@@ -101,20 +102,35 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   def participant_count(%Meeting{id: id}), do: ParticipantQueries.count_live_for_meeting(id)
 
   @doc """
-  The paid seats that cancelling `sessions` refunds in full (`cancel/2`):
+  The paid seats that cancelling `sessions` refunds in full (`cancel/3`):
   how many payments, and each currency's total
-  (`BookingPayments.seat_money_summary/1`). A seat paid outside the refund
+  (`BookingPayments.seat_money_summary/1`). A package booked on them counts
+  once, for the share of its dates still to come
+  (`PackageRefunds.withdrawal_shares/1`). A seat paid outside the refund
   window is left out: the cancellation leaves it to the host's Stripe
   dashboard, and its email to the host says so.
   """
   @spec seat_refunds([Meeting.t()]) :: BookingPayments.outstanding_refunds_summary()
   def seat_refunds(sessions) when is_list(sessions) do
+    seats =
+      Enum.flat_map(
+        sessions,
+        &BookingPayments.seat_payments_for_meeting(&1.id, &1.organizer_user_id)
+      )
+
     {refundable, _outside_window} =
-      sessions
-      |> Enum.flat_map(&BookingPayments.seat_payments_for_meeting(&1.id, &1.organizer_user_id))
-      |> BookingPayments.split_by_refund_window()
+      BookingPayments.split_by_refund_window(seats ++ package_shares(sessions))
 
     BookingPayments.seat_money_summary(refundable)
+  end
+
+  defp package_shares([]), do: []
+
+  defp package_shares([%Meeting{organizer_user_id: host_id} | _rest] = sessions) do
+    sessions
+    |> Enum.map(& &1.id)
+    |> PackageRefunds.booked_on(host_id)
+    |> PackageRefunds.withdrawal_shares()
   end
 
   @doc """
@@ -296,7 +312,8 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   Cancels a planned session the host owns, through the host's own cancel
   path, which tells everyone booked on it. Every paid seat is refunded in
   full (`:refund_seats`, the host's default), as for any group session the
-  host cancels.
+  host cancels, and every package withdrawn with it once
+  (`Tymeslot.MeetingPayments.PackageRefunds`).
 
   A date of a package somebody is booked on is refused with
   `{:error, :package_booked}`. `withdraw: true` cancels it all the same, for

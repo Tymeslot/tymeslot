@@ -237,9 +237,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # A group meeting's payments belong to its seats, so `build/2` finds none
   # for the meeting: a participant's details carry their own seat's payment
   # (nil for a free seat), and the organiser's seat email, built from the
-  # same recipient, carries it too.
-  defp with_seat_payment(details, %Recipient{kind: :participant, participant_id: id}),
-    do: Map.put(details, :booking_payment, BookingPayments.payment_for_participant(id))
+  # same recipient, carries it too. A package's payment is linked to its first
+  # date but paid for all of them, so no email about one date carries it.
+  defp with_seat_payment(details, %Recipient{kind: :participant, package: nil, participant_id: id}),
+       do: Map.put(details, :booking_payment, BookingPayments.payment_for_participant(id))
 
   defp with_seat_payment(details, _recipient), do: details
 

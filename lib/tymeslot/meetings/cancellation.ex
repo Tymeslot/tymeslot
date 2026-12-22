@@ -69,6 +69,11 @@ defmodule Tymeslot.Meetings.Cancellation do
   are disputed offers the host no choice, and is settled as the default,
   a full refund.
 
+  A seat that is one date of a paid package has no payment of its own. Such a
+  date goes only when its meeting type does, with every other date still to
+  come, and each package is then refunded once, for all of those together
+  (`MeetingPayments.PackageRefunds`).
+
   The seats are settled in the cancellation's own transaction, once the
   meeting row is cancelled and so locked (`Cancel.execute_settling/3`):
   every seat hold still open is released as `:meeting_cancelled`, and a
@@ -93,6 +98,7 @@ defmodule Tymeslot.Meetings.Cancellation do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
+  alias Tymeslot.MeetingPayments.PackageRefunds
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.SeatHolds
@@ -422,15 +428,32 @@ defmodule Tymeslot.Meetings.Cancellation do
 
     {refundable, _outside_window} = BookingPayments.split_by_refund_window(payments)
 
+    packages = PackageRefunds.booked_on([cancelled.id], organizer_user_id)
+
     # What each seat holds is read before its refund is recorded, which
     # counts as pending against it from then on.
-    seat_money = BookingPayments.seat_money(payments)
+    seat_money =
+      BookingPayments.seat_money(payments ++ PackageRefunds.told_on_withdrawal(packages))
 
     with :ok <- seen(payments, seen_ids),
          {:ok, scheduled} <- schedule_refunds(refundable, organizer_user_id, refund?),
-         :ok <- hold_disputed_refunds(disputed, organizer_user_id, refund? or payments == []) do
+         :ok <- hold_disputed_refunds(disputed, organizer_user_id, refund? or payments == []),
+         :ok <- refund_packages(packages, organizer_user_id, refund?) do
       {:ok, %{released_holds: released, refunds_scheduled: scheduled, seat_money: seat_money}}
     end
+  end
+
+  # A date with a package booked on it goes only with all the others still
+  # to come (`package_guard/2`), so the first to go refunds them all.
+  defp refund_packages(_packages, _organizer_user_id, false), do: :ok
+
+  defp refund_packages(packages, organizer_user_id, true) do
+    Enum.reduce_while(packages, :ok, fn package, :ok ->
+      case PackageRefunds.request_withdrawal(package, organizer_user_id) do
+        {:ok, _refund_or_none} -> {:cont, :ok}
+        {:error, reason} -> {:halt, {:error, reason}}
+      end
+    end)
   end
 
   defp seen(_payments, nil), do: :ok

@@ -11,6 +11,7 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
 
   import Ecto.Query, warn: false
 
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
@@ -586,14 +587,27 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
   # Each comes with the payment of their seat, joined in the same query, so a
   # page of cards costs one query for it. Unscoped by host on purpose: the
   # cards are the organiser's own meetings, and a seat payment's
-  # `host_user_id` is the organiser of the meeting it paid for.
+  # `host_user_id` is the organiser of the meeting it paid for. A package has
+  # one payment, linked to its seat on the first date, which each of its
+  # seats comes with: one id to join on, so the join stays an index lookup.
   defp card_participants_preload do
     ParticipantQueries.where_visible(
       from(p in ParticipantSchema,
         join: m in Meeting,
         on: m.id == p.meeting_id,
-        left_join: b in assoc(p, :booking_payment),
-        on: b.seat_payment,
+        left_join: b in BookingPaymentSchema,
+        on:
+          b.seat_payment and
+            b.participant_id ==
+              fragment(
+                """
+                COALESCE((SELECT payer.id FROM meeting_participants AS payer
+                  JOIN booking_payments AS paid ON paid.participant_id = payer.id AND paid.seat_payment
+                  WHERE payer.series_id = ? LIMIT 1), ?)
+                """,
+                p.series_id,
+                p.id
+              ),
         where: is_nil(p.cancelled_at) or m.status == :cancelled,
         order_by: [asc: p.inserted_at, asc: p.id],
         preload: [booking_payment: b]

@@ -11,6 +11,7 @@ defmodule Tymeslot.BookingSeries.Price do
 
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.MeetingPayments
+  alias Tymeslot.MeetingPayments.PackageRefunds
 
   @doc """
   What `count` sessions cost in all, in cents, on a meeting type or a booked
@@ -39,7 +40,9 @@ defmodule Tymeslot.BookingSeries.Price do
 
   One session's price for each. For a package, everything left to refund
   while all its dates are still to come, else the price divided over its
-  dates (`occurrences_count`) times those remaining, rounded down.
+  dates (`occurrences_count`) times those remaining, rounded down; and
+  nothing once the host has withdrawn its dates, which refunded them all
+  (`Tymeslot.MeetingPayments.PackageRefunds`).
   """
   @spec remaining_share_cents(SeriesSchema.t(), map(), non_neg_integer()) :: non_neg_integer()
   def remaining_share_cents(%SeriesSchema{unit_price_cents: price} = series, payment, remaining)
@@ -47,11 +50,10 @@ defmodule Tymeslot.BookingSeries.Price do
     refundable = MeetingPayments.refundable_remaining_cents(payment)
 
     case series do
-      %{mode: :package, occurrences_count: count} when remaining >= count ->
-        refundable
-
-      %{mode: :package, occurrences_count: count} ->
-        min(div(price * remaining, count), refundable)
+      %{mode: :package} ->
+        if PackageRefunds.withdrawn?(payment),
+          do: 0,
+          else: package_share(series, remaining, refundable)
 
       _priced_per_session ->
         min(price * remaining, refundable)
@@ -59,4 +61,10 @@ defmodule Tymeslot.BookingSeries.Price do
   end
 
   def remaining_share_cents(%SeriesSchema{}, _payment, _remaining), do: 0
+
+  defp package_share(%{occurrences_count: count}, remaining, refundable) when remaining >= count,
+    do: refundable
+
+  defp package_share(series, remaining, refundable),
+    do: min(div(series.unit_price_cents * remaining, series.occurrences_count), refundable)
 end

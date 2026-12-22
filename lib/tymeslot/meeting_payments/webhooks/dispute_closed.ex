@@ -32,7 +32,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
   became a booked seat (refused for a full slot, say), whatever became of
   the meeting it was held on, which other seats may keep going ahead. A
   booked seat is owed the rest too once its host refunded it on cancelling
-  the session, including a refund the dispute held back then.
+  the session, including a refund the dispute held back then. A package is
+  owed no more than the share its host's withdrawal refunded
+  (`PackageRefunds.owed_after_dispute_cents/1`).
 
   A final outcome also records the dispute as closed on the payment
   (`provider_dispute_id`, `dispute_closed_at`), whether or not it changes the
@@ -55,6 +57,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.HeldMeetings
+  alias Tymeslot.MeetingPayments.PackageRefunds
   alias Tymeslot.MeetingPayments.Provider.Dispute
   alias Tymeslot.MeetingPayments.Provider.Event
   alias Tymeslot.MeetingPayments.RefundedTotal
@@ -178,11 +181,21 @@ defmodule Tymeslot.MeetingPayments.Webhooks.DisputeClosed do
   # by its hold, which is deleted 30 days after it settles (or on erasure):
   # a refused seat whose hold is gone is still a seat that never happened.
   defp maybe_request_refund(%BookingPaymentSchema{seat_payment: true} = payment) do
-    if payment.status in BookingPaymentSchema.refundable_statuses() and
-         (is_nil(payment.participant_id) or
-            RefundQueries.recorded_from?(payment.id, :cancellation)),
-       do: Refunds.request_remaining_refund(payment, :late_payment),
-       else: {:ok, :none}
+    cond do
+      payment.status not in BookingPaymentSchema.refundable_statuses() ->
+        {:ok, :none}
+
+      is_nil(payment.participant_id) ->
+        Refunds.request_remaining_refund(payment, :late_payment)
+
+      RefundQueries.recorded_from?(payment.id, :cancellation) ->
+        Refunds.request_remaining_refund(payment, :late_payment,
+          at_most: PackageRefunds.owed_after_dispute_cents(payment)
+        )
+
+      true ->
+        {:ok, :none}
+    end
   end
 
   defp maybe_request_refund(payment) do
