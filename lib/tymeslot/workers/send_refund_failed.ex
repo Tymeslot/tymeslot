@@ -2,8 +2,9 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   @moduledoc """
   Tells the host that a refund they decided (from the payments page, by
   cancelling a booking, or by cancelling the remaining sessions of a
-  series or dates of a package) failed for good: Stripe declined it or never completed it, and the money
-  is still theirs to return (`Tymeslot.Emails.Templates.RefundFailed`).
+  series or dates of a package) failed for good: Stripe declined it or never
+  completed it, and the money is still theirs to return
+  (`Tymeslot.Emails.Templates.RefundFailed`).
 
   Enqueued by `Tymeslot.MeetingPayments.Refunds.FailureNotice` once the
   refund is settled `failed`. Loads the refund and its payment inside

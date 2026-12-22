@@ -4,8 +4,8 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
   (`Tymeslot.Workers.SendRefundFailed`), in the host's own language: Stripe
   declined it or never completed it. Worded for a refund of the host's own
   choosing, or for one that went with cancelling sessions of a series or
-  the remaining dates of a package, which stay cancelled. The money is still with the host, who settles it
-  from Stripe.
+  the remaining dates of a package, which stay cancelled. The money is still
+  with the host, who settles it from Stripe.
 
   Built from a normalised `RefundContext` struct, as the dispute alert is
   (`Tymeslot.Emails.Templates.ChargeDisputeOpened`).
