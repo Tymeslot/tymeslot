@@ -16,12 +16,14 @@ defmodule TymeslotWeb.Hooks.DashboardHooks do
   alias TymeslotWeb.Hooks.ClientInfoHook
   alias TymeslotWeb.Hooks.DashboardInitHook
   alias TymeslotWeb.Hooks.FeatureAssignsHook
+  alias TymeslotWeb.Hooks.LiveNavigationHook
   alias TymeslotWeb.Hooks.RecentAuthHook
   alias TymeslotWeb.Hooks.RouteBundleHook
 
   require Logger
 
   @dashboard_hooks [
+    LiveNavigationHook,
     {AuthLiveSessionHook, :ensure_authenticated},
     RecentAuthHook,
     AppLocaleHook,

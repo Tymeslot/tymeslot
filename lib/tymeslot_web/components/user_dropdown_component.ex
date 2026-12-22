@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Components.UserDropdownComponent do
 
   alias Tymeslot.Auth.AdminRoles
   alias Tymeslot.Profiles
+  alias TymeslotWeb.LiveNavigation
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
@@ -71,17 +72,17 @@ defmodule TymeslotWeb.Components.UserDropdownComponent do
             <.dropdown_item
               label={dgettext("dashboard_common", "Account Settings")}
               icon="hero-cog-6-tooth"
-              phx-click="navigate_and_close"
-              phx-value-path="/dashboard/account"
+              phx-click="hide_user_dropdown"
               phx-target={@myself}
+              {LiveNavigation.link_attrs(~p"/dashboard/account")}
             />
             <.dropdown_item
               :if={@show_admin_link}
               label={dgettext("dashboard_common", "Admin Settings")}
               icon="hero-shield-check"
-              navigate={~p"/admin"}
               phx-click="hide_user_dropdown"
               phx-target={@myself}
+              {LiveNavigation.link_attrs(~p"/admin")}
             />
             <.dropdown_divider />
             <.dropdown_item
@@ -108,13 +109,6 @@ defmodule TymeslotWeb.Components.UserDropdownComponent do
 
   def handle_event("hide_user_dropdown", _params, socket) do
     {:noreply, assign(socket, :dropdown_open, false)}
-  end
-
-  def handle_event("navigate_and_close", %{"path" => path}, socket) do
-    {:noreply,
-     socket
-     |> assign(:dropdown_open, false)
-     |> push_navigate(to: path)}
   end
 
   @impl Phoenix.LiveComponent

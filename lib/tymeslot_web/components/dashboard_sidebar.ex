@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
   alias Tymeslot.Analytics
   alias Tymeslot.AppEnv
   alias Tymeslot.Scheduling.LinkAccessPolicy
+  alias TymeslotWeb.LiveNavigation
 
   # Calendars, video and payments now share a single "Integrations" nav item.
   # The item is marked current for the hub action and for every legacy action
@@ -164,7 +165,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
             <div class="dashboard-nav-section-title">{dgettext("dashboard_common", "General")}</div>
             <div class="space-y-0">
               <.nav_link
-                patch={~p"/dashboard/overview"}
+                path={~p"/dashboard/overview"}
                 current={@current_action}
                 action={:overview}
                 icon="hero-home"
@@ -173,7 +174,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard"}
+                path={~p"/dashboard"}
                 current={@current_action}
                 action={:calendar}
                 icon="hero-calendar-days"
@@ -182,7 +183,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/meetings"}
+                path={~p"/dashboard/meetings"}
                 current={@current_action}
                 action={:meetings}
                 icon="hero-clock"
@@ -192,7 +193,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
 
               <.nav_link
                 :if={Analytics.enabled?()}
-                patch={~p"/dashboard/analytics"}
+                path={~p"/dashboard/analytics"}
                 current={@current_action}
                 action={:analytics}
                 locked={!@analytics_allowed}
@@ -213,7 +214,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
             </div>
             <div class="space-y-0">
               <.nav_link
-                patch={~p"/dashboard/meeting-settings"}
+                path={~p"/dashboard/meeting-settings"}
                 current={@current_action}
                 action={:meeting_settings}
                 setup_reminder={meeting_types_setup_reminder(@integration_status)}
@@ -223,7 +224,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/locations"}
+                path={~p"/dashboard/locations"}
                 current={@current_action}
                 action={:locations}
                 icon="hero-map-pin"
@@ -232,7 +233,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/availability"}
+                path={~p"/dashboard/availability"}
                 current={@current_action}
                 action={:availability}
                 icon="hero-adjustments-horizontal"
@@ -241,7 +242,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/polls"}
+                path={~p"/dashboard/polls"}
                 current={@current_action}
                 action={:polls}
                 icon="hero-hand-raised"
@@ -250,7 +251,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/pages"}
+                path={~p"/dashboard/pages"}
                 current={
                   if @current_action == :theme_customization, do: :theme, else: @current_action
                 }
@@ -261,7 +262,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/languages"}
+                path={~p"/dashboard/languages"}
                 current={@current_action}
                 action={:languages}
                 icon="hero-language"
@@ -277,7 +278,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
             </div>
             <div class="space-y-0">
               <.nav_link
-                patch={~p"/dashboard/integrations"}
+                path={~p"/dashboard/integrations"}
                 current={integrations_current(@current_action)}
                 action={:integrations}
                 setup_reminder={integrations_setup_reminder(@integration_status)}
@@ -294,7 +295,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
             </div>
             <div class="space-y-0">
               <.nav_link
-                patch={~p"/dashboard/embed"}
+                path={~p"/dashboard/embed"}
                 current={@current_action}
                 action={:embed}
                 icon="hero-code-bracket"
@@ -308,7 +309,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
             <div class="dashboard-nav-section-title">{dgettext("dashboard_common", "Account")}</div>
             <div class="space-y-0">
               <.nav_link
-                patch={~p"/dashboard/settings"}
+                path={~p"/dashboard/settings"}
                 current={@current_action}
                 action={:settings}
                 icon="hero-user"
@@ -317,7 +318,7 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
               />
 
               <.nav_link
-                patch={~p"/dashboard/automation"}
+                path={~p"/dashboard/automation"}
                 current={@current_action}
                 action={:automation}
                 locked={!@automations_allowed}
@@ -332,7 +333,8 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
 
               <.nav_link
                 :for={ext <- @sidebar_extensions}
-                navigate={ext.path}
+                path={ext.path}
+                kind={:navigate}
                 current={@current_action}
                 action={ext.action}
                 icon={ext.icon}
@@ -424,8 +426,8 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
   end
 
   # Private component for navigation links
-  attr :patch, :string, default: nil
-  attr :navigate, :string, default: nil
+  attr :path, :string, required: true
+  attr :kind, :atom, default: :patch, values: [:patch, :navigate]
   attr :current, :atom, required: true
   attr :action, :atom, required: true
 
@@ -449,10 +451,9 @@ defmodule TymeslotWeb.Components.DashboardSidebar do
     ~H"""
     <.tooltip text={nav_tooltip(@rail, @label, @setup_reminder)}>
       <.link
-        patch={@patch}
-        navigate={@navigate}
         phx-click={close_sidebar_js()}
         aria-current={if @current == @action, do: "page"}
+        {LiveNavigation.link_attrs(@path, @kind)}
         {@rest}
         class={[
           "dashboard-nav-link",

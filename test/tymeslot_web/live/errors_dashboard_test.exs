@@ -72,7 +72,7 @@ defmodule TymeslotWeb.ErrorsDashboardTest do
       {:ok, view, _html} = live(conn, "/admin/errors/#{error.id}")
       {:ok, _demoted} = AdminRoles.demote(insert(:user, is_admin: true), admin.id)
 
-      assert {:error, {:live_redirect, %{to: "/dashboard"}}} =
+      assert {:error, {:redirect, %{to: "/dashboard"}}} =
                view |> element(~s([phx-click="mute"])) |> render_click()
 
       assert %Error{muted: false} = Repo.reload!(error)

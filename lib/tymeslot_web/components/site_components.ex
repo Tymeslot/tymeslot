@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
   # Import JS helpers for LiveView interactions
   alias Phoenix.LiveView.JS
   alias Tymeslot.Infrastructure.Config
+  alias TymeslotWeb.LiveNavigation
   use TymeslotWeb.Components.CoreComponents, only: [logo: 1, icon: 1]
 
   @doc """
@@ -82,7 +83,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
           {render_slot(@end_actions)}
           <%= if @current_user do %>
             <.link
-              navigate={~p"/dashboard"}
+              href={~p"/dashboard"}
               data-tymeslot-suppress-lv-disconnect
               class="px-4 py-2 whitespace-nowrap font-semibold text-tymeslot-700 hover:text-turquoise-600 hover:bg-turquoise-50 transition-all rounded-2xl"
             >
@@ -144,7 +145,7 @@ defmodule TymeslotWeb.Components.SiteComponents do
             {render_slot(@mobile_actions)}
             <%= if @current_user do %>
               <.link
-                navigate={~p"/dashboard"}
+                href={~p"/dashboard"}
                 data-tymeslot-suppress-lv-disconnect
                 class="mobile-nav-link block px-4 py-3 text-tymeslot-800 hover:bg-turquoise-50 hover:text-turquoise-600 rounded-lg transition-colors"
               >
@@ -465,19 +466,15 @@ defmodule TymeslotWeb.Components.SiteComponents do
     """
   end
 
-  # Renders a navigation link, choosing `href` for external URLs and `navigate`
-  # for internal ones. Keeps the external/internal branch out of the markup so
-  # the dropdown and mobile sub-links stay readable.
+  # Renders a navigation link: a live one where live navigation can reach the
+  # URL from the page being viewed, a plain one otherwise.
   attr :url, :string, required: true
   attr :class, :string, required: true
   slot :inner_block, required: true
 
   defp nav_sublink(assigns) do
     ~H"""
-    <.link :if={external_url?(@url)} href={@url} class={@class}>{render_slot(@inner_block)}</.link>
-    <.link :if={not external_url?(@url)} navigate={@url} class={@class}>
-      {render_slot(@inner_block)}
-    </.link>
+    <.link class={@class} {LiveNavigation.link_attrs(@url)}>{render_slot(@inner_block)}</.link>
     """
   end
 
@@ -498,8 +495,4 @@ defmodule TymeslotWeb.Components.SiteComponents do
         ~p"/auth/login"
     end
   end
-
-  @spec external_url?(String.t() | nil) :: boolean()
-  defp external_url?(nil), do: false
-  defp external_url?(url), do: String.starts_with?(url, ["http://", "https://"])
 end
