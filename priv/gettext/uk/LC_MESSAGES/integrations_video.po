@@ -207,11 +207,6 @@ msgstr "Доступ до Google Meet відкликано. Перепідклю
 msgid "Google Meet connected successfully!"
 msgstr "Google Meet успішно підключено!"
 
-#: lib/tymeslot/integrations/video/providers/google_meet_provider.ex
-#, elixir-autogen, elixir-format
-msgid "HTTP %{status} (see logs for details)"
-msgstr "HTTP %{status} (подробиці в журналах)"
-
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
 msgid "Infomaniak's hosted video meetings, Swiss-based"
@@ -221,11 +216,6 @@ msgstr "Відеозустрічі на серверах Infomaniak, швейц�
 #, elixir-autogen, elixir-format
 msgid "Invalid API key - Authentication failed"
 msgstr "Недійсний ключ API - помилка автентифікації"
-
-#: lib/tymeslot/integrations/video/providers/google_meet_provider.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid JSON response from Google Calendar API"
-msgstr "Некоректна відповідь JSON від API Google Calendar"
 
 #: lib/tymeslot/integrations/video/providers/custom_provider.ex
 #: lib/tymeslot/integrations/video/providers/jitsi_provider.ex

@@ -70,6 +70,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   """
   @type result :: :ok | {:error, term()}
 
+  # A token or CTag probe that fails with one of these ends the path's sync:
+  # the full fetch it would fall back to would be refused alike.
+  @final_probe_failures [:unauthorized, :forbidden, :circuit_open]
+
   @doc """
   Syncs one integration, broadcasting completion to the owner's dashboard.
 
@@ -338,7 +342,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       # The token is an optimisation: without one the path still syncs in
@@ -377,12 +381,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         State.put(integration, sync_token: {path, nil})
         tier1_initial(integration, client, path, calendar_url)
 
-      # The server named the changed resources but did not inline their
-      # calendar data, so the delta cannot be applied on its own. The token is
-      # deliberately kept: it stays valid, and the next cycle is offered the
-      # same changes again, so nothing is lost if this fetch fails.
+      # The server named the changed resources but gave their calendar data
+      # neither inline nor by href, so the delta cannot be applied. The token
+      # is deliberately kept: it stays valid, and the next cycle is offered the
+      # same changes again, so nothing is lost if this fetch fails or reads
+      # only some of the events.
       {:error, :calendar_data_withheld} ->
-        Logger.info("CalDAV sync-collection returned no event data; falling back to full fetch",
+        Logger.info("CalDAV sync-collection data unavailable; falling back to full fetch",
           calendar_integration_id: integration.id,
           calendar_path: path
         )
@@ -439,18 +444,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # an otherwise capable server then costs the others their delta for a day,
   # which Tier 2's per-path CTag check keeps cheap; what it must never do is
   # fail the sync.
+  #
+  # An open host breaker leaves the tier as it is: the probe was not sent.
   defp demote_from_tier1(integration, client, reason) do
-    {:ok, tier} = TierDetector.detect_without_sync_collection(integration, client)
+    with {:ok, tier} <- TierDetector.detect_without_sync_collection(integration, client) do
+      Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
+        calendar_integration_id: integration.id,
+        error: LogFormat.reason(reason),
+        tier: tier
+      )
 
-    Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
-      calendar_integration_id: integration.id,
-      error: LogFormat.reason(reason),
-      tier: tier
-    )
-
-    integration
-    |> State.put_tier(tier)
-    |> dispatch(client, tier)
+      integration
+      |> State.put_tier(tier)
+      |> dispatch(client, tier)
+    end
   end
 
   defp apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token) do
@@ -488,13 +495,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       {:error, reason} ->
         # A CTag probe is an optimisation, not the sync itself: if it fails for
-        # any reason short of auth or a missing collection, fetching everything
-        # still produces a correct result.
+        # any other reason, fetching everything still produces a correct result.
         log_sync_error(integration, "Tier 2 CTag check", reason)
         EventFetch.fetch_path(integration, client, path, [])
     end
@@ -516,11 +522,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     end
   end
 
-  # Auth failures and a missing booking calendar are reported upwards for the
-  # caller to act on, and logging them here would double up on the log line the
-  # caller writes when it does.
+  # Auth failures, a missing booking calendar and an open host breaker are
+  # reported upwards for the caller to act on, and logging them here would
+  # double up on the log line the caller writes when it does.
   defp log_unless_actionable(_integration, _phase, reason)
-       when reason in [:unauthorized, :forbidden, :booking_calendar_missing],
+       when reason in [:unauthorized, :forbidden, :booking_calendar_missing, :circuit_open],
        do: :ok
 
   defp log_unless_actionable(integration, phase, reason),

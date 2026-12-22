@@ -32,7 +32,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Http, ProxyDiscovery, UrlBuilder, XmlHandler}
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
-  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Security.UrlValidation
 
@@ -362,8 +361,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   end
 
   defp with_discovery_breaker(client, opts, fun) when is_function(fun, 0) do
-    provider = Map.get(client, :provider, :caldav)
-    host = ProviderBreakers.host_from_base_url(client.base_url)
+    {provider, host} =
+      CalendarCircuitBreaker.client_key(Map.get(client, :provider, :caldav), client.base_url)
 
     opts =
       opts

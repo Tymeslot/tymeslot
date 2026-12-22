@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   import Ecto.Query
   alias Ecto.Changeset
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -48,6 +49,14 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
     |> exclude_deleted()
     |> where([v], v.is_active == true)
   end
+
+  @doc """
+  The query for every active integration a scheduled check can learn something
+  about, which is all of them: see `CalendarIntegrationQueries.probeable_query/0`
+  for the kind that has exceptions.
+  """
+  @spec probeable_query() :: Ecto.Query.t()
+  def probeable_query, do: active_query()
 
   @doc """
   Gets every active integration for `provider`, across all users.
@@ -407,12 +416,18 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
 
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
-  `newly_flagged?` true. `{:error, :not_found}` when the row is gone.
+  `newly_flagged?` true. `{:error, :not_found}` when the row is gone. The cause
+  is taken for the sake of `CalendarIntegrationQueries.flag_needs_reauth/3`'s
+  signature and not recorded: no video query depends on it.
   """
-  @spec flag_needs_reauth(VideoIntegrationSchema.t(), String.t()) ::
+  @spec flag_needs_reauth(VideoIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
           {:ok, VideoIntegrationSchema.t(), newly_flagged? :: boolean()}
           | {:error, :not_found}
-  def flag_needs_reauth(%VideoIntegrationSchema{id: id} = integration, message) do
+  def flag_needs_reauth(
+        %VideoIntegrationSchema{id: id} = integration,
+        message,
+        _cause \\ :other
+      ) do
     row = where(VideoIntegrationSchema, id: ^id)
 
     flag = [

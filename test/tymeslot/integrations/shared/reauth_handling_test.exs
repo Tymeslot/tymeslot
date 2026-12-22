@@ -14,9 +14,11 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
   import ExUnit.CaptureLog
 
+  alias Ecto.Changeset
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.Providers.ZoomProvider.Scopes
   alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.Workers.EmailWorker
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   describe "reauth telemetry" do
@@ -79,6 +81,18 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
       assert reloaded.sync_error =~ "could not be decrypted"
     end
 
+    test "logs a warning for a new flag only" do
+      for {kind, integration} <- [
+            calendar: insert(:calendar_integration, provider: "outlook"),
+            video: insert(:video_integration, provider: "zoom")
+          ] do
+        flag = fn -> :ok = ReauthHandling.flag(kind, integration, :expired_grant) end
+
+        assert capture_log([level: :warning], flag) =~ "has expired or been revoked"
+        assert capture_log([level: :warning], flag) == ""
+      end
+    end
+
     test "reports a row that has gone instead of flagging it" do
       integration = insert(:calendar_integration, provider: "caldav")
       Repo.delete!(integration)
@@ -125,6 +139,67 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
 
       assert ConnectionLabels.reconnect_reason(reloaded) ==
                "Der Zugriff auf das verbundene Konto ist abgelaufen oder wurde widerrufen. Bitte verbinden Sie die Integration erneut."
+    end
+
+    test "schedules one reminder, a week on, for a Google calendar whose grant is gone" do
+      integration = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+      assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+
+      flagged_at = Repo.reload!(integration).reauth_flagged_at
+
+      assert [reminder] = reminders()
+      assert reminder.args["integration_id"] == integration.id
+      assert reminder.args["flagged_at"] == DateTime.to_iso8601(flagged_at)
+      assert DateTime.diff(reminder.scheduled_at, flagged_at, :day) == 7
+    end
+
+    # A sync meets the dead grant as a plain refusal, and flags the calendar
+    # before the token refresh learns why.
+    test "schedules the reminder when a calendar already flagged turns out to have no grant" do
+      stale = insert(:calendar_integration, provider: "google")
+
+      assert :ok = ReauthHandling.flag(:calendar, stale, :rejected_credentials)
+      two_days_ago = DateTime.add(DateTime.utc_now(:second), -2, :day)
+      stale |> Changeset.change(reauth_flagged_at: two_days_ago) |> Repo.update!()
+
+      assert :ok = ReauthHandling.flag(:calendar, stale, :expired_grant)
+      assert :ok = ReauthHandling.flag(:calendar, stale, :expired_grant)
+
+      assert [reminder] = reminders()
+      assert reminder.args["flagged_at"] == DateTime.to_iso8601(two_days_ago)
+      assert DateTime.diff(reminder.scheduled_at, two_days_ago, :day) == 7
+    end
+
+    test "schedules no reminder for a flag over a week old, or of unknown age" do
+      for flagged_at <- [DateTime.add(DateTime.utc_now(:second), -8, :day), nil] do
+        integration =
+          insert(:calendar_integration,
+            provider: "google",
+            needs_reauth: true,
+            reauth_cause: :rejected_credentials,
+            reauth_flagged_at: flagged_at
+          )
+
+        assert :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+        assert Repo.reload!(integration).reauth_cause == :expired_grant
+      end
+
+      assert reminders() == []
+    end
+
+    test "schedules no reminder for any other flag" do
+      google = insert(:calendar_integration, provider: "google")
+      outlook = insert(:calendar_integration, provider: "outlook")
+      meet = insert(:video_integration, provider: "google_meet")
+
+      assert :ok = ReauthHandling.flag(:calendar, google, :rejected_credentials)
+      assert :ok = ReauthHandling.flag(:calendar, outlook, :expired_grant)
+      assert :ok = ReauthHandling.flag(:video, meet, :expired_grant)
+
+      assert length(all_enqueued(worker: EmailWorker)) == 3
+      assert reminders() == []
     end
 
     # One sentence per operation rather than an interpolated action: only a
@@ -219,6 +294,13 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandlingTest do
     |> Enum.filter(
       &(&1.args["action"] == "send_integration_reauth_notification" and
           &1.args["integration_id"] == integration.id)
+    )
+  end
+
+  defp reminders do
+    Enum.filter(
+      all_enqueued(worker: EmailWorker),
+      &(&1.args["action"] == "send_integration_reauth_reminder")
     )
   end
 end

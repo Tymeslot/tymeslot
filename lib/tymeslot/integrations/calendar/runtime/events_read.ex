@@ -49,6 +49,16 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
 
         wrap_events_result(client, error, :error)
 
+      {:error, :circuit_open} = error ->
+        # The fallback would go through the same open breaker and be refused
+        # too. The error stands: an empty answer here would offer slots over
+        # the host's real conflicts.
+        Logger.debug("Circuit breaker open, skipping fallback",
+          calendar_path: get_calendar_path(client)
+        )
+
+        wrap_events_result(client, error, :error)
+
       error ->
         Logger.warning("Failed to fetch from calendar, trying fallback",
           calendar_path: get_calendar_path(client)

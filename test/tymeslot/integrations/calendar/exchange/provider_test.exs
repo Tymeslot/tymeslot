@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -399,6 +400,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ProviderTest do
                Provider.perform_connection_test(config())
 
       assert rest =~ "only reachable from your organisation's network or over a VPN"
+    end
+
+    # The scheduled health check skips this reason, and would count any
+    # sentence in its place as a failed probe.
+    test "passes an open circuit breaker's refusal on as it is" do
+      config = config(base_url: "https://breaker-open.example.com/EWS/Exchange.asmx")
+      ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
+      for _attempt <- 1..10, do: Client.call(config, "<m:FindFolder/>")
+
+      assert {:error, :circuit_open} = Provider.perform_connection_test(config)
     end
 
     test "reports the denial when the server refused the folder read under a 200" do

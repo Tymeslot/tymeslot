@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendar
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.SsrfGuard
@@ -59,6 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
+          reauth_cause: Telemetry.reauth_cause() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -129,6 +131,27 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # place when the flag clears, so a flag raised and resolved within the
     # hour still counts towards the rate `HealthCheck.Alerting` watches.
     field(:reauth_flagged_at, :utc_datetime)
+
+    # Why it is flagged, the values of `t:Telemetry.reauth_cause/0`; nil while
+    # it is not, and for an integration flagged before causes were recorded
+    # until it is next flagged. Written by the flagging queries and never cast.
+    field(:reauth_cause, Ecto.Enum,
+      values: [
+        :credentials_undecryptable,
+        :expired_grant,
+        :rejected_credentials,
+        :refused_api_key,
+        :rejected_subscription_url,
+        :calendar_gone,
+        :calendar_disabled,
+        :no_calendar,
+        :no_mailbox,
+        :missing_scope,
+        :write_unauthorized,
+        :other
+      ]
+    )
+
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
     # The Microsoft tenant of an Outlook account (the id token's `tid`); nil
@@ -237,6 +260,22 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       {:error, changeset} -> {:error, changeset}
     end
   end
+
+  @doc """
+  Whether the integration is a Google calendar awaiting reconnection because
+  its grant is gone. Nothing asks Google about one again
+  (`CalendarIntegrationQueries.without_expired_google_grants/1`), so nothing
+  but its owner can end it, and they are reminded once.
+  """
+  @spec expired_google_grant?(map()) :: boolean()
+  def expired_google_grant?(%{
+        provider: "google",
+        needs_reauth: true,
+        reauth_cause: :expired_grant
+      }),
+      do: true
+
+  def expired_google_grant?(_integration), do: false
 
   @doc false
   @spec changeset(t(), map()) :: Ecto.Changeset.t()

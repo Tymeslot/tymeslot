@@ -245,6 +245,17 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
             :ok
 
+          {:error, :circuit_open} ->
+            # The breaker refused the probe because the server had already been
+            # failing. Nothing was sent, so nothing was learnt about this
+            # integration; the next sweep checks it again.
+            Logger.info("Skipping health state update for a probe the circuit breaker refused",
+              type: type,
+              integration_id: id
+            )
+
+            :ok
+
           _other ->
             update_health_state(type, id, integration, check_result)
         end
@@ -259,7 +270,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
   end
 
   # Steps 1, 3-8 of the orchestration flow described in the moduledoc, run
-  # for every check result except a rate-limited refusal (see
+  # for every check result except a probe that was never sent (see
   # `orchestrate_health_check/2`).
   @spec update_health_state(integration_type(), integer(), map(), {:ok, any()} | {:error, any()}) ::
           :ok | {:error, any()}

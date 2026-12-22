@@ -74,7 +74,8 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
 
   @doc """
   The active integrations of `kind` whose next health check is due at `now`:
-  never checked, or checked longer ago than their backoff. An account waiting
+  never checked, or checked longer ago than their backoff, among those a check
+  can learn something about (each kind's `probeable_query/0`). An account waiting
   to be deleted is left out, as the sync sweep leaves it out, so a leaving
   owner is not emailed about an integration they may already have revoked.
 
@@ -91,7 +92,7 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
 
     Repo.all(
       from(s in IntegrationHealthStateSchema,
-        join: i in subquery(IntegrationTypes.queries(kind).active_query()),
+        join: i in subquery(IntegrationTypes.queries(kind).probeable_query()),
         on: i.id == s.integration_id,
         join: u in UserSchema,
         on: u.id == i.user_id,
@@ -372,6 +373,10 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
       mixed in. Catches "token revoked, server is gone, nothing transient is
       happening" cases much earlier than the calendar trigger.
 
+  Only integrations still being checked (`probeable_query/0`) are listed: the
+  health of any other is as old as its last check, and its owner has been asked
+  to reconnect it.
+
   Used by `Tymeslot.Integrations.HealthCheck.AutoPause`. Both triggers carry
   the same outcome (pause + notify) but the pause logs which one fired.
   """
@@ -379,7 +384,7 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
           [IntegrationHealthStateSchema.t()]
   def list_pausable(type, %DateTime{} = calendar_cutoff, hard_failure_count)
       when is_integer(hard_failure_count) and hard_failure_count >= 0 do
-    active_ids = active_integration_ids_subquery(type)
+    active_ids = select(IntegrationTypes.queries(type).probeable_query(), [i], i.id)
 
     IntegrationHealthStateSchema
     |> where(

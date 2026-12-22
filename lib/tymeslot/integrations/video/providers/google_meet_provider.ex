@@ -15,7 +15,8 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   scope alone is not sufficient (the API returns `403 SERVICE_DISABLED` until
   the API is enabled in the Cloud console). A grant without the scope is
   refused at connection (`Tymeslot.Integrations.Video.OAuthCallback`), and one
-  stored before that check is flagged for reconnecting at its first refusal.
+  stored before that check is flagged for reconnecting at its first refusal or
+  its next connection test.
   """
 
   @behaviour Tymeslot.Integrations.Video.Providers.ProviderBehaviour
@@ -29,6 +30,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Shared.ApiResponse
+  alias Tymeslot.Integrations.Shared.GoogleConfig
   alias Tymeslot.Integrations.Shared.HttpAuth
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
@@ -44,6 +46,13 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   # alone did in practice. The API never redirects these requests, and one
   # that did would get a fresh budget, so redirects are refused.
   @create_request_options [receive_timeout: 45_000, request_timeout: 45_000, redirect: false]
+
+  # Stored untranslated on the flagged integration, and translated for whoever
+  # reads it.
+  @missing_scope_message dgettext_noop(
+                           "integrations_video",
+                           "Google Meet was connected without permission to create meetings. Please reconnect your Google account and allow Google Meet access."
+                         )
 
   # A per-actor bucket shared across every OAuth-backed provider: the test
   # itself rides on a token that is already scarce, but without a charge
@@ -181,15 +190,51 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def perform_connection_test(config) do
-    with {:ok, valid_token} <- ensure_valid_token(config),
-         {:ok, _calendar_list} <- get_calendar_list(valid_token) do
+    with {:ok, fresh_config} <- refresh_grant(config),
+         :ok <- require_meet_scope(fresh_config) do
       {:ok, dgettext("integrations_video", "Google Meet connected successfully!")}
     else
       {:error, reason} ->
-        {:error,
-         dgettext("integrations_video", "Connection test failed: %{reason}", reason: reason)}
+        {:error, test_failure(reason, config)}
     end
   end
+
+  # The test asks Google to refresh the token even when the stored one has not
+  # expired. The answer says whether the grant still stands and which scopes it
+  # holds, which is all a room needs, and the Meet API has no read documented
+  # to work for every account before a space exists.
+  defp refresh_grant(config) do
+    OAuthRoom.ensure_valid_token(config, oauth_spec(),
+      refused_token: Map.get(config, :access_token)
+    )
+  end
+
+  # A grant whose scopes neither Google nor the integration names proves
+  # nothing either way, so it passes; room creation reports a missing scope
+  # for itself (`scope_rejection/2`).
+  defp require_meet_scope(config) do
+    granted = String.split(Map.get(config, :oauth_scope) || "", " ", trim: true)
+
+    if granted == [] or GoogleConfig.scope(:meet) in granted do
+      :ok
+    else
+      flag_missing_scope(config)
+      {:error, :insufficient_scope}
+    end
+  end
+
+  # The scheduled health probe classifies the reason itself
+  # (`HealthCheck.ErrorAnalysis`); a test the owner asked for is read by them.
+  defp test_failure(:insufficient_scope, %{connection_test_scope: :background}),
+    do: :insufficient_scope
+
+  defp test_failure(:insufficient_scope, _config),
+    do: Gettext.dgettext(TymeslotWeb.Gettext, "integrations_video", @missing_scope_message)
+
+  defp test_failure(reason, _config), do: test_failure_message(reason)
+
+  defp test_failure_message(reason),
+    do: dgettext("integrations_video", "Connection test failed: %{reason}", reason: reason)
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   defdelegate build_config(integration, decrypted, opts), to: OAuthCredentials
@@ -286,11 +331,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
       label: "Google Meet",
       event: "google_meet_missing_scope",
       cause: :missing_scope,
-      message:
-        dgettext_noop(
-          "integrations_video",
-          "Google Meet was connected without permission to create meetings. Please reconnect your Google account and allow Google Meet access."
-        )
+      message: @missing_scope_message
     )
   end
 
@@ -365,32 +406,6 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
           "Google Meet access was revoked. Please reconnect your Google account."
         )
     )
-  end
-
-  defp get_calendar_list(config) do
-    headers = [
-      HttpAuth.bearer(Map.get(config, :access_token)),
-      {"Content-Type", "application/json"}
-    ]
-
-    url = "https://www.googleapis.com/calendar/v3/users/me/calendarList"
-
-    response = Config.http_client_module().request(:get, url, "", headers, [])
-
-    case ApiResponse.handle_tagged(response, label: "Google Calendar") do
-      {:ok, list} ->
-        {:ok, list}
-
-      {:error, :malformed_response} ->
-        {:error, dgettext("integrations_video", "Invalid JSON response from Google Calendar API")}
-
-      {:error, {:http_error, status, _message}} ->
-        {:error,
-         dgettext("integrations_video", "HTTP %{status} (see logs for details)", status: status)}
-
-      {:error, reason} ->
-        {:error, inspect(reason)}
-    end
   end
 
   # Extracts the room data we persist from a Meet space response. We store the

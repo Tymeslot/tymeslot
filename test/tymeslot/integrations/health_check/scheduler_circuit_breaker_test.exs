@@ -52,6 +52,33 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
     end
   end
 
+  describe "schedule_all/1 with a self-hosted calendar whose server may be back" do
+    # An integration whose syncs are paused sends its server nothing, so the
+    # breaker reads open until this check goes through it.
+    test "checks it once the breaker is past its recovery time, though it still reads open" do
+      host = "dav-back-#{System.unique_integer([:positive])}.example"
+
+      integration =
+        insert(:calendar_integration,
+          user: insert(:user),
+          provider: "caldav",
+          is_active: true,
+          base_url: "https://#{host}/remote.php/dav"
+        )
+
+      trip_host_breaker(:nextcloud, host)
+      expire_recovery_timeout(:calendar, :nextcloud, host)
+
+      assert %{status: :open} = CalendarCircuitBreaker.status(:nextcloud, host)
+      assert :ok = Scheduler.schedule_all(force: true)
+
+      assert_enqueued(
+        worker: IntegrationHealthWorker,
+        args: %{"type" => "calendar", "integration_id" => integration.id}
+      )
+    end
+  end
+
   describe "schedule_all/1 with a self-hosted calendar whose server has had no traffic yet" do
     # Host breakers start on a server's first call and are reaped once idle,
     # so after a boot (or a quiet day) there is none for a healthy server.
@@ -80,7 +107,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
         args: %{"type" => "calendar", "integration_id" => fresh.id}
       )
 
-      refute log =~ "Circuit breaker not initialized"
+      assert log == ""
     end
   end
 
@@ -102,7 +129,7 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
     test "checks it once the breaker is past its recovery time, though it still reads open" do
       {integration, host} = mirotalk_integration()
       trip_video_breaker(host)
-      expire_recovery_timeout(host)
+      expire_recovery_timeout(:video, :mirotalk, host)
 
       assert %{status: :open} = VideoCircuitBreaker.status(:mirotalk, host)
 
@@ -168,11 +195,11 @@ defmodule Tymeslot.Integrations.HealthCheck.SchedulerCircuitBreakerTest do
 
   # The breaker measures time with System.monotonic_time/1, so move its last
   # failure past the recovery timeout rather than sleeping.
-  defp expire_recovery_timeout(host) do
+  defp expire_recovery_timeout(kind, provider, host) do
     past = System.monotonic_time(:millisecond) - :timer.hours(1)
 
-    :video
-    |> ProviderBreakers.name(:mirotalk, host)
+    kind
+    |> ProviderBreakers.name(provider, host)
     |> :sys.replace_state(&%{&1 | last_failure_time: past})
   end
 end

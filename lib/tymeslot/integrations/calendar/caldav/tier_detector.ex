@@ -7,11 +7,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   - **1** – Server supports `DAV:sync-token` (RFC 6578 delta sync)
   - **2** – Server supports `cs:getctag` (Apple/Sabre CTag extension)
   - **3** – Fallback: no extensions detected
+
+  The probes run through the host's circuit breaker. While it refuses calls
+  the answer is `{:error, :circuit_open}` rather than a fallback tier: nothing
+  was asked, so nothing was learnt about the server.
   """
 
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
@@ -23,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   HTTP requests.
   """
   @spec detect(integration :: map(), client :: map()) ::
-          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | term()}
+          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | :circuit_open}
   def detect(integration, client) do
     primary_path =
       client
@@ -65,7 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   skips the event fetch entirely while the calendar is unchanged, and a server
   being demoted here is one already struggling to answer.
   """
-  @spec detect_without_sync_collection(struct(), map()) :: {:ok, 2 | 3}
+  @spec detect_without_sync_collection(struct(), map()) ::
+          {:ok, 2 | 3} | {:error, :circuit_open}
   def detect_without_sync_collection(_integration, client) do
     case client |> Map.get(:calendar_paths, []) |> List.first() do
       nil -> {:ok, 3}
@@ -80,18 +86,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   defp probe_sync_token(integration, calendar_url, client) do
     body = XmlHandler.build_propfind_request(properties: [:supported_report_set, :sync_token])
 
-    case CalDAVHttp.propfind(calendar_url, client.username, client.password,
-           body: body,
-           depth: "0"
-         ) do
+    response =
+      Breaker.run(client, [quiet: true], fn ->
+        CalDAVHttp.propfind(calendar_url, client.username, client.password,
+          body: body,
+          depth: "0"
+        )
+      end)
+
+    case response do
       {:ok, %Req.Response{body: xml}} ->
         determine_tier_from_response(xml, calendar_url, client)
 
-      {:error, :unauthorized} ->
-        {:error, :unauthorized}
-
-      {:error, :forbidden} ->
-        {:error, :forbidden}
+      {:error, reason} when reason in [:unauthorized, :forbidden, :circuit_open] ->
+        {:error, reason}
 
       {:error, reason} ->
         Logger.debug("CalDAV tier detection PROPFIND failed, defaulting to Tier 3",
@@ -112,9 +120,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   end
 
   defp probe_ctag(calendar_url, client) do
-    case CalDAVHttp.propfind_ctag(calendar_url, client.username, client.password) do
+    response =
+      Breaker.run(client, [quiet: true], fn ->
+        CalDAVHttp.propfind_ctag(calendar_url, client.username, client.password)
+      end)
+
+    case response do
       {:ok, %Req.Response{body: ctag_xml}} ->
         if xml_contains_ctag?(ctag_xml), do: {:ok, 2}, else: {:ok, 3}
+
+      {:error, :circuit_open} = refused ->
+        refused
 
       {:error, _reason} ->
         {:ok, 3}
