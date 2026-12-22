@@ -322,7 +322,7 @@ Email configuration is **required for production deployments** to enable:
 
 `EMAIL_ADAPTER` picks how mail leaves the container. Every option below is equally supported; the API adapters differ from SMTP mainly in reporting failures usefully and in not needing an outbound SMTP port.
 
-Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
+Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. A second setting, **Let users send through their Microsoft account** (`CUSTOM_SENDER_MICROSOFT_ENABLED`, also off by default), lets them connect an Outlook.com or Microsoft 365 account instead, once the [Microsoft app](#microsoft-oauth-setup-outlook-calendar--teams) allows sending. It needs the first setting switched on, but sends over HTTPS only, not through ports 465 and 587. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
 
 | `EMAIL_ADAPTER` | Additional variables |
 |---|---|
@@ -486,7 +486,8 @@ All outbound HTTP/HTTPS requests including:
 
 **Important**: If your proxy uses a whitelist-based access control, ensure the following domains are allowed:
 - `www.googleapis.com` (Google Calendar, Google Meet)
-- `graph.microsoft.com` (Outlook Calendar, Microsoft Teams)
+- `graph.microsoft.com` (Outlook Calendar, Microsoft Teams, sending email through Microsoft accounts)
+- `login.microsoftonline.com` (OAuth)
 - `oauth2.googleapis.com` (OAuth)
 - Your CalDAV server domains
 - `kmeet.infomaniak.com` (kMeet)
@@ -630,8 +631,8 @@ GITHUB_CLIENT_SECRET=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # GOOGLE_STATE_SECRET=       # Self-generated random string (required with Google OAuth; unset to disable)
-OUTLOOK_CLIENT_ID=           # From Azure AD App Registration (used for both Outlook & Teams)
-OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for both Outlook & Teams)
+OUTLOOK_CLIENT_ID=           # From Azure AD App Registration (used for Outlook, Teams & sending email)
+OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for Outlook, Teams & sending email)
 # OUTLOOK_STATE_SECRET=      # Self-generated random string (required with Microsoft OAuth; unset to disable)
 # Sign-in settings you can also change on the /admin settings page: a variable
 # set here takes precedence, and the admin page shows that setting greyed out.
@@ -1083,9 +1084,9 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
 
 ### Microsoft OAuth Setup (Outlook Calendar & Teams)
 
-**Important**: Both Outlook Calendar and Microsoft Teams use the **same** OAuth app. Configure this once to enable both integrations.
+**Important**: Outlook Calendar, Microsoft Teams and sending booking emails through a Microsoft account all use the **same** OAuth app. Configure this once to enable them.
 
-**Used for**: Outlook Calendar integration, Microsoft Teams video integration
+**Used for**: Outlook Calendar integration, Microsoft Teams video integration, sending booking emails from users' Microsoft accounts (optional)
 
 1. **Create Azure AD App Registration**
    - Go to [Azure Portal](https://portal.azure.com/)
@@ -1108,6 +1109,10 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
      https://your-domain.com/auth/outlook/calendar/callback
      https://your-domain.com/auth/teams/video/callback
      ```
+   - To let users send booking emails through their Microsoft account, add this one too:
+     ```
+     https://your-domain.com/auth/outlook/sending/callback
+     ```
    - Under **Implicit grant and hybrid flows**, ensure **ID tokens** is checked
    - Click **Save**
 
@@ -1123,6 +1128,7 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
      profile - View users' basic profile
      ```
    - `Calendars.ReadWrite.Shared` is only requested when a user clicks **Upgrade** on an Outlook calendar connection, to reach calendars other people share with them. Microsoft grants it to work or school accounts only, and an organisation may require an administrator to grant consent for it before its users can upgrade.
+   - To let users send booking emails through their Microsoft account, also add `Mail.Send` (Send mail as a user). It is only requested when a user connects an account for sending. Then switch the setting on under Admin > Email, or with `CUSTOM_SENDER_MICROSOFT_ENABLED=true`; see [Custom email senders](docs/CUSTOM_SENDER.md#microsoft-accounts).
    - Click **Add permissions**
    - (Optional) Click **Grant admin consent** if deploying for an organization
 

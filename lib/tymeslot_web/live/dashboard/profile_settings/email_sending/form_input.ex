@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInput do
   alias Ecto.Changeset
   alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Security.FieldValidators.EmailValidator
+  alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   @public_fields [:host, :port, :security, :from_address, :from_name]
   @fields ~w(host security username password from_address from_name)
@@ -64,6 +65,14 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInput do
       }
 
   @doc """
+  The saved settings the form edits. A connected account gives it none, so the
+  form starts as it does without a saved identity.
+  """
+  @spec smtp_settings(Settings.t() | nil) :: Settings.t() | nil
+  def smtp_settings(%Settings{method: :smtp} = settings), do: settings
+  def smtp_settings(_settings), do: nil
+
+  @doc """
   Suggests a From address using an email-valued SMTP username.
 
   Call only for a new identity before the owner edits the From address. Invalid
@@ -86,6 +95,22 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInput do
       end
 
     Map.put(attrs, "from_address", address)
+  end
+
+  @doc """
+  Drops the errors an edit of `target` puts right: its own, and that of the
+  public field it derives. The security picker owns the port, and a new
+  username fills From while `from_suggested?`.
+  """
+  @spec clear_corrected(map(), term(), boolean()) :: map()
+  def clear_corrected(errors, target, from_suggested?) do
+    errors = FormValidationHelpers.clear_target_error(errors, target, @fields)
+
+    case target do
+      ["smtp", "security"] -> Map.delete(errors, :port)
+      ["smtp", "username"] when from_suggested? -> Map.delete(errors, :from_address)
+      _other -> errors
+    end
   end
 
   defp text(nil), do: ""

@@ -17,10 +17,12 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   @moduletag sync: [:logger, :app_env, :global_state]
 
   import ExUnit.CaptureIO
+  import Tymeslot.EmailSendingTestHelpers, only: [saved_microsoft_identity: 1]
 
   alias Ecto.Changeset
   alias Tymeslot.CredentialReencryption
   alias Tymeslot.CredentialReencryption.KeyReport
+  alias Tymeslot.EmailSending.Microsoft.Tokens, as: SendingTokens
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
@@ -249,6 +251,16 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
 
       refute_received {[:tymeslot, :integration, :encryption_key_missing], ^ref, _, _}
     end
+  end
+
+  test "a connected sending account asks its owner for nothing, and re-adding the key recovers it" do
+    identity = saved_microsoft_identity(insert(:user))
+
+    put_keys("2:#{@key_2}")
+    assert SendingTokens.fetch(identity) == {:error, :credentials_unavailable}
+
+    put_keys("2:#{@key_2},1:#{@key_1}")
+    assert {:ok, %{access_token: "stored-access-token"}} = SendingTokens.fetch(identity)
   end
 
   test "an OAuth flow whose verifier is under the dropped key is not found, not a crash" do

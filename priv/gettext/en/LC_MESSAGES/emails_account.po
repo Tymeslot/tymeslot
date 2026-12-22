@@ -796,16 +796,6 @@ msgstr ""
 msgid "Your Tymeslot account is ready. Accept the invitation to sign in."
 msgstr ""
 
-#: lib/tymeslot/email_sending.ex
-#, elixir-autogen, elixir-format
-msgid "SMTP sending test"
-msgstr ""
-
-#: lib/tymeslot/email_sending.ex
-#, elixir-autogen, elixir-format
-msgid "Your SMTP server accepted this test message."
-msgstr ""
-
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "Email sending"
@@ -859,11 +849,6 @@ msgstr ""
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
-msgid "Tymeslot could not send your booking emails through your email server (%{reason})."
-msgstr ""
-
-#: lib/tymeslot/emails/templates/custom_sender_failing.ex
-#, elixir-autogen, elixir-format
 msgid "Until this is fixed, your guests will not receive confirmations, reminders or cancellations."
 msgstr ""
 
@@ -895,11 +880,6 @@ msgstr ""
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
 msgid "the saved settings have not been tested"
-msgstr ""
-
-#: lib/tymeslot/emails/templates/custom_sender_failing.ex
-#, elixir-autogen, elixir-format
-msgid "the saved username or password could not be read"
 msgstr ""
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
@@ -990,4 +970,44 @@ msgstr ""
 #: lib/tymeslot/emails/templates/bookings_refused_by_sending_limit.ex
 #, elixir-autogen, elixir-format
 msgid "Until your limit has room again, bookings that bring guests are refused. Bookings without guests are not affected."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "As a security precaution, the operator of this Tymeslot instance removed its stored access to the Microsoft account that sends your booking emails."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_changed.ex
+#, elixir-autogen, elixir-format
+msgid "Your Microsoft account was disconnected from sending"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider is not accepting messages at the moment"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "your provider no longer accepts Tymeslot's access"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not send your booking emails through your email provider (%{reason})."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved sign-in details could not be read"
 msgstr ""

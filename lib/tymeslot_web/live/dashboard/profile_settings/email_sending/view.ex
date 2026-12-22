@@ -1,6 +1,8 @@
 defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   @moduledoc """
-  Renders SMTP identity controls using public settings and credential-free values.
+  Renders sending identity controls using public settings and credential-free
+  values: the SMTP form here, a Microsoft account's setup in `MicrosoftPanel`.
+  The choice between them shows only where the instance offers both.
 
   Credential inputs always render empty. The browser preserves their values
   during validation; new input ids after submission or settings reload clear
@@ -13,7 +15,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   Outcomes are announced by their toasts, so the inline notice, error and
   delivery status carry no live-region role and a screen reader hears each
   outcome once. A visually hidden status region announces only that a test
-  has started.
+  or a switch-on has started.
   """
 
   use TymeslotWeb, :html
@@ -24,13 +26,26 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.AcknowledgementModal
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
   alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.FormInput
+  alias TymeslotWeb.Dashboard.ProfileSettings.EmailSending.MicrosoftPanel
 
-  @doc "Renders the owner's SMTP form, delivery state and lifecycle actions."
+  @doc """
+  How much of the card the owner sees: `:full` setup, only their saved identity
+  once access is `:withdrawn`, or nothing.
+  """
+  @spec mode(map()) :: :full | :withdrawn | :hidden
+  def mode(%{settings_loaded: false}), do: :hidden
+  def mode(%{available: true}), do: :full
+  def mode(%{settings: %Settings{}}), do: :withdrawn
+  def mode(_assigns), do: :hidden
+
+  @doc "Renders the owner's sending setup, delivery state and lifecycle actions."
   @spec settings(map()) :: Phoenix.LiveView.Rendered.t()
   def settings(assigns) do
     assigns =
       assigns
       |> assign(:state, state(assigns))
+      |> assign(:smtp_settings, FormInput.smtp_settings(assigns.settings))
       |> assign(:verified, match?(%UserSchema{verified_at: %DateTime{}}, assigns.current_user))
 
     ~H"""
@@ -71,22 +86,30 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
           </.info_box>
 
           <div :if={@custom_smtp_open} id="smtp-custom-settings" class="space-y-6">
-            <p class="text-sm text-tymeslot-600">
-              {dgettext(
-                "dashboard_email_sending",
-                "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
-              )}
-            </p>
-            <p class="text-sm text-tymeslot-600">
-              {dgettext(
-                "dashboard_email_sending",
-                "Poll emails, dashboard calendar invitations, updates and cancellations, and booking refund notices also use your SMTP identity. Integration health, dispute and payout notices use the platform sender."
-              )}
-            </p>
+            <.segmented_control
+              :if={@microsoft_offered}
+              id="sending-method"
+              value={to_string(@method)}
+              on_change="choose_sending_method"
+              param="method"
+              target={@myself}
+              aria_label={dgettext("dashboard_email_sending", "How to send")}
+              disabled={@pending != nil}
+              overflow={:wrap}
+              size={:lg}
+            >
+              <:option
+                value="microsoft"
+                label={dgettext("dashboard_email_sending", "Microsoft account")}
+              />
+              <:option value="smtp" label={dgettext("dashboard_email_sending", "SMTP server")} />
+            </.segmented_control>
 
-            <%!-- Only the start of a test is announced here; its outcome is the toast. --%>
+            <p :for={text <- coverage(@method)} class="text-sm text-tymeslot-600">{text}</p>
+
+            <%!-- Only the start of a task is announced here; its outcome is the toast. --%>
             <p id="smtp-testing-announcement" role="status" class="sr-only">
-              {if @state == "testing", do: status_title("testing")}
+              {if @state in ["testing", "switching-on"], do: status_title(@state, :smtp)}
             </p>
 
             <div
@@ -95,7 +118,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
               data-state={@state}
               class="rounded-token-xl bg-tymeslot-50 p-4 space-y-2"
             >
-              <h3 class="text-base font-semibold text-tymeslot-900">{status_title(@state)}</h3>
+              <h3 class="text-base font-semibold text-tymeslot-900">
+                {status_title(@state, saved_method(@settings))}
+              </h3>
               <p :if={@settings} class="text-sm font-medium text-tymeslot-900 break-words">
                 {@settings.from_name} &lt;{@settings.from_address}&gt;
               </p>
@@ -105,18 +130,24 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 variant={:error}
                 spacing={:stacked}
               >
-                {ErrorMessages.message(@settings.last_error)}
+                {ErrorMessages.message(@settings.last_error, @settings.method)}
               </.info_box>
             </div>
 
-            <p :if={!@settings} class="text-sm text-tymeslot-600">
-              {dgettext(
-                "dashboard_email_sending",
-                "Test and save your SMTP settings to activate this sending identity."
-              )}
+            <MicrosoftPanel.microsoft_panel
+              :if={@method == :microsoft}
+              settings={@settings}
+              verified={@verified}
+              pending={@pending != nil}
+              myself={@myself}
+            />
+
+            <p :if={@method == :smtp and !@smtp_settings} class="text-sm text-tymeslot-600">
+              {smtp_setup_hint(@settings)}
             </p>
 
             <.form
+              :if={@method == :smtp}
               for={%{}}
               id="user-smtp-form"
               class="space-y-6"
@@ -166,7 +197,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     label={dgettext("dashboard_email_sending", "SMTP username")}
                     errors={Map.get(@form_errors, :username, [])}
                     autocomplete="off"
-                    required={!@settings || !@settings.credentials_configured}
+                    required={!@smtp_settings || !@smtp_settings.credentials_configured}
                   />
                   <.input
                     id={"smtp-password-#{@form_generation}"}
@@ -177,7 +208,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                     label={dgettext("dashboard_email_sending", "SMTP password or app password")}
                     errors={Map.get(@form_errors, :password, [])}
                     autocomplete="new-password"
-                    required={!@settings || !@settings.credentials_configured}
+                    required={!@smtp_settings || !@smtp_settings.credentials_configured}
                   />
                   <.input
                     id="smtp-from-address"
@@ -200,7 +231,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                   />
                 </div>
                 <p
-                  :if={@settings && @settings.credentials_configured}
+                  :if={@smtp_settings && @smtp_settings.credentials_configured}
                   class="text-sm text-tymeslot-600"
                 >
                   {dgettext(
@@ -221,7 +252,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                   )}
                 </p>
                 <.info_box :if={!@verified} variant={:error} spacing={:stacked}>
-                  {ErrorMessages.message(:unverified_user)}
+                  {ErrorMessages.message(:unverified_user, :smtp)}
                 </.info_box>
                 <.action_button
                   id="smtp-test-save"
@@ -253,7 +284,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
                 phx-click="request_delete_smtp"
                 phx-target={@myself}
               >
-                {dgettext("dashboard_email_sending", "Delete saved identity")}
+                {delete_label(@settings)}
               </.action_button>
             </div>
           </div>
@@ -268,6 +299,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
 
       <DeleteIdentityModal.delete_identity_modal
         :if={@mode != :hidden and @show_delete_custom_sender_modal}
+        method={saved_method(@settings)}
         myself={@myself}
       />
     </div>
@@ -295,7 +327,9 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         </.info_box>
 
         <div class="space-y-2">
-          <p class="text-sm text-tymeslot-600">{withdrawn_reason(@instance_enabled)}</p>
+          <p class="text-sm text-tymeslot-600">
+            {withdrawn_reason(@settings, @instance_enabled)}
+          </p>
           <p class="text-sm font-medium text-tymeslot-900 break-words">
             {@settings.from_name} &lt;{@settings.from_address}&gt;
           </p>
@@ -318,7 +352,7 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
             phx-click="request_delete_smtp"
             phx-target={@myself}
           >
-            {dgettext("dashboard_email_sending", "Delete saved identity")}
+            {delete_label(@settings)}
           </.action_button>
         </div>
       </div>
@@ -326,17 +360,94 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
     """
   end
 
-  defp withdrawn_reason(true = _instance_enabled) do
+  # Which emails the method sends, and which stay with the platform.
+  defp coverage(:microsoft) do
+    [
+      dgettext(
+        "dashboard_email_sending",
+        "Your Microsoft account sends booking confirmations, reminders, cancellations, rescheduling, approvals, guest/group notices, poll emails, dashboard calendar invitations and booking refund notices. They also appear in its Sent Items."
+      ),
+      dgettext(
+        "dashboard_email_sending",
+        "Integration health, dispute and payout notices use the platform sender."
+      )
+    ]
+  end
+
+  defp coverage(:smtp) do
+    [
+      dgettext(
+        "dashboard_email_sending",
+        "Your SMTP identity sends booking confirmations, reminders, cancellations, rescheduling, approvals, and guest/group notices."
+      ),
+      dgettext(
+        "dashboard_email_sending",
+        "Poll emails, dashboard calendar invitations, updates and cancellations, and booking refund notices also use your SMTP identity. Integration health, dispute and payout notices use the platform sender."
+      )
+    ]
+  end
+
+  defp smtp_setup_hint(nil) do
+    dgettext(
+      "dashboard_email_sending",
+      "Test and save your SMTP settings to activate this sending identity."
+    )
+  end
+
+  defp smtp_setup_hint(%Settings{method: :microsoft}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Saving SMTP settings replaces your connected Microsoft account."
+    )
+  end
+
+  defp delete_label(%Settings{method: :microsoft}),
+    do: dgettext("dashboard_email_sending", "Disconnect Microsoft account")
+
+  defp delete_label(_settings), do: dgettext("dashboard_email_sending", "Delete saved identity")
+
+  defp saved_method(%Settings{method: method}), do: method
+  defp saved_method(nil), do: :smtp
+
+  defp withdrawn_reason(%Settings{method: :microsoft}, true = _instance_enabled) do
+    dgettext(
+      "dashboard_email_sending",
+      "Sending through your Microsoft account is not available on your account, so scheduling emails use the platform sender."
+    )
+  end
+
+  defp withdrawn_reason(%Settings{method: :microsoft}, false = _instance_enabled) do
+    dgettext(
+      "dashboard_email_sending",
+      "Sending through your Microsoft account is not available on this instance, so scheduling emails use the platform sender."
+    )
+  end
+
+  defp withdrawn_reason(_settings, true = _instance_enabled) do
     dgettext(
       "dashboard_email_sending",
       "Sending from your own email server is not available on your account, so scheduling emails use the platform sender."
     )
   end
 
-  defp withdrawn_reason(false = _instance_enabled) do
+  defp withdrawn_reason(_settings, false = _instance_enabled) do
     dgettext(
       "dashboard_email_sending",
       "Sending from your own email server is not available on this instance, so scheduling emails use the platform sender."
+    )
+  end
+
+  defp withdrawn_identity(%Settings{method: :microsoft, enabled: true}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Your account stays connected and comes back into use if this changes. You can switch it off, or disconnect it."
+    )
+  end
+
+  defp withdrawn_identity(%Settings{method: :microsoft}) do
+    dgettext(
+      "dashboard_email_sending",
+      "Your account stays connected, switched off. You can disconnect it."
     )
   end
 
@@ -361,8 +472,17 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
     ]
   end
 
+  defp state(%{pending: %{key: {:switch_on, _reference}}}), do: "switching-on"
   defp state(%{pending: %{}}), do: "testing"
   defp state(%{error_message: error}) when is_binary(error), do: "attention"
+
+  # Selected, but the instance has switched the method off: its emails leave
+  # from the platform until it is back.
+  defp state(%{
+         settings: %Settings{enabled: true, method: :microsoft},
+         microsoft_offered: false
+       }),
+       do: "unavailable"
 
   defp state(%{settings: %Settings{enabled: true, last_error: error}}) when is_binary(error),
     do: "attention"
@@ -371,23 +491,58 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
   defp state(%{settings: %Settings{}}), do: "disabled"
   defp state(_assigns), do: "platform"
 
-  defp status_title("testing"), do: dgettext("dashboard_email_sending", "Testing SMTP settings")
+  defp status_title("testing", _method),
+    do: dgettext("dashboard_email_sending", "Testing SMTP settings")
 
-  defp status_title("attention"),
+  defp status_title("switching-on", _method),
+    do: dgettext("dashboard_email_sending", "Switching on your Microsoft account")
+
+  defp status_title("attention", _method),
     do: dgettext("dashboard_email_sending", "Email settings need attention")
 
-  defp status_title("enabled"), do: dgettext("dashboard_email_sending", "Custom SMTP is enabled")
+  defp status_title("unavailable", _method),
+    do: dgettext("dashboard_email_sending", "Sending through Microsoft is unavailable")
 
-  defp status_title("disabled"),
+  defp status_title("enabled", :microsoft),
+    do: dgettext("dashboard_email_sending", "Sending through your Microsoft account")
+
+  defp status_title("enabled", :smtp),
+    do: dgettext("dashboard_email_sending", "Custom SMTP is enabled")
+
+  defp status_title("disabled", :microsoft),
+    do: dgettext("dashboard_email_sending", "Your Microsoft account is switched off")
+
+  defp status_title("disabled", :smtp),
     do: dgettext("dashboard_email_sending", "Custom SMTP is disabled")
 
-  defp status_title("platform"), do: dgettext("dashboard_email_sending", "Email sending")
+  defp status_title("platform", _method), do: dgettext("dashboard_email_sending", "Email sending")
 
   defp status_description("testing", _settings),
     do:
       dgettext(
         "dashboard_email_sending",
         "The server is being tested. Existing email settings stay unchanged if the test fails."
+      )
+
+  defp status_description("switching-on", _settings),
+    do:
+      dgettext(
+        "dashboard_email_sending",
+        "Checking that Microsoft still accepts Tymeslot's access to your account."
+      )
+
+  defp status_description("unavailable", _settings),
+    do:
+      dgettext(
+        "dashboard_email_sending",
+        "This instance no longer offers sending through Microsoft. Scheduling emails use the platform sender until it does."
+      )
+
+  defp status_description("attention", %Settings{enabled: true, method: :microsoft}),
+    do:
+      dgettext(
+        "dashboard_email_sending",
+        "Your Microsoft account remains selected. Failed scheduling emails are retried without switching to the platform sender."
       )
 
   defp status_description("attention", %Settings{enabled: true}),
@@ -397,12 +552,20 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.View do
         "Custom SMTP remains selected. Failed scheduling emails are retried without switching to the platform sender."
       )
 
+  # Switched off, and left off by a switch-on that failed.
+  defp status_description("attention", %Settings{method: :microsoft}),
+    do:
+      dgettext("dashboard_email_sending", "Scheduling emails currently use the platform sender.")
+
   defp status_description("attention", _settings),
     do:
       dgettext(
         "dashboard_email_sending",
         "Your current sending identity has not changed. Review the error and test again."
       )
+
+  defp status_description("enabled", %Settings{method: :microsoft}),
+    do: dgettext("dashboard_email_sending", "Scheduling emails use your Microsoft account.")
 
   defp status_description("enabled", _settings),
     do: dgettext("dashboard_email_sending", "Scheduling emails use this SMTP identity.")

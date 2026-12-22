@@ -610,6 +610,19 @@ case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
     :ok
 end
 
+# Whether those users may also send through a connected Microsoft account,
+# read and pinned exactly as CUSTOM_SENDER_ENABLED is.
+case String.downcase(System.get_env("CUSTOM_SENDER_MICROSOFT_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_microsoft_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_microsoft_enabled, false
+
+  _ ->
+    :ok
+end
+
 case System.get_env("MEETING_PAYMENTS_APPLICATION_FEE_BP") do
   nil ->
     :ok

@@ -100,14 +100,15 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
     # A fixed 30 seconds let two stalled sends exhaust the job, which was then
     # discarded before the remaining recipients were emailed. The job's budget
     # must therefore give every recipient of the largest confirmation (the
-    # organiser, the attendee and every guest) a full send deadline.
+    # organiser, the attendee and every guest) a full send budget: its deadline,
+    # and the token refresh and status write around it.
     #
-    # That is checked from the side a busy machine cannot break: a send that
-    # never returns holds the job open until its budget runs out, and the job
-    # must not give up sooner. Timing the opposite, that slow sends still
-    # finish inside the budget, cannot be made reliable at test scale: with
-    # instant sends the job's own work already takes 130-170ms, and on a
-    # contended machine over a second, more than the whole budget.
+    # The budget is minutes long, so it is asserted as the number the job is
+    # given, and a job whose send never returns is watched only for as long as
+    # every recipient's deadline takes, which shows that nothing shorter than
+    # that number stops it. Timing the opposite, that slow sends still finish
+    # inside the budget, cannot be made reliable at test scale: on a contended
+    # machine the job's own work takes longer than the shortened deadlines.
     test "allows a send deadline for every participant of the fullest poll, and the other sends" do
       assert PollSchema.max_participants() > Guests.max_guests()
 
@@ -142,12 +143,16 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
              }) == 50
     end
 
-    test "gives every recipient of the largest confirmation a full send deadline before giving up" do
+    test "gives every recipient of the largest confirmation a full send budget before giving up" do
       meeting = insert(:meeting, organizer_email_sent: false, attendee_email_sent: false)
       guest_emails = for n <- 1..Guests.max_guests(), do: "guest#{n}@example.com"
       {:ok, _guests} = Guests.create_for_meeting(meeting.id, guest_emails)
 
+      test_pid = self()
+
       stalled_send = fn _email, _details ->
+        send(test_pid, {:stalled, self()})
+
         receive do
           :never -> :unreachable
         end
@@ -157,19 +162,20 @@ defmodule Tymeslot.Workers.EmailWorkerTimeoutTest do
       stub(EmailServiceMock, :send_appointment_confirmation_to_attendee, stalled_send)
       stub(EmailServiceMock, :send_guest_confirmation, stalled_send)
 
-      started = System.monotonic_time(:millisecond)
-
-      assert {:discard, "Email sending timed out"} =
-               perform_job(EmailWorker, %{
-                 "action" => "send_confirmation_emails",
-                 "meeting_id" => meeting.id
-               })
-
-      waited_ms = System.monotonic_time(:millisecond) - started
+      args = %{"action" => "send_confirmation_emails", "meeting_id" => meeting.id}
       recipients = Guests.max_guests() + 2
+      assert EmailWorker.email_timeout_ms(args) >= recipients * Delivery.send_budget_ms()
 
-      assert waited_ms >= recipients * @send_deadline_ms,
-             "gave up after #{waited_ms}ms, before #{recipients} sends of #{@send_deadline_ms}ms"
+      job = Task.async(fn -> perform_job(EmailWorker, args) end)
+      assert_receive {:stalled, sender}, 5_000
+
+      gave_up = Task.yield(job, recipients * @send_deadline_ms)
+
+      assert gave_up == nil,
+             "gave up before #{recipients} sends of #{@send_deadline_ms}ms: #{inspect(gave_up)}"
+
+      Process.exit(sender, :kill)
+      assert {:error, "Email job crashed" <> _reason} = Task.await(job)
     end
   end
 

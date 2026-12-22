@@ -1,7 +1,7 @@
 defmodule Tymeslot.Integrations.Shared.OAuth.Refresh do
   @moduledoc """
   The one locked, double-checked OAuth token refresh, for calendar and video
-  integrations alike.
+  integrations and connected sending accounts alike.
 
   Under a blocking lock on the integration's key, `run/3`:
 
@@ -29,7 +29,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.Refresh do
   @buffer_seconds 300
   @default_lock_timeout_ms 60_000
 
-  @type domain :: :calendar | :video
+  @type domain :: :calendar | :video | :email_sending
   @type lock_key :: {:oauth_token_refresh, domain(), term()}
   @type current :: term()
   @type result :: term()
@@ -61,11 +61,11 @@ defmodule Tymeslot.Integrations.Shared.OAuth.Refresh do
   @doc """
   The lock key for an integration's token refresh. One key per integration,
   whichever path refreshes it (a scheduled job, a connection test, an API call
-  finding its token expired), and namespaced by domain because calendar and
-  video integrations live in different tables with overlapping ids.
+  finding its token expired), and namespaced by domain because each domain's
+  rows live in a table of their own, with overlapping ids.
   """
   @spec lock_key(domain(), term()) :: lock_key()
-  def lock_key(domain, integration_id) when domain in [:calendar, :video],
+  def lock_key(domain, integration_id) when domain in [:calendar, :video, :email_sending],
     do: {:oauth_token_refresh, domain, integration_id}
 
   @doc """

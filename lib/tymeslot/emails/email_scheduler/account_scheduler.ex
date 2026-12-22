@@ -190,18 +190,19 @@ defmodule Tymeslot.Emails.EmailScheduler.AccountScheduler do
   defp activation_options(_change, false), do: {%{}, []}
 
   @doc """
-  Schedules the `"purged"` custom sender notice for each of `user_ids`, in one
-  insert, for an operator purge working through every identity. It logs
-  nothing per owner: the purge logs its own counts.
+  Schedules the purge notice of each `{user_id, change}`, `change` being one of
+  `CustomSenderChanged.operator_changes/0`, in one insert, for an operator
+  purge working through every identity. It logs nothing per owner: the purge
+  logs its own counts.
   """
-  @spec schedule_custom_sender_purged([pos_integer()]) :: :ok
-  def schedule_custom_sender_purged(user_ids) when is_list(user_ids) do
-    user_ids
-    |> Enum.map(fn user_id ->
+  @spec schedule_custom_sender_purged([{pos_integer(), String.t()}]) :: :ok
+  def schedule_custom_sender_purged(notices) when is_list(notices) do
+    notices
+    |> Enum.map(fn {user_id, change} ->
       EmailWorker.new(%{
         "action" => "send_custom_sender_changed",
         "user_id" => user_id,
-        "change" => "purged"
+        "change" => change
       })
     end)
     |> Oban.insert_all()

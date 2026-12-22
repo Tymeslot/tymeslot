@@ -1,6 +1,6 @@
 defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   @moduledoc """
-  Owner-scoped SMTP settings persistence. Revision checks happen again at the
+  Owner-scoped sending identity persistence. Revision checks happen again at the
   write boundary after network tests finish, so stale tests cannot win edits.
   """
 
@@ -10,6 +10,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   alias Tymeslot.Clock
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.EmailSending.Settings
   alias Tymeslot.Repo
 
   @write_deadline_ms 250
@@ -21,6 +22,61 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   @doc "Returns the owner's settings, without decrypting credentials."
   @spec get_for_user(pos_integer()) :: SendingIdentitySchema.t() | nil
   def get_for_user(user_id), do: Repo.get_by(SendingIdentitySchema, user_id: user_id)
+
+  @doc "The identity at exactly `revision`, or nil once it was changed or deleted."
+  @spec get_revision(pos_integer(), pos_integer()) :: SendingIdentitySchema.t() | nil
+  def get_revision(id, revision),
+    do: Repo.get_by(SendingIdentitySchema, id: id, revision: revision)
+
+  @doc """
+  Stores refreshed token `columns` on the identity they were refreshed for.
+  A refresh is not a change of configuration, so the revision stays: a bump
+  would refuse every remaining copy of a booking's emails. An identity changed
+  meanwhile keeps its own tokens, and the answer is `{:error, :stale}`.
+  """
+  @spec store_tokens(SendingIdentitySchema.t(), keyword()) :: :ok | {:error, :stale}
+  def store_tokens(%SendingIdentitySchema{id: id, revision: revision}, columns) do
+    query = from(s in SendingIdentitySchema, where: s.id == ^id and s.revision == ^revision)
+
+    case Repo.update_all(query, set: columns) do
+      {1, _rows} -> :ok
+      {0, _rows} -> {:error, :stale}
+    end
+  end
+
+  @doc """
+  The `{id, revision}` of every connected account whose access token ran out
+  between `dead_before` and `quiet_since`, or whose expiry is not known,
+  switched on or off. An account already waiting for its owner to connect it
+  again is left out: refreshing cannot bring it back.
+  """
+  @spec list_quiet_accounts(DateTime.t(), DateTime.t()) :: [Settings.version()]
+  def list_quiet_accounts(dead_before, quiet_since) do
+    Repo.all(
+      from(s in SendingIdentitySchema,
+        where:
+          s.method == :microsoft and not is_nil(s.refresh_token_encrypted) and
+            (is_nil(s.last_error) or s.last_error != "reconnect_required") and
+            (is_nil(s.token_expires_at) or
+               (s.token_expires_at > ^dead_before and s.token_expires_at <= ^quiet_since)),
+        order_by: s.id,
+        select: {s.id, s.revision}
+      )
+    )
+  end
+
+  @doc """
+  Forgets when the sender's access token expires, so that the next send
+  refreshes it. For a token the provider refused before its time.
+  """
+  @spec expire_access_token(Sender.t()) :: :ok
+  def expire_access_token(sender) do
+    sender
+    |> current_sender_query()
+    |> Repo.update_all([set: [token_expires_at: nil]], status_options())
+
+    :ok
+  end
 
   @doc "Inserts a new tested configuration, translating a concurrent create to stale."
   @spec insert(Changeset.t()) :: {:ok, SendingIdentitySchema.t()} | {:error, term()}
@@ -59,21 +115,22 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
 
   @doc """
   Purges the next `limit` identities after `after_id`, in id order, that still
-  hold a credential or are enabled: disables each, removes both credentials,
-  its test evidence and its failure state, and bumps its revision, capped at
+  hold a credential or a token, or are enabled: disables each, removes its
+  credentials and tokens, its test evidence and its failure state, and bumps its revision, capped at
   `revision_ceiling` so a row at the ceiling stays unusable rather than
-  growing. Rows are kept, so their host and From values survive. Returns the
-  purged rows' `{id, user_id}`, in id order. One statement, so a concurrent
+  growing. Rows are kept, so their host or account and From values survive.
+  Returns the purged rows' `{id, user_id, method}`, in id order. One statement, so a concurrent
   owner save on any of these rows either wins first or goes stale.
   """
   @spec purge_credentials_batch(non_neg_integer(), pos_integer(), pos_integer()) ::
-          [{pos_integer(), pos_integer()}]
+          [{pos_integer(), pos_integer(), atom()}]
   def purge_credentials_batch(after_id, limit, revision_ceiling) do
     batch =
       from(s in SendingIdentitySchema,
         where:
           s.id > ^after_id and
-            (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted)),
+            (s.enabled or not is_nil(s.username_encrypted) or not is_nil(s.password_encrypted) or
+               not is_nil(s.access_token_encrypted) or not is_nil(s.refresh_token_encrypted)),
         order_by: s.id,
         limit: ^limit,
         select: s.id,
@@ -83,12 +140,15 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
     purge =
       from(s in SendingIdentitySchema,
         where: s.id in subquery(batch),
-        select: {s.id, s.user_id},
+        select: {s.id, s.user_id, s.method},
         update: [
           set: [
             enabled: false,
             username_encrypted: nil,
             password_encrypted: nil,
+            access_token_encrypted: nil,
+            refresh_token_encrypted: nil,
+            token_expires_at: nil,
             tested_revision: nil,
             tested_at: nil,
             last_error: nil,
@@ -106,7 +166,7 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
 
   @doc """
   Records an already sanitised failure `code` only against the selected
-  enabled, tested SMTP revision.
+  enabled, tested revision.
 
   An identity that is already failing is updated at most once per five
   minutes, or at once when the reason changes. A healthy identity (no
