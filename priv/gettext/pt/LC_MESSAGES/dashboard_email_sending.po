@@ -585,3 +585,8 @@ msgstr "Sua conta da Microsoft já pode enviar seus e-mails de agendamento."
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
 msgstr "Seu servidor SMTP aceitou esta mensagem de teste."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read its saved access to your account at the moment. Ask whoever runs this instance to restore it, or connect the account again."
+msgstr "O Tymeslot não consegue ler o acesso armazenado à sua conta no momento. Peça a quem administra esta instância para restaurá-lo, ou conecte a conta novamente."

@@ -51,6 +51,13 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
     )
   end
 
+  defp microsoft(:credentials_unavailable) do
+    dgettext(
+      "dashboard_email_sending",
+      "Tymeslot cannot read its saved access to your account at the moment. Ask whoever runs this instance to restore it, or connect the account again."
+    )
+  end
+
   defp microsoft(:permission_not_granted) do
     dgettext(
       "dashboard_email_sending",

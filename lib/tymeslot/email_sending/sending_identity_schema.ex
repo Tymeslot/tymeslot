@@ -168,6 +168,16 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   end
 
   @doc """
+  The id of the encryption key a stored token needs and the keyring lacks, or
+  `:error` when a missing key does not explain it (`Encryption.absent_key_version/2`).
+  """
+  @spec absent_token_key(t(), :access_token | :refresh_token) :: {:ok, 1..255} | :error
+  def absent_token_key(%__MODULE__{} = identity, field) do
+    encrypted = Keyword.fetch!(@token_fields, field)
+    Encryption.absent_key_version(Map.fetch!(identity, encrypted), token_context(identity, field))
+  end
+
+  @doc """
   The encryption context binding a token to its owner, its provider account
   and its field, so a token copied to another row, or left behind when the
   row's account changed underneath it, does not decrypt. The account id comes

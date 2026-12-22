@@ -88,19 +88,31 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     refute_received {:provider_request, "POST", @token_path, _params, _authorization}
   end
 
-  test "a withdrawn grant asks the owner to reconnect, and nothing is sent", %{owner: owner} do
-    stub_provider(%{
-      @token_path => &refuse(&1, 400, %{"error" => "invalid_grant"}),
-      @send_path => &accept/1
-    })
+  for code <- ["invalid_grant", "interaction_required", "consent_required"] do
+    test "a grant refused with #{code} asks the owner to reconnect, and nothing is sent",
+         %{owner: owner} do
+      stub_provider(%{
+        @token_path => &refuse(&1, 400, %{"error" => unquote(code)}),
+        @send_path => &accept/1
+      })
 
+      sender = sender(owner, token_expires_at: DateTime.utc_now())
+
+      assert {:error, :reconnect_required} =
+               sender |> email() |> Delivery.deliver(sender: sender)
+
+      refute_received {:provider_request, _method, @send_path, _params, _authorization}
+      assert status(owner) == "reconnect_required"
+    end
+  end
+
+  test "a refused OAuth client is the operator's to fix, not a reason to reconnect",
+       %{owner: owner} do
+    stub_provider(%{@token_path => &refuse(&1, 401, %{"error" => "invalid_client"})})
     sender = sender(owner, token_expires_at: DateTime.utc_now())
 
-    assert {:error, :reconnect_required} =
+    assert {:error, :provider_unavailable} =
              sender |> email() |> Delivery.deliver(sender: sender)
-
-    refute_received {:provider_request, _method, @send_path, _params, _authorization}
-    assert status(owner) == "reconnect_required"
   end
 
   test "a failing token endpoint is an outage, not a reason to reconnect", %{owner: owner} do

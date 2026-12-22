@@ -43,7 +43,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
     "invalid_destination" =>
       dgettext_noop("emails_account", "the server's address is not a public mail server"),
     "credentials_unavailable" =>
-      dgettext_noop("emails_account", "the saved username or password could not be read"),
+      dgettext_noop("emails_account", "the saved sign-in details could not be read"),
     "invalid_settings" => dgettext_noop("emails_account", "the saved settings are not valid"),
     "not_tested" => dgettext_noop("emails_account", "the saved settings have not been tested"),
     "session_timeout" => dgettext_noop("emails_account", "the server did not respond in time"),

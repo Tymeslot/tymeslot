@@ -9,16 +9,19 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
   `budget_ms/0` is the sum, which email jobs count for every recipient.
 
   A grant Microsoft no longer honours (the owner withdrew it, changed their
-  password, or an administrator did) is `{:error, :reconnect_required}`: only
-  the owner connecting the account again brings it back.
+  password, or an administrator did) or wants confirmed by its owner (a new
+  sign-in requirement, a consent withdrawn) is `{:error, :reconnect_required}`:
+  only the owner connecting the account again brings it back. Tokens written
+  under an encryption key missing from the keyring are
+  `{:error, :credentials_unavailable}`: adding the key back recovers them.
   """
 
   alias Tymeslot.EmailSending.SendingIdentityQueries
   alias Tymeslot.EmailSending.SendingIdentitySchema
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Integrations.Shared.MicrosoftConfig
   alias Tymeslot.Integrations.Shared.OAuth.{Refresh, TokenEndpoint}
-  alias Tymeslot.Integrations.Shared.ReauthHandling
 
   require Logger
 
@@ -30,6 +33,9 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
     redirect: false
   ]
 
+  # The token endpoint's codes that send the owner back to Microsoft's page.
+  @reconnect_codes ~w(invalid_grant interaction_required consent_required)
+
   @typedoc """
   `fresh?` is whether Microsoft issued the token just now, so that refusing it
   cannot be a matter of its age.
@@ -37,6 +43,7 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
   @type token :: %{access_token: String.t(), fresh?: boolean()}
   @type error ::
           :reconnect_required
+          | :credentials_unavailable
           | :provider_unavailable
           | :connection_unavailable
           | :settings_changed
@@ -101,11 +108,26 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
       {:ok, tokens}
     else
       :none ->
-        Logger.warning("Microsoft sending tokens cannot be decrypted", user_id: identity.user_id)
-        {:error, :reconnect_required}
+        {:error, unreadable(identity)}
 
       {:error, error} ->
         {:error, refresh_error(error)}
+    end
+  end
+
+  defp unreadable(identity) do
+    case SendingIdentitySchema.absent_token_key(identity, :refresh_token) do
+      {:ok, key_id} ->
+        Logger.error("Microsoft sending tokens are under a key missing from the keyring",
+          user_id: identity.user_id,
+          missing_key_id: key_id
+        )
+
+        :credentials_unavailable
+
+      :error ->
+        Logger.warning("Microsoft sending tokens cannot be decrypted", user_id: identity.user_id)
+        :reconnect_required
     end
   end
 
@@ -119,12 +141,12 @@ defmodule Tymeslot.EmailSending.Microsoft.Tokens do
     )
   end
 
-  # Anything but a dead grant (an outage, a client secret that expired) is
-  # not the owner's to fix, and may pass.
+  # Anything else (an outage, a client secret that expired) is not the owner's
+  # to fix, and may pass.
   defp refresh_error(error) do
-    message = TokenEndpoint.error_message(:refresh, error)
+    codes = :refresh |> TokenEndpoint.error_message(error) |> BreakerOutcome.error_tokens()
 
-    if ReauthHandling.rejection_cause(message) == :expired_grant,
+    if Enum.any?(@reconnect_codes, &(&1 in codes)),
       do: :reconnect_required,
       else: :provider_unavailable
   end

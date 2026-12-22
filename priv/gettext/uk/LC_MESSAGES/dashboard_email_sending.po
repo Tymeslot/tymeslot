@@ -585,3 +585,8 @@ msgstr "Тепер ваші листи про бронювання можна н
 #, elixir-autogen, elixir-format
 msgid "Your SMTP server accepted this test message."
 msgstr "Ваш SMTP-сервер прийняв це тестове повідомлення."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read its saved access to your account at the moment. Ask whoever runs this instance to restore it, or connect the account again."
+msgstr "Tymeslot зараз не може прочитати збережені дані доступу до вашого облікового запису. Попросіть того, хто підтримує цей екземпляр, відновити їх або підключіть обліковий запис знову."

@@ -884,11 +884,6 @@ msgstr "le impostazioni salvate non sono ancora state testate"
 
 #: lib/tymeslot/emails/templates/custom_sender_failing.ex
 #, elixir-autogen, elixir-format
-msgid "the saved username or password could not be read"
-msgstr "impossibile leggere il nome utente o la password salvati"
-
-#: lib/tymeslot/emails/templates/custom_sender_failing.ex
-#, elixir-autogen, elixir-format
 msgid "the server did not respond in time"
 msgstr "il server non ha risposto in tempo"
 
@@ -1011,3 +1006,8 @@ msgstr "il tuo provider non accetta più l'accesso di Tymeslot"
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not send your booking emails through your email provider (%{reason})."
 msgstr "Tymeslot non è riuscito a inviare le tue email di prenotazione tramite il tuo provider email (%{reason})."
+
+#: lib/tymeslot/emails/templates/custom_sender_failing.ex
+#, elixir-autogen, elixir-format
+msgid "the saved sign-in details could not be read"
+msgstr "impossibile leggere i dati di accesso salvati"
