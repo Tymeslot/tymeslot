@@ -11,8 +11,8 @@ defmodule Tymeslot.Auth.Helpers.AccountLogging do
   value from a raw one.
   """
 
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.ValidationLog
 
   require Logger
 
@@ -59,10 +59,13 @@ defmodule Tymeslot.Auth.Helpers.AccountLogging do
   @doc """
   Logs validation failures.
 
+  Only the names of the rejected fields are logged, never the messages; see
+  `Tymeslot.Security.ValidationLog`.
+
   ## Parameters
   - `operation`: The operation type (e.g., "signup", "password_reset")
   - `identifier`: User identifier (email, user_id, etc.)
-  - `errors`: Validation errors map or list
+  - `errors`: Validation errors map, keyed by field
   - `context`: Additional context map (optional)
 
   ## Examples
@@ -71,7 +74,7 @@ defmodule Tymeslot.Auth.Helpers.AccountLogging do
   @spec log_validation_failure(
           String.t(),
           String.t() | integer(),
-          map() | list(),
+          map(),
           logging_context()
         ) :: :ok
   def log_validation_failure(operation, identifier, errors, context \\ %{}) do
@@ -81,7 +84,7 @@ defmodule Tymeslot.Auth.Helpers.AccountLogging do
         [
           {:operation, operation},
           {:identifier_masked, mask_identifier(identifier)},
-          {:errors, LogFormat.reason(errors)},
+          {:fields, ValidationLog.field_names(errors)},
           {:event, "#{operation}_validation_failure"}
         ],
         context
