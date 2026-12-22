@@ -52,6 +52,12 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
 
   defp attendee(slug), do: %{name: "Ada Lovelace", email: "timing-#{slug}@example.com"}
 
+  # The account takes bookings with no notice, so the first slot offered can
+  # start at any moment. From ten past the hour the next one is minutes away,
+  # and `wait_a_second/0` cannot step past the start of the slot being booked.
+  defp freeze_clock_between_slots,
+    do: freeze_clock(%{Clock.utc_now() | minute: 10, second: 0, microsecond: {0, 6}})
+
   defp wait_a_second, do: freeze_clock(DateTime.add(Clock.utc_now(), 1, :second))
 
   for theme <- ThemeTestMatrix.registered() do
@@ -62,6 +68,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmitTimingTest do
       @tag :capture_log
       test "refuses a booking sent as the form appears, then books it sent again a second later",
            %{conn: conn, theme_id: theme_id, slug: slug} do
+        freeze_clock_between_slots()
+
         %{user: user, profile: profile} =
           seed_booking_account(theme_id, "timing-#{slug}", @timezone)
 
