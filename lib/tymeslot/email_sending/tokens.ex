@@ -1,7 +1,7 @@
 defmodule Tymeslot.EmailSending.Tokens do
   @moduledoc """
-  The access token a connected account sends with, refreshed when it
-  is about to expire.
+  The access token a connected account sends with, refreshed when it is about to
+  expire.
 
   A send loads its token before its own deadline starts, so the wait here is
   bounded separately: a short wait for a refresh already running, and a
@@ -38,9 +38,14 @@ defmodule Tymeslot.EmailSending.Tokens do
 
   @typedoc """
   `fresh?` is whether the provider issued the token just now, so that refusing it
-  cannot be a matter of its age.
+  cannot be a matter of its age. `method` is there once the token stands in for
+  the identity a message is sent as (`Tymeslot.EmailSending.Transport`).
   """
-  @type token :: %{access_token: String.t(), fresh?: boolean()}
+  @type token :: %{
+          :access_token => String.t(),
+          :fresh? => boolean(),
+          optional(:method) => AccountProvider.method()
+        }
   @type error ::
           :reconnect_required
           | :credentials_unavailable

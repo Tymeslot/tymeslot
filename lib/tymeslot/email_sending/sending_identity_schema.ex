@@ -1,8 +1,8 @@
 defmodule Tymeslot.EmailSending.SendingIdentitySchema do
   @moduledoc """
   One sending identity owned by a user: an SMTP server (`method: :smtp`) or a
-  connected mail account (`:google` or `:microsoft`). A row holds the columns of its own
-  method only, so switching method drops the other one's credentials.
+  connected mail account (`:google` or `:microsoft`). A row holds the columns
+  of its own method only, so switching method drops the other one's credentials.
 
   Submitted attributes cannot change the method's account, ownership,
   activation, revision, or evidence that a test succeeded.
@@ -65,13 +65,14 @@ defmodule Tymeslot.EmailSending.SendingIdentitySchema do
 
   @typedoc "A mail account its owner has just connected, with its fresh tokens."
   @type account :: %{
-          id: String.t(),
-          email: String.t(),
-          name: String.t(),
-          access_token: String.t(),
-          refresh_token: String.t(),
-          expires_at: DateTime.t(),
-          scope: String.t() | nil
+          :id => String.t(),
+          :email => String.t(),
+          :name => String.t(),
+          :access_token => String.t(),
+          :refresh_token => String.t(),
+          :expires_at => DateTime.t(),
+          :scope => String.t() | nil,
+          optional(atom()) => term()
         }
 
   @doc "The fields an owner edits: the server, the credentials and the From identity."
