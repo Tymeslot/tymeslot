@@ -1,3 +1,22 @@
+# Defined before the test module: an async module can start running while the
+# rest of its file is still being loaded.
+defmodule AlwaysOkResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+end
+
+defmodule PrivateIpResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
 defmodule Tymeslot.Webhooks.SsrfValidatorTest do
   @moduledoc """
   Tests `Tymeslot.Webhooks.SsrfValidator` — the SSRF protection gate that
@@ -98,21 +117,4 @@ defmodule Tymeslot.Webhooks.SsrfValidatorTest do
       assert {:error, _reason} = SsrfValidator.check("not a url at all")
     end
   end
-end
-
-defmodule AlwaysOkResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-end
-
-defmodule PrivateIpResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
 end
