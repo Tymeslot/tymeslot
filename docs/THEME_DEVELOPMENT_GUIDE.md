@@ -1489,7 +1489,6 @@ The video system automatically selects the best quality based on the filename su
 - `-desktop.webm`: Best quality for modern browsers
 - `-desktop.mp4`: Standard desktop quality
 - `-mobile.mp4`: Optimized for tablets and phones
-- `-low.mp4`: Low bandwidth fallback
 
 ## Multi-Lingual Support
 

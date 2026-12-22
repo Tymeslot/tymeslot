@@ -30,15 +30,14 @@ defmodule Tymeslot.Media.TranscoderTest do
   end
 
   describe "variant_definitions/0" do
-    test "returns all four variant definitions" do
-      variants = Transcoder.variant_definitions()
-      assert length(variants) == 4
-
-      suffixes = Enum.map(variants, & &1.suffix)
-      assert "-desktop.webm" in suffixes
-      assert "-desktop.mp4" in suffixes
-      assert "-mobile.mp4" in suffixes
-      assert "-low.mp4" in suffixes
+    test "makes a version for each screen a browser picks between, and no other" do
+      # A browser plays the first `<source>` whose media query matches, so a
+      # second version for a screen already covered is never played.
+      assert Enum.map(Transcoder.variant_definitions(), &{&1.suffix, &1.media}) == [
+               {"-desktop.webm", "(min-width: 1024px)"},
+               {"-desktop.mp4", "(min-width: 1024px)"},
+               {"-mobile.mp4", "(max-width: 1023px)"}
+             ]
     end
   end
 
@@ -49,8 +48,7 @@ defmodule Tymeslot.Media.TranscoderTest do
       assert paths == [
                "/uploads/videos/abc123-desktop.webm",
                "/uploads/videos/abc123-desktop.mp4",
-               "/uploads/videos/abc123-mobile.mp4",
-               "/uploads/videos/abc123-low.mp4"
+               "/uploads/videos/abc123-mobile.mp4"
              ]
     end
 
@@ -60,8 +58,7 @@ defmodule Tymeslot.Media.TranscoderTest do
       assert paths == [
                "/uploads/videos/my.file.name-desktop.webm",
                "/uploads/videos/my.file.name-desktop.mp4",
-               "/uploads/videos/my.file.name-mobile.mp4",
-               "/uploads/videos/my.file.name-low.mp4"
+               "/uploads/videos/my.file.name-mobile.mp4"
              ]
     end
   end

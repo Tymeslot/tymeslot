@@ -1,8 +1,8 @@
 defmodule Tymeslot.Workers.VideoTranscoder do
   @moduledoc """
   Oban worker that generates responsive video variants from a user-uploaded
-  video: desktop (WebM + MP4), mobile and low-quality variants, with
-  faststart for immediate playback.
+  video: desktop (WebM and MP4) and mobile, with faststart for immediate
+  playback.
 
   One job per video: its args carry the customisation, the asset field the
   video was uploaded into (`"background_video_path"`) and its path, and the
@@ -78,7 +78,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   # Every variant gets its own bound inside the transcoder; this is the
   # backstop for the job as a whole, with room for the status writes and
-  # cleanup around the four encodes. Without it Oban lets a job run forever,
+  # cleanup around the encodes. Without it Oban lets a job run forever,
   # and the queue runs one job at a time.
   @impl Oban.Worker
   def timeout(_job) do

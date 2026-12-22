@@ -50,6 +50,10 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
     Repo.all(query)
   end
 
+  @doc "Every customization of the install, the booking pages' included."
+  @spec list_all() :: [ThemeCustomizationSchema.t()]
+  def list_all, do: Repo.all(ThemeCustomizationSchema)
+
   @doc """
   Deletes a booking page's customizations and returns them as they stood when
   deleted.
