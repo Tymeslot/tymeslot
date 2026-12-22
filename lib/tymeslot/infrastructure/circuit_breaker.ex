@@ -293,7 +293,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   @impl GenServer
   def handle_cast(:reset, state) do
-    Logger.info("Circuit breaker reset", name: HostLabel.process_name(state.name))
+    Logger.debug("Circuit breaker reset", name: HostLabel.process_name(state.name))
 
     new_state = %{
       state

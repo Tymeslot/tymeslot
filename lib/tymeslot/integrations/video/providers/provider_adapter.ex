@@ -182,28 +182,35 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderAdapter do
   @doc """
   Tests connection to a video provider.
 
+  A failure is logged here, once, naming the integration when `config` carries
+  an `:integration_id`; a config still being set up has none.
+
   Not validated or rate-limited here: `Tymeslot.Integrations.Video.Connection.probe/3`
   runs `validate_config/1` first and is the choke point that decides whether
   and to whom the test is charged.
   """
   @spec test_connection(atom(), map()) :: {:ok, String.t()} | {:error, term()}
   def test_connection(provider_type, config) do
-    Logger.info("Testing connection to provider", provider: provider_type)
+    Logger.debug("Testing connection to provider", provider: provider_type)
 
     case run_connection_test(provider_type, config) do
       {:ok, message} ->
-        Logger.info("Connection test successful", provider: provider_type)
+        Logger.debug("Connection test successful", provider: provider_type)
         {:ok, message}
 
       {:error, reason} = error ->
-        Logger.error("Connection test failed",
-          provider: provider_type,
-          reason: LogFormat.reason(reason)
+        Logger.error(
+          "Connection test failed",
+          [provider: provider_type, reason: LogFormat.reason(reason)] ++
+            integration_metadata(config)
         )
 
         error
     end
   end
+
+  defp integration_metadata(%{integration_id: id}) when is_integer(id), do: [integration_id: id]
+  defp integration_metadata(_config), do: []
 
   @doc """
   Updates an existing meeting room on the provider's side.

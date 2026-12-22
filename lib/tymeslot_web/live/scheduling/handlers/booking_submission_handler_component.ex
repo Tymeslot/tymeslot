@@ -48,6 +48,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.InputProcessor
+  alias Tymeslot.Security.ValidationLog
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -161,7 +162,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           validate_and_submit(socket, sanitized_params, booking_params)
 
         {:error, errors} ->
-          Logger.warning("Form validation failed", errors: LogFormat.reason(errors))
+          Logger.warning("Form validation failed", fields: ValidationLog.field_names(errors))
 
           socket =
             socket

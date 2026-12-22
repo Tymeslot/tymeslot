@@ -6,6 +6,7 @@ defmodule Tymeslot.Infrastructure.RetryTest do
   import ExUnit.CaptureLog
 
   alias Tymeslot.Infrastructure.Retry
+  alias Tymeslot.Test.LogCapture
 
   # No waiting between attempts.
   @fast [initial_delay: 0, jitter: 0.0]
@@ -92,6 +93,18 @@ defmodule Tymeslot.Infrastructure.RetryTest do
                end)
 
       assert calls.() == 2
+    end
+
+    test "names on its log line what the caller asked it to" do
+      LogCapture.attach(scope: :test)
+
+      Retry.with_backoff(
+        fn -> {:error, :timeout} end,
+        @fast ++ [max_attempts: 1, log_context: [calendar_integration_id: 42]]
+      )
+
+      assert %{meta: %{attempts: 1, calendar_integration_id: 42}} =
+               LogCapture.await_log("Retry attempts exhausted")
     end
 
     test "returns anything else as it is, without retrying" do

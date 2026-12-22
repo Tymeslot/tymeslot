@@ -9,7 +9,7 @@ defmodule Tymeslot.Availability.InputValidation do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Availability.Window
-  alias Tymeslot.Security.{SecurityLogger, UniversalSanitizer}
+  alias Tymeslot.Security.{UniversalSanitizer, ValidationLog}
   alias Tymeslot.Utils.DateTimeUtils
 
   @typedoc "String-keyed params map for a time-range input (start/end as HH:MM strings)."
@@ -38,8 +38,6 @@ defmodule Tymeslot.Availability.InputValidation do
       :day_hours,
       params,
       metadata,
-      "availability_day_hours_validation_success",
-      "availability_day_hours_validation_failure",
       fn sanitized_range, _params, _metadata -> {:ok, sanitized_range} end
     )
   end
@@ -63,8 +61,6 @@ defmodule Tymeslot.Availability.InputValidation do
       :break,
       params,
       metadata,
-      "availability_break_validation_success",
-      "availability_break_validation_failure",
       fn sanitized_range, full_params, meta ->
         with {:ok, sanitized_label} <- validate_break_label(full_params["label"], meta) do
           {:ok, Map.put(sanitized_range, "label", sanitized_label)}
@@ -91,12 +87,6 @@ defmodule Tymeslot.Availability.InputValidation do
     with {:ok, sanitized_start} <-
            validate_time_input(params["start"], "start_time", metadata, :clock),
          {:ok, sanitized_duration} <- validate_duration_input(params["duration"], metadata) do
-      SecurityLogger.log_security_event("availability_quick_break_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id]
-      })
-
       {:ok,
        %{
          "start" => sanitized_start,
@@ -104,13 +94,7 @@ defmodule Tymeslot.Availability.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("availability_quick_break_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:quick_break, errors)
         {:error, errors}
     end
   end
@@ -135,37 +119,17 @@ defmodule Tymeslot.Availability.InputValidation do
              metadata: metadata
            ),
          {:ok, parsed_days} <- parse_day_selections(sanitized_input) do
-      SecurityLogger.log_security_event("availability_day_selections_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id],
-        selected_days: parsed_days
-      })
-
       {:ok, parsed_days}
     else
       {:error, error_msg} ->
-        SecurityLogger.log_security_event("availability_day_selections_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          error: error_msg
-        })
-
+        ValidationLog.failed(:day_selections, %{day_selections: error_msg})
         {:error, error_msg}
     end
   end
 
   # Private helper functions
 
-  defp validate_time_window(
-         mode,
-         params,
-         metadata,
-         success_event,
-         failure_event,
-         post_processor
-       )
+  defp validate_time_window(mode, params, metadata, post_processor)
        when is_function(post_processor, 3) do
     with {:ok, sanitized_start} <-
            validate_time_input(params["start"], "start_time", metadata, :clock),
@@ -178,43 +142,21 @@ defmodule Tymeslot.Availability.InputValidation do
              params,
              metadata
            ) do
-      log_validation_success(success_event, metadata)
       {:ok, enriched_result}
     else
       {:error, errors} when is_map(errors) ->
-        log_validation_failure(failure_event, metadata, errors)
+        ValidationLog.failed(mode, errors)
         {:error, errors}
 
       {:error, error_msg} ->
         errors = %{start_time: error_msg, end_time: error_msg}
-        log_validation_failure(failure_event, metadata, errors)
+        ValidationLog.failed(mode, errors)
         {:error, errors}
     end
   end
 
   defp end_format(:day_hours), do: :window_end
   defp end_format(:break), do: :clock
-
-  defp log_validation_success(event, metadata, extra \\ %{}) do
-    SecurityLogger.log_security_event(event, Map.merge(base_metadata(metadata), extra))
-  end
-
-  defp log_validation_failure(event, metadata, errors, extra \\ %{}) do
-    SecurityLogger.log_security_event(
-      event,
-      base_metadata(metadata)
-      |> Map.merge(%{errors: Map.keys(errors)})
-      |> Map.merge(extra)
-    )
-  end
-
-  defp base_metadata(metadata) do
-    %{
-      ip_address: metadata[:ip],
-      user_agent: metadata[:user_agent],
-      user_id: metadata[:user_id]
-    }
-  end
 
   defp validate_time_input(time_input, field_name, metadata, format) do
     case UniversalSanitizer.sanitize_and_validate(time_input,

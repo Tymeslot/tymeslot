@@ -40,6 +40,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
@@ -66,7 +67,9 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
         Map.update!(acc, settle(hold), &(&1 + 1))
       end)
 
-    Logger.info("ExpireSeatHolds sweep complete",
+    Logger.log(
+      LogLevel.for_counts(Map.values(result)),
+      "ExpireSeatHolds sweep complete",
       released: result.released,
       reconciled: result.reconciled,
       skipped: result.skipped,

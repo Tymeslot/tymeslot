@@ -12,7 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Shared.InputValidators
-  alias Tymeslot.Security.SecurityLogger
+  alias Tymeslot.Security.ValidationLog
 
   @doc """
   Validates calendar integration form input (name, url, username, password, calendar_paths).
@@ -35,13 +35,6 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
          {:ok, sanitized_password} <- CredentialFields.password(params["password"], metadata),
          {:ok, sanitized_calendar_paths} <-
            CredentialFields.calendar_paths(params["calendar_paths"], metadata) do
-      SecurityLogger.log_security_event("calendar_integration_form_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id],
-        provider: params["provider"]
-      })
-
       {:ok,
        %{
          "name" => sanitized_name,
@@ -52,14 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("calendar_integration_form_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          provider: params["provider"],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:calendar_integration_form, errors)
         {:error, errors}
     end
   end
@@ -95,13 +81,6 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
          {:ok, sanitized_mailbox} <- CredentialFields.mailbox(params["mailbox"], metadata),
          {:ok, delegated_mailboxes} <-
            delegated_mailboxes(params["delegated_mailboxes"], metadata) do
-      SecurityLogger.log_security_event("exchange_integration_form_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id],
-        provider: "exchange"
-      })
-
       {:ok,
        %{
          "name" => sanitized_name,
@@ -113,14 +92,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("exchange_integration_form_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          provider: "exchange",
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:exchange_integration_form, errors)
         {:error, errors}
     end
   end
@@ -256,13 +228,6 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
     with {:ok, sanitized_name} <-
            InputValidators.validate_integration_name(params["name"], metadata),
          {:ok, sanitized_url} <- validate_subscription_url(params["url"], metadata) do
-      SecurityLogger.log_security_event("calendar_subscription_form_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id],
-        url: CredentialFields.sanitize_url_for_logging(sanitized_url)
-      })
-
       {:ok,
        %{
          "name" => sanitized_name,
@@ -273,13 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
        }}
     else
       {:error, errors} when is_map(errors) ->
-        SecurityLogger.log_security_event("calendar_subscription_form_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          errors: Map.keys(errors)
-        })
-
+        ValidationLog.failed(:calendar_subscription_form, errors)
         {:error, errors}
     end
   end
@@ -328,9 +287,6 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
   Validates calendar discovery parameters for any CalDAV-based provider.
 
   Supports CalDAV, Radicale, Nextcloud, and other CalDAV-compatible providers.
-  Every outcome is recorded as a security event, because this endpoint takes a
-  URL and credentials from an authenticated user and makes the server connect
-  to it.
   """
   @spec validate_calendar_discovery(map(), keyword()) :: {:ok, map()} | {:error, map()}
   def validate_calendar_discovery(params, opts) do
@@ -339,13 +295,10 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
 
     case validate_discovery_credentials(params, metadata) do
       {:ok, sanitized} ->
-        result = %{sanitized | "url" => normalize_base_url(provider, sanitized["url"])}
-
-        log_discovery_success(provider, metadata, result)
-        {:ok, result}
+        {:ok, %{sanitized | "url" => normalize_base_url(provider, sanitized["url"])}}
 
       {:error, errors} when is_map(errors) ->
-        log_discovery_failure(provider, metadata, errors)
+        ValidationLog.failed(:calendar_discovery, errors)
         {:error, errors}
     end
   end
@@ -393,35 +346,5 @@ defmodule Tymeslot.Integrations.Calendar.InputValidation do
          "password" => sanitized_password
        }}
     end
-  end
-
-  defp log_discovery_success(provider, metadata, sanitized) do
-    SecurityLogger.log_security_event(
-      "#{provider}_discovery_validation_success",
-      Map.merge(base_security_metadata(metadata), %{
-        url: CredentialFields.sanitize_url_for_logging(sanitized["url"]),
-        provider: provider
-      })
-    )
-  end
-
-  # Only the error *keys* are logged: the values are user-facing messages and
-  # the submitted credentials must never reach the log.
-  defp log_discovery_failure(provider, metadata, errors) do
-    SecurityLogger.log_security_event(
-      "#{provider}_discovery_validation_failure",
-      Map.merge(base_security_metadata(metadata), %{
-        errors: Map.keys(errors),
-        provider: provider
-      })
-    )
-  end
-
-  defp base_security_metadata(metadata) do
-    %{
-      ip_address: metadata[:ip],
-      user_agent: metadata[:user_agent],
-      user_id: metadata[:user_id]
-    }
   end
 end

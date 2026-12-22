@@ -5,10 +5,11 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
   use ExUnit.Case, async: false
 
   @moduletag :infrastructure
-  @moduletag sync: [:system_env, :app_env, :file_system]
+  @moduletag sync: [:system_env, :app_env, :file_system, :logger]
 
   require Logger
   alias Tymeslot.Infrastructure.Logging.FileSink
+  alias Tymeslot.Test.LogCapture
 
   setup do
     original = System.get_env("LOG_FILE_PATH")
@@ -57,7 +58,7 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
       assert cfg.compress_on_rotate == true
       assert is_integer(cfg.max_no_bytes) and cfg.max_no_bytes > 0
       assert is_integer(cfg.max_no_files) and cfg.max_no_files > 0
-      # Drop-on-overload, never kill the handler — see file_sink.ex contract.
+      # Flush on overload, never kill the handler: see file_sink.ex contract.
       assert cfg.overload_kill_enable == false
       assert File.dir?(tmp), "log directory should be created"
     end
@@ -187,6 +188,81 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
     end
   end
 
+  test "a line names its source file only from warning up" do
+    tmp =
+      Path.join(System.tmp_dir!(), "tymeslot_file_sink_#{System.unique_integer([:positive])}")
+
+    log_path = Path.join(tmp, "app.log")
+    System.put_env("LOG_FILE_PATH", log_path)
+    on_exit(fn -> File.rm_rf!(tmp) end)
+    :ok = FileSink.attach()
+
+    LogCapture.with_capture([logger_level: :info], fn ->
+      Logger.info("routine probe", probe_id: "abc-123")
+      Logger.warning("problem probe", probe_id: "abc-123")
+    end)
+
+    assert [routine] = lines(log_path, "routine probe")
+    assert Jason.decode!(routine)["metadata"] == %{"probe_id" => "abc-123"}
+
+    assert [problem] = lines(log_path, "problem probe")
+
+    assert %{"probe_id" => "abc-123", "file" => file, "line" => line} =
+             metadata = Jason.decode!(problem)["metadata"]
+
+    assert file =~ "file_sink_test.exs"
+    assert is_integer(line)
+    assert map_size(metadata) == 3
+  end
+
+  describe "a burst of lines" do
+    @describetag :capture_log
+
+    setup do
+      tmp =
+        Path.join(System.tmp_dir!(), "tymeslot_file_sink_#{System.unique_integer([:positive])}")
+
+      log_path = Path.join(tmp, "app.log")
+      System.put_env("LOG_FILE_PATH", log_path)
+      on_exit(fn -> File.rm_rf!(tmp) end)
+
+      :ok = FileSink.attach()
+      %{log_path: log_path}
+    end
+
+    test "is written whole", %{log_path: log_path} do
+      for n <- 1..1_000, do: Logger.error("burst probe", probe: n)
+
+      assert length(lines(log_path, "burst probe")) == 1_000
+    end
+
+    test "too large to queue is flushed, and the file says how much was lost",
+         %{log_path: log_path} do
+      {:ok, handler} = :logger.get_handler_config(FileSink.handler_id())
+      pid = Process.whereis(:logger_std_h_tymeslot_file_sink)
+      handler = put_in(handler, [:config, :olp], :logger_olp.get_ref(pid))
+
+      # Lines pile up as they would behind a disk that has stalled. Given to
+      # the handler directly, since the console would print every one of them.
+      written = 25_000
+      event = %{level: :error, msg: {:string, "stalled probe"}, meta: %{time: 0}}
+
+      :sys.suspend(pid)
+      for _line <- 1..written, do: :logger_std_h.log(event, handler)
+      :sys.resume(pid)
+
+      kept = length(lines(log_path, "stalled probe"))
+      notices = lines(log_path, "Handler :tymeslot_file_sink flushed")
+      flushed = Enum.sum_by(notices, &flushed_count/1)
+
+      assert notices != []
+      assert kept > 0
+      # Each flush also loses the event it interrupted.
+      assert kept + flushed + length(notices) == written
+      assert Process.alive?(pid)
+    end
+  end
+
   describe "detach/0" do
     test "removes the handler if installed" do
       tmp =
@@ -205,6 +281,19 @@ defmodule Tymeslot.Infrastructure.Logging.FileSinkTest do
       assert :ok = FileSink.detach()
       assert :ok = FileSink.detach()
     end
+  end
+
+  defp lines(log_path, text) do
+    :ok = :logger_std_h.filesync(FileSink.handler_id())
+
+    log_path
+    |> File.stream!()
+    |> Enum.filter(&(&1 =~ text))
+  end
+
+  defp flushed_count(notice) do
+    [_match, count] = Regex.run(~r/flushed (\d+) log events/, notice)
+    String.to_integer(count)
   end
 
   defp restore_env(name, nil), do: System.delete_env(name)

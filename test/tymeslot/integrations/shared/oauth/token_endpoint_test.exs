@@ -223,7 +223,23 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
                TokenEndpoint.exchange_code(@token_url, %{}, log_context: [provider: :google])
 
       event = LogCapture.await_log("OAuth token exchange returned invalid JSON")
-      assert LogCapture.user_metadata(event)[:provider] == :google
+      meta = LogCapture.user_metadata(event)
+      assert meta[:provider] == :google
+      assert meta[:body_bytes] == 35
+      assert meta[:html] == true
+    end
+
+    test "logs no part of a token the reply was cut off inside" do
+      body = ~s({"access_token":"ya29.SECRET)
+      respond(200, body)
+      LogCapture.attach(scope: :test)
+
+      assert {:error, {:http_error, 200, _reason}} = TokenEndpoint.refresh(@token_url, %{})
+
+      event = LogCapture.await_log("OAuth token refresh returned invalid JSON")
+      assert event.meta.body_bytes == byte_size(body)
+      assert event.meta.html == false
+      refute LogCapture.dump(event) =~ "ya29"
     end
 
     test "is an error for a refresh, not a raise" do
@@ -249,6 +265,44 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpointTest do
       # The body goes to metadata, which the console formatter drops, so this
       # must be asserted against the captured record rather than `capture_log`.
       refute LogCapture.dump(LogCapture.await_log("OAuth token refresh failed")) =~ "secret-123"
+    end
+
+    test "carry the error code and a masked description, and return the body as it came" do
+      guid = "3f2b8c1e-9d47-4a60-b1c5-7e8f90a1b2c3"
+
+      body =
+        Jason.encode!(%{
+          error: "invalid_grant",
+          error_description:
+            "User account 'jane@acme.example' does not exist in tenant. Trace ID: #{guid}",
+          trace_id: guid
+        })
+
+      respond(400, body)
+      LogCapture.attach(scope: :test)
+
+      assert {:error, {:http_error, 400, ^body}} = TokenEndpoint.refresh(@token_url, %{})
+
+      event = LogCapture.await_log("OAuth token refresh failed")
+      assert event.meta.error_code == "invalid_grant"
+
+      assert event.meta.error_description ==
+               "User account 'j***@acme.example' does not exist in tenant. Trace ID: [GUID]"
+
+      refute Map.has_key?(event.meta, :body)
+      refute LogCapture.dump(event) =~ "jane@"
+      refute LogCapture.dump(event) =~ guid
+    end
+
+    test "carry the start of a refusal that has no OAuth error" do
+      respond(503, ~s({"error":{"message":"jane@acme.example is over quota"}}))
+      LogCapture.attach(scope: :test)
+
+      TokenEndpoint.refresh(@token_url, %{})
+
+      event = LogCapture.await_log("OAuth token refresh failed")
+      assert event.meta.body == ~s({"error":{"message":"j***@acme.example is over quota"}})
+      refute Map.has_key?(event.meta, :error_code)
     end
 
     test "truncate extremely long bodies" do

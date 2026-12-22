@@ -76,6 +76,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Client do
   end
 
   @doc """
+  Log metadata naming the integration `client` was built for, or none for a
+  client that has no integration yet.
+  """
+  @spec log_context(map()) :: keyword()
+  def log_context(%{calendar_integration_id: id}) when is_integer(id),
+    do: [calendar_integration_id: id]
+
+  def log_context(_client), do: []
+
+  @doc """
   Builds a provider's client from the config its `new/1` is given, with the
   base URL and calendar paths already put into that provider's own form.
 

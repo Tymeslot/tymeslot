@@ -6,6 +6,7 @@ defmodule Tymeslot.Auth.AdminBootstrapTest do
   @moduletag sync: [:app_env, :global_state]
 
   import Tymeslot.AppSettingsEnvHelpers, only: [pin_setting: 2, restore_app_settings_env: 1]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.AdminBootstrapHelpers, only: [reopen_admin_bootstrap: 1]
 
   alias ExUnit.CaptureLog
@@ -88,6 +89,18 @@ defmodule Tymeslot.Auth.AdminBootstrapTest do
       assert log =~ ~r/no admin/i
     end
 
+    test "logs nothing about an install whose admin UI is switched off" do
+      with_scoped_config(:tymeslot, :enable_admin_ui, false)
+      insert(:user)
+
+      log =
+        CaptureLog.capture_log(fn ->
+          assert :ok = AdminBootstrap.warn_if_orphaned_install()
+        end)
+
+      refute log =~ ~r/no admin/i
+    end
+
     test "returns :ok silently when users and admins both exist" do
       insert(:user, is_admin: true)
 
@@ -96,7 +109,7 @@ defmodule Tymeslot.Auth.AdminBootstrapTest do
           assert :ok = AdminBootstrap.warn_if_orphaned_install()
         end)
 
-      refute log =~ "no admin"
+      refute log =~ ~r/no admin/i
     end
 
     test "returns :ok silently on a fresh install with no users" do

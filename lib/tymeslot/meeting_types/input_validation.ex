@@ -11,7 +11,7 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.SlugRules
-  alias Tymeslot.Security.{SecurityLogger, UniversalSanitizer}
+  alias Tymeslot.Security.{UniversalSanitizer, ValidationLog}
   alias Tymeslot.Validation.Constraints
 
   @min_name_length 2
@@ -52,11 +52,10 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
 
     case run_validations(validations, metadata, stored_duration: stored_duration) do
       {:ok, sanitized_params} ->
-        log_validation_result("success", metadata)
         {:ok, sanitized_params}
 
       {:error, errors} ->
-        log_validation_result("failure", metadata, errors)
+        ValidationLog.failed(:meeting_type_form, errors)
         {:error, errors}
     end
   end
@@ -150,52 +149,6 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
       {:ok, sanitized_acc}
     else
       {:error, error_acc}
-    end
-  end
-
-  defp log_validation_result(status, metadata, errors \\ nil) do
-    event_name = "meeting_type_form_validation_#{status}"
-
-    log_params = %{
-      ip_address: metadata[:ip],
-      user_agent: metadata[:user_agent],
-      user_id: metadata[:user_id]
-    }
-
-    log_params =
-      if errors, do: Map.put(log_params, :errors, Map.keys(errors)), else: log_params
-
-    SecurityLogger.log_security_event(event_name, log_params)
-  end
-
-  defp validate_numeric_setting(value_str, range, label, event_name, opts) do
-    metadata = Keyword.get(opts, :metadata, %{})
-
-    with {:ok, sanitized_input} <-
-           UniversalSanitizer.sanitize_and_validate(value_str,
-             allow_html: false,
-             metadata: metadata
-           ),
-         {:ok, validated_value} <-
-           validate_numeric_range(sanitized_input, range, label) do
-      SecurityLogger.log_security_event("#{event_name}_validation_success", %{
-        ip_address: metadata[:ip],
-        user_agent: metadata[:user_agent],
-        user_id: metadata[:user_id],
-        value: validated_value
-      })
-
-      {:ok, validated_value}
-    else
-      {:error, error_msg} ->
-        SecurityLogger.log_security_event("#{event_name}_validation_failure", %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id],
-          error: error_msg
-        })
-
-        {:error, error_msg}
     end
   end
 
@@ -544,15 +497,16 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
   defp max_participants_validation(_params), do: []
 
   defp validate_max_participants(value, metadata, range) when is_binary(value) do
-    case validate_numeric_setting(
-           value,
-           range,
-           "Participant limit",
-           "max_participants",
-           metadata: metadata
-         ) do
-      {:ok, validated} -> {:ok, to_string(validated)}
-      {:error, _message} -> {:error, %{max_participants: participant_limit_message(value, range)}}
+    with {:ok, sanitized} <-
+           UniversalSanitizer.sanitize_and_validate(value,
+             allow_html: false,
+             metadata: metadata
+           ),
+         {participants, ""} <- Integer.parse(sanitized),
+         :within <- range_position(participants, range) do
+      {:ok, to_string(participants)}
+    else
+      _rejected -> {:error, %{max_participants: participant_limit_message(value, range)}}
     end
   end
 
@@ -564,9 +518,6 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
            dgettext("dashboard_meeting_form", "Participant limit must be a valid number")
        }}
 
-  # Re-derives which bound was violated so the user-facing message is
-  # translated; `validate_numeric_setting/5`'s plain-English message is only
-  # written to the security log.
   defp participant_limit_message(value, range) do
     position =
       case Integer.parse(value) do
@@ -587,20 +538,6 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
 
       _within_or_invalid ->
         dgettext("dashboard_meeting_form", "Participant limit must be a valid number")
-    end
-  end
-
-  defp validate_numeric_range(value_str, range, field_name) do
-    case Integer.parse(value_str) do
-      {value, ""} ->
-        case range_position(value, range) do
-          :within -> {:ok, value}
-          :below -> {:error, "#{field_name} must be at least #{range.first}"}
-          :above -> {:error, "#{field_name} cannot exceed #{range.last}"}
-        end
-
-      _invalid ->
-        {:error, "#{field_name} must be a valid number"}
     end
   end
 

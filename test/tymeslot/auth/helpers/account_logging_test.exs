@@ -13,6 +13,26 @@ defmodule Tymeslot.Auth.Helpers.AccountLoggingTest do
 
   defp capture_at_info(fun), do: LogCapture.with_capture([logger_level: :info], fun)
 
+  describe "log_validation_failure/4" do
+    # A message under a key named `email` or `password` is blanked by the
+    # metadata filter, so the field names are what the line has to carry.
+    test "names the rejected fields and never their messages" do
+      capture_at_info(fn ->
+        AccountLogging.log_validation_failure("signup", "alice@example.com", %{
+          password: "Password is required",
+          email: "Enter a valid email address"
+        })
+      end)
+
+      assert_receive {:captured_log,
+                      %{meta: %{event: "signup_validation_failure"} = meta} = event}
+
+      assert meta.fields == "email,password"
+      refute LogCapture.dump(event) =~ "Password is required"
+      refute LogCapture.dump(event) =~ "Enter a valid email address"
+    end
+  end
+
   describe "identifier masking" do
     test "masks an email identifier on log_operation_failure/4, never logging it raw" do
       capture_at_info(fn ->

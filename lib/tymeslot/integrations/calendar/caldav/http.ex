@@ -358,7 +358,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
       method: method,
       url: HttpLogging.loggable_url(url, include_path: true),
       status: status,
-      body: HttpLogging.body_excerpt(body)
+      body: HttpLogging.body_excerpt(body, url)
     )
 
     {:unexpected_status, status}

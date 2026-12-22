@@ -24,12 +24,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Utils.UriUtils
 
   @typedoc """
@@ -112,11 +114,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     range_now = DateTime.utc_now()
     {start_time, end_time} = Sync.window(range_now)
 
-    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time) do
+    # Every failure is logged below, or by the caller, with the integration.
+    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time, quiet: true) do
       {:ok, events} ->
-        Logger.info("CalDAV full fetch completed",
+        event_count = length(events)
+
+        Logger.log(LogLevel.for_counts(event_count), "CalDAV full fetch completed",
           calendar_integration_id: integration.id,
-          event_count: length(events),
+          event_count: event_count,
           calendar_path: calendar_path
         )
 
@@ -125,13 +130,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       {:error, :not_found} ->
         :not_found
 
-      # Auth failures are reported upwards for the caller to act on, not
-      # logged here.
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      # Auth failures and an open breaker are reported upwards for the caller
+      # to act on, not logged here.
+      {:error, reason} when reason in [:unauthorized, :forbidden, :circuit_open] ->
         {:error, reason}
 
       {:error, reason} ->
-        Logger.error("CalDAV sync failed",
+        Logger.log(FailureLevel.of(reason), "CalDAV sync failed",
           calendar_integration_id: integration.id,
           phase: "full fetch",
           calendar_path: calendar_path,
@@ -154,6 +159,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       :ok ->
         State.put(integration, sync_token_opt(calendar_path, opts))
         :ok
+
+      # The reconciler has logged the refusal, with the counts behind it.
+      {:error, :suspicious_bulk_deletion} = refused ->
+        refused
 
       {:error, reason} ->
         Logger.error("CalDAV full fetch event processing failed; sync token NOT updated",

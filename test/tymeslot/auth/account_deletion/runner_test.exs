@@ -17,6 +17,7 @@ defmodule Tymeslot.Auth.AccountDeletion.RunnerTest do
   alias Tymeslot.Auth.{UserQueries, UserSchema}
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.{AccountDeletionWorker, EmailWorker, WebhookWorker}
 
   defmodule RefusingHook do
@@ -76,6 +77,19 @@ defmodule Tymeslot.Auth.AccountDeletion.RunnerTest do
   defp future, do: DateTime.add(DateTime.utc_now(:second), 3, :day)
 
   describe "run/1" do
+    test "logs why the account was deleted" do
+      user = pending_user(past())
+
+      LogCapture.with_capture([logger_level: :info, scope: :test], fn ->
+        assert Runner.run(user.id, trigger: :operator) == {:ok, :deleted}
+      end)
+
+      assert %{user_id: user_id, trigger: :operator} =
+               LogCapture.await_log("Account deleted").meta
+
+      assert user_id == user.id
+    end
+
     test "deletes a due account, its meetings and the jobs queued for them, telling no guest" do
       user = pending_user(past())
       meeting = insert(:meeting, organizer_user: user, organizer_email: user.email)

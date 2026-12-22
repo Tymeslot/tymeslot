@@ -99,13 +99,19 @@ defmodule Tymeslot.Payments.Webhooks.Idempotency do
   defp classify({:error, :permanent, _reason}), do: :failed
   defp classify(_unexpected), do: :unexpected
 
+  # What a successful handler reported. The contract allows any term beside
+  # `:ok`, so one that is not an atom is formatted like any other value.
+  defp status(:ok), do: :ok
+  defp status({:ok, status}) when is_atom(status), do: status
+  defp status({:ok, other}), do: LogFormat.reason(other)
+
   defp settle(:processed, result, event_id, event_type, payload, duration_ms) do
     IdempotencyCache.mark_processed(event_id, event_type, payload)
 
     Logger.info("Stripe webhook event processed",
       event_id: event_id,
       event_type: event_type,
-      status: LogFormat.reason(result),
+      status: status(result),
       processing_time_ms: duration_ms
     )
 

@@ -21,6 +21,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerReauthTest do
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
 
   describe "perform/1 when stored credentials cannot be decrypted" do
@@ -56,6 +57,38 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerReauthTest do
   describe "perform/1 when Graph rejects the stored credentials" do
     setup :set_mox_global
     setup :verify_on_exit!
+
+    # The event id embeds the mailbox's own, and job metadata reaches every line
+    # the job writes, Oban's included.
+    test "logs the integration, never the event's Graph id" do
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          is_active: true,
+          access_token_encrypted: Encryption.encrypt("test-access-token"),
+          refresh_token_encrypted: Encryption.encrypt("test-refresh-token"),
+          token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+        )
+
+      stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        {:ok, %{status: 401, body: ~s({"error":"unauthorized"})}}
+      end)
+
+      LogCapture.attach(scope: :test)
+
+      assert {:discard, _reason} =
+               perform_job(SyncOutlookCalendarWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "graph_resource_id" => "AAMkADExampleResourceId00004"
+               })
+
+      event = LogCapture.await_log("Outlook Calendar sync unauthorised")
+      assert event.meta.calendar_integration_id == integration.id
+
+      logged = Enum.map_join([event | LogCapture.drain()], "\n", &LogCapture.dump/1)
+      refute logged =~ "AAMkADExampleResourceId00004"
+      refute Keyword.has_key?(Logger.metadata(), :graph_resource_id)
+    end
 
     # A 401 here is not about this one event: the refresh has already been
     # tried, so every other event notification for this integration is about

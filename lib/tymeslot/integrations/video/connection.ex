@@ -60,11 +60,13 @@ defmodule Tymeslot.Integrations.Video.Connection do
       # The scope travels in the config too, so a provider can keep a check
       # meant for the owner (Nextcloud Talk's right to create conversations)
       # out of the background health check. A config without it, such as the
-      # one `probe/3` proves before a save, is a test someone asked for.
+      # one `probe/3` proves before a save, is a test someone asked for. The
+      # id is there for the log line of a failed test, for the providers whose
+      # calls do not need it.
       config =
         integration
         |> provider_module.build_config(decrypted, [])
-        |> Map.put(:connection_test_scope, scope)
+        |> Map.merge(%{connection_test_scope: scope, integration_id: integration.id})
 
       provider_module
       |> ConnectionProbe.probe_provider(integration,

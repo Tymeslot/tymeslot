@@ -45,6 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
@@ -60,11 +61,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync, as: CalendarSync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Shared.FailureLevel
 
   @typedoc """
-  `:unauthorized`, `:forbidden` and `:booking_calendar_missing` are the reasons
-  the caller is expected to interpret; anything else is a transport or server
-  failure worth retrying.
+  `:unauthorized`, `:forbidden`, `:booking_calendar_missing` and
+  `:circuit_open` are the reasons the caller is expected to interpret, and to
+  log; anything else is a transport or server failure worth retrying.
   """
   @type result :: :ok | {:error, term()}
 
@@ -150,7 +152,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     synced_at = DateTime.utc_now()
 
     Enum.reduce_while(paths, :ok, fn path, outcome ->
-      case CalDAVEvents.fetch_free_busy(client, path, range_start, range_end) do
+      case CalDAVEvents.fetch_free_busy(client, path, range_start, range_end, quiet: true) do
         {:ok, periods} ->
           periods
           |> FreeBusy.to_cached_events(integration.id, path, synced_at)
@@ -248,8 +250,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
         :ok
 
-      {:error, reason} = error ->
-        log_sync_error(integration, "forced full fetch", reason)
+      # Logged where it happened, or by the caller that acts on it.
+      {:error, _reason} = error ->
         error
     end
   end
@@ -350,11 +352,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp tier1_delta(integration, client, path, calendar_url, sync_token) do
     case SyncCollectionReport.fetch(client, calendar_url, sync_token) do
       {:ok, {events, deleted_hrefs, new_sync_token}} ->
-        Logger.info("CalDAV Tier 1 sync fetched changes",
+        changed_count = length(events)
+        deleted_count = length(deleted_hrefs)
+
+        Logger.log(
+          LogLevel.for_counts([changed_count, deleted_count]),
+          "CalDAV Tier 1 sync fetched changes",
           calendar_integration_id: integration.id,
           calendar_path: path,
-          changed_count: length(events),
-          deleted_count: length(deleted_hrefs)
+          changed_count: changed_count,
+          deleted_count: deleted_count
         )
 
         apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token)
@@ -520,7 +527,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     do: log_sync_error(integration, phase, reason)
 
   defp log_sync_error(integration, phase, reason) do
-    Logger.error("CalDAV sync failed",
+    Logger.log(FailureLevel.of(reason), "CalDAV sync failed",
       calendar_integration_id: integration.id,
       phase: phase,
       error: LogFormat.reason(reason)

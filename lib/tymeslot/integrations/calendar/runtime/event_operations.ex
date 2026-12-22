@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Shared.EventSearch
   alias Tymeslot.Integrations.Calendar.Utils.EventValidator
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
@@ -67,10 +68,14 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, :no_calendar_client}
 
         {:error, :invalid_event_data} = error ->
+          Logger.error("Failed to create calendar event - the event data is invalid",
+            context: log_context(context)
+          )
+
           error
 
         {:error, type, reason} ->
-          Logger.error("Failed to create calendar event",
+          Logger.log(FailureLevel.of(type), "Failed to create calendar event",
             error_type: type,
             reason: LogFormat.reason(reason)
           )
@@ -78,7 +83,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, type}
 
         {:error, reason} = error ->
-          Logger.error("Failed to create calendar event", reason: LogFormat.reason(reason))
+          Logger.log(FailureLevel.of(error), "Failed to create calendar event",
+            reason: LogFormat.reason(reason)
+          )
+
           error
       end
     end)
@@ -111,7 +119,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, :no_calendar_integration}
 
         {:error, type, reason} ->
-          Logger.error("Failed to update calendar event",
+          Logger.log(FailureLevel.of(type), "Failed to update calendar event",
             error_type: type,
             uid: uid,
             reason: LogFormat.reason(reason)
@@ -120,7 +128,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, type}
 
         {:error, reason} = error ->
-          Logger.error("Failed to update calendar event",
+          Logger.log(FailureLevel.of(error), "Failed to update calendar event",
             uid: uid,
             reason: LogFormat.reason(reason)
           )
@@ -154,7 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, :no_calendar_integration}
 
         {:error, type, reason} ->
-          Logger.error("Failed to delete calendar event",
+          Logger.log(FailureLevel.of(type), "Failed to delete calendar event",
             error_type: type,
             uid: uid,
             reason: LogFormat.reason(reason)
@@ -163,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
           {:error, type}
 
         {:error, reason} = error ->
-          Logger.error("Failed to delete calendar event",
+          Logger.log(FailureLevel.of(error), "Failed to delete calendar event",
             uid: uid,
             reason: LogFormat.reason(reason)
           )

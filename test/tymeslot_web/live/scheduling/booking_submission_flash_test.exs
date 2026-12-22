@@ -491,7 +491,13 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     } do
       payload = AltchaHelpers.solved_payload()
 
-      assert submit_booking(view, "not-an-email", payload) =~ "Please correct the errors below."
+      LogCapture.with_capture([scope: :test], fn ->
+        assert submit_booking(view, "not-an-email", payload) =~ "Please correct the errors below."
+      end)
+
+      # The log names the field, which the message under an `email` key would
+      # not survive the metadata filter to do.
+      assert LogCapture.await_log("Form validation failed").meta.fields == "email"
 
       refute_push_event(view, "captcha:reset", %{})
       assert :ok = Altcha.verify(payload)

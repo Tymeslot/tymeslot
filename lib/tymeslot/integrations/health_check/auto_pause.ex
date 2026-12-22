@@ -74,15 +74,15 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   @spec run() :: :ok
   def run do
     cutoff_days = cutoff_days()
-    hard_failure_count = hard_failure_count()
+    hard_failure_threshold = hard_failure_threshold()
     calendar_cutoff = DateTime.add(Clock.utc_now(), -cutoff_days * 24 * 3600, :second)
 
-    paused_calendar = pause_type(:calendar, calendar_cutoff, hard_failure_count)
-    paused_video = pause_type(:video, calendar_cutoff, hard_failure_count)
+    paused_calendar = pause_type(:calendar, calendar_cutoff, hard_failure_threshold)
+    paused_video = pause_type(:video, calendar_cutoff, hard_failure_threshold)
 
     Logger.info("Integration auto-pause pass complete",
       cutoff_days: cutoff_days,
-      hard_failure_count: hard_failure_count,
+      hard_failure_threshold: hard_failure_threshold,
       paused_calendar: length(paused_calendar),
       paused_video: length(paused_video)
     )
@@ -95,14 +95,14 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   end
 
   # The ids of the integrations this run actually paused.
-  defp pause_type(type, calendar_cutoff, hard_failure_count) do
+  defp pause_type(type, calendar_cutoff, hard_failure_threshold) do
     type
-    |> IntegrationHealthStateQueries.list_pausable(calendar_cutoff, hard_failure_count)
-    |> Enum.filter(&(pause_one(type, &1, calendar_cutoff, hard_failure_count) == :ok))
+    |> IntegrationHealthStateQueries.list_pausable(calendar_cutoff, hard_failure_threshold)
+    |> Enum.filter(&(pause_one(type, &1, calendar_cutoff, hard_failure_threshold) == :ok))
     |> Enum.map(& &1.integration_id)
   end
 
-  defp pause_one(type, row, calendar_cutoff, hard_failure_count) do
+  defp pause_one(type, row, calendar_cutoff, hard_failure_threshold) do
     case fetch_active_integration(type, row.integration_id) do
       {:ok, integration} ->
         # Re-read the health state immediately before deactivating to guard
@@ -112,7 +112,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
           {:ok, %{status: :unhealthy} = fresh_row} ->
             case deactivate(type, integration) do
               {:ok, paused} ->
-                trigger = pause_trigger(fresh_row, calendar_cutoff, hard_failure_count)
+                trigger = pause_trigger(fresh_row, calendar_cutoff, hard_failure_threshold)
 
                 Logger.info("Auto-pausing integration",
                   type: type,
@@ -155,8 +155,8 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
 
   @spec pause_trigger(IntegrationHealthStateSchema.t(), DateTime.t(), non_neg_integer()) ::
           :sustained_hard_failures | :prolonged_unhealthy | :both
-  defp pause_trigger(row, calendar_cutoff, hard_failure_count) do
-    hard? = row.consecutive_hard_failures >= hard_failure_count
+  defp pause_trigger(row, calendar_cutoff, hard_failure_threshold) do
+    hard? = row.consecutive_hard_failures >= hard_failure_threshold
 
     prolonged? =
       not is_nil(row.became_unhealthy_at) and
@@ -229,7 +229,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
     AppEnv.get_env(:tymeslot, :auto_pause_cutoff_days, @default_cutoff_days)
   end
 
-  defp hard_failure_count do
+  defp hard_failure_threshold do
     AppEnv.get_env(
       :tymeslot,
       :auto_pause_hard_failure_count,

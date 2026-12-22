@@ -17,6 +17,7 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
   import ExUnit.CaptureLog
 
   alias Config.Reader
+  alias Tymeslot.Infrastructure.Logging.JsonFormatter
 
   @runtime_exs Path.expand("../../../config/runtime.exs", __DIR__)
 
@@ -214,6 +215,12 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
     end
   end
 
+  test "stdout has the same log lines as the rotating log file" do
+    config = runtime_config(%{"PHX_HOST" => "cal.example.com"})
+
+    assert config[:logger][:default_handler] == [formatter: JsonFormatter.new()]
+  end
+
   describe "the trusted proxy ranges" do
     test "are TRUSTED_PROXIES alone off Railway" do
       assert docker_config(%{
@@ -295,8 +302,10 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
 
   defp origins(extra_env), do: docker_config(extra_env)[TymeslotWeb.Endpoint][:check_origin]
 
+  defp docker_config(extra_env), do: runtime_config(extra_env)[:tymeslot]
+
   # A nil value leaves the variable unset.
-  defp docker_config(extra_env) do
+  defp runtime_config(extra_env) do
     original = System.get_env()
 
     replace_env(
@@ -309,7 +318,7 @@ defmodule Tymeslot.Config.RuntimeDockerConfigTest do
 
     try do
       {config, _log} = with_log(fn -> Reader.read!(@runtime_exs, env: :prod) end)
-      config[:tymeslot]
+      config
     after
       replace_env(original)
     end

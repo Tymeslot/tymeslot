@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
@@ -494,13 +495,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   defp api_module, do: Config.outlook_calendar_api_module()
 
   # A time Outlook sent but that does not parse is read as missing, like an
-  # absent one, and logged: the id and field only, never the event's content.
+  # absent one, and logged: the field and a fingerprint of the id only, never the
+  # event's content.
   defp event_time(outlook_event, field) do
     case parse_datetime(outlook_event[field], outlook_event[:is_all_day]) do
       {:error, reason} ->
         Logger.warning("Could not parse a calendar event time",
           provider: :outlook,
-          event_id: outlook_event[:id] || outlook_event[:uid],
+          event_id: Redactor.fingerprint(outlook_event[:id] || outlook_event[:uid]),
           field: Atom.to_string(field),
           reason: reason
         )

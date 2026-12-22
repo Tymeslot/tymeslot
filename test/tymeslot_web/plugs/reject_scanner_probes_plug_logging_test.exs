@@ -5,17 +5,43 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlugLoggingTest do
   @moduletag :security
 
   alias Tymeslot.Test.LogCapture
+  alias TymeslotWeb.Plugs.RejectScannerProbesPlug
 
   setup do
     LogCapture.attach(scope: :test)
   end
 
-  test "a scan from one source is logged once, naming the client and the pattern" do
+  test "a scan from one source is logged once, naming the client, the pattern and the path" do
     for path <- ["/wp-login.php", "/.env", "/.git/config"], do: probe("203.0.113.9", path)
 
     assert [%{level: :warning, meta: meta}] = probe_events()
 
-    assert %{ip_address: "203.0.113.0/24", user_agent: "scanner/1.0", reason: ".php"} = meta
+    assert %{
+             ip_address: "203.0.113.0/24",
+             user_agent: "scanner/1.0",
+             reason: ".php /wp-login.php"
+           } = meta
+  end
+
+  test "the path is logged without its query string" do
+    probe("203.0.113.9", "/old/index.php?password=hunter2")
+
+    assert [%{meta: %{reason: ".php /old/index.php"}}] = probe_events()
+  end
+
+  test "a long path is cut short" do
+    probe("203.0.113.9", "/old/#{String.duplicate("a", 300)}.php")
+
+    assert [%{meta: %{reason: reason}}] = probe_events()
+    assert reason == ".php /old/" <> String.duplicate("a", 195)
+  end
+
+  test "no control character or raw byte of the path reaches the line" do
+    conn = %{build_conn(:get, "/.env") | request_path: "/x\r\n\e[31m\x00y\xFF/.env"}
+
+    RejectScannerProbesPlug.call(%{conn | path_info: [".env"]}, [])
+
+    assert [%{meta: %{reason: ".env /x[31my/.env"}}] = probe_events()
   end
 
   test "each source is logged" do

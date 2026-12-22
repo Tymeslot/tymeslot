@@ -181,15 +181,11 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def perform_connection_test(config) do
-    Logger.info("Testing Google Meet connection")
-
     with {:ok, valid_token} <- ensure_valid_token(config),
          {:ok, _calendar_list} <- get_calendar_list(valid_token) do
       {:ok, dgettext("integrations_video", "Google Meet connected successfully!")}
     else
       {:error, reason} ->
-        Logger.error("Google Meet connection test failed", reason: Redactor.redact(reason))
-
         {:error,
          dgettext("integrations_video", "Connection test failed: %{reason}", reason: reason)}
     end

@@ -39,6 +39,7 @@ defmodule Tymeslot.Bookings.Reschedule do
     CalendarJobs,
     Errors,
     Policy,
+    RefusalLog,
     RescheduleGate,
     RescheduleLocation,
     Telemetry,
@@ -125,7 +126,8 @@ defmodule Tymeslot.Bookings.Reschedule do
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, original_meeting} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- validate_can_reschedule(original_meeting),
-         :ok <- Policy.can_booker_move_meeting?(original_meeting),
+         :ok <-
+           log_refusal(Policy.can_booker_move_meeting?(original_meeting), original_meeting),
          meeting_type <-
            fetch_meeting_type(
              original_meeting.meeting_type_id,
@@ -422,10 +424,16 @@ defmodule Tymeslot.Bookings.Reschedule do
     do: Orchestrator.schedule_reminder_notifications(updated, replace: true)
 
   defp validate_can_reschedule(meeting) do
-    with :ok <- Policy.can_reschedule_meeting?(meeting) do
-      refuse_group_meeting(meeting)
-    end
+    verdict =
+      with :ok <- Policy.can_reschedule_meeting?(meeting) do
+        refuse_group_meeting(meeting)
+      end
+
+    log_refusal(verdict, meeting)
   end
+
+  defp log_refusal(verdict, meeting),
+    do: RefusalLog.log(verdict, meeting, "Meeting reschedule blocked by policy")
 
   # A group slot is shared, so moving the meeting row would move everybody on
   # it without asking, and the notification would go to an attendee that a

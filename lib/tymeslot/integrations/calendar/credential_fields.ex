@@ -86,12 +86,6 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
   @spec validate_calendar_url(term()) :: :ok | {:error, String.t()}
   def validate_calendar_url(url), do: do_validate_calendar_url(url, [])
 
-  @doc """
-  Redacts a URL down to scheme and host for logging.
-  """
-  @spec sanitize_url_for_logging(term()) :: String.t()
-  def sanitize_url_for_logging(url), do: do_sanitize_url_for_logging(url)
-
   # Optional for some providers
   defp validate_server_url(nil, _metadata, _opts), do: {:ok, ""}
   defp validate_server_url("", _metadata, _opts), do: {:ok, ""}
@@ -352,10 +346,4 @@ defmodule Tymeslot.Integrations.Calendar.CredentialFields do
 
   defp password_invalid_characters_message,
     do: dgettext("integrations_calendar", "Password contains invalid characters")
-
-  # Strips any userinfo so credentials embedded in a URL never reach the logs.
-  defp do_sanitize_url_for_logging(url) do
-    uri = URI.parse(url)
-    URI.to_string(%{uri | userinfo: nil})
-  end
 end

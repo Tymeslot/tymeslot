@@ -219,6 +219,57 @@ defmodule Tymeslot.Security.BanTest do
       Ban.check(@ip, %{}, now + @minute_us)
       assert [_second] = events("ban_enforced")
     end
+
+    test "a refusal names what the ban was for, what is left of it and which offence" do
+      now = Ban.now()
+      for _probe <- 1..5, do: Ban.signal(@ip, :scanner_probe, now)
+
+      Ban.check(@ip, %{}, now + 30_000_000)
+
+      assert [%{meta: meta}] = events("ban_enforced")
+      assert meta.reason == "scanner probes; 10 min left, offence 1"
+
+      Ban.check(@ip, %{}, now + 9 * @minute_us + 30_000_000)
+
+      assert [%{meta: meta}] = events("ban_enforced")
+      assert meta.reason == "scanner probes; 1 min left, offence 1"
+    end
+
+    test "refusals arriving together are logged once between them" do
+      now = Ban.now()
+      rounds = 300
+
+      # Many rounds, since any one may happen to run its refusals in turn.
+      for round <- 1..rounds do
+        ip = "203.0.#{div(round, 250)}.#{rem(round, 250) + 1}"
+        Ban.ban(ip, :timer.minutes(10), "manual", now)
+        refuse_together(ip, now)
+      end
+
+      assert length(events("ban_enforced")) == rounds
+    end
+  end
+
+  # One refusal per scheduler, each spinning until all have started, so that
+  # their checks run side by side.
+  defp refuse_together(ip, now) do
+    count = System.schedulers_online()
+    arrived = :atomics.new(1, [])
+
+    1..count
+    |> Task.async_stream(
+      fn _refusal ->
+        :atomics.add(arrived, 1, 1)
+        wait_for(arrived, count)
+        Ban.check(ip, %{}, now)
+      end,
+      max_concurrency: count
+    )
+    |> Stream.run()
+  end
+
+  defp wait_for(arrived, count) do
+    if :atomics.get(arrived, 1) < count, do: wait_for(arrived, count), else: :ok
   end
 
   defp probe_until_banned(ip, now),

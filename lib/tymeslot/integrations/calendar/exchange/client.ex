@@ -188,7 +188,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
     Logger.warning("Exchange EWS request returned an unhandled status",
       endpoint: HttpLogging.loggable_url(url),
       status: status,
-      body: HttpLogging.body_excerpt(body)
+      body: HttpLogging.body_excerpt(body, url)
     )
 
     {:error, {:unexpected_status, status}}

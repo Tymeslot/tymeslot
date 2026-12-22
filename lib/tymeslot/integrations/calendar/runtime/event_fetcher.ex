@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   """
 
   require Logger
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
@@ -41,8 +42,6 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
 
   # Private function that does the actual fetching for range queries
   defp fetch_events_from_providers(user_id, start_date, end_date) do
-    Logger.info("Fetching fresh events for range", start_date: start_date, end_date: end_date)
-
     # Convert to DateTime for provider adapters (pass through if already DateTime)
     start_datetime = to_utc_datetime(start_date, ~T[00:00:00])
     end_datetime = to_utc_datetime(end_date, ~T[23:59:59])
@@ -124,10 +123,17 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   defp classify_fetch_result({:error, reason, path}), do: {:error, path, reason}
   defp classify_fetch_result({:error, reason}), do: {:error, :unknown, reason}
 
-  defp log_and_dedupe_availability({:ok, events}, _user_id, _client_count) do
+  defp log_and_dedupe_availability({:ok, events}, user_id, _client_count) do
     all_events = Enum.uniq_by(events, &{&1.uid, &1.start_time})
 
-    Logger.info("Total fresh events found across all calendars", event_count: length(all_events))
+    event_count = length(all_events)
+
+    Logger.log(
+      LogLevel.for_counts(event_count),
+      "Total fresh events found across all calendars",
+      user_id: user_id,
+      event_count: event_count
+    )
 
     {:ok, all_events}
   end
