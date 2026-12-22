@@ -81,6 +81,9 @@ defmodule Tymeslot.Integrations.HealthCheck.ErrorAnalysis do
       when reason in [:timeout, :nxdomain, :econnrefused, :network_error, :server_error],
       do: :transient
 
+  # Only the owner reconnecting can widen a grant.
+  def classify_error(:insufficient_scope), do: :hard
+
   # A read past Graph's or Google's page cap meets the same calendar, and the
   # same cap, on every retry: waiting does not shorten it.
   def classify_error(:too_many_pages), do: :hard

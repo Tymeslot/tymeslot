@@ -254,18 +254,24 @@ defmodule Tymeslot.Integrations.HealthCheckTest do
         insert(:video_integration,
           provider: "google_meet",
           access_token: "token",
-          refresh_token: "refresh",
-          token_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour)
+          refresh_token: "refresh"
         )
 
-      stub(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 403, body: "Forbidden"}}
+      stub(Tymeslot.GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
+        {:ok,
+         %{
+           access_token: "token",
+           refresh_token: "refresh",
+           expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour),
+           scope: "openid https://www.googleapis.com/auth/calendar"
+         }}
       end)
 
       run_health_checks()
       run_health_checks()
 
       assert %{consecutive_hard_failures: 2} = health_status(:video, integration.id)
+      assert Repo.reload!(integration).needs_reauth
     end
 
     test "advances the hard failure streak for a MiroTalk base URL answering 404" do
