@@ -5,7 +5,6 @@ defmodule TymeslotWeb.Themes.Quill.Meeting.CancelConfirmed do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Phoenix.LiveView.JS
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias TymeslotWeb.Themes.Quill.Scheduling.Wrapper
 
@@ -79,14 +78,13 @@ defmodule TymeslotWeb.Themes.Quill.Meeting.CancelConfirmed do
                 </div>
 
                 <div class="space-y-4">
-                  <.action_button
-                    type="button"
-                    phx-click={JS.navigate(@booking_path)}
+                  <.action_link
+                    href={@booking_path}
                     variant={:primary}
                     class="w-full"
                   >
                     {dgettext("booking_manage", "Schedule a New Meeting")}
-                  </.action_button>
+                  </.action_link>
                 </div>
               </div>
             </div>

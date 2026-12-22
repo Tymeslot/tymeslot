@@ -5,7 +5,6 @@ defmodule TymeslotWeb.Themes.Quill.Meeting.Reschedule do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Phoenix.LiveView.JS
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias TymeslotWeb.Themes.Quill.Scheduling.Wrapper
   alias TymeslotWeb.Themes.Shared.PathHandlers
@@ -85,15 +84,14 @@ defmodule TymeslotWeb.Themes.Quill.Meeting.Reschedule do
                   )}
                 </p>
 
-                <.action_button
-                  type="button"
+                <.action_link
                   data-testid="reschedule-continue"
-                  phx-click={JS.navigate(PathHandlers.organizer_scheduling_path(assigns))}
+                  href={PathHandlers.organizer_scheduling_path(assigns)}
                   variant={:primary}
                 >
                   <span>{dgettext("booking_manage", "Choose New Time")}</span>
                   <.icon name="hero-calendar" class="ml-2 h-5 w-5 shrink-0" />
-                </.action_button>
+                </.action_link>
               </div>
             </div>
           </.glass_morphism_card>
