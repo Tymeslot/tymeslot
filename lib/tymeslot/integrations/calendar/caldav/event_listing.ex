@@ -10,7 +10,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
   A listing that stays unreadable is `{:error, :unreadable_calendar_data}`,
   never an empty list: the server did list events, and the sync deletes the
-  cached events a listing does not hold.
+  cached events a listing does not hold. When only some of its resources stay
+  unreadable, their hrefs are answered beside the events, so that the sync
+  can tell them from deleted ones without one bad event failing the calendar.
 
   A sync-collection delta that names changed resources without their data is
   completed the same way (`fetch_changed/3`), but there every resource counts:
@@ -45,6 +47,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
   @typedoc "The monotonic time, in milliseconds, by which a read has to end."
   @type deadline :: integer()
 
+  @typedoc "The events read, and the hrefs of the resources that could not be."
+  @type listing :: %{
+          required(:events) => [XmlHandler.parsed_event()],
+          required(:unreadable_hrefs) => [String.t()]
+        }
+
   @doc "The deadline of a read that starts now; see `Base.read_budget_ms/0`."
   @spec deadline() :: deadline()
   def deadline, do: now_ms() + Base.read_budget_ms()
@@ -55,7 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
   end by `deadline`, or the read is `{:error, :timeout}`.
   """
   @spec read(Base.client(), String.t(), String.t(), deadline()) ::
-          {:ok, [XmlHandler.parsed_event()]} | {:error, Base.error_reason()}
+          {:ok, listing()} | {:error, Base.error_reason()}
   def read(client, calendar_path, body, deadline) do
     log_context = [
       calendar_integration_id: Map.get(client, :calendar_integration_id),
@@ -64,12 +72,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
     url = UrlBuilder.build_calendar_url(client.base_url, calendar_path)
 
-    with {:error, :unreadable_calendar_data} = unreadable <-
-           XmlHandler.parse_calendar_query(body, calendar_url: url, log_context: log_context) do
-      case XmlHandler.hrefs_without_data(body, url) do
-        [] -> unreadable
-        hrefs -> fetch_by_href(client, url, hrefs, deadline, log_context)
-      end
+    case XmlHandler.parse_calendar_query(body, calendar_url: url, log_context: log_context) do
+      {:ok, listing} ->
+        {:ok, Map.take(listing, [:events, :unreadable_hrefs])}
+
+      {:error, :unreadable_calendar_data} = unreadable ->
+        case XmlHandler.hrefs_without_data(body, url) do
+          [] -> unreadable
+          hrefs -> fetch_by_href(client, url, hrefs, deadline, log_context)
+        end
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -87,46 +101,51 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
     log_context = [calendar_integration_id: Map.get(client, :calendar_integration_id)]
     deadline = deadline()
 
-    hrefs
-    |> Enum.chunk_every(@batch_size)
-    |> fetch_batches(fn batch ->
-      with {:ok, body} <- request_batch(client, calendar_url, batch, deadline),
-           {:ok, events} <- batch_events(body, log_context),
-           :ok <- all_given(batch, XmlHandler.hrefs_with_data(body)) do
-        {:ok, events}
-      end
-    end)
+    result =
+      hrefs
+      |> Enum.chunk_every(@batch_size)
+      |> fetch_batches(fn batch ->
+        with {:ok, body} <- request_batch(client, calendar_url, batch, deadline),
+             {:ok, listing} <- batch_listing(body, batch, log_context),
+             :ok <- all_given(batch, XmlHandler.hrefs_with_data(body)) do
+          {:ok, listing}
+        end
+      end)
+
+    with {:ok, %{events: events}} <- result, do: {:ok, events}
   end
 
   defp all_given(requested, given) do
-    if Enum.all?(requested, fn href -> Enum.any?(given, &UriUtils.uri_safe_match?(&1, href)) end),
-      do: :ok,
-      else: {:error, :incomplete}
+    if not_among(requested, given) == [], do: :ok, else: {:error, :incomplete}
+  end
+
+  defp not_among(requested, given) do
+    Enum.reject(requested, fn href -> Enum.any?(given, &UriUtils.uri_safe_match?(&1, href)) end)
   end
 
   defp fetch_by_href(client, url, hrefs, deadline, log_context) do
     batches = Enum.chunk_every(hrefs, @batch_size)
 
     case fetch_batches(batches, &fetch_batch(client, url, &1, deadline, log_context)) do
-      {:ok, events} -> fetched(events, length(hrefs), log_context)
+      {:ok, listing} -> fetched(listing, length(hrefs), log_context)
       {:error, reason} -> failed(reason, log_context)
     end
   end
 
   # One batch failing fails the read: the events in it are unknown, and the
   # rest alone would present them as deleted.
-  defp fetch_batches([], _fetch), do: {:ok, []}
+  defp fetch_batches([], _fetch), do: {:ok, %{events: [], unreadable_hrefs: []}}
 
   defp fetch_batches([batch | rest], fetch) do
-    with {:ok, events} <- fetch.(batch),
+    with {:ok, listing} <- fetch.(batch),
          {:ok, more} <- fetch_batches(rest, fetch) do
-      {:ok, events ++ more}
+      {:ok, Map.merge(listing, more, fn _key, these, others -> these ++ others end)}
     end
   end
 
   defp fetch_batch(client, url, hrefs, deadline, log_context) do
     with {:ok, body} <- request_batch(client, url, hrefs, deadline),
-         do: batch_events(body, log_context)
+         do: batch_listing(body, hrefs, log_context)
   end
 
   defp request_batch(client, url, hrefs, deadline) do
@@ -145,12 +164,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
          do: {:ok, body}
   end
 
-  defp batch_events(body, log_context) do
+  # Every href asked for and not read is unreadable, one the answer leaves out
+  # included.
+  defp batch_listing(body, requested, log_context) do
     case XmlHandler.parse_calendar_query(body, log_context: log_context) do
+      {:ok, %{events: events, read_hrefs: read}} ->
+        {:ok, %{events: events, unreadable_hrefs: not_among(requested, read)}}
+
       # Judged over all the batches, so that one bad event alone in the last
       # of them does not fail a calendar that was otherwise read.
-      {:error, :unreadable_calendar_data} -> {:ok, []}
-      result -> result
+      {:error, :unreadable_calendar_data} ->
+        {:ok, %{events: [], unreadable_hrefs: requested}}
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -163,9 +190,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
   # The calendar-query matched each of these resources for its VEVENT, so no
   # events at all means they were not read, an answer listing nothing included.
-  defp fetched([], _requested_count, _log_context), do: {:error, :unreadable_calendar_data}
+  defp fetched(%{events: []}, _requested_count, _log_context),
+    do: {:error, :unreadable_calendar_data}
 
-  defp fetched(events, requested_count, log_context) do
+  defp fetched(%{events: events} = listing, requested_count, log_context) do
     Logger.info(
       "CalDAV events listed without data were read by href",
       Keyword.merge(log_context,
@@ -174,7 +202,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
       )
     )
 
-    {:ok, events}
+    {:ok, listing}
   end
 
   defp failed(reason, _log_context) when reason in @passing_failures, do: {:error, reason}

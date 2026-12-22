@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   import SweetXml, only: [sigil_x: 2, transform_by: 2]
   require Logger
 
-  @typedoc "A parsed CalDAV event returned by `parse_calendar_query/1`."
+  @typedoc "A parsed CalDAV event held by a `t:listing/0`."
   @type parsed_event :: %{
           required(:uid) => String.t(),
           required(:href) => String.t(),
@@ -34,6 +34,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
           required(:end_time) => DateTime.t() | Date.t() | nil,
           required(:transparency) => String.t() | nil,
           required(:raw_ical) => String.t() | nil
+        }
+
+  @typedoc """
+  What a listing answered: the events of the resources that could be read,
+  the hrefs of those resources, and the hrefs of the ones that could not.
+  """
+  @type listing :: %{
+          required(:events) => [parsed_event()],
+          required(:read_hrefs) => [String.t()],
+          required(:unreadable_hrefs) => [String.t()]
         }
 
   @doc """
@@ -221,12 +231,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
   @doc """
   Parses a calendar-query or calendar-multiget response containing events.
 
-  A resource whose calendar data is missing or is not iCalendar is skipped, and
-  the skipped ones are logged once per response, with `log_context`. When the
-  server listed resources and none of them could be read, the answer is
-  `{:error, :unreadable_calendar_data}`: those events exist but are unknown,
-  and an empty list would have the sync delete them and cancel the meetings
-  linked to them. A resource that is iCalendar but holds no `VEVENT` was read.
+  A resource whose calendar data is missing or is not iCalendar holds events
+  that exist but are unknown. Its href is answered among `unreadable_hrefs`,
+  so that the sync does not take its events for deleted, and the unreadable
+  ones are logged once per response, with `log_context`. When the server
+  listed resources and none of them could be read, the answer is
+  `{:error, :unreadable_calendar_data}`. A resource that is iCalendar but
+  holds no `VEVENT` was read, and is among `read_hrefs`.
 
   Options:
 
@@ -235,24 +246,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     * `:log_context` — metadata for the log line.
   """
   @spec parse_calendar_query(String.t(), keyword()) ::
-          {:ok, list(parsed_event())} | {:error, :unreadable_calendar_data | String.t()}
+          {:ok, listing()} | {:error, :unreadable_calendar_data | String.t()}
   def parse_calendar_query(xml_body, opts \\ []) do
-    {readable, unreadable} =
+    {readable, unparsed} =
       xml_body
       |> listed_resources(opts[:calendar_url])
       |> Enum.map(&{&1, ICalParser.parse(&1.calendar_data)})
       |> Enum.split_with(&match?({_resource, {:ok, _events}}, &1))
 
-    log_unreadable(
-      Enum.map(unreadable, &elem(&1, 0)),
-      length(readable),
-      Keyword.get(opts, :log_context, [])
-    )
+    unreadable = Enum.map(unparsed, &elem(&1, 0))
+    log_unreadable(unreadable, length(readable), Keyword.get(opts, :log_context, []))
 
     if readable == [] and unreadable != [] do
       {:error, :unreadable_calendar_data}
     else
-      {:ok, Enum.flat_map(readable, &resource_events/1)}
+      {:ok,
+       %{
+         events: Enum.flat_map(readable, &resource_events/1),
+         read_hrefs: readable |> Enum.map(&elem(&1, 0)) |> hrefs(),
+         unreadable_hrefs: hrefs(unreadable)
+       }}
     end
   rescue
     e ->
@@ -353,6 +366,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     xml_body
     |> listed_resources(calendar_url)
     |> Enum.filter(&without_data?/1)
+    |> hrefs()
+  end
+
+  defp hrefs(resources) do
+    resources
     |> Enum.map(&String.trim(&1.href))
     |> Enum.reject(&(&1 == ""))
     |> Enum.uniq()

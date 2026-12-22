@@ -79,7 +79,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
   end
 
   defp fetch do
-    Events.fetch_events(
+    with {:ok, %{events: events}} <- fetch_listing(), do: {:ok, events}
+  end
+
+  defp fetch_listing do
+    Events.fetch_listing(
       @client,
       @path,
       ~U[2030-01-01 00:00:00Z],
@@ -107,12 +111,40 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     last = List.last(hrefs)
     serve(Enum.map(hrefs, &{&1, ""}), with_data([last]))
 
-    assert {:ok, events} = fetch()
+    assert {:ok, %{events: events, unreadable_hrefs: [^last]}} = fetch_listing()
     assert Enum.map(events, & &1.href) == hrefs -- [last]
 
     assert_received {:multiget, _path, _depth, first_batch}
     assert_received {:multiget, _path, _depth, [^last]}
     assert length(first_batch) == 100
+  end
+
+  test "names the resources it could not read, listed or read by href" do
+    serve([{href("a"), ical("a")}, {href("bad"), "not iCalendar"}], with_data())
+    assert {:ok, %{events: [%{uid: "a"}], unreadable_hrefs: unreadable}} = fetch_listing()
+    assert unreadable == [href("bad")]
+
+    # One garbled in the answer by href, and one that answer leaves out.
+    serve(Enum.map(~w(a bad missing), &{href(&1), ""}), fn conn, hrefs ->
+      with_data([href("bad")]).(conn, hrefs -- [href("missing")])
+    end)
+
+    assert {:ok, %{events: [%{uid: "a"}], unreadable_hrefs: unreadable}} = fetch_listing()
+    assert unreadable == [href("bad"), href("missing")]
+  end
+
+  test "live availability reads the events alone" do
+    serve([{href("a"), ical("a")}, {href("bad"), "not iCalendar"}], with_data())
+
+    assert {:ok, [%{uid: "a"}]} =
+             Events.fetch_events(
+               @client,
+               @path,
+               ~U[2030-01-01 00:00:00Z],
+               ~U[2030-12-31 00:00:00Z],
+               skip_breaker: true,
+               retry_opts: [max_attempts: 1]
+             )
   end
 
   describe "a server that lists the calendar itself among its events" do

@@ -116,8 +116,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     {start_time, end_time} = Sync.window(range_now)
 
     # Every failure is logged below, or by the caller, with the integration.
-    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time, quiet: true) do
-      {:ok, events} ->
+    case CalDAVEvents.fetch_listing(client, calendar_path, start_time, end_time, quiet: true) do
+      {:ok, %{events: events} = listing} ->
         event_count = length(events)
 
         Logger.log(LogLevel.for_counts(event_count), "CalDAV full fetch completed",
@@ -126,7 +126,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
           calendar_path: calendar_path
         )
 
-        reconcile(integration, events, {start_time, end_time, range_now}, calendar_path, opts)
+        reconcile(integration, listing, {start_time, end_time, range_now}, calendar_path, opts)
 
       {:error, :not_found} ->
         :not_found
@@ -148,14 +148,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     end
   end
 
-  defp reconcile(integration, events, {start_time, end_time, range_now}, calendar_path, opts) do
+  defp reconcile(integration, listing, {start_time, end_time, range_now}, calendar_path, opts) do
     case SyncReconciler.process_full_fetch(
            integration,
-           events,
+           listing.events,
            start_time,
            end_time,
            range_now,
-           calendar_path
+           calendar_path,
+           unreadable_hrefs: listing.unreadable_hrefs
          ) do
       :ok ->
         State.put(integration, sync_token_opt(calendar_path, opts))
