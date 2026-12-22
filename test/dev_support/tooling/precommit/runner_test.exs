@@ -358,10 +358,10 @@ defmodule Tymeslot.Precommit.RunnerTest do
       steps = [{"compile", ["compile"], :dev}, {"credo", ["credo"], :dev}]
 
       credo_output = """
-      ┃ [D] ↘ Soft limit: `Tymeslot.Meetings` has 690 lines (warns over 650, fails
-      ┃       over 750). Split it into smaller, more focused modules, or file a
+      ┃ [D] ↘ Soft limit: `Tymeslot.Meetings` has 590 lines of code (warns over
+      ┃       550, fails over 650). Split it into smaller, more focused modules, or file a
       ┃       lib/tymeslot/meetings.ex:1 #(Tymeslot.Meetings)
-      ┃ [D] ↘ Soft limit: `Tymeslot.Profiles` has 700 lines (warns over 650, fails
+      ┃ [D] ↘ Soft limit: `Tymeslot.Profiles` has 600 lines of code (warns over
       ┃       lib/tymeslot/profiles.ex:1 #(Tymeslot.Profiles)
       """
 
@@ -378,8 +378,8 @@ defmodule Tymeslot.Precommit.RunnerTest do
       [_steps, warnings] = String.split(after_summary, "\nWarnings  (not failing the run)\n")
 
       assert String.split(warnings, "\n", trim: true) == [
-               "  warn    credo: Soft limit: `Tymeslot.Meetings` has 690 lines (warns over 650, fails",
-               "  warn    credo: Soft limit: `Tymeslot.Profiles` has 700 lines (warns over 650, fails"
+               "  warn    credo: Soft limit: `Tymeslot.Meetings` has 590 lines of code (warns over",
+               "  warn    credo: Soft limit: `Tymeslot.Profiles` has 600 lines of code (warns over"
              ]
     end
 
