@@ -33,6 +33,7 @@ msgstr "Horaires disponibles"
 msgid "Bookings available up to %{advance}"
 msgstr "Réservations ouvertes jusqu’à %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex

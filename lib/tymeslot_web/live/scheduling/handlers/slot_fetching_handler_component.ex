@@ -114,10 +114,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
         {:ok, socket}
 
       {:error, reason} ->
-        Logger.error("Failed to fetch available slots", reason: LogFormat.reason(reason))
+        Logger.log(failure_level(reason), "Failed to fetch available slots",
+          reason: LogFormat.reason(reason)
+        )
+
         {:error, assign_failure(socket, reason)}
     end
   end
+
+  # A slow calendar server is a wait that ended as designed, not a fault.
+  defp failure_level(:calendar_slow), do: :warning
+  defp failure_level(_reason), do: :error
 
   # The message names no provider or parser: this is the most
   # conversion-critical screen in the product, and a booker can act on "try
@@ -195,12 +202,16 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   # submit shows for the same failure: every date would fail the same way, so
   # the booker is told to come back rather than to keep picking dates. One
   # whose credentials were refused will not come back by itself, so its
-  # message promises nothing.
+  # message promises nothing. One that is only slow is usually read by the next
+  # try, so it is worded as the month's notice is, without sending them away.
   @doc """
   The booker-facing message for a failed availability read on the page of the
   organiser `socket` holds. Shared by the day's slot fetch and the week view.
   """
   @spec slot_fetch_error_message(Phoenix.LiveView.Socket.t(), term()) :: String.t()
+  def slot_fetch_error_message(_socket, :calendar_slow),
+    do: dgettext("booking", "Calendar is loading slowly")
+
   def slot_fetch_error_message(socket, reason) do
     case Errors.classify_availability_error(reason, socket.assigns[:organizer_user_id]) do
       unreadable when unreadable in [:availability_unverifiable, :host_calendar_disconnected] ->

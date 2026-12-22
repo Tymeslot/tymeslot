@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
   import Mox
   import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Tymeslot.Availability.Cache
@@ -32,6 +33,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver.Page
 
@@ -89,8 +91,8 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       # A week whose middle falls in another month makes the page fetch that
       # month too, and in tests the month is read in the LiveView itself. That
       # read waits for the calendar read the first fetch started, so the page
-      # would stall before the test lets it finish. From the 1st of a month, the linked week and the two after it all
-      # sit in that month.
+      # would stall before the test lets it finish. From the 1st of a month, the
+      # linked week and the two after it all sit in that month.
       first_of_next_month = Clock.utc_today() |> Date.end_of_month() |> Date.add(1)
       freeze_clock(DateTime.new!(first_of_next_month, ~T[12:00:00], "Etc/UTC"))
 
@@ -214,6 +216,45 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
       assert_received :provider_read
       refute_received :provider_read
+    end
+  end
+
+  describe "a host's calendar that is slow to answer" do
+    test "is named beside the day and the week, and logged as no error", %{conn: conn} do
+      %{view: view, user: user} = open_schedule(conn, "week-slow")
+      load_week(view)
+      select_date(view, linked_day())
+      Cache.invalidate_for_user(user.id)
+      test_pid = self()
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        send(test_pid, {:calendar_read, self()})
+
+        receive do
+          :release -> {:ok, []}
+        end
+      end)
+
+      with_scoped_config(:tymeslot, :visitor_calendar_wait_ms, 20)
+      LogCapture.attach(scope: :test)
+
+      change_timezone(view, "Asia/Tokyo")
+      select_date(view, Date.add(linked_day(), 1))
+
+      slow = "Calendar is loading slowly"
+      assert %{calendar_error: ^slow, week_slots_error: ^slow} = Page.assigns(view)
+
+      assert has_element?(
+               view,
+               "[data-testid='week-grid'] .week-grid__error [data-testid='retry-availability']"
+             )
+
+      assert %{level: :warning} = LogCapture.await_log("Failed to fetch available slots")
+
+      assert_received {:calendar_read, reader}
+      ref = Process.monitor(reader)
+      send(reader, :release)
+      assert_receive {:DOWN, ^ref, :process, ^reader, _reason}, 5_000
     end
   end
 
