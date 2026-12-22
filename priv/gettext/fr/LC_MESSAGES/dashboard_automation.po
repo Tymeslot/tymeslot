@@ -755,9 +755,9 @@ msgstr "L’automatisation n’est pas incluse dans votre forfait actuel."
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
-msgstr ""
+msgstr "Se déclenche une seule fois lorsqu’une personne réserve une série de séances ou un pack de dates, au lieu de « Réunion créée » pour chaque séance ou date"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
-msgstr ""
+msgstr "Se déclenche une seule fois lorsque les séances restantes d’une série ou les dates restantes d’un pack sont annulées ensemble, au lieu de « Réunion annulée » pour chaque séance ou date"

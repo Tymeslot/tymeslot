@@ -756,9 +756,9 @@ msgstr "Автоматизація не входить до вашого пот�
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
-msgstr ""
+msgstr "Спрацьовує один раз, коли хтось бронює серію сесій або пакет дат, замість «Зустріч створено» для кожної сесії чи дати"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
-msgstr ""
+msgstr "Спрацьовує один раз, коли решту сесій серії або дат пакета скасовують разом, замість «Зустріч скасовано» для кожної сесії чи дати"

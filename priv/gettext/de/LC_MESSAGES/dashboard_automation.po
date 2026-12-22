@@ -755,9 +755,9 @@ msgstr "Automatisierung ist in Ihrem aktuellen Tarif nicht enthalten."
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
-msgstr ""
+msgstr "Wird einmal ausgelöst, wenn jemand eine Serie von Terminen oder ein Terminpaket bucht, statt „Termin erstellt“ für jeden einzelnen Termin"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
-msgstr ""
+msgstr "Wird einmal ausgelöst, wenn die verbleibenden Termine einer Serie oder eines Terminpakets zusammen abgesagt werden, statt „Termin abgesagt“ für jeden einzelnen Termin"

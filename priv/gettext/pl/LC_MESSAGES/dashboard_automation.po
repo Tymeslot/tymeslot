@@ -752,9 +752,9 @@ msgstr "Automatyzacja nie jest dostępna w twoim obecnym planie."
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
-msgstr ""
+msgstr "Wyzwalany raz, gdy ktoś zarezerwuje serię sesji lub pakiet terminów, zamiast „Spotkanie utworzone” dla każdej sesji i każdego terminu"
 
 #: lib/tymeslot/notifications/event_options.ex
 #, elixir-autogen, elixir-format
 msgid "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
-msgstr ""
+msgstr "Wyzwalany raz, gdy pozostałe sesje serii lub terminy pakietu zostaną odwołane razem, zamiast „Spotkanie odwołane” dla każdej sesji i każdego terminu"

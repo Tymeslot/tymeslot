@@ -374,9 +374,9 @@ msgstr "Sie haben dieses Terminpaket bereits gebucht. Ihre Buchungsbestätigung 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "The dates of this meeting type are now booked together, as one package."
-msgstr ""
+msgstr "Die Termine dieses Termintyps werden jetzt zusammen als Terminpaket gebucht."
 
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "This meeting type is no longer booked as a package. Please choose a date and time."
-msgstr ""
+msgstr "Dieser Termintyp wird nicht mehr als Terminpaket gebucht. Bitte wählen Sie Datum und Uhrzeit."
