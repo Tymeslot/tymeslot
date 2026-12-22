@@ -105,6 +105,50 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
                Connection.test_connection(apple_integration(user), scope: :background)
     end
 
+    test "a background probe of a CalDAV server that does not answer asks once" do
+      user = insert(:user)
+      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+
+      for paths <- [["/calendars/alice/work/"], []], provider <- ~w(caldav nextcloud radicale) do
+        integration = server_integration(user, provider, paths)
+
+        assert {:error, _reason} = Connection.test_connection(integration, scope: :background)
+        assert requests() == 1, "#{provider} with #{length(paths)} calendars"
+      end
+    end
+
+    # A timed-out answer to the guessed path ends the test there; a wrong
+    # path goes on to the RFC 4791 chain, whose requests are sent once too.
+    test "a background probe walks the discovery chain without retrying it" do
+      user = insert(:user)
+      test_pid = self()
+
+      stub(Tymeslot.HTTPClientMock, :request, fn :propfind, url, _body, _headers, _opts ->
+        send(test_pid, {:requested, url})
+
+        if URI.parse(url).path in [nil, "", "/"] or url =~ "well-known",
+          do: {:error, %Mint.TransportError{reason: :timeout}},
+          else: {:ok, %Req.Response{status: 404, body: ""}}
+      end)
+
+      integration = server_integration(user, "caldav", [])
+      assert {:error, _reason} = Connection.test_connection(integration, scope: :background)
+
+      urls = requested_urls()
+      assert length(urls) > 1
+      assert urls == Enum.uniq(urls)
+    end
+
+    test "a test somebody waits for still retries a CalDAV server" do
+      user = insert(:user)
+      count_requests(fn -> {:error, %Mint.TransportError{reason: :timeout}} end)
+
+      assert {:error, _message} =
+               Connection.test_connection(server_integration(user, "caldav", ["/work/"]))
+
+      assert requests() > 1
+    end
+
     # Each provider's own test answers a timeout in its own form (a raw
     # reason or a worded sentence); the owner reads the same advice either way.
     test "gives every provider on a server its owner runs the unreachable-server advice on a timeout" do
@@ -171,5 +215,35 @@ defmodule Tymeslot.Integrations.Calendar.ConnectionTest do
       calendar_paths: [],
       user_id: user.id
     }
+  end
+
+  defp server_integration(user, provider, calendar_paths) do
+    %{
+      provider: provider,
+      base_url: "https://cal.example.com",
+      username: "alice",
+      password: "secret",
+      calendar_paths: calendar_paths,
+      user_id: user.id
+    }
+  end
+
+  defp count_requests(answer) do
+    test_pid = self()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
+      send(test_pid, {:requested, url})
+      answer.()
+    end)
+  end
+
+  defp requests, do: length(requested_urls())
+
+  defp requested_urls do
+    receive do
+      {:requested, url} -> [url | requested_urls()]
+    after
+      0 -> []
+    end
   end
 end
