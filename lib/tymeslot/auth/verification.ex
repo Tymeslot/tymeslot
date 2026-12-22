@@ -55,9 +55,9 @@ defmodule Tymeslot.Auth.Verification do
             {:error, reason} -> Repo.rollback(reason)
           end
 
+        # Not logged here: a token names no account, and a second post of a
+        # spent link is routine. The caller reports the rejection.
         {:error, :invalid_token} ->
-          Logger.warning("Email verification failed - invalid token")
-          AccountLogging.log_operation_failure("verification", "token", :invalid_token)
           Repo.rollback(:invalid_token)
 
         {:error, :token_expired, user} ->
