@@ -27,12 +27,12 @@ defmodule TymeslotWeb.AuthLiveSignupHoneypotTest do
     :ok
   end
 
-  defp honeypot_signup_form(view, website_value) do
+  defp honeypot_signup_form(view, hidden_value) do
     params = %{
       "email" => "honeypot@example.com",
       "password" => "ValidPassword123!",
       "terms_accepted" => "true",
-      "feedback" => website_value
+      "feedback" => hidden_value
     }
 
     view

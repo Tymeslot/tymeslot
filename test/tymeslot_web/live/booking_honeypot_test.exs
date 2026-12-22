@@ -77,12 +77,12 @@ defmodule TymeslotWeb.BookingHoneypotTest do
     %{user: user, profile: profile, event_type: event_type}
   end
 
-  defp honeypot_booking_form(view, website_value) do
+  defp honeypot_booking_form(view, hidden_value) do
     params = %{
       "name" => "Honeypot Bot",
       "email" => "bot@example.com",
       "message" => "I am a bot",
-      "feedback" => website_value
+      "feedback" => hidden_value
     }
 
     view
