@@ -36,7 +36,8 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   and `EventDeletion.delete_event/4` and `ScheduledDelete.schedule/4`. It
   asks `writable/2` against the organiser's own integration, loaded by the
   event's `calendar_integration_id`, the booking copy's rule when the change
-  is one of timing, and `seat_lock/2`. The rate limits stay with the
+  is one of timing, `seat_lock/2`, and for a delete whether the event is a
+  date its host may cancel (`BookingCopy.check_deletable/1`). The rate limits stay with the
   callers, which count an organiser's actions rather than the writes they
   turn into; the calendar asks `check/3` first anyway, so it can refuse
   before drawing the change.
@@ -61,6 +62,7 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   itself is changed from its own row, which opening the preview opens.
   """
 
+  alias Tymeslot.CalendarGrid.BookingCopy
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Selection
@@ -246,15 +248,24 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   The gates the domain asks before changing, moving or deleting `event` for
   `user_id` (see the moduledoc for which writes ask them): it sits on a writable calendar of an active integration of
   theirs (`writable/2`), is not the copy of a booking when the change is
-  one of `:timing`, and is not held by live seats. No rate limit; see the
+  one of `:timing`, is not held by live seats, and for a `:delete` is not a
+  date of a package somebody is booked on. No rate limit; see the
   moduledoc. An integration that is not theirs refuses as `:unauthorized`.
   """
-  @spec write_gates(pos_integer(), map(), :change | :timing) ::
-          :ok | {:error, :booking | :unauthorized | :read_only | :group_booking | :syncing}
-  def write_gates(user_id, event, kind) when kind in [:change, :timing] do
+  @spec write_gates(pos_integer(), map(), :change | :timing | :delete) ::
+          :ok
+          | {:error,
+             :booking
+             | :unauthorized
+             | :read_only
+             | :group_booking
+             | :syncing
+             | :package_booked}
+  def write_gates(user_id, event, kind) when kind in [:change, :timing, :delete] do
     with :ok <- writable(own_integration(user_id, event), event),
          :ok <- if(kind == :timing, do: not_booking_copy(event), else: :ok),
-         do: seat_lock(user_id, event)
+         :ok <- seat_lock(user_id, event),
+         do: if(kind == :delete, do: BookingCopy.check_deletable(event), else: :ok)
   end
 
   defp own_integration(user_id, event) do

@@ -283,6 +283,7 @@ defmodule Tymeslot.MeetingTypes do
     changeset = MeetingTypeSchema.changeset(meeting_type, attrs, opts)
 
     with :ok <- FixedDates.check_sessions_kept(meeting_type, changeset),
+         :ok <- FixedDates.check_package_kept(meeting_type, changeset),
          :ok <- FixedDates.check_offered_times_kept(meeting_type, changeset),
          {:ok, changeset} <- Slugs.claim_address(changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
@@ -338,9 +339,9 @@ defmodule Tymeslot.MeetingTypes do
   Deletes a meeting type.
 
   A fixed-date type's upcoming dates are cancelled first, through the host's own
-  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/2`):
+  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/3`):
   deleted with the type, they would stay on the calendar with nothing left to
-  manage them from. Should a cancellation fail, the type is kept, so the host can
+  manage them from. The dates of a package go too, whoever is booked on it. Should a cancellation fail, the type is kept, so the host can
   try again. `upcoming_sign_ups/1` is what the confirmation shows.
   """
   @spec delete_meeting_type(Ecto.Schema.t()) ::
@@ -376,7 +377,7 @@ defmodule Tymeslot.MeetingTypes do
     meeting_type
     |> PlannedSessions.upcoming()
     |> Enum.reduce_while(:ok, fn session, :ok ->
-      case PlannedSessions.cancel(session, meeting_type.user_id) do
+      case PlannedSessions.cancel(session, meeting_type.user_id, withdraw: true) do
         {:ok, _cancelled} -> {:cont, :ok}
         {:error, reason} -> {:halt, {:error, reason}}
       end

@@ -13,6 +13,7 @@ defmodule Tymeslot.CalendarGrid.BookingCopy do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.PackageDates
 
   @doc """
   Deletes an event on the provider, then reconciles any Tymeslot meeting
@@ -67,6 +68,25 @@ defmodule Tymeslot.CalendarGrid.BookingCopy do
         {:ok, meeting} -> {:ok, Map.put(result, :meeting_attendee_email, meeting.attendee_email)}
         {:error, :not_found} -> {:ok, result}
       end
+    end
+  end
+
+  @doc """
+  Refuses deleting `event` when it is the calendar copy of a date the host
+  may not cancel: one of a package somebody is booked on
+  (`Tymeslot.Meetings.PackageDates.check_can_cancel/2`). Asked before the
+  provider delete, since a date whose event is gone is cancelled whoever is
+  booked. Any other event may go.
+  """
+  @spec check_deletable(map()) :: :ok | {:error, :package_booked}
+  def check_deletable(event) do
+    case live_linked_meeting(
+           event.calendar_integration_id,
+           Map.get(event, :provider_event_id),
+           event.uid
+         ) do
+      {:ok, meeting} -> PackageDates.check_can_cancel(meeting)
+      {:error, :not_found} -> :ok
     end
   end
 

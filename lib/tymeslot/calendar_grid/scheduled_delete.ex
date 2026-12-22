@@ -122,7 +122,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   @spec schedule(pos_integer(), map(), EventDeletion.scope(), keyword()) ::
           {:ok, token()} | {:error, term()} | {:error, :sending_limit, String.t()}
   def schedule(user_id, event, scope, opts \\ []) when scope in [:occurrence, :series] do
-    with :ok <- EditGuard.write_gates(user_id, event, :change),
+    with :ok <- EditGuard.write_gates(user_id, event, :delete),
          :ok <- charge_notice(user_id, event, Keyword.get(opts, :notify_attendees, false)),
          do: insert(user_id, event, scope, opts)
   end

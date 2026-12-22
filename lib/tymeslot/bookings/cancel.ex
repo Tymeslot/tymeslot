@@ -40,7 +40,7 @@ defmodule Tymeslot.Bookings.Cancel do
   5. Closing the meeting's series when nothing of it is left to come
      (`BookingSeries.maybe_close/1`)
 
-  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/4`, which says
+  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/5`, which says
   what follows once it commits, and what a caller cancelling inside its
   own transaction owes.
 
@@ -81,7 +81,12 @@ defmodule Tymeslot.Bookings.Cancel do
 
   Returns `{:ok, meeting, result}`, where `result` is the callback's, or
   `nil` for a held request, which is withdrawn without running it; or
-  `{:error, reason}` as for `execute/2`. Takes the same `opts`.
+  `{:error, reason}` as for `execute/2`. Takes the same `opts`, and:
+
+    * `:guard` - a function returning `:ok` or `{:error, reason}`, run
+      first in that transaction, before any row is locked: a condition the
+      cancellation depends on, which may take the organiser's schedule lock.
+      An error cancels nothing and is returned.
   """
   @spec execute_settling(
           Meeting.t(),
@@ -188,7 +193,7 @@ defmodule Tymeslot.Bookings.Cancel do
       with {:ok, released} <- withdraw_held_request(meeting, announce?),
            do: {:ok, released, nil}
     else
-      cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts[:caller])
+      cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts)
     end
   end
 
@@ -219,14 +224,16 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, caller) do
+  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
-    by = Telemetry.cancelled_by(caller)
+    by = Telemetry.cancelled_by(opts[:caller])
+    guard = Keyword.get(opts, :guard, fn -> :ok end)
 
-    with {:ok, updated_meeting, settled} <- Transition.cancel(meeting, nil, on_cancelled, by),
+    with {:ok, updated_meeting, settled} <-
+           Transition.cancel(meeting, nil, on_cancelled, by, guard),
          :ok <- ProviderRelease.release_event_and_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?) do
       {:ok, updated_meeting, settled}

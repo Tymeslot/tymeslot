@@ -41,13 +41,16 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.GroupMeetingQueries
+  alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
+  alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
 
   @type add_error ::
@@ -56,6 +59,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
           | :invalid_registration_close
           | :invalid_duration
           | :time_conflict
+          | PackageDates.add_refusal()
           | {:validation_error, Ecto.Changeset.t()}
           | term()
 
@@ -139,6 +143,11 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   booking limits do not apply: they meter bookings people make, and this is
   the host's own plan.
 
+  A package takes no date once one has started or someone is booked, nor
+  more than a series may have (`PackageDates.check_can_add/2`). That is
+  decided under the organiser's schedule lock, in the transaction that
+  stores the session, so no booking can land in between.
+
   Once it is stored, its calendar event, reminders and video room are
   scheduled exactly as for a slot a first booking created, and a one-off
   event archived once its sessions were over comes back
@@ -167,7 +176,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
          {:ok, session} <-
            meeting_type
            |> session_attrs(starts_at, duration, closes_at)
-           |> Scheduling.create_group_meeting_with_conflict_check(enforce_booking_limits: false) do
+           |> store(meeting_type, now) do
       :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
       Telemetry.created_by_host(:planned_session)
@@ -176,6 +185,24 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   end
 
   def add(_meeting_type, _user_id, _starts_at, _opts), do: {:error, :not_found}
+
+  # The creation takes the schedule lock again, which this transaction then
+  # already holds.
+  defp store(attrs, meeting_type, now) do
+    Repo.transaction(fn ->
+      :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
+
+      with :ok <- PackageDates.check_can_add(meeting_type, now),
+           {:ok, session} <-
+             Scheduling.create_group_meeting_with_conflict_check(attrs,
+               enforce_booking_limits: false
+             ) do
+        session
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   @doc """
   Moves when registration for `session`, which `user_id` must own, closes:
@@ -244,19 +271,25 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   path, which tells everyone booked on it. Every paid seat is refunded in
   full (`:refund_seats`, the host's default), as for any group session the
   host cancels.
+
+  A date of a package somebody is booked on is refused with
+  `{:error, :package_booked}`. `withdraw: true` cancels it all the same, for
+  a caller withdrawing every date with its meeting type.
   """
-  @spec cancel(Meeting.t(), integer()) :: {:ok, Meeting.t()} | {:error, term()}
-  def cancel(%Meeting{planned: true, organizer_user_id: user_id} = session, user_id) do
+  @spec cancel(Meeting.t(), integer(), keyword()) :: {:ok, Meeting.t()} | {:error, term()}
+  def cancel(session, user_id, opts \\ [])
+
+  def cancel(%Meeting{planned: true, organizer_user_id: user_id} = session, user_id, opts) do
     # A group session's seat refunds are recorded and made in the background,
     # so none is left pending here (`{:ok, cancelled, :refund_pending}` is
     # never returned).
-    case Cancellation.cancel(session, user_id, :refund_seats) do
+    case Cancellation.cancel(session, user_id, :refund_seats, Keyword.take(opts, [:withdraw])) do
       {:ok, %Meeting{} = cancelled} -> {:ok, cancelled}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  def cancel(_session, _user_id), do: {:error, :not_found}
+  def cancel(_session, _user_id, _opts), do: {:error, :not_found}
 
   defp check_fixed_dates(meeting_type) do
     if FixedDates.sessions?(meeting_type), do: :ok, else: {:error, :not_fixed_dates}

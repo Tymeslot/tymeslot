@@ -22,8 +22,11 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   import Ecto.Changeset
 
   alias Tymeslot.Availability.SessionSlots
+  alias Tymeslot.Meetings.MeetingConflictQueries
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes.OfferedTimes
+  alias Tymeslot.MeetingTypes.SeriesSettings
 
   @doc "Whether `meeting_type` offers planned sessions: a group type with fixed dates."
   @spec sessions?(map() | nil) :: boolean()
@@ -98,6 +101,39 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
     else
       :ok
     end
+  end
+
+  @doc """
+  Refuses an update that would change whether `meeting_type` is a package,
+  either way, while anyone is booked on its dates
+  (`Tymeslot.Meetings.PackageDates.booked?/2`): they booked one date, or
+  every date, and the change would leave them with something else. Such a
+  change takes the organiser's schedule lock, as every booking does, so call
+  this in the transaction of the update, before it writes.
+  """
+  @spec check_package_kept(map(), Ecto.Changeset.t()) :: :ok | {:error, Ecto.Changeset.t()}
+  def check_package_kept(meeting_type, changeset) do
+    changed? =
+      SeriesSettings.package?(meeting_type) != SeriesSettings.package?(apply_changes(changeset))
+
+    if changed? and booked_under_lock?(meeting_type) do
+      {:error,
+       add_error(
+         changeset,
+         :series_mode,
+         dgettext_noop(
+           "errors",
+           "People are booked on these dates, so how they are booked cannot be changed."
+         )
+       )}
+    else
+      :ok
+    end
+  end
+
+  defp booked_under_lock?(meeting_type) do
+    :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
+    PackageDates.booked?(meeting_type)
   end
 
   @doc """

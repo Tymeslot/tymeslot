@@ -40,25 +40,33 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   Returns `{:ok, meeting, settled}`, `settled` being `nil` without a
   callback, or `{:error, reason}`: `:already_cancelled` when a concurrent
   request cancelled the row first.
+
+  `guard`, for a cancellation with `on_cancelled`, runs first in that
+  transaction, before any row is locked, so it may take the organiser's
+  schedule lock. Its `{:error, reason}` cancels nothing and is returned.
   """
   @spec cancel(
           Meeting.t(),
           String.t() | nil,
           (Meeting.t() -> {:ok, term()} | {:error, term()}) | nil,
-          Telemetry.cancelled_by()
+          Telemetry.cancelled_by(),
+          (-> :ok | {:error, term()})
         ) :: {:ok, Meeting.t(), term()} | {:error, term()}
-  def cancel(meeting, cancellation_reason, nil, by) do
+  def cancel(meeting, cancellation_reason, on_cancelled, by, guard \\ fn -> :ok end)
+
+  def cancel(meeting, cancellation_reason, nil, by, _guard) do
     with {:ok, updated_meeting, bookings} <- transition_to_cancelled(meeting, cancellation_reason) do
       committed(updated_meeting, bookings, by)
       {:ok, updated_meeting, nil}
     end
   end
 
-  def cancel(meeting, cancellation_reason, on_cancelled, by)
+  def cancel(meeting, cancellation_reason, on_cancelled, by, guard)
       when is_function(on_cancelled, 1) do
     result =
       Repo.transaction(fn ->
-        with {:ok, updated_meeting, bookings} <-
+        with :ok <- guard.(),
+             {:ok, updated_meeting, bookings} <-
                transition_to_cancelled(meeting, cancellation_reason),
              {:ok, settled} <- on_cancelled.(updated_meeting) do
           {updated_meeting, bookings, settled}
@@ -93,7 +101,7 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   # `meeting` may be a copy read before a concurrent cancellation committed,
   # and only the caller whose write actually cancelled the row goes on to
   # delete the calendar event and tell everyone. The loser gets
-  # `{:error, :already_cancelled}` and does nothing further. `cancel/4`
+  # `{:error, :already_cancelled}` and does nothing further. `cancel/5`
   # offers the slot again and counts the bookings ended once the flip has
   # committed (`committed/3`).
   #

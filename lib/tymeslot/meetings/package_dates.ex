@@ -1,0 +1,107 @@
+defmodule Tymeslot.Meetings.PackageDates do
+  @moduledoc """
+  The dates of a package: a fixed-date group type whose planned sessions
+  (`Tymeslot.Meetings.PlannedSessions`) are booked all together
+  (`Tymeslot.MeetingTypes.SeriesSettings.package?/1`).
+
+  Its dates are all the type's live planned sessions, past ones included.
+  A booker buys every one of them, so:
+
+    * it can be booked only while every date can (`open?/3`);
+    * once anyone is booked on it (`booked?/2`) the host can neither add nor
+      cancel a date, only move one with everyone on it
+      (`Tymeslot.Meetings.SessionMove`);
+    * once a date has started none can be added: a later booker could no
+      longer have them all.
+
+  `check_can_add/2` and `check_can_cancel/2` read the bookings as they
+  stand. A caller about to write asks them while holding the organiser's
+  schedule lock (`MeetingConflictQueries.lock_organizer_schedule/1`), which
+  every booking takes, in the transaction of its write. Deleting the meeting
+  type, deleting the event in the host's own calendar app and deleting the
+  account do not ask: those dates go whoever is booked.
+  """
+
+  alias Tymeslot.Clock
+  alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.Meetings.Seats
+  alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.SeriesSettings
+
+  @type add_refusal :: :package_booked | :package_started | :too_many_dates
+
+  @doc "The dates of `meeting_type`, in start order, past ones included."
+  @spec sessions(map()) :: [Meeting.t()]
+  def sessions(meeting_type), do: PlannedSessions.list(meeting_type)
+
+  @doc """
+  Whether a package with the dates `sessions` can be booked at `now`: it
+  has as many as a series may have (`SeriesSettings.count_bounds/0`), and
+  each is open for sign-up with a seat left, by `seats_left_by_id`
+  (`Seats.seats_left_by_meeting/1`).
+  """
+  @spec open?([Meeting.t()], %{binary() => non_neg_integer()}, DateTime.t()) :: boolean()
+  def open?(sessions, seats_left_by_id, now) do
+    length(sessions) in SeriesSettings.count_bounds() and
+      Enum.all?(sessions, fn session ->
+        PlannedSessions.open?(session, now) and Map.fetch!(seats_left_by_id, session.id) > 0
+      end)
+  end
+
+  @doc """
+  Whether anyone is booked on a date of `meeting_type` that has not ended,
+  a booker still paying included (`Seats.seats_occupied/1`). For any
+  fixed-date group type, package or not.
+  """
+  @spec booked?(map(), DateTime.t()) :: boolean()
+  def booked?(meeting_type, now \\ Clock.utc_now()),
+    do: meeting_type |> sessions() |> any_booked?(now)
+
+  defp any_booked?(sessions, now) do
+    sessions
+    |> Enum.filter(&(DateTime.compare(&1.end_time, now) == :gt))
+    |> Enum.map(& &1.id)
+    |> Seats.seats_occupied_by_meeting()
+    |> Enum.any?(fn {_id, occupied} -> occupied > 0 end)
+  end
+
+  @doc "Whether the host may add a date to `meeting_type`; always, when it is no package."
+  @spec check_can_add(map(), DateTime.t()) :: :ok | {:error, add_refusal()}
+  def check_can_add(meeting_type, now \\ Clock.utc_now()) do
+    if SeriesSettings.package?(meeting_type),
+      do: meeting_type |> sessions() |> check_room(now),
+      else: :ok
+  end
+
+  defp check_room(sessions, now) do
+    cond do
+      any_booked?(sessions, now) -> {:error, :package_booked}
+      Enum.any?(sessions, &started?(&1, now)) -> {:error, :package_started}
+      length(sessions) >= SeriesSettings.count_bounds().last -> {:error, :too_many_dates}
+      true -> :ok
+    end
+  end
+
+  defp started?(session, now), do: DateTime.compare(session.start_time, now) != :gt
+
+  @doc """
+  Whether the host may cancel `session`: always, unless it is a date of a
+  package somebody is booked on. A meeting the host did not plan is no date
+  of one, which is answered without a query, and neither is a date whose
+  meeting type is gone.
+  """
+  @spec check_can_cancel(Meeting.t(), DateTime.t()) :: :ok | {:error, :package_booked}
+  def check_can_cancel(session, now \\ Clock.utc_now())
+
+  def check_can_cancel(%Meeting{planned: true, meeting_type_id: type_id} = session, now)
+      when is_integer(type_id) do
+    meeting_type = MeetingTypes.get_meeting_type(type_id, session.organizer_user_id)
+
+    if SeriesSettings.package?(meeting_type) and booked?(meeting_type, now),
+      do: {:error, :package_booked},
+      else: :ok
+  end
+
+  def check_can_cancel(%Meeting{}, _now), do: :ok
+end

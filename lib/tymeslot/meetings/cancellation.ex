@@ -94,6 +94,8 @@ defmodule Tymeslot.Meetings.Cancellation do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.MeetingConflictQueries
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.SeatHolds
 
   @refusals [:not_paid, :outside_refund_window, :under_dispute]
@@ -248,6 +250,11 @@ defmodule Tymeslot.Meetings.Cancellation do
   is not cancelled: `{:error, {:payments_changed, payments}}` returns them
   as they now stand, for the host to choose again. Without it, whatever
   seats are paid are settled.
+
+  A date of a package somebody is booked on is not cancelled either:
+  `{:error, :package_booked}` (`Tymeslot.Meetings.PackageDates`), decided
+  under the organiser's schedule lock in the cancellation's transaction.
+  `withdraw: true` does not ask, for a date going with its meeting type.
   """
   @spec cancel(struct(), integer() | nil, refund_action(), keyword()) ::
           {:ok, struct()}
@@ -255,6 +262,7 @@ defmodule Tymeslot.Meetings.Cancellation do
           | {:error, :not_found}
           | {:error, {:refund_failed, term()}}
           | {:error, {:payments_changed, [BookingPaymentSchema.t()]}}
+          | {:error, :package_booked}
           | {:error, term()}
   # A session of an open series request is answered with its series
   # (decline, from the request), never cancelled on its own: the dashboard
@@ -285,7 +293,7 @@ defmodule Tymeslot.Meetings.Cancellation do
           meeting,
           organizer_user_id,
           refunds_seats?(refund_action),
-          Keyword.get(opts, :seat_payment_ids)
+          opts
         ),
       else: cancel_one_to_one(meeting, organizer_user_id, refund_action)
   end
@@ -345,10 +353,14 @@ defmodule Tymeslot.Meetings.Cancellation do
     end
   end
 
-  defp cancel_group(meeting, organizer_user_id, refund?, seen_ids) do
-    settle = &settle_seats(&1, organizer_user_id, refund?, seen_ids)
+  defp cancel_group(meeting, organizer_user_id, refund?, opts) do
+    settle = &settle_seats(&1, organizer_user_id, refund?, opts[:seat_payment_ids])
 
-    case Cancel.execute_settling(meeting, settle, caller: :organizer, announce: false) do
+    case Cancel.execute_settling(meeting, settle,
+           caller: :organizer,
+           announce: false,
+           guard: package_guard(meeting, opts[:withdraw])
+         ) do
       # A request still awaiting approval is withdrawn, not cancelled, and
       # runs no settlement: nothing of it was paid for as a seat.
       {:ok, withdrawn, nil} ->
@@ -364,6 +376,17 @@ defmodule Tymeslot.Meetings.Cancellation do
         error
     end
   end
+
+  # Only a session the host planned can be a date of a package, so no other
+  # group session takes the schedule lock or reads its type.
+  defp package_guard(%{planned: true} = session, withdraw?) when withdraw? != true do
+    fn ->
+      :ok = MeetingConflictQueries.lock_organizer_schedule(session.organizer_user_id)
+      PackageDates.check_can_cancel(session)
+    end
+  end
+
+  defp package_guard(_meeting, _withdraw?), do: fn -> :ok end
 
   # Inside the cancellation's transaction, the meeting row cancelled and
   # locked: the holds are released before anything else, after the
