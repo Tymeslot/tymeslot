@@ -191,6 +191,57 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
     end
   end
 
+  # The breaker opens at three failures and would then refuse every email of
+  # the account for minutes.
+  test "throttled sends do not stop the next one", %{owner: owner} do
+    stub_provider(%{
+      @send_path => &refuse(&1, 429, %{"error" => %{"code" => "ApplicationThrottled"}})
+    })
+
+    sender = sender(owner)
+
+    for _attempt <- 1..4 do
+      assert {:error, :rate_limited} = sender |> email() |> Delivery.deliver(sender: sender)
+    end
+
+    stub_provider(%{@send_path => &accept/1})
+    assert {:ok, :accepted} = sender |> email() |> Delivery.deliver(sender: sender)
+  end
+
+  test "tokens refused early do not stop the next send", %{owner: owner} do
+    stub_provider(%{
+      @send_path => &refuse(&1, 401, %{"error" => %{"code" => "InvalidAuthenticationToken"}})
+    })
+
+    sender = sender(owner)
+
+    for _attempt <- 1..4 do
+      assert {:error, :access_token_rejected} =
+               sender |> email() |> Delivery.deliver(sender: sender)
+
+      # As for copies sent at the same moment, all on the token they loaded.
+      expire_token_at(sender, DateTime.add(DateTime.utc_now(), 3600))
+    end
+
+    stub_provider(%{@send_path => &accept/1})
+    assert {:ok, :accepted} = sender |> email() |> Delivery.deliver(sender: sender)
+  end
+
+  test "an outage does stop the next sends", %{owner: owner} do
+    stub_provider(%{
+      @send_path => &refuse(&1, 503, %{"error" => %{"code" => "ServiceUnavailable"}})
+    })
+
+    sender = sender(owner)
+
+    for _attempt <- 1..3 do
+      assert {:error, :provider_unavailable} =
+               sender |> email() |> Delivery.deliver(sender: sender)
+    end
+
+    assert {:error, :circuit_open} = sender |> email() |> Delivery.deliver(sender: sender)
+  end
+
   test "a refused recipient is final and says nothing about the account", %{owner: owner} do
     stub_provider(%{
       @send_path => &refuse(&1, 400, %{"error" => %{"code" => "ErrorInvalidRecipients"}})
@@ -297,6 +348,12 @@ defmodule Tymeslot.EmailSending.Microsoft.DeliveryTest do
 
   defp sender(owner, overrides \\ []),
     do: owner |> saved_microsoft_identity(overrides) |> Sender.from_settings()
+
+  defp expire_token_at(sender, expires_at) do
+    Repo.update_all(from(s in SendingIdentitySchema, where: s.id == ^sender.settings_id),
+      set: [token_expires_at: expires_at]
+    )
+  end
 
   defp identity(owner), do: Repo.get_by!(SendingIdentitySchema, user_id: owner.id)
 

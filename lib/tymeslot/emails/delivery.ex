@@ -240,6 +240,11 @@ defmodule Tymeslot.Emails.Delivery do
   # via `classify/1` before it gets here, so that triage is reused directly
   # instead of guessing again from the raw reason.
   defp classify_outcome({:error, {:recipient_rejected, _reason}}), do: :ignore
+  # An answer from a working provider: one mailbox sending too fast, or a token
+  # the next attempt replaces. Opening the breaker would hold back, for
+  # minutes, email that a retry can deliver in seconds.
+  defp classify_outcome({:error, :rate_limited}), do: :ignore
+  defp classify_outcome({:error, :access_token_rejected}), do: :ignore
   defp classify_outcome({:error, _reason}), do: :failure
   # An ambiguous timeout is reported to the caller as `:assumed_delivered` or,
   # under `with_ambiguous_timeouts(:retry_once, _)`, as `{:error, {:ambiguous, _}}`
