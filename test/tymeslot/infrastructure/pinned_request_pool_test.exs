@@ -19,6 +19,9 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
   alias Plug.Conn
   alias Tymeslot.Infrastructure.FinchPool.Janitor
   alias Tymeslot.Infrastructure.HTTPClient
+  alias Tymeslot.Infrastructure.Logging.Redactor
+  alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
 
   defmodule EchoHostPlug do
     @moduledoc false
@@ -113,6 +116,31 @@ defmodule Tymeslot.Infrastructure.PinnedRequestPoolTest do
     assert [{pool, %{leases: leases}}] = janitor_pools(port)
     assert pool.tag in shared_pool_tags(port)
     assert MapSet.size(leases) == 0
+  end
+
+  test "are reported under the hostname's label, never the address", %{port: port} do
+    ref = TelemetryCapture.attach([[:tymeslot, :http, :request]])
+
+    assert {:ok, %Req.Response{status: 200}} =
+             HTTPClient.get("http://127.0.0.1:#{port}/echo", [],
+               connect_options: [hostname: "localhost"]
+             )
+
+    assert_received {[:tymeslot, :http, :request], ^ref, _measurements, %{url: url}}
+    assert url == "http://#{Redactor.fingerprint("localhost")}:#{port}/echo"
+  end
+
+  test "log an oversized response under the hostname's label", %{port: port} do
+    LogCapture.attach(scope: :test)
+
+    assert {:error, _too_large} =
+             HTTPClient.get("http://127.0.0.1:#{port}/echo", [],
+               connect_options: [hostname: "localhost"],
+               max_response_bytes: 1
+             )
+
+    event = LogCapture.await_log("Aborted an oversized HTTP response")
+    assert event.meta.url == "http://#{Redactor.fingerprint("localhost")}"
   end
 
   # `release/2` is a cast; the state call queues behind it.

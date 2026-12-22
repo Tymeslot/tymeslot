@@ -39,6 +39,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   """
   @type result :: :ok | {:error, term()}
 
+  # Failures of one calendar's listing, which say nothing about the others.
+  @one_calendar_failures [:suspicious_bulk_deletion, :unreadable_calendar_data]
+
   @doc """
   Fetches every configured path in full, then reconciles any that went
   missing.
@@ -57,11 +60,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   404s across all paths so the missing-path decision is made once with the
   full picture rather than per path.
 
-  The exception is the deletion circuit breaker's refusal: it concerns one
-  calendar's listing and leaves that calendar's cache as it was, so the walk
-  carries on with the remaining paths and reports the refusal once it ends.
-  Halting there would leave every later calendar unsynced for as long as the
-  breaker holds.
+  The exceptions are the deletion circuit breaker's refusal and a listing whose
+  events could not be read: each concerns one calendar's listing and leaves that
+  calendar's cache as it was, so the walk carries on with the remaining paths
+  and reports the failure once it ends. Halting there would leave every later
+  calendar unsynced for as long as that one listing stays bad.
   """
   @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) :: result()
   def each_path(_integration, %{calendar_paths: []}, _sync_path),
@@ -71,10 +74,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     {status, missing} =
       Enum.reduce_while(client.calendar_paths, {:ok, []}, fn path, {status, missing} ->
         case sync_path.(path) do
-          :ok -> {:cont, {status, missing}}
-          :not_found -> {:cont, {status, [path | missing]}}
-          {:error, :suspicious_bulk_deletion} = refused -> {:cont, {refused, missing}}
-          error -> {:halt, {error, missing}}
+          :ok ->
+            {:cont, {status, missing}}
+
+          :not_found ->
+            {:cont, {status, [path | missing]}}
+
+          {:error, reason} = error when reason in @one_calendar_failures ->
+            {:cont, {error, missing}}
+
+          error ->
+            {:halt, {error, missing}}
         end
       end)
 

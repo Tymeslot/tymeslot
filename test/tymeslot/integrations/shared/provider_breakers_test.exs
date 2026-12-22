@@ -6,9 +6,11 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
   import ExUnit.CaptureLog
 
   alias Tymeslot.Infrastructure.CircuitBreaker
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
+  alias Tymeslot.Test.LogCapture
 
   @registry Tymeslot.Infrastructure.CircuitBreakerRegistry
 
@@ -193,6 +195,64 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
 
       assert {:ok, :ran} =
                ProviderBreakers.call_with_host(:video, :mirotalk, host, fn -> {:ok, :ran} end)
+    end
+  end
+
+  describe "log lines of a host breaker" do
+    # Captured from every process: the breaker logs from its own. The host is
+    # this test's alone, so no other test's line can carry it.
+    test "carry the host's fingerprint, never the host" do
+      LogCapture.attach()
+      host = unique_host()
+      fingerprint = Redactor.fingerprint(host)
+
+      trip(:calendar, :caldav, host)
+
+      assert {:error, :circuit_open} =
+               ProviderBreakers.call_with_host(:calendar, :caldav, host, fn -> {:ok, :ran} end)
+
+      # Answered after the breaker has logged its opening.
+      ProviderBreakers.status(:calendar, :caldav, host)
+      lines = LogCapture.drain()
+
+      assert Enum.filter(lines, &(LogCapture.dump(&1) =~ host)) == []
+
+      named = for line <- lines, LogCapture.dump(line) =~ fingerprint, do: line
+      messages = Enum.map(named, &LogCapture.message_text(&1.msg))
+
+      for message <- [
+            "Host operation failed",
+            "Host circuit breaker open",
+            "Circuit breaker opening - threshold exceeded",
+            "Circuit breaker state changed"
+          ] do
+        assert message in messages
+      end
+    end
+
+    test "leave the host out of the exit of a breaker that died" do
+      host = unique_host()
+      {:via, Registry, {@registry, key}} = ProviderBreakers.name(:calendar, :caldav, host)
+      test_pid = self()
+
+      spawn(fn ->
+        {:ok, _pid} = Registry.register(@registry, key, nil)
+        send(test_pid, :registered)
+
+        receive do
+          {:"$gen_call", _from, _request} -> exit(:boom)
+        end
+      end)
+
+      assert_receive :registered
+      LogCapture.attach(scope: :test)
+
+      assert {:error, :circuit_breaker_error} =
+               ProviderBreakers.call_with_host(:calendar, :caldav, host, fn -> {:ok, :ran} end)
+
+      event = LogCapture.await_log("Host circuit breaker error")
+      assert event.meta.error == ":boom"
+      assert event.meta.host == Redactor.fingerprint(host)
     end
   end
 

@@ -297,6 +297,106 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
     end
   end
 
+  describe "a calendar listed without its events' data" do
+    # Path 1 answers every resource with no calendar data; path 2 is healthy.
+    defp withhold_path1(conn) do
+      if conn.request_path == path1() do
+        conn
+        |> Conn.put_resp_header("content-type", "application/xml")
+        |> Conn.send_resp(
+          207,
+          caldav_report_xml([{"#{path1()}a.ics", ""}, {"#{path1()}b.ics", ""}])
+        )
+      else
+        respond_to_dual_paths(conn)
+      end
+    end
+
+    # Older than the deletion breaker's grace period, after which an empty
+    # listing is believed and its events are deleted.
+    defp cache_unconfirmed_for_two_days(integration, uids) do
+      insert_confirmed_events(integration, path1(), uids)
+
+      Repo.update_all(
+        from(e in ProviderCalendarEventSchema,
+          where: e.calendar_integration_id == ^integration.id
+        ),
+        set: [synced_at: DateTime.add(DateTime.utc_now(:microsecond), -2, :day)]
+      )
+    end
+
+    test "fails the cycle, keeps its cached events and still syncs the others", %{
+      integration: integration
+    } do
+      cache_unconfirmed_for_two_days(integration, ["a@test", "b@test"])
+      ReqTest.stub(:tymeslot_http, &withhold_path1/1)
+
+      assert {:error, :unreadable_calendar_data} = CalDAVSync.run(integration, true)
+      assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
+    end
+
+    test "caches the events when the server gives their data by href", %{
+      integration: integration
+    } do
+      cache_unconfirmed_for_two_days(integration, ["a@test", "gone@test"])
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+
+        if body =~ "calendar-multiget" do
+          conn
+          |> Conn.put_resp_header("content-type", "application/xml")
+          |> Conn.send_resp(
+            207,
+            caldav_report_xml([
+              {"#{path1()}a.ics", upcoming_ical("a@test")},
+              {"#{path1()}b.ics", upcoming_ical("b@test")}
+            ])
+          )
+        else
+          withhold_path1(conn)
+        end
+      end)
+
+      assert :ok = CalDAVSync.run(integration, true)
+      assert cached_uids(integration) == ["a@test", "b@test", "event-from-path2@test"]
+    end
+
+    defp upcoming_ical(uid) do
+      day = DateTime.utc_now() |> DateTime.add(1, :day) |> Calendar.strftime("%Y%m%d")
+
+      """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:#{uid}
+      DTSTART:#{day}T100000Z
+      DTEND:#{day}T110000Z
+      SUMMARY:Upcoming
+      END:VEVENT
+      END:VCALENDAR
+      """
+    end
+
+    test "ends the job without a retry, telling the owner", %{integration: integration} do
+      cache_unconfirmed_for_two_days(integration, ["a@test", "b@test"])
+      ReqTest.stub(:tymeslot_http, &withhold_path1/1)
+
+      assert {:discard, reason} =
+               perform_job(SyncCalDavCalendarWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "force_full_fetch" => true
+               })
+
+      assert SyncCalDavCalendarWorker.expected_outcome?(reason)
+
+      assert {:ok, %{needs_reauth: false, sync_error: sync_error, last_full_sync_at: nil}} =
+               CalendarIntegrationQueries.get(integration.id)
+
+      assert sync_error =~ "could not understand"
+    end
+  end
+
   test "a server that does not answer is the cycle's outcome", %{integration: integration} do
     ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
 

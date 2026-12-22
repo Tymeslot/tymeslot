@@ -5,17 +5,13 @@ defmodule Tymeslot.Infrastructure.ResponseTooLargeError do
   the budget, so the oversized body is never fully held in memory.
   """
 
-  alias Tymeslot.Infrastructure.HTTPClient
-
-  # `message/1` reduces the URL to an origin, but a caller logging this struct
-  # with `inspect/1` bypasses `message/1` entirely and would print the whole
-  # URL, secrets in the path included.
+  # The URL can carry a secret in its path, so neither `inspect/1` nor
+  # `message/1` prints it. The message also reaches users, in the video
+  # connection tests.
   @derive {Inspect, except: [:url]}
   defexception [:url, :max_bytes]
 
   @impl Exception
-  def message(%__MODULE__{url: url, max_bytes: max_bytes}) do
-    origin = HTTPClient.log_safe_origin(url)
-    "response from #{origin} exceeded the #{max_bytes} byte limit"
-  end
+  def message(%__MODULE__{max_bytes: max_bytes}),
+    do: "response exceeded the #{max_bytes} byte limit"
 end

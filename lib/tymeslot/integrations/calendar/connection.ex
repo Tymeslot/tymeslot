@@ -47,7 +47,11 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
     result =
       with {:ok, provider_atom} <- ProviderConfig.parse_known(provider),
            {:ok, provider_module} <- ProviderRegistry.get_provider(provider_atom) do
-        config = provider_atom |> to_probe_config(integration) |> past_breaker(scope)
+        config =
+          provider_atom
+          |> to_probe_config(integration)
+          |> past_breaker(scope)
+          |> put_scope(scope)
 
         provider_module
         |> ConnectionProbe.probe_provider(integration,
@@ -120,6 +124,9 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
       ProviderConfig.ews?(provider_atom) ->
         ExchangeClientConfig.new(integration)
 
+      ProviderConfig.subscription?(provider_atom) ->
+        Map.take(integration, [:subscription_url, :redirect_port_rule_exempt])
+
       true ->
         integration
     end
@@ -136,6 +143,12 @@ defmodule Tymeslot.Integrations.Calendar.Connection do
     do: %{config | skip_breaker: true}
 
   defp past_breaker(config, _scope), do: config
+
+  # Tells the providers whose scheduled probe is a cheaper one than the test a
+  # person runs which of the two this is. The struct configs (OAuth, Exchange)
+  # have one probe for both.
+  defp put_scope(config, _scope) when is_struct(config), do: config
+  defp put_scope(config, scope), do: Map.put(config, :connection_test_scope, scope)
 
   # Copy for the reader of an `:interactive` test, per `test_connection/2`.
   # Everything else is passed through: a `:background` probe wants the reason

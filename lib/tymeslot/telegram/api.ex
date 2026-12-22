@@ -56,7 +56,7 @@ defmodule Tymeslot.Telegram.API do
   # `Tymeslot.Infrastructure.ResponseTooLargeError`, whose struct carries the
   # full request URL, and the bot token lives in that URL's path. Exceptions
   # already define a redacted `message/1` (`ResponseTooLargeError.message/1`
-  # prints scheme and host only); anything else falls back to `inspect/1`,
+  # leaves the URL out); anything else falls back to `inspect/1`,
   # which is safe only because no other shape reaching this branch carries a
   # URL today.
   defp redact_error(reason) when is_exception(reason), do: Exception.message(reason)

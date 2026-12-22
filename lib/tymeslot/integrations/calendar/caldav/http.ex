@@ -129,8 +129,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
 
   Options:
 
-    * `:depth` — the WebDAV Depth header, default `"1"`. A sync-collection
-      REPORT must pass `"0"`; see RFC 6578, Section 3.2.
+    * `:depth` — the WebDAV Depth header, default `"1"`; `nil` sends none. A
+      sync-collection REPORT must pass `"0"`; see RFC 6578, Section 3.2.
     * `:status_overrides` — a `%{status => reason}` map applied before the
       shared table, for statuses that mean something specific to the report
       being sent (410 as an expired sync token, say).
@@ -142,10 +142,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   @spec report(String.t(), String.t(), String.t(), String.t(), keyword()) ::
           {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
   def report(url, username, password, body, opts \\ []) do
-    extra_headers = [
-      {"Content-Type", "application/xml; charset=utf-8"},
-      {"Depth", Keyword.get(opts, :depth, "1")}
-    ]
+    depth_header =
+      case Keyword.get(opts, :depth, "1") do
+        nil -> []
+        depth -> [{"Depth", depth}]
+      end
+
+    extra_headers = [{"Content-Type", "application/xml; charset=utf-8"} | depth_header]
 
     request_opts =
       opts

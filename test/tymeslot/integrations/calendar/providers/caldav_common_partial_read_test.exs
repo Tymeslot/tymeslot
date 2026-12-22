@@ -47,7 +47,14 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommonPartialReadTest d
   for {label, answer} <- [
         {"a timeout", {:error, %Req.TransportError{reason: :timeout}}},
         {"a response past the read cap", {:error, %ResponseTooLargeError{}}},
-        {"a refusal", {:ok, %Req.Response{status: 403, body: ""}}}
+        {"a refusal", {:ok, %Req.Response{status: 403, body: ""}}},
+        {"events listed without their data",
+         {:ok,
+          %Req.Response{
+            status: 207,
+            body:
+              ~s(<D:multistatus xmlns:D="DAV:"><D:response><D:href>/a.ics</D:href></D:response></D:multistatus>)
+          }}}
       ] do
     @answer answer
 
@@ -57,6 +64,25 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommonPartialReadTest d
       assert {:error, %Outcome{succeeded: 1, failed: [%{source: @unreadable}]}} =
                CaldavCommon.get_events(client, f, t)
     end
+  end
+
+  test "a calendar listed without its data is read by href", %{client: client, range: {f, t}} do
+    withheld =
+      ~s(<D:multistatus xmlns:D="DAV:"><D:response><D:href>/a.ics</D:href></D:response></D:multistatus>)
+
+    stub(Tymeslot.HTTPClientMock, :request, fn :report, url, body, _headers, _opts ->
+      answer =
+        cond do
+          URI.parse(url).path == @readable -> multistatus("busy-on-readable")
+          body =~ "calendar-multiget" -> multistatus("busy-by-href")
+          true -> withheld
+        end
+
+      {:ok, %Req.Response{status: 207, body: answer}}
+    end)
+
+    assert {:ok, events} = CaldavCommon.get_events(client, f, t)
+    assert Enum.sort(Enum.map(events, & &1.uid)) == ["busy-by-href", "busy-on-readable"]
   end
 
   test "a calendar that cannot be read is logged against its integration and provider", %{

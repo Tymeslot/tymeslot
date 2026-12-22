@@ -36,7 +36,8 @@ defmodule Tymeslot.Infrastructure.HTTPClientResponseCapTest do
       assert {:error, %ResponseTooLargeError{max_bytes: 1024} = error} =
                HTTPClient.get("http://localhost/big", [], max_response_bytes: 1024)
 
-      assert Exception.message(error) =~ "exceeded the 1024 byte limit"
+      # Shown to users by the video connection tests, so it names no host.
+      assert Exception.message(error) == "response exceeded the 1024 byte limit"
     end
 
     test "the budget applies to every method, not just GET" do

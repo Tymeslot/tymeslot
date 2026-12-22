@@ -152,6 +152,8 @@ defmodule Tymeslot.Application do
           # Booking-analytics dashboard cache
           Tymeslot.Analytics.MetricsCache,
           Tymeslot.Integrations.Calendar.Shared.DiscoveryCache,
+          # What each subscribed feed looked like when it was last read
+          Tymeslot.Integrations.Calendar.Ics.FeedValidators,
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},

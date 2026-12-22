@@ -32,6 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
+  alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
   alias Tymeslot.Utils.UriUtils
 
   require Logger
@@ -220,7 +221,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
 
       {:error, reason} ->
         Logger.warning("CalDAV series move could not take back a copy made from a stale series",
-          copy_url: created.url,
+          copy_url: HttpLogging.loggable_url(created.url, include_path: true),
           reason: LogFormat.reason(reason)
         )
 
@@ -354,7 +355,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
 
       {:error, reason} ->
         Logger.warning("CalDAV series split left its following occurrences behind",
-          tail_url: tail_url,
+          tail_url: HttpLogging.loggable_url(tail_url, include_path: true),
           reason: LogFormat.reason(reason)
         )
     end

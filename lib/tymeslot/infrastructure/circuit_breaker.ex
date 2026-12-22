@@ -36,6 +36,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   require Logger
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Metrics
 
@@ -189,7 +190,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   catch
     kind, reason ->
       Logger.error("Circuit breaker caught a non-local exit",
-        name: breaker_name,
+        name: HostLabel.process_name(breaker_name),
         kind: kind,
         reason: LogFormat.reason(reason)
       )
@@ -292,7 +293,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   @impl GenServer
   def handle_cast(:reset, state) do
-    Logger.info("Circuit breaker reset", name: state.name)
+    Logger.info("Circuit breaker reset", name: HostLabel.process_name(state.name))
 
     new_state = %{
       state
@@ -325,7 +326,10 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
         {:allow, maybe_reset_window(state, now)}
 
       :half_open ->
-        Logger.info("Circuit breaker transitioning to half-open", name: state.name)
+        Logger.info("Circuit breaker transitioning to half-open",
+          name: HostLabel.process_name(state.name)
+        )
+
         track_state(state, :open, :half_open)
         {:allow, %{start_half_open_round(state, now) | status: :half_open}}
 
@@ -337,7 +341,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       # again.
       :new_round ->
         Logger.warning("Circuit breaker half-open round stalled, probing again",
-          name: state.name
+          name: HostLabel.process_name(state.name)
         )
 
         {:allow, start_half_open_round(state, now)}
@@ -394,7 +398,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
     if new_state.failure_count >= new_state.config.failure_threshold do
       Logger.error("Circuit breaker opening - threshold exceeded",
-        name: state.name,
+        name: HostLabel.process_name(state.name),
         failures: new_state.failure_count,
         threshold: new_state.config.failure_threshold
       )
@@ -412,7 +416,10 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     successes = state.half_open_successes + 1
 
     if successes >= state.config.half_open_requests do
-      Logger.info("Circuit breaker closing - successful recovery", name: state.name)
+      Logger.info("Circuit breaker closing - successful recovery",
+        name: HostLabel.process_name(state.name)
+      )
+
       track_state(state, :half_open, :closed)
 
       %{
@@ -433,7 +440,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   defp record_outcome(:failure, %State{status: :half_open} = state) do
     Logger.warning("Circuit breaker returning to open - half-open test failed",
-      name: state.name
+      name: HostLabel.process_name(state.name)
     )
 
     track_state(state, :half_open, :open, opening_detail(state))
@@ -585,7 +592,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   @impl GenServer
   def handle_info(:timeout, state) do
-    Logger.info("Circuit breaker stopping due to inactivity", name: state.name)
+    Logger.info("Circuit breaker stopping due to inactivity",
+      name: HostLabel.process_name(state.name)
+    )
 
     # Only reachable when this breaker was started with a finite
     # `:idle_timeout` (the dynamically started per-host breakers). `restart:
@@ -608,7 +617,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     # No reply is routed here, because protected work runs in the caller; a
     # stray message must not take the breaker down.
     Logger.debug("Circuit breaker received unexpected message",
-      name: state.name,
+      name: HostLabel.process_name(state.name),
       message: LogFormat.reason(msg)
     )
 

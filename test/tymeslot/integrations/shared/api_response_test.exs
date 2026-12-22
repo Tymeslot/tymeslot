@@ -81,6 +81,67 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
              ApiResponse.handle(status(410), label: "Test", custom: custom)
   end
 
+  describe "the log line of an unmodelled status" do
+    @mailbox "3f2b8c1e-9d47-4a60-b1c5-7e8f90a1b2c3"
+
+    defp logged(response, opts \\ []) do
+      LogCapture.attach(scope: :test)
+      ApiResponse.handle_tagged(response, [label: "Graph"] ++ opts)
+      LogCapture.await_log("Provider API error")
+    end
+
+    test "carries a Graph error's code and message, without its identifiers" do
+      hex_dump = String.duplicate("0A1b", 20)
+
+      body =
+        Jason.encode!(%{
+          error: %{
+            code: "ErrorMailboxStoreUnavailable",
+            message: "Mailbox #{@mailbox} of jane@example.com is unavailable: #{hex_dump}",
+            innerError: %{server: "AM0PR01MB1234", database: @mailbox}
+          }
+        })
+
+      event = logged(status(503, body))
+
+      assert event.meta.error_code == "ErrorMailboxStoreUnavailable"
+
+      assert event.meta.error_message ==
+               "Mailbox [GUID] of j***@example.com is unavailable: [GUID]"
+
+      dump = LogCapture.dump(event)
+      refute dump =~ @mailbox
+      refute dump =~ "AM0PR01MB1234"
+      refute Map.has_key?(event.meta, :body)
+    end
+
+    test "carries a Google error's status name rather than its number" do
+      body = ~s({"error":{"code":503,"status":"UNAVAILABLE","message":"Try again later."}})
+      event = logged(status(503, body))
+
+      assert event.meta.error_code == "UNAVAILABLE"
+      assert event.meta.error_message == "Try again later."
+    end
+
+    test "carries the first 200 bytes of a body that is not JSON" do
+      event = logged(status(502, "<html>#{@mailbox}" <> String.duplicate("x y", 300)))
+
+      assert "<html>[GUID]x yx y" <> _rest = event.meta.body
+      assert event.meta.body =~ ~r/\.\.\. \[TRUNCATED\]\z/
+      assert byte_size(event.meta.body) == 200 + byte_size("... [TRUNCATED]")
+    end
+
+    test "carries the start of a JSON body with no error object" do
+      event = logged(status(500, ~s({"message":"Room service is down"})))
+      assert event.meta.body =~ "Room service is down"
+    end
+
+    test "keeps the caller's level" do
+      assert %{level: :warning} = logged(status(400, "nope"), log_level: :warning)
+      assert %{level: :error} = logged(status(400, "nope"))
+    end
+  end
+
   describe "handle_tagged/2" do
     defp tagged(response, opts \\ []) do
       {result, _log} =

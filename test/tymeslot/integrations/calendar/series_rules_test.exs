@@ -337,6 +337,20 @@ defmodule Tymeslot.Integrations.Calendar.SeriesRulesTest do
       assert stored_rule(integration, master_id).rule == "FREQ=DAILY"
     end
 
+    # An iCalendar UID is the creating client's own, of any length.
+    test "stores and stamps the rule of a master whose iCalendar UID is longer than 255 characters",
+         %{integration: integration} do
+      ical_uid = String.duplicate("0", 300)
+      read = reader(%{"master-1" => {:ok, Map.put(found("FREQ=DAILY"), :ical_uid, ical_uid)}})
+      event = occurrence(integration, "occ-1", "master-1")
+      {:ok, 1} = Sync.upsert_cache(integration, [event])
+
+      SeriesRules.refresh(integration.id, [event], read)
+
+      assert rule_of(integration, "occ-1") == "FREQ=DAILY"
+      assert SeriesRules.ical_uid(integration.id, "master-1") == ical_uid
+    end
+
     test "skips a read it cannot store and goes on to the next", %{integration: integration} do
       read =
         reader(%{

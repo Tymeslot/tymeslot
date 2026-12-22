@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
   import Mox
 
   alias Tymeslot.HTTPClientMock
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.Exchange.{Client, Requests, Soap}
   alias Tymeslot.Test.LogCapture
 
@@ -105,6 +106,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       event = LogCapture.await_log("unhandled status")
 
       assert LogCapture.user_metadata(event).body =~ "request filtering module"
+    end
+
+    test "logs an unmodelled status without naming the customer's server" do
+      LogCapture.attach()
+      respond_with(415, "")
+
+      assert {:error, {:unexpected_status, 415}} =
+               Client.call(
+                 config(base_url: "https://mail.acme-corp.example/EWS/Exchange.asmx"),
+                 "<m:FindFolder/>"
+               )
+
+      event = LogCapture.await_log("unhandled status")
+
+      assert LogCapture.user_metadata(event).endpoint ==
+               "https://" <> Redactor.fingerprint("mail.acme-corp.example")
+
+      logged = Enum.map_join([event | LogCapture.drain()], "\n", &LogCapture.dump/1)
+      refute logged =~ "acme-corp"
     end
 
     test "maps a 5xx that is not a fault to :server_error" do
@@ -368,7 +388,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
 
       logged = Enum.map_join(LogCapture.drain(), "\n", &LogCapture.dump/1)
 
-      assert logged =~ "https://exchange.corp"
+      assert logged =~ "https://" <> Redactor.fingerprint("exchange.corp")
+      refute logged =~ "exchange.corp"
       refute logged =~ leak_canary()
       refute logged =~ "svc:"
     end

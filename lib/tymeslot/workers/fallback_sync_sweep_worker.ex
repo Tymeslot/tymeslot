@@ -16,9 +16,13 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   transaction around the walk: each page is decided and enqueued before the
   next is read, so the sweep holds one page in memory however many
   integrations there are, and each job is visible as soon as it is
-  inserted. Each page's jobs are scheduled one second after the previous
-  page's via `scheduled_at`, to avoid thundering-herd load on provider APIs
-  and the database without blocking the queue slot.
+  inserted.
+
+  The jobs are spread over the following minute (`@spread_seconds`) rather
+  than all falling due at once, since the queue they run on also carries the
+  calendar writes of bookings being made. An integration's place in that
+  minute follows from its id, so consecutive sweeps sync it at an even
+  interval.
   """
 
   use Oban.Worker,
@@ -39,7 +43,11 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   @batch_size 50
-  @batch_stagger_seconds 1
+
+  # Kept short because a provider webhook arriving while the sweep's job for
+  # the same integration waits is folded into that job (the sync workers are
+  # unique per integration), and so waits out the rest of the minute with it.
+  @spread_seconds 60
 
   # Spread forced full-fetch jobs over the next 15 minutes to avoid thundering
   # herd on CalDAV servers.
@@ -49,7 +57,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   def perform(%Oban.Job{}) do
     now = Clock.utc_now()
     paused_ids = SyncGating.paused_integration_ids(:calendar)
-    counts = sweep_pages(0, 0, %{}, now, paused_ids)
+    counts = sweep_pages(0, %{}, now, paused_ids)
 
     Logger.info("FallbackSyncSweep complete",
       google_scheduled: Map.get(counts, :google, 0),
@@ -71,24 +79,24 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
   # inserted before the next is read, outside any transaction: an insert made
   # inside one would hold Oban's unique lock for the job until the whole sweep
   # committed, so an owner's Refresh or a webhook enqueue for the same
-  # integration would meet it as a conflict and be dropped, and the staggered
-  # jobs would stay invisible until the end.
+  # integration would meet it as a conflict and be dropped, and the jobs would
+  # stay invisible until the end.
   # ---------------------------------------------------------------------------
 
-  defp sweep_pages(after_id, batch_index, counts, now, paused_ids) do
+  defp sweep_pages(after_id, counts, now, paused_ids) do
     case CalendarIntegrationQueries.list_active_page(after_id, @batch_size) do
       [] ->
         counts
 
       page ->
         counts =
-          Map.merge(counts, flush(page, batch_index, now, paused_ids), fn _key, a, b -> a + b end)
+          Map.merge(counts, flush(page, now, paused_ids), fn _key, a, b -> a + b end)
 
-        sweep_pages(List.last(page).id, batch_index + 1, counts, now, paused_ids)
+        sweep_pages(List.last(page).id, counts, now, paused_ids)
     end
   end
 
-  defp flush(page, batch_index, now, paused_ids) do
+  defp flush(page, now, paused_ids) do
     {paused, batch} = Enum.split_with(page, &MapSet.member?(paused_ids, &1.id))
 
     caldav = Enum.filter(batch, &(group(&1) == :caldav))
@@ -101,7 +109,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
     due = Enum.filter(batch, &SyncSchedule.due?(&1, now))
 
     due
-    |> Enum.filter(&(enqueue(&1, batch_index, now) == :ok))
+    |> Enum.filter(&(enqueue(&1, now) == :ok))
     |> Enum.frequencies_by(&group/1)
     |> Map.merge(
       %{
@@ -126,23 +134,14 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorker do
     end
   end
 
-  # Each batch after the first is scheduled a second after the one before it
-  # rather than slept between, for the same pacing against provider APIs and
-  # the database without holding the sweep's queue slot.
-  defp enqueue(integration, batch_index, now) do
+  defp enqueue(integration, now) do
     {:ok, %{worker: worker_module}} = SyncSchedule.schedule(integration)
-    args = %{"calendar_integration_id" => integration.id}
 
-    opts =
-      if batch_index > 0,
-        do: [scheduled_at: DateTime.add(now, batch_index * @batch_stagger_seconds, :second)],
-        else: []
-
-    insert(
-      worker_module.new(args, opts),
-      integration,
-      "Failed to enqueue worker in fallback sweep"
+    %{"calendar_integration_id" => integration.id}
+    |> worker_module.new(
+      scheduled_at: DateTime.add(now, rem(integration.id, @spread_seconds), :second)
     )
+    |> insert(integration, "Failed to enqueue worker in fallback sweep")
   end
 
   defp insert(changeset, integration, failure) do

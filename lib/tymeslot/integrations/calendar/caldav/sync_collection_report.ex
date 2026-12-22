@@ -170,9 +170,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
     {changed, withheld} = Enum.split_with(present, &(&1.calendar_data != ""))
 
     if withheld == [] do
-      events = Enum.flat_map(changed, &parse_event/1)
+      {unparseable, parsed} =
+        changed |> Enum.map(&parse_event/1) |> Enum.split_with(&(&1 == :unparseable))
 
-      {:ok, {events, Enum.map(removed, & &1.href), new_sync_token}}
+      if unparseable != [] do
+        Logger.warning("CalDAV sync-collection response held events that are not iCalendar",
+          unparseable_count: length(unparseable),
+          changed_count: length(changed)
+        )
+      end
+
+      {:ok, {Enum.concat(parsed), Enum.map(removed, & &1.href), new_sync_token}}
     else
       Logger.warning("CalDAV sync-collection response withheld event data",
         withheld_count: length(withheld),
@@ -214,8 +222,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
           })
         )
 
-      {:error, _reason} ->
+      {:error, :no_events} ->
         []
+
+      {:error, _reason} ->
+        :unparseable
     end
   end
 

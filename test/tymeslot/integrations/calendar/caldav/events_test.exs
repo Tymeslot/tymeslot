@@ -2,7 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
   use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
+  alias Tymeslot.Test.LogCapture
 
   @caldav_client %{
     base_url: "https://caldav.example.com",
@@ -98,6 +100,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
         |> Conn.send_resp(200, "<D:multistatus xmlns:D=\"DAV:\"/>")
       end)
 
+      LogCapture.attach(scope: :test)
+
       assert {:ok, []} =
                Events.fetch_events(
                  @caldav_client,
@@ -106,6 +110,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsTest do
                  ~U[2026-03-01 00:00:00Z],
                  skip_breaker: true
                )
+
+      # The answer is logged without naming the customer's server or account.
+      event = LogCapture.await_log("CalDAV REPORT returned unexpected status")
+
+      assert event.meta.url ==
+               "https://#{Redactor.fingerprint("caldav.example.com")}/calendars/" <>
+                 "#{Redactor.fingerprint("user")}/#{Redactor.fingerprint("personal")}/"
     end
 
     test "sends REPORT to server-root-relative path regardless of base_url path depth" do

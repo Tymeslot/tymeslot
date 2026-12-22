@@ -106,6 +106,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"
   @server_unreachable "CalDAV server did not respond; the next scheduled sync will retry"
   @too_large "CalDAV server returned more data than Tymeslot can process at once"
+  @unreadable_data "CalDAV server listed events without readable calendar data; the cached events are kept and the next scheduled sync will retry"
   @free_busy_unreadable "A CalDAV calendar shared as busy times only could not be read; its last busy times are kept and the next scheduled sync will retry"
   @server_refused "CalDAV server refused the sync request"
 
@@ -126,6 +127,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @server_error,
         @server_unreachable,
         @too_large,
+        @unreadable_data,
         @free_busy_unreadable
       ] or reason == ReauthHandling.discard_reason() or refusal?(reason)
 
@@ -299,6 +301,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # health check surfaces the integration.
   defp handle_sync_result({:error, :response_too_large}, _integration),
     do: {:discard, @too_large}
+
+  # The server listed events but sent none of them in a readable form. An
+  # immediate retry gets the same listing, and no operator can change what the
+  # server sends. The cached events stay as they are, and the health check
+  # surfaces the integration.
+  defp handle_sync_result({:error, :unreadable_calendar_data}, _integration),
+    do: {:discard, @unreadable_data}
 
   # A calendar shared as busy times only that would not answer its
   # free-busy-query. Never a reason to reconnect: a 403 there means the share
