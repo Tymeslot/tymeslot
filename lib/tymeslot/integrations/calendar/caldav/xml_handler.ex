@@ -201,54 +201,92 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
 
   @doc """
   Parses a calendar-query response containing events.
+
+  A resource whose calendar data is missing or is not iCalendar is skipped, and
+  the skipped ones are logged once per response, with `log_context`. When the
+  server listed resources and none of them could be read, the answer is
+  `{:error, :unreadable_calendar_data}`: those events exist but are unknown,
+  and an empty list would have the sync delete them and cancel the meetings
+  linked to them. A resource that is iCalendar but holds no `VEVENT` was read.
   """
-  @spec parse_calendar_query(String.t()) :: {:ok, list(parsed_event())} | {:error, String.t()}
-  def parse_calendar_query(xml_body) do
+  @spec parse_calendar_query(String.t(), keyword()) ::
+          {:ok, list(parsed_event())} | {:error, :unreadable_calendar_data | String.t()}
+  def parse_calendar_query(xml_body, log_context \\ []) do
     doc = parse_with_security(xml_body, CalDAVBase.max_report_bytes())
 
     # Use namespace-agnostic XPath throughout — CalDAV servers use many different
     # namespace prefixes (D:, d:, no prefix, C:, cal:, etc.). local-name() matching
     # is the only portable approach across all server implementations.
-    events =
+    {readable, unreadable} =
       doc
       |> SafeXml.xpath(
         ~x"//*[local-name()='response']"l,
         href: ~x"./*[local-name()='href']/text()"s,
         etag: ~x".//*[local-name()='getetag']/text()"s,
+        statuses: ~x".//*[local-name()='status']/text()"sl,
         calendar_data: ~x".//*[local-name()='calendar-data']/text()"s
       )
-      # One response, one calendar resource, but not one event: a recurring
-      # event's resource holds the master VEVENT plus one per occurrence edited
-      # on its own. Keeping only the first dropped whichever of those the
-      # server happened to list second, and RFC 5545 fixes no order — so either
-      # an edited occurrence vanished, or it became the only cached row for the
-      # series and the master and its siblings vanished instead.
-      |> Enum.flat_map(fn event ->
-        case parse_ical_data(event.calendar_data) do
-          {:ok, events} ->
-            Enum.map(
-              events,
-              &Map.merge(&1, %{
-                href: event.href,
-                etag: clean_etag(event.etag),
-                # Preserve the raw VCALENDAR body so it can be stored alongside
-                # the parsed fields and re-parsed in place after a parser fix.
-                # It is the whole resource, so every VEVENT in it carries the
-                # same document.
-                raw_ical: event.calendar_data
-              })
-            )
+      |> Enum.map(&{&1, ICalParser.parse(&1.calendar_data)})
+      |> Enum.split_with(&match?({_resource, {:ok, _events}}, &1))
 
-          {:error, _reason} ->
-            []
-        end
-      end)
+    log_unreadable(Enum.map(unreadable, &elem(&1, 0)), length(readable), log_context)
 
-    {:ok, events}
+    if readable == [] and unreadable != [] do
+      {:error, :unreadable_calendar_data}
+    else
+      {:ok, Enum.flat_map(readable, &resource_events/1)}
+    end
   rescue
     e ->
       Logger.error("XML parsing error", error: LogFormat.reason(e))
       {:error, "Failed to parse calendar query response"}
+  end
+
+  # One response, one calendar resource, but not one event: a recurring event's
+  # resource holds the master VEVENT plus one per occurrence edited on its own,
+  # in an order RFC 5545 does not fix, so every one of them is kept.
+  defp resource_events({resource, {:ok, events}}) do
+    Enum.map(
+      events,
+      &Map.merge(&1, %{
+        href: resource.href,
+        etag: clean_etag(resource.etag),
+        # Preserve the raw VCALENDAR body so it can be stored alongside
+        # the parsed fields and re-parsed in place after a parser fix.
+        # It is the whole resource, so every VEVENT in it carries the
+        # same document.
+        raw_ical: resource.calendar_data
+      })
+    )
+  end
+
+  defp log_unreadable([], _readable_count, _log_context), do: :ok
+
+  # The counts, sizes and statuses tell a server that withholds the data from
+  # one that sends something else. The bodies are the owner's calendar and are
+  # never logged.
+  defp log_unreadable(unreadable, readable_count, log_context) do
+    Logger.warning(
+      "CalDAV calendar-query returned resources without readable calendar data",
+      Keyword.merge(log_context,
+        response_count: readable_count + length(unreadable),
+        unreadable_count: length(unreadable),
+        without_data_count: Enum.count(unreadable, &(String.trim(&1.calendar_data) == "")),
+        largest_unreadable_bytes:
+          unreadable |> Enum.map(&byte_size(&1.calendar_data)) |> Enum.max(),
+        unreadable_statuses: unreadable |> Enum.flat_map(&status_codes/1) |> Enum.uniq()
+      )
+    )
+  end
+
+  # Only the code of each status line, since the rest is free text.
+  defp status_codes(%{statuses: statuses}) do
+    Enum.flat_map(statuses, fn status ->
+      case Regex.run(~r/\b[1-5]\d\d\b/, status) do
+        [code] -> [code]
+        nil -> []
+      end
+    end)
   end
 
   @doc """
@@ -554,14 +592,4 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
     |> String.trim()
     |> String.trim("\"")
   end
-
-  defp parse_ical_data(ical_string) when is_binary(ical_string) do
-    case ICalParser.parse(ical_string) do
-      {:ok, [_first | _rest] = events} -> {:ok, events}
-      {:ok, []} -> {:error, "No events found in iCal data"}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  defp parse_ical_data(_invalid_data), do: {:error, "Invalid iCal data"}
 end

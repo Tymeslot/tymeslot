@@ -52,7 +52,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       if valid_ical_format?(content) do
         extract_events(content)
       else
-        Logger.error("Invalid iCal format")
         {:error, "Invalid iCal format"}
       end
 

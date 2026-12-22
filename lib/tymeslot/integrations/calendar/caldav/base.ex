@@ -117,6 +117,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Base do
           | :rate_limited
           | :network_error
           | :invalid_response
+          # A calendar-query listed resources, and none of them carried
+          # calendar data that could be read.
+          | :unreadable_calendar_data
           # The response body outgrew the request's byte budget and was
           # abandoned mid-transfer.
           | :response_too_large

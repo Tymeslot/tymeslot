@@ -109,6 +109,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
         "The calendar server returned a response Tymeslot could not understand."
       )
 
+  def describe_error(:unreadable_calendar_data), do: describe_error(:invalid_response)
+
   def describe_error(:response_too_large),
     do:
       dgettext_noop(

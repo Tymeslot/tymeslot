@@ -279,7 +279,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReportTest do
       </d:multistatus>
       """
 
-      assert {:ok, {[], [], "token-10"}} = SyncCollectionReport.parse_response(body)
+      log =
+        capture_log(fn ->
+          assert {:ok, {[], [], "token-10"}} = SyncCollectionReport.parse_response(body)
+        end)
+
+      assert log =~ "held events that are not iCalendar"
     end
   end
 

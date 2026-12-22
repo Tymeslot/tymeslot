@@ -47,7 +47,14 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommonPartialReadTest d
   for {label, answer} <- [
         {"a timeout", {:error, %Req.TransportError{reason: :timeout}}},
         {"a response past the read cap", {:error, %ResponseTooLargeError{}}},
-        {"a refusal", {:ok, %Req.Response{status: 403, body: ""}}}
+        {"a refusal", {:ok, %Req.Response{status: 403, body: ""}}},
+        {"events listed without their data",
+         {:ok,
+          %Req.Response{
+            status: 207,
+            body:
+              ~s(<D:multistatus xmlns:D="DAV:"><D:response><D:href>/a.ics</D:href></D:response></D:multistatus>)
+          }}}
       ] do
     @answer answer
 

@@ -64,7 +64,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       calendar_path,
       XmlHandler.build_calendar_query(start_time, end_time),
       opts,
-      {207, &XmlHandler.parse_calendar_query/1}
+      {207, &XmlHandler.parse_calendar_query(&1, log_context(client, calendar_path))}
     )
   end
 
@@ -85,6 +85,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       # Answered with the iCalendar document itself, not a Multi-Status.
       {200, &FreeBusy.parse(&1, calendar_path)}
     )
+  end
+
+  defp log_context(client, calendar_path) do
+    [
+      calendar_integration_id: Map.get(client, :calendar_integration_id),
+      calendar_path: calendar_path
+    ]
   end
 
   # The one REPORT read both fetches share: breaker, retry, size and time
@@ -587,9 +594,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
         case Http.report(url, client.username, client.password, XmlHandler.build_uid_query(uid),
                max_response_bytes: Base.max_report_bytes()
              ) do
-          {:ok, %Req.Response{body: body}} -> XmlHandler.parse_calendar_query(body)
-          {:error, reason} when reason in [:not_found, :gone] -> {:ok, []}
-          {:error, reason} -> {:error, reason}
+          {:ok, %Req.Response{body: body}} ->
+            XmlHandler.parse_calendar_query(body, log_context(client, calendar_path))
+
+          {:error, reason} when reason in [:not_found, :gone] ->
+            {:ok, []}
+
+          {:error, reason} ->
+            {:error, reason}
         end
       end)
 
