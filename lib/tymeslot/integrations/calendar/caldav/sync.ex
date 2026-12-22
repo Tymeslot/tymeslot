@@ -45,6 +45,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
@@ -350,11 +351,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp tier1_delta(integration, client, path, calendar_url, sync_token) do
     case SyncCollectionReport.fetch(client, calendar_url, sync_token) do
       {:ok, {events, deleted_hrefs, new_sync_token}} ->
-        Logger.info("CalDAV Tier 1 sync fetched changes",
+        changed_count = length(events)
+        deleted_count = length(deleted_hrefs)
+
+        Logger.log(
+          LogLevel.for_counts([changed_count, deleted_count]),
+          "CalDAV Tier 1 sync fetched changes",
           calendar_integration_id: integration.id,
           calendar_path: path,
-          changed_count: length(events),
-          deleted_count: length(deleted_hrefs)
+          changed_count: changed_count,
+          deleted_count: deleted_count
         )
 
         apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token)

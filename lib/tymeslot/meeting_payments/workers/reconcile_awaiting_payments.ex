@@ -18,6 +18,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
 
@@ -47,7 +48,9 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
         end
       end)
 
-    Logger.info("ReconcileAwaitingPayments sweep complete",
+    Logger.log(
+      LogLevel.for_counts(Map.values(result)),
+      "ReconcileAwaitingPayments sweep complete",
       reconciled: result.reconciled,
       skipped: result.skipped,
       errors: result.errors

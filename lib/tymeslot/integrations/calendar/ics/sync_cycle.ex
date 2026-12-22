@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -63,7 +64,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
              do: FeedValidators.record(integration.id, url, validator)
 
       :not_modified ->
-        mark_synced(integration, "Calendar subscription unchanged")
+        mark_synced(integration, :debug, "Calendar subscription unchanged")
 
       {:error, _reason} = error ->
         error
@@ -116,7 +117,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
         Sync.invalidate_cache_for_user(integration)
         SyncBroadcast.broadcast_cache_update(integration.user_id, Enum.map(events, & &1.uid))
 
-        mark_synced(integration, "Calendar subscription refreshed", event_count: count)
+        mark_synced(
+          integration,
+          LogLevel.for_counts(count),
+          "Calendar subscription refreshed",
+          event_count: count
+        )
 
       {:error, _reason} = error ->
         error
@@ -130,7 +136,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # behind it. Clearing `sync_error` and `needs_reauth` belongs to every
   # provider's successful cycle alike, so `SyncHealth.record_outcome/2` owns
   # that at the job boundary.
-  defp mark_synced(integration, message, metadata \\ []) do
+  defp mark_synced(integration, level, message, metadata \\ []) do
     now = DateTime.utc_now(:second)
 
     attrs = %{
@@ -140,7 +146,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
-        Logger.info(message, [calendar_integration_id: integration.id] ++ metadata)
+        Logger.log(level, message, [calendar_integration_id: integration.id] ++ metadata)
 
       {:error, changeset} ->
         Logger.warning("Failed to persist calendar subscription sync state",

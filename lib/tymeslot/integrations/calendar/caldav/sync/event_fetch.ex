@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
@@ -114,9 +115,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
     case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time) do
       {:ok, events} ->
-        Logger.info("CalDAV full fetch completed",
+        event_count = length(events)
+
+        Logger.log(LogLevel.for_counts(event_count), "CalDAV full fetch completed",
           calendar_integration_id: integration.id,
-          event_count: length(events),
+          event_count: event_count,
           calendar_path: calendar_path
         )
 

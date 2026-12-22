@@ -154,6 +154,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -439,7 +440,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
-        Logger.info("Exchange calendar refreshed",
+        Logger.log(LogLevel.for_counts(count), "Exchange calendar refreshed",
           calendar_integration_id: integration.id,
           event_count: count
         )

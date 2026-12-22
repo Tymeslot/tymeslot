@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
@@ -78,9 +79,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
     case Config.google_calendar_api_module().list_events_incremental(integration) do
       {:ok, %{events: events, next_sync_token: next_sync_token}} ->
-        Logger.info("Incremental Google Calendar sync fetched events",
+        event_count = length(events)
+
+        Logger.log(
+          LogLevel.for_counts(event_count),
+          "Incremental Google Calendar sync fetched events",
           calendar_integration_id: integration.id,
-          event_count: length(events)
+          event_count: event_count
         )
 
         relist =
