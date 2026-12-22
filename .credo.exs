@@ -93,6 +93,26 @@
           {CredoChecks.ThinWrapperFunctions, [priority: :low]},
           {CredoChecks.EmptyFiles, [priority: :low]},
           {CredoChecks.LargeModules, [priority: :low, max_lines: 550, hard_max_lines: 650]},
+          {CredoChecks.WideModules,
+           [
+             priority: :low,
+             max_public_functions: 30,
+             files: %{included: ["lib/"]},
+             allowed_files: [
+               # One small function per bound or limit; splitting the list
+               # would only hide which module holds a value.
+               "lib/tymeslot/validation/constraints.ex",
+               # Predicates over a meeting's two state axes, and the query
+               # counterpart of each. Kept side by side so a status is read the
+               # same way everywhere.
+               "lib/tymeslot/meetings/meeting_state.ex",
+               # One queries module per table: the width is the number of ways
+               # the table is read and written.
+               "lib/tymeslot/meeting_types/meeting_type_queries.ex",
+               "lib/tymeslot/profiles/profile_queries.ex",
+               "lib/tymeslot/integrations/calendar/calendar_integration_queries.ex"
+             ]
+           ]},
           # Suggest ~p/url(~p) in appropriate contexts (conservative by default)
           {CredoChecks.Phoenix.UsePSigil, [priority: :low, mode: :moderate, ignore_tests?: true]},
           {CredoChecks.UseCoreInputs, []},
