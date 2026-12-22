@@ -91,7 +91,7 @@ Identities are processed in batches of 500, each committed together with its own
 bin/tymeslot rpc 'Tymeslot.Release.purge_custom_sender_credentials(notify: false)'
 ```
 
-Purging cannot revoke credentials at the owners' mail providers, nor withdraw the access a user gave at Microsoft, which is why the email asks them to do it. If the Microsoft app's own client secret may have been exposed, replace it in the Microsoft Entra admin centre too.
+Purging cannot revoke credentials at the owners' mail providers, nor withdraw the access a user gave at Microsoft, which is why the email asks them to do it. If the Microsoft app's own client secret may have been exposed, replace it in the Microsoft Entra admin centre too, then set `OUTLOOK_CLIENT_SECRET` to the new value and restart Tymeslot: until then no connected account can renew its access, nor can Outlook calendars.
 
 ## Limits
 
