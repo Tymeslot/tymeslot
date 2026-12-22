@@ -27,8 +27,10 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Provider.Refund
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
   alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings.MeetingListQueries
   alias Tymeslot.Meetings.PlannedSessions
@@ -122,6 +124,64 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
       }
     })
   end
+
+  # The type went an hour ago, and Stripe declined the refund of the dates
+  # still to come.
+  defp share_refund_fails(ctx) do
+    {:ok, _deleted} = MeetingTypes.delete_meeting_type(ctx.type)
+
+    [share] =
+      ctx.payment.id
+      |> RefundQueries.list_for_payment()
+      |> Enum.filter(&(&1.source == :cancellation))
+
+    assert share.amount_cents == @three_dates
+    share |> recorded_earlier(1) |> fails()
+  end
+
+  defp fails(refund), do: refund |> Changeset.change(status: :failed) |> Repo.update!()
+
+  defp recorded_earlier(refund, hours) do
+    refund
+    |> Changeset.change(inserted_at: DateTime.add(refund.inserted_at, -hours, :hour))
+    |> Repo.update!()
+  end
+
+  defp requested_by_host(ctx, cents) do
+    {:ok, refund} =
+      Refunds.request_refund(ctx.payment, cents, :host, host_user_id: ctx.host.user.id)
+
+    refund
+  end
+
+  defp refunded_by_host(ctx, cents) do
+    {:ok, settled, :settled} =
+      ctx |> requested_by_host(cents) |> Refunds.settle_succeeded(made(cents))
+
+    settled
+  end
+
+  defp refunded_in_dashboard(ctx, cents) do
+    :ok = Refunds.reconcile(Repo.reload!(ctx.payment), [made(cents)])
+
+    assert [%{amount_cents: ^cents}] =
+             ctx.payment.id
+             |> RefundQueries.list_for_payment()
+             |> Enum.filter(&(&1.source == :external))
+  end
+
+  defp made(cents) do
+    %Refund{
+      id: "re_#{System.unique_integer([:positive])}",
+      state: :committed,
+      amount_cents: cents,
+      charge_refunded_cents: cents,
+      created_at: DateTime.utc_now(:second)
+    }
+  end
+
+  defp given_back_on_dispute(ctx),
+    do: for({:late_payment, cents} <- refunds_of(ctx.payment), do: cents)
 
   defp refund_jobs, do: length(all_enqueued(worker: ExecuteRefund))
 
@@ -299,6 +359,59 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
 
     assert :ok = dispute_closes(ctx, "won")
     assert refunds_of(ctx.payment) == [{:cancellation, @three_dates}]
+  end
+
+  describe "a dispute won after the share's refund failed" do
+    setup ctx do
+      first_date_held(ctx)
+      :ok
+    end
+
+    test "leaves out what the host refunded by hand since", ctx do
+      share_refund_fails(ctx)
+      refunded_by_host(ctx, 3_000)
+      disputed(ctx)
+
+      assert :ok = dispute_closes(ctx, "won")
+      assert given_back_on_dispute(ctx) == [@three_dates - 3_000]
+    end
+
+    test "leaves out what was refunded in the provider's dashboard since", ctx do
+      share_refund_fails(ctx)
+      refunded_in_dashboard(ctx, 3_000)
+      disputed(ctx)
+
+      assert :ok = dispute_closes(ctx, "won")
+      assert given_back_on_dispute(ctx) == [@three_dates - 3_000]
+    end
+
+    test "gives back nothing once the host refunded the whole share", ctx do
+      share_refund_fails(ctx)
+      refunded_by_host(ctx, @three_dates)
+      disputed(ctx)
+
+      assert :ok = dispute_closes(ctx, "won")
+      assert given_back_on_dispute(ctx) == []
+    end
+
+    test "still counts a host's refund that failed in its turn as owed", ctx do
+      share_refund_fails(ctx)
+      ctx |> requested_by_host(3_000) |> fails()
+      disputed(ctx)
+
+      assert :ok = dispute_closes(ctx, "won")
+      assert given_back_on_dispute(ctx) == [@three_dates]
+    end
+
+    # The share was sized knowing of it: the dates to come are owed on top.
+    test "gives back the whole share beside a refund made before the dates went", ctx do
+      ctx |> refunded_by_host(1_000) |> recorded_earlier(2)
+      share_refund_fails(ctx)
+      disputed(ctx)
+
+      assert :ok = dispute_closes(ctx, "won")
+      assert given_back_on_dispute(ctx) == [@three_dates]
+    end
   end
 
   test "a dispute won on a package still booked gives back nothing", ctx do

@@ -20,6 +20,7 @@ defmodule Tymeslot.MeetingPayments.PackageRefunds do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.Refunds
+  alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
 
   @typedoc "A booked package: its payment and series, and how many of its dates are still to come."
@@ -114,21 +115,33 @@ defmodule Tymeslot.MeetingPayments.PackageRefunds do
   What the close of its dispute leaves to refund of the seat payment
   `payment`, whose cancellation refund is recorded: no limit (`nil`) for a
   single seat, which was to be refunded whole, and for a package the share
-  recorded, less what was given back of it since and what the dispute took.
+  recorded, less what was given back since and what the dispute took.
+
+  Every refund recorded with the share or after it counts, whoever made it: a
+  host whose share refund failed may have refunded by hand, in Tymeslot or in
+  the provider's dashboard. One recorded before does not, since the share was
+  sized with it taken off what was left to refund. What counts is when
+  Tymeslot learnt of it, not when the provider made it.
   """
   @spec owed_after_dispute_cents(BookingPaymentSchema.t()) :: non_neg_integer() | nil
   def owed_after_dispute_cents(%BookingPaymentSchema{} = payment) do
     if SeatPaymentQueries.for_package?(payment) do
       refunds = RefundQueries.list_for_payment(payment.id)
-      owed = sum(refunds, &(&1.source == :cancellation))
+      shares = Enum.filter(refunds, &(&1.source == :cancellation))
+      given_back = Enum.filter(refunds, &given_back_since?(&1, shares))
 
-      given_back =
-        sum(refunds, &(&1.source in [:cancellation, :late_payment] and &1.status != :failed))
-
-      max(owed - given_back - (payment.disputed_lost_cents || 0), 0)
+      max(total_cents(shares) - total_cents(given_back) - payment.disputed_lost_cents, 0)
     end
   end
 
-  defp sum(refunds, counted?),
-    do: refunds |> Enum.filter(counted?) |> Enum.map(& &1.amount_cents) |> Enum.sum()
+  # Times are kept to the second. A refund of the same second counts, since
+  # giving the same money back twice cannot be undone.
+  defp given_back_since?(%RefundSchema{status: :failed}, _shares), do: false
+  defp given_back_since?(_refund, []), do: false
+
+  defp given_back_since?(refund, [first_share | _rest]),
+    do: DateTime.compare(refund.inserted_at, first_share.inserted_at) != :lt
+
+  @spec total_cents([RefundSchema.t()]) :: non_neg_integer()
+  defp total_cents(refunds), do: Enum.reduce(refunds, 0, &(&1.amount_cents + &2))
 end
