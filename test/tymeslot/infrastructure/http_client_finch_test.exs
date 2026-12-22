@@ -58,11 +58,20 @@ defmodule Tymeslot.Infrastructure.HTTPClientFinchTest do
           {"with connection options", [connect_options: [timeout: 500]]}
         ] do
       test "a pool timeout bounds the checkout, #{name}" do
-        # No connection can be checked out in no time at all, so the request
-        # fails on the pool before it reaches the refused port.
+        # A suspended pool hands out no connection, so the request waits for as
+        # long as it is allowed to: Finch's own default is five seconds.
+        TelemetryCapture.attach_handler([[:finch, :queue, :start]], fn _event, _measures, meta ->
+          :ok = :sys.suspend(meta.pool)
+          on_exit(fn -> :sys.resume(meta.pool) end)
+        end)
+
+        started = System.monotonic_time(:millisecond)
+
         assert_raise RuntimeError, ~r/unable to provide a connection within the timeout/, fn ->
-          HTTPClient.get(@refused_url, [], [pool_timeout: 0] ++ unquote(options))
+          HTTPClient.get("http://127.0.0.1:2/probe", [], [pool_timeout: 50] ++ unquote(options))
         end
+
+        assert System.monotonic_time(:millisecond) - started < 4_000
       end
     end
   end
