@@ -34,7 +34,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
     def check_access(_user_id, _feature), do: :ok
   end
 
-  @locked "People have booked this package, so its dates are fixed. You can still move a date."
+  @locked "People have booked this package, so dates can't be added or removed. You can still move a date."
 
   setup :setup_dashboard_user
 
@@ -344,7 +344,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
 
       forge(view, "cancel_session", %{"id" => first.id})
       assert Repo.get!(MeetingSchema, first.id).status == :confirmed
-      assert render(view) =~ @locked
+      assert has_element?(view, ".flash-group", @locked)
     end
 
     test "holds fixed dates and group bookings on", %{conn: conn, user: user} do

@@ -122,7 +122,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice do
     do:
       dgettext(
         "dashboard_meeting_fixed_dates",
-        "People have booked this package, so its dates are fixed. You can still move a date."
+        "People have booked this package, so dates can't be added or removed. You can still move a date."
       )
 
   def message(:started),

@@ -755,3 +755,8 @@ msgstr "Odkaz na videoschůzku: %{date} – %{name}"
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Váš odkaz na videoschůzku je připraven."
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Spravovat balíček"

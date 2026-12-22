@@ -192,7 +192,7 @@ defmodule TymeslotWeb.Journeys.PackageBookingJourneyTest do
     {:ok, view, _html} = return_page("quill", lead)
     {:ok, _moved} = PlannedSessions.move(first, host.user.id, at(6), nil)
 
-    wait_until(fn -> render(view) =~ "Your package was released" end)
+    wait_until(fn -> render(view) =~ "Your package is no longer reserved" end)
     assert render(view) =~ "A date of this package was moved"
     refute visible_text(render(view)) =~ "session"
   end

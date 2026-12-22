@@ -1063,3 +1063,23 @@ msgstr[1] "Dat zijn meer mensen dan je account in één keer kan uitnodigen: max
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "meldingen van misbruik"
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+msgstr "Soorten afspraken waarbij genodigden hun e-mailadres moeten bevestigen, kunnen niet als één pakket worden geboekt."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "One-off and invitation-only meeting types cannot be booked as one package."
+msgstr "Eenmalige soorten afspraken en soorten afspraken die alleen op uitnodiging te boeken zijn, kunnen niet als één pakket worden geboekt."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Only a group meeting type with fixed dates can be booked as one package."
+msgstr "Alleen groepsafspraken met vaste datums kunnen als één pakket worden geboekt."
+
+#: lib/tymeslot/meeting_types/fixed_dates.ex
+#, elixir-autogen, elixir-format
+msgid "People are booked on these dates, so how they are booked cannot be changed."
+msgstr "Er is al geboekt op deze datums, dus de manier waarop ze worden geboekt, kan niet worden gewijzigd."

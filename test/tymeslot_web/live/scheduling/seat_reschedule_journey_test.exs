@@ -391,7 +391,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
              )
 
     assert to == "/#{profile.username}?timezone=UTC"
-    assert flash["error"] =~ "only the whole package"
+    assert flash["error"] =~ "You can cancel the whole package."
   end
 
   describe "the page a seat move opens on" do

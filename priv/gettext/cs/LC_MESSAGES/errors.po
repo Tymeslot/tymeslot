@@ -1091,3 +1091,23 @@ msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count}
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "hlášení zneužití"
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+msgstr "Typy schůzek, které žádají pozvané o potvrzení e-mailu, nelze rezervovat jako jeden balíček."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "One-off and invitation-only meeting types cannot be booked as one package."
+msgstr "Jednorázové typy schůzek a typy schůzek pouze na pozvání nelze rezervovat jako jeden balíček."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Only a group meeting type with fixed dates can be booked as one package."
+msgstr "Jako jeden balíček lze rezervovat jen skupinový typ schůzky s pevnými termíny."
+
+#: lib/tymeslot/meeting_types/fixed_dates.ex
+#, elixir-autogen, elixir-format
+msgid "People are booked on these dates, so how they are booked cannot be changed."
+msgstr "Tyto termíny už si někdo zarezervoval, proto způsob jejich rezervace nelze změnit."

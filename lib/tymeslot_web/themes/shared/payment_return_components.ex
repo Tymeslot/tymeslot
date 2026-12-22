@@ -242,7 +242,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
   defp expired(%{seat_hold: %{series_id: series_id}} = assigns) when is_binary(series_id) do
     ~H"""
     <h1 class="payment-page-heading">
-      {dgettext("booking_payments", "Your package was released")}
+      {dgettext("booking_payments", "Your package is no longer reserved")}
     </h1>
     <%= if match?(%{paid_at: %DateTime{}}, @payment) do %>
       <p class="payment-page-body">
@@ -309,7 +309,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
   defp moved(%{seat_hold: %{series_id: series_id}} = assigns) when is_binary(series_id) do
     ~H"""
     <h1 class="payment-page-heading">
-      {dgettext("booking_payments", "Your package was released")}
+      {dgettext("booking_payments", "Your package is no longer reserved")}
     </h1>
     <p class="payment-page-body">
       <%= if match?(%{paid_at: %DateTime{}}, @payment) do %>

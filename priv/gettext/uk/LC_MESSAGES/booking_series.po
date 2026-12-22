@@ -706,9 +706,9 @@ msgstr "ваш організатор"
 #, elixir-autogen, elixir-format
 msgid "Yes, cancel it"
 msgid_plural "Yes, cancel them"
-msgstr[0] "Так, скасувати сесію"
-msgstr[1] "Так, скасувати сесії"
-msgstr[2] "Так, скасувати сесії"
+msgstr[0] "Так, скасувати"
+msgstr[1] "Так, скасувати"
+msgstr[2] "Так, скасувати"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -724,3 +724,107 @@ msgstr "Тим часом організатор відповів на ваш з
 #, elixir-autogen, elixir-format
 msgid "Your payment is still open"
 msgstr "Вашу оплату ще не завершено"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date, first on %{date}"
+msgid_plural "%{count} dates, first on %{date}"
+msgstr[0] "%{count} дата, перша: %{date}"
+msgstr[1] "%{count} дати, перша: %{date}"
+msgstr[2] "%{count} дат, перша: %{date}"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "%{type}: a package of %{count} date with %{host}"
+msgid_plural "%{type}: a package of %{count} dates with %{host}"
+msgstr[0] "%{type}: пакет із %{count} дати, веде %{host}"
+msgstr[1] "%{type}: пакет із %{count} дат, веде %{host}"
+msgstr[2] "%{type}: пакет із %{count} дат, веде %{host}"
+
+#: lib/tymeslot_web/themes/shared/series_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Book %{count} date"
+msgid_plural "Book all %{count} dates"
+msgstr[0] "Забронювати %{count} дату"
+msgstr[1] "Забронювати всі %{count} дати"
+msgstr[2] "Забронювати всі %{count} дат"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel all remaining dates"
+msgstr "Скасувати всі дати, що залишилися"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel the %{count} upcoming date of your package? This can't be undone."
+msgid_plural "Cancel all %{count} upcoming dates of your package? This can't be undone."
+msgstr[0] "Скасувати %{count} майбутню дату вашого пакета? Цю дію не можна відмінити."
+msgstr[1] "Скасувати всі %{count} майбутні дати вашого пакета? Цю дію не можна відмінити."
+msgstr[2] "Скасувати всі %{count} майбутніх дат вашого пакета? Цю дію не можна відмінити."
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Keep my package"
+msgstr "Залишити пакет"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Керувати пакетом"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "No date of this package is left to come."
+msgstr "У цьому пакеті більше не залишилося майбутніх дат."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was left to cancel. The list shows where each date stands."
+msgstr "Скасовувати вже не було чого. У списку видно стан кожної дати."
+
+#: lib/tymeslot_web/themes/shared/series_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Request %{count} date"
+msgid_plural "Request all %{count} dates"
+msgstr[0] "Надіслати запит на %{count} дату"
+msgstr[1] "Надіслати запит на всі %{count} дати"
+msgstr[2] "Надіслати запит на всі %{count} дат"
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The dates could not be cancelled. Please try again."
+msgstr "Не вдалося скасувати дати. Спробуйте ще раз."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
+msgstr "Тим часом організатор відповів на ваш запит, тож нічого не відкликано. У списку видно поточний стан кожної дати."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The remaining dates of your package are cancelled. We've emailed you."
+msgstr "Решту дат вашого пакета скасовано. Ми надіслали вам лист."
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Withdraw your request for the package of %{count} date? This can't be undone."
+msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
+msgstr[0] "Відкликати запит на пакет із %{count} дати? Цю дію не можна відмінити."
+msgstr[1] "Відкликати запит на пакет із %{count} дат? Цю дію не можна відмінити."
+msgstr[2] "Відкликати запит на пакет із %{count} дат? Цю дію не можна відмінити."
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Your package of %{count} date is booked"
+msgid_plural "Your package of %{count} dates is booked"
+msgstr[0] "Ваш пакет із %{count} дати заброньовано"
+msgstr[1] "Ваш пакет із %{count} дат заброньовано"
+msgstr[2] "Ваш пакет із %{count} дат заброньовано"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Your request for the package of %{count} date has been sent"
+msgid_plural "Your request for the package of %{count} dates has been sent"
+msgstr[0] "Ваш запит на пакет із %{count} дати надіслано"
+msgstr[1] "Ваш запит на пакет із %{count} дат надіслано"
+msgstr[2] "Ваш запит на пакет із %{count} дат надіслано"

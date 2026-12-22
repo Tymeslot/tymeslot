@@ -345,3 +345,28 @@ msgstr "Un paiement associé à cette adresse e-mail est toujours en cours pour 
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Vos invités ne peuvent pas recevoir d’invitation pour le moment. Veuillez les retirer pour réserver, ou réessayer plus tard."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
+msgstr "Un paiement associé à cette adresse e-mail est toujours en cours pour ce pack. Finalisez-le, ou réessayez dans une demi-heure environ."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
+msgstr "Les dates d’un pack sont indissociables, vous ne pouvez donc pas en déplacer ou en annuler une seule. Vous pouvez annuler le pack entier."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this package have changed. Please check them before you book."
+msgstr "Les dates de ce pack ont changé. Veuillez les vérifier avant de réserver."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This package can no longer be booked: at least one of its dates is full or closed."
+msgstr "Ce pack ne peut plus être réservé : au moins une de ses dates est complète ou n’est plus ouverte aux inscriptions."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "You have already booked this package. Check your email for your booking confirmation."
+msgstr "Vous avez déjà réservé ce pack. Consultez votre e-mail de confirmation de réservation."

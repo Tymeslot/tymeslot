@@ -654,3 +654,16 @@ msgid_plural "%{amount} paid by %{count} people is refunded in full."
 msgstr[0] "Částka %{amount}, kterou zaplatila %{count} osoba, se vrátí v plné výši."
 msgstr[1] "Částka %{amount}, kterou zaplatily %{count} osoby, se vrátí v plné výši."
 msgstr[2] "Částka %{amount}, kterou zaplatilo %{count} osob, se vrátí v plné výši."
+
+#: lib/tymeslot_web/components/dashboard/meeting_types/delete_meeting_type_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} is refunded to %{count} person, for the dates still to come."
+msgid_plural "%{amount} is refunded to %{count} people, for the dates still to come."
+msgstr[0] "%{count} osobě se vrátí částka %{amount} za nadcházející termíny."
+msgstr[1] "%{count} osobám se vrátí částka %{amount} za nadcházející termíny."
+msgstr[2] "%{count} osobám se vrátí částka %{amount} za nadcházející termíny."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#, elixir-autogen, elixir-format
+msgid "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
+msgstr "Na rezervační stránce se neobjeví, dokud balíček nebude mít alespoň dva termíny. Všechny musí být teprve nadcházející, s otevřenou registrací a alespoň jedním volným místem."

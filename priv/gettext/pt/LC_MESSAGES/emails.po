@@ -604,3 +604,8 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Sessão em grupo: você tem %{taken} de %{count} vaga."
 msgstr[1] "Sessão em grupo: você tem %{taken} das %{count} vagas."
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package:"
+msgstr "Gerenciar seu pacote:"

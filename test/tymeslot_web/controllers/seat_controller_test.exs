@@ -99,7 +99,7 @@ defmodule TymeslotWeb.SeatControllerTest do
 
     for response <- [got, posted, moving] do
       assert redirected_to(response) == "/#{host.profile.username}/series/#{series.uid}"
-      assert Flash.get(response.assigns.flash, :error) =~ "only the whole package"
+      assert Flash.get(response.assigns.flash, :error) =~ "You can cancel the whole package."
     end
 
     assert Repo.reload!(seat).cancelled_at == nil

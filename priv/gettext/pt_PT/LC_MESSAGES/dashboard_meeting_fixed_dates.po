@@ -11,7 +11,7 @@ msgstr ""
 "Language: pt_PT\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "%{taken} of %{capacity} seats taken"
 msgstr "%{taken} de %{capacity} lugares ocupados"
@@ -23,7 +23,7 @@ msgid_plural "A meeting type can offer at most %{count} times."
 msgstr[0] "Um tipo de reunião pode oferecer, no máximo, %{count} horário disponível."
 msgstr[1] "Um tipo de reunião pode oferecer, no máximo, %{count} horários disponíveis."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Add date"
 msgstr "Adicionar data"
@@ -33,12 +33,12 @@ msgstr "Adicionar data"
 msgid "Add time"
 msgstr "Adicionar hora"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel"
 msgstr "Cancelar"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel date"
 msgstr "Cancelar data"
@@ -48,12 +48,12 @@ msgstr "Cancelar data"
 msgid "Cancel the planned dates to turn this off."
 msgstr "Cancele as datas planeadas para desativar esta opção."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel this date"
 msgstr "Cancelar esta data"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel this date? %{count} person is booked and will be told."
 msgid_plural "Cancel this date? %{count} people are booked and will be told."
@@ -66,11 +66,12 @@ msgid "Create the meeting type to plan its dates."
 msgstr "Crie o tipo de reunião para planear as respetivas datas."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Date"
 msgstr "Data"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Edit this date"
 msgstr "Editar esta data"
@@ -90,24 +91,24 @@ msgstr "Indique a data e a hora que pretende oferecer."
 msgid "Instead of times from the availability schedule, bookers choose from dates you set. With group bookings, each date is a session on your calendar at once. Without them, each is a time one person can book, as long as your calendar is free then."
 msgstr "Em vez das horas do seu horário de disponibilidade, quem marca escolhe entre as datas que definir. Com marcações de grupo, cada data é uma sessão que entra de imediato no seu calendário. Sem elas, cada data é uma hora que uma pessoa pode marcar, desde que o seu calendário esteja livre nesse momento."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Keep it"
 msgstr "Manter"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Leave the registration close empty to take sign-ups until the start. A time already past closes registration now."
 msgstr "Deixe o fim das inscrições vazio para aceitar inscrições até ao início. Se indicar uma hora já passada, as inscrições encerram de imediato."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Moving the date emails the %{count} person booked on it the new time."
 msgid_plural "Moving the date emails the %{count} people booked on it the new time."
 msgstr[0] "Ao mudar a data, a %{count} pessoa inscrita recebe a nova hora por e-mail."
 msgstr[1] "Ao mudar a data, as %{count} pessoas inscritas recebem a nova hora por e-mail."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "No dates planned yet."
 msgstr "Ainda não há datas planeadas."
@@ -122,12 +123,12 @@ msgstr "Ainda não há horas oferecidas."
 msgid "Offer fixed dates only"
 msgstr "Oferecer só datas fixas"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closes"
 msgstr "Fim das inscrições"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closes (optional)"
 msgstr "Fim das inscrições (opcional)"
@@ -142,7 +143,7 @@ msgstr "O fim das inscrições tem de ser no futuro e não pode ser depois do in
 msgid "Remove this time"
 msgstr "Remover esta hora"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Save"
 msgstr "Guardar"
@@ -173,11 +174,12 @@ msgid "This date has already started."
 msgstr "Esta data já começou."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Time"
 msgstr "Hora"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "Times are in your time zone, %{timezone}."
 msgstr "As horas estão no seu fuso horário, %{timezone}."
@@ -202,12 +204,12 @@ msgstr "Ative as datas fixas, sem marcações de grupo, para oferecer horas."
 msgid "You already offer that time."
 msgstr "Já oferece essa hora."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "registration closed"
 msgstr "inscrições encerradas"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "registration until %{until_datetime}"
 msgstr "inscrições até %{until_datetime}"
@@ -237,7 +239,7 @@ msgstr "%{time} ocorre duas vezes em %{on_date} porque os relógios recuam, por 
 msgid "This time is no longer available. Please choose another time."
 msgstr "Esta hora já não está disponível. Escolha outra."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
 #, elixir-autogen, elixir-format
 msgid "%{amount} paid by %{count} person is refunded in full."
 msgid_plural "%{amount} paid by %{count} people is refunded in full."
@@ -248,3 +250,98 @@ msgstr[1] "%{amount} pago por %{count} pessoas é reembolsado na totalidade."
 #, elixir-autogen, elixir-format
 msgid "The date could not be cancelled. Please try again."
 msgstr "Não foi possível cancelar a data. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "A package can have up to %{max} dates."
+msgstr "Um pacote pode ter até %{max} datas."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "All dates together, as one package"
+msgstr "Todas as datas em conjunto, num só pacote"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
+#, elixir-autogen, elixir-format
+msgid "Each booker pays this once, for all dates together."
+msgstr "Quem marca paga este valor uma só vez, por todas as datas em conjunto."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Each date on its own"
+msgstr "Cada data em separado"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/session_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Enter a length from %{min} to %{max} minutes, in steps of %{step}."
+msgstr "Introduza uma duração de %{min} a %{max} minutos, em intervalos de %{step}."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "How do people book these dates?"
+msgstr "Como são marcadas estas datas?"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "Length in minutes (optional)"
+msgstr "Duração em minutos (opcional)"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "People book every date at once. A price is for the whole package."
+msgstr "Todas as datas são marcadas de uma só vez. O preço, se existir, é o do pacote completo."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/group_bookings_section.ex
+#, elixir-autogen, elixir-format
+msgid "People have booked the package, so group bookings can't be turned off."
+msgstr "O pacote já tem marcações, por isso não é possível desativar as marcações de grupo."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "People have booked these dates, so how they are booked can't be changed."
+msgstr "Estas datas já têm marcações, por isso não é possível alterar a forma como são marcadas."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "People have booked this package, so dates can't be added or removed. You can still move a date."
+msgstr "Este pacote já tem marcações, por isso não é possível adicionar nem remover datas. Ainda pode mudar uma data."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/fixed_dates_section.ex
+#, elixir-autogen, elixir-format
+msgid "People have booked this package, so this can't be turned off."
+msgstr "Este pacote já tem marcações, por isso não é possível desativar esta opção."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "People pick the date that suits them. A price is for one date."
+msgstr "Cada pessoa escolhe a data que lhe convém. O preço, se existir, é o de uma data."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Plan at least two dates to open the package for booking."
+msgstr "Planeie pelo menos duas datas para abrir o pacote a marcações."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/payments_section.ex
+#, elixir-autogen, elixir-format
+msgid "Price for the whole package (%{currency})"
+msgstr "Preço do pacote completo (%{currency})"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Registration for one of the dates has closed, so the package can't be booked. Edit that date to open it again."
+msgstr "As inscrições para uma das datas encerraram, por isso o pacote não pode ser marcado. Edite essa data para as reabrir."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/scheduling_rules_section.ex
+#, elixir-autogen, elixir-format
+msgid "The notice and the booking window don't apply to a package: it can be booked until its first date starts, or registration for one of its dates closes."
+msgstr "A antecedência mínima e a janela de marcação não se aplicam a um pacote: pode ser marcado até ao início da primeira data ou até encerrarem as inscrições para uma das datas."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/limits_section.ex
+#, elixir-autogen, elixir-format
+msgid "These limits don't apply to a package. Its participant limit caps the bookings."
+msgstr "Estes limites não se aplicam a um pacote. O número máximo de marcações é definido pelo limite de participantes."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "This package has started. Duplicate the meeting type to run it again."
+msgstr "Este pacote já começou. Duplique o tipo de reunião para o voltar a realizar."

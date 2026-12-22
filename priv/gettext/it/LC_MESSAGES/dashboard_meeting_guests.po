@@ -67,3 +67,8 @@ msgid "Without a number of your own, each booking may bring up to %{count} guest
 msgid_plural "Without a number of your own, each booking may bring up to %{count} guests. Set one to allow fewer, or up to %{max}."
 msgstr[0] "Senza un numero tuo, ogni prenotazione può portare fino a %{count} ospite. Impostane di meno, o fino a %{max}."
 msgstr[1] "Senza un numero tuo, ogni prenotazione può portare fino a %{count} ospiti. Impostane di meno, o fino a %{max}."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
+#, elixir-autogen, elixir-format
+msgid "Each person books the package for themselves, so guests can't be added."
+msgstr "Ogni persona prenota il pacchetto solo per sé, quindi non è possibile aggiungere ospiti."

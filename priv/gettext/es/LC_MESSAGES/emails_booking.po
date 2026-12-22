@@ -754,3 +754,8 @@ msgstr "Tu enlace de video – %{date} con %{name}"
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Tu enlace de video está listo."
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Gestionar tu paquete"
