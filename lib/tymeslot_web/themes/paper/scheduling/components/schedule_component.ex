@@ -86,6 +86,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
   alias TymeslotWeb.Themes.Shared.StepEvents
 
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @question_events ~w(answer multi_toggle)
   @pick_events ~w(select_time select_slot)
@@ -453,6 +454,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ScheduleComponent do
 
       <p :if={@availability_status == :error} class="paper-calendar__notice" role="status">
         {dgettext("booking", "Calendar is loading slowly")}
+        <.retry_availability target={@target} />
       </p>
 
       <p

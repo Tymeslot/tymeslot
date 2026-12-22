@@ -706,6 +706,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Nie udało się otworzyć tego kroku. Spróbuj ponownie."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Spróbuj ponownie"

@@ -26,6 +26,24 @@
   flex-shrink: 0;
 }
 
+/* "Try again" beside a failed load: a link-like button in the ink and the
+   size of the notice it sits in. */
+.retry-availability {
+  padding: var(--space-3xs) var(--space-2xs);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.retry-availability.phx-click-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* Two-Tier Hour Picker: count badge on the hour toggle */
 .slot-list__hour-count {
   font-size: var(--theme-font-size-xs);

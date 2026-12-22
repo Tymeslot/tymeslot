@@ -36,6 +36,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
     :load_week,
     :select_slot,
     :first_available_week,
+    :retry_availability,
     :prev_month,
     :next_month
   ]
@@ -87,6 +88,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   # Back to the week the page landed the booker on; the week view follows.
   def handle(socket, :first_available_week, _data),
     do: {:noreply, socket |> CalendarHelpers.return_to_landing() |> WeekSlots.follow_week()}
+
+  def handle(socket, :retry_availability, _data), do: {:noreply, retry_failed_reads(socket)}
 
   def handle(socket, :prev_month, _data),
     do: {:noreply, CalendarHelpers.handle_month_navigation(socket, :prev)}
@@ -201,6 +204,23 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
         {:ok, socket} = SlotFetchingHandlerComponent.load_slots(socket, date)
         {:noreply, socket}
     end
+  end
+
+  # One slow or unreachable calendar fails the month, the chosen day and the
+  # week alike, so one press asks again for each that failed, and for nothing
+  # that is already shown or on its way.
+  defp retry_failed_reads(%{assigns: assigns} = socket) do
+    socket =
+      if assigns[:availability_status] == :error,
+        do: AvailabilityHelpers.fetch_month_availability_async(socket),
+        else: socket
+
+    {:ok, socket} =
+      if assigns[:calendar_error],
+        do: SlotFetchingHandlerComponent.maybe_reload_slots(socket),
+        else: {:ok, socket}
+
+    if assigns[:week_slots_error], do: WeekSlots.refetch(socket), else: socket
   end
 
   # `expanded_hour` holds three states, not two: nil means "not chosen, so

@@ -34,6 +34,8 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias TymeslotWeb.Live.Scheduling.{CalendarDays, CalendarNavigation}
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
@@ -137,6 +139,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendar do
       </div>
       <p :if={@availability_status == :error} class="month-calendar__notice" role="status">
         {dgettext("booking", "Calendar is loading slowly")}
+        <.retry_availability target={@target} />
       </p>
     </div>
     """

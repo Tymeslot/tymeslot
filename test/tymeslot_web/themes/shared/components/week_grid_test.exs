@@ -244,8 +244,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.WeekGridTest do
           error: "No time slots could be loaded. Please try again."
         )
 
-      assert text(doc, ".week-grid__error") ==
+      assert text(doc, ".week-grid__error") =~
                "No time slots could be loaded. Please try again."
+
+      assert text(doc, ".week-grid__error button[phx-click='retry_availability']") == "Try again"
 
       assert text(doc, "[role=status]") == "No time slots could be loaded. Please try again."
       assert slots(doc) == []

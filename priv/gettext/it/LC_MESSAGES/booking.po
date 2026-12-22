@@ -703,6 +703,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Impossibile aprire questo passaggio. Riprova."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Riprova"

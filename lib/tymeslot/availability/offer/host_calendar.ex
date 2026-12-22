@@ -36,9 +36,16 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   agree with each other, and a visitor paging through them costs the host's
   provider no further round trip.
 
+  A visitor waits 8 seconds for that read (`:visitor_calendar_wait_ms`).
+  A calendar server that needs longer gets `{:error, :calendar_slow}`, which
+  the page shows with a button to try again, while the read goes on in a task
+  of its own and fills the entry; whoever asks meanwhile waits for the same
+  read. The organiser's own view waits for as long as the read takes.
+
   A request reaching past the booking window (`window_until:`, a series'
   later sessions) is read fresh over the range itself, padded as the busy
-  set is, since the window fetch stops short of it.
+  set is, since the window fetch stops short of it. It has no such limit:
+  nothing keeps its answer, so a later try would start over.
 
   Either way the events come back with the bookability rule applied
   (`Tymeslot.Availability.Bookability`): the host's "Treat as Busy" or
@@ -52,15 +59,19 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   (`organiser_view: true`), where nobody was turned away.
   """
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.Availability.Cache
   alias Tymeslot.Availability.Reach
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Validation.Constraints
+
+  @visitor_wait_ms :timer.seconds(8)
 
   # A host with no schedule of their own is offered the default window.
   @default_window_days Constraints.scheduling_policy_defaults().advance_booking_days
@@ -81,7 +92,22 @@ defmodule Tymeslot.Availability.Offer.HostCalendar do
   @spec context(map()) :: map()
   def context(%{profile: profile}), do: %{organizer_profile: profile}
 
-  defp booking_window(%{profile: %{user_id: user_id}} = request) do
+  defp booking_window(%{organiser_view: true} = request), do: cached_window(request)
+
+  defp booking_window(request) do
+    task = Tasks.async_nolink(Tymeslot.TaskSupervisor, fn -> cached_window(request) end)
+    wait_ms = AppEnv.get_env(:tymeslot, :visitor_calendar_wait_ms, @visitor_wait_ms)
+
+    # `ignore/1` leaves the read running, and returns its answer if that
+    # arrived just as the wait ended.
+    case Task.yield(task, wait_ms) || Task.ignore(task) do
+      {:ok, result} -> result
+      {:exit, reason} -> {:error, reason}
+      nil -> {:error, :calendar_slow}
+    end
+  end
+
+  defp cached_window(%{profile: %{user_id: user_id}} = request) do
     Cache.get_or_compute_events(
       Cache.booking_window_events_key(user_id),
       fn ->
