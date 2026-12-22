@@ -3,8 +3,9 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   The one client for OAuth token endpoints: exchanging an authorisation code
   and refreshing an access token, for every provider (Google, Microsoft, Zoom).
 
-  Both operations POST a form, log a failure once (status, redacted body, and
-  the caller's `:log_context`), and answer with the normalised token map from
+  Both operations POST a form, log a failure once (status, the provider's
+  error code and masked description, and the caller's `:log_context`), and
+  answer with the normalised token map from
   `normalise_tokens/2`. A 200 whose body is not JSON (a proxy or captive portal
   answering in HTML) is an error like any other, never a raise.
 
@@ -15,7 +16,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Infrastructure.Logging.Redactor
+  alias Tymeslot.Infrastructure.Logging.ProviderBody
   alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
 
   require Logger
@@ -209,7 +210,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
       {:ok, %{status: status, body: body}} ->
         Logger.error(
           messages.http,
-          log_context ++ [status: status, body: Redactor.redact_and_truncate(body)]
+          log_context ++ [status: status] ++ refusal_summary(body)
         )
 
         {:error, {:http_error, status, body}}
@@ -231,7 +232,7 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
       :error ->
         Logger.error(
           messages.invalid_json,
-          log_context ++ [body: Redactor.redact_and_truncate(body)]
+          log_context ++ [body_bytes: body_size(body), html: html?(body)]
         )
 
         {:error, {:http_error, 200, @invalid_json}}
@@ -241,6 +242,30 @@ defmodule Tymeslot.Integrations.Shared.OAuth.TokenEndpoint do
         {:error, {:http_error, 200, @no_access_token}}
     end
   end
+
+  # The code and description a token endpoint sends with a refusal, or the
+  # start of a reply that has neither.
+  defp refusal_summary(body) do
+    with {:ok, response} <- decode_body(body),
+         [_field | _rest] = summary <-
+           for(
+             {key, field} <- [error_code: "error", error_description: "error_description"],
+             text = present(response[field]),
+             do: {key, ProviderBody.excerpt(text)}
+           ) do
+      summary
+    else
+      _no_oauth_error -> [body: ProviderBody.excerpt(body)]
+    end
+  end
+
+  # A 200 from a token endpoint is the reply that carries tokens, so a cut one
+  # can hold the start of a live token that no pattern recognises. Its size and
+  # whether it is a web page tell a proxy or captive portal from a cut reply.
+  defp body_size(body) when is_binary(body), do: byte_size(body)
+  defp body_size(_body), do: 0
+
+  defp html?(body), do: is_binary(body) and body =~ ~r/\A\s*<(?:!doctype\s+html|html)\b/i
 
   # A blank value is no value: a provider answering `"refresh_token": ""` has
   # not rotated it, and the fallback must win.
