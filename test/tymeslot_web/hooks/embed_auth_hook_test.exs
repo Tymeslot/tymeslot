@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
   import TymeslotWeb.Test.SocketHelpers
 
   alias Tymeslot.Embed.Token
+  alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Hooks.EmbedAuthHook
 
   describe "on_mount/4 — no embed token" do
@@ -112,6 +113,24 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
       assert URI.decode_query(URI.parse(to).query)["locale"] == "pt_PT"
     end
 
+    test "warns which page a refused origin was embedding" do
+      profile = insert(:profile, username: "hook-rhea", allowed_embed_domains: ["example.com"])
+      socket = build_socket(%{}, connected: true)
+      token = Token.sign(profile.username, "https://evil.com")
+
+      LogCapture.with_capture([scope: :test], fn ->
+        EmbedAuthHook.on_mount(
+          :default,
+          %{"username" => profile.username},
+          %{"embed_token" => token},
+          socket
+        )
+      end)
+
+      assert %{username: "hook-rhea", parent_origin: "https://evil.com"} =
+               LogCapture.await_log("Embed auth rejected").meta
+    end
+
     test "halts with redirect for expired token" do
       socket = build_socket(%{}, connected: true)
 
@@ -123,10 +142,21 @@ defmodule TymeslotWeb.Hooks.EmbedAuthHookTest do
           signed_at: System.system_time(:second) - 22_000
         )
 
-      assert {:halt, updated_socket} =
-               EmbedAuthHook.on_mount(:default, %{}, %{"embed_token" => expired_token}, socket)
+      result =
+        LogCapture.with_capture([scope: :test], fn ->
+          EmbedAuthHook.on_mount(
+            :default,
+            %{"username" => "testuser"},
+            %{"embed_token" => expired_token},
+            socket
+          )
+        end)
 
+      assert {:halt, updated_socket} = result
       assert updated_socket.redirected == {:redirect, %{to: "/embed-unavailable", status: 302}}
+
+      assert %{reason: :expired, username: "testuser"} =
+               LogCapture.await_log("Embed auth rejected").meta
     end
 
     test "halts with redirect for tampered token" do
