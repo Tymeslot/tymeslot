@@ -18,7 +18,8 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
 
   A scan tries hundreds of paths in a row, so only the first probe from a
   source in each window of the `:scanner_probe` limit is logged, as a
-  `scanner_probe` security event whose `reason` is the pattern it matched.
+  `scanner_probe` security event whose `reason` is the pattern it matched and
+  the path it asked for, without the query string.
   Every probe is reported to `Tymeslot.Security.Ban` as evidence against its
   source.
   """
@@ -34,6 +35,7 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
 
   @script_extensions ~w(.php .asp .aspx .cgi)
   @first_segments ~w(wp-admin wp-includes wp-content phpmyadmin cgi-bin)
+  @max_logged_path_bytes 200
 
   @impl Plug
   def init(opts), do: opts
@@ -73,6 +75,14 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
   defp segment_pattern(segment),
     do: Enum.find(@script_extensions, &String.ends_with?(segment, &1))
 
+  # The path is the sender's: only printable ASCII is kept (a request path is
+  # percent-encoded, so that is all a well-formed one holds), and only so much
+  # of it. `request_path` carries no query string.
+  defp loggable_path(path) do
+    printable = String.replace(path, ~r/[^\x21-\x7E]/, "")
+    binary_part(printable, 0, min(byte_size(printable), @max_logged_path_bytes))
+  end
+
   defp log_once_per_window(conn, ip, pattern) do
     if RateLimiter.check(:scanner_probe, ip) == :ok do
       SecurityLogger.log_security_event(
@@ -80,7 +90,7 @@ defmodule TymeslotWeb.Plugs.RejectScannerProbesPlug do
         %{
           ip_address: ip,
           user_agent: ClientIP.get_user_agent(conn),
-          reason: pattern
+          reason: "#{pattern} #{loggable_path(conn.request_path)}"
         },
         :warning
       )
