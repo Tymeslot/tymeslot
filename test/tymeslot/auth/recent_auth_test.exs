@@ -80,6 +80,21 @@ defmodule Tymeslot.Auth.RecentAuthTest do
                {:error, :reauthentication_required}
     end
 
+    test "the right password moves a bcrypt account to Argon2id, a wrong one does not" do
+      hash = Bcrypt.hash_pwd_salt(@password)
+      user = insert(:user, password_hash: hash)
+      {:ok, token} = Session.create_session(user.id)
+
+      RecentAuth.confirm_password(user, token, "wrong-password")
+      assert Repo.reload!(user).password_hash == hash
+
+      assert RecentAuth.confirm_password(user, token, @password) == :ok
+      assert "$argon2id$" <> _rest = Repo.reload!(user).password_hash
+
+      # An open page still holds the user it loaded, with the old hash.
+      assert RecentAuth.confirm_password(user, token, @password) == :ok
+    end
+
     test "a wrong or missing password changes nothing", %{user: user} do
       {:ok, token} = Session.create_session(user.id)
       age_sessions(user)

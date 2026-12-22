@@ -67,8 +67,8 @@ defmodule Tymeslot.Security.FieldValidators.PasswordValidatorTest do
                PasswordValidator.validate("Sh0rt!")
     end
 
-    # bcrypt reads only the first 72 bytes, so anything past them would be
-    # accepted but silently ignored when the password is checked.
+    # As much as bcrypt reads, so a password means the same to both kinds of
+    # hash an account can hold.
     test "accepts a password of exactly 72 bytes" do
       assert :ok = PasswordValidator.validate("Aa1!" <> String.duplicate("a", 68))
     end

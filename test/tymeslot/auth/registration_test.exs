@@ -332,7 +332,7 @@ defmodule Tymeslot.Auth.RegistrationTest do
 
       # Never store plaintext
       refute user.password_hash == plain
-      assert String.starts_with?(user.password_hash, "$2b$")
+      assert String.starts_with?(user.password_hash, "$argon2id$")
     end
   end
 end

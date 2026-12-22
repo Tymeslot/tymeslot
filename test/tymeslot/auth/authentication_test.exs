@@ -23,6 +23,39 @@ defmodule Tymeslot.Auth.AuthenticationTest do
       assert returned_user.id == user.id
     end
 
+    test "a sign-in moves a bcrypt account to Argon2id, once" do
+      password = "ValidPass123!"
+      user = insert(:user, password_hash: Bcrypt.hash_pwd_salt(password))
+
+      assert {:ok, _user, "Login successful."} =
+               Authentication.authenticate_user(user.email, password)
+
+      assert "$argon2id$" <> _rest = upgraded = Repo.reload!(user).password_hash
+
+      assert {:ok, _user, "Login successful."} =
+               Authentication.authenticate_user(user.email, password)
+
+      assert Repo.reload!(user).password_hash == upgraded
+
+      assert {:error, :invalid_password, _message} =
+               Authentication.authenticate_user(user.email, "WrongPass123!")
+    end
+
+    test "a refused sign-in leaves a bcrypt hash as it was" do
+      password = "ValidPass123!"
+      hash = Bcrypt.hash_pwd_salt(password)
+      user = insert(:user, password_hash: hash)
+      unverified = insert(:unverified_user, password_hash: hash)
+
+      Authentication.authenticate_user(user.email, "WrongPass123!")
+      # The extra hash would take time, and so tell the visitor that the
+      # password of this account was right.
+      Authentication.authenticate_user(unverified.email, password)
+
+      assert Repo.reload!(user).password_hash == hash
+      assert Repo.reload!(unverified).password_hash == hash
+    end
+
     test "successful authentication emits [:tymeslot, :auth, :login_completed] telemetry" do
       password = "ValidPass123!"
       user = insert(:user, password_hash: Password.hash_password(password))

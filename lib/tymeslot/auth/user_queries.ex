@@ -287,6 +287,20 @@ defmodule Tymeslot.Auth.UserQueries do
   end
 
   @doc """
+  Stores `new_hash`, another hash of the same password, in place of
+  `old_hash`. Does nothing when the account no longer holds `old_hash`, so it
+  never undoes a password change made meanwhile.
+
+  Uses `update_all`, so it does not bump `updated_at`.
+  """
+  @spec replace_password_hash(integer(), String.t(), String.t()) :: :ok
+  def replace_password_hash(user_id, old_hash, new_hash) do
+    query = from(u in UserSchema, where: u.id == ^user_id and u.password_hash == ^old_hash)
+    Repo.update_all(query, set: [password_hash: new_hash])
+    :ok
+  end
+
+  @doc """
   Stamps `last_active_at` with the current UTC time for the given user id.
 
   Called when a session is created (i.e. on login). Because sessions are

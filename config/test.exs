@@ -20,8 +20,10 @@ config :tymeslot, :process_scoped_test_state, true
 # the trailing refresh itself.
 config :tymeslot, :seat_update_debounce_ms, :timer.minutes(1)
 
-# Reduce bcrypt cost for tests — default log_rounds (12) adds ~200-400ms per
-# password hash, which compounds across hundreds of factory user inserts.
+# Cheapest password hashing for tests: the production costs add ~300ms per
+# password check, which compounds across the suite. Argon2 at its smallest
+# memory and one pass, bcrypt (for older hashes) at its fewest rounds.
+config :tymeslot, Tymeslot.Security.Password, m_cost: 3, t_cost: 1
 config :bcrypt_elixir, log_rounds: 4
 
 # Core tests must not enforce legal agreements.
