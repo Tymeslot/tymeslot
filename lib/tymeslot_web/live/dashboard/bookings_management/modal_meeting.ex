@@ -8,6 +8,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
   before the action's policy check runs.
   """
 
+  use Gettext, backend: TymeslotWeb.Gettext
+
   alias Ecto.UUID
   alias Tymeslot.Meetings
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -38,6 +40,13 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
 
   @doc "The copy shown to the host for a `:policy_blocked` reason from `fetch/3`."
   @spec refusal_message(term()) :: String.t()
+  def refusal_message(:package_booked) do
+    dgettext(
+      "dashboard_bookings_cancel",
+      "This date belongs to a package people have booked. Move it, or cancel each booking."
+    )
+  end
+
   def refusal_message(reason), do: BookingErrorMessage.message(reason)
 
   defp fetch_meeting_for_organizer(id, user_id) do

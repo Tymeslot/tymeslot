@@ -13,7 +13,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
   `Tymeslot.BookingSeries.cancel_remaining/2`'s; this module maps its
   outcome to a flash and to the list, which `reload` redraws: the sessions
   it cancelled are on the page as ordinary cards, and redrawing the page
-  re-inserts every one of them.
+  re-inserts every one of them. A booked package is such a series too, under
+  its own name (`SeriesCopy`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -23,11 +24,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
   alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RateLimiter
+  alias TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.RateLimit
-
-  import TymeslotWeb.Components.PaymentHelpers, only: [format_amount: 2]
 
   @type socket :: Phoenix.LiveView.Socket.t()
   @typep reload :: (socket() -> socket())
@@ -121,21 +121,21 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
 
     case result do
       {:ok, %{cancelled: cancelled, refund: outcome}} ->
-        Flash.info(cancelled_message(length(cancelled), outcome, overview.payment))
+        Flash.info(
+          SeriesCopy.cancelled(overview.series, length(cancelled), outcome, overview.payment)
+        )
+
         close(socket, reload)
 
       {:error, reason} when reason in @form_errors ->
         refuse(socket, data, form, reason)
 
       {:error, :nothing_to_cancel} ->
-        Flash.info(
-          dgettext("dashboard_booking_series", "No session of this series is left to cancel.")
-        )
-
+        Flash.info(SeriesCopy.text(:nothing_to_cancel, overview.series))
         close(socket, reload)
 
       {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_booking_series", "That series could not be found."))
+        Flash.error(SeriesCopy.text(:not_found, overview.series))
         close(socket, reload)
 
       {:error, reason} ->
@@ -144,19 +144,18 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
           reason: LogFormat.reason(reason)
         )
 
-        Flash.error(
-          dgettext(
-            "dashboard_booking_series",
-            "The sessions could not be cancelled. Please try again."
-          )
-        )
+        Flash.error(SeriesCopy.text(:cancel_failed, overview.series))
 
         socket
     end
   end
 
   defp refuse(socket, data, form, reason) do
-    ModalHook.show_modal(socket, @cancel_modal, %{data | form: form, error: form_error(reason)})
+    ModalHook.show_modal(socket, @cancel_modal, %{
+      data
+      | form: form,
+        error: form_error(reason, data.overview.series)
+    })
   end
 
   defp close(socket, reload) do
@@ -180,7 +179,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
 
   defp blank_form, do: %{choice: "full", amount: "", acknowledged: false}
 
-  defp form_error(:acknowledgement_required),
+  defp form_error(:acknowledgement_required, _series),
     do: %{
       acknowledgement:
         dgettext(
@@ -189,7 +188,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
         )
     }
 
-  defp form_error(:exceeds_remaining),
+  defp form_error(:exceeds_remaining, _series),
     do: %{
       amount:
         dgettext(
@@ -198,10 +197,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
         )
     }
 
-  defp form_error(:invalid_amount),
+  defp form_error(:invalid_amount, _series),
     do: %{amount: dgettext("dashboard_booking_series", "Enter a valid partial refund amount.")}
 
-  defp form_error(:outside_refund_window),
+  defp form_error(:outside_refund_window, _series),
     do: %{
       amount:
         dgettext(
@@ -210,7 +209,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
         )
     }
 
-  defp form_error(:under_dispute),
+  defp form_error(:under_dispute, _series),
     do: %{
       amount:
         dgettext(
@@ -219,72 +218,5 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
         )
     }
 
-  defp form_error(:not_paid),
-    do: %{
-      amount:
-        dgettext("dashboard_booking_series", "No refund can be made: the series was not paid.")
-    }
-
-  defp cancelled_message(count, :none, _payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled. The attendee has been told.",
-      "%{count} sessions cancelled. The attendee has been told.",
-      count
-    )
-  end
-
-  # A series request is withdrawn whole and refunded in full, in the
-  # background.
-  defp cancelled_message(count, {:refunded, cents}, payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled. Refund of %{amount} is being processed.",
-      "%{count} sessions cancelled. Refund of %{amount} is being processed.",
-      count,
-      amount: format_amount(cents, payment_currency(payment))
-    )
-  end
-
-  # The refund is made in the background; a failure is emailed to the host
-  # (`Refunds.FailureNotice`).
-  defp cancelled_message(count, {:scheduled, cents}, payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled. Refund of %{amount} is being processed. We'll email you if it fails.",
-      "%{count} sessions cancelled. Refund of %{amount} is being processed. We'll email you if it fails.",
-      count,
-      amount: format_amount(cents, payment_currency(payment))
-    )
-  end
-
-  defp cancelled_message(count, {:not_refunded, :outside_refund_window}, _payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe.",
-      "%{count} sessions cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe.",
-      count
-    )
-  end
-
-  defp cancelled_message(count, {:not_refunded, :under_dispute}, _payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first.",
-      "%{count} sessions cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first.",
-      count
-    )
-  end
-
-  defp cancelled_message(count, {:not_refunded, :not_paid}, _payment) do
-    dngettext(
-      "dashboard_booking_series",
-      "%{count} session cancelled without a refund: the series was not paid.",
-      "%{count} sessions cancelled without a refund: the series was not paid.",
-      count
-    )
-  end
-
-  defp payment_currency(%{currency: currency}), do: currency
-  defp payment_currency(_none), do: nil
+  defp form_error(:not_paid, series), do: %{amount: SeriesCopy.text(:not_paid, series)}
 end

@@ -17,11 +17,13 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
 
   import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
 
+  alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.Refusal
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.PackageDates
   alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.Flash
@@ -46,6 +48,16 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
           cancel_seat_payments: [map()],
           cancel_disputed_seats: non_neg_integer()
         }
+
+  @doc """
+  Whether the host may cancel `meeting` now, as `ModalMeeting.fetch/3` asks
+  before the dialog opens: the booking rules allow it, and it is no date of
+  a package someone has booked (`PackageDates.check_can_cancel/2`).
+  """
+  @spec check_allowed(MeetingSchema.t()) :: :ok | {:error, term()}
+  def check_allowed(meeting) do
+    with :ok <- Policy.can_cancel_meeting?(meeting), do: PackageDates.check_can_cancel(meeting)
+  end
 
   @doc """
   Opens the cancel dialog for the host's meeting `params["id"]`, if `policy`
@@ -150,8 +162,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
     * the booking is cancelled (the refund may still be pending or have been
       declined, or someone else cancelled it first; the message says which):
       the dialog closes and `reload` refreshes the list.
-    * the meeting started or ended meanwhile, so nothing changed: the dialog
-      closes and `reload` refreshes the stale list.
+    * the meeting started or ended meanwhile, or someone booked the package
+      it is a date of, so nothing changed: the dialog closes and `reload` refreshes the stale list.
     * what was paid changed since the dialog opened (`recheck/3`, or the
       cancellation's own read of the paid seats under the meeting's lock), so
       nothing was cancelled: the dialog stays open, showing the payments as
@@ -308,6 +320,9 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
 
   defp outcome(_meeting, _refund_action, {:error, reason}) when Refusal.is_refusal(reason),
     do: {:refused, :error, ModalMeeting.refusal_message(reason)}
+
+  defp outcome(_meeting, _refund_action, {:error, :package_booked}),
+    do: {:refused, :error, ModalMeeting.refusal_message(:package_booked)}
 
   defp outcome(meeting, _refund_action, {:error, reason}) do
     Logger.error("cancel_meeting_failed",

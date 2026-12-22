@@ -610,7 +610,7 @@ defmodule Tymeslot.Meetings.MeetingListQueries do
               ),
         where: is_nil(p.cancelled_at) or m.status == :cancelled,
         order_by: [asc: p.inserted_at, asc: p.id],
-        preload: [booking_payment: b]
+        preload: [:series, booking_payment: b]
       )
     )
   end
