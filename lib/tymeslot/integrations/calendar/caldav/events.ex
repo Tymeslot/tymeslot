@@ -47,6 +47,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
 
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ICalBuilder
+  alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
 
   require Logger
 
@@ -117,7 +118,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
             Logger.warning("CalDAV REPORT returned unexpected status",
               status: status,
               expected: expected,
-              url: url,
+              url: HttpLogging.loggable_url(url, include_path: true),
               provider: Map.get(client, :provider, :caldav)
             )
 
