@@ -198,13 +198,13 @@ msgstr "Pode alterar o endereço em qualquer altura: o antigo continua a levar a
 msgid "Your main page is included in every plan. Extra booking pages need an upgraded plan."
 msgstr "A sua página principal está incluída em todos os planos. As páginas de marcação adicionais requerem um plano superior."
 
-#: lib/tymeslot_web/components/dashboard/booking_pages/new_page_modal.ex
-#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "For you only: it labels the page in your dashboard."
-msgstr "Apenas para si: identifica a página no seu painel."
-
 #: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation-only types are shared from their invitations."
 msgstr "Os tipos de reunião só por convite são partilhados através dos respetivos convites."
+
+#: lib/tymeslot_web/components/dashboard/booking_pages/new_page_modal.ex
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This labels the page in your dashboard. Some themes also show it to visitors."
+msgstr "Este nome identifica a página no seu painel. Alguns temas também o mostram aos visitantes."

@@ -199,13 +199,13 @@ msgstr "Ви можете змінити адресу будь-коли: ста�
 msgid "Your main page is included in every plan. Extra booking pages need an upgraded plan."
 msgstr "Ваша головна сторінка входить до кожного тарифу. Додаткові сторінки бронювання потребують вищого тарифу."
 
-#: lib/tymeslot_web/components/dashboard/booking_pages/new_page_modal.ex
-#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
-#, elixir-autogen, elixir-format
-msgid "For you only: it labels the page in your dashboard."
-msgstr "Лише для вас: так сторінку підписано на вашій панелі керування."
-
 #: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "Invitation-only types are shared from their invitations."
 msgstr "Типи зустрічей лише за запрошенням поширюються через їхні запрошення."
+
+#: lib/tymeslot_web/components/dashboard/booking_pages/new_page_modal.ex
+#: lib/tymeslot_web/live/dashboard/theme_settings/page_settings_component.ex
+#, elixir-autogen, elixir-format
+msgid "This labels the page in your dashboard. Some themes also show it to visitors."
+msgstr "Під цією назвою сторінка відображається у вашій панелі керування. Деякі теми показують цю назву й відвідувачам."
