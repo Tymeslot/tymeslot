@@ -34,6 +34,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Reconnection
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
+  alias TymeslotWeb.Live.Dashboard.Shared.DashboardHelpers
   alias TymeslotWeb.OnboardingLive.NavigationHandlers
   alias TymeslotWeb.OnboardingLive.ThemeHandlers
   alias TymeslotWeb.OnboardingLive.WeekReveal
@@ -272,7 +273,9 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
   # is. Returns the form with each accepted field replaced by its sanitised
   # value, which is what discovery is given, and the errors by field.
   defp check_caldav_fields(socket, form_data) do
-    opts = saved_address(socket.assigns.reconnecting_calendar)
+    opts =
+      [metadata: DashboardHelpers.get_security_metadata(socket)] ++
+        saved_address(socket.assigns.reconnecting_calendar)
 
     socket
     |> form_provider()
@@ -322,7 +325,11 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
     user_id = socket.assigns.current_user.id
     provider = form_provider(socket)
     reconnecting = socket.assigns.reconnecting_calendar
-    auth = [session_token: socket.assigns.session_token]
+
+    opts = [
+      session_token: socket.assigns.session_token,
+      metadata: DashboardHelpers.get_security_metadata(socket)
+    ]
 
     {:noreply,
      socket
@@ -331,14 +338,14 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
      |> LiveView.start_async(
        :discover_caldav,
        Tasks.with_context(fn ->
-         run_caldav_discovery(provider, user_id, reconnecting, form_data, auth)
+         run_caldav_discovery(provider, user_id, reconnecting, form_data, opts)
        end)
      )}
   end
 
   # Runs in the async task process — must not touch the socket. Returns a
   # tagged result the LiveView folds back in via handle_discover_caldav_result/2.
-  defp run_caldav_discovery(provider, user_id, nil, form_data, auth) do
+  defp run_caldav_discovery(provider, user_id, nil, form_data, opts) do
     url = server_url(provider, form_data)
     username = form_data["username"]
     password = form_data["password"]
@@ -353,7 +360,7 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
           "password" => credentials[:password] || password
         }
 
-        case Calendar.create_integration_with_validation(user_id, params, auth) do
+        case Calendar.create_integration_with_validation(user_id, params, opts) do
           {:ok, _integration} ->
             :created
 
@@ -377,14 +384,14 @@ defmodule TymeslotWeb.OnboardingLive.CalendarHandlers do
 
   # A paused calendar takes the new password and is switched back on, keeping
   # the calendars it had.
-  defp run_caldav_discovery(provider, user_id, %{id: integration_id}, form_data, auth) do
+  defp run_caldav_discovery(provider, user_id, %{id: integration_id}, form_data, opts) do
     params = %{
       "url" => server_url(provider, form_data),
       "username" => form_data["username"],
       "password" => form_data["password"]
     }
 
-    case Reconnection.reconnect_and_resume_for_user(user_id, integration_id, params, auth) do
+    case Reconnection.reconnect_and_resume_for_user(user_id, integration_id, params, opts) do
       {:ok, _integration} -> :created
       {:error, :reauthentication_required} -> :reauthentication_required
       {:error, reason} -> {:reconnect_failed, reason}

@@ -57,9 +57,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
       |> assign(assigns)
       |> maybe_load_integrations(assigns)
       |> load_freebusy()
-      |> assign_new(:security_metadata, fn -> DashboardHelpers.get_security_metadata(socket) end)
 
-    {:ok, socket}
+    # Read from the assigns just merged, and again on every update, so it
+    # follows a client that reconnects from another address.
+    {:ok, assign(socket, :security_metadata, DashboardHelpers.get_security_metadata(socket))}
   end
 
   # The integrations hub already loads the calendar list and health states
