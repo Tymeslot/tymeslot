@@ -12,8 +12,10 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     * a Microsoft Graph change notification enqueues a sync of the one event
       it names;
     * a Microsoft Graph lifecycle notification enqueues a token refresh and a
-      subscription re-registration (`reauthorizationRequired`), or only the
-      re-registration (`subscriptionRemoved`).
+      subscription re-registration (`reauthorizationRequired`), only the
+      re-registration (`subscriptionRemoved`), or a refresh of the whole
+      calendar (`missed`: Graph could not deliver some change notifications
+      and does not say which).
 
   Each notification handled is counted as received
   (`Telemetry.push_received/3`), `:accepted` when it led to work and
@@ -36,6 +38,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SharedSecret
+  alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.ReregisterOutlookSubscriptionWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
@@ -238,6 +241,21 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     enqueue_reregistration(integration, [])
   end
 
+  # The event names no resource, so only a refresh of the calendar finds what
+  # was missed. It is not a change notification, so
+  # `last_outlook_notification_at`, which `DeadChannelAlertWorker` reads as
+  # one, stays as it is.
+  defp handle_lifecycle_event(integration, "missed") do
+    Logger.info("Outlook Graph missed change notifications; refreshing the calendar",
+      integration_id: integration.id,
+      graph_subscription_id: integration.graph_subscription_id
+    )
+
+    integration.id
+    |> RefreshOutlookCalendarWorker.enqueue()
+    |> enqueue_result(integration, "Failed to enqueue RefreshOutlookCalendarWorker")
+  end
+
   defp handle_lifecycle_event(integration, event_type) do
     Logger.warning("Outlook lifecycle: unrecognised event type",
       integration_id: integration.id,
@@ -329,19 +347,18 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp insert_job(job, integration, failure_message) do
-    case Oban.insert(job) do
-      {:ok, _job} ->
-        :ok
+  defp insert_job(job, integration, failure_message),
+    do: job |> Oban.insert() |> enqueue_result(integration, failure_message)
 
-      {:error, reason} ->
-        Logger.error(failure_message,
-          integration_id: integration.id,
-          reason: LogFormat.reason(reason)
-        )
+  defp enqueue_result({:ok, _job}, _integration, _failure_message), do: :ok
 
-        {:error, :enqueue_failed}
-    end
+  defp enqueue_result({:error, reason}, integration, failure_message) do
+    Logger.error(failure_message,
+      integration_id: integration.id,
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, :enqueue_failed}
   end
 
   defp touch_notification_at(integration, field) do
