@@ -136,6 +136,36 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSyncTest do
       {:ok, updated} = CalendarIntegrationQueries.get(integration.id)
       assert updated.unannounced_change_seen_at
     end
+
+    test "is not held against it in a calendar it does not watch" do
+      link = "https://graph.microsoft.com/v1.0/me/calendars/team/calendarView/delta?$deltatoken=a"
+
+      integration =
+        outlook_integration(
+          graph_calendar_feeds: %{"team" => %{"delta_link" => link}},
+          graph_subscription_id: "subscription-#{System.unique_integer([:positive])}",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :day)
+        )
+
+      changed = DateTime.to_iso8601(DateTime.add(DateTime.utc_now(), -10, :minute))
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        {:ok,
+         %Req.Response{
+           status: 200,
+           body:
+             Jason.encode!(%{
+               "value" => [graph_event(%{"lastModifiedDateTime" => changed})],
+               "@odata.deltaLink" => link
+             })
+         }}
+      end)
+
+      assert :ok = DeltaSync.fetch_and_apply(integration, {:calendar, "team"})
+
+      {:ok, updated} = CalendarIntegrationQueries.get(integration.id)
+      assert updated.unannounced_change_seen_at == nil
+    end
   end
 
   describe "fetch_and_apply/1 - ownership flagging" do
