@@ -15,17 +15,27 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
 
   import Mox
   import Tymeslot.JourneyFixtureHelpers
+  import Tymeslot.PackageTestHelpers, only: [at: 1, package_type: 2, plan!: 2]
 
   alias Ecto.Changeset
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
   alias Tymeslot.TestHelpers.Eventually
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
 
   @attendee %{name: "Ada Lovelace", email: "ada@example.com"}
+  @question %{
+    "id" => "cf-goal",
+    "type" => "short_text",
+    "label" => "What would you like to make?",
+    "required" => true,
+    "position" => 0
+  }
 
   setup :verify_on_exit!
 
@@ -235,6 +245,92 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
       assert {assigns.selected_date, assigns.selected_time} == {day, time}
       assert assigns.entered_via_overview
     end
+  end
+
+  # The dates of a package are the host's: the URL names the package and the
+  # page reads them, so it lands past them as past a time picked. `asking` is
+  # the moment a question waits on, whose answer no URL carries; Paper and
+  # Folio ask it beside the details, Fixture Talk before the dates.
+  for {theme, theme_id, details, asking} <- [
+        {"quill", "1", :booking, :questions},
+        {"rhythm", "2", :booking, :questions},
+        {"paper", "3", :schedule, :schedule},
+        {"folio", "4", :you, :you},
+        {"fixture talk", "95", :you, :ask}
+      ] do
+    describe "a package on #{theme}" do
+      @describetag theme_id: theme_id
+      @describetag :capture_log
+
+      test "a remount lands on the details with every date", %{conn: conn, theme_id: theme_id} do
+        %{profile: profile} = seed_package(theme_id, "url-package-#{theme_id}")
+        view = open_package(conn, profile)
+        url = BookingTestHelpers.last_patched_url(view)
+
+        view = remount(url)
+        assert_past_dates(view, unquote(details))
+        assert live_assigns(view).entered_via_overview
+
+        BookingDriver.submit(view, @attendee)
+        BookingDriver.await_confirmation(view)
+        assert Repo.aggregate(ParticipantSchema, :count) == 2
+      end
+
+      test "a language switch lands on the details", %{conn: conn, theme_id: theme_id} do
+        %{profile: profile} = seed_package(theme_id, "url-package-de-#{theme_id}")
+        view = conn |> open_package(profile) |> switch_language("de")
+
+        assert live_assigns(view).locale == "de"
+        assert_past_dates(view, unquote(details))
+      end
+
+      test "a remount lands on the question a package asks", %{conn: conn, theme_id: theme_id} do
+        %{profile: profile} =
+          seed_package(theme_id, "url-package-ask-#{theme_id}", [@question])
+
+        view = open_package(conn, profile, %{"cf-goal" => "A bowl"})
+        remounted = view |> BookingTestHelpers.last_patched_url() |> remount()
+
+        for view <- [remounted, switch_language(view, "de")] do
+          assert live_assigns(view).current_state == unquote(asking)
+          assert has_element?(view, "[data-fact='answer'][data-question='cf-goal']")
+        end
+      end
+    end
+  end
+
+  defp seed_package(theme_id, username, questions \\ []) do
+    seeded = seed_organiser(theme_id, username)
+    type = package_type(%{user: seeded.user}, [])
+
+    {:ok, type} =
+      if questions == [],
+        do: {:ok, type},
+        else: MeetingTypes.update_meeting_type(type, %{"custom_fields" => questions})
+
+    plan!(type, at(5))
+    plan!(type, at(12))
+    seeded
+  end
+
+  # From the overview to the details of the package.
+  defp open_package(conn, profile, answers \\ %{}) do
+    {:ok, view, _html} = live(conn, ~p"/#{profile.username}")
+    BookingDriver.book(view, meeting_type: "pottery-course", answers: answers, until: :attendee)
+    view
+  end
+
+  defp assert_past_dates(view, moment) do
+    assigns = live_assigns(view)
+    assert assigns.current_state == moment
+    assert assigns.selected_duration == "pottery-course"
+    assert has_element?(view, "form[data-fact='attendee']")
+  end
+
+  # The switch is a full redirect, so only the URL carries the choices.
+  defp switch_language(view, locale) do
+    {:error, {:redirect, %{to: to}}} = render_hook(view, "change_locale", %{"locale" => locale})
+    remount(to)
   end
 
   describe "the visitor's timezone" do

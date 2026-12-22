@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.ReportLink
   alias TymeslotWeb.Themes.Shared.ReschedulePin
@@ -386,8 +387,14 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   defp resolve_named_meeting_type(socket, %{"slug" => slug}) when is_binary(slug),
     do: StepEntry.maybe_assign_meeting_type(socket, socket.assigns[:selected_duration])
 
-  defp resolve_named_meeting_type(socket, _params),
-    do: StepEntry.resolve_duration_link(socket, socket.assigns[:selected_duration])
+  # A package's dates are read with it: they are its slot, whatever day and
+  # time the URL names, and a page resumes past them only once they are known
+  # (`Runtime.resume/2`).
+  defp resolve_named_meeting_type(socket, _params) do
+    socket = StepEntry.resolve_duration_link(socket, socket.assigns[:selected_duration])
+
+    if PackageBooking.package?(socket.assigns), do: PackageBooking.load(socket), else: socket
+  end
 
   defp handle_confirmation_params(socket, params) do
     if socket.assigns[:live_action] == :confirmation do
