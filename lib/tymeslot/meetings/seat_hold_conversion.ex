@@ -29,6 +29,19 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
 
+  @typedoc """
+  The seat a hold became. For a package, its first date's, with the
+  `:series` and the `:bookings` of every date.
+  """
+  @type converted :: %{
+          required(:meeting) => Meeting.t(),
+          required(:participant) => ParticipantSchema.t(),
+          required(:created_meeting?) => boolean(),
+          required(:on_booked_result) => term(),
+          optional(:series) => SeriesSchema.t(),
+          optional(:bookings) => [map()]
+        }
+
   @doc """
   Converts the seat hold `hold_id` into a participant once its payment has
   completed, booking its booker and their guests as `book_seat/3` would.
@@ -98,15 +111,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       fixed-date type, whose sessions only its host plans).
   """
   @spec convert_hold(Ecto.UUID.t(), keyword()) ::
-          {:ok,
-           %{
-             required(:meeting) => Meeting.t(),
-             required(:participant) => ParticipantSchema.t(),
-             required(:created_meeting?) => boolean(),
-             required(:on_booked_result) => term(),
-             optional(:series) => SeriesSchema.t(),
-             optional(:bookings) => [map()]
-           }}
+          {:ok, converted()}
           | {:refused, :slot_full | :hold_not_convertible}
           | {:error, term()}
   def convert_hold(hold_id, opts) when is_binary(hold_id) do

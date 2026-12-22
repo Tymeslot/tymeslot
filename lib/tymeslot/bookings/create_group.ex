@@ -29,6 +29,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.SeatHoldConversion
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
@@ -290,7 +291,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   it back.
   """
   @spec complete_paid_hold(Ecto.UUID.t()) ::
-          {:ok, GroupScheduling.seat_booking()}
+          {:ok, SeatHoldConversion.converted()}
           | {:refused, :slot_full | :hold_not_convertible}
           | {:error, term()}
   def complete_paid_hold(hold_id) do
