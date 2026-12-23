@@ -377,6 +377,20 @@ defmodule Tymeslot.MeetingPayments.SettlingPaymentDisconnectTest do
       refute_received {:send_alert, _type, _payload}
     end
 
+    test "keeps a connection the host makes while Stripe is asked about the payment", context do
+      disconnect_while_settling(context.host)
+      disconnected_days_ago(context.payment, 15)
+
+      StripeStub.stub(:retrieve_checkout_session, fn _request ->
+        insert(:connect_account, user: context.host, provider_account_id: @account)
+        {:error_fixture, "invalid_request_error"}
+      end)
+
+      expect_deauthorize(@account, :ok, times: 0)
+      assert :ok = revoke()
+      refute_received {:send_alert, _type, _payload}
+    end
+
     # Rows disconnected before settling payments were recorded.
     test "does not wait for a failed payment nobody reported settling", context do
       context.payment |> Changeset.change(status: :failed) |> Repo.update!()

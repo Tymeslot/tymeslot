@@ -81,10 +81,9 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"stripe_account_id" => stripe_account_id}} = job)
       when is_binary(stripe_account_id) do
-    case ConnectAccountQueries.by_provider_account(:stripe, stripe_account_id) do
-      nil -> revoke_once_settled(job, stripe_account_id)
-      %ConnectAccountSchema{} -> :ok
-    end
+    if connected?(stripe_account_id),
+      do: :ok,
+      else: revoke_once_settled(job, stripe_account_id)
   end
 
   def perform(%Oban.Job{args: args}) do
@@ -95,18 +94,28 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
     {:discard, "missing stripe_account_id"}
   end
 
-  defp revoke_once_settled(job, stripe_account_id) do
-    case awaited(stripe_account_id) do
-      [] ->
-        revoke(job, stripe_account_id)
+  defp connected?(stripe_account_id) do
+    match?(
+      %ConnectAccountSchema{},
+      ConnectAccountQueries.by_provider_account(:stripe, stripe_account_id)
+    )
+  end
 
-      payments ->
-        if Enum.any?(payments, &worth_waiting_for?/1) do
-          {:snooze, @settling_snooze_seconds}
-        else
-          with :ok <- revoke(job, stripe_account_id),
-               do: alert_cut_off(stripe_account_id, payments)
-        end
+  defp revoke_once_settled(job, stripe_account_id) do
+    payments = awaited(stripe_account_id)
+
+    cond do
+      Enum.any?(payments, &worth_waiting_for?/1) ->
+        {:snooze, @settling_snooze_seconds}
+
+      # Asked again right before revoking: `awaited/1` makes requests to
+      # Stripe, long enough for a host to connect the account meanwhile.
+      connected?(stripe_account_id) ->
+        :ok
+
+      true ->
+        with :ok <- revoke(job, stripe_account_id),
+             do: alert_cut_off(stripe_account_id, payments)
     end
   end
 
@@ -135,6 +144,8 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
     give_up_at = DateTime.add(payment.refund_on_arrival_since, @settling_wait_days, :day)
     DateTime.before?(DateTime.utc_now(), give_up_at)
   end
+
+  defp alert_cut_off(_stripe_account_id, []), do: :ok
 
   defp alert_cut_off(stripe_account_id, payments) do
     AdminAlerts.report(:connect_revoked_while_settling,
