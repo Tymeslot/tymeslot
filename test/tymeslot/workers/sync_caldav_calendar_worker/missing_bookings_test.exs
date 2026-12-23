@@ -444,6 +444,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
         Keyword.merge(
           [
             provider: "caldav",
+            # A server of its own: its circuit breaker is shared by the node, and
+            # refuses every test on one host once a few have had it fail.
+            base_url: "https://dav-#{System.unique_integer([:positive])}.example.com",
             is_active: true,
             caldav_sync_tier: tier,
             caldav_sync_tokens: %{path1() => "old", path2() => "old"},
