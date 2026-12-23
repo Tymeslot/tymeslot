@@ -48,6 +48,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   require Logger
 
   alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Emails.Shared.JoinUrl
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GuestQueries
@@ -278,8 +279,8 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   @doc """
   The appointment details for one guest: the shared payload, less the booker's
-  private details, plus the guest's name, personal RSVP links, and who invited
-  them (`:guest_invited_by`, `:booker` or `:organizer`), which decides whom
+  private details, plus the guest's name, personal RSVP and calendar links, and
+  who invited them (`:guest_invited_by`, `:booker` or `:organizer`), which decides whom
   their emails name.
 
   Every guest email, and the calendar entry attached to it, is rendered from
@@ -294,6 +295,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   @spec guest_details(map(), map()) :: map()
   def guest_details(appointment_details, guest) do
     urls = MeetingLinks.guest_rsvp_urls(guest.rsvp_token)
+    calendar_urls = MeetingLinks.guest_calendar_urls(guest.rsvp_token)
 
     appointment_details
     |> Map.drop(@booker_private_keys)
@@ -301,7 +303,22 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     |> Map.put(:guest_name, guest.name || guest.email)
     |> Map.put(:guest_accept_url, urls.accept_url)
     |> Map.put(:guest_decline_url, urls.decline_url)
+    |> Map.put(:guest_calendar_ics_url, calendar_urls.calendar_ics_url)
+    |> Map.put(:guest_google_calendar_url, calendar_urls.google_calendar_url)
     |> Map.put(:guest_invited_by, GuestSchema.inviter(guest))
+  end
+
+  @doc """
+  The details a guest's calendar entry is built from outside an email, when
+  they add it from a link: `guest_details/2` over the guest's own view of the
+  meeting, with the guests' join link as the meeting's, as the entry attached
+  to their emails has it. `guest` has `:meeting` and `:participant` preloaded.
+  """
+  @spec calendar_details(GuestSchema.t()) :: map()
+  def calendar_details(%GuestSchema{meeting: %MeetingSchema{} = meeting} = guest) do
+    details = meeting |> view(guest) |> AppointmentBuilder.from_meeting() |> guest_details(guest)
+
+    Map.put(details, :meeting_url, JoinUrl.for(:guest, details))
   end
 
   defp put_inviting_participant(details, %{participant: %ParticipantSchema{} = participant}),

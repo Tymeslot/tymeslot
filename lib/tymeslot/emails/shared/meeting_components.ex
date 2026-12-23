@@ -24,8 +24,9 @@ defmodule Tymeslot.Emails.Shared.MeetingComponents do
     meeting (`description_section/1`, `description_text/1`).
   - `Meeting.CustomAnswers` — the snapshotted custom-field answers table
     (`custom_answers_section/1`).
-  - `Meeting.CalendarLinks` — the booker's links to add the meeting to their
-    calendar (`calendar_links_section/3`, `calendar_links_text/2`).
+  - `Meeting.CalendarLinks` — the booker's or a guest's links to add the
+    meeting to their calendar (`calendar_links_section/4`,
+    `calendar_links_text/3`).
   """
 
   alias Tymeslot.Emails.Shared.Meeting.{
@@ -57,6 +58,12 @@ defmodule Tymeslot.Emails.Shared.MeetingComponents do
   defdelegate description_text(details), to: Description, as: :text_section
 
   defdelegate custom_answers_section(appointment_details), to: CustomAnswers
-  defdelegate calendar_links_section(intent, details, occasion), to: CalendarLinks, as: :section
-  defdelegate calendar_links_text(details, occasion), to: CalendarLinks, as: :text_section
+
+  defdelegate calendar_links_section(intent, details, occasion, audience \\ :booker),
+    to: CalendarLinks,
+    as: :section
+
+  defdelegate calendar_links_text(details, occasion, audience \\ :booker),
+    to: CalendarLinks,
+    as: :text_section
 end

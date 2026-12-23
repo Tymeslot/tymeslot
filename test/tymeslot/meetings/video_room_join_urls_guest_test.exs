@@ -35,6 +35,7 @@ defmodule Tymeslot.Meetings.VideoRoomJoinUrlsGuestTest do
   alias Joken.Signer
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.Notifications.EmailHandlers
@@ -184,6 +185,26 @@ defmodule Tymeslot.Meetings.VideoRoomJoinUrlsGuestTest do
 
       assert claims["context"]["user"] == %{"moderator" => false}
       assert claims["room"] == @room_id
+    end
+  end
+
+  describe "the calendar entry a guest adds from their email's links" do
+    test "carries the tokenised link, and neither the host's nor the booker's", %{user: user} do
+      integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
+      meeting = insert_meeting(user, integration, "jitsi")
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["greg@example.com"])
+
+      assert {:ok, ics} = Meetings.guest_calendar_export(guest.rsvp_token)
+      assert {:ok, google_url} = Meetings.guest_calendar_export(guest.rsvp_token, :google)
+
+      ics = String.replace(ics, "\r\n ", "")
+      form = URI.decode_query(URI.parse(google_url).query)
+
+      for entry <- [ics, form["details"], form["location"]] do
+        assert entry |> token_from_body() |> verified_claims() |> Map.fetch!("room") == @room_id
+        refute entry =~ @organizer_url
+        refute entry =~ @attendee_url
+      end
     end
   end
 

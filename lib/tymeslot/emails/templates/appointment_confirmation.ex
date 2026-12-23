@@ -162,6 +162,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
         button_text: dgettext("emails_booking", "Join Meeting"))
       end}
 
+      #{MeetingComponents.calendar_links_section(@intent, appointment_details, :booked, :guest)}
+
       #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Will you be there?"), TemplateHelper.guest_answer_actions(appointment_details), footer: dgettext("emails_booking", "You can change your response any time using the buttons above."))}
       """
 
@@ -347,7 +349,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation do
     #{guest_invited_line(appointment_details)}
 
     #{dgettext("emails_booking", "MEETING DETAILS:")}
-    #{meeting_details}#{MeetingComponents.description_text(appointment_details)}#{TextBodyHelper.format_organizer_note(appointment_details, locale)}#{video_section}#{TextBodyHelper.format_guest_answers(appointment_details, dgettext("emails_booking", "WILL YOU BE THERE?"), dgettext("emails_booking", "You can change your response any time using the links above."))}
+    #{meeting_details}#{MeetingComponents.description_text(appointment_details)}#{TextBodyHelper.format_organizer_note(appointment_details, locale)}#{video_section}#{MeetingComponents.calendar_links_text(appointment_details, :booked, :guest)}#{TextBodyHelper.format_guest_answers(appointment_details, dgettext("emails_booking", "WILL YOU BE THERE?"), dgettext("emails_booking", "You can change your response any time using the links above."))}
     """
   end
 

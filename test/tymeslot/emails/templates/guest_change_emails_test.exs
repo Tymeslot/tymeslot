@@ -55,6 +55,28 @@ defmodule Tymeslot.Emails.Templates.GuestChangeEmailsTest do
       end
     end
 
+    test "offers the new time to add to the calendar, from the guest's own links only" do
+      details =
+        guest_details(%{
+          guest_calendar_ics_url: "https://tymeslot.example.com/guest/tok/calendar.ics",
+          guest_google_calendar_url: "https://tymeslot.example.com/guest/tok/google-calendar",
+          calendar_ics_url: "https://tymeslot.example.com/host/meeting/booker-uid/calendar.ics",
+          google_calendar_url:
+            "https://tymeslot.example.com/host/meeting/booker-uid/google-calendar"
+        })
+
+      email = AppointmentRescheduled.render(:guest, "greg@example.com", details)
+
+      assert email.html_body =~ "Add the new time to your calendar"
+      assert email.text_body =~ "ADD THE NEW TIME TO YOUR CALENDAR:"
+
+      for body <- [email.html_body, email.text_body] do
+        assert body =~ details.guest_calendar_ics_url
+        assert body =~ details.guest_google_calendar_url
+        refute body =~ "booker-uid"
+      end
+    end
+
     test "carries none of the booker's links to change the booking" do
       details = guest_details()
       email = AppointmentRescheduled.render(:guest, "greg@example.com", details)

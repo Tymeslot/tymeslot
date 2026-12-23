@@ -4,7 +4,8 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
   confirmation screen: the happy-path attachment, the IDOR guard (a UID only
   resolves under its own organiser's username), unknown-resource 404s,
   cancelled-meeting 404s, `.ics` body content correctness, and the per-IP
-  rate limit.
+  rate limit. A group seat's and a guest's own entries, under their tokens,
+  are held to the same.
   """
   use TymeslotWeb.ConnCase, async: true
 
@@ -15,6 +16,8 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
 
@@ -472,6 +475,131 @@ defmodule TymeslotWeb.MeetingCalendarControllerTest do
         )
 
       assert refusal_page(conn, 429) =~ "Too many attempts"
+    end
+  end
+
+  describe "a guest's own entry" do
+    setup do
+      meeting =
+        confirmed_meeting(
+          organizer_user: insert(:user),
+          title: "Strategy Session",
+          attendee_email: "booker@example.com",
+          attendee_message: "Between us",
+          meeting_url: "https://video.tymeslot.test/room",
+          attendee_video_url: "https://video.tymeslot.test/booker-only",
+          organizer_video_url: "https://video.tymeslot.test/host-only"
+        )
+
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["greg@example.com"])
+      %{meeting: meeting, guest: guest}
+    end
+
+    test "downloads under the RSVP token, with nothing of the booker's or the host's own",
+         %{conn: conn, meeting: meeting, guest: guest} do
+      conn = get(conn, ~p"/guest/#{guest.rsvp_token}/calendar.ics")
+
+      ics = conn |> response(200) |> String.replace("\r\n ", "")
+      assert conn |> get_resp_header("content-type") |> List.first() =~ "text/calendar"
+
+      assert get_resp_header(conn, "content-disposition") ==
+               [~s(attachment; filename="meeting.ics")]
+
+      assert ics =~ "UID:#{meeting.calendar_uid}@"
+      assert ics =~ "Strategy Session"
+      assert ics =~ "https://video.tymeslot.test/room"
+
+      for private <- [
+            meeting.uid,
+            guest.rsvp_token,
+            "booker@example.com",
+            "Between us",
+            "booker-only",
+            "host-only"
+          ] do
+        refute ics =~ private
+      end
+    end
+
+    test "opens in Google Calendar with the guests' join link", %{conn: conn, guest: guest} do
+      conn = get(conn, ~p"/guest/#{guest.rsvp_token}/google-calendar")
+
+      assert conn.status == 302
+      assert get_resp_header(conn, "referrer-policy") == ["no-referrer"]
+
+      params = google_params(conn)
+      assert params["text"] == "Strategy Session"
+      assert params["location"] == "https://video.tymeslot.test/room"
+      refute params["details"] =~ "Between us"
+    end
+
+    test "is refused once they decline, and offered again when they answer yes",
+         %{conn: conn, guest: guest} do
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      assert_guest_refused(conn, guest)
+
+      {:ok, _accepted} = Guests.record_rsvp(guest.rsvp_token, :accepted)
+      assert get(conn, ~p"/guest/#{guest.rsvp_token}/calendar.ics").status == 200
+    end
+
+    test "is refused while the meeting is off or its time is open",
+         %{conn: conn, meeting: meeting, guest: guest} do
+      for changes <- [
+            [status: :cancelled],
+            [status: :awaiting_approval],
+            [status: :confirmed, reschedule_requested_at: DateTime.utc_now(:second)]
+          ] do
+        meeting |> Changeset.change(changes) |> Repo.update!()
+        assert_guest_refused(conn, guest)
+      end
+    end
+
+    test "is refused for a token naming no guest", %{conn: conn} do
+      assert_guest_refused(conn, %{rsvp_token: "not-a-real-token"})
+    end
+
+    test "shares the other downloads' per-IP rate limit", %{conn: conn, guest: guest} do
+      for _i <- 1..60, do: RateLimiter.check(:meeting_ics, "203.0.113.12")
+      conn = %{conn | remote_ip: {203, 0, 113, 12}}
+
+      assert refusal_page(get(conn, ~p"/guest/#{guest.rsvp_token}/calendar.ics"), 429) =~
+               "Too many attempts"
+
+      assert refusal_page(get(conn, ~p"/guest/#{guest.rsvp_token}/google-calendar"), 429) =~
+               "Too many attempts"
+    end
+
+    test "is the seat's of the participant who brought them, until that seat is given up",
+         %{conn: conn} do
+      meeting = group_meeting(status: :confirmed)
+      seat = insert(:participant, meeting: meeting, email: "bea@example.com")
+      {:ok, [guest]} = Guests.create_for_participant(meeting.id, seat.id, ["g@example.com"])
+
+      ics =
+        conn
+        |> get(~p"/guest/#{guest.rsvp_token}/calendar.ics")
+        |> response(200)
+        |> String.replace("\r\n ", "")
+
+      assert ics =~ "UID:#{ParticipantSchema.calendar_uid(seat)}@"
+      refute ics =~ "bea@example.com"
+      refute ics =~ seat.management_token
+      refute ics =~ meeting.uid
+
+      seat
+      |> Changeset.change(cancelled_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      assert_guest_refused(conn, guest)
+    end
+  end
+
+  defp assert_guest_refused(conn, guest) do
+    for path <- [
+          ~p"/guest/#{guest.rsvp_token}/calendar.ics",
+          ~p"/guest/#{guest.rsvp_token}/google-calendar"
+        ] do
+      assert refusal_page(get(conn, path), 404) =~ @unavailable
     end
   end
 

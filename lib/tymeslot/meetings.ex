@@ -383,6 +383,14 @@ defmodule Tymeslot.Meetings do
   defdelegate seat_calendar_export(token, format \\ :ics), to: CalendarExport, as: :seat
 
   @doc """
+  Exports a guest's calendar entry, as an `.ics` file or a Google Calendar
+  address. See `Tymeslot.Meetings.CalendarExport.guest/2`.
+  """
+  @spec guest_calendar_export(String.t(), CalendarExport.format()) ::
+          {:ok, String.t()} | {:error, :not_found}
+  defdelegate guest_calendar_export(token, format \\ :ics), to: CalendarExport, as: :guest
+
+  @doc """
   Which calendar entry the booker of `meeting` adds. See
   `Tymeslot.Meetings.CalendarExport.for_booker/1`.
   """

@@ -15,9 +15,12 @@ defmodule TymeslotWeb.MeetingCalendarController do
   one their emails invite them to, and a token naming no live seat is a 404.
   The group meeting's own uid exports nothing.
 
-  `google/2` and `seat_google/2` are the same entries opened in Google
-  Calendar: a redirect to its prefilled new-event form, under the same access
-  rules, and refused for a request still awaiting the host's approval
+  A guest downloads theirs under their RSVP token (`guest/2`), for as long as
+  they can still answer the invitation and have not declined it.
+
+  `google/2`, `seat_google/2` and `guest_google/2` are the same entries opened
+  in Google Calendar: a redirect to its prefilled new-event form, under the same
+  access rules, and refused for a request still awaiting the host's approval
   (`Tymeslot.Meetings.CalendarExport`). The address is built on each visit
   from the meeting as it stands, so a meeting's link adds its current time
   and nothing once it is cancelled; a seat's link stops resolving once the
@@ -57,8 +60,15 @@ defmodule TymeslotWeb.MeetingCalendarController do
   def seat_google(conn, %{"token" => token}),
     do: rate_limited(conn, &serve_seat(&1, token, :google))
 
+  @spec guest(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def guest(conn, %{"token" => token}), do: rate_limited(conn, &serve_guest(&1, token, :ics))
+
+  @spec guest_google(Plug.Conn.t(), map()) :: Plug.Conn.t()
+  def guest_google(conn, %{"token" => token}),
+    do: rate_limited(conn, &serve_guest(&1, token, :google))
+
   # One limit for every format: each request is one lookup of a meeting uid
-  # or seat token, which is what the limit protects.
+  # or a seat or guest token, which is what the limit protects.
   defp rate_limited(conn, serve) do
     case RateLimiter.check(:meeting_ics, ClientIP.get(conn)) do
       :ok -> serve.(conn)
@@ -66,12 +76,15 @@ defmodule TymeslotWeb.MeetingCalendarController do
     end
   end
 
-  defp serve_seat(conn, token, format) do
-    case Meetings.seat_calendar_export(token, format) do
-      {:ok, entry} -> send_entry(conn, entry, format, "meeting.ics")
-      {:error, :not_found} -> refuse(conn, :not_found)
-    end
-  end
+  defp serve_seat(conn, token, format),
+    do: serve_token(conn, Meetings.seat_calendar_export(token, format), format)
+
+  defp serve_guest(conn, token, format),
+    do: serve_token(conn, Meetings.guest_calendar_export(token, format), format)
+
+  # The file is named without the token, which is its holder's credential.
+  defp serve_token(conn, {:ok, entry}, format), do: send_entry(conn, entry, format, "meeting.ics")
+  defp serve_token(conn, {:error, :not_found}, _format), do: refuse(conn, :not_found)
 
   defp serve(conn, username, uid, format) do
     with %{user_id: organizer_user_id} <- Profiles.get_profile_by_username(username),

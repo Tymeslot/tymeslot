@@ -2,8 +2,9 @@ defmodule Tymeslot.Meetings.CalendarExport do
   @moduledoc """
   The calendar entry a booker adds from the booking page's confirmation step
   or their emails: a solo meeting's, under its uid, or a group-booking seat's
-  own, under the seat's management token. Built the way the booking emails
-  build their calendar content, so the entry matches what was emailed.
+  own, under the seat's management token. A guest adds theirs from their own
+  emails, under their RSVP token. Built the way the booking emails build their
+  calendar content, so the entry matches what was emailed.
 
   It comes in two formats:
 
@@ -19,6 +20,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
   alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Meetings.CalendarText.GoogleCalendarLink
   alias Tymeslot.Meetings.CalendarText.IcsGenerator
+  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingAccess
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
@@ -28,6 +30,7 @@ defmodule Tymeslot.Meetings.CalendarExport do
   alias Tymeslot.Meetings.SeatLookup
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.ContentBuilder
+  alias Tymeslot.Notifications.GuestNotifications
 
   @doc """
   Exports a single meeting in `format` (the `.ics` content or the Google
@@ -96,6 +99,29 @@ defmodule Tymeslot.Meetings.CalendarExport do
   end
 
   @doc """
+  Exports a guest's calendar entry in `format`, from their RSVP token.
+
+  It is the entry attached to the guest's own emails
+  (`GuestNotifications.calendar_details/1`): the guests' join link, and
+  nothing private to the booker.
+
+  Returns `{:error, :not_found}` for a token naming no open invitation
+  (`Tymeslot.Meetings.Guests.get_open_invitation/1`), and for a guest who has
+  declined, until they answer yes or the meeting moves and they are asked
+  again.
+  """
+  @spec guest(String.t(), format()) :: {:ok, String.t()} | {:error, :not_found}
+  def guest(token, format \\ :ics) do
+    case Guests.get_open_invitation(token) do
+      {:ok, %{status: status} = guest} when status != :declined ->
+        {:ok, guest |> GuestNotifications.calendar_details() |> render(format)}
+
+      _declined_closed_or_unknown ->
+        {:error, :not_found}
+    end
+  end
+
+  @doc """
   Which calendar entry the booker of `meeting` adds from the booking page's
   confirmation step:
 
@@ -141,23 +167,21 @@ defmodule Tymeslot.Meetings.CalendarExport do
   end
 
   defp export(meeting, format) do
-    details =
-      meeting
-      |> ContentBuilder.build_appointment_details()
-      |> Map.merge(%{
-        title: BookingTitle.localise(meeting, meeting.attendee_locale),
-        description: meeting.description,
-        custom_fields_snapshot: meeting.custom_fields_snapshot,
-        custom_field_answers: meeting.custom_field_answers,
-        meeting_url: meeting.attendee_video_url || meeting.meeting_url,
-        status: ics_export_status(meeting)
-      })
-
-    case format do
-      :ics -> IcsGenerator.generate_ics(details, details.attendee_locale)
-      :google -> GoogleCalendarLink.url(details, details.attendee_locale)
-    end
+    meeting
+    |> ContentBuilder.build_appointment_details()
+    |> Map.merge(%{
+      title: BookingTitle.localise(meeting, meeting.attendee_locale),
+      description: meeting.description,
+      custom_fields_snapshot: meeting.custom_fields_snapshot,
+      custom_field_answers: meeting.custom_field_answers,
+      meeting_url: meeting.attendee_video_url || meeting.meeting_url,
+      status: ics_export_status(meeting)
+    })
+    |> render(format)
   end
+
+  defp render(details, :ics), do: IcsGenerator.generate_ics(details, details.attendee_locale)
+  defp render(details, :google), do: GoogleCalendarLink.url(details, details.attendee_locale)
 
   defp ics_export_status(meeting) do
     if MeetingState.awaiting_approval?(meeting), do: "TENTATIVE", else: "CONFIRMED"

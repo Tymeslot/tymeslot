@@ -66,6 +66,24 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmationGuestTest do
       refute email.text_body =~ "booker-uid"
     end
 
+    test "includes the guest's own calendar links in both bodies" do
+      details =
+        guest_details(%{
+          guest_calendar_ics_url: "https://tymeslot.example.com/guest/tok/calendar.ics",
+          guest_google_calendar_url: "https://tymeslot.example.com/guest/tok/google-calendar"
+        })
+
+      email = AppointmentConfirmation.render(:guest, "greg@example.com", details)
+
+      assert email.html_body =~ "Add it to your calendar"
+      assert email.text_body =~ "ADD IT TO YOUR CALENDAR:"
+
+      for body <- [email.html_body, email.text_body] do
+        assert body =~ details.guest_calendar_ics_url
+        assert body =~ details.guest_google_calendar_url
+      end
+    end
+
     test "includes the RSVP links in both bodies" do
       email = AppointmentConfirmation.render(:guest, "greg@example.com", guest_details())
 
