@@ -225,8 +225,8 @@ defmodule TymeslotWeb.Components.CoreComponents.Buttons do
   #     `aria-disabled` instead of `disabled` to stay focusable, and drops the
   #     attributes that would make it fire;
   #   * `aria-disabled` passed by a caller with a tooltip is treated the same
-  #     way; without one the caller owns the event, which may be the server's
-  #     own explanation rather than the action (`finish_locked`);
+  #     way; without one the caller owns the click, which may point at what
+  #     is missing rather than act (onboarding's "Go to dashboard");
   #   * the tooltip bubble gets an id only when something links to it.
   defp assign_availability(assigns, tooltip) do
     rest = assigns.rest
