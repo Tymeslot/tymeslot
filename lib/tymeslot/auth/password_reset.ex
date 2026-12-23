@@ -85,7 +85,7 @@ defmodule Tymeslot.Auth.PasswordReset do
   # is one, goes to the mailbox: only the address's owner can read it.
   #
   # Timing is kept equal by giving every branch the same dominant cost, one
-  # bcrypt operation, paid here rather than inside each branch so a branch
+  # password check, paid here rather than inside each branch so a branch
   # added later cannot forget it. The work left in the branches (a token write,
   # an Oban insert, or nothing) is small beside it.
   defp process_password_reset_secure(email, allowance) do

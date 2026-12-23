@@ -78,8 +78,8 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
 
   defp type_number(view, number) do
     view
-    |> form("#location-phone-form", %{"location_phone" => number})
-    |> render_change()
+    |> element("#location-phone-input")
+    |> render_change(%{"location_phone" => number})
   end
 
   defp confirmed?(view), do: has_element?(view, "[data-testid='confirmation-heading']")

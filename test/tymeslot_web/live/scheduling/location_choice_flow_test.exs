@@ -21,6 +21,8 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
       already is, and moving it persists on the existing meeting. With a
       single location there is nothing to choose, and the meeting keeps its
       location even if the host has replaced that location since.
+    * A page that loses its connection and mounts again keeps the choice, and
+      on a reschedule never turns an unpicked venue into a pick.
 
   Events are driven through the parent LiveView's `{:step_event, step, …}`
   message path, the same path the step holding the details form uses to relay
@@ -258,6 +260,80 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
       end
 
       @tag :capture_log
+      test "the choice and the booker's number are kept when the page reconnects",
+           %{conn: conn, profile: profile} do
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :select_location, "loc-call")
+        _drain = :sys.get_state(view.pid)
+
+        view
+        |> element("#location-phone-input")
+        |> render_change(%{location_phone: "+1 555 0100"})
+
+        view = reconnect_booking_form(view, %{"name" => "Booker"})
+
+        assert has_element?(view, "[data-location-id='loc-call'] input[checked]")
+        assert has_element?(view, "[data-testid='location-phone'][value='+1 555 0100']")
+
+        submit(view, "reconnected@example.com")
+
+        assert [meeting] = Repo.all_by(MeetingSchema, attendee_email: "reconnected@example.com")
+        assert meeting.location_option_id == "loc-call"
+        assert meeting.attendee_phone == "+1 555 0100"
+      end
+
+      @tag :capture_log
+      test "a forged id is ignored when the page reconnects", %{conn: conn, profile: profile} do
+        view =
+          conn
+          |> navigate_to_booking_form(profile, nil)
+          |> reconnect_booking_form(%{"name" => "Booker"}, %{"location_id" => "loc-forged"})
+
+        assert has_element?(view, "[data-location-id='loc-office'] input[checked]")
+      end
+
+      # A change of the form can carry a choice older than the last press.
+      @tag :capture_log
+      test "an ordinary change of the form leaves the choice alone",
+           %{conn: conn, profile: profile} do
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :select_location, "loc-call")
+        _drain = :sys.get_state(view.pid)
+
+        view
+        |> element("#booking-form")
+        |> render_change(%{"booking" => %{"name" => "Ada"}, "location_id" => "loc-office"})
+
+        _drain = :sys.get_state(view.pid)
+        assert has_element?(view, "[data-location-id='loc-call'] input[checked]")
+      end
+
+      # Enter pressed straight after typing: the browser drops the number
+      # field's pending change and sends the number with the submit alone.
+      @tag :capture_log
+      test "a number that arrives only with the submit is the one booked",
+           %{conn: conn, profile: profile} do
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :select_location, "loc-call")
+        _drain = :sys.get_state(view.pid)
+
+        view
+        |> form("#booking-form", %{
+          "booking" => %{"name" => "Booker", "email" => "enter@example.com"},
+          "location_phone" => "+1 555 0100"
+        })
+        |> render_submit()
+
+        _drain = :sys.get_state(view.pid)
+
+        assert [meeting] = Repo.all_by(MeetingSchema, attendee_email: "enter@example.com")
+        assert meeting.attendee_phone == "+1 555 0100"
+      end
+
+      @tag :capture_log
       test "the host's first location is what an untouched picker books",
            %{conn: conn, profile: profile} do
         view = navigate_to_booking_form(conn, profile, nil)
@@ -327,6 +403,20 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
         assert [meeting] = Repo.all_by(MeetingSchema, attendee_email: "teams@example.com")
         assert meeting.location_option_id == "loc-video"
         assert meeting.video_integration_id == second.id
+      end
+
+      @tag :capture_log
+      test "keeps the provider the booker picked when the page reconnects",
+           %{conn: conn, profile: profile, second: second} do
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :select_video_provider, to_string(second.id))
+        view = reconnect_booking_form(view, %{"name" => "Booker"})
+
+        assert has_element?(
+                 view,
+                 "[data-video-integration-id='#{second.id}'] input[checked]"
+               )
       end
     end
 
@@ -622,6 +712,24 @@ defmodule TymeslotWeb.Live.Scheduling.LocationChoiceFlowTest do
 
         assert moved.venue_id == hamburg.id
         assert moved.location == "Hamburg office (Jungfernstieg 3)"
+      end
+
+      @tag :capture_log
+      test "a page that reconnects keeps the meeting where it is until a venue is picked",
+           %{conn: conn, profile: profile, book: book, berlin: berlin, hamburg: hamburg} do
+        meeting = book.(hamburg)
+        view = navigate_to_booking_form(conn, profile, nil, reschedule_meeting_uid: meeting.uid)
+
+        view = reconnect_booking_form(view, %{"name" => "Booker"})
+        assert has_element?(view, "[data-testid='location-kept']", "Hamburg office")
+        assert BookingLocation.submitted_venue_id(:sys.get_state(view.pid).socket.assigns) == nil
+
+        view = navigate_to_booking_form(conn, profile, nil, reschedule_meeting_uid: meeting.uid)
+        form_event(view, :select_venue, to_string(berlin.id))
+        view = reconnect_booking_form(view, %{"name" => "Booker"})
+
+        assert BookingLocation.submitted_venue_id(:sys.get_state(view.pid).socket.assigns) ==
+                 berlin.id
       end
 
       @tag :capture_log

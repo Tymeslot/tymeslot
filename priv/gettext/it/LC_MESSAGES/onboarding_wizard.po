@@ -781,8 +781,8 @@ msgstr "Inquadralo con la fotocamera del telefono."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
-msgid "Send or keep your link first"
-msgstr "Prima invia o salva il tuo link"
+msgid "To go to your dashboard, copy or send your link first"
+msgstr "Per andare alla dashboard, prima copia o invia il tuo link"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format

@@ -2,7 +2,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.RailLayers do
   @moduledoc """
   The rail's Layers section: the bookable-times layer's switch (B does the
   same from anywhere on the page) and the meeting type it shows. With no
-  active meeting type there is nothing to show, so it offers to add one.
+  meeting type to show it says why (none active, or all with fixed dates) and
+  offers to add one; until the types are loaded there is no reason to give, and
+  it says nothing.
   """
 
   use TymeslotWeb, :html
@@ -16,7 +18,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.RailLayers do
 
   attr :bookable, :map,
     required: true,
-    doc: "`%{on, meeting_type, meeting_types}`, see `LayerChoices.rail/2`"
+    doc: "`%{on, meeting_type, meeting_types, empty_reason}`, see `LayerChoices.rail/3`"
 
   attr :target, :any, required: true
 
@@ -30,12 +32,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.RailLayers do
       >
         {dgettext("dashboard_calendar_booking", "Layers")}
       </h2>
-      <div :if={@bookable.meeting_types == []} class="space-y-1">
+      <div :if={@bookable.empty_reason} class="space-y-1">
         <p class="text-token-sm text-tymeslot-500">
-          {dgettext(
-            "dashboard_calendar_booking",
-            "No active meeting types, so there are no bookable times to show."
-          )}
+          {empty_text(@bookable.empty_reason)}
         </p>
         <.link
           navigate={~p"/dashboard/meeting-settings"}
@@ -87,4 +86,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.RailLayers do
     </section>
     """
   end
+
+  defp empty_text(:fixed_dates_only),
+    do:
+      dgettext(
+        "dashboard_calendar_booking",
+        "Your active meeting types have fixed dates, so there are no other bookable times to show."
+      )
+
+  defp empty_text(:no_active_types),
+    do:
+      dgettext(
+        "dashboard_calendar_booking",
+        "No active meeting types, so there are no bookable times to show."
+      )
 end

@@ -784,8 +784,8 @@ msgstr "Naskenujte ho fotoaparátem telefonu."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
-msgid "Send or keep your link first"
-msgstr "Nejdřív odkaz pošlete nebo si ho uložte"
+msgid "To go to your dashboard, copy or send your link first"
+msgstr "Než přejdete na nástěnku, zkopírujte nebo pošlete svůj odkaz"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format

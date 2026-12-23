@@ -137,6 +137,14 @@ defmodule TymeslotWeb.Themes.Shared.Components.GuestField do
           </div>
         </div>
 
+        <%!-- Post with the booking form, so a page that reconnects gets the guests back (`GuestBooking.restore_emails/2`). --%>
+        <input
+          :for={email <- @guest_emails}
+          type="hidden"
+          name="guest_emails[]"
+          value={email}
+          form="booking-form"
+        />
         <ul :if={@guest_emails != []} class="guest-chips">
           <li :for={email <- @guest_emails} class="guest-chip" data-testid="guest-chip">
             <span class="guest-chip__avatar" aria-hidden="true">{guest_initial(email)}</span>

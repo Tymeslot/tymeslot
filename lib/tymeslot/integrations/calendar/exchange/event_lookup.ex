@@ -29,9 +29,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   margin that also covers an all-day event's date, taken as midnight UTC, in
   any zone. Found there, the answer stands. Not found in any folder, the
   event may also have been rescheduled since the sync, so the search runs
-  again over the whole sync window (`Sync.window/0`), wherever a sync would
-  show it: the full read is paid only when the narrow one misses. A ref
-  without a start is looked for over the whole sync window alone.
+  again over the whole range a sync reads (`Sync.booking_window/0`), wherever
+  a sync would show it, one `CalendarView` after another
+  (`ItemDiscovery.view_windows/2`): the full read is paid only when the
+  narrow one misses. A ref without a start is looked for over that whole
+  range alone.
 
   `FindItem` answers at most the server's `FindCountLimit` worth of items,
   earliest first, so a busy folder read over a long window is cut short of
@@ -102,7 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   has selected, then in the other calendar folders of the login's own
   mailbox, reading only folders the login can write to: around the event's
   `start` where the ref carries one, and then, if no folder has it there,
-  over the whole sync window.
+  over the whole range a sync reads.
   """
   @spec find_moved_event(ClientConfig.t() | map(), map()) :: answer()
   def find_moved_event(client, event_ref) do
@@ -172,12 +174,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookup do
   defp search_windows(%{start: %DateTime{} = start}) do
     [
       {DateTime.add(start, -@search_margin_days, :day),
-       DateTime.add(start, @search_margin_days, :day)},
-      Sync.window()
+       DateTime.add(start, @search_margin_days, :day)}
+      | sync_views()
     ]
   end
 
-  defp search_windows(_event_ref), do: [Sync.window()]
+  defp search_windows(_event_ref), do: sync_views()
+
+  defp sync_views do
+    {from, to} = Sync.booking_window()
+    ItemDiscovery.view_windows(from, to)
+  end
 
   defp first_in(folders, uid, window),
     do: EventSearch.first_found(folders, &in_folder(&1, uid, window))

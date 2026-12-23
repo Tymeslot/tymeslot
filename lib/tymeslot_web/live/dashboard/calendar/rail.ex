@@ -39,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Rail do
   attr :today, :any, required: true
   attr :week_start, :atom, required: true
   attr :locale, :string, required: true
-  attr :bookable, :map, required: true, doc: "see `LayerChoices.rail/2`"
+  attr :bookable, :map, required: true, doc: "see `LayerChoices.rail/3`"
   attr :colours, :map, default: %{keys: %{}, open: nil}, doc: "see `calendar_list/1`"
   attr :set_view, :map, required: true, doc: "see `RailSets.view/1`"
   attr :target, :any, required: true

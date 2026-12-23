@@ -33,7 +33,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarsSheet do
   attr :syncing_ids, :any, default: MapSet.new()
   attr :problem_ids, :any, default: MapSet.new()
   attr :reauth_ids, :any, default: MapSet.new()
-  attr :bookable, :map, required: true, doc: "see `LayerChoices.rail/2`"
+  attr :bookable, :map, required: true, doc: "see `LayerChoices.rail/3`"
   attr :colours, :map, default: %{keys: %{}, open: nil}, doc: "see `Rail.calendar_list/1`"
   attr :preferences, :map, required: true, doc: "the organiser's `CalendarPreferencesSchema`"
   attr :desktop_permission, :map, required: true, doc: "see `DesktopPermission`"

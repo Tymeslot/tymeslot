@@ -116,6 +116,7 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
 
   Cut to what the meeting type and the slot allow, and ignored unless the
   page asks for a number and what was sent is a positive whole one.
+  `restore_emails/2` does the same for addresses.
   """
   @spec restore_count(Phoenix.LiveView.Socket.t(), term()) :: Phoenix.LiveView.Socket.t()
   def restore_count(socket, submitted) do
@@ -128,6 +129,41 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
       |> assign_seat_cap()
     else
       socket
+    end
+  end
+
+  @doc """
+  Takes back the guest addresses the browser sent with the booking form
+  after a reconnect, as `restore_count/2` does the number.
+
+  Each address passes the checks of `add/2` or is dropped, up to the meeting
+  type's limit. Those the slot no longer has room for are trimmed with the
+  notice of `assign_seat_cap/1`, since the seats may have gone while the page
+  was away. Ignored unless the page asks for addresses.
+  """
+  @spec restore_emails(Phoenix.LiveView.Socket.t(), term()) :: Phoenix.LiveView.Socket.t()
+  def restore_emails(socket, [_first | _rest] = submitted) do
+    # Asked as an open field, which a slot down to its last seat keeps on the
+    # page to say why the guests went.
+    if BookerGuests.asks_for(socket.assigns[:meeting_type]) == :email and
+         guests_allowed?(Map.put(socket.assigns, :guests_open, true)),
+       do: readd(socket, Enum.filter(submitted, &is_binary/1)),
+       else: socket
+  end
+
+  def restore_emails(socket, _none), do: socket
+
+  defp readd(socket, submitted) do
+    limit = Guests.limit_for(socket.assigns[:meeting_type])
+    restored = Enum.reduce(submitted, assign(socket, :max_guests, limit), &add(&2, &1))
+
+    if restored.assigns[:guest_emails] in [nil, []] do
+      socket
+    else
+      restored
+      |> assign(:guests_open, true)
+      |> assign(:guest_error, nil)
+      |> assign_seat_cap()
     end
   end
 

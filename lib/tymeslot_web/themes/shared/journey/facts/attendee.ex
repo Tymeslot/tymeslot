@@ -88,10 +88,15 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   def handle(socket, :validate, data), do: BookingFlow.handle_form_validation(socket, data)
 
   # The browser sending back the form it held before the page reconnected.
-  def handle(socket, :recover, {data, guest_count}) do
-    socket
-    |> GuestBooking.restore_count(guest_count)
-    |> BookingFlow.handle_form_validation(data)
+  # The details go first: a guest is checked against the booker's own email.
+  def handle(socket, :recover, %{"booking" => data} = sent) do
+    {:noreply, socket} = BookingFlow.handle_form_validation(socket, data)
+
+    {:noreply,
+     socket
+     |> BookingLocation.restore(sent)
+     |> GuestBooking.restore_count(sent["guest_count"])
+     |> GuestBooking.restore_emails(sent["guest_emails"])}
   end
 
   def handle(socket, :field_blur, field),

@@ -99,15 +99,6 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
   end
 
   @doc """
-  The host pressed "Go to dashboard" before keeping their link: the focus
-  moves to the first-person button, whose card pulses once (`ShareLink`).
-  """
-  @spec handle_finish_locked(Phoenix.LiveView.Socket.t()) ::
-          {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_finish_locked(socket),
-    do: {:noreply, LiveView.push_event(socket, "share_link:focus", %{})}
-
-  @doc """
   Whether "Go to dashboard" still waits for a keep action. A page that is
   not live offers nothing to keep, so finishing stays open there, and so
   does a debug route on an account that finished onboarding long ago: there
@@ -240,7 +231,7 @@ defmodule TymeslotWeb.OnboardingLive.NavigationHandlers do
 
   defp handle_finish(socket) do
     if finish_locked?(socket.assigns),
-      do: handle_finish_locked(socket),
+      do: {:noreply, socket},
       else: {:noreply, LiveView.redirect(socket, to: finish_path(socket))}
   end
 

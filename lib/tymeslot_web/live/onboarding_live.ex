@@ -315,10 +315,6 @@ defmodule TymeslotWeb.OnboardingLive do
     NavigationHandlers.handle_keep_link(socket, params)
   end
 
-  def handle_event("finish_locked", _params, socket) do
-    NavigationHandlers.handle_finish_locked(socket)
-  end
-
   def handle_event("first_person_change", params, socket) do
     {:noreply,
      assign(socket,

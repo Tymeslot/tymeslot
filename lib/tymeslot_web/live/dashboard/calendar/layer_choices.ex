@@ -22,14 +22,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.LayerChoices do
 
   @doc """
   What the rail's Layers section shows: whether the layer is on, the
-  meeting type it shows and the types it could show.
+  meeting type it shows, the types it could show and, with none, why.
   """
-  @spec rail(map(), [LayerPreferences.choice()]) :: map()
-  def rail(preferences, meeting_types),
+  @spec rail(map(), [LayerPreferences.choice()], LayerPreferences.empty_reason()) :: map()
+  def rail(preferences, meeting_types, empty_reason),
     do: %{
       on: preferences.bookable_layer,
       meeting_type: LayerPreferences.meeting_type(preferences, meeting_types),
-      meeting_types: meeting_types
+      meeting_types: meeting_types,
+      empty_reason: empty_reason
     }
 
   @doc """

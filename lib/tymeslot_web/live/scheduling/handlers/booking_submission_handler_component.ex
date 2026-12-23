@@ -592,7 +592,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
     if socket.assigns[:embedded] do
       handle_payment_required_embedded(socket, meeting, url, sanitized_params)
     else
-      handle_payment_required_top_level(socket, url)
+      handle_payment_required_top_level(socket, url, meeting_id: meeting.id)
     end
   end
 
@@ -601,20 +601,24 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   # its topic is no booker's. The wait keeps the meeting for the
   # confirmation's location and the hold for what the payment books.
   defp handle_seat_payment_required(socket, meeting, hold, url, sanitized_params) do
+    booking_ids = [meeting_id: meeting.id, seat_hold_id: hold.id]
+
     if socket.assigns[:embedded] do
       if LiveView.connected?(socket),
         do: Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
 
       socket
       |> assign(:awaiting_payment_hold, hold)
-      |> await_payment_in_new_tab(meeting, url, sanitized_params)
+      |> await_payment_in_new_tab(meeting, url, sanitized_params, booking_ids)
     else
-      handle_payment_required_top_level(socket, url)
+      handle_payment_required_top_level(socket, url, booking_ids)
     end
   end
 
-  defp handle_payment_required_top_level(socket, url) do
-    Logger.info("Booking redirecting to Stripe Checkout for payment", checkout_url: url)
+  # The log names the booking by `booking_ids`, never by the Checkout URL:
+  # whoever holds that URL can open the customer's payment page.
+  defp handle_payment_required_top_level(socket, url, booking_ids) do
+    Logger.info("Booking redirecting to Stripe Checkout for payment", booking_ids)
 
     socket =
       socket
@@ -634,14 +638,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting.id))
     end
 
-    await_payment_in_new_tab(socket, meeting, url, sanitized_params)
+    await_payment_in_new_tab(socket, meeting, url, sanitized_params, meeting_id: meeting.id)
   end
 
-  defp await_payment_in_new_tab(socket, meeting, url, sanitized_params) do
-    Logger.info("Embedded booking awaiting payment in new tab",
-      meeting_id: meeting.id,
-      checkout_url: url
-    )
+  # Logs `booking_ids` rather than the URL, as the top-level redirect does.
+  defp await_payment_in_new_tab(socket, meeting, url, sanitized_params, booking_ids) do
+    Logger.info("Embedded booking awaiting payment in new tab", booking_ids)
 
     # Seed the custom-answer assigns now so the confirmation view can render
     # when the `:paid` webhook flips this socket to `:confirmation` — that

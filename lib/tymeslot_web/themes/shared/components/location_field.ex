@@ -46,7 +46,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
   button, because this is a single choice from a short list and the browser
   already gives that arrow-key navigation and a group role for free. They
   sit outside the booking `<form>` and post nothing: the choice is pushed as
-  an event and read from socket state.
+  an event and read from socket state. Hidden fields post the choice with the
+  booking form only so that a page that reconnects gets it back
+  (`BookingLocation.restore/2`).
   """
 
   use Phoenix.Component
@@ -92,6 +94,22 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
 
     ~H"""
     <div class="location-field" data-testid="location-field">
+      <input type="hidden" name="location_id" value={@selected_location_id} form="booking-form" />
+      <input
+        :if={@selected_video_id}
+        type="hidden"
+        name="location_video_id"
+        value={@selected_video_id}
+        form="booking-form"
+      />
+      <input
+        :if={@selected_venue_id}
+        type="hidden"
+        name="location_venue_id"
+        value={@selected_venue_id}
+        form="booking-form"
+      />
+
       <fieldset :if={length(@location_options) > 1} class="location-group">
         <legend class="location-field__label">
           {dgettext("booking", "Where shall we meet?")}
@@ -216,21 +234,14 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
         {@detail}
       </p>
 
-      <%!-- The number lives in its own <form> (a sibling of the booking
-           form, never nested), so `phx-change` carries it on every input
-           event. A bare `phx-keyup` would miss a value that arrives without
-           keystrokes, which is exactly how a pasted or autofilled number
-           arrives, and the booking would then be refused for a number the
-           booker can see in the field. --%>
-      <form
-        :if={@phone_required}
-        id="location-phone-form"
-        class="location-phone"
-        phx-change="location_phone_change"
-        phx-submit="location_phone_change"
-        phx-target={@target}
-        novalidate
-      >
+      <%!-- The number belongs to the booking form, which brings it back after
+           a reconnect as it stands in the field, and has a `phx-change` of
+           its own, which carries it on every input event. A bare `phx-keyup`
+           would miss a value that arrives without keystrokes, which is
+           exactly how a pasted or autofilled number arrives, and the booking
+           would then be refused for a number the booker can see in the
+           field. --%>
+      <div :if={@phone_required} class="location-phone">
         <label class="location-phone__label" for="location-phone-input">
           {dgettext("booking", "Your phone number")}
         </label>
@@ -243,10 +254,13 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
           value={@location_phone}
           placeholder="+44 7700 900123"
           autocomplete="tel"
+          form="booking-form"
+          phx-change="location_phone_change"
+          phx-target={@target}
           phx-debounce="300"
           data-testid="location-phone"
         />
-      </form>
+      </div>
 
       <p :if={@location_error} class="location-field__error" data-testid="location-error">
         {@location_error}

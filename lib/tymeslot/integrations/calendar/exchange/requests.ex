@@ -12,9 +12,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   dropped from `AdditionalProperties` rather than faulted, which was confirmed
   against a live server. `CalendarEvent` requires a stable non-empty `uid`, so
   `FindItem` is used purely to enumerate item ids over a `CalendarView`, and a
-  single batched `GetItem` fetches the fields. `GetItem` accepts many ids and
-  answers one response message per id, so the cost is two round trips per sync
-  window regardless of how many events fall in it.
+  batched `GetItem` fetches the fields: it accepts many ids and answers one
+  response message per id, so an item costs no round trip of its own.
 
   `IncludeMimeContent` is deliberately never requested. It returns a base64
   MIME multipart message whose `text/calendar` part is quoted-printable

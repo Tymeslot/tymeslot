@@ -239,6 +239,43 @@ defmodule TymeslotWeb.Themes.Shared.BookingLocation do
   end
 
   @doc """
+  Takes back the choice the browser sent with the booking form after a
+  reconnect, which mounts the page afresh on the preselected location
+  (`Components.LocationField` keeps the choice in the form): `sent` holds
+  `"location_id"`, `"location_video_id"`, `"location_venue_id"` and, where
+  the location asked for it, `"location_phone"`.
+
+  Only what the meeting type still offers is taken, and nothing within a
+  location it no longer does. A venue the picker already shows is left as it
+  is, since the browser cannot tell the picker's own default from a pick, and
+  on a reschedule only a pick may move the meeting (see the module doc).
+  """
+  @spec restore(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def restore(socket, %{"location_id" => id} = sent) when is_binary(id) do
+    case choose(socket, id) do
+      %{assigns: %{selected_location_id: ^id}} = chosen ->
+        chosen
+        |> restore_with(sent["location_video_id"], &choose_video/2)
+        |> restore_with(sent["location_venue_id"], &restore_venue/2)
+        |> restore_with(sent["location_phone"], &set_phone/2)
+
+      _not_offered ->
+        socket
+    end
+  end
+
+  def restore(socket, _sent), do: socket
+
+  defp restore_with(socket, value, fun) when is_binary(value), do: fun.(socket, value)
+  defp restore_with(socket, _not_sent, _fun), do: socket
+
+  defp restore_venue(socket, id) do
+    if to_string(socket.assigns[:selected_venue_id]) == id,
+      do: socket,
+      else: choose_venue(socket, id)
+  end
+
+  @doc """
   The providers the booker can pick between for the chosen option, or `[]`
   when it is not a video call.
   """

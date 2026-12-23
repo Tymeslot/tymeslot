@@ -781,8 +781,8 @@ msgstr "Escaneie com a câmera do celular."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
-msgid "Send or keep your link first"
-msgstr "Primeiro envie ou guarde seu link"
+msgid "To go to your dashboard, copy or send your link first"
+msgstr "Para ir ao painel, primeiro copie ou envie seu link"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format

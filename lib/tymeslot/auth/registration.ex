@@ -127,7 +127,7 @@ defmodule Tymeslot.Auth.Registration do
   end
 
   # On the sign-up form, an address over its allowance is answered exactly as
-  # a taken one is, at the same bcrypt cost and verification allowance, but
+  # a taken one is, at the same hashing cost and verification allowance, but
   # nothing is sent: refusing out loud would let one client keep the
   # address's owner from signing up for a day. A provisioning caller has no
   # visitor to keep it from, so it is told.
@@ -248,7 +248,7 @@ defmodule Tymeslot.Auth.Registration do
   defp client(opts), do: %{remote_ip: opts[:ip]}
 
   # A taken address is answered exactly as a free one is: the same reply, and
-  # the same dominant cost, one bcrypt hash (the new-user branch pays it in the
+  # the same dominant cost, one password hash (the new-user branch pays it in the
   # registration changeset). The explanation goes to the address's owner by
   # email, which only they can read. No account is created.
   defp create_and_verify_user(validated_params, opts) do
@@ -269,7 +269,7 @@ defmodule Tymeslot.Auth.Registration do
         verify_and_notify_user(user, opts)
 
       # Another sign-up for the address committed between the lookup and the
-      # insert. The changeset has already paid the bcrypt cost, so this is the
+      # insert. The changeset has already paid the hashing cost, so this is the
       # duplicate branch in every respect but that.
       {:error, :email_taken} ->
         case Config.user_queries_module().get_user_by_email(validated_params["email"]) do

@@ -20,7 +20,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
   alias Tymeslot.CalendarGrid.CreateParams
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.EventWindow
-  alias Tymeslot.CalendarGrid.LayerPreferences
   alias Tymeslot.CalendarGrid.Period
   alias Tymeslot.CalendarGrid.WorkingHours
   alias Tymeslot.CalendarGrid.WriteQueue
@@ -102,6 +101,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
       discard_draft_prompt: nil,
       guest_form_key: 0,
       bookable_types: [],
+      bookable_empty_reason: nil,
       bookability: %{},
       bookable: nil,
       bookable_load: :idle,
@@ -160,9 +160,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
       calendar_colour_keys: Appearance.colour_keys(appearances),
       manual_hidden_keys: Appearance.hidden_keys(appearances),
       working_hours: WorkingHours.for_profile(socket.assigns[:profile]),
-      bookable_types: LayerPreferences.meeting_types(user_id),
       bookability: Bookability.for_user(user_id)
     )
+    |> BookableLayer.assign_types()
     |> Visibility.load_sets(preferences)
     |> assign_accounts()
   end

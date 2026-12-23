@@ -24,8 +24,9 @@ defmodule Tymeslot.Security.FieldValidators.PasswordValidator do
   @behaviour FieldValidator
 
   @password_min_length 8
-  # bcrypt only reads the first 72 bytes of its input and silently ignores the
-  # rest, so a longer password would be accepted but only partly protected.
+  # As much of a password as bcrypt reads. New passwords are hashed with
+  # Argon2id, which has no such limit, but a password within it means the same
+  # thing to both kinds of hash `Tymeslot.Security.Password` verifies.
   # The cap is in bytes, not characters: accented letters, most non-Latin
   # scripts and emoji take two to four bytes each.
   @password_max_bytes 72

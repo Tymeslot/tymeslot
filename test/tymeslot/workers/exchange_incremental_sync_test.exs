@@ -27,6 +27,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
   alias Ecto.Changeset
   alias Tymeslot.ExchangeCase
   alias Tymeslot.ExchangeFixtures
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
@@ -277,7 +278,7 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
     assert :ok = run(integration)
     assert [row] = grid_rows(integration)
 
-    far_future = DateTime.add(DateTime.utc_now(), 400, :day)
+    far_future = DateTime.add(DateTime.utc_now(), 800, :day)
 
     stub_full_sync(
       sync_folder_items:
@@ -297,7 +298,11 @@ defmodule Tymeslot.Workers.ExchangeIncrementalSyncTest do
     # cached row for an item outside the window is one the grid would render
     # in the wrong place. Caching it because the sync mentioned it would be
     # the bug.
-    assert grid_rows(integration) == []
+    assert ProviderCalendarEventQueries.list_for_range(
+             [integration.id],
+             window_start(),
+             DateTime.add(far_future, 1, :day)
+           ) == []
   end
 
   test "a feed that cannot be read fails the run rather than reporting no changes", %{

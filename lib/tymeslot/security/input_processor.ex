@@ -26,7 +26,7 @@ defmodule Tymeslot.Security.InputProcessor do
   # password reset run params through here, but login compares the RAW string
   # the user typed — so the mangled value gets hashed at signup and can never
   # be matched at login, locking the account permanently. Nothing is lost by
-  # skipping: a password is bcrypt-hashed, never rendered or interpolated, so
+  # skipping: a password is hashed, never rendered or interpolated, so
   # HTML/SQL stripping protects nothing. Length and strength are still enforced
   # by the field-specific `PasswordValidator`.
   @skip_sanitisation_keys [

@@ -63,6 +63,14 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
     )
   end
 
+  # The ids of the step's primary buttons, in page order.
+  defp primary_buttons(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.attribute(".onboarding-panel-inner .action-button--primary", "id")
+  end
+
   # A disconnected socket as the onboarding LiveView mounts it.
   defp mount_socket(user),
     do: %Socket{assigns: %{__changed__: %{}, flash: %{}, current_user: user}}
@@ -174,13 +182,37 @@ defmodule TymeslotWeb.OnboardingLiveStepTest do
                ~s(#onboarding-finish[aria-disabled="true"][aria-describedby="onboarding-finish-helper"])
              )
 
-      assert has_element?(view, "#onboarding-finish-helper", "Send or keep your link first")
+      assert has_element?(
+               view,
+               "#onboarding-finish-helper",
+               "To go to your dashboard, copy or send your link first"
+             )
 
-      view |> element("#onboarding-finish") |> render_click()
+      # The press stays in the browser and leads to Copy.
+      doc = view |> render() |> Floki.parse_document!()
+      [press] = Floki.attribute(doc, "#onboarding-finish", "phx-click")
+      assert [["focus", %{"to" => "#onboarding-keep-copy"}] | _pulse] = Jason.decode!(press)
 
-      assert_push_event view, "share_link:focus", %{}
+      # A page that still sends the unlocked button's event changes nothing.
+      render_hook(view, "next_step", %{})
+
       assert has_element?(view, ".onboarding-step-title", "You're live")
       assert completed_at(user) == nil
+    end
+
+    test "Copy link is the one primary button until the link is kept", %{view: view} do
+      assert primary_buttons(view) == ["onboarding-keep-copy"]
+
+      assert has_element?(
+               view,
+               ~s(#onboarding-keep-copy[aria-describedby="onboarding-finish-helper"])
+             )
+
+      render_hook(view, "keep_link", %{"method" => "copy"})
+
+      assert primary_buttons(view) == ["onboarding-finish"]
+      refute has_element?(view, "#onboarding-finish-helper")
+      refute has_element?(view, "#onboarding-keep-copy[aria-describedby]")
     end
 
     test "after a keep it is the primary action and only navigates", %{view: view} do

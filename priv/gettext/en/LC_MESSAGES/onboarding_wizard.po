@@ -781,7 +781,7 @@ msgstr ""
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
-msgid "Send or keep your link first"
+msgid "To go to your dashboard, copy or send your link first"
 msgstr ""
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
