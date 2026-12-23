@@ -110,11 +110,17 @@ defmodule Tymeslot.Migrations.GiveUnreachableMeetingTypesASlugTest do
   test "spells every letter as the app does", %{user: user, profile: profile} do
     letters = String.graphemes("абвгґдеєжзиіїйклмнопрстуфхцчшщьюяёыэъ'’ʼäöüßłđøæœéñ")
 
+    # Some letters are spelt by their place in the word.
+    placed = letters ++ Enum.map(letters, &("в" <> &1)) ++ ["зг", "в'є", "в’я", "вʼю", "'є", "«ї"]
+
     types =
-      for {letter, index} <- Enum.with_index(letters) do
-        # A second letter keeps a silent one from leaving the name empty, and
-        # the run of "н" keeps the names from being spelt alike.
-        name = letter <> String.duplicate("н", index + 1)
+      for {letter, index} <- Enum.with_index(placed) do
+        # The runs of "н" and "т" keep a silent letter from leaving the name
+        # empty, and the names from being spelt alike.
+        name =
+          letter <>
+            String.duplicate("н", rem(index, 10) + 1) <> String.duplicate("т", div(index, 10) + 1)
+
         type = insert(:meeting_type, user: user, name: name)
         insert(:booking_page, profile: profile, slug: MeetingTypes.effective_slug(type))
         type

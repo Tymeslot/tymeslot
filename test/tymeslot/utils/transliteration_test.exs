@@ -17,7 +17,22 @@ defmodule Tymeslot.Utils.TransliterationTest do
 
     test "reads a letter typed as a base letter and a combining mark as the letter" do
       assert Transliteration.to_slug("Ча\u0438\u0306") == "chai"
-      assert Transliteration.to_slug("\u0406\u0308жа") == "izha"
+      assert Transliteration.to_slug("\u0406\u0308жа") == "yizha"
+    end
+
+    test "spells a Ukrainian letter by its place in the word" do
+      spelt = %{
+        "Юридична консультація" => "yurydychna-konsultatsiia",
+        "Йога" => "yoha",
+        "Європа" => "yevropa",
+        "Я і «Їжа»" => "ya-i-yizha",
+        "Моя надія" => "moia-nadiia",
+        "Згода, розгляд" => "zghoda-rozghliad",
+        "З’їзд" => "zizd"
+      }
+
+      assert Map.new(spelt, fn {name, _slug} -> {name, Transliteration.to_slug(name)} end) ==
+               spelt
     end
 
     test "is empty when nothing can be spelt" do

@@ -51,6 +51,7 @@ defmodule Tymeslot.Repo.Migrations.GiveUnreachableMeetingTypesASlug do
   )
   @spelt_out Map.new(@letters, fn pair -> pair |> String.split("=") |> List.to_tuple() end)
   @spelt_out_keys Map.keys(@spelt_out)
+  @word_initial %{"є" => "ye", "ї" => "yi", "й" => "y", "ю" => "yu", "я" => "ya"}
 
   def up, do: backfill(0)
 
@@ -157,10 +158,17 @@ defmodule Tymeslot.Repo.Migrations.GiveUnreachableMeetingTypesASlug do
     name
     |> String.normalize(:nfc)
     |> String.downcase()
+    |> spell_by_position()
     |> String.replace(@spelt_out_keys, &Map.fetch!(@spelt_out, &1))
     |> String.normalize(:nfd)
     |> String.replace(~r/\p{Mn}/u, "")
     |> hyphenate()
+  end
+
+  defp spell_by_position(name) do
+    ~r/(?<![\p{L}\p{M}])(?<!\p{L}['’ʼ])[єїйюя]/u
+    |> Regex.replace(name, &Map.fetch!(@word_initial, &1))
+    |> String.replace("зг", "zgh")
   end
 
   defp hyphenate(text), do: text |> String.replace(~r/[^a-z0-9]+/, "-") |> String.trim("-")

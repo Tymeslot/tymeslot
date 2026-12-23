@@ -83,7 +83,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
   test "links a Cyrillic title by its transliteration, and a repeat by a random link", ctx do
     title = %{name: "Знайомство з йогою"}
     assert {:ok, %{meeting_type: first}} = OneOffEvents.create(params(ctx, title))
-    assert first.slug == "znaiomstvo-z-iohoiu"
+    assert first.slug == "znaiomstvo-z-yohoiu"
 
     # Named otherwise, spelt the same.
     title = %{name: "Знайомство з йогою!", starts_at: starts_at(40)}

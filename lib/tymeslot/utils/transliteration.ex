@@ -9,6 +9,11 @@ defmodule Tymeslot.Utils.Transliteration do
   few Russian letters it lacks), and every other accent dropped
   (Café → cafe). Anything left over that is not a letter or a digit becomes
   a hyphen.
+
+  The spelling is part of public addresses: a meeting type whose name has no
+  Latin letter is found under it (`Tymeslot.MeetingTypes.SlugRules`), and its
+  link is shared. A letter can be added to the table, but changing how one is
+  spelt breaks every such link.
   """
 
   @spelt_out %{
@@ -66,6 +71,9 @@ defmodule Tymeslot.Utils.Transliteration do
 
   @spelt_out_keys Map.keys(@spelt_out)
 
+  # Spelt otherwise where they begin a word (KMU 2010).
+  @word_initial %{"є" => "ye", "ї" => "yi", "й" => "y", "ю" => "yu", "я" => "ya"}
+
   @doc """
   `name` spelt as an address, however long, or `""` when nothing of it can
   be spelt (emoji, punctuation, a script the table lacks).
@@ -81,11 +89,20 @@ defmodule Tymeslot.Utils.Transliteration do
     name
     |> String.normalize(:nfc)
     |> String.downcase()
+    |> spell_by_position()
     |> String.replace(@spelt_out_keys, &Map.fetch!(@spelt_out, &1))
     |> String.normalize(:nfd)
     |> String.replace(~r/\p{Mn}/u, "")
     |> String.replace(~r/[^a-z0-9]+/, "-")
     |> String.trim("-")
+  end
+
+  # An apostrophe between letters begins no word (об'єкт). "зг" is `zgh`, as
+  # `zh` is "ж".
+  defp spell_by_position(name) do
+    ~r/(?<![\p{L}\p{M}])(?<!\p{L}['’ʼ])[єїйюя]/u
+    |> Regex.replace(name, &Map.fetch!(@word_initial, &1))
+    |> String.replace("зг", "zgh")
   end
 
   @doc """
