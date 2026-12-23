@@ -383,7 +383,12 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # assigns and knows only what the URL carries. Dropping `preview=` here would
   # land the owner on a page that still looks like their preview but persists a
   # real meeting; dropping `preview_token` would fail their booking closed.
-  defp put_preview_params(params, socket) do
+  @doc """
+  Adds the preview parameters of a previewed page to `params`; a page that is
+  no preview leaves them untouched.
+  """
+  @spec put_preview_params(map(), Phoenix.LiveView.Socket.t()) :: map()
+  def put_preview_params(params, socket) do
     if preview_session?(socket) do
       params
       |> Map.put("preview", "true")

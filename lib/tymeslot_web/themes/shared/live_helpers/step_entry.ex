@@ -335,7 +335,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
 
   # Carries the reschedule context across the redirect so a bad slug doesn't
   # silently turn a reschedule into a new, duplicate booking, and a demo's
-  # chosen theme so the visitor lands on the theme they were viewing. Inside
+  # chosen theme so the visitor lands on the theme they were viewing. A
+  # preview stays one, or the host's test booking would be real. Inside
   # an embed the redirect stays an embed (`PathHandlers.put_embed_params/2`,
   # from verified assigns only), or the guest would see the full profile page
   # in the host's iframe, and carries `reason`, which the embed's lost flash
@@ -353,6 +354,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
       query
       |> Map.merge(picked_locale_param(socket.assigns))
       |> Map.merge(PathHandlers.demo_theme_param(socket.assigns))
+      |> PathHandlers.put_preview_params(socket)
       |> PathHandlers.put_embed_params(socket)
       |> EntryRefusal.put_param(socket, reason)
 
@@ -508,6 +510,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
         socket.assigns
         |> PathHandlers.demo_theme_param()
         |> Map.merge(PathHandlers.invite_param(socket.assigns))
+        |> PathHandlers.put_preview_params(socket)
         |> PathHandlers.put_embed_params(socket)
 
       redirect(socket, to: PathHandlers.with_query("/#{username}/#{slug}", query))
