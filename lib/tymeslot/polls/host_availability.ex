@@ -9,16 +9,17 @@ defmodule Tymeslot.Polls.HostAvailability do
       and their time off, read the way the published free/busy feed reads
       them (`Tymeslot.FreeBusy.busy_intervals/3`, the event cache rather than
       a provider round trip, so paging through weeks stays quick);
-    * `hours`: the open hours of their default schedule, breaks taken out,
-      or nil for a host without a schedule, who then has no hours to be
-      outside of.
+    * `hours`: the open hours of their default schedule as the booking page
+      reads them (`BusinessHours.owner_windows/4`: changed and closed dates
+      and extra times included), breaks taken out, or nil for a host without
+      a schedule, who then has no hours to be outside of.
 
   Like `Tymeslot.Polls.SlotHealth`, this is a hint only. A host may propose
   any time. Confirmation refuses a clash with a Tymeslot meeting or time off,
   but not with an event on a connected calendar.
   """
 
-  alias Tymeslot.Availability.{Intervals, Schedules, WeeklySchedule, Window}
+  alias Tymeslot.Availability.{BusinessHours, Calculate, Intervals, Schedules}
   alias Tymeslot.FreeBusy
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileSchema
@@ -79,30 +80,25 @@ defmodule Tymeslot.Polls.HostAvailability do
 
       schedule ->
         timezone = Profiles.timezone(profile)
-        rows = Map.new(WeeklySchedule.get_weekly_schedule(schedule.id), &{&1.day_of_week, &1})
 
         # A day before the window: an overnight window opening then can
         # reach into it.
         first = window_start |> local_date(timezone) |> Date.add(-1)
         last = local_date(window_end, timezone)
 
+        # Read once for all the dates. Time off is in the busy layer, so its
+        # rows are not loaded again here.
+        config = Calculate.prefetch_schedule_data(%{time_off: []}, schedule.id, first, last)
+
         first
         |> Date.range(last)
-        |> Enum.flat_map(&day_hours(Map.get(rows, Date.day_of_week(&1)), &1, timezone))
+        |> BusinessHours.owner_windows(schedule.id, timezone, config)
+        |> Enum.flat_map(&Intervals.subtract([{&1.start_dt, &1.end_dt}], &1.breaks))
         |> Intervals.merge()
         |> Intervals.clip(bounds)
         |> Enum.map(&to_utc/1)
     end
   end
-
-  defp day_hours(%{is_available: true, start_time: %Time{}, end_time: %Time{}} = row, date, tz) do
-    breaks =
-      Enum.map(row.breaks, &Window.resolve_break(row, {&1.start_time, &1.end_time}, date, tz))
-
-    Intervals.subtract([Window.resolve(row, date, tz)], breaks)
-  end
-
-  defp day_hours(_closed_or_missing, _date, _timezone), do: []
 
   defp to_utc({from, to}), do: {utc(from), utc(to)}
 
