@@ -165,8 +165,7 @@ defmodule TymeslotWeb.Dashboard.ScheduleSettingsComponent do
           {:noreply, select_and_reload(socket, updated.id)}
 
         {:error, reason} ->
-          Flash.error(failure_message(reason))
-          {:noreply, socket}
+          {:noreply, refuse_and_reload(socket, schedule, reason)}
       end
     end)
   end
@@ -327,20 +326,17 @@ defmodule TymeslotWeb.Dashboard.ScheduleSettingsComponent do
          |> load_schedules()
          |> patch_to_selected()}
 
-      {:error, :cannot_delete_default} ->
-        Flash.error(
-          dgettext(
-            "dashboard_availability",
-            "Your default schedule cannot be deleted. Make another schedule the default first."
-          )
-        )
-
-        {:noreply, ModalHook.hide_modal(socket, :delete_schedule)}
-
       {:error, reason} ->
-        Flash.error(failure_message(reason))
-        {:noreply, socket}
+        {:noreply, refuse_and_reload(socket, schedule, reason)}
     end
+  end
+
+  # Both refusals mean the page holds an outdated copy, changed in another tab
+  # or by another session, so the list is read again rather than left offering
+  # the action that was just refused.
+  defp refuse_and_reload(socket, schedule, reason) do
+    Flash.error(failure_message(reason))
+    select_and_reload(socket, schedule.id)
   end
 
   # A copy carries the hours, breaks and rules but not what names specific
@@ -489,6 +485,16 @@ defmodule TymeslotWeb.Dashboard.ScheduleSettingsComponent do
         "You have reached the limit of %{count} schedules. Delete one to add another.",
         count: Schedules.max_schedules()
       )
+
+  defp failure_message(:cannot_delete_default),
+    do:
+      dgettext(
+        "dashboard_availability",
+        "Your default schedule cannot be deleted. Make another schedule the default first."
+      )
+
+  defp failure_message(:not_found),
+    do: dgettext("dashboard_languages", "This item no longer exists.")
 
   defp failure_message(_reason),
     do: dgettext("dashboard_availability", "Something went wrong. Please try again.")

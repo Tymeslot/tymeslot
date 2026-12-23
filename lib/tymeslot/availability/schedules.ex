@@ -139,19 +139,22 @@ defmodule Tymeslot.Availability.Schedules do
   @doc """
   Makes `schedule` the profile's default, clearing the flag from the previous one
   in the same transaction so the partial unique index is never violated.
+
+  `schedule` may be an outdated copy. When it has since been deleted, the
+  answer is `{:error, :not_found}` and the previous default stays.
   """
   @spec set_default(schedule()) :: result()
-  def set_default(%AvailabilityScheduleSchema{is_default: true} = schedule), do: {:ok, schedule}
-
   def set_default(%AvailabilityScheduleSchema{} = schedule) do
     promoted =
       Repo.transaction(fn ->
         # Clearing before marking matters: the partial unique index allows only
         # one default per profile, so the two writes cannot be reordered.
         AvailabilityScheduleQueries.clear_default(schedule.profile_id)
-        AvailabilityScheduleQueries.mark_default(schedule.id)
 
-        %{schedule | is_default: true}
+        case AvailabilityScheduleQueries.mark_default(schedule.id, schedule.profile_id) do
+          1 -> %{schedule | is_default: true}
+          0 -> Repo.rollback(:not_found)
+        end
       end)
 
     invalidate_cache(promoted, schedule)
@@ -194,15 +197,20 @@ defmodule Tymeslot.Availability.Schedules do
   Deletes a schedule.
 
   The default schedule cannot be deleted; meeting types pointing at any other
-  schedule revert to the default when it goes.
+  schedule revert to the default when it goes. `schedule` may be an outdated
+  copy: the stored row decides, answering `{:error, :cannot_delete_default}`
+  or, when it is already gone, `{:error, :not_found}`.
   """
-  @spec delete(schedule()) :: result()
-  def delete(%AvailabilityScheduleSchema{is_default: true}), do: {:error, :cannot_delete_default}
+  @spec delete(schedule()) :: {:ok, schedule()} | {:error, :cannot_delete_default | :not_found}
+  def delete(%AvailabilityScheduleSchema{id: id, profile_id: profile_id} = schedule) do
+    case AvailabilityScheduleQueries.delete_unless_default(id, profile_id) do
+      1 -> invalidate_cache({:ok, schedule}, schedule)
+      0 -> {:error, undeletable_reason(id, profile_id)}
+    end
+  end
 
-  def delete(%AvailabilityScheduleSchema{} = schedule) do
-    schedule
-    |> AvailabilityScheduleQueries.delete()
-    |> invalidate_cache(schedule)
+  defp undeletable_reason(id, profile_id) do
+    if get_for_profile(id, profile_id), do: :cannot_delete_default, else: :not_found
   end
 
   @doc """

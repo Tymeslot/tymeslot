@@ -214,6 +214,7 @@ msgid "Saving…"
 msgstr "Salvataggio…"
 
 #: lib/tymeslot_web/live/dashboard/languages/translation_editor.ex
+#: lib/tymeslot_web/live/dashboard/schedule_settings_component.ex
 #, elixir-autogen, elixir-format
 msgid "This item no longer exists."
 msgstr "Questo elemento non esiste più."
