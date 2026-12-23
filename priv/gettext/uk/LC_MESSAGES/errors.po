@@ -1084,3 +1084,8 @@ msgstr[2] "Це більше людей, ніж ваш обліковий зап
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "скарг"
+
+#: lib/tymeslot/meeting_types/redirect_url.ex
+#, elixir-autogen, elixir-format
+msgid "must be a full web address starting with http:// or https://"
+msgstr "має бути повною веб-адресою, що починається з http:// або https://"

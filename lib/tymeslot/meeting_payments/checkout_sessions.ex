@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   Call sites should pass a freshly created `MeetingSchema` (status
   `awaiting_payment`), a paid series whose sessions all are
   (`create_session_for_series/1`), or a seat hold on a paid group meeting
-  (`create_session_for_seat_hold/1`); on success they receive the
+  (`create_session_for_seat_hold/2`); on success they receive the
   URL of the provider-hosted checkout to redirect the attendee to.
   """
 
@@ -66,9 +66,20 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
           booking_payment: BookingPaymentSchema.t()
         }
 
-  @spec create_session_for_booking(Tymeslot.Meetings.MeetingSchema.t()) ::
+  @doc """
+  Opens the checkout for a single paid booking.
+
+  `embedded: true` says the booking was made inside an embed: the booking
+  page then waits for the payment in its iframe and tells the embedding page
+  itself (`TymeslotWeb.Themes.Shared.BookingSuccess`), so the success URL
+  carries `from_embed=1` and the tab the provider returns to does not redirect to
+  the meeting type's address a second time. The marker only ever suppresses
+  that redirect, so a visitor adding or dropping it gains nothing.
+  """
+  @spec create_session_for_booking(Tymeslot.Meetings.MeetingSchema.t(), keyword()) ::
           {:ok, create_result()} | {:error, term()}
-  def create_session_for_booking(meeting), do: create_session(for_meeting(meeting))
+  def create_session_for_booking(meeting, opts \\ []),
+    do: meeting |> for_meeting() |> from_embed(opts) |> create_session()
 
   @doc """
   Opens one checkout for every session of a paid series: one line
@@ -78,16 +89,18 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
 
   The checkout returns to the first session's payment pages, which wait on
   that session's payment topic: every broadcast about the series goes there
-  (`HeldMeetings`).
+  (`HeldMeetings`). `embedded: true` as for `create_session_for_booking/2`.
   """
-  @spec create_session_for_series(SeriesSchema.t()) ::
+  @spec create_session_for_series(SeriesSchema.t(), keyword()) ::
           {:ok, create_result()} | {:error, term()}
-  def create_session_for_series(%SeriesSchema{} = series) do
+  def create_session_for_series(%SeriesSchema{} = series, opts \\ []) do
     case BookingSeries.meetings(series) do
       [] -> {:error, :series_without_sessions}
-      meetings -> create_session(for_series(series, meetings))
+      meetings -> series |> for_series(meetings) |> from_embed(opts) |> create_session()
     end
   end
+
+  defp from_embed(checkout, opts), do: Map.put(checkout, :embedded, opts[:embedded] == true)
 
   @doc """
   Opens a checkout for the seats a booker holds on a paid group
@@ -100,14 +113,15 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   created, and the hold a little after it (`hold_expiry_seconds/0`), so the
   seats are never released while the checkout can still be paid. A hold
   that is no longer held, or would lapse before the session, is refused as
-  `:hold_expired` before anything is written.
+  `:hold_expired` before anything is written. `embedded: true` as for
+  `create_session_for_booking/2`.
   """
-  @spec create_session_for_seat_hold(SeatHoldSchema.t()) ::
+  @spec create_session_for_seat_hold(SeatHoldSchema.t(), keyword()) ::
           {:ok, create_result()} | {:error, term()}
-  def create_session_for_seat_hold(%SeatHoldSchema{} = hold) do
+  def create_session_for_seat_hold(%SeatHoldSchema{} = hold, opts \\ []) do
     with :ok <- check_hold_open(hold),
          {:ok, meeting} <- MeetingQueries.get_meeting(hold.meeting_id) do
-      create_session(for_seat_hold(hold, meeting))
+      hold |> for_seat_hold(meeting) |> from_embed(opts) |> create_session()
     end
   end
 
@@ -388,7 +402,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
       customer_email: attendee.email,
       locale: attendee.locale,
       expires_at: session_expires_at(),
-      success_url: success_url(slug, checkout.return),
+      success_url: success_url(slug, checkout.return) <> embed_marker(checkout),
       cancel_url: cancel_url(slug, checkout.return)
     }
   end
@@ -398,6 +412,9 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     |> DateTime.truncate(:second)
     |> DateTime.add(@session_expiry_seconds, :second)
   end
+
+  defp embed_marker(%{embedded: true}), do: "?from_embed=1"
+  defp embed_marker(_checkout), do: ""
 
   # A series names how many sessions the one line item is for, in the
   # attendee's language, as the checkout is shown in it. A group seat's

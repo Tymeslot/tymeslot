@@ -251,6 +251,36 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       refute subscribed?(view, topic)
     end
 
+    @tag :capture_log
+    test "a paid seat tells the embedding page about the booker's own seat",
+         %{conn: conn, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: profile.user_id)
+      |> Changeset.change(
+        redirect_url: "https://example.com/thanks",
+        redirect_pass_details: true
+      )
+      |> Repo.update!()
+
+      {view, hold} = submit_embedded(conn, profile, "cs_GROUP_REDIRECT")
+
+      # The tab the checkout returns to leaves the redirect to this page.
+      assert [%{form: form}] = StripeStub.requests(:create_checkout_session)
+      assert form["success_url"] =~ "/payment-processing/seat/#{hold.id}?from_embed=1&session_id="
+      refute_push_event(view, "booking_success", _payload, 50)
+
+      payment = Repo.get_by!(BookingPaymentSchema, seat_hold_id: hold.id)
+      assert :ok = CheckoutSessionCompleted.handle(completed_event(payment))
+
+      assert_push_event(view, "booking_success", %{redirect_url: url, data: data}, 5_000)
+      %SeatHoldSchema{participant_id: participant_id} = SeatHolds.get(hold.id)
+
+      assert String.starts_with?(url, "https://example.com/thanks?")
+      assert data.eventTypeName == "Group Class"
+      assert data.inviteeEmail == "pat@example.com"
+      assert data.inviteeUuid == participant_id
+    end
+
     # A repeated broadcast (PubSub redelivery, a second webhook) finds the
     # wait already over and changes nothing.
     @tag :capture_log

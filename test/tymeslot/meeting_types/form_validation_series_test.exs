@@ -6,6 +6,7 @@ defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.MeetingTypes.FormValidation
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
   defmodule DenyChecker do
     @behaviour Tymeslot.Features.CheckerBehaviour
@@ -28,18 +29,24 @@ defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
 
   test "enabling a series without access is refused", %{user: user} do
     assert {:error, :recurring_bookings_not_allowed} =
-             FormValidation.check(user.id, %{series_mode: :flexible}, 1, nil)
+             FormValidation.check(user.id, %{series_mode: :flexible}, %MeetingTypeSchema{})
 
     assert {:error, :recurring_bookings_not_allowed} =
              FormValidation.check(user.id, %{series_mode: :recurring})
   end
 
   test "editing an enabled series without access is allowed", %{user: user} do
-    assert :ok = FormValidation.check(user.id, %{series_mode: :recurring}, 1, :flexible)
+    assert :ok =
+             FormValidation.check(user.id, %{series_mode: :recurring}, %MeetingTypeSchema{
+               series_mode: :flexible
+             })
   end
 
   test "disabling a series without access is allowed", %{user: user} do
-    assert :ok = FormValidation.check(user.id, %{series_mode: nil}, 1, :recurring)
+    assert :ok =
+             FormValidation.check(user.id, %{series_mode: nil}, %MeetingTypeSchema{
+               series_mode: :recurring
+             })
   end
 
   test "a write that does not touch the series is allowed", %{user: user} do

@@ -80,4 +80,16 @@ defmodule Tymeslot.Utils.UriUtilsTest do
       refute UriUtils.uri_safe_match?("/path/%GGbad", "/path/other")
     end
   end
+
+  describe "punycode/1" do
+    test "gives the ASCII form a browser looks the host up by" do
+      assert UriUtils.punycode("München.de") == {:ok, "xn--mnchen-3ya.de"}
+      assert UriUtils.punycode("bücher.example") == {:ok, "xn--bcher-kva.example"}
+    end
+
+    test "refuses a name that is no host" do
+      assert UriUtils.punycode("exa＠mple.com") == :error
+      assert UriUtils.punycode("ü..de") == :error
+    end
+  end
 end

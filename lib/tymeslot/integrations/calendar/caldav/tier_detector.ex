@@ -8,9 +8,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   - **2** – Server supports `cs:getctag` (Apple/Sabre CTag extension)
   - **3** – Fallback: no extensions detected
 
-  The probes run through the host's circuit breaker. While it refuses calls
-  the answer is `{:error, :circuit_open}` rather than a fallback tier: nothing
-  was asked, so nothing was learnt about the server.
+  A probe the server did not answer (a timeout, a connection failure, a 502,
+  503 or 504, a rate limit, or the host's open circuit breaker) is
+  `{:error, reason}` rather than a fallback tier: nothing was learnt about the
+  server, so there is no tier to store. A 500 is an answer, as it is for
+  `Errors.unsupported_request?/1`: some servers give one to every request that
+  names an extension they lack, and would otherwise be probed every cycle.
   """
 
   require Logger
@@ -21,6 +24,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
 
+  @unanswered [:timeout, :network_error, :service_unavailable, :rate_limited, :circuit_open]
+
+  @type unanswered ::
+          :timeout | :network_error | :service_unavailable | :rate_limited | :circuit_open
+
   @doc """
   Probes the server and returns `{:ok, tier}` or `{:error, reason}`.
 
@@ -28,7 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   HTTP requests.
   """
   @spec detect(integration :: map(), client :: map()) ::
-          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | :circuit_open}
+          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | unanswered()}
   def detect(integration, client) do
     primary_path =
       client
@@ -71,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   being demoted here is one already struggling to answer.
   """
   @spec detect_without_sync_collection(struct(), map()) ::
-          {:ok, 2 | 3} | {:error, :circuit_open}
+          {:ok, 2 | 3} | {:error, unanswered()}
   def detect_without_sync_collection(_integration, client) do
     case client |> Map.get(:calendar_paths, []) |> List.first() do
       nil -> {:ok, 3}
@@ -98,11 +106,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
       {:ok, %Req.Response{body: xml}} ->
         determine_tier_from_response(xml, calendar_url, client)
 
-      {:error, reason} when reason in [:unauthorized, :forbidden, :circuit_open] ->
+      {:error, reason} when reason in [:unauthorized, :forbidden | @unanswered] ->
         {:error, reason}
 
       {:error, reason} ->
-        Logger.debug("CalDAV tier detection PROPFIND failed, defaulting to Tier 3",
+        Logger.debug("CalDAV tier detection PROPFIND refused, defaulting to Tier 3",
           calendar_integration_id: integration.id,
           reason: LogFormat.reason(reason)
         )
@@ -129,8 +137,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
       {:ok, %Req.Response{body: ctag_xml}} ->
         if xml_contains_ctag?(ctag_xml), do: {:ok, 2}, else: {:ok, 3}
 
-      {:error, :circuit_open} = refused ->
-        refused
+      {:error, reason} when reason in @unanswered ->
+        {:error, reason}
 
       {:error, _reason} ->
         {:ok, 3}

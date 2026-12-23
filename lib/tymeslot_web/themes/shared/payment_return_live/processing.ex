@@ -14,13 +14,16 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.Processing do
   (`PaymentReturn.refresh/1`); the webhook, not this page, is the source of
   truth, and this page never mutates state. Paid does not always mean
   confirmed: a paid, approval-gated booking moves to `:awaiting_approval`,
-  which `PaymentReturn.outcome/3` reports as such.
+  which `PaymentReturn.outcome/3` reports as such. Once the booking stands,
+  a meeting type with a redirect address sends the attendee on to it
+  (`PaymentReturn.HostRedirect`).
   """
 
   use TymeslotWeb, :live_view
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias TymeslotWeb.Themes.Shared.PaymentReturn
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
 
   @impl Phoenix.LiveView
   def mount(%{"theme_slug" => slug} = params, _session, socket) do
@@ -36,7 +39,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.Processing do
 
   @impl Phoenix.LiveView
   def handle_info(message, socket) when message in [:paid, :expired] do
-    {:noreply, PaymentReturn.refresh(socket)}
+    socket = PaymentReturn.refresh(socket)
+    %{loading: loading, payment: payment, meeting: meeting} = socket.assigns
+    outcome = PaymentReturn.outcome(loading, payment, meeting)
+
+    {:noreply, HostRedirect.redirect_when_booked(socket, outcome)}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}

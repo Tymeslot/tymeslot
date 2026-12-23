@@ -42,6 +42,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
   alias TymeslotWeb.Themes.Shared.EventHandlers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
 
   @type ctx :: %{
           meeting: Tymeslot.Meetings.MeetingSchema.t(),
@@ -353,11 +354,12 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
         ) :: {:ok, LiveView.Socket.t()}
   def mount_payment_processing(%{"meeting_id" => meeting_id} = params, socket, theme_slug) do
     socket =
-      assign_language_switcher(
-        socket,
+      socket
+      |> assign_language_switcher(
         page_path(theme_slug, "payment-processing", meeting_id),
-        Map.take(params, ["session_id"])
+        Map.take(params, ["session_id", "from_embed"])
       )
+      |> Component.assign(:from_embed, params["from_embed"] == "1")
 
     if LiveView.connected?(socket) do
       PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting_id))
@@ -371,6 +373,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
             |> Component.assign(loading: false, meeting: meeting, payment: payment)
             |> Component.assign(:series_count, BookingSeries.session_count(meeting))
             |> Component.assign(rebook(profile, meeting, true))
+            |> HostRedirect.redirect_when_booked(outcome(false, payment, meeting))
 
           {:ok, socket}
 

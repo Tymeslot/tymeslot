@@ -32,6 +32,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   and a server that refused once because it was genuinely unwell gets its delta
   sync back within a day.
 
+  A server that does not answer the tier probe has not said what it supports.
+  That cycle runs as Tier 3, which is correct on any server, and the stored
+  tier is left as it was, so the next cycle asks again.
+
   ## Reporting rather than deciding
 
   Outcomes that need an operator- or owner-facing decision are *reported*, not
@@ -70,8 +74,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   """
   @type result :: :ok | {:error, term()}
 
-  # A token or CTag probe that fails with one of these ends the path's sync:
-  # the full fetch it would fall back to would be refused alike.
+  # A tier, token or CTag probe that fails with one of these ends the sync it
+  # was for: the full fetch it would fall back to would be refused alike.
   @final_probe_failures [:unauthorized, :forbidden, :circuit_open]
 
   @doc """
@@ -274,8 +278,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
         {:ok, tier, State.put_tier(integration, tier)}
 
-      {:error, reason} ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
+
+      {:error, reason} ->
+        log_sync_error(integration, "tier detection", reason)
+        {:ok, 3, integration}
     end
   end
 
@@ -445,18 +453,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # which Tier 2's per-path CTag check keeps cheap; what it must never do is
   # fail the sync.
   #
-  # An open host breaker leaves the tier as it is: the probe was not sent.
+  # A fallback probe the server does not answer leaves the tier as it is, and
+  # this cycle fetches in full. An open host breaker ends the cycle instead.
   defp demote_from_tier1(integration, client, reason) do
-    with {:ok, tier} <- TierDetector.detect_without_sync_collection(integration, client) do
-      Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
-        calendar_integration_id: integration.id,
-        error: LogFormat.reason(reason),
-        tier: tier
-      )
+    case TierDetector.detect_without_sync_collection(integration, client) do
+      {:ok, tier} ->
+        Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason(reason),
+          tier: tier
+        )
 
-      integration
-      |> State.put_tier(tier)
-      |> dispatch(client, tier)
+        integration
+        |> State.put_tier(tier)
+        |> dispatch(client, tier)
+
+      {:error, probe_reason} when probe_reason in @final_probe_failures ->
+        {:error, probe_reason}
+
+      {:error, probe_reason} ->
+        log_sync_error(integration, "Tier 1 fallback probe", probe_reason)
+        dispatch(integration, client, 3)
     end
   end
 
