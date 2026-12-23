@@ -277,6 +277,77 @@ defmodule TymeslotWeb.Themes.Shared.GuestBookingTest do
         assert GuestBooking.restore_count(socket, "3") == socket, why
       end
     end
+
+    test "restores the addresses that pass the checks of adding one", %{type: type} do
+      restore = fn type, seats_left, submitted ->
+        seats_left
+        |> group_assigns(%{
+          meeting_type: %{type | guest_mode: :email},
+          guest_emails: [],
+          form: %{params: %{"email" => "booker@example.com"}}
+        })
+        |> socket_with()
+        |> GuestBooking.restore_emails(submitted)
+        |> Map.fetch!(:assigns)
+      end
+
+      assert %{guest_emails: ["a@example.com", "b@example.com"], guests_open: true} =
+               assigns = restore.(type, 9, ["a@example.com", "b@example.com"])
+
+      assert assigns.guest_error == nil
+
+      assert %{guest_emails: ["a@example.com", "b@example.com"], guest_error: nil} =
+               restore.(type, 9, [
+                 "a@example.com",
+                 "not an address",
+                 %{"0" => "map@example.com"},
+                 "A@example.com",
+                 "booker@example.com",
+                 "",
+                 "b@example.com"
+               ])
+
+      many = for n <- 1..50, do: "guest#{n}@example.com"
+
+      assert restore.(%{type | max_guests_per_booking: 2}, 9, many).guest_emails ==
+               Enum.take(many, 2)
+
+      for tampered <- [nil, "a@example.com", %{"0" => "a@example.com"}, [], ["nobody"]] do
+        assert restore.(type, 9, tampered).guest_emails == [], "#{inspect(tampered)} was taken"
+      end
+    end
+
+    test "says so when the seats went while the page was away", %{type: type} do
+      for {seats_left, kept} <- [{2, ["a@example.com"]}, {1, []}] do
+        assigns =
+          seats_left
+          |> group_assigns(%{
+            meeting_type: %{type | guest_mode: :email},
+            guest_emails: [],
+            max_guests: seats_left - 1
+          })
+          |> socket_with()
+          |> GuestBooking.restore_emails(["a@example.com", "b@example.com"])
+          |> Map.fetch!(:assigns)
+
+        assert assigns.guest_emails == kept
+        assert assigns.guest_error =~ "so the rest were removed"
+        assert GuestBooking.guests_allowed?(assigns)
+      end
+    end
+
+    test "restores no addresses where the page does not ask for them", %{type: type} do
+      for {why, extra} <- [
+            {"a type that asks for a number", %{meeting_type: type}},
+            {"a type without guests",
+             %{meeting_type: %{type | guest_mode: :email, allow_guests: false}}},
+            {"a reschedule", %{meeting_type: %{type | guest_mode: :email}, is_rescheduling: true}}
+          ] do
+        socket = 9 |> group_assigns(Map.merge(%{guest_emails: []}, extra)) |> socket_with()
+
+        assert GuestBooking.restore_emails(socket, ["a@example.com"]) == socket, why
+      end
+    end
   end
 
   describe "summary/1" do

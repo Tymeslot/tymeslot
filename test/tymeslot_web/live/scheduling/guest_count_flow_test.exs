@@ -97,32 +97,6 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
     view
   end
 
-  # What a browser does when the socket drops: the page is mounted again from
-  # the address bar, and the form the old page held is sent back under the
-  # event the new page's form names for it. `sent` overrides what the old
-  # page's number field held.
-  defp reconnect(view, typed, sent \\ nil) do
-    [held] =
-      view
-      |> render()
-      |> Floki.parse_document!()
-      |> Floki.attribute("input[name='guest_count'][form='booking-form']", "value")
-
-    {:ok, view, _html} = live(build_conn(), last_patched_url(view))
-    assert people(view) == "1"
-
-    form = view |> element("#booking-form") |> render() |> Floki.parse_fragment!()
-    [event] = Floki.attribute(form, "phx-auto-recover")
-    [target] = Floki.attribute(form, "phx-target")
-
-    view
-    |> with_target("[data-phx-component='#{target}']")
-    |> render_change(event, %{"booking" => typed, "guest_count" => sent || held})
-
-    _drained = :sys.get_state(view.pid)
-    view
-  end
-
   for theme <- ThemeTestMatrix.all() do
     describe "#{theme.name}: a type that asks for a number" do
       @describetag theme_id: theme.id
@@ -173,7 +147,7 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
         view = navigate_to_booking_form(conn, profile, nil)
         view |> press("more") |> press("more")
 
-        view = reconnect(view, %{"name" => "Family Booker"})
+        view = reconnect_booking_form(view, %{"name" => "Family Booker"})
 
         assert people(view) == "3"
         assert has_element?(view, "#booking-form input[value='Family Booker']")
@@ -191,7 +165,9 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
         profile: profile
       } do
         view =
-          conn |> navigate_to_booking_form(profile, nil) |> reconnect(%{"name" => "A"}, "500")
+          conn
+          |> navigate_to_booking_form(profile, nil)
+          |> reconnect_booking_form(%{"name" => "A"}, %{"guest_count" => "500"})
 
         assert people(view) == "3"
       end

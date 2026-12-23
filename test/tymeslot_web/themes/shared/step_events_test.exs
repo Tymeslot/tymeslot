@@ -37,8 +37,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
     {:schedule, "next_step", %{}, {:next_step, nil}},
     {:booking, "validate", %{"booking" => %{"name" => "A"}}, {:validate, %{"name" => "A"}}},
     {:booking, "recover", %{"booking" => %{"name" => "A"}, "guest_count" => "2"},
-     {:recover, {%{"name" => "A"}, "2"}}},
-    {:booking, "recover", %{"booking" => %{"name" => "A"}}, {:recover, {%{"name" => "A"}, nil}}},
+     {:recover, %{"booking" => %{"name" => "A"}, "guest_count" => "2"}}},
     {:booking, "field_blur", %{"field" => "email"}, {:field_blur, "email"}},
     {:booking, "back_step", %{}, {:back_step, nil}},
     {:booking, "select_location", %{"id" => "loc-1"}, {:select_location, "loc-1"}},
@@ -98,6 +97,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
 
     assert socket.assigns.submitting
     assert_received {:step_event, :booking, :submit, %{"name" => "A"}}
+    refute_received {:step_event, :booking, :location_phone, _phone}
   end
 
   test "ignores an event outside the canonical set rather than crashing" do

@@ -34,10 +34,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
   events are the canonical `validate`, `field_blur` and `submit`
   (`Shared.StepEvents`), sent to `target`, the step component. After a
   reconnect the browser sends the form back as `recover` rather than
-  `validate`: it also brings back the number of guests (`GuestField`), which
-  an ordinary change must not, as it can carry a number older than the last
-  press of the picker. The `<form>` carries the markup contract's
-  `data-fact="attendee"`.
+  `validate`: it also brings back the guests (`GuestField`) and the location
+  (`LocationField`), which an ordinary change must not, as it can carry
+  values older than the visitor's last press. The `<form>` carries the markup
+  contract's `data-fact="attendee"`.
   """
 
   use Phoenix.Component

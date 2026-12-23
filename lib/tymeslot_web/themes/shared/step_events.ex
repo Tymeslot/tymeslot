@@ -56,7 +56,13 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   # the location picker has an answer the LiveView will accept. An incomplete
   # one is refused without changing any assign this component renders, so a
   # flag set here would have nothing to clear it again.
-  def handle_event("submit", %{"booking" => booking_params}, socket) do
+  #
+  # The phone number posts with the form and goes first: a submit cancels the
+  # number field's own debounced change, so Enter pressed right after typing
+  # would otherwise book with what the page held before.
+  def handle_event("submit", %{"booking" => booking_params} = params, socket) do
+    socket = relay_phone(socket, params["location_phone"])
+
     socket
     |> assign(:submitting, BookingLocation.complete?(socket.assigns))
     |> relay(:submit, booking_params)
@@ -95,6 +101,13 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
         {:noreply, socket}
     end
   end
+
+  defp relay_phone(socket, phone) when is_binary(phone) do
+    {:noreply, socket} = relay(socket, :location_phone, phone)
+    assign(socket, :location_phone, phone)
+  end
+
+  defp relay_phone(socket, _not_asked), do: socket
 
   defp relay(socket, name, data) do
     send(self(), {:step_event, moment(socket.assigns), name, data})
@@ -162,8 +175,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("retry_availability", _params), do: {:retry_availability, nil}
   defp message("validate", %{"booking" => booking_params}), do: {:validate, booking_params}
 
-  defp message("recover", %{"booking" => booking_params} = params),
-    do: {:recover, {booking_params, params["guest_count"]}}
+  defp message("recover", %{"booking" => _booking_params} = params), do: {:recover, params}
 
   defp message("field_blur", %{"field" => field}), do: {:field_blur, field}
   defp message("select_location", %{"id" => id}), do: {:select_location, id}

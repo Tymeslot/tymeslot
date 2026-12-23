@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
     * Removing a chip removes the guest from the list.
     * Submitting the booking persists the guests server-side
       (verified via `Tymeslot.Meetings.Guests.list_for_meeting/1`).
+    * A page that loses its connection and mounts again keeps the guests.
     * The "Schedule another" confirmation action resets the guest list.
     * When `allow_guests: false`, the toggle is absent.
 
@@ -95,6 +96,14 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
   defp form_event(view, event, data) do
     step = :sys.get_state(view.pid).socket.assigns.current_state
     send(view.pid, {:step_event, step, event, data})
+  end
+
+  defp chips(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find("[data-testid='guest-chip'] .guest-chip__email")
+    |> Enum.map(&(&1 |> Floki.text() |> String.trim()))
   end
 
   for theme <- ThemeTestMatrix.all() do
@@ -304,6 +313,54 @@ defmodule TymeslotWeb.Live.Scheduling.GuestBookingFlowTest do
           |> Enum.sort()
 
         assert guest_emails == ["invited1@example.com", "invited2@example.com"]
+      end
+
+      @tag :capture_log
+      test "guests added are kept, and invited, when the page reconnects", %{
+        conn: conn,
+        profile: profile
+      } do
+        view = navigate_to_booking_form(conn, profile, nil)
+
+        form_event(view, :add_guest, "invited1@example.com")
+        form_event(view, :add_guest, "invited2@example.com")
+
+        view = reconnect_booking_form(view, %{"name" => "Guest Sender"})
+        assert chips(view) == ["invited1@example.com", "invited2@example.com"]
+
+        view
+        |> form("form[phx-submit='submit']", %{
+          "booking" => %{"name" => "Guest Sender", "email" => "sender@example.com"}
+        })
+        |> render_submit()
+
+        _drain = :sys.get_state(view.pid)
+
+        assert [meeting] = Repo.all_by(MeetingSchema, attendee_email: "sender@example.com")
+
+        assert meeting.id |> Guests.list_for_meeting() |> Enum.map(& &1.email) |> Enum.sort() ==
+                 ["invited1@example.com", "invited2@example.com"]
+      end
+
+      # A change of the form can carry guests older than the last press.
+      @tag :capture_log
+      test "an ordinary change of the form leaves the guests alone", %{
+        conn: conn,
+        profile: profile
+      } do
+        view = navigate_to_booking_form(conn, profile, nil)
+        form_event(view, :add_guest, "kept@example.com")
+        _drain = :sys.get_state(view.pid)
+
+        view
+        |> element("#booking-form")
+        |> render_change(%{
+          "booking" => %{"name" => "Ada"},
+          "guest_emails" => ["kept@example.com", "removed@example.com"]
+        })
+
+        _drain = :sys.get_state(view.pid)
+        assert chips(view) == ["kept@example.com"]
       end
 
       # The guests are invited in the host's name, so their addresses are

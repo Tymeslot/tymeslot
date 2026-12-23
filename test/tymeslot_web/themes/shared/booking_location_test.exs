@@ -256,6 +256,58 @@ defmodule TymeslotWeb.Themes.Shared.BookingLocationTest do
     end
   end
 
+  describe "restore/2" do
+    test "takes back the location, the venue and the number the form held" do
+      restored =
+        BookingLocation.restore(socket(), %{
+          "location_id" => "loc-offices",
+          "location_venue_id" => "2"
+        })
+
+      assert %{selected_venue_id: 2, venue_picked: true} = restored.assigns
+
+      called =
+        BookingLocation.restore(socket(), %{
+          "location_id" => "loc-call",
+          "location_phone" => "+1 555 0100"
+        })
+
+      assert %{selected_location_id: "loc-call", location_phone: "+1 555 0100"} = called.assigns
+    end
+
+    test "takes nothing within a location no longer offered, nor malformed values" do
+      for tampered <- [
+            %{"location_id" => "loc-gone", "location_venue_id" => "2", "location_phone" => "1"},
+            %{"location_id" => ["loc-call"], "location_phone" => "1"},
+            %{"location_venue_id" => "2"},
+            %{}
+          ] do
+        assert BookingLocation.restore(socket(), tampered) == socket(), inspect(tampered)
+      end
+
+      forged = %{
+        "location_id" => "loc-offices",
+        "location_video_id" => %{"0" => "1"},
+        "location_venue_id" => "99",
+        "location_phone" => ["1"]
+      }
+
+      assert %{selected_venue_id: 1, venue_picked: false, location_phone: ""} =
+               BookingLocation.restore(socket(), forged).assigns
+    end
+
+    test "does not make a pick of the venue another location only defaulted to" do
+      sent = %{"location_id" => "loc-hq", "location_venue_id" => "2"}
+      moved = rescheduling() |> socket() |> BookingLocation.restore(sent)
+
+      assert BookingLocation.submitted_venue_id(moved.assigns) == 2
+
+      # Back at the meeting's own location, it stays where it was booked.
+      back = BookingLocation.choose(moved, "loc-offices")
+      assert BookingLocation.submitted_venue_id(back.assigns) == nil
+    end
+  end
+
   describe "chosen_display/1" do
     test "is the chosen venue's one-line address" do
       assert BookingLocation.chosen_display(assigns()) ==
