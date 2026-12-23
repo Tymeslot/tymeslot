@@ -10,7 +10,9 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
   @moduletag :meeting_types
   use ExUnitProperties
 
+  alias Ecto.Changeset
   alias Tymeslot.MeetingTypes.InputValidation
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.Slugs
 
   # ---------------------------------------------------------------------------
@@ -70,22 +72,17 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
   end
 
   describe "InputValidation.validate_meeting_name/2 — unicode name guard" do
-    test "rejects a name composed only of emoji (slug would be empty)" do
-      assert {:error, %{name: _msg}} =
-               InputValidation.validate_field(:name, "🎯", %{})
+    test "accepts a name of emoji or CJK characters only, though it spells no slug" do
+      for name <- ["🎯🚀", "相談", "日本語テスト"] do
+        assert InputValidation.validate_field(:name, name, %{}) == {:ok, name}
+      end
     end
 
-    test "rejects a name composed only of CJK characters (slug would be empty)" do
-      assert {:error, %{name: _msg}} =
-               InputValidation.validate_field(:name, "日本語テスト", %{})
-    end
-
-    test "rejects a unicode name that is long enough to pass the length check but still slugifies to empty" do
-      # 10 emoji — each is 1 grapheme cluster but the slug derivation removes
-      # all of them, so the slug check fires before the length check.
-      unicode_name = String.duplicate("🎯", 10)
-      assert {:error, %{name: msg}} = InputValidation.validate_field(:name, unicode_name, %{})
-      assert msg =~ "letter or number"
+    test "rejects a name of punctuation only" do
+      for name <- ["!!!", "....", "— ?", "。。"] do
+        assert {:error, %{name: msg}} = InputValidation.validate_field(:name, name, %{})
+        assert msg =~ "letter or number"
+      end
     end
 
     test "accepts a Cyrillic-only name, whose slug is its transliteration" do
@@ -131,14 +128,19 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
       end
     end
 
-    property "the slug of an accepted name is never empty" do
-      # The guard in validate_meeting_name/2 exists so that every accepted name
-      # yields a reachable booking URL; this pins that contract to the real
-      # slug derivation rather than to a copy of it.
+    property "a type of an accepted name always has an address" do
       check all(name <- string(:printable, min_length: 2, max_length: 100)) do
         case InputValidation.validate_field(:name, name, %{}) do
-          {:ok, sanitized} -> assert Slugs.to_slug(%{name: sanitized}) != ""
-          {:error, %{name: _msg}} -> :ok
+          {:ok, sanitized} ->
+            type =
+              %MeetingTypeSchema{}
+              |> MeetingTypeSchema.changeset(%{name: sanitized})
+              |> Changeset.apply_changes()
+
+            assert Slugs.effective_slug(type) != ""
+
+          {:error, %{name: _msg}} ->
+            :ok
         end
       end
     end

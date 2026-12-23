@@ -10,7 +10,6 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
 
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.ReminderValidation
-  alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Security.{UniversalSanitizer, ValidationLog}
   alias Tymeslot.Validation.Constraints
 
@@ -163,9 +162,12 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
 
   # The message names the maximum literally, so it reads the same as
   # `Constraints.name_length_range/0` only while that maximum is 100.
+  #
+  # A name need not spell an address: one that cannot (emoji, a script without
+  # a transliteration) is given a slug when saved
+  # (`SlugRules.slug_for_unspellable/1`). Punctuation alone is no name.
   defp check_meeting_name(sanitized_name) do
     trimmed = String.trim(sanitized_name)
-    slug = SlugRules.from_name(trimmed)
 
     cond do
       String.length(trimmed) > @max_name_length ->
@@ -178,7 +180,7 @@ defmodule Tymeslot.MeetingTypes.InputValidation do
         {:error,
          %{name: dgettext("dashboard_meeting_form", "Meeting name must be at least 2 characters")}}
 
-      slug == "" ->
+      not String.match?(trimmed, ~r/[\p{L}\p{N}\p{So}]/u) ->
         {:error,
          %{
            name:
