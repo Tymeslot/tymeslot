@@ -454,15 +454,25 @@ msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
-msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume, or switch it off to offer times without it."
-msgstr ""
-
-#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
-#, elixir-autogen, elixir-format
 msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
 msgstr ""
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
 msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Paused After Repeated Failures"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume. If you have another calendar connected, you can switch this one off instead, to offer times without it."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
 msgstr ""

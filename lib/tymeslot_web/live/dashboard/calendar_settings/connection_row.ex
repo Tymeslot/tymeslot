@@ -357,6 +357,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   # is set; see `Calendar.booking_target/1`, which follows the calendar bookings
   # are actually written to. A read-only target is a problem the user needs to
   # fix, not an absent one, so it is surfaced rather than dropped.
+  #
+  # No booking is written to a calendar the system paused, whichever one it
+  # names; a subscription never took any.
+  defp booking_segment(%{paused_by_system_at: %DateTime{}} = integration),
+    do: if(BookingEligibility.bookable?(integration), do: nil, else: feed_segment(integration))
+
   defp booking_segment(integration) do
     case Calendar.booking_target(integration) do
       {:ok, calendar} ->

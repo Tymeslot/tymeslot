@@ -33,6 +33,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
   # notice is what tells the owner what that does to their booking page and
   # how to end it. A subscription has no Reconnect button, so only a calendar
   # that closes the page, which a subscription never does, is told to use it.
+  # Switching off the only calendar a booking can be written to takes the page
+  # down altogether, so that is offered only beside another one.
   defp paused_notice(integration) do
     if SystemPause.paused?(integration), do: paused_text(SystemPause.effect(integration))
   end
@@ -41,7 +43,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
     do:
       dgettext(
         "dashboard_calendar_settings",
-        "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume, or switch it off to offer times without it."
+        "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume. If you have another calendar connected, you can switch this one off instead, to offer times without it."
       )
 
   defp paused_text(:keeps_known_events),

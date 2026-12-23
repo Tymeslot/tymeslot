@@ -463,11 +463,6 @@ msgstr "Tento kalendář nemůže přijímat rezervace."
 
 #: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
 #, elixir-autogen, elixir-format
-msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume, or switch it off to offer times without it."
-msgstr "Pozastaveno po opakovaných chybách, a proto vaše rezervační stránka nenabízí žádné termíny. Kalendář obnovíte tím, že ho znovu připojíte. Můžete ho také vypnout a termíny se budou nabízet bez něj."
-
-#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
-#, elixir-autogen, elixir-format
 msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
 msgstr "Pozastaveno po opakovaných chybách. Až bude kalendář znovu fungovat, obnovte ho tak, že ho vypnete a znovu zapnete."
 
@@ -475,3 +470,18 @@ msgstr "Pozastaveno po opakovaných chybách. Až bude kalendář znovu fungovat
 #, elixir-autogen, elixir-format
 msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
 msgstr "Pozastaveno po opakovaných chybách. Čas blokují jen události, které už z tohoto kalendáře známe. Až bude kalendář znovu fungovat, obnovte ho tak, že ho vypnete a znovu zapnete."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Paused After Repeated Failures"
+msgstr "Pozastaveno po opakovaných chybách"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume. If you have another calendar connected, you can switch this one off instead, to offer times without it."
+msgstr "Pozastaveno po opakovaných chybách, a proto vaše rezervační stránka nenabízí žádné termíny. Kalendář obnovíte tím, že ho znovu připojíte. Pokud máte připojený další kalendář, můžete místo toho tento vypnout a termíny se budou nabízet bez něj."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
+msgstr "Tymeslot nemohl tyto kalendáře načíst, a proto se o to přestal pokoušet. U každého je uvedeno, co to znamená pro vaši rezervační stránku."
