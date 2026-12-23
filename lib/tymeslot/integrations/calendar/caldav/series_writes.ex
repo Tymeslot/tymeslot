@@ -89,10 +89,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   `calendar_path` must be one of the destination's writable collections,
   else `{:error, :no_destination_calendar}` before anything is sent. A copy
   the destination refuses is `{:error, reason}` with nothing written, and
-  the original is not touched. A delete that fails otherwise once the copy
-  is made, or a stale copy that cannot be deleted again, is not an error:
-  the answer says `source: :left_behind`, the copy stays, and nothing is
-  queued.
+  the original is not touched; one it did not confirm, and may be storing
+  still, is `{:error, {:unconfirmed, reason}}`, with the original not touched
+  either. A delete that fails otherwise once the copy is made, or a stale
+  copy that cannot be deleted again, is not an error: the answer says
+  `source: :left_behind`, the copy stays, and nothing is queued.
   """
   @spec move_series(Base.client(), Base.client(), source(), String.t(), keyword()) ::
           {:ok, moved()} | {:error, term()}
@@ -372,10 +373,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   # document the split was made from and its ETag, which the head's write is
   # conditional on.
   #
-  # The tail is deleted only when the series is known not to have been ended.
-  # Once it has been, the tail is the only copy of the following occurrences,
-  # so while that is in doubt it stays: at worst they show twice, which the
-  # organiser can see and put right.
+  # The tail is deleted only when the server refused to end the series, or
+  # was never asked. Once the series has been ended, the tail is the only copy
+  # of the following occurrences, so while that is in doubt it stays: at worst
+  # they show twice, which the organiser can see and put right.
   defp create_tail_then_truncate(client, url, head, halves, opts) do
     tail_url = tail_url(url, halves.tail_uid)
 
@@ -410,12 +411,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   defp leftover(:kept, {:error, reason} = failure),
     do: if(stale?(failure), do: failure, else: {:error, {:unconfirmed, reason}})
 
-  defp leftover(_deleted, failure), do: failure
+  defp leftover(_gone, failure), do: failure
 
   defp delete_tail(client, tail_url, opts) do
     case discard(client, tail_url, opts) do
+      {:ok, %Req.Response{status: 404}} ->
+        :absent
+
       {:ok, %Req.Response{}} ->
-        :ok
+        :deleted
 
       {:error, reason} ->
         Logger.warning("CalDAV series split left its following occurrences behind",
@@ -462,26 +466,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     end
   end
 
-  # The original is untouched as long as its tail is not known to be there,
-  # so a tail that cannot be read may be deleted unseen: whatever the delete
-  # finds is a second copy of occurrences the original still has.
+  # A tail that is not there may be stored yet, and would then show beside the
+  # series. The original is untouched as long as its tail is not known to be
+  # there, so one that cannot be read may be deleted unseen: whatever the
+  # delete finds is a second copy of occurrences the original still has.
   defp find_tail(client, tail_url, tail, reason, opts) do
     case SeriesRewrite.presence(client, tail_url, opts) do
       :present ->
         {:ok, tail}
 
-      # The server may still be storing it, and would show it beside the
-      # series once it has.
-      :absent when reason == :server_unresponsive ->
-        {:error, {:unconfirmed, reason}}
-
       :absent ->
-        {:error, reason}
+        {:error, {:unconfirmed, reason}}
 
       :unreadable ->
         case delete_tail(client, tail_url, opts) do
-          :ok -> {:error, reason}
-          :kept -> {:error, {:unconfirmed, reason}}
+          :deleted -> {:error, reason}
+          _absent_or_kept -> {:error, {:unconfirmed, reason}}
         end
     end
   end

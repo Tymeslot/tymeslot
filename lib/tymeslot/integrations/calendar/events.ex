@@ -301,6 +301,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   `{:error, reason}` with nothing written, including `:not_found` when the
   source integration is not the user's and `:no_destination_calendar` when
   the destination integration or collection is not one they can write to.
+  After `{:error, {:unconfirmed, reason}}` the destination may hold a copy.
   """
   @spec move_caldav_series(
           user_id(),

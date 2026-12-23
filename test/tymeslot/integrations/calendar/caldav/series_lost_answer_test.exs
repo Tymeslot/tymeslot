@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
   alias Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
+  alias Tymeslot.Security.SsrfBlockedError
 
   @client %Client{
     base_url: "https://caldav.example.com",
@@ -108,6 +109,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
   defp writes(server),
     do: for({method, href} <- CalDAVServer.requests(server), method != :get, do: {method, href})
 
+  # What a connection that never opened is reported as: refused, no route, a
+  # certificate or protocol the handshake failed on, or an address the
+  # client will not connect to.
+  @unsent [
+    :econnrefused,
+    :nxdomain,
+    :ehostunreach,
+    :enetunreach,
+    {:tls_alert, {:certificate_expired, ~c"TLS client: In state wait_cert_cr"}},
+    {:tls_alert, {:unknown_ca, ~c"TLS client: In state wait_cert_cr"}},
+    {:tls_alert, {:bad_certificate, ~c"TLS client: In state wait_cert_cr"}},
+    {:tls_alert, {:protocol_version, ~c"TLS client: In state wait_sh"}},
+    %SsrfBlockedError{url: "https://caldav.example.com", reason: :private_address}
+  ]
+
   test "the series stands as the scenarios assume", %{server: server} do
     assert shown(server) == untouched()
   end
@@ -152,14 +168,52 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
       assert shown(server) == split_at_the_fourth()
     end
 
-    test "a series that cannot be ended loses the tail again and stands as it was", %{
+    test "a series the server refuses to end loses the tail again and stands as it was", %{
       server: server
     } do
-      CalDAVServer.script(server, :put, [:ok, {:lost, 503}, {:lost, 503}])
+      CalDAVServer.script(server, :put, [:ok, {:lost, 403}])
 
-      assert split() == {:error, :service_unavailable}
+      assert split() == {:error, :forbidden}
       assert shown(server) == untouched()
       assert CalDAVServer.hrefs(server) == [@href]
+    end
+
+    # An answer says no more for being lost twice: the server may be working
+    # on the first write still, under an ETag that has not changed.
+    for answer <- [502, 504, 500, :closed] do
+      test "a series ended after two answers were lost to #{answer} keeps every occurrence", %{
+        server: server
+      } do
+        CalDAVServer.script(server, :put, [
+          :ok,
+          {:held, unquote(answer)},
+          {:lost, unquote(answer)}
+        ])
+
+        assert {:error, {:unconfirmed, _reason}} = split()
+
+        CalDAVServer.release(server)
+        assert shown(server) == split_at_the_fourth()
+      end
+    end
+
+    test "a refusal of the second attempt does not settle the first", %{server: server} do
+      CalDAVServer.script(server, :put, [:ok, {:held, 504}, {:lost, 403}])
+
+      assert split() == {:error, {:unconfirmed, :forbidden}}
+
+      CalDAVServer.release(server)
+      assert shown(server) == split_at_the_fourth()
+    end
+
+    test "a tail stored after its answer was lost leaves the split unconfirmed", %{server: server} do
+      CalDAVServer.script(server, :put, [{:held, 504}])
+
+      assert split() == {:error, {:unconfirmed, :service_unavailable}}
+      assert shown(server) == untouched()
+
+      CalDAVServer.release(server)
+      assert length(CalDAVServer.hrefs(server)) == 2
     end
 
     test "with the series unreadable, the tail stays and the split is unconfirmed", %{
@@ -191,11 +245,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
       assert CalDAVServer.requests(server) == []
     end
 
-    test "a server that refuses every connection has stored nothing", %{server: server} do
-      CalDAVServer.script(server, :put, [:ok, {:lost, :econnrefused}, {:lost, :econnrefused}])
+    test "a write that found no connection has stored nothing", %{server: server} do
+      kept =
+        Enum.reject(@unsent, fn reason ->
+          CalDAVServer.script(server, :put, [:ok, {:lost, reason}, {:lost, reason}])
 
-      assert split() == {:error, :network_error}
+          split() == {:error, :network_error} and CalDAVServer.hrefs(server) == [@href]
+        end)
+
+      assert kept == []
       assert shown(server) == untouched()
+    end
+
+    test "an alert that may come after the request does not count as unsent", %{server: server} do
+      alert = {:tls_alert, {:internal_error, ~c"TLS client: In state connection"}}
+      CalDAVServer.script(server, :put, [:ok, {:held, alert}, {:lost, alert}])
+
+      assert split() == {:error, {:unconfirmed, :network_error}}
+
+      CalDAVServer.release(server)
+      assert shown(server) == split_at_the_fourth()
     end
 
     test "a series changed by somebody else after a lost answer is split from their copy", %{
@@ -260,11 +329,45 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
     test "a tail that cannot be read is deleted, as the series is untouched", %{server: server} do
       CalDAVServer.script(server, :put, [{:stored, 504}])
       CalDAVServer.script(server, :get, [{:lost, 503}, {:lost, 503}])
-      CalDAVServer.script(server, :delete, [{:stored, 504}])
 
       assert split() == {:error, :service_unavailable}
       assert shown(server) == untouched()
       assert CalDAVServer.hrefs(server) == [@href]
+    end
+
+    test "a tail neither read nor there to delete may still be stored", %{server: server} do
+      CalDAVServer.script(server, :put, [{:held, 504}])
+      CalDAVServer.script(server, :get, [{:lost, 503}, {:lost, 503}])
+
+      assert split() == {:error, {:unconfirmed, :service_unavailable}}
+
+      CalDAVServer.release(server)
+      assert length(CalDAVServer.hrefs(server)) == 2
+    end
+  end
+
+  # The cache holds the ETag of the last sync, but what a read returns
+  # cannot be compared with it, so it does not show that the series changed.
+  describe "splitting a series whose reads carry no comparable ETag" do
+    for etags <- [:none, :weak] do
+      test "one still being ended after a timeout keeps the one tail (#{etags})" do
+        server = CalDAVServer.start(%{@href => @series}, unquote(etags))
+        CalDAVServer.script(server, :put, [:ok, {:held, :timeout}])
+
+        assert split() == {:error, {:unconfirmed, :server_unresponsive}}
+        assert [{:put, _tail}, {:put, @href}] = writes(server)
+
+        CalDAVServer.release(server)
+        assert shown(server) == split_at_the_fourth()
+      end
+
+      test "one ended but answered 504 is split (#{etags})" do
+        server = CalDAVServer.start(%{@href => @series}, unquote(etags))
+        CalDAVServer.script(server, :put, [:ok, {:stored, 504}])
+
+        assert {:ok, %{tail: _tail}} = split()
+        assert shown(server) == split_at_the_fourth()
+      end
     end
   end
 
@@ -287,11 +390,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
       assert shown(server) == series(an_hour_later(), "Weekly sync")
     end
 
-    test "a move lost twice is a failure that changed nothing", %{server: server} do
-      CalDAVServer.script(server, :put, [{:lost, 504}, {:lost, 504}])
+    test "a move whose answer was lost twice may still be made", %{server: server} do
+      CalDAVServer.script(server, :put, [{:held, 504}, {:lost, 504}])
 
-      assert move() == {:error, :service_unavailable}
-      assert shown(server) == untouched()
+      assert move() == {:error, {:unconfirmed, :service_unavailable}}
+
+      CalDAVServer.release(server)
+      assert shown(server) == series(an_hour_later(), "Weekly sync")
     end
 
     test "made again from the outdated copy, it moves no further and keeps the rest", %{
@@ -415,6 +520,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesLostAnswerTest do
 
       assert {:ok, %{source: :left_behind, href: href}} = transfer()
       assert CalDAVServer.hrefs(server) == Enum.sort([@href, href])
+    end
+
+    test "a copy that may still be stored is not made on, and the original stays", %{
+      server: server
+    } do
+      CalDAVServer.script(server, :put, [{:held, 504}])
+
+      assert transfer() == {:error, {:unconfirmed, :service_unavailable}}
+      assert CalDAVServer.hrefs(server) == [@href]
     end
 
     test "a copy stored but answered 504 carries on the move", %{server: server} do

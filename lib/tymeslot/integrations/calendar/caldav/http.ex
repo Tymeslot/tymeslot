@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   client. All modules above it work with domain types, not `Req.Response`.
   """
 
+  alias Tymeslot.Infrastructure.AddressFamilyFallback
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.ResponseTooLargeError
@@ -27,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   alias Tymeslot.Integrations.Calendar.CalDAV.DigestAuth
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
+  alias Tymeslot.Security.SsrfBlockedError
 
   require Logger
 
@@ -55,9 +57,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
     504 => :service_unavailable
   }
 
-  # The connection failures that come before a request is sent: nobody
-  # listening at the address, and no address for the name.
-  @unsent_reasons [:econnrefused, :nxdomain]
+  # The TLS alerts that only a handshake ends in: the client would not accept
+  # the server's certificate, or the two have no protocol version in common.
+  # Any other alert may also close a connection that has carried a request;
+  # `:handshake_failure` is one, when a server renegotiates after reading it.
+  @handshake_alerts [
+    :bad_certificate,
+    :certificate_expired,
+    :certificate_revoked,
+    :certificate_unknown,
+    :protocol_version,
+    :unknown_ca,
+    :unsupported_certificate
+  ]
 
   @type write_error ::
           CalDAVBase.error_reason() | {:unsent, CalDAVBase.error_reason()}
@@ -196,7 +208,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   decides which servers need it.
 
   Pass `report_unsent: true` to have a request that never reached the server,
-  because no connection could be made, answered with
+  because no connection could be made or was allowed, answered with
   `{:error, {:unsent, reason}}`, apart from one whose answer was lost.
   """
   @spec put_event(String.t(), String.t(), String.t(), String.t(), keyword()) ::
@@ -531,8 +543,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
       else: {:error, :network_error}
   end
 
-  defp unsent?(%{reason: reason}), do: reason in @unsent_reasons
-  defp unsent?(_error), do: false
+  defp unsent?(%SsrfBlockedError{}), do: true
+
+  defp unsent?(%{reason: {:tls_alert, {alert, _details}}}), do: alert in @handshake_alerts
+  defp unsent?(error), do: AddressFamilyFallback.never_connected?({:error, error})
 
   defp write_timeout_error do
     Logger.warning(

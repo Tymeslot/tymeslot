@@ -17,7 +17,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesRewrite do
     * it cannot be read, or cannot be told: `{:error, {:unconfirmed,
       reason}}`, for the caller to treat as a write that may have happened.
 
-  Any other error means the resource does not hold the edit.
+  A resource that reads as before does not show that the write failed: the
+  server behind the proxy may store it a moment later, under an ETag that is
+  still the one it was sent with. So once an answer has been lost, an edit
+  that is not found on the resource is `:unconfirmed` too, whatever its
+  repeat was answered with. Any other error means that the server refused the
+  edit, or was never asked, or that somebody else changed the resource first,
+  so it does not hold the edit and will not.
 
   A server that let the write time out is not sent it again even when the
   resource reads as before: it may still be working on it, and interrupting
@@ -35,6 +41,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesRewrite do
     Scheduling,
     SeriesTiming
   }
+
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
 
   # The answers to a conditional write that mean the resource changed since
   # the document it was made from was read.
@@ -217,8 +225,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesRewrite do
   end
 
   # What the server holds after the write: `:applied`; `:untouched` when it
-  # is the very copy the edit was made on; `:unchanged` when somebody changed
-  # it, but not the series' timing; `:repeatable` when it cannot be told, but
+  # is the very copy the edit was made on; `:overtaken` when an edit bound to
+  # that copy (`:same_copy`) finds it changed since; `:unchanged` when the
+  # series' timing reads as before; `:repeatable` when it cannot be told, but
   # the edit does no harm made twice; else `:unclear`.
   defp verdict(%{sent: nil}, _current, _etag), do: :unchanged
 
@@ -229,33 +238,54 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesRewrite do
 
       compared ->
         cond do
-          same_etag?(tried.etag, etag) -> :untouched
-          compared == :unchanged -> :unchanged
-          edit[:same_copy] || SeriesTiming.moved?(document, sent, edit.timezone) -> :unclear
-          true -> :repeatable
+          same_etag?(tried.etag, etag) ->
+            :untouched
+
+          edit[:same_copy] ->
+            if overtaken?(compared, tried, current, etag), do: :overtaken, else: :unclear
+
+          compared == :unchanged ->
+            :unchanged
+
+          SeriesTiming.moved?(document, sent, edit.timezone) ->
+            :unclear
+
+          true ->
+            :repeatable
         end
     end
   end
 
-  defp same_etag?(one, other) do
-    clean = EventProcessor.clean_etag(one)
-    is_binary(clean) and clean == EventProcessor.clean_etag(other)
-  end
+  # Whether somebody else changed the copy, so that a write still under way is
+  # refused when the server gets to it. That takes two ETags that differ, and
+  # not only in how they are written: a proxy that compresses an answer marks
+  # the ETag of a document nobody has touched.
+  defp overtaken?(:unchanged, %{etag: before, document: document}, current, etag),
+    do:
+      known_etag?(before) and known_etag?(etag) and
+        LineFolder.unfold_lines(document) != LineFolder.unfold_lines(current)
+
+  defp overtaken?(_compared, _tried, _current, _etag), do: false
+
+  defp same_etag?(one, other),
+    do: known_etag?(one) and EventProcessor.clean_etag(one) == EventProcessor.clean_etag(other)
+
+  defp known_etag?(etag), do: EventProcessor.clean_etag(etag) not in [nil, ""]
 
   defp decide(:applied, _target, {current, _etag}, _tried, _reason),
     do: {:ok, %{document: current}}
 
   defp decide(:unclear, _target, _copy, _tried, reason), do: unconfirmed(reason)
 
-  # Changed since by somebody else, so what was sent cannot arrive any more.
-  defp decide(:unchanged, _target, _copy, %{edit: %{same_copy: true}}, _reason),
-    do: {:error, :precondition_failed}
+  # What was sent cannot arrive any more.
+  defp decide(:overtaken, _target, _copy, _tried, _reason), do: {:error, :precondition_failed}
 
   defp decide(_verdict, _target, _copy, _tried, :server_unresponsive),
     do: unconfirmed(:server_unresponsive)
 
-  defp decide(:repeatable, _target, _copy, %{repeat?: true}, reason), do: unconfirmed(reason)
-  defp decide(_untouched, _target, _copy, %{repeat?: true}, reason), do: {:error, reason}
+  # The first attempt went unanswered, and the server may store it yet
+  # whatever the repeat was answered with.
+  defp decide(_verdict, _target, _copy, %{repeat?: true}, reason), do: unconfirmed(reason)
 
   defp decide(_verdict, target, {current, etag}, tried, reason) do
     case attempt(target, current, etag, tried.edit, true) do

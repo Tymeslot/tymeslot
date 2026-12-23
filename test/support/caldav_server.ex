@@ -11,16 +11,19 @@ defmodule Tymeslot.CalDAVServer do
     * `:ok` - as the server would;
     * `{:stored, answer}` - carried out, but answered with `answer`;
     * `{:lost, answer}` - not carried out, and answered with `answer`;
+    * `{:held, answer}` - answered with `answer` while the server is still
+      working on it, and carried out by `release/1`;
     * `{:overtaken, document, answer}` - not carried out, as another client
       stored `document` there first, and answered with `answer`.
 
-  An `answer` is a status, or the reason of a transport error (`:timeout`,
-  `:closed`). A write whose precondition fails is a 412 under `:ok` and
+  An `answer` is a status, the reason of a transport error (`:timeout`,
+  `:closed`), or the exception the HTTP client returned. A write whose precondition fails is a 412 under `:ok` and
   `:stored`.
 
   Like a live server it does not give back the bytes it was sent: it writes a
   rule's parts in an order of its own, spells out the default `INTERVAL`,
-  and adds a property.
+  and adds a property. Its reads carry the ETag it holds writes to, unless
+  `start/2` is told otherwise.
   """
 
   alias ExUnit.Callbacks
@@ -28,14 +31,25 @@ defmodule Tymeslot.CalDAVServer do
   @base_url "https://caldav.example.com"
 
   @type server :: pid()
-  @type answer :: pos_integer() | atom()
+  @type answer :: pos_integer() | Exception.t() | term()
   @type step ::
-          :ok | {:stored, answer()} | {:lost, answer()} | {:overtaken, String.t(), answer()}
+          :ok
+          | {:stored, answer()}
+          | {:lost, answer()}
+          | {:held, answer()}
+          | {:overtaken, String.t(), answer()}
 
-  @doc "Starts a server holding `documents`, by href, each under the ETag `\"etag-1\"`."
-  @spec start(%{String.t() => String.t()}) :: server()
-  def start(documents) do
+  @doc """
+  Starts a server holding `documents`, by href, each under the ETag
+  `"etag-1"`. `etags` says what a read makes of it: `:strong` sends it as it
+  is, `:weak` as a proxy that compresses the answer rewrites it, and
+  `:none` sends none.
+  """
+  @spec start(%{String.t() => String.t()}, :strong | :weak | :none) :: server()
+  def start(documents, etags \\ :strong) do
     state = %{
+      etags: etags,
+      held: [],
       resources: Map.new(documents, fn {href, document} -> {href, {document, 1}} end),
       version: 1,
       scripts: %{},
@@ -67,6 +81,19 @@ defmodule Tymeslot.CalDAVServer do
   @spec script(server(), :get | :put | :delete, [step()]) :: :ok
   def script(server, method, steps),
     do: Agent.update(server, &put_in(&1, [:scripts, method], steps))
+
+  @doc "Carries out the writes `{:held, answer}` left unfinished, oldest first."
+  @spec release(server()) :: :ok
+  def release(server) do
+    Agent.update(server, fn state ->
+      state.held
+      |> Enum.reverse()
+      |> Enum.reduce(%{state | held: []}, fn {method, href, body, headers}, state ->
+        {_response, state} = carry_out(state, method, href, body, headers)
+        state
+      end)
+    end)
+  end
 
   @doc "Stores `document` at `href`, as another client would."
   @spec store(server(), String.t(), String.t()) :: :ok
@@ -108,6 +135,9 @@ defmodule Tymeslot.CalDAVServer do
   defp respond({:lost, answer}, state, _method, _href, _body, _headers),
     do: {answer(answer), state}
 
+  defp respond({:held, answer}, state, method, href, body, headers),
+    do: {answer(answer), %{state | held: [{method, href, body, headers} | state.held]}}
+
   defp respond({:overtaken, document, answer}, state, _method, href, _body, _headers),
     do: {answer(answer), stored(state, href, document)}
 
@@ -120,6 +150,7 @@ defmodule Tymeslot.CalDAVServer do
   end
 
   defp answer(status) when is_integer(status), do: {:ok, response(status)}
+  defp answer(%{__exception__: true} = error), do: {:error, error}
   defp answer(reason), do: {:error, %Req.TransportError{reason: reason}}
 
   defp carry_out(state, method, href, body, headers) do
@@ -140,7 +171,7 @@ defmodule Tymeslot.CalDAVServer do
 
       method == :get ->
         {document, version} = current
-        {response(200, document, %{"etag" => [etag(version)]}), state}
+        {response(200, document, etag_header(state.etags, version)), state}
     end
   end
 
@@ -157,6 +188,10 @@ defmodule Tymeslot.CalDAVServer do
   end
 
   defp etag(version), do: ~s("etag-#{version}")
+
+  defp etag_header(:strong, version), do: %{"etag" => [etag(version)]}
+  defp etag_header(:weak, version), do: %{"etag" => ["W/" <> etag(version)]}
+  defp etag_header(:none, _version), do: %{}
 
   defp response(status, body \\ "", headers \\ %{}),
     do: %Req.Response{status: status, body: body, headers: headers}
