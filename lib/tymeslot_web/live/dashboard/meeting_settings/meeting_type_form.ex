@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     Init,
     LengthsField,
     LengthsHandlers,
+    RedirectHandlers,
     SeriesHandlers,
     SessionHandlers,
     SlotIntervalField,
@@ -94,6 +95,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        custom_questions_allowed: true,
        group_bookings_allowed: true,
        recurring_bookings_allowed: true,
+       booking_redirect_allowed: true,
        series: SeriesHandlers.initial(nil),
        payments_feature_enabled: false,
        payments_placeholder: nil,
@@ -112,6 +114,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        requires_email_verification: false,
        approval_window_hours: nil,
        show_as_free: false,
+       redirect_url: "",
+       redirect_pass_details: false,
        group_bookings_enabled: false,
        max_participants: to_string(Init.default_group_limit()),
        show_seat_availability: true,
@@ -433,6 +437,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
      |> assign(:show_as_free, !socket.assigns.show_as_free)
      |> Autosave.maybe_run()}
   end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("update_redirect_url", params, socket),
+    do: {:noreply, RedirectHandlers.update_url(params, socket)}
+
+  @impl Phoenix.LiveComponent
+  def handle_event("toggle_redirect_pass_details", _params, socket),
+    do: {:noreply, RedirectHandlers.toggle_pass_details(socket)}
+
+  @impl Phoenix.LiveComponent
+  def handle_event("remove_redirect", _params, socket),
+    do: {:noreply, RedirectHandlers.remove(socket)}
 
   @impl Phoenix.LiveComponent
   def handle_event("change_payment_price", %{"meeting_type" => %{"price_input" => price}}, socket) do

@@ -48,6 +48,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
      |> assign(:custom_questions_allowed, true)
      |> assign(:group_bookings_allowed, true)
      |> assign(:recurring_bookings_allowed, true)
+     |> assign(:booking_redirect_allowed, true)
      |> assign(:payments_accepted, true)
      |> assign(:slug_draft, "")
      |> assign(:delete_sign_ups, {0, 0})
@@ -589,6 +590,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
               :custom_questions_not_allowed,
               :group_bookings_not_allowed,
               :recurring_bookings_not_allowed,
+              :booking_redirect_not_allowed,
               :meeting_payments_not_allowed
             ],
        do:

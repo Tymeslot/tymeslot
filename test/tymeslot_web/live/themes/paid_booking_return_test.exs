@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.BookingPayments
@@ -234,6 +235,55 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       assert has_element?(view, "#{shell} h1", "Booking confirmed")
       assert has_element?(view, "#{shell} [data-testid='payment-paid-amount']", "Paid: €40.00")
       assert %{status: :converted} = SeatHolds.get(hold_id)
+    end
+
+    @tag :capture_log
+    test "the seat return page sends its booker on to the host's page once paid",
+         %{conn: conn, user: user, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: user.id)
+      |> Changeset.change(
+        redirect_url: "https://example.com/thanks",
+        redirect_pass_details: true
+      )
+      |> Repo.update!()
+
+      %{success_url: success_url, hold_id: hold_id} = book_seat_to_checkout(conn, profile)
+      {:ok, view, _html} = live(conn, success_url)
+      assert has_element?(view, "h1", "Confirming your payment")
+
+      payment = BookingPayments.payment_for_seat_hold(hold_id)
+      assert :ok = CheckoutSessionCompleted.handle(seat_completed_event(payment))
+
+      {url, _flash} = assert_redirect(view, 5_000)
+      %{participant_id: participant_id, meeting_id: meeting_id} = SeatHolds.get(hold_id)
+      query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+      assert String.starts_with?(url, "https://example.com/thanks?")
+      assert query["invitee_email"] == "pat@example.com"
+      assert query["invitee_uuid"] == participant_id
+      refute url =~ meeting_id
+      refute url =~ Repo.get!(MeetingSchema, meeting_id).uid
+
+      # Coming back to the page once the seat is booked leads there as well.
+      assert {:error, {:redirect, %{to: ^url}}} = live(conn, success_url)
+    end
+
+    @tag :capture_log
+    test "the seat return page of a checkout opened from an embed stays put",
+         %{conn: conn, user: user, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: user.id)
+      |> Changeset.change(redirect_url: "https://example.com/thanks")
+      |> Repo.update!()
+
+      %{success_url: success_url, hold_id: hold_id} = book_seat_to_checkout(conn, profile)
+      {:ok, view, _html} = live(conn, success_url <> "&from_embed=1")
+
+      payment = BookingPayments.payment_for_seat_hold(hold_id)
+      assert :ok = CheckoutSessionCompleted.handle(seat_completed_event(payment))
+
+      assert has_element?(view, "h1", "Booking confirmed")
     end
 
     @tag :capture_log

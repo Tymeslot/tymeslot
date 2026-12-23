@@ -11,13 +11,15 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.SeatProcessing do
   re-reads the hold on `{:paid, participant_id}` or `:expired`
   (`PaymentReturn.Seat.refresh/1`). Its outcome is the hold's
   (`Checkout.seat_checkout_outcome/2`), never the shared meeting's, and the page
-  never changes anything.
+  never changes anything. Once the seat is booked, a meeting type with a
+  redirect address sends the booker on to it (`PaymentReturn.HostRedirect`).
   """
 
   use TymeslotWeb, :live_view
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias TymeslotWeb.Themes.Shared.PaymentReturn
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
   alias TymeslotWeb.Themes.Shared.PaymentReturn.Seat
 
   @impl Phoenix.LiveView
@@ -33,7 +35,11 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnLive.SeatProcessing do
     do: PaymentReturn.handle_language_event(event, params, socket)
 
   @impl Phoenix.LiveView
-  def handle_info({:paid, _participant_id}, socket), do: {:noreply, Seat.refresh(socket)}
+  def handle_info({:paid, _participant_id}, socket) do
+    socket = Seat.refresh(socket)
+    {:noreply, HostRedirect.redirect_when_booked(socket, socket.assigns.outcome)}
+  end
+
   def handle_info(:expired, socket), do: {:noreply, Seat.refresh(socket)}
   def handle_info(_message, socket), do: {:noreply, socket}
 

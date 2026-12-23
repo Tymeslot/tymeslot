@@ -1063,3 +1063,8 @@ msgstr[1] "São mais pessoas do que a sua conta pode convidar de uma só vez: no
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "denúncias de abuso"
+
+#: lib/tymeslot/meeting_types/redirect_url.ex
+#, elixir-autogen, elixir-format
+msgid "must be a full web address starting with http:// or https://"
+msgstr "tem de ser um endereço web completo que comece por http:// ou https://"

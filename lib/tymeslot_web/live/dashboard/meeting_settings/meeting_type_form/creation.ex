@@ -158,6 +158,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Creation do
   defp error_message(:recurring_bookings_not_allowed),
     do: ContextErrors.recurring_bookings_not_allowed_message()
 
+  defp error_message(:booking_redirect_not_allowed),
+    do: ContextErrors.booking_redirect_not_allowed_message()
+
   defp error_message(:meeting_payments_not_allowed),
     do: ContextErrors.meeting_payments_not_allowed_message()
 

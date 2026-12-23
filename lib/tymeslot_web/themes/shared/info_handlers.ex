@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.BookingLocation
+  alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
@@ -400,7 +401,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   The booker iframe subscribed to `meeting_payment:<meeting_id>` when it
   pushed Stripe Checkout to a new tab; when the webhook confirms the
   payment we flip the iframe directly to the theme's `:confirmation`
-  view so the attendee never sees Stripe inside the host's page.
+  view so the attendee never sees Stripe inside the host's page, and tell
+  the embedding page about the booking (`BookingSuccess`). A group seat's
+  payment has a message of its own (`handle_seat_payment_paid/2`), so the
+  meeting's attendee is the booker here.
   """
   @spec handle_payment_paid(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -421,8 +425,13 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           |> assign(:email, meeting.attendee_email)
           |> assign(:paid_payment, paid_payment(meeting))
           |> Runtime.forget_payment_wait()
+          |> BookingSuccess.prepare(meeting, %{
+            name: meeting.attendee_name,
+            email: meeting.attendee_email
+          })
 
-        {:noreply, Runtime.transition_to(socket, :confirmation, %{})}
+        {:noreply,
+         socket |> Runtime.transition_to(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
       # Only the wait ends on a payment: a broadcast repeated once the page
       # has moved on (the confirmation, a booking started again) moves
@@ -451,28 +460,36 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   participant gone by the time the page asks) is logged, and the booker
   still reaches the confirmation, without the seat's calendar file and at
   the held meeting's location, rather than waiting on a payment that has
-  already gone through. Only the wait for a seat moves: a broadcast once
-  the page has moved on changes nothing.
+  already gone through; the embedding page is then told nothing, as only
+  the seat names the booking (`BookingSuccess`). Only the wait for a seat
+  moves: a broadcast once the page has moved on changes nothing.
   """
   @spec handle_seat_payment_paid(Socket.t(), binary()) :: {:noreply, Socket.t()}
   def handle_seat_payment_paid(socket, participant_id) do
     case socket.assigns do
       %{current_state: :awaiting_payment, awaiting_payment_hold: %{} = hold} ->
+        seat = SeatView.for_participant(participant_id)
+
         socket =
           socket
-          |> assign_paid_seat(SeatView.for_participant(participant_id), participant_id)
+          |> assign_paid_seat(seat, participant_id)
           |> assign(:meeting_uid, nil)
           |> assign(:name, hold.name)
           |> assign(:email, hold.email)
           |> assign(:paid_payment, BookingPayments.payment_for_participant(participant_id))
           |> Runtime.forget_payment_wait()
+          |> BookingSuccess.prepare(booked_seat(seat), %{name: hold.name, email: hold.email})
 
-        {:noreply, Runtime.transition_to(socket, :confirmation, %{})}
+        {:noreply,
+         socket |> Runtime.transition_to(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
       _not_waiting_for_a_seat ->
         {:noreply, socket}
     end
   end
+
+  defp booked_seat({:ok, seat}), do: seat
+  defp booked_seat({:error, :not_found}), do: nil
 
   defp assign_paid_seat(socket, {:ok, seat}, _participant_id) do
     socket

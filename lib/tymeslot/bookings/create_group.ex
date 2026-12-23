@@ -147,7 +147,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   defp create_paid(meeting_attrs, booking_data) do
     with {:ok, %{meeting: meeting, seat_hold: hold}} <- hold_seats(meeting_attrs, booking_data),
-         {:ok, url} <- checkout_or_release(meeting, hold) do
+         {:ok, url} <- checkout_or_release(meeting, hold, booking_data) do
       SeatEffects.broadcast_and_invalidate(meeting)
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}}
     else
@@ -170,8 +170,12 @@ defmodule Tymeslot.Bookings.CreateGroup do
     )
   end
 
-  defp checkout_or_release(meeting, hold) do
-    case Checkout.create_seat_checkout_session(hold) do
+  # A seat booked inside an embed returns from the checkout marked as such
+  # (`Checkout.create_seat_checkout_session/2`).
+  defp checkout_or_release(meeting, hold, booking_data) do
+    opts = [embedded: Map.get(booking_data, :checkout_from_embed) == true]
+
+    case Checkout.create_seat_checkout_session(hold, opts) do
       {:ok, %{checkout_url: url}} ->
         {:ok, url}
 

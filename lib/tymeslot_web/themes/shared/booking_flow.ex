@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Live.Scheduling.Telemetry
   alias TymeslotWeb.Themes.Shared.BookingLocation
+  alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Progress
 
@@ -61,8 +62,10 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
     socket = assign(socket, :submitting, true)
 
     case BookingSubmissionHandlerComponent.submit_booking(socket, booking_params) do
+      # The meeting type's redirect goes on the socket last: LiveView raises
+      # on a second navigation in the same callback.
       {:ok, socket} ->
-        {:noreply, transition_fun.(socket, :confirmation, %{})}
+        {:noreply, socket |> transition_fun.(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
       # Payment is due, at Stripe or in a tab of its own: the booker has given
       # their details, whether or not they go on to pay.

@@ -1091,3 +1091,8 @@ msgstr[2] "Tolik lidí váš účet najednou pozvat nemůže: nejvýše %{count}
 #, elixir-autogen, elixir-format
 msgid "abuse reports"
 msgstr "hlášení zneužití"
+
+#: lib/tymeslot/meeting_types/redirect_url.ex
+#, elixir-autogen, elixir-format
+msgid "must be a full web address starting with http:// or https://"
+msgstr "musí být úplná webová adresa začínající http:// nebo https://"
