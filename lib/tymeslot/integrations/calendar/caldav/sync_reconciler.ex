@@ -16,8 +16,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   3. **UID-based deletion detection** (Tier 2/3 full fetch) — compares
      fetched event UIDs against the local cache to identify events that have
      disappeared from the server within the sync time window. An event the
-     server still lists but whose data could not be read has not disappeared,
-     and keeps its cached row.
+     server still lists but whose data could not be read, or is not valid, has
+     not disappeared, and keeps its cached row.
 
   ## Atomicity
 
@@ -35,6 +35,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   require Logger
 
+  alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
@@ -86,19 +87,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         calendar_path,
         opts \\ []
       ) do
-    context = normalisation_context(integration)
+    {calendar_events, invalid_hrefs} =
+      EventProcessor.normalise_listing(events, normalisation_context(integration))
 
-    with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
-      run_atomic_full_fetch(
-        integration,
-        calendar_events,
-        start_time,
-        end_time,
-        sync_started_at,
-        calendar_path,
-        Keyword.get(opts, :unreadable_hrefs, [])
-      )
-    end
+    run_atomic_full_fetch(
+      integration,
+      calendar_events,
+      start_time,
+      end_time,
+      sync_started_at,
+      calendar_path,
+      invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, [])
+    )
   end
 
   @doc """

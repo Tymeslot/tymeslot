@@ -42,6 +42,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
   @spec parse(binary()) :: {:ok, list(map())} | {:error, :too_large | String.t()}
   def parse(ical_content) when is_binary(ical_content) do
+    with {:ok, events, _skipped} <- parse_counting_skipped(ical_content), do: {:ok, events}
+  end
+
+  @doc """
+  As `parse/1`, with how many VEVENTs the content holds besides the events
+  returned: those without a UID or a start that can be read, which `parse/1`
+  leaves out in silence. For a caller to which such an event must not look
+  like one that is gone.
+  """
+  @spec parse_counting_skipped(binary()) ::
+          {:ok, list(map()), non_neg_integer()} | {:error, :too_large | String.t()}
+  def parse_counting_skipped(ical_content) when is_binary(ical_content) do
     start_time = System.monotonic_time()
     size = byte_size(ical_content)
 
@@ -61,7 +73,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     event_count =
       case result do
-        {:ok, events} -> length(events)
+        {:ok, events, _skipped} -> length(events)
         {:error, _reason} -> 0
       end
 
@@ -135,28 +147,29 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     content
     |> extract_vevent_blocks()
-    |> parse_event_blocks(vtimezones, @max_listed_dates, [])
+    |> parse_event_blocks(vtimezones, @max_listed_dates, {[], 0})
   end
 
   # `dates_left` is what remains of `@max_listed_dates`. Going over it refuses
   # the whole content: with some of its exclusions dropped, a series would show
   # occurrences that were cancelled.
-  defp parse_event_blocks([], _vtimezones, _dates_left, events), do: {:ok, Enum.reverse(events)}
+  defp parse_event_blocks([], _vtimezones, _dates_left, {events, skipped}),
+    do: {:ok, Enum.reverse(events), skipped}
 
-  defp parse_event_blocks([block | rest], vtimezones, dates_left, events) do
+  defp parse_event_blocks([block | rest], vtimezones, dates_left, {events, skipped}) do
     {lines, subcomponents} = block |> LineFolder.unfold_lines() |> split_subcomponents()
     dates_left = dates_left - count_listed_dates(lines)
 
     if dates_left < 0 do
       {:error, :too_large}
     else
-      events =
+      read =
         case parse_event(lines, subcomponents, vtimezones) do
-          nil -> events
-          event -> [event | events]
+          nil -> {events, skipped + 1}
+          event -> {[event | events], skipped}
         end
 
-      parse_event_blocks(rest, vtimezones, dates_left, events)
+      parse_event_blocks(rest, vtimezones, dates_left, read)
     end
   end
 

@@ -102,6 +102,72 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerUnreadableDataTest do
            ) == {:error, :unreadable_calendar_data}
   end
 
+  describe "a listing cut short" do
+    @calendar_url "https://caldav.example.com/calendars/user/personal/"
+
+    defp verdict(href, status) do
+      """
+      <D:response>
+        <D:href>#{href}</D:href>
+        <D:status>HTTP/1.1 #{status}</D:status>
+      </D:response>
+      """
+    end
+
+    defp event(uid) do
+      calendar_data(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:#{uid}\nDTSTART:20300601T100000Z\n" <>
+          "DTEND:20300601T110000Z\nEND:VEVENT\nEND:VCALENDAR"
+      )
+    end
+
+    test "is unreadable, whatever it holds, and cannot be completed by href" do
+      for {href, status} <- [
+            {"/calendars/user/personal/", "507 Insufficient Storage"},
+            {"/calendars/user/personal", "500 Internal Server Error"},
+            # The server's own name for the calendar.
+            {"/dav/7/personal/", "507 Insufficient Storage"}
+          ] do
+        xml =
+          multistatus([
+            resource("a", event("a")),
+            resource("b", "<C:calendar-data/>"),
+            verdict(href, status)
+          ])
+
+        assert {href, XmlHandler.parse_calendar_query(xml, calendar_url: @calendar_url)} ==
+                 {href, {:error, :unreadable_calendar_data}}
+
+        assert XmlHandler.hrefs_without_data(xml, @calendar_url) == []
+      end
+    end
+
+    test "is not what an error for one event makes it" do
+      gone = "/calendars/user/personal/b.ics"
+      xml = multistatus([resource("a", event("a")), verdict(gone, "404 Not Found")])
+
+      assert {:ok, %{events: [%{uid: "a"}], unreadable_hrefs: [^gone]}} =
+               XmlHandler.parse_calendar_query(xml, calendar_url: @calendar_url)
+    end
+  end
+
+  test "reads the events beside a malformed one, and names their resource as unreadable" do
+    occurrence =
+      "BEGIN:VEVENT\nUID:series\nRECURRENCE-ID:20300608T100000Z\nDTSTART:whenever\nEND:VEVENT"
+
+    series =
+      calendar_data(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:series\nDTSTART:20300601T100000Z\n" <>
+          "DTEND:20300601T110000Z\nRRULE:FREQ=WEEKLY\nEND:VEVENT\n#{occurrence}\nEND:VCALENDAR"
+      )
+
+    assert {:ok, listing} =
+             XmlHandler.parse_calendar_query(multistatus([resource("series", series)]))
+
+    assert %{events: [%{uid: "series", recurrence_rule: "FREQ=WEEKLY"}], read_hrefs: []} = listing
+    assert listing.unreadable_hrefs == ["/calendars/user/personal/series.ics"]
+  end
+
   test "logs the unreadable resources once, by count and never by content" do
     xml =
       multistatus([

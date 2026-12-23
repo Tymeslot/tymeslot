@@ -37,6 +37,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   @doc """
   Expands and normalises `raw_events` into `CalendarEvent` structs.
 
+  Recurring events are expanded over the context's `:expansion_range`, by
+  default the sync window every provider reads, so a cached occurrence never
+  falls outside the range the sync answers for.
+
   Events that fail validation are skipped, logged, and recorded with
   `InvalidEventReport`, so one malformed entry never costs a whole sync and the
   sync run raises one operator alert for all of them. An event whose DURATION
@@ -45,29 +49,37 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   """
   @spec normalise_events([map()], map(), atom()) :: {:ok, [CalendarEvent.t()]}
   def normalise_events(raw_events, context, provider) do
-    # Recurring events are expanded over the sync window every provider
-    # reads, so a stored occurrence never falls outside the range the
-    # calendar grid and availability checks read back.
-    {range_start, range_end} = Sync.window()
+    {events, _skipped} = normalise_with_skipped(raw_events, context, provider)
+    {:ok, events}
+  end
 
-    {events, defaulted} =
+  @doc """
+  As `normalise_events/3`, answering the raw events it skipped beside the
+  ones it built, for a caller to which a skipped event must not look like one
+  that is gone.
+  """
+  @spec normalise_with_skipped([map()], map(), atom()) :: {[CalendarEvent.t()], [map()]}
+  def normalise_with_skipped(raw_events, context, provider) do
+    {range_start, range_end} = Map.get_lazy(context, :expansion_range, &Sync.window/0)
+
+    {events, skipped, defaulted} =
       raw_events
       |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
       |> Expansion.expand_all(range_start, range_end)
-      |> Enum.reduce({[], %{}}, fn raw, {acc, defaulted} ->
+      |> Enum.reduce({[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
         case build_calendar_event(raw, context, provider) do
           {:ok, event} ->
-            {[event | acc], note_default(defaulted, raw)}
+            {[event | acc], skipped, note_default(defaulted, raw)}
 
           {:error, reason} ->
             record_skip(raw, context, provider, reason)
-            {acc, defaulted}
+            {acc, [raw | skipped], defaulted}
         end
       end)
 
     defaulted |> Map.values() |> Enum.each(&record_default(&1, context, provider))
 
-    {:ok, Enum.reverse(events)}
+    {Enum.reverse(events), Enum.reverse(skipped)}
   end
 
   # A VEVENT kept with a default duration is reported once, however many

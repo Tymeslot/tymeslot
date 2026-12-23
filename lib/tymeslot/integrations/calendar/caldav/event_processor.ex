@@ -22,6 +22,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventProcessor do
   end
 
   @doc """
+  As `normalise_events/2`, with the hrefs of the resources holding an event
+  that was skipped as invalid. The server still has such an event, so a full
+  fetch must not take it for deleted.
+  """
+  @spec normalise_listing([map()], map()) :: {[CalendarEvent.t()], [String.t()]}
+  def normalise_listing(raw_events, context) do
+    {events, skipped} = ICalNormaliser.normalise_with_skipped(raw_events, context, :caldav)
+    {events, skipped |> Enum.map(& &1[:href]) |> Enum.uniq()}
+  end
+
+  @doc """
   Parses a raw iCalendar string and returns every event in it.
 
   One CalDAV resource is one event but not one `VEVENT`: a recurring event's

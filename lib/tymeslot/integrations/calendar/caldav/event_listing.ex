@@ -8,11 +8,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
   of a listing could be read, the resources listed without data are asked for
   by href instead, with calendar-multiget REPORTs (RFC 4791, Section 7.9).
 
-  A listing that stays unreadable is `{:error, :unreadable_calendar_data}`,
-  never an empty list: the server did list events, and the sync deletes the
-  cached events a listing does not hold. When only some of its resources stay
-  unreadable, their hrefs are answered beside the events, so that the sync
-  can tell them from deleted ones without one bad event failing the calendar.
+  A listing that stays unreadable, or that the server cut short, is
+  `{:error, :unreadable_calendar_data}`, never an empty list: the server did
+  list events, and the sync deletes the cached events a listing does not hold.
+  When only some of its resources stay unreadable, their hrefs are answered
+  beside the events, so that the sync can tell them from deleted ones without
+  one bad event failing the calendar.
 
   A sync-collection delta that names changed resources without their data is
   completed the same way (`fetch_changed/3`), but there every resource counts:
