@@ -171,6 +171,44 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
       assert_received {:requested, []}
     end
 
+    # Only a full read expands a recurring event over the days since the last.
+    test "is read in full again a day after the last full read, however often it was asked for",
+         %{integration: integration} do
+      stub_conditional_feed(feed(["a@example.com"]))
+      assert :ok = SyncCycle.run(integration)
+      assert_received {:requested, []}
+      [%{synced_at: written_at}] = cached(integration)
+      assert_in_delta ms_until_full_read(integration), :timer.hours(24), :timer.minutes(1)
+
+      pass_time_until_full_read(integration, :timer.minutes(5))
+      assert :ok = SyncCycle.run(integration)
+      assert_received {:requested, [~s("v1")]}
+      assert ms_until_full_read(integration) <= :timer.minutes(5)
+
+      pass_time_until_full_read(integration, 0)
+      assert :ok = SyncCycle.run(integration)
+      assert_received {:requested, []}
+      assert [%{synced_at: rewritten_at}] = cached(integration)
+      assert DateTime.after?(rewritten_at, written_at)
+    end
+
+    # What the feed looked like is remembered until a monotonic time, which no
+    # test clock moves.
+    defp ms_until_full_read(integration) do
+      [{_key, _validator, expires_at}] =
+        :ets.match_object(:ics_feed_validators, {{integration.id, :_}, :_, :_})
+
+      expires_at - System.monotonic_time(:millisecond)
+    end
+
+    defp pass_time_until_full_read(integration, ms_left) do
+      [{key, _validator, _expires_at}] =
+        :ets.match_object(:ics_feed_validators, {{integration.id, :_}, :_, :_})
+
+      expires_at = System.monotonic_time(:millisecond) + ms_left
+      true = :ets.update_element(:ics_feed_validators, key, {3, expires_at})
+    end
+
     test "is read in full when asked to", %{integration: integration} do
       stub_conditional_feed(feed(["a@example.com"]))
       assert :ok = SyncCycle.run(integration)
