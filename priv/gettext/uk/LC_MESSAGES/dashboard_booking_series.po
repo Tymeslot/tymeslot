@@ -319,7 +319,6 @@ msgid "Session %{position} of %{count}"
 msgstr "Сесія %{position} з %{count}"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "That series could not be found."
 msgstr "Цю серію не знайдено."
@@ -567,3 +566,8 @@ msgstr "Переглянути пакет"
 #, elixir-autogen, elixir-format
 msgid "View the package %{name} booked"
 msgstr "Переглянути пакет, який забронював(-ла) %{name}"
+
+#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That booking could not be found."
+msgstr "Це бронювання не знайдено."

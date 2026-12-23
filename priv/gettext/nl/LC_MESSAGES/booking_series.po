@@ -760,13 +760,6 @@ msgstr "Er staan geen datums van dit pakket meer gepland."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Er was niets meer te annuleren. In de lijst zie je hoe elke datum ervoor staat."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "%{count} datum aanvragen"
-msgstr[1] "Alle %{count} datums aanvragen"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -782,23 +775,9 @@ msgstr "De organisator heeft intussen op je aanvraag gereageerd, dus er is niets
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "De resterende datums van je pakket zijn geannuleerd. We hebben je een e-mail gestuurd."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Je aanvraag voor het pakket van %{count} datum intrekken? Dit kun je niet ongedaan maken."
-msgstr[1] "Je aanvraag voor het pakket van %{count} datums intrekken? Dit kun je niet ongedaan maken."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Je pakket van %{count} datum is geboekt"
 msgstr[1] "Je pakket van %{count} datums is geboekt"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "Je aanvraag voor het pakket van %{count} datum is verstuurd"
-msgstr[1] "Je aanvraag voor het pakket van %{count} datums is verstuurd"

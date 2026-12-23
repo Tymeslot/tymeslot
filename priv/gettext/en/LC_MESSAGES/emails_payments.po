@@ -308,3 +308,8 @@ msgstr[1] ""
 #, elixir-autogen, elixir-format
 msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
 msgstr ""
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
+msgstr ""

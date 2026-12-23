@@ -308,3 +308,8 @@ msgstr[1] "%{count} partecipanti paganti hanno contestato i loro pagamenti, quin
 #, elixir-autogen, elixir-format
 msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
 msgstr "Hai annullato le date rimanenti di un pacchetto, ma Stripe ha rifiutato o non è riuscito a completare il rimborso di %{amount} per %{attendee}. Le date restano annullate."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
+msgstr "Stripe ha rifiutato o non è riuscito a completare il rimborso di %{amount} per %{attendee} relativo al suo pacchetto."

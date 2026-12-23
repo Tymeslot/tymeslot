@@ -760,13 +760,6 @@ msgstr "In diesem Terminpaket steht kein Termin mehr an."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Es gab nichts mehr abzusagen. Die Liste zeigt den aktuellen Stand jedes Termins."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "%{count} Termin anfragen"
-msgstr[1] "Alle %{count} Termine anfragen"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -782,23 +775,9 @@ msgstr "Der Gastgeber hat Ihre Anfrage inzwischen beantwortet, daher wurde nicht
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "Die verbleibenden Termine Ihres Terminpakets sind abgesagt. Wir haben Ihnen eine E-Mail geschickt."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Ihre Anfrage für das Terminpaket aus %{count} Termin zurückziehen? Das lässt sich nicht rückgängig machen."
-msgstr[1] "Ihre Anfrage für das Terminpaket aus %{count} Terminen zurückziehen? Das lässt sich nicht rückgängig machen."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Ihr Terminpaket aus %{count} Termin ist gebucht"
 msgstr[1] "Ihr Terminpaket aus %{count} Terminen ist gebucht"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "Ihre Anfrage für das Terminpaket aus %{count} Termin wurde gesendet"
-msgstr[1] "Ihre Anfrage für das Terminpaket aus %{count} Terminen wurde gesendet"

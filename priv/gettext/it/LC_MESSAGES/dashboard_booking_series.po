@@ -307,7 +307,6 @@ msgid "Session %{position} of %{count}"
 msgstr "Sessione %{position} di %{count}"
 
 #: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
 #, elixir-autogen, elixir-format
 msgid "That series could not be found."
 msgstr "Impossibile trovare questa serie."
@@ -544,3 +543,8 @@ msgstr "Vedi pacchetto"
 #, elixir-autogen, elixir-format
 msgid "View the package %{name} booked"
 msgstr "Vedi il pacchetto prenotato da %{name}"
+
+#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That booking could not be found."
+msgstr "Impossibile trovare questa prenotazione."

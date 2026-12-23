@@ -760,13 +760,6 @@ msgstr "Il ne reste aucune date à venir dans ce pack."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Il n’y avait plus rien à annuler. La liste indique où en est chaque date."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "Demander %{count} date"
-msgstr[1] "Demander les %{count} dates"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -782,23 +775,9 @@ msgstr "L’organisateur a répondu à votre demande entre-temps, rien n’a don
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "Les dates restantes de votre pack sont annulées. Nous vous avons envoyé un e-mail."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Retirer votre demande pour le pack de %{count} date ? Cette action est irréversible."
-msgstr[1] "Retirer votre demande pour le pack de %{count} dates ? Cette action est irréversible."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Votre pack de %{count} date est réservé"
 msgstr[1] "Votre pack de %{count} dates est réservé"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "Votre demande pour le pack de %{count} date a été envoyée"
-msgstr[1] "Votre demande pour le pack de %{count} dates a été envoyée"

@@ -607,7 +607,7 @@ msgstr "Odwołaj wszystkie pozostałe sesje"
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Cancelled"
-msgstr "Odwołana"
+msgstr "Odwołano"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -642,7 +642,7 @@ msgstr "Nie było już czego odwołać. Na liście widać, jaki jest stan każde
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Past"
-msgstr "Miniona"
+msgstr "Zakończono"
 
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
@@ -657,7 +657,7 @@ msgstr "Nie znaleziono tej serii. Sprawdź link w e-mailu."
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
 msgid "Upcoming"
-msgstr "Nadchodząca"
+msgstr "Zaplanowano"
 
 #: lib/tymeslot_web/themes/shared/components/series_page.ex
 #, elixir-autogen, elixir-format
@@ -782,14 +782,6 @@ msgstr "W tym pakiecie nie ma już nadchodzących terminów."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Nie było już czego odwołać. Na liście widać, jaki jest stan każdego terminu."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "Poproś o %{count} termin"
-msgstr[1] "Poproś o wszystkie %{count} terminy"
-msgstr[2] "Poproś o wszystkie %{count} terminów"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -805,14 +797,6 @@ msgstr "Organizator w międzyczasie odpowiedział na twoją prośbę, więc nic 
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "Pozostałe terminy pakietu zostały odwołane. Wysłaliśmy ci e-mail."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Wycofać prośbę o pakiet %{count} terminu? Tego nie można cofnąć."
-msgstr[1] "Wycofać prośbę o pakiet %{count} terminów? Tego nie można cofnąć."
-msgstr[2] "Wycofać prośbę o pakiet %{count} terminów? Tego nie można cofnąć."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
@@ -820,11 +804,3 @@ msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Zarezerwowano pakiet %{count} terminu"
 msgstr[1] "Zarezerwowano pakiet %{count} terminów"
 msgstr[2] "Zarezerwowano pakiet %{count} terminów"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "Prośba o pakiet %{count} terminu została wysłana"
-msgstr[1] "Prośba o pakiet %{count} terminów została wysłana"
-msgstr[2] "Prośba o pakiet %{count} terminów została wysłana"

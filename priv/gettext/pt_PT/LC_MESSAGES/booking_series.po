@@ -760,13 +760,6 @@ msgstr "Não resta nenhuma data futura neste pacote."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Já não havia nada para cancelar. A lista mostra a situação de cada data."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "Pedir %{count} data"
-msgstr[1] "Pedir as %{count} datas"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -782,23 +775,9 @@ msgstr "O anfitrião respondeu entretanto ao seu pedido, por isso nada foi retir
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "As datas restantes do seu pacote foram canceladas. Enviámos-lhe um e-mail."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Retirar o seu pedido do pacote de %{count} data? Esta ação não pode ser anulada."
-msgstr[1] "Retirar o seu pedido do pacote de %{count} datas? Esta ação não pode ser anulada."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "O seu pacote de %{count} data está marcado"
 msgstr[1] "O seu pacote de %{count} datas está marcado"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "O seu pedido do pacote de %{count} data foi enviado"
-msgstr[1] "O seu pedido do pacote de %{count} datas foi enviado"

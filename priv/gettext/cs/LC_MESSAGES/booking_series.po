@@ -782,14 +782,6 @@ msgstr "V tomto balíčku už nezbývá žádný nadcházející termín."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Už nebylo co zrušit. V seznamu vidíte, jak jsou na tom jednotlivé termíny."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "Požádat o %{count} termín"
-msgstr[1] "Požádat o všechny %{count} termíny"
-msgstr[2] "Požádat o všech %{count} termínů"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -805,14 +797,6 @@ msgstr "Hostitel mezitím na vaši žádost odpověděl, takže nic nebylo staž
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "Zbývající termíny vašeho balíčku jsou zrušené. Poslali jsme vám e-mail."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Stáhnout žádost o balíček %{count} termínu? Tuto akci nelze vrátit zpět."
-msgstr[1] "Stáhnout žádost o balíček %{count} termínů? Tuto akci nelze vrátit zpět."
-msgstr[2] "Stáhnout žádost o balíček %{count} termínů? Tuto akci nelze vrátit zpět."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
@@ -820,11 +804,3 @@ msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Váš balíček %{count} termínu je zarezervovaný"
 msgstr[1] "Váš balíček %{count} termínů je zarezervovaný"
 msgstr[2] "Váš balíček %{count} termínů je zarezervovaný"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "Vaše žádost o balíček %{count} termínu byla odeslána"
-msgstr[1] "Vaše žádost o balíček %{count} termínů byla odeslána"
-msgstr[2] "Vaše žádost o balíček %{count} termínů byla odeslána"

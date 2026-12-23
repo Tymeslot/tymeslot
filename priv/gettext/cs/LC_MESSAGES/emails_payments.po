@@ -309,3 +309,8 @@ msgstr[2] "%{count} účastníků zaplatilo a zahájilo spory o své platby, tak
 #, elixir-autogen, elixir-format
 msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
 msgstr "Zbývající termíny balíčku byly zrušeny, ale Stripe odmítl nebo nemohl dokončit vrácení %{amount}, které má dostat %{attendee}. Termíny zůstávají zrušené."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
+msgstr "Stripe odmítl nebo nemohl dokončit vrácení %{amount} za balíček, který u vás má %{attendee}."

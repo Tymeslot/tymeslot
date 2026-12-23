@@ -601,6 +601,7 @@ msgstr[0] "Sessione di gruppo: hai %{taken} posti su %{count}."
 msgstr[1] "Sessione di gruppo: hai %{taken} posti su %{count}."
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Gestisci il tuo pacchetto:"

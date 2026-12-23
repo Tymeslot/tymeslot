@@ -760,13 +760,6 @@ msgstr "In questo pacchetto non resta nessuna data in programma."
 msgid "Nothing was left to cancel. The list shows where each date stands."
 msgstr "Non c'era più nulla da annullare. L'elenco mostra a che punto è ogni data."
 
-#: lib/tymeslot_web/themes/shared/series_parts.ex
-#, elixir-autogen, elixir-format
-msgid "Request %{count} date"
-msgid_plural "Request all %{count} dates"
-msgstr[0] "Richiedi %{count} data"
-msgstr[1] "Richiedi tutte le %{count} date"
-
 #: lib/tymeslot_web/themes/core/series_management.ex
 #, elixir-autogen, elixir-format
 msgid "The dates could not be cancelled. Please try again."
@@ -782,23 +775,9 @@ msgstr "Nel frattempo l'organizzatore ha risposto alla tua richiesta, quindi non
 msgid "The remaining dates of your package are cancelled. We've emailed you."
 msgstr "Le date rimanenti del tuo pacchetto sono state annullate. Ti abbiamo inviato un'email."
 
-#: lib/tymeslot_web/themes/shared/components/series_page.ex
-#, elixir-autogen, elixir-format
-msgid "Withdraw your request for the package of %{count} date? This can't be undone."
-msgid_plural "Withdraw your request for the package of %{count} dates? This can't be undone."
-msgstr[0] "Ritirare la tua richiesta per il pacchetto di %{count} data? Non si potrà tornare indietro."
-msgstr[1] "Ritirare la tua richiesta per il pacchetto di %{count} date? Non si potrà tornare indietro."
-
 #: lib/tymeslot_web/themes/shared/series_summary.ex
 #, elixir-autogen, elixir-format
 msgid "Your package of %{count} date is booked"
 msgid_plural "Your package of %{count} dates is booked"
 msgstr[0] "Il tuo pacchetto di %{count} data è prenotato"
 msgstr[1] "Il tuo pacchetto di %{count} date è prenotato"
-
-#: lib/tymeslot_web/themes/shared/series_summary.ex
-#, elixir-autogen, elixir-format
-msgid "Your request for the package of %{count} date has been sent"
-msgid_plural "Your request for the package of %{count} dates has been sent"
-msgstr[0] "La tua richiesta per il pacchetto di %{count} data è stata inviata"
-msgstr[1] "La tua richiesta per il pacchetto di %{count} date è stata inviata"

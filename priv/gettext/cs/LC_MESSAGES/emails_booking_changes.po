@@ -469,3 +469,8 @@ msgid_plural "%{amount} from %{count} participants can't be refunded automatical
 msgstr[0] "%{amount} od %{count} účastníka nelze vrátit automaticky, protože platba je starší než 60denní lhůta pro vrácení. Vraťte ji v nástěnce Stripe."
 msgstr[1] "%{amount} od %{count} účastníků nelze vrátit automaticky, protože platby jsou starší než 60denní lhůta pro vrácení. Vraťte je v nástěnce Stripe."
 msgstr[2] "%{amount} od %{count} účastníků nelze vrátit automaticky, protože platby jsou starší než 60denní lhůta pro vrácení. Vraťte je v nástěnce Stripe."
+
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "This was one date of your package. The package's page shows the dates that still go ahead."
+msgstr "Byl to jeden z termínů vašeho balíčku. Termíny, které se i nadále konají, najdete na stránce balíčku."

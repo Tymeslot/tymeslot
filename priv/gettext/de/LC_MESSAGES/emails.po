@@ -606,6 +606,7 @@ msgstr[0] "Gruppentermin: Sie haben %{taken} von %{count} Plätzen."
 msgstr[1] "Gruppentermin: Sie haben %{taken} von %{count} Plätzen."
 
 #: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
 #, elixir-autogen, elixir-format
 msgid "Manage your package:"
 msgstr "Terminpaket verwalten:"
