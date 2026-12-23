@@ -30,6 +30,8 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
 
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
@@ -39,6 +41,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SeriesAnnouncementWorker
@@ -485,6 +488,33 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
       assert reloaded.id == payment.id
       assert reloaded.status == :refunded
       assert reloaded.refunded_amount_cents == 3 * Paid.price_cents()
+    end
+
+    test "a paid series is released with one refund and one job", %{host: host, series: series} do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+
+      assert {:ok, _declined} = SeriesApproval.decline(series, host.user, nil)
+
+      assert [%{status: :pending, amount_cents: amount}] =
+               RefundQueries.list_for_payment(payment.id)
+
+      assert amount == 3 * Paid.price_cents()
+      assert [_job] = all_enqueued(worker: ExecuteRefund)
+    end
+
+    test "a paid series stays held when its refund cannot be recorded", %{
+      host: host,
+      series: series
+    } do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+      assert catch_error(SeriesApproval.decline(series, host.user, nil))
+
+      assert statuses() == [:awaiting_approval, :awaiting_approval, :awaiting_approval]
+      assert RefundQueries.list_for_payment(payment.id) == []
     end
 
     test "a withdrawal refunds a paid series once", %{series: series} do

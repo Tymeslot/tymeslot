@@ -3,19 +3,35 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   The refund owed when a held booking request ends without becoming a
   meeting (declined, expired or withdrawn): `refund_unapproved_request/1`
   for a single booking, `refund_unapproved_series/2` for a series, whose
-  one payment is refunded once, whole. Split from
-  `Tymeslot.Meetings.Approval` and `Tymeslot.BookingSeries.Approval`, which
-  resolve the requests and call in here once a release has committed.
+  one payment is refunded once, whole.
+
+  Both are called by the release (`Tymeslot.Meetings.ApprovalRelease`,
+  `Tymeslot.BookingSeries.Approval`) inside its own transaction, once the
+  meetings are released and so locked: the refund and the job that makes it
+  commit with the release or not at all, so a server stopped right after it
+  leaves no released request whose refund was forgotten. The payment is
+  locked after the meetings, the order a cancellation takes too. Nothing is
+  asked of the provider here. A fault recording the refund raises and undoes
+  the release, leaving the request to be answered again.
+
+  A payment that can no longer be refunded undoes nothing. It is returned as
+  an outcome, for `report/1` once the release has committed.
   """
 
   require Logger
 
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Infrastructure.ErrorTracking
-  alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.Meetings.ApprovalRelease
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+
+  @typedoc """
+  What a release did about its payment: `:ok` when the refund is recorded or
+  none is owed, or the context of a refund somebody has to make by hand.
+  """
+  @type outcome :: :ok | {:refused, Refunds.refusal(), map()}
 
   @doc """
   Refunds in full a held request that ended without becoming a meeting —
@@ -46,11 +62,10 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   `Tymeslot.Meetings.ApprovalRelease` calls it for every way a held request stops
   being held: `decline/2` and `expire/1` (via its `after_release/1`), and
   `withdraw/2`, for an invitee's own withdrawal and for an externally-deleted
-  hold. The refund is recorded and made by its job, so it is retried
-  however the release was reached; a refusal is reported and never fails
-  the caller's transition, which is already committed.
+  hold. The refund is made by its job, so it is retried however the release
+  was reached.
   """
-  @spec refund_unapproved_request(Meeting.t()) :: :ok
+  @spec refund_unapproved_request(Meeting.t()) :: outcome()
   def refund_unapproved_request(meeting) do
     case BookingPayments.payment_for_meeting(meeting.id) do
       # One payment paid for every session of a series, so releasing one
@@ -65,15 +80,14 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   @doc """
   Refunds in full the one payment of a series held for approval that ended
   without becoming a booking (declined, expired or withdrawn), once, after
-  its sessions' release has committed. `released` are the sessions that
-  release took.
+  its sessions are released. `released` are the sessions that release took.
 
   The same rule as `refund_unapproved_request/1`: nothing is refunded
   automatically when a released session had been a confirmed meeting before
   (a reschedule sent it back through the gate), and a payment never paid is
-  skipped. A failed refund is reported, never raised.
+  skipped.
   """
-  @spec refund_unapproved_series(SeriesSchema.t(), [Meeting.t()]) :: :ok
+  @spec refund_unapproved_series(SeriesSchema.t(), [Meeting.t()]) :: outcome()
   def refund_unapproved_series(%SeriesSchema{id: series_id}, [first | _rest] = released) do
     case BookingPayments.payment_for_series(series_id) do
       %{paid_at: %DateTime{}} = payment ->
@@ -101,49 +115,36 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
     end
   end
 
+  # Only a payment read as paid gets here, so no completion of its checkout,
+  # which locks the payment before the meeting, can hold its lock.
   defp refund_remaining(payment, meeting) do
-    case MeetingPayments.refundable_remaining_cents(payment) do
-      0 ->
+    case Refunds.request_release_refund(payment.id) do
+      {:ok, _refund_or_none} ->
         :ok
 
-      remaining_cents ->
-        issue_release_refund(payment, remaining_cents, meeting)
+      {:refused, reason, owed_cents} ->
+        {:refused, reason,
+         %{meeting_id: meeting.id, payment_id: payment.id, amount_cents: owed_cents}}
+
+      # Deleted since it was read, with the host's account.
+      {:error, :not_found} ->
+        :ok
     end
   end
 
-  # Recorded with its job enqueued at once, so the refund is made, retried
-  # and alerted on by `ExecuteRefund` whatever called the release: a
-  # LiveView task or a job that is not retried. A refund still pending
-  # holds its share of the balance, so a second release records nothing.
-  defp issue_release_refund(payment, remaining_cents, meeting) do
-    case MeetingPayments.request_refund(payment, remaining_cents, :approval_release,
-           enqueue_now: true
-         ) do
-      {:ok, _refund} ->
-        :ok
+  @doc """
+  Reports a refund the release owed and the payment no longer allows, once
+  the release has committed. The approval window can run up to 336 hours, so
+  an expired request can plausibly fall outside the provider's own refund
+  window. The attendee has paid for a booking that will not happen, so it is
+  recorded for the operator to refund by hand; a new error raises an admin
+  alert.
+  """
+  @spec report(outcome()) :: :ok
+  def report(:ok), do: :ok
 
-      # Stripe holds the money until the dispute closes, and its close
-      # refunds what is left of a request released unapproved
-      # (`MeetingPayments.Webhooks.DisputeClosed`), so nobody needs
-      # telling.
-      {:error, :under_dispute} ->
-        Logger.info("Refund of a released request left to its dispute's close",
-          meeting_id: meeting.id,
-          payment_id: payment.id
-        )
-
-      {:error, reason} ->
-        # A refusal must not undo the already-committed release (see module
-        # docs on ordering). The approval window can run up to 336 hours, so
-        # an expired request can plausibly fall outside Stripe's own refund
-        # window. The attendee has paid for a booking that will not happen,
-        # so it is recorded for the operator to refund by hand; a new error
-        # raises an admin alert.
-        ErrorTracking.report_error(reason, nil, %{
-          meeting_id: meeting.id,
-          payment_id: payment.id,
-          amount_cents: remaining_cents
-        })
-    end
+  def report({:refused, reason, context}) do
+    ErrorTracking.report_error(reason, nil, context)
+    :ok
   end
 end

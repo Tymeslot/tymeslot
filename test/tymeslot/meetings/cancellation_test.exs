@@ -20,11 +20,16 @@ defmodule Tymeslot.Meetings.CancellationTest do
   import Mox
   import Tymeslot.MeetingTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
+  alias Tymeslot.MeetingPayments.RefundQueries
+  alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
+  alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -73,6 +78,111 @@ defmodule Tymeslot.Meetings.CancellationTest do
       assert reloaded.status == :partially_refunded
 
       assert_enqueued(worker: SendBookingPaymentRefunded, args: %{booking_payment_id: payment.id})
+    end
+  end
+
+  # Whatever stops the server once the meeting is cancelled, its refund is on
+  # record with a job to make it.
+  describe "cancel_meeting_with_refund/3 recording the refund with the cancellation" do
+    test "the refund and its job are committed before Stripe is asked", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      test_pid = self()
+
+      StripeStub.expect(:create_refund, 1, fn request ->
+        {:ok, %{status: status}} = MeetingQueries.get_meeting(meeting.id)
+        refunds = RefundQueries.list_for_payment(payment.id)
+        jobs = all_enqueued(worker: ExecuteRefund)
+        send(test_pid, {:asked, status, refunds, jobs, Repo.in_transaction?()})
+        StripeStubResponses.refund(request, "re_recorded")
+      end)
+
+      assert {:ok, _cancelled} =
+               Meetings.cancel_meeting_with_refund(meeting, host.id, {:refund, 2000})
+
+      assert_received {:asked, :cancelled, [refund], [job], false}
+      assert %{amount_cents: 2000, status: :pending, requested_by_user_id: asked_by} = refund
+      assert asked_by == host.id
+
+      # Left to the attempt made here before the job makes its own.
+      assert DateTime.compare(job.scheduled_at, DateTime.add(DateTime.utc_now(), 60)) == :gt
+
+      assert [%{status: :succeeded}] = RefundQueries.list_for_payment(payment.id)
+      assert [_job] = all_enqueued(worker: ExecuteRefund)
+    end
+
+    test "a refund that cannot be recorded cancels nothing", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+      assert catch_error(Meetings.cancel_meeting_with_refund(meeting, host.id, {:refund, 2000}))
+
+      assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)
+      assert RefundQueries.list_for_payment(payment.id) == []
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "a refund the payment does not allow leaves the meeting cancelled", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      assert {:error, {:refund_failed, :invalid_amount}} =
+               Meetings.cancel_meeting_with_refund(meeting, host.id, {:refund, 5001})
+
+      assert {:ok, %{status: :cancelled}} = MeetingQueries.get_meeting(meeting.id)
+      assert RefundQueries.list_for_payment(payment.id) == []
+      assert_enqueued(worker: EmailWorker, args: %{action: "send_cancellation_emails"})
+    end
+  end
+
+  # A request still awaiting approval is withdrawn, whose release refunds it.
+  describe "cancel_meeting_with_refund/3 on a request awaiting approval" do
+    defp held(meeting, attrs \\ []) do
+      now = DateTime.utc_now(:second)
+
+      defaults = [
+        status: :awaiting_approval,
+        approval_requested_at: now,
+        approval_deadline_at: DateTime.add(now, 24, :hour)
+      ]
+
+      meeting |> Changeset.change(Keyword.merge(defaults, attrs)) |> Repo.update!()
+    end
+
+    test "is refunded once, whole, by its release", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      assert {:ok, %{status: :cancelled}, :refund_pending} =
+               Meetings.cancel_meeting_with_refund(held(meeting), host.id, {:refund, 2000})
+
+      assert [%{amount_cents: 5000, source: :approval_release, status: :pending}] =
+               RefundQueries.list_for_payment(payment.id)
+
+      assert [_job] = all_enqueued(worker: ExecuteRefund)
+    end
+
+    # The release leaves a meeting confirmed once before to its host.
+    test "is refunded what the host chose when it had been a confirmed meeting", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      StripeStub.expect(:create_refund, 1, &StripeStubResponses.refund(&1, "re_chosen"))
+      regated = held(meeting, first_announced_at: DateTime.utc_now(:second))
+
+      assert {:ok, %{status: :cancelled}} =
+               Meetings.cancel_meeting_with_refund(regated, host.id, {:refund, 2000})
+
+      assert [%{amount_cents: 2000, source: :cancellation, status: :succeeded}] =
+               RefundQueries.list_for_payment(payment.id)
     end
   end
 

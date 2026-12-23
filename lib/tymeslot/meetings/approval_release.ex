@@ -7,7 +7,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   functions here; its moduledoc explains what each exit means and why they
   all race one another. Every release goes through the same single guarded
   write as an approval, `MeetingTransitionQueries.transition_from_awaiting_approval/2`,
-  so exactly one exit wins.
+  so exactly one exit wins. What the attendee paid is refunded in the same
+  transaction as that write (`Tymeslot.Meetings.ApprovalRefunds`).
   """
 
   require Logger
@@ -26,6 +27,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Repo
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
@@ -119,10 +121,6 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     with_released_meeting(meeting, changes, fn released ->
       Telemetry.request_withdrawn(withdrawn_by)
       clear_released_request(released)
-
-      CommittedStep.run(released, "refund unapproved request", fn ->
-        ApprovalRefunds.refund_unapproved_request(released)
-      end)
     end)
   end
 
@@ -136,14 +134,19 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   end
 
   defp with_released_meeting(meeting, changes, after_fun) do
-    case MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes) do
-      {:ok, released} ->
+    case release_with_refund(meeting, changes) do
+      {:ok, released, refund} ->
         Logger.info("Booking request released",
           meeting_id: released.id,
           status: released.status
         )
 
         Availability.changed(released.organizer_user_id)
+
+        CommittedStep.run(released, "report release refund", fn ->
+          ApprovalRefunds.report(refund)
+        end)
+
         after_fun.(released)
         {:ok, released}
 
@@ -157,10 +160,23 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     end
   end
 
+  # The release and the refund it owes commit together. A request released by
+  # somebody else first has written nothing, so it is returned rather than
+  # rolled back: a caller may hold a transaction of its own.
+  defp release_with_refund(meeting, changes) do
+    {:ok, result} =
+      Repo.transaction(fn ->
+        with {:ok, released} <-
+               MeetingTransitionQueries.transition_from_awaiting_approval(meeting.id, changes),
+             do: {:ok, released, ApprovalRefunds.refund_unapproved_request(released)}
+      end)
+
+    result
+  end
+
   # Everything that must happen once the slot is genuinely free again, in the
   # order that matters: stop the jobs that would contradict the outcome, take
   # the hold off the host's calendar, take the video room off the provider,
-  # refund whatever the attendee paid for a booking that never got approved,
   # then tell the invitee, and any guests a reschedule had invited, from email
   # jobs (`Orchestrator.send_request_outcome_notifications/2`). Each step runs through `CommittedStep.run/3` so a crash
   # in one cannot stop the next; none of them may fail the transition, which
@@ -168,11 +184,6 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   defp after_release(%Meeting{status: status} = meeting) do
     Telemetry.request_answered(answer(status))
     clear_released_request(meeting)
-
-    CommittedStep.run(meeting, "refund unapproved request", fn ->
-      ApprovalRefunds.refund_unapproved_request(meeting)
-    end)
-
     CommittedStep.run(meeting, "announce release", fn -> announce_release(meeting, status) end)
 
     :ok

@@ -1,8 +1,8 @@
 defmodule Tymeslot.Meetings.ApprovalErrorTrackingTest do
   @moduledoc """
-  Releasing a paid booking request records its refund after the release
-  has committed, so a refund refused cannot undo the release. It is
-  recorded in ErrorTracker instead, as is any post-release step that raises.
+  Releasing a paid booking request whose payment can no longer be refunded
+  still releases it. The refund left to make by hand is recorded in
+  ErrorTracker, as is any post-release step that raises.
   """
 
   # async: false: ErrorTracker's `enabled` switch is global application env.

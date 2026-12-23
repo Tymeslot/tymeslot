@@ -29,6 +29,7 @@ defmodule Tymeslot.Meetings.ApprovalTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Workers.SendBookingPaymentRefunded
 
@@ -487,6 +488,34 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       assert BookingPaymentQueries.by_meeting_id(meeting.id).status == :refunded
     end
 
+    # The refund is recorded with the release, so a release that stands
+    # always has one, whatever stops the server after it.
+    for {exit, status} <- [decline: :cancelled, expire: :expired, withdraw: :cancelled] do
+      test "#{exit} releases a paid request with one refund and one job" do
+        meeting = paid_held_meeting()
+        payment = BookingPaymentQueries.by_meeting_id(meeting.id)
+
+        assert {:ok, %{status: unquote(status)}} = apply(Approval, unquote(exit), [meeting])
+
+        assert [%{status: :pending, amount_cents: 5000} = refund] =
+                 RefundQueries.list_for_payment(payment.id)
+
+        assert [%{args: %{"refund_id" => refund_id}}] = all_enqueued(worker: ExecuteRefund)
+        assert refund_id == refund.id
+      end
+
+      test "#{exit} keeps the request held when its refund cannot be recorded" do
+        meeting = paid_held_meeting()
+        payment = BookingPaymentQueries.by_meeting_id(meeting.id)
+        JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+        assert catch_error(apply(Approval, unquote(exit), [meeting]))
+
+        assert reload(meeting).status == :awaiting_approval
+        assert RefundQueries.list_for_payment(payment.id) == []
+      end
+    end
+
     test "declining a paid request refunds the full remaining balance" do
       meeting = paid_held_meeting()
       payment = BookingPaymentQueries.by_meeting_id(meeting.id)
@@ -553,8 +582,6 @@ defmodule Tymeslot.Meetings.ApprovalTest do
       meeting = held_meeting()
       test_pid = self()
 
-      # A stub rather than a missing expectation: the release runs its refund
-      # step inside a rescue, so an unexpected Stripe call would be swallowed.
       StripeStub.stub(:create_refund, fn request ->
         send(test_pid, :refund_attempted)
         StripeStubResponses.refund(request, "re_unexpected")

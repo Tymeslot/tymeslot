@@ -316,6 +316,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   # locked next, so the transition is decided from both rows as committed.
   # `slot` says whether the organiser's schedule lock is held with the
   # meeting's slot counted free, which a recovery needs.
+  #
+  # A payment recorded already is a replay, decided before the meeting is
+  # locked: a cancellation or a release locks its meeting first and then the
+  # paid payment it refunds, so waiting for the meeting here would deadlock.
+  defp run_in_transaction(%{paid_at: %DateTime{}}, _event_id, _checkout, _slot),
+    do: {:ok, :no_op}
+
   defp run_in_transaction(%{meeting_id: nil} = payment, event_id, checkout, _slot),
     do: refund_orphaned(payment, event_id, checkout)
 
@@ -397,7 +404,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
     PaymentCompletion.backfill_charge_id(payment, checkout)
 
     LockedPayment.run(payment, event_id, fn locked ->
-      with {:ok, meeting} <- lock_meeting(locked.meeting_id),
+      with %{paid_at: nil} <- locked,
+           {:ok, meeting} <- lock_meeting(locked.meeting_id),
            {:proceed, :recovered} <- check_transition(meeting, locked),
            {:ok, paid} <- PaymentCompletion.mark_paid(locked, event_id, checkout),
            {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
