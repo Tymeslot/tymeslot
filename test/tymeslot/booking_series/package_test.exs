@@ -136,6 +136,7 @@ defmodule Tymeslot.BookingSeries.PackageTest do
 
       for email <- [attendee, organizer], body <- [email.text_body, email.html_body] do
         for position <- 1..3, do: assert(body =~ "Date #{position} of 3")
+        for length <- ["1 hour", "1 hour 30 minutes", "30 minutes"], do: assert(body =~ length)
         refute body =~ ~r/\bsessions?\b/i
         # The word, not the path of the page managing the booking.
         refute body =~ ~r/(?<!\/)\bseries\b(?!\/|-)/i

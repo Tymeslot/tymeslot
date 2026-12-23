@@ -7,8 +7,9 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
   for it, with its `:position` in the series, `:video_pending` and
   `:package`, which has it called a date instead of a session (see
   `Tymeslot.Emails.SeriesBuilder`). It lists when the session is, in the
-  reader's timezone and clock, where it is (its join link, or the location),
-  and the reader's links for it:
+  reader's timezone and clock, how long it is where that differs from one to
+  the next (and for every date of a package, which has no one length), where it
+  is (its join link, or the location), and the reader's links for it:
 
     * the booker (`:attendee`) gets the session's own reschedule and cancel
       links: the booking's, or on a group type their seat's;
@@ -30,31 +31,40 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
   @doc "The sessions as one card each, numbered by their place in the series."
   @spec html([map()], audience(), String.t(), keyword()) :: String.t()
   def html(sessions, audience, locale, opts \\ []) do
+    lengths? = lengths?(sessions)
+
     Enum.map_join(sessions, "\n", fn session ->
       opts = session_opts(session, opts)
 
       lines =
         [Sanitise.sanitize_for_email(session_time(session, audience, locale))] ++
+          [lengths? && Sanitise.sanitize_for_email(session_length(session, audience, locale))] ++
           [place_html(session, audience, opts)] ++
           links_html(session, audience, opts)
 
-      Cards.details_card(title(session), lines |> Enum.reject(&(&1 in [nil, ""])) |> join_br())
+      Cards.details_card(
+        title(session),
+        lines |> Enum.reject(&(&1 in [nil, false, ""])) |> join_br()
+      )
     end)
   end
 
   @doc "The sessions as numbered plain-text paragraphs."
   @spec text([map()], audience(), String.t(), keyword()) :: String.t()
   def text(sessions, audience, locale, opts \\ []) do
+    lengths? = lengths?(sessions)
+
     Enum.map_join(sessions, "\n\n", fn session ->
       opts = session_opts(session, opts)
 
       [
         title(session),
         session_time(session, audience, locale),
+        lengths? && session_length(session, audience, locale),
         place_text(session, audience, opts)
       ]
       |> Enum.concat(links_text(session, audience, opts))
-      |> Enum.reject(&is_nil/1)
+      |> Enum.reject(&(&1 in [nil, false]))
       |> Enum.join("\n")
     end)
   end
@@ -83,6 +93,25 @@ defmodule Tymeslot.Emails.Shared.SeriesSessions do
         locale,
         Map.get(session, :organizer_time_format)
       )
+
+  defp lengths?([%{package: true} | _rest]), do: true
+  defp lengths?(sessions), do: sessions |> Enum.uniq_by(& &1.duration) |> length() > 1
+
+  # "2 hours", and when it ends if that is another day.
+  defp session_length(session, audience, locale) do
+    {starts_at, time_format} =
+      case audience do
+        :attendee -> {session.start_time_attendee_tz, nil}
+        :organizer -> {session.start_time_owner_tz, Map.get(session, :organizer_time_format)}
+      end
+
+    [
+      Formatting.format_duration(session.duration, locale),
+      Formatting.format_next_day_end(starts_at, session.duration, locale, time_format)
+    ]
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join(", ")
+  end
 
   defp session_opts(%{cancelled: true}, opts), do: Keyword.put(opts, :links, false)
   defp session_opts(_session, opts), do: opts
