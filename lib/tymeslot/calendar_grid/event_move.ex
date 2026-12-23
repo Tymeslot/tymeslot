@@ -78,6 +78,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventVideoRooms
   alias Tymeslot.CalendarGrid.ExchangeItem
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.CalendarGrid.ProviderPayload
   alias Tymeslot.CalendarGrid.SeriesTransfer
   alias Tymeslot.Clock
@@ -317,6 +318,7 @@ defmodule Tymeslot.CalendarGrid.EventMove do
     # Cached under the key the destination's sync will look the event up by,
     # so the next sync updates this row instead of adding a second one.
     cache_destination(%{moved | uid: cached_uid}, created)
+    GuestUpdate.send_held(event)
     source = remove_source(user_id, event)
     carry_colour(user_id, event, {moved.calendar_integration_id, cached_uid}, source)
     result = %{uid: cached_uid, integration_id: moved.calendar_integration_id}

@@ -1,0 +1,245 @@
+defmodule Tymeslot.CalendarGrid.HeldGuestUpdateTest do
+  @moduledoc """
+  "Tell guests" holds an update for a while before it goes out. A move to
+  another calendar and a write to a whole series delete the cached rows it
+  is written from, so each sends it first: the guests get one email about
+  the change, on the entry they already hold.
+  """
+
+  use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
+
+  @moduletag :calendar
+  @moduletag :notifications
+  @moduletag :integration
+
+  import Mox
+  import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.AttendeeEmailDelivery, only: [calendar_attachment: 1, deliver_all: 1]
+
+  alias Tymeslot.CalendarGrid
+  alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.CalendarGrid.GuestUpdate
+  alias Tymeslot.CalendarGrid.SeriesTransfer
+  alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleAPI
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
+  alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Workers.EmailWorker
+
+  @update "send_event_update_notification"
+
+  setup :verify_on_exit!
+
+  setup do
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
+    user = insert(:user)
+    %{user: user, calendar: google(user), other: google(user)}
+  end
+
+  defp google(user) do
+    insert(:calendar_integration,
+      user: user,
+      provider: "google",
+      is_active: true,
+      access_token_encrypted: Encryption.encrypt("valid_token"),
+      refresh_token_encrypted: Encryption.encrypt("refresh_token"),
+      token_expires_at: DateTime.add(DateTime.utc_now(), 3600),
+      oauth_scope: "https://www.googleapis.com/auth/calendar",
+      calendar_list: [%{"id" => "work", "name" => "Work", "selected" => true}]
+    )
+  end
+
+  # The event as an edit of its place left it, its guests told of the change.
+  defp told(user, calendar, attrs \\ %{}) do
+    event =
+      insert(
+        :provider_calendar_event,
+        Map.merge(
+          %{
+            calendar_integration: calendar,
+            provider: "google",
+            provider_calendar_id: "work",
+            uid: "review@google.com",
+            provider_event_id: "review",
+            summary: "Design review",
+            location: "Room 9",
+            all_day: false,
+            start_at: ~U[2026-11-02 08:00:00.000000Z],
+            end_at: ~U[2026-11-02 09:00:00.000000Z],
+            timezone: "Europe/Berlin",
+            attendees: [%{"email" => "ada@example.com"}],
+            sync_state: "synced"
+          },
+          attrs
+        )
+      )
+
+    integrations = CalendarGrid.list_active_integrations(user.id)
+
+    assert {:ok, :sent} =
+             Changes.tell_guests(
+               user.id,
+               integrations,
+               %{event | location: "Room 4"},
+               event,
+               :this_only
+             )
+
+    assert [%{state: "scheduled"}] = all_enqueued(worker: Worker)
+    assert all_enqueued(worker: EmailWorker) == []
+    event
+  end
+
+  defp told_occurrence(user, calendar, attrs \\ %{}) do
+    told(
+      user,
+      calendar,
+      Map.merge(
+        %{
+          uid: "review@google.com_20261102T080000Z",
+          provider_event_id: "series1_20261102T080000Z",
+          recurring_event_id: "series1"
+        },
+        attrs
+      )
+    )
+  end
+
+  defp gone?(event) do
+    ProviderCalendarEventQueries.get_by_uid(event.calendar_integration_id, event.uid) ==
+      {:error, :not_found}
+  end
+
+  # One email about the change, written after the event's row went, and
+  # nothing left waiting that could write another.
+  defp assert_told_once(event) do
+    assert gone?(event)
+    assert all_enqueued(worker: Worker) == []
+
+    assert [email] = deliver_all(@update)
+    assert email.to == [{"", "ada@example.com"}]
+    assert email.html_body =~ "Room 9"
+    email
+  end
+
+  defp stub_move do
+    stub(Tymeslot.CalendarMock, :create_event, fn _payload, _context ->
+      {:ok, CreatedEvent.provider_minted("moved")}
+    end)
+
+    stub(Tymeslot.CalendarMock, :delete_event, fn _uid, _context, _opts -> :ok end)
+  end
+
+  defp move(user, event, integration),
+    do: Changes.move_event(user.id, event, %{integration: integration, calendar_id: "work"})
+
+  describe "a move to another calendar" do
+    test "sends the held update, on the entry the guests hold", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = told(user, calendar)
+      held_until = GuestUpdate.held_until(event)
+
+      assert {:ok, %{uid: moved_uid}} = move(user, event, other)
+      assert moved_uid != event.uid
+
+      email = assert_told_once(event)
+      assert calendar_attachment(email).data =~ "UID:review@google.com"
+
+      # The panel still open on the hold hears that it has gone out.
+      integrations = CalendarGrid.list_active_integrations(user.id)
+      assert {:ok, :already_sent} = GuestUpdate.cancel(user.id, integrations, event, held_until)
+    end
+
+    test "tells nobody when no update is held", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = told(user, calendar)
+      integrations = CalendarGrid.list_active_integrations(user.id)
+
+      assert {:ok, :cancelled} =
+               GuestUpdate.cancel(user.id, integrations, event, GuestUpdate.held_until(event))
+
+      assert {:ok, _moved} = move(user, event, other)
+      assert gone?(event)
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "still moves the event when the update cannot be queued", context do
+      %{user: user, calendar: calendar, other: other} = context
+      stub_move()
+      event = told(user, calendar)
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
+
+      LogCapture.with_capture([scope: :test], fn ->
+        assert {:ok, moved} = move(user, event, other)
+        refute Map.has_key?(moved, :source)
+      end)
+
+      assert LogCapture.await_log("Could not send a guest update held")
+      assert gone?(event)
+    end
+  end
+
+  describe "a write to the whole series" do
+    test "an edit of every occurrence sends the update held for one", context do
+      %{user: user, calendar: calendar} = context
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
+      with_scoped_config(:tymeslot, :google_calendar_api_module, GoogleAPI)
+
+      master = %{
+        "id" => "series1",
+        "summary" => "Design review",
+        "start" => %{"dateTime" => "2026-06-01T09:00:00+02:00", "timeZone" => "Europe/Berlin"},
+        "end" => %{"dateTime" => "2026-06-01T10:00:00+02:00", "timeZone" => "Europe/Berlin"},
+        "recurrence" => ["RRULE:FREQ=WEEKLY;BYDAY=MO"]
+      }
+
+      stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 200, body: Jason.encode!(master)}}
+      end)
+
+      event = told_occurrence(user, calendar)
+
+      assert {:ok, _updated} =
+               Changes.update_event(user.id, event, %{summary: "Renamed for all"},
+                 recurrence_scope: :all
+               )
+
+      # The held update is about the change made before this edit.
+      email = assert_told_once(event)
+      refute email.html_body =~ "Renamed for all"
+    end
+
+    test "a move of the series sends the update held for one", context do
+      %{user: user, calendar: calendar, other: other} = context
+      event = told_occurrence(user, calendar)
+
+      assert {:ok, _moved} = move_series(user, event, other)
+      assert_told_once(event)
+    end
+
+    # The copy was made from the series as the calendar holds it.
+    test "says nothing of a change that never reached the calendar", context do
+      %{user: user, calendar: calendar, other: other} = context
+      event = told_occurrence(user, calendar, %{sync_state: "pending_update"})
+
+      assert {:ok, _moved} = move_series(user, event, other)
+      assert gone?(event)
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+  end
+
+  defp move_series(user, event, integration) do
+    written = %{uid: "moved@google.com", id: "series2", calendar_id: "work", source: :removed}
+
+    SeriesTransfer.move(user.id, event, %{integration: integration, calendar_id: "work"},
+      writer: fn _family, _transfer -> {:ok, written} end
+    )
+  end
+end

@@ -16,14 +16,22 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   The debounced update is held for a while before it goes out, so later
   edits join it: `held_until/1` says until when one is still held, and
   `cancel/3` drops it, so the guests are told nothing after all.
+  `send_held/1` and `send_held_in_series/1` send it early, for a write about
+  to delete the cached rows it would be written from.
   """
 
   alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.CalendarGrid.EditGuard
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Attendee
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
+
+  require Logger
 
   @type refusal :: :booking | :unauthorized | :read_only | :not_organiser
 
@@ -96,6 +104,65 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
         {:ok, :none} -> {:ok, :not_held}
       end
     end
+  end
+
+  @doc """
+  Sends the update held for `event`'s guests at once, if one is held. A move
+  to another calendar calls it before it deletes the event's cached row: the
+  email is written from that row, so it changes the entry the guests hold.
+  The event on the other calendar has a uid of its own, which would give
+  them a second one.
+
+  Never fails the write it is part of, which has reached the calendar by
+  then: a failure is logged.
+  """
+  @spec send_held(map()) :: :ok
+  def send_held(%{calendar_integration_id: integration_id, uid: uid}) do
+    send_rows(integration_id, fn ->
+      with {:ok, row} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
+           do: {:ok, [row]}
+    end)
+  end
+
+  @doc """
+  `send_held/1` for every occurrence of the series `stored` belongs to,
+  before a write to the whole series deletes its cached rows.
+
+  `stored` is the row the write was made from, as it was before it. The row
+  itself may hold that edit by now, which the guests are told of only if the
+  organiser asks. A change still waiting to reach the calendar is left out:
+  the write took the series as the calendar holds it, without that change.
+  """
+  @spec send_held_in_series(map()) :: :ok
+  def send_held_in_series(%{calendar_integration_id: integration_id} = stored) do
+    send_rows(integration_id, fn ->
+      with {:ok, address} <- Occurrence.series_address(stored) do
+        {:ok,
+         integration_id
+         |> ProviderCalendarSeriesQueries.list_rows(address)
+         |> Enum.map(&if(&1.id == stored.id, do: stored, else: &1))
+         |> Enum.filter(&(&1.sync_state == "synced"))}
+      end
+    end)
+  end
+
+  # Rows that cannot be found are gone already, and hold nothing.
+  defp send_rows(integration_id, find_rows) do
+    with {:ok, rows} <- find_rows.(),
+         {:error, reason} <- AttendeeNotifications.send_pending(rows) do
+      log_not_sent(integration_id, LogFormat.reason(reason))
+    end
+
+    :ok
+  rescue
+    error -> log_not_sent(integration_id, inspect(error.__struct__))
+  end
+
+  defp log_not_sent(integration_id, reason) do
+    Logger.error("Could not send a guest update held for a calendar event about to be replaced",
+      calendar_integration_id: integration_id,
+      reason: reason
+    )
   end
 
   defp cancel_held(%ProviderCalendarEventSchema{} = event, held_until),
