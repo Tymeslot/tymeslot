@@ -120,6 +120,30 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEventTimesTest do
         assert {:ok, _meeting} = book_slot(host, moved, "1:00 PM")
       end
 
+      test "leaves alone the dates its series lists in a zone of their own" do
+        host = external_calendar_host(timezone: "Europe/Berlin")
+        [cancelled, added] = for weeks <- 0..1, do: Date.add(host.date, 7 * weeks)
+
+        connect_calendar(host, unquote(kind), """
+        BEGIN:VCALENDAR
+        VERSION:2.0
+        BEGIN:VEVENT
+        UID:timetable@example.com
+        DTSTART:#{on(Date.add(host.date, -14))}T130000
+        DTEND:#{on(Date.add(host.date, -14))}T133000
+        RRULE:FREQ=WEEKLY
+        EXDATE;TZID=Europe/Berlin:#{on(cancelled)}T130000
+        RDATE;TZID=Europe/Berlin:#{on(added)}T160000
+        SUMMARY:Timetable
+        END:VEVENT
+        END:VCALENDAR
+        """)
+
+        assert taken(host, cancelled) == []
+        assert taken(host, added) == ["1:00 PM", "4:00 PM"]
+        assert {:ok, _meeting} = book_slot(host, cancelled, "1:00 PM")
+      end
+
       test "takes the host's whole day when it runs from midnight to midnight" do
         host = external_calendar_host(timezone: "Pacific/Auckland")
 
@@ -143,6 +167,67 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEventTimesTest do
   end
 
   for kind <- [:feed, :caldav] do
+    test "an end and exceptions without a zone are read in the zone of the start (#{kind})" do
+      host = external_calendar_host(timezone: "America/New_York")
+      [cancelled, added] = for weeks <- 0..1, do: Date.add(host.date, 7 * weeks)
+
+      connect_calendar(host, unquote(kind), """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:clinic@example.com
+      DTSTART;TZID=America/New_York:#{on(host.date)}T140000
+      DTEND:#{on(host.date)}T153000
+      SUMMARY:Clinic
+      END:VEVENT
+      BEGIN:VEVENT
+      UID:rounds@example.com
+      DTSTART;TZID=America/New_York:#{on(Date.add(host.date, -14))}T120000
+      DTEND;TZID=America/New_York:#{on(Date.add(host.date, -14))}T123000
+      RRULE:FREQ=WEEKLY
+      EXDATE:#{on(cancelled)}T120000
+      RDATE:#{on(added)}T160000
+      SUMMARY:Rounds
+      END:VEVENT
+      END:VCALENDAR
+      """)
+
+      assert taken(host, cancelled) == ["2:00 PM", "3:00 PM"]
+      assert taken(host, added) == ["12:00 PM", "4:00 PM"]
+
+      assert {:error, :slot_taken} = book_slot(host, host.date, "2:00 PM")
+      assert {:ok, _meeting} = book_slot(host, host.date, "12:00 PM")
+    end
+
+    test "an event written to end before it starts still takes an hour (#{kind})" do
+      host = external_calendar_host(timezone: "America/New_York")
+
+      connect_calendar(host, unquote(kind), """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:clinic@example.com
+      DTSTART;TZID=America/New_York:#{on(host.date)}T120000
+      DTEND;TZID=America/New_York:#{on(host.date)}T113000
+      SUMMARY:Clinic
+      END:VEVENT
+      BEGIN:VEVENT
+      UID:shift@example.com
+      DTSTART:#{on(host.date)}T150000
+      DTEND:#{on(host.date)}T153000Z
+      SUMMARY:Shift
+      END:VEVENT
+      END:VCALENDAR
+      """)
+
+      # An hour each, and the host's buffer after it.
+      assert taken(host, host.date) == ["12:00 PM", "1:00 PM", "3:00 PM", "4:00 PM"]
+      assert "1:30 PM" in offered_slots(host, host.date)
+
+      assert {:error, :slot_taken} = book_slot(host, host.date, "12:00 PM")
+      assert {:error, :slot_taken} = book_slot(host, host.date, "3:00 PM")
+    end
+
     test "an all-day event ending on the day it starts takes that day (#{kind})" do
       host = external_calendar_host(timezone: "Europe/Berlin")
 

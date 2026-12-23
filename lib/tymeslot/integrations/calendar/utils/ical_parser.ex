@@ -225,11 +225,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     uid = extract_property(lines, "UID")
     recurrence_rule = extract_property(lines, "RRULE")
     recurrence_id = extract_recurrence_id(lines)
-    exdates = extract_date_list(lines, "EXDATE", vtimezones)
 
     # Parse dates with timezone support
     dtstart = extract_datetime_property(lines, "DTSTART")
-    dtend = extract_datetime_property(lines, "DTEND")
+    dtend = lines |> extract_datetime_property("DTEND") |> in_zone_of(dtstart)
+    exdates = extract_date_list(lines, "EXDATE", dtstart, vtimezones)
+    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2); a PERIOD value
+    # names no start this parser reads and is left out.
+    rdates = extract_date_list(lines, "RDATE", dtstart, vtimezones)
 
     start_time = parse_datetime_property(dtstart, vtimezones)
 
@@ -256,15 +259,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         # for the UTC, floating and DATE forms, which `recurrence_id` above
         # already says all there is to say about.
         recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
-        exdates: exdates,
-        # Occurrences added beside the rule's (RFC 5545 §3.8.5.2); a PERIOD
-        # value names no start this parser reads and is left out.
-        rdates: extract_date_list(lines, "RDATE", vtimezones),
+        exdates: dates(exdates),
+        rdates: dates(rdates),
         start_time: start_time,
         end_time: end_time,
-        # A DURATION that could not be read, so `end_time` is the default
-        # length instead: an hour for a timed event, a day for an all-day one.
-        # The normaliser reports it, as it reports the events it skips.
+        # A DURATION that could not be read or an end before the start, so
+        # `end_time` is the default length instead: an hour for a timed event,
+        # a day for an all-day one. The normaliser reports it, as it reports
+        # the events it skips.
         duration_defaulted: duration_defaulted,
         # The DTSTART TZID as written on the wire, already sanitised to an IANA
         # name. `start_time`/`end_time` above are converted to UTC, which throws
@@ -280,10 +282,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         floating: floating?(dtstart),
         # An end counted from the start floats with it.
         floating_end: is_nil(dtend) or floating?(dtend),
+        # The dates among a floating event's `exdates` and `rdates` that name
+        # their own instant, and so do not float with it.
+        fixed_dates: if(floating?(dtstart), do: fixed_dates(exdates ++ rdates), else: []),
         # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
         # which the normaliser maps to the reminders it can represent.
         valarm: extract_alarms(subcomponents)
       })
+      |> settle_placed_end()
     else
       Logger.debug("Skipping event with missing required fields",
         uid: uid,
@@ -401,6 +407,35 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     do: Regex.match?(~r/T\d{6}$/, String.trim(value))
 
   defp floating?(_dtstart), do: false
+
+  # RFC 5545 has the end and the listed dates of an event take the form of its
+  # DTSTART, but some producers write its zone on the start alone. Such a value
+  # is meant on the same clock.
+  defp in_zone_of(property, %{timezone: zone}) when is_binary(zone),
+    do: if(floating?(property), do: %{property | timezone: zone}, else: property)
+
+  defp in_zone_of(property, _dtstart), do: property
+
+  # A floating start and an end in a zone cannot be compared until the start is
+  # placed, which `ICalNormaliser.FloatingTimes` does.
+  defp settle_placed_end(%{floating: true, floating_end: false} = event), do: event
+  defp settle_placed_end(event), do: settle_end(event)
+
+  @doc """
+  A timed event as parsed, given an hour when its end comes before its start.
+  Nobody can say how long it was meant to be, and left as it is it would take
+  up no time at all.
+  """
+  @spec settle_end(map()) :: map()
+  def settle_end(%{start_time: %DateTime{} = starts, end_time: %DateTime{} = ends} = event) do
+    if DateTime.before?(ends, starts),
+      do: Map.merge(event, %{end_time: default_end(starts), duration_defaulted: true}),
+      else: event
+  end
+
+  def settle_end(event), do: event
+
+  defp default_end(starts), do: DateTime.add(starts, 1, :hour)
 
   defp extract_attendees(lines) do
     lines
@@ -666,7 +701,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         {end_time, false}
 
       {:error, _reason} ->
-        {DateTime.add(start_time, 3600, :second), true}
+        {default_end(start_time), true}
     end
   end
 
@@ -696,8 +731,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   # EXDATE and RDATE: any number of lines, each a comma-separated list, each
-  # value read as DTSTART is (its TZID, VALUE=DATE, or UTC).
-  defp extract_date_list(lines, property, vtimezones) do
+  # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's
+  # zone when it names none. Each date comes with whether it is floating.
+  defp extract_date_list(lines, property, dtstart, vtimezones) do
     lines
     |> Enum.filter(&property_line?(&1, property))
     |> Enum.flat_map(fn line ->
@@ -708,9 +744,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       |> String.trim()
       |> String.split(",", trim: true)
       |> Enum.map(fn str ->
-        parse_datetime_property(%{value: String.trim(str), timezone: timezone}, vtimezones)
+        listed = in_zone_of(%{value: String.trim(str), timezone: timezone}, dtstart)
+        {parse_datetime_property(listed, vtimezones), floating?(listed)}
       end)
-      |> Enum.reject(&is_nil/1)
+      |> Enum.reject(fn {date, _floating?} -> is_nil(date) end)
     end)
   end
+
+  defp dates(listed), do: Enum.map(listed, fn {date, _floating?} -> date end)
+  defp fixed_dates(listed), do: for({%DateTime{} = date, false} <- listed, do: date)
 end

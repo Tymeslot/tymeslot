@@ -34,7 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.MapKeys
 
-  @duration_defaulted "unreadable DURATION, kept with the default length"
+  @duration_defaulted "unreadable DURATION or an end before the start, kept with the default length"
 
   @doc """
   Expands and normalises `raw_events` into `CalendarEvent` structs.
@@ -50,8 +50,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   Events that fail validation are skipped, logged, and recorded with
   `InvalidEventReport`, so one malformed entry never costs a whole sync and the
   sync run raises one operator alert for all of them. An event whose DURATION
-  could not be read is kept with the parser's default length, and logged and
-  recorded the same way.
+  could not be read, or whose end comes before its start, is kept with the
+  parser's default length, and logged and recorded the same way.
 
   A batch whose series come to more occurrences than are read at once
   (`ICalNormaliser.Expansion`) is refused whole as `:response_too_large`.

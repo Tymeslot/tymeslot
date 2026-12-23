@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   @moduledoc """
   Gathers the calendar events a sync run had to skip as malformed, and those
   it kept only by filling in a default (an iCalendar DURATION it could not
-  read, replaced by the default length), and raises one
+  read or an end before the start, replaced by the default length), and raises one
   `:invalid_calendar_event` operator alert per integration for the run.
 
   Alerting once per bad event from inside the normalise loop would make a feed

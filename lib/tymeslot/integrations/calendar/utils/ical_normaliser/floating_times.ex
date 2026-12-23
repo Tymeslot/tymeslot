@@ -19,7 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
 
-  @marker_keys [:all_day, :calendar_timezone, :floating_end]
+  @marker_keys [:all_day, :calendar_timezone, :fixed_dates, :floating_end]
 
   @doc """
   The keys an event carries only to be placed, for a consumer to drop before
@@ -73,30 +73,37 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
 
   @doc """
   One event placed in `zone` when it is floating, whatever its hours, with
-  the slots its `EXDATE` and `RDATE` lines name, which take the form of its
-  start (RFC 5545 §3.8.5.1).
+  the slots its `EXDATE` and `RDATE` lines name. Those take the form of its
+  start (RFC 5545 §3.8.5.1); one written in a zone or in UTC all the same names
+  its own instant, and keeps it.
   """
   @spec place(map(), String.t() | nil) :: map()
-  def place(%{floating: true} = raw, zone) when is_binary(zone) do
-    if Timezones.valid?(zone) do
+  def place(%{floating: true} = raw, zone),
+    do: raw |> put_on_clock(zone) |> ICalParser.settle_end()
+
+  def place(raw, _zone), do: raw
+
+  defp put_on_clock(raw, zone) do
+    if is_binary(zone) and Timezones.valid?(zone) do
       end_time =
         if Map.get(raw, :floating_end, true),
           do: on_clock(raw.end_time, zone),
           else: raw.end_time
 
+      fixed = MapSet.new(raw[:fixed_dates] || [])
+      place_date = &if(&1 in fixed, do: &1, else: on_clock(&1, zone))
+
       Map.merge(raw, %{
         start_time: on_clock(raw.start_time, zone),
         end_time: end_time,
-        exdates: Enum.map(raw[:exdates] || [], &on_clock(&1, zone)),
-        rdates: Enum.map(raw[:rdates] || [], &on_clock(&1, zone)),
+        exdates: Enum.map(raw[:exdates] || [], place_date),
+        rdates: Enum.map(raw[:rdates] || [], place_date),
         timezone: zone
       })
     else
       raw
     end
   end
-
-  def place(raw, _zone), do: raw
 
   # An event of no length at midnight is a moment, not a day.
   defp whole_days?(%{start_time: same, end_time: same}), do: false
