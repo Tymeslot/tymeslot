@@ -18,6 +18,7 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerReauthTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
@@ -77,6 +78,26 @@ defmodule Tymeslot.Workers.SyncGoogleCalendarWorkerReauthTest do
       reloaded = Repo.get!(CalendarIntegrationSchema, integration.id)
       assert reloaded.needs_reauth == true
       assert reloaded.sync_error =~ "Google rejected the stored credentials"
+    end
+
+    # A push notification or a requested sync still reaches a flagged calendar.
+    test "keeps the diagnosis of a grant already known to be gone" do
+      integration = insert(:calendar_integration, provider: "google", is_active: true)
+      :ok = ReauthHandling.flag(:calendar, integration, :expired_grant)
+
+      expect(GoogleCalendarAPIMock, :list_events_incremental, fn _integration ->
+        {:error, :unauthorized, "Token revoked"}
+      end)
+
+      assert {:discard, _reason} =
+               perform_job(SyncGoogleCalendarWorker, %{
+                 "calendar_integration_id" => integration.id
+               })
+
+      assert %{needs_reauth: true, reauth_cause: :expired_grant, sync_error: message} =
+               Repo.get!(CalendarIntegrationSchema, integration.id)
+
+      assert message == ReauthHandling.reauth_error_message(:expired_grant)
     end
 
     test "stores the untranslated reason whatever locale the job runs under" do

@@ -45,6 +45,78 @@ defmodule Tymeslot.Integrations.Calendar.ExpiredGoogleGrantTest do
     assert pausable?(integration)
   end
 
+  describe "flagged again for another cause" do
+    test "keeps its cause and message, so Google is still not asked" do
+      integration = flagged("google", :expired_grant)
+
+      for cause <- [:rejected_credentials, :calendar_gone, :other] do
+        assert {:ok, %{reauth_cause: :expired_grant, sync_error: "Reconnect, please."}, false} =
+                 CalendarIntegrationQueries.flag_needs_reauth(integration, "Refused.", cause)
+
+        assert %{needs_reauth: true, reauth_cause: :expired_grant} = Repo.reload!(integration)
+        assert Repo.reload!(integration).sync_error == "Reconnect, please."
+      end
+
+      refute refreshed?(integration)
+      refute checked?(integration)
+    end
+
+    test "takes a new message for the same cause" do
+      integration = flagged("google", :expired_grant)
+
+      assert {:ok, %{sync_error: "Revoked."}, false} =
+               CalendarIntegrationQueries.flag_needs_reauth(
+                 integration,
+                 "Revoked.",
+                 :expired_grant
+               )
+
+      assert Repo.reload!(integration).sync_error == "Revoked."
+    end
+
+    test "is flagged anew once its owner had reconnected it" do
+      integration = flagged("google", :expired_grant)
+
+      {:ok, _reconnected} =
+        CalendarIntegrationQueries.update_credentials(Repo.reload!(integration), %{
+          access_token: "fresh"
+        })
+
+      assert {:ok, %{reauth_cause: :rejected_credentials}, true} =
+               CalendarIntegrationQueries.flag_needs_reauth(
+                 integration,
+                 "Refused.",
+                 :rejected_credentials
+               )
+
+      assert %{sync_error: "Refused."} = Repo.reload!(integration)
+    end
+
+    test "takes the latest cause on another provider, or for any other first cause" do
+      for {provider, first} <- [{"outlook", :expired_grant}, {"google", :calendar_gone}] do
+        integration = flagged(provider, first)
+
+        assert {:ok, _reflagged, false} =
+                 CalendarIntegrationQueries.flag_needs_reauth(
+                   integration,
+                   "Refused.",
+                   :rejected_credentials
+                 )
+
+        assert %{reauth_cause: :rejected_credentials, sync_error: "Refused."} =
+                 Repo.reload!(integration)
+      end
+    end
+
+    test "is reported gone when the row is" do
+      integration = flagged("google", :expired_grant)
+      Repo.delete!(integration)
+
+      assert {:error, :not_found} =
+               CalendarIntegrationQueries.flag_needs_reauth(integration, "Refused.", :other)
+    end
+  end
+
   # The booking calendar being gone says nothing about the grant, and a
   # Microsoft refresh token lapses unless it is used.
   for {provider, cause} <- [

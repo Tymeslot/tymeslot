@@ -437,7 +437,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   @doc """
   Flags an integration as needing reauthentication, for `cause`, and records
   `message` as its sync error, so the dashboard banner and the sync log stay
-  consistent. Flagging it again replaces both with the latest diagnosis.
+  consistent. Flagging it again replaces both with the latest diagnosis,
+  except on a Google integration whose grant is gone: Google refuses every
+  call from then on, and most callers can only tell that they were refused.
+  Its `:expired_grant` and message stay until its owner reconnects it, so that
+  nothing asks Google about it again (`without_expired_google_grants/1`).
 
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
@@ -463,13 +467,21 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
         {:ok, struct(integration, [reauth_flagged_at: now] ++ flag), true}
 
       {0, _rows} ->
-        case Repo.update_all(select(row, [c], c.reauth_flagged_at), set: flag) do
-          {1, [flagged_at]} ->
-            {:ok, struct(integration, [reauth_flagged_at: flagged_at] ++ flag), false}
+        reflag(integration, row, flag)
+    end
+  end
 
-          {0, _rows} ->
-            {:error, :not_found}
-        end
+  defp reflag(integration, row, flag) do
+    diagnosable =
+      if flag[:reauth_cause] == :expired_grant, do: row, else: without_expired_google_grants(row)
+
+    recorded = [:needs_reauth, :reauth_cause, :sync_error, :reauth_flagged_at, :updated_at]
+
+    Repo.update_all(diagnosable, set: flag)
+
+    case Repo.one(select(row, [c], map(c, ^recorded))) do
+      nil -> {:error, :not_found}
+      stored -> {:ok, struct(integration, stored), false}
     end
   end
 
