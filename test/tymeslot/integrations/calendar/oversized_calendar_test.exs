@@ -178,6 +178,55 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       end
     end
 
+    for {name, tier, token} <- [{"a full listing", 2, "ctag-1"}, {"a delta", 1, "token-1"}] do
+      test "too large to read in #{name} does not keep the calendars after it from syncing",
+           %{host: host} do
+        after_it = "/calendars/host/work/"
+        paths = [caldav_path(), after_it]
+        tokens = Map.new(paths, &{&1, unquote(token)})
+
+        integration =
+          host
+          |> connect_calendar(:caldav, [])
+          |> Changeset.change(
+            calendar_paths: paths,
+            calendar_list: Enum.map(paths, &%{id: &1, path: &1, name: &1, selected: true}),
+            caldav_sync_tier: unquote(tier),
+            caldav_sync_tokens: tokens,
+            caldav_sync_timezone: "Etc/UTC",
+            last_full_sync_at: DateTime.utc_now(:second)
+          )
+          |> Repo.update!()
+
+        resources = %{
+          caldav_path() => [{caldav_path() <> "bulky.ics", document(bulky(3))}],
+          after_it => [{after_it <> "meeting.ics", document([meeting(host.date)])}]
+        }
+
+        account = %{
+          calendars: paths,
+          resources: resources,
+          tokens: Map.new(paths, &{&1, "next"}),
+          deltas: Map.new(resources, fn {path, held} -> {path, %{changed: held, deleted: []}} end)
+        }
+
+        ReqTest.stub(:tymeslot_http, &CalDAVAccountStub.serve(&1, account))
+
+        assert {:discard, reason} =
+                 perform_job(SyncCalDavCalendarWorker, %{
+                   "calendar_integration_id" => integration.id
+                 })
+
+        assert reason =~ "more data than Tymeslot can process"
+        assert cached_uids(integration) == ["meeting"]
+
+        assert Repo.reload!(integration).caldav_sync_tokens == %{
+                 caldav_path() => unquote(token),
+                 after_it => "next"
+               }
+      end
+    end
+
     defp cache_meeting(integration, date) do
       insert(:provider_calendar_event,
         calendar_integration: integration,
@@ -215,6 +264,10 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
 
   defp daily(count, lines \\ []),
     do: for(n <- 1..count, do: event("daily-#{n}", ["RRULE:FREQ=DAILY" | lines]))
+
+  # Series that each say close to a megabyte.
+  defp bulky(count, lines \\ []),
+    do: daily(count, ["DESCRIPTION:" <> String.duplicate("x", 900_000) | lines])
 
   # Series that each leave out thousands of days long past.
   defp heavy(count, lines \\ []) do

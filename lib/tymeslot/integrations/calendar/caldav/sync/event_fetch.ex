@@ -46,6 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   @one_calendar_failures [
     :suspicious_bulk_deletion,
     :unreadable_calendar_data,
+    :response_too_large,
     :booking_checks_outstanding
   ]
 
@@ -67,11 +68,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   404s across all paths so the missing-path decision is made once with the
   full picture rather than per path.
 
-  The exceptions are the deletion circuit breaker's refusal and a listing whose
-  events could not be read: each concerns one calendar's listing and leaves that
-  calendar's cache as it was, so the walk carries on with the remaining paths
-  and reports the failure once it ends. Halting there would leave every later
-  calendar unsynced for as long as that one listing stays bad.
+  The exceptions are the deletion circuit breaker's refusal, and a listing that
+  is too large or whose events could not be read: each concerns one calendar's
+  listing and leaves that calendar's cache as it was, so the walk carries on
+  with the remaining paths and reports the failure once it ends. Halting there
+  would leave every later calendar unsynced for as long as that one listing
+  stays bad.
 
   So is a calendar with a check of a missing booking still outstanding
   (`:booking_checks_outstanding`): the calendar the booking was moved to may
