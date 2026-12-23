@@ -54,7 +54,6 @@ msgstr "Аналітику бронювань не ввімкнено для ц�
 msgid "Booking analytics started collecting on %{date}. Dates before then show no data, so longer ranges will look sparse until more history builds up."
 msgstr "Збір аналітики бронювань розпочався %{date}. Для попередніх дат немає даних, тому довші періоди виглядатимуть неповними, поки не накопичиться більше історії."
 
-#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
 #: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
 #, elixir-autogen, elixir-format
 msgid "Bookings"
@@ -167,3 +166,8 @@ msgstr "Джерела трафіку"
 #, elixir-autogen, elixir-format
 msgid "Analytics are temporarily unavailable. Please try refreshing in a moment."
 msgstr "Аналітика тимчасово недоступна. Спробуйте оновити за мить."
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
+#, elixir-autogen, elixir-format
+msgid "Sign-ups"
+msgstr "Реєстрації"

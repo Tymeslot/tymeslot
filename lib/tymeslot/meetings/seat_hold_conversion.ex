@@ -353,7 +353,12 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       participant:
         hold
         |> SeatWrites.hold_snapshot()
-        |> Map.put(:unnamed_guests, SeatHoldSchema.unnamed_guests(hold)),
+        # Booked when they went to pay, as a paid one-to-one meeting is, and
+        # not whenever the payment came through.
+        |> Map.merge(%{
+          unnamed_guests: SeatHoldSchema.unnamed_guests(hold),
+          booked_at: hold.inserted_at
+        }),
       guest_emails: Enum.map(hold.guests, & &1["email"]),
       max_participants: max_participants
     }

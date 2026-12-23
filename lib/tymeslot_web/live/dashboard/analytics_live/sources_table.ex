@@ -1,8 +1,12 @@
 defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
   @moduledoc """
-  Renders the per-source attribution table: utm_source, visits, bookings,
+  Renders the per-source attribution table: utm_source, visits, sign-ups,
   conversion rate. The `sources` list comes from
   `Tymeslot.Analytics.attribution_table/3`.
+
+  A source is credited with every person it brought, so its bookings are
+  labelled sign-ups: three people in one group session are three here and one
+  under the summary's "Bookings", which counts sessions.
 
   Two layouts share one precomputed row set: a column table from the `sm`
   breakpoint up, and stacked cards below it so the four columns don't overflow
@@ -60,7 +64,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
           <tr class="text-token-xs font-black uppercase tracking-widest text-tymeslot-500">
             <th class="px-4 py-3 text-left">{dgettext("dashboard_analytics", "Source")}</th>
             <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Visits")}</th>
-            <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Bookings")}</th>
+            <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Sign-ups")}</th>
             <th class="px-4 py-3 text-right">{dgettext("dashboard_analytics", "Conversion")}</th>
           </tr>
         </thead>
@@ -84,7 +88,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive.SourcesTable do
               <dd class="tabular-nums font-semibold text-tymeslot-900">{row.visits}</dd>
             </div>
             <div>
-              <dt class="text-tymeslot-500">{dgettext("dashboard_analytics", "Bookings")}</dt>
+              <dt class="text-tymeslot-500">{dgettext("dashboard_analytics", "Sign-ups")}</dt>
               <dd class="tabular-nums font-semibold text-tymeslot-900">{row.bookings}</dd>
             </div>
             <div>

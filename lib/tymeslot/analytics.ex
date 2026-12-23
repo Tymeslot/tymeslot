@@ -115,8 +115,8 @@ defmodule Tymeslot.Analytics do
   @doc """
   Computes the conversion rate as a formatted percentage string.
 
-  `converting_visitors` is counted independently from the `meetings` table as
-  the number of distinct `visitor_hash` values on booked meetings. It is NOT
+  `converting_visitors` is counted independently from the bookings as the
+  number of distinct `visitor_hash` values among their bookers. It is NOT
   derived from the `analytics_events` table and is therefore NOT strictly a
   subset of `unique_visitors` (which counts distinct hashes in page-view
   events). The two counts use separate tables, different time windows, and
@@ -293,14 +293,16 @@ defmodule Tymeslot.Analytics do
   Returns per-source attribution rows for the given organizer and window.
 
   Each row merges visit counts (with unique-visitor counts) from analytics
-  events with booking counts and distinct converting-visitor counts from
-  meetings, joined on `utm_source`. Sources present in any dataset are
+  events with booking counts and distinct converting-visitor counts from the
+  bookings, joined on `utm_source`. Sources present in any dataset are
   included — booking-only sources appear with `visits: 0, unique_visitors: 0`,
   and visit-only sources appear with `bookings: 0, converting_visitors: 0`.
 
   `converting_visitors` (distinct bookers who carry a `visitor_hash`) is the
   numerator for the per-source conversion rate; `bookings` remains the raw
-  volume of meetings from that source.
+  volume from that source. Each participant of a group meeting is a booking
+  here, credited to their own source, while `count_bookings/3` counts the
+  meeting once, so the two do not add up.
 
   Ordering: visits descending, then bookings descending, then utm_source
   ascending for deterministic ties.

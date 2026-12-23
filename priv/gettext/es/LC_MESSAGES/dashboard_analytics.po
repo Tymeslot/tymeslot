@@ -53,7 +53,6 @@ msgstr "La analítica de reservas no está activada en esta instalación."
 msgid "Booking analytics started collecting on %{date}. Dates before then show no data, so longer ranges will look sparse until more history builds up."
 msgstr "La analítica de reservas empezó a registrar datos el %{date}. Las fechas anteriores no tienen datos, así que los periodos largos se verán casi vacíos hasta que haya más historial."
 
-#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
 #: lib/tymeslot_web/live/dashboard/analytics_live/summary_cards.ex
 #, elixir-autogen, elixir-format
 msgid "Bookings"
@@ -166,3 +165,8 @@ msgstr "Orígenes del tráfico"
 #, elixir-autogen, elixir-format
 msgid "Analytics are temporarily unavailable. Please try refreshing in a moment."
 msgstr "La analítica no está disponible en este momento. Vuelve a cargar la página en unos instantes."
+
+#: lib/tymeslot_web/live/dashboard/analytics_live/sources_table.ex
+#, elixir-autogen, elixir-format
+msgid "Sign-ups"
+msgstr "Inscripciones"

@@ -112,6 +112,22 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
       assert html =~ "Traffic sources"
     end
 
+    test "the sources table counts a group session's sign-ups, the summary the session",
+         %{conn: conn, user: user} do
+      slot = insert(:group_meeting, organizer_user: user, capacity: 5)
+      insert_list(3, :participant, meeting: slot, utm_source: "linkedin")
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert has_element?(view, "[data-testid='analytics-sources'] th:nth-child(3)", "Sign-ups")
+
+      assert has_element?(
+               view,
+               "[data-testid='analytics-sources'] tbody td:nth-child(3)",
+               "3"
+             )
+    end
+
     test "switching to the 7-day range makes it the active range", %{conn: conn, user: user} do
       seed_visit(user, "linkedin", "hash-a")
 

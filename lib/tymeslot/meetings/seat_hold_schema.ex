@@ -39,6 +39,7 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   import Ecto.Changeset
 
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.BookerContact
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
@@ -75,6 +76,14 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
           locale: String.t(),
           custom_field_answers: map(),
           guests: [map()],
+          utm_source: String.t() | nil,
+          utm_medium: String.t() | nil,
+          utm_campaign: String.t() | nil,
+          utm_content: String.t() | nil,
+          utm_term: String.t() | nil,
+          referrer_host: String.t() | nil,
+          tracking_params: map() | nil,
+          visitor_hash: String.t() | nil,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -97,6 +106,16 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
     field :guests, {:array, :map}, default: []
     field :series_position, :integer
 
+    # Where the booker came from; see `Tymeslot.Meetings.Attribution`.
+    field :utm_source, :string
+    field :utm_medium, :string
+    field :utm_campaign, :string
+    field :utm_content, :string
+    field :utm_term, :string
+    field :referrer_host, :string
+    field :tracking_params, :map
+    field :visitor_hash, :string
+
     belongs_to :meeting, MeetingSchema
     belongs_to :meeting_type, MeetingTypeSchema, type: :id
     belongs_to :participant, ParticipantSchema
@@ -116,9 +135,10 @@ defmodule Tymeslot.Meetings.SeatHoldSchema do
   @spec create_changeset(t(), map()) :: Ecto.Changeset.t()
   def create_changeset(%__MODULE__{} = hold \\ %__MODULE__{}, attrs) do
     hold
-    |> cast(attrs, @castable)
+    |> cast(attrs, @castable ++ Attribution.fields())
     |> validate_required(@required)
     |> BookerContact.validate()
+    |> Attribution.validate()
     |> validate_number(:seats, greater_than_or_equal_to: 1)
     |> foreign_key_constraint(:meeting_id)
     |> foreign_key_constraint(:series_id)

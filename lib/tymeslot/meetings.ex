@@ -447,7 +447,7 @@ defmodule Tymeslot.Meetings do
   @spec count_bookings(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   defdelegate count_bookings(organizer_user_id, from, to), to: MeetingAnalyticsQueries
 
-  @doc "Booking counts grouped by `utm_source` (set rows only); primitive for `Analytics.attribution_table/3`."
+  @doc "Booking counts grouped by `utm_source` (set rows only), one per booker; primitive for `Analytics.attribution_table/3`."
   @spec bookings_by_utm_source(integer(), DateTime.t(), DateTime.t()) :: [
           %{utm_source: String.t(), bookings: non_neg_integer()}
         ]
@@ -455,7 +455,7 @@ defmodule Tymeslot.Meetings do
     to: MeetingAnalyticsQueries,
     as: :count_by_utm_source
 
-  @doc "Counts distinct converting visitors (bookings carrying a `visitor_hash`) in the window."
+  @doc "Counts distinct converting visitors (bookers carrying a `visitor_hash`) in the window."
   @spec count_converting_visitors(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()
   defdelegate count_converting_visitors(organizer_user_id, from, to), to: MeetingAnalyticsQueries
 
