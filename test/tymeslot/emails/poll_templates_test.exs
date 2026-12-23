@@ -118,6 +118,19 @@ defmodule Tymeslot.Emails.PollTemplatesTest do
       assert email.reply_to == {"Hana Host", "hana@example.com"}
       assert email.from == {"Hana Host", Application.get_env(:tymeslot, :email)[:from_email]}
     end
+
+    test "comes from the username of a host who has entered no name", %{
+      participant: participant,
+      voting_url: url
+    } do
+      host = insert(:user, name: nil, email: "nameless-host@example.com")
+      insert(:profile, user: host, full_name: nil, username: "nameless-poll-host")
+      poll = :poll |> insert(user: host) |> for_host_email()
+
+      email = PollDeadlineReminder.render(poll, participant, url)
+
+      assert email.reply_to == {"nameless-poll-host", "nameless-host@example.com"}
+    end
   end
 
   describe "PollHostNudge.render/3" do

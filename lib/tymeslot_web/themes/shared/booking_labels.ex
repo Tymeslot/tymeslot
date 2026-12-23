@@ -57,12 +57,13 @@ defmodule TymeslotWeb.Themes.Shared.BookingLabels do
   end
 
   @doc """
-  The organiser's display name, falling back to the username the page was
-  reached by when the profile carries no name.
+  The organiser's name as their guests know them (`Profiles.public_name/1`),
+  as the booking stores it. `username_context`, the address the page was
+  reached by, stands in only without a profile to name them by.
   """
   @spec organizer_display_name(term(), String.t() | nil) :: String.t() | nil
   def organizer_display_name(organizer_profile, username_context) do
-    Profiles.display_name(organizer_profile) || username_context
+    Profiles.public_name(organizer_profile) || username_context
   end
 
   # The visitor goes on to a checkout after this submit. A request to an

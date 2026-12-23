@@ -25,6 +25,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.Reminders
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Timezones
 
@@ -407,7 +408,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     |> Map.put(:meeting_url, nil)
   end
 
-  # The organiser as their profile names them, falling back to the
+  # The organiser as their booking page names them, falling back to the
   # deployment's sender identity (runtime configuration, so read when used).
   defp get_organizer_details(user_id) do
     {sender_name, sender_email} = configured_sender()
@@ -415,7 +416,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     case user_id && ProfileQueries.get_by_user_id(user_id) do
       {:ok, profile} ->
         profile = ProfileQueries.preload_user(profile)
-        name = profile.full_name || profile.user.name || sender_name
+        name = Profiles.public_name(profile) || sender_name
         email = profile.user.email || sender_email
         {name, email, profile.username, profile}
 

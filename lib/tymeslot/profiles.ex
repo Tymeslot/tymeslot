@@ -549,6 +549,16 @@ defmodule Tymeslot.Profiles do
   def display_name(profile), do: presence(profile.full_name) || presence(user_name(profile))
 
   @doc """
+  The name a host's guests know them by: their `display_name/1`, else their
+  username, on the booking page and in every email and calendar entry alike.
+  Never the address of a page, which on one of the host's extra booking pages
+  is more than the username. nil for a host with neither.
+  """
+  @spec public_name(profile | nil) :: String.t() | nil
+  def public_name(nil), do: nil
+  def public_name(profile), do: display_name(profile) || presence(profile.username)
+
+  @doc """
   Gets a display name for greeting text, starting from the user side of the
   association.
 

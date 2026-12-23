@@ -12,6 +12,7 @@ defmodule Tymeslot.Profiles.OrganizerContext do
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingPages.BookingPageSchema
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
 
@@ -78,8 +79,7 @@ defmodule Tymeslot.Profiles.OrganizerContext do
   """
   @spec page_title(ProfileSchema.t()) :: String.t()
   def page_title(%ProfileSchema{} = profile) do
-    display_name = profile.full_name || get_user_name_from_profile(profile) || profile.username
-    page_title(profile, display_name)
+    page_title(profile, Profiles.public_name(profile))
   end
 
   # A booking page is named for what it offers, and the host stays the person.
@@ -88,7 +88,4 @@ defmodule Tymeslot.Profiles.OrganizerContext do
 
   defp page_title(_profile, display_name),
     do: dgettext("booking", "Schedule with %{name}", name: display_name)
-
-  defp get_user_name_from_profile(%{user: %{name: name}}), do: name
-  defp get_user_name_from_profile(_arg), do: nil
 end

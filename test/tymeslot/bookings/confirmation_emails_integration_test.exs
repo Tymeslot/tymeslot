@@ -35,11 +35,14 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   alias Ecto.UUID
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.UserQueries
+  alias Tymeslot.BookingPages
   alias Tymeslot.Bookings.Create
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
+  alias TymeslotWeb.Themes.Shared.BookingLabels
 
   setup :verify_on_exit!
 
@@ -520,6 +523,56 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
     end
   end
 
+  describe "a host who has entered no name" do
+    test "goes by their username, as on the booking page, not the installation's name", %{
+      user: user,
+      profile: profile,
+      meeting_type: meeting_type,
+      meeting_params: meeting_params,
+      form_data: form_data
+    } do
+      user |> Changeset.change(name: nil) |> Repo.update!()
+      profile = profile |> Changeset.change(username: "nameless-booked-host") |> Repo.update!()
+      page = insert(:booking_page, profile: profile, slug: "audits")
+      :ok = BookingPages.set_meeting_type(page, meeting_type.id, true)
+
+      {:ok, context} = Profiles.resolve_organizer_context("#{profile.username}/audits")
+      shown = BookingLabels.organizer_display_name(context.profile, context.username)
+      assert shown == "nameless-booked-host"
+      assert context.page_title =~ shown
+      refute context.page_title =~ "/audits"
+
+      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
+      assert meeting.organizer_name == shown
+
+      assert :ok =
+               perform_job(EmailWorker, %{
+                 "action" => "send_confirmation_emails",
+                 "meeting_id" => meeting.id
+               })
+
+      emails = collect_emails(2)
+      confirmation = Enum.find(emails, &(&1.to == [{"Test Attendee", "attendee@example.com"}]))
+
+      assert confirmation.reply_to == {shown, user.email}
+      assert confirmation.text_body =~ shown
+      assert attendee_ics(emails) =~ ~s(CN="#{shown}")
+    end
+
+    test "is named by the installation only without a username either", %{
+      user: user,
+      profile: profile,
+      meeting_params: meeting_params,
+      form_data: form_data
+    } do
+      user |> Changeset.change(name: nil) |> Repo.update!()
+      assert %{full_name: nil, username: nil} = profile
+
+      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
+      assert meeting.organizer_name == AppEnv.get_env(:tymeslot, :email)[:from_name]
+    end
+  end
+
   describe "email timing and scheduling" do
     test "confirmation emails are sent immediately (not scheduled for later)", %{
       meeting_params: meeting_params,
@@ -551,8 +604,7 @@ defmodule Tymeslot.Bookings.ConfirmationEmailsIntegrationTest do
   describe "confirmation email subject CRLF injection prevention" do
     test "an organiser name carrying a header-injection payload adds no header line" do
       # Create a separate organiser whose name contains a CRLF injection payload.
-      # The policy resolves organizer_name as: profile.full_name || user.name,
-      # so setting user.name is sufficient when full_name is nil (default profile).
+      # The booking names its organiser by `Profiles.public_name/1`, so setting user.name is sufficient when full_name is nil (default profile).
       malicious_name = "Evil Organiser\r\nBcc: attacker@evil.com"
 
       user =
