@@ -18,10 +18,13 @@ defmodule Tymeslot.Notifications.ActedByTest do
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.FollowCalendar
+  alias Tymeslot.Bookings.HostMove
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Meetings
+  alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.SlackWorker
   alias Tymeslot.Workers.TelegramWorker
@@ -112,6 +115,14 @@ defmodule Tymeslot.Notifications.ActedByTest do
 
       assert {:ok, _moved} = FollowCalendar.execute(meeting, new_start, new_end)
       assert_told("meeting.rescheduled", "calendar")
+    end
+
+    test "from the dashboard is the host's", %{user: user, meeting: meeting} do
+      managed = meeting |> Changeset.change(managed_by_host: true) |> Repo.update!()
+      {new_start, _new_end} = a_day_later(managed)
+
+      assert {:ok, _moved} = HostMove.move(managed.uid, new_start, user.id)
+      assert_told("meeting.rescheduled", "host")
     end
 
     test "is still the calendar's when the video room's job announces it", %{user: user} do
