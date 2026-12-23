@@ -58,6 +58,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   direct write landing inside that same window can still be overwritten by
   the replay's own request.
 
+  A `412 Precondition Failed` response to a `locally_created` flush proves
+  that an earlier attempt arrived without its answer, since Tymeslot chose the
+  UID. The row may hold an edit that attempt never carried, so the flush goes
+  on as an update.
+
   A `412 Precondition Failed` response to a `locally_modified` flush
   follows the usual conflict-resolution policy (`:keep_local` for
   Tymeslot-owned events, `:fail` otherwise — the default is configured
@@ -185,6 +190,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
           QueueQueries.mark_replayed(row, created.etag)
           log_success(row, :created)
 
+        {:error, :precondition_failed} ->
+          update_arrived(row, integration, client, path, event_data)
+
         {:error, reason} ->
           record_failure(integration, row, :created, reason)
       end
@@ -276,6 +284,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   defp handle_missing_on_delete(row) do
     ProviderCalendarEventQueries.delete_unchanged(row)
     log_success(row, :deleted)
+  end
+
+  # No ETag is known for an event whose create went unanswered, so the update
+  # finds the server's own.
+  defp update_arrived(row, integration, client, path, event_data) do
+    opts = events_opts() ++ [conflict_resolution: :keep_local]
+
+    case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
+      :ok ->
+        QueueQueries.mark_replayed(row, nil)
+        log_success(row, :created)
+
+      {:error, reason} ->
+        record_failure(integration, row, :created, reason)
+    end
   end
 
   # ---------------------------------------------------------------------------

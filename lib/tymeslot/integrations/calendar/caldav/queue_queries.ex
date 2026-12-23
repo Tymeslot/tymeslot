@@ -54,6 +54,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   `CalDAV.QueueWiring` is the only caller, and it supplies a field only when the
   local change actually carried one.
 
+  An update (`"locally_modified"`) of a row still waiting to be created joins
+  the create: the row takes the new content and stays `"locally_created"`,
+  since the server holds no event an update could change. Any other state
+  replaces the row's own, so a delete still overrides a waiting create.
+
   Regular server-sourced upserts go through
   `ProviderCalendarEventQueries.upsert_batch/1`, which deliberately protects
   the queue-tracking columns to avoid clobbering pending local changes with a
@@ -74,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
       Repo.insert_all(
         ProviderCalendarEventSchema,
         [entry],
-        on_conflict: {:replace, replace_fields_for(entry)},
+        on_conflict: on_conflict(entry),
         conflict_target: [:calendar_integration_id, :uid]
       )
 
@@ -311,6 +316,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
 
   defp maybe_put_etag(set, nil), do: set
   defp maybe_put_etag(set, etag) when is_binary(etag), do: Keyword.put(set, :etag, etag)
+
+  defp on_conflict(%{sync_state: "locally_modified"} = entry) do
+    replaced =
+      for field <- replace_fields_for(entry), field != :sync_state do
+        {field, dynamic([_e], fragment("EXCLUDED.?", identifier(^Atom.to_string(field))))}
+      end
+
+    state =
+      dynamic(
+        [e],
+        fragment(
+          "CASE WHEN ? = 'locally_created' THEN ? ELSE EXCLUDED.sync_state END",
+          e.sync_state,
+          e.sync_state
+        )
+      )
+
+    from(e in ProviderCalendarEventSchema, update: [set: ^[{:sync_state, state} | replaced]])
+  end
+
+  defp on_conflict(entry), do: {:replace, replace_fields_for(entry)}
 
   defp replace_fields_for(entry) do
     entry |> Map.keys() |> Enum.reject(&(&1 in @identity_fields))

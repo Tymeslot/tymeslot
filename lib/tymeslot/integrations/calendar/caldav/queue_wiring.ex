@@ -23,7 +23,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
 
     * `:create` → `sync_state: "locally_created"`; row carries the full
                   `event_data` so `OfflineQueue` can reconstruct the PUT.
-    * `:update` → `sync_state: "locally_modified"`; same payload.
+    * `:update` → `sync_state: "locally_modified"`; same payload. A row still
+                  waiting to be created takes the payload and stays
+                  `"locally_created"` (`QueueQueries.upsert_queue_entry/1`).
     * `:delete` → `sync_state: "locally_deleted"`; minimum fields only —
                   a DELETE only needs the uid and the cached href.
   """

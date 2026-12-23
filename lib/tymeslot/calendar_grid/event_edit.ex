@@ -338,10 +338,34 @@ defmodule Tymeslot.CalendarGrid.EventEdit do
            |> scope_merged_fields(event, changes)
            |> ExchangeItem.put_changed_fields(event, changes)
            |> address.() do
-      write_to_provider(user_id, event, updated, payload, retry, answered)
+      if awaiting_create?(stored, updated, retry),
+        do: join_waiting_create(user_id, stored, updated, payload),
+        else: write_to_provider(user_id, event, updated, payload, retry, answered)
     else
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end
+  end
+
+  # An event whose create is still queued is on no server yet, so an update
+  # could only be answered with "not found". One the edit makes a series
+  # cannot be queued (`queue_retry/5`), and is left to that answer.
+  defp awaiting_create?(%{sync_state: "locally_created"}, updated, :queue_recoverable),
+    do: not Series.member?(updated)
+
+  defp awaiting_create?(_stored, _updated, _retry), do: false
+
+  # The queued create takes the edit along, and a sync is asked for to send it.
+  defp join_waiting_create(user_id, stored, updated, payload) do
+    retry = queue_retry(:queue_recoverable, user_id, updated, payload, :awaiting_create)
+
+    if retry == :queued,
+      do:
+        SeriesEdit.request_sync_unless_backing_off(
+          stored.provider,
+          stored.calendar_integration_id
+        )
+
+    {:error, %{reason: :awaiting_create, retry: retry}}
   end
 
   defp recurrence_scope!(opts) do
