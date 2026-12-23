@@ -11,9 +11,13 @@ import { WeekGridScroll } from "../hooks/week_grid_scroll"
 import { ClampedText } from "../hooks/clamped_text"
 import { RhythmVideo, QuillVideo, BackgroundMotionToggle } from "../video_hooks"
 import { installRevealIntoView } from "../reveal_into_view"
+import { installFocusFirstError } from "../focus_first_error"
 
 // `JS.dispatch("tymeslot:reveal", ...)` from a booking page's templates.
 installRevealIntoView()
+
+// `push_event(socket, "focus-first-error", ...)` after a refused submit.
+installFocusFirstError()
 
 // Define public-specific hooks
 // (RecaptchaV3 is already registered in CoreHooks and inherited via initializeBundle)

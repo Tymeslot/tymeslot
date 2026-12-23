@@ -244,11 +244,18 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
           placeholder="+44 7700 900123"
           autocomplete="tel"
           phx-debounce="300"
+          aria-invalid={@location_error && "true"}
+          aria-describedby={@location_error && "location-error"}
           data-testid="location-phone"
         />
       </form>
 
-      <p :if={@location_error} class="location-field__error" data-testid="location-error">
+      <p
+        :if={@location_error}
+        id="location-error"
+        class="location-field__error"
+        data-testid="location-error"
+      >
         {@location_error}
       </p>
     </div>

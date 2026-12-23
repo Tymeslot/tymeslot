@@ -218,7 +218,10 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
           {question.definition["help_text"]}
         </p>
 
-        <div class={["paper-question__input", question.error && "paper-question__input--invalid"]}>
+        <div
+          class={["paper-question__input", question.error && "paper-question__input--invalid"]}
+          data-invalid={question.error != nil}
+        >
           <InputRenderer.render
             definition={question.definition}
             value={question.value}

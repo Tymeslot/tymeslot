@@ -58,7 +58,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
         # picker rather than as a flash, and never dispatched, so no meeting
         # is created half-addressed.
         {:error, socket} ->
-          {:noreply, assign(socket, :submitting, false)}
+          {:noreply, socket |> assign(:submitting, false) |> focus_first_error()}
       end
     end
   end
@@ -106,9 +106,14 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
         {:noreply, transition_fun.(socket, :confirmation, %{})}
 
       {:error, socket} ->
-        {:noreply, assign(socket, :submitting, false)}
+        {:noreply, socket |> assign(:submitting, false) |> focus_first_error()}
     end
   end
+
+  # A refused submit moves the focus to the first field it refused, which may
+  # be out of view above the button (`assets/js/focus_first_error.js`). A
+  # refusal that names no field leaves the focus where it is.
+  defp focus_first_error(socket), do: LiveView.push_event(socket, "focus-first-error", %{})
 
   @doc """
   Recovers from a lost slot race: drops the stale time, returns to the moment
