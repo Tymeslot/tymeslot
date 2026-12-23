@@ -16,9 +16,12 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.WorkerTestHelpers, only: [insert_unhealthy_health_row: 4]
 
   alias Ecto.Changeset
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Errors
   alias Tymeslot.FreeBusy
@@ -37,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Profiles.ProfileQueries
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarCachePruneWorker
   alias Tymeslot.Workers.EmailWorker
@@ -76,6 +80,35 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
       )
 
     row |> Changeset.change(changes) |> Repo.update!()
+  end
+
+  # The first calendar, which the probe asks, only shows; the second blocks.
+  defp two_calendars(user) do
+    insert(:calendar_integration,
+      user: user,
+      provider: "caldav",
+      base_url: "https://dav.example.com",
+      calendar_paths: ["/cal/show/", "/cal/work/"],
+      calendar_list: [
+        %{id: "/cal/show/", path: "/cal/show/", selected: true, blocks_availability: false},
+        %{id: "/cal/work/", path: "/cal/work/", selected: true}
+      ],
+      updated_at: DateTime.add(DateTime.utc_now(:second), -1, :day)
+    )
+  end
+
+  # A server whose calendars answer a read with the status `status_of` gives
+  # for their path, or, for nil, as empty ones.
+  defp serve(status_of) do
+    with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+    with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      case status_of.(conn.request_path) do
+        nil -> CalDAVAccountStub.serve(conn, %{})
+        status -> Conn.send_resp(conn, status, "")
+      end
+    end)
   end
 
   defp pause(user, integration) do
@@ -149,6 +182,54 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
 
       assert :ok = AutoPause.run()
       assert %{is_active: true, paused_by_system_at: nil} = Repo.reload!(integration)
+    end
+
+    test "not one the booking page reads, though its first calendar fails the probe", ctx do
+      integration = two_calendars(ctx.user)
+      serve(fn "/cal/work/" -> nil end)
+      over_threshold(ctx.user, integration)
+
+      assert :ok = AutoPause.run()
+
+      assert Repo.reload!(integration).paused_by_system_at == nil
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "one whose blocking calendar the booking page cannot read", ctx do
+      integration = two_calendars(ctx.user)
+      serve(fn "/cal/work/" -> 500 end)
+      over_threshold(ctx.user, integration)
+
+      assert :ok = AutoPause.run()
+      assert %{paused_by_system_at: %DateTime{}} = Repo.reload!(integration)
+    end
+
+    test "not one its owner switched off and on while the run was reading it", ctx do
+      integration = two_calendars(ctx.user)
+
+      serve(fn "/cal/work/" ->
+        if Repo.reload!(integration).updated_at == integration.updated_at do
+          for _off_then_on <- 1..2,
+              do: {:ok, _toggled} = OwnerActions.toggle_integration(ctx.user.id, integration.id)
+        end
+
+        500
+      end)
+
+      over_threshold(ctx.user, integration)
+
+      assert :ok = AutoPause.run()
+
+      assert %{is_active: true, paused_by_system_at: nil} = Repo.reload!(integration)
+      assert all_enqueued(worker: EmailWorker) == []
+    end
+
+    test "not one written since the run last read it", %{user: user} do
+      integration = insert(:calendar_integration, user: user, provider: "caldav")
+      read_before = %{integration | updated_at: DateTime.add(integration.updated_at, -1, :second)}
+
+      assert {:error, :changed} = Management.pause_integration(read_before)
+      assert Repo.reload!(integration).paused_by_system_at == nil
     end
 
     test "a feed whose syncs alone fail", %{user: user} do

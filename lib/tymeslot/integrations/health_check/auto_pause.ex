@@ -42,10 +42,12 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
     * One awaiting reconnection (`needs_reauth`): its owner has been told to
       reconnect it (`CalendarIntegrationQueries.pausable_query/0`).
 
-    * One read live whose probe still passes (`Monitor.probe_failing?/1`).
-      Failed syncs alone make it unhealthy, but the booking page does not read
-      what they sync, and may be showing correct times that a pause would
-      withdraw.
+    * One read live that the booking page can still read, whose correct times
+      a pause would withdraw. Its probe passing (`Monitor.probe_failing?/1`)
+      says so: failed syncs alone make it unhealthy, but the page does not
+      read what they sync. So does a read made as the page makes it
+      (`EventFetcher.readable?/1`): the probe asks one calendar, which may be
+      one that does not block, in another way than the page reads.
 
   ## Why pause and not delete
 
@@ -70,6 +72,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
@@ -117,12 +120,15 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
   end
 
   defp pause_one(type, row, calendar_cutoff, hard_failure_threshold) do
-    # The health state is read again immediately before pausing, to guard
-    # against the race where a probe or the owner reset the row after
-    # list_pausable returned the stale unhealthy snapshot.
-    with {:ok, integration} <- fetch_pausable_integration(type, row.integration_id),
+    # Both are read again immediately before pausing, after the availability
+    # read, which takes time and may itself refresh a token: a probe or the
+    # owner may have reset the row since `list_pausable` returned it, and the
+    # pause refuses an integration written since it was read.
+    with {:ok, candidate} <- fetch_pausable_integration(type, row.integration_id),
+         :ok <- unreadable(type, candidate, row),
+         {:ok, integration} <- fetch_pausable_integration(type, row.integration_id),
          {:ok, fresh_row} <- IntegrationHealthStateQueries.get(type, row.integration_id),
-         :ok <- still_pausable(type, integration, fresh_row) do
+         :ok <- still_unhealthy(fresh_row) do
       trigger = pause_trigger(fresh_row, calendar_cutoff, hard_failure_threshold)
       pause_and_notify(type, integration, fresh_row, trigger)
     else
@@ -140,14 +146,21 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
     end
   end
 
-  defp still_pausable(:calendar, %{provider: provider}, %{status: :unhealthy} = row) do
-    if ProviderConfig.cached_availability?(provider) or Monitor.probe_failing?(row),
-      do: :ok,
-      else: {:skip, :still_readable}
+  # A calendar read from the event cache keeps blocking while paused, so only
+  # one read live has times to withdraw.
+  defp unreadable(:calendar, %{provider: provider} = integration, row) do
+    cond do
+      ProviderConfig.cached_availability?(provider) -> :ok
+      not Monitor.probe_failing?(row) -> {:skip, :still_readable}
+      EventFetcher.readable?(integration) -> {:skip, :still_readable}
+      true -> :ok
+    end
   end
 
-  defp still_pausable(:video, _integration, %{status: :unhealthy}), do: :ok
-  defp still_pausable(_type, _integration, _recovered), do: {:skip, :recovered}
+  defp unreadable(:video, _integration, _row), do: :ok
+
+  defp still_unhealthy(%{status: :unhealthy}), do: :ok
+  defp still_unhealthy(_recovered), do: {:skip, :recovered}
 
   defp pause_and_notify(type, integration, row, trigger) do
     case pause(type, integration) do
@@ -163,6 +176,15 @@ defmodule Tymeslot.Integrations.HealthCheck.AutoPause do
         Telemetry.auto_paused(type, paused.provider, trigger)
         schedule_email(type, paused, row.user_id, days_unhealthy(row))
         :ok
+
+      {:error, :changed} ->
+        Logger.info("Skipping auto-pause",
+          type: type,
+          integration_id: integration.id,
+          reason: :changed
+        )
+
+        :skip
 
       {:error, reason} ->
         Logger.error("Failed to auto-pause integration",

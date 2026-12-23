@@ -149,10 +149,12 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   a user's own toggle.
 
   Acts on the row as it stands: one its owner has switched off is left as it
-  is.
+  is, and one written since `integration` was read, as by a reconnect or a
+  toggle that held the lock, is `{:error, :changed}`, since the failures that
+  led to the pause may be over.
   """
   @spec pause_integration(CalendarIntegrationSchema.t()) ::
-          {:ok, CalendarIntegrationSchema.t()} | {:error, any()}
+          {:ok, CalendarIntegrationSchema.t()} | {:error, :changed | :not_found | term()}
   def pause_integration(%CalendarIntegrationSchema{} = integration) do
     PrimaryElection.under_lock(integration.user_id, fn ->
       primary_id = PrimaryElection.stored_primary_id(integration.user_id)
@@ -195,10 +197,16 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     end
   end
 
-  defp mark_stored(integration) do
+  defp mark_stored(%{updated_at: read_at} = integration) do
     case CalendarIntegrationQueries.reload(integration) do
-      nil -> {:error, :not_found}
-      stored -> CalendarIntegrationActivationQueries.mark_paused_by_system(stored)
+      nil ->
+        {:error, :not_found}
+
+      %{updated_at: ^read_at} = stored ->
+        CalendarIntegrationActivationQueries.mark_paused_by_system(stored)
+
+      _written_since ->
+        {:error, :changed}
     end
   end
 
