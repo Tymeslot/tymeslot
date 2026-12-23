@@ -16,6 +16,7 @@ defmodule Tymeslot.Slack.MessageBuilder do
   alias Tymeslot.Meetings.AttendeeName
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingLinks
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.BookingDetails
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Utils.DateTimeUtils
@@ -43,11 +44,14 @@ defmodule Tymeslot.Slack.MessageBuilder do
   (`Tymeslot.BookingSeries.Automation`); a series event counts its
   sessions from it, and names the first of them, which `meeting` is. A
   package arrives on the same events and is worded as its dates.
-  """
-  @spec build_blocks(String.t(), map(), String.t(), map() | nil) :: [map()]
-  def build_blocks(event_type, meeting, timezone, series \\ nil)
 
-  def build_blocks(@series_created, meeting, timezone, series) do
+  `acted_by` is who cancelled or moved the meeting; without it the message
+  says only what happened.
+  """
+  @spec build_blocks(String.t(), map(), String.t(), map() | nil, Actor.t() | nil) :: [map()]
+  def build_blocks(event_type, meeting, timezone, series \\ nil, acted_by \\ nil)
+
+  def build_blocks(@series_created, meeting, timezone, series, _acted_by) do
     {title, booked} = booked_wording(series)
 
     base = [
@@ -64,21 +68,23 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@series_cancelled, meeting, _timezone, series) do
+  def build_blocks(@series_cancelled, meeting, _timezone, series, acted_by) do
     {title, remaining, verb} = cancelled_wording(series)
 
-    [
+    base = [
       header(title),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s #{remaining} of " <>
           "*#{escape(type_name(meeting))}* #{verb} cancelled"
       ),
       divider(),
-      section_cancellation(meeting)
+      section_cancellation(meeting, acted_by)
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@series_requested, meeting, timezone, series) do
+  def build_blocks(@series_requested, meeting, timezone, series, _acted_by) do
     base = [
       header("New series request"),
       section_text(
@@ -93,8 +99,8 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@series_declined, meeting, _timezone, series) do
-    [
+  def build_blocks(@series_declined, meeting, _timezone, series, _acted_by) do
+    base = [
       header("Series request declined"),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s request for #{session_count(series)} sessions of " <>
@@ -103,10 +109,12 @@ defmodule Tymeslot.Slack.MessageBuilder do
       divider(),
       section_decline(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@series_request_expired, meeting, _timezone, series) do
-    [
+  def build_blocks(@series_request_expired, meeting, _timezone, series, _acted_by) do
+    base = [
       header("Series request expired"),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s request for #{session_count(series)} sessions of " <>
@@ -115,9 +123,11 @@ defmodule Tymeslot.Slack.MessageBuilder do
       divider(),
       section_expired()
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@created, meeting, timezone, _series) do
+  def build_blocks(@created, meeting, timezone, _series, _acted_by) do
     base = [
       header(created_header(meeting)),
       section_summary(meeting),
@@ -129,28 +139,31 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@cancelled, meeting, _timezone, _series) do
-    [
+  def build_blocks(@cancelled, meeting, timezone, _series, acted_by) do
+    base = [
       header("Booking cancelled"),
       section_summary(meeting),
       divider(),
-      section_cancellation(meeting)
+      section_details(meeting, timezone),
+      section_cancellation(meeting, acted_by)
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@rescheduled, meeting, timezone, _series) do
+  def build_blocks(@rescheduled, meeting, timezone, _series, acted_by) do
     base = [
       header("Booking rescheduled"),
       section_summary(meeting),
       divider(),
-      section_reschedule(meeting, timezone)
+      section_reschedule(meeting, timezone, acted_by)
       | details_sections(meeting)
     ]
 
     append_actions(base, meeting)
   end
 
-  def build_blocks(@requested, meeting, timezone, _series) do
+  def build_blocks(@requested, meeting, timezone, _series, _acted_by) do
     base = [
       header("New booking request"),
       section_summary(meeting),
@@ -162,25 +175,31 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@declined, meeting, _timezone, _series) do
-    [
+  def build_blocks(@declined, meeting, timezone, _series, _acted_by) do
+    base = [
       header("Booking request declined"),
       section_summary(meeting),
       divider(),
+      section_details(meeting, timezone),
       section_decline(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@request_expired, meeting, _timezone, _series) do
-    [
+  def build_blocks(@request_expired, meeting, timezone, _series, _acted_by) do
+    base = [
       header("Booking request expired"),
       section_summary(meeting),
       divider(),
+      section_details(meeting, timezone),
       section_expired()
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(event_type, meeting, _timezone, _series) do
+  def build_blocks(event_type, meeting, _timezone, _series, _acted_by) do
     base = [
       header("Meeting update"),
       section_summary(meeting),
@@ -309,10 +328,16 @@ defmodule Tymeslot.Slack.MessageBuilder do
     ]
   end
 
-  defp section_cancellation(meeting) do
+  defp section_cancellation(meeting, acted_by) do
     reason = cancellation_reason(meeting)
-    section_text("Cancelled.\n>#{escape(reason)}")
+    section_text("Cancelled#{acted_by(acted_by, meeting)}.\n>#{escape(reason)}")
   end
+
+  # The channel may be a team's, so the host is named as such.
+  defp acted_by(:attendee, meeting), do: " by *#{escape(attendee_name(meeting))}*"
+  defp acted_by(:host, _meeting), do: " by the host"
+  defp acted_by(:calendar, _meeting), do: " in the host's calendar"
+  defp acted_by(nil, _meeting), do: ""
 
   defp cancellation_reason(meeting) do
     case Map.get(meeting, :cancellation_reason) do
@@ -322,8 +347,9 @@ defmodule Tymeslot.Slack.MessageBuilder do
     end
   end
 
-  defp section_reschedule(meeting, timezone) do
-    section_text("New time: *#{format_time(meeting, timezone)}*")
+  defp section_reschedule(meeting, timezone, acted_by) do
+    moved = if acted_by, do: "Moved#{acted_by(acted_by, meeting)}.\n", else: ""
+    section_text(moved <> "New time: *#{format_time(meeting, timezone)}*")
   end
 
   defp section_request_details(meeting, timezone) do

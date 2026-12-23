@@ -251,6 +251,57 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
       refute has_element?(view, "[data-testid='confirmation-heading']")
     end
 
+    # A free booking stores its own status for its confirmation; a paid one
+    # says what its meeting type asks for.
+    @tag :capture_log
+    test "a paid request after a free booking is confirmed as a request",
+         %{conn: conn, profile: profile, user: user} do
+      insert(:meeting_type, user: user, name: "Free Chat", slug: "free-chat", is_active: true)
+
+      insert(:meeting_type,
+        user: user,
+        name: "Paid Request",
+        slug: "paid-request",
+        is_active: true,
+        payment_required: true,
+        price_cents: 5000,
+        requires_approval: true
+      )
+
+      StripeStub.expect(
+        :create_checkout_session,
+        1,
+        StripeStubResponses.checkout_session(
+          "cs_paid_request",
+          "https://checkout.stripe.com/cs_paid_request"
+        )
+      )
+
+      view = open_embedded(conn, profile)
+      attendee = %{name: "Pay Pat", email: "pat@example.com"}
+
+      BookingDriver.book(view, meeting_type: "free-chat", attendee: attendee)
+      assert :sys.get_state(view.pid).socket.assigns.meeting_status == :confirmed
+      refute render(view) =~ "has been sent."
+
+      BookingDriver.restart(view)
+      BookingDriver.book(view, meeting_type: "paid-request", until: :attendee)
+
+      view
+      |> form("form[phx-submit='submit']", %{
+        "booking" => %{"name" => "Pay Pat", "email" => "pat@example.com", "message" => ""}
+      })
+      |> render_submit()
+
+      _drain = :sys.get_state(view.pid)
+      meeting_id = :sys.get_state(view.pid).socket.assigns[:awaiting_payment_meeting].id
+      Phoenix.PubSub.broadcast(Tymeslot.PubSub, "meeting_payment:#{meeting_id}", :paid)
+      _drain = :sys.get_state(view.pid)
+
+      assert has_element?(view, "[data-testid='confirmation-heading']")
+      assert render(view) =~ ~r/your request (to .+ )?has been sent\./
+    end
+
     @tag :capture_log
     test "PubSub :expired sends the iframe back to the booking step with a flash",
          %{conn: conn, profile: profile, meeting_type: meeting_type} do

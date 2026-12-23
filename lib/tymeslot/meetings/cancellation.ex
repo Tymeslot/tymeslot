@@ -353,7 +353,7 @@ defmodule Tymeslot.Meetings.Cancellation do
             {:error, {:refund_failed, reason}}
         end
       after
-        Cancel.announce(cancelled)
+        Cancel.announce(cancelled, acted_by: :host)
       end
     end
   end
@@ -369,12 +369,17 @@ defmodule Tymeslot.Meetings.Cancellation do
       # A request still awaiting approval is withdrawn, not cancelled, and
       # runs no settlement: nothing of it was paid for as a seat.
       {:ok, withdrawn, nil} ->
-        Cancel.announce(withdrawn)
+        Cancel.announce(withdrawn, acted_by: :host)
         {:ok, withdrawn}
 
       {:ok, cancelled, settled} ->
         Cancel.abandon_seat_checkouts(cancelled, settled.released_holds)
-        Cancel.announce(cancelled, seat_refund: seat_refund(settled, refund?))
+
+        Cancel.announce(cancelled,
+          seat_refund: seat_refund(settled, refund?),
+          acted_by: :host
+        )
+
         {:ok, cancelled}
 
       {:error, _reason} = error ->

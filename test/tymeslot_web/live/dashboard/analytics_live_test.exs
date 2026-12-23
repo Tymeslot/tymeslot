@@ -8,9 +8,11 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Analytics.EventQueries
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarGrid
+  alias Tymeslot.Repo
 
   setup %{conn: conn} do
     setup_dashboard_user(%{conn: conn})
@@ -266,6 +268,27 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLiveTest do
       refute html =~ "linkedin"
       refute has_element?(view, "[data-testid='analytics-pro-badge']")
       assert has_element?(view, "button[phx-click='refresh']")
+    end
+  end
+
+  describe "when a query fails" do
+    # PostgreSQL refuses to bucket the days in a zone it does not know.
+    @tag :capture_log
+    test "says analytics are unavailable, and stays up", %{
+      conn: conn,
+      user: user,
+      profile: profile
+    } do
+      seed_visit(user, "linkedin", "hash-a")
+      profile |> Changeset.change(timezone: "Nowhere/Land") |> Repo.update!()
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/analytics")
+
+      assert render(view) =~ "Analytics are temporarily unavailable"
+      refute has_element?(view, "[data-testid='analytics-pro-badge']")
+
+      assert view |> element("button[phx-click='refresh']") |> render_click() =~
+               "Analytics are temporarily unavailable"
     end
   end
 

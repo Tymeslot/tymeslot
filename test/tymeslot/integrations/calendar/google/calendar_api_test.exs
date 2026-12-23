@@ -26,7 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
         )
 
       expect(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, headers, _opts ->
-        assert url == "https://www.googleapis.com/calendar/v3/users/me/calendarList"
+        assert url =~ "https://www.googleapis.com/calendar/v3/users/me/calendarList?"
 
         assert Enum.any?(headers, fn {k, v} ->
                  String.downcase(k) == "authorization" and v == "Bearer valid_token"
@@ -43,6 +43,57 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPITest do
       end)
 
       assert {:ok, [%{"id" => "primary"}]} = CalendarAPI.list_calendars(integration)
+    end
+
+    # A calendar missing from the list is taken for deleted and deselected.
+    test "reads every page of a long list" do
+      expect(Tymeslot.HTTPClientMock, :request, 2, fn :get, url, _body, _headers, _opts ->
+        assert query(url)["maxResults"] == "250"
+
+        case query(url)["pageToken"] do
+          nil -> page([%{"id" => "first"}], "page-2")
+          "page-2" -> page([%{"id" => "second"}, %{"id" => "third"}], nil)
+        end
+      end)
+
+      assert {:ok, [%{"id" => "first"}, %{"id" => "second"}, %{"id" => "third"}]} =
+               CalendarAPI.list_calendars(google_integration())
+    end
+
+    test "answers an error, never a partial list, when a later page fails" do
+      expect(Tymeslot.HTTPClientMock, :request, 2, fn :get, url, _body, _headers, _opts ->
+        case query(url)["pageToken"] do
+          nil -> page([%{"id" => "first"}], "page-2")
+          "page-2" -> {:ok, %Req.Response{status: 403, body: "{}"}}
+        end
+      end)
+
+      assert {:error, _type, _message} = CalendarAPI.list_calendars(google_integration())
+    end
+
+    test "refuses a list that never ends" do
+      stub(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+        page([%{"id" => "again"}], "next")
+      end)
+
+      assert {:error, :too_many_pages, _message} =
+               CalendarAPI.list_calendars(google_integration())
+    end
+
+    defp google_integration do
+      insert(:calendar_integration,
+        user: insert(:user),
+        provider: "google",
+        access_token_encrypted: Encryption.encrypt("valid_token"),
+        token_expires_at: DateTime.add(DateTime.utc_now(), 3600)
+      )
+    end
+
+    defp query(url), do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+    defp page(items, next_page_token) do
+      body = Jason.encode!(%{"items" => items, "nextPageToken" => next_page_token})
+      {:ok, %Req.Response{status: 200, body: body}}
     end
 
     test "handles unauthorized error and returns error atom" do

@@ -9,7 +9,6 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Cancel.Transition
   alias Tymeslot.Bookings.Policy
-  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -25,6 +24,7 @@ defmodule Tymeslot.Bookings.Cancel do
   alias Tymeslot.Meetings.ProviderRelease
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
 
   @external_cancellation_reason "Cancelled externally via calendar sync"
@@ -61,7 +61,9 @@ defmodule Tymeslot.Bookings.Cancel do
   it ran the side effects, so this call ran none.
 
   Accepts the same `opts` as `validate_cancellation/2`; see there for
-  `:caller`.
+  `:caller`. `:acted_by` (`Tymeslot.Notifications.Actor`) says who cancelled
+  where `:caller` does not: a signed-in host using the public link is held
+  to its rules, and still named as the one who cancelled.
   """
   @spec execute(Meeting.t(), keyword()) :: {:ok, Meeting.t()} | {:error, term()}
   def execute(%Meeting{} = meeting, opts \\ []) do
@@ -140,7 +142,8 @@ defmodule Tymeslot.Bookings.Cancel do
   def announce(%Meeting{} = meeting), do: send_cancellation_notifications(meeting)
 
   @doc """
-  As `announce/1`, for a group session the host cancelled:
+  As `announce/1`, saying who cancelled with `acted_by:`
+  (`Tymeslot.Notifications.Actor`). For a group session the host cancelled,
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) says
   whether its paid seats are being refunded, how many and how much, for
   the organiser's cancellation email. Participants are never told. A
@@ -149,9 +152,14 @@ defmodule Tymeslot.Bookings.Cancel do
   """
   @spec announce(Meeting.t(), [
           {:seat_refund, Tymeslot.Meetings.Cancellation.seat_refund() | nil}
+          | {:acted_by, Actor.t()}
         ]) :: :ok
-  def announce(%Meeting{} = meeting, opts),
-    do: send_cancellation_notifications(meeting, seat_refund_opts(opts[:seat_refund]))
+  def announce(%Meeting{} = meeting, opts) do
+    send_cancellation_notifications(
+      meeting,
+      seat_refund_opts(opts[:seat_refund]) ++ Keyword.take(opts, [:acted_by])
+    )
+  end
 
   @doc """
   Expires the checkouts of the seat holds a committed cancellation released
@@ -188,27 +196,30 @@ defmodule Tymeslot.Bookings.Cancel do
   # no callback ran.
   defp execute_permitted(meeting, opts, on_cancelled) do
     announce? = Keyword.get(opts, :announce, true)
+    acted_by = Keyword.get_lazy(opts, :acted_by, fn -> Actor.from_caller(opts[:caller]) end)
 
     if MeetingState.awaiting_approval?(meeting) do
-      with {:ok, released} <- withdraw_held_request(meeting, announce?),
+      with {:ok, released} <- withdraw_held_request(meeting, announce?, acted_by),
            do: {:ok, released, nil}
     else
-      cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts)
+      cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by, opts)
     end
   end
 
-  defp maybe_announce(meeting, true), do: send_cancellation_notifications(meeting)
-  defp maybe_announce(_meeting, false), do: :ok
+  defp maybe_announce(meeting, true, acted_by), do: announce(meeting, acted_by: acted_by)
+  defp maybe_announce(_meeting, false, _acted_by), do: :ok
 
-  defp withdraw_held_request(meeting, announce?) do
+  defp withdraw_held_request(meeting, announce?, acted_by) do
     Logger.info("Withdrawing held booking request",
       meeting_id: meeting.id
     )
 
     announce? = announce? and announces_withdrawal?(meeting)
 
-    with {:ok, released} <- withdraw(meeting, []),
-         :ok <- maybe_announce(released, announce?) do
+    withdrawn_by = if acted_by == :host, do: :organizer, else: :attendee
+
+    with {:ok, released} <- withdraw(meeting, withdrawn_by: withdrawn_by),
+         :ok <- maybe_announce(released, announce?, acted_by) do
       {:ok, released}
     else
       {:error, :already_cancelled} = error ->
@@ -224,18 +235,18 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, opts) do
+  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by, opts) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
-    by = Telemetry.cancelled_by(opts[:caller])
+    by = if acted_by == :host, do: :host, else: :booker
     guard = Keyword.get(opts, :guard, fn -> :ok end)
 
     with {:ok, updated_meeting, settled} <-
            Transition.cancel(meeting, nil, on_cancelled, by, guard),
          :ok <- ProviderRelease.release_event_and_room(updated_meeting),
-         :ok <- maybe_announce(updated_meeting, announce?) do
+         :ok <- maybe_announce(updated_meeting, announce?, acted_by) do
       {:ok, updated_meeting, settled}
     end
   end
@@ -414,7 +425,7 @@ defmodule Tymeslot.Bookings.Cancel do
              cancellation_reason: @external_cancellation_reason,
              withdrawn_by: :calendar
            ),
-         :ok <- maybe_announce(released, announce?) do
+         :ok <- maybe_announce(released, announce?, :calendar) do
       {:ok, released}
     else
       {:error, :already_cancelled} = error ->
@@ -444,7 +455,11 @@ defmodule Tymeslot.Bookings.Cancel do
            ),
          :ok <- abandon_seat_checkouts(updated_meeting, released_holds(settled)),
          :ok <- ProviderRelease.release_room(updated_meeting),
-         :ok <- announce(updated_meeting, seat_refund: seat_refund_external(settled)) do
+         :ok <-
+           announce(updated_meeting,
+             seat_refund: seat_refund_external(settled),
+             acted_by: :calendar
+           ) do
       {:ok, updated_meeting}
     end
   end

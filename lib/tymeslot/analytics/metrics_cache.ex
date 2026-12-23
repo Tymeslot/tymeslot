@@ -31,8 +31,12 @@ defmodule Tymeslot.Analytics.MetricsCache do
   the result for the default TTL. The user id keeps each organizer's data
   isolated; the time zone is part of the key because the visits-by-day series
   is bucketed in it, so a zone change must not be served the old buckets.
+
+  A `fun` that raises answers `{:error, :computation_failed}`.
   """
-  @spec fetch(integer(), pos_integer(), String.t(), (-> result)) :: result when result: var
+  @spec fetch(integer(), pos_integer(), String.t(), (-> result)) ::
+          result | {:error, :computation_failed}
+        when result: var
   def fetch(user_id, range_days, time_zone, fun)
       when is_integer(user_id) and is_integer(range_days) and is_binary(time_zone) do
     get_or_compute(key(user_id, range_days, time_zone), fun)

@@ -61,8 +61,8 @@ defmodule Tymeslot.Notifications.BookingDetails do
 
   defp people(_meeting), do: nil
 
-  # A video meeting's location is its room link, which the channels already
-  # offer as a button or link of their own.
+  # A video meeting's location is its room link. Telegram offers it as a link
+  # of its own; Slack leaves it out, since its channels are often shared.
   defp location(%{location_kind: :video}), do: nil
   defp location(meeting), do: present(Map.get(meeting, :location), @max_location_length)
 

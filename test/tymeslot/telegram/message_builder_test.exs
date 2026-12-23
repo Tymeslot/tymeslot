@@ -88,6 +88,23 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
 
       refute Enum.join([booked, cancelled, one]) =~ ~r/series|session/i
     end
+
+    test "a cancelled package names who cancelled it, still as dates" do
+      package = %{"mode" => "package", "count" => 4}
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      build =
+        &MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, &1, &2)
+
+      assert build.(package, :attendee) =~
+               "<b>John Smith</b> cancelled their 4 remaining dates of <i>Pottery course</i>"
+
+      assert build.(package, :host) =~
+               "The host cancelled <b>John Smith</b>'s 4 remaining dates of <i>Pottery course</i>"
+
+      assert build.(last, :calendar) =~
+               "'s last remaining date of <i>Pottery course</i> was cancelled in the host's calendar"
+    end
   end
 
   describe "build_message/3 for a meeting the host manages" do
@@ -121,6 +138,55 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
 
       assert msg =~ "<b>John Smith</b> booked <i>30-minute intro call</i>"
       assert msg =~ "john@example.com"
+    end
+
+    test "an ordinary booking cancelled or moved names who did it" do
+      build = &MessageBuilder.build_message(&1, @meeting, @timezone, nil, &2)
+      title = "<i>30-minute intro call</i>"
+
+      assert build.("meeting.cancelled", :attendee) =~ "<b>John Smith</b> cancelled #{title}\n"
+
+      assert build.("meeting.cancelled", :host) =~
+               "The host cancelled #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.cancelled", :calendar) =~
+               "Cancelled in the host's calendar: #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :attendee) =~ "<b>John Smith</b> moved #{title}\n"
+
+      assert build.("meeting.rescheduled", :host) =~
+               "The host moved #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :calendar) =~
+               "Moved in the host's calendar: #{title} with <b>John Smith</b>"
+    end
+
+    test "the rest of a series cancelled names who did it" do
+      build =
+        &MessageBuilder.build_message(
+          "meeting.series_cancelled",
+          @meeting,
+          @timezone,
+          %{"count" => 3},
+          &1
+        )
+
+      assert build.(:attendee) =~ "<b>John Smith</b> cancelled their 3 remaining sessions"
+      assert build.(:host) =~ "The host cancelled <b>John Smith</b>'s 3 remaining sessions"
+      assert build.(:calendar) =~ "were cancelled in the host's calendar"
+      assert build.(nil) =~ ~r/<b>John Smith<\/b>'s 3 remaining sessions of .* were cancelled\n/
+    end
+
+    # A job queued without an actor, as those of an older release are.
+    test "a cancellation or move by nobody in particular does not blame the attendee" do
+      cancelled = MessageBuilder.build_message("meeting.cancelled", @meeting, @timezone)
+      moved = MessageBuilder.build_message("meeting.rescheduled", @meeting, @timezone)
+
+      assert cancelled =~ "Cancelled <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute cancelled =~ "</b> cancelled"
+
+      assert moved =~ "Moved <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute moved =~ "</b> moved"
     end
 
     test "a poll-confirmed one names its guest, with the address beneath" do

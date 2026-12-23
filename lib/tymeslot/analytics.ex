@@ -178,7 +178,7 @@ defmodule Tymeslot.Analytics do
           devices: [map()]
         }
 
-  @type dashboard_error :: :disabled | Features.access_error()
+  @type dashboard_error :: :disabled | :metrics_unavailable | Features.access_error()
 
   @doc """
   The organizer's dashboard metrics over the last `range_days` days, ending now.
@@ -198,9 +198,8 @@ defmodule Tymeslot.Analytics do
   def dashboard_metrics(user_id, range_days, time_zone)
       when is_integer(user_id) and is_integer(range_days) and range_days > 0 and
              is_binary(time_zone) do
-    with :ok <- authorise_dashboard(user_id) do
-      {:ok, fetch_dashboard_metrics(user_id, range_days, time_zone)}
-    end
+    with :ok <- authorise_dashboard(user_id),
+         do: fetch_dashboard_metrics(user_id, range_days, time_zone)
   end
 
   @doc """
@@ -214,7 +213,7 @@ defmodule Tymeslot.Analytics do
              is_binary(time_zone) do
     with :ok <- authorise_dashboard(user_id) do
       MetricsCache.invalidate(user_id, range_days, time_zone)
-      {:ok, fetch_dashboard_metrics(user_id, range_days, time_zone)}
+      fetch_dashboard_metrics(user_id, range_days, time_zone)
     end
   end
 
@@ -225,22 +224,29 @@ defmodule Tymeslot.Analytics do
   end
 
   defp fetch_dashboard_metrics(user_id, range_days, time_zone) do
-    MetricsCache.fetch(user_id, range_days, time_zone, fn ->
-      to = Clock.utc_now()
-      from = DateTime.add(to, -range_days * 86_400, :second)
+    compute = fn -> compute_dashboard_metrics(user_id, range_days, time_zone) end
 
-      %{
-        from: from,
-        to: to,
-        visits: count_visits(user_id, from, to),
-        unique_visitors: count_unique_visitors(user_id, from, to),
-        bookings: count_bookings(user_id, from, to),
-        converting_visitors: count_converting_visitors(user_id, from, to),
-        visits_by_day: visits_by_day(user_id, from, to, time_zone),
-        sources: attribution_table(user_id, from, to),
-        devices: device_breakdown(user_id, from, to)
-      }
-    end)
+    case MetricsCache.fetch(user_id, range_days, time_zone, compute) do
+      {:error, :computation_failed} -> {:error, :metrics_unavailable}
+      metrics -> {:ok, metrics}
+    end
+  end
+
+  defp compute_dashboard_metrics(user_id, range_days, time_zone) do
+    to = Clock.utc_now()
+    from = DateTime.add(to, -range_days * 86_400, :second)
+
+    %{
+      from: from,
+      to: to,
+      visits: count_visits(user_id, from, to),
+      unique_visitors: count_unique_visitors(user_id, from, to),
+      bookings: count_bookings(user_id, from, to),
+      converting_visitors: count_converting_visitors(user_id, from, to),
+      visits_by_day: visits_by_day(user_id, from, to, time_zone),
+      sources: attribution_table(user_id, from, to),
+      devices: device_breakdown(user_id, from, to)
+    }
   end
 
   @spec count_visits(integer(), DateTime.t(), DateTime.t()) :: non_neg_integer()

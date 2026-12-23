@@ -65,19 +65,54 @@ defmodule Tymeslot.Security.RateLimiterRefusalLoggingTest do
     assert refusal_log(:meeting_cancel) =~ "Rate limit exceeded"
   end
 
+  describe "whom a refusal names" do
+    test "a visitor's IP address is logged as its network" do
+      assert logged_identifier("203.0.113.9") == "203.0.113.0/24"
+      assert logged_identifier("2001:db8:1:2:3:4:5:6") == "2001:db8:1::/48"
+    end
+
+    test "an email address is masked" do
+      refute logged_identifier("grace.hopper@example.com") =~ "grace.hopper"
+    end
+
+    test "a key that names no address stays readable" do
+      assert logged_identifier("user:4711") == "user:4711"
+    end
+
+    test "each address still has a budget of its own" do
+      spend(:meeting_cancel, "198.51.100.7")
+
+      assert {:error, :rate_limited, _message} =
+               RateLimiter.check(:meeting_cancel, "198.51.100.7")
+
+      assert :ok = RateLimiter.check(:meeting_cancel, "198.51.100.8")
+    end
+  end
+
+  defp logged_identifier(key) do
+    assert [%{meta: %{identifier_masked: identifier}}] = refusal_events(:meeting_cancel, key)
+    identifier
+  end
+
+  defp refusal_log(name) do
+    name
+    |> refusal_events(key_for(Limits.fetch!(name)[:scope]))
+    |> Enum.map_join("\n", &LogCapture.message_text(&1.msg))
+  end
+
   # Spends the limit's whole budget quietly, then captures what the refusal
   # itself logs.
-  defp refusal_log(name) do
-    entry = Limits.fetch!(name)
-    key = key_for(entry[:scope])
-
-    for _i <- 1..smallest_limit(entry), do: :ok = RateLimiter.check(name, key)
+  defp refusal_events(name, key) do
+    spend(name, key)
 
     LogCapture.with_capture([level: :warning, scope: :test], fn ->
       assert {:error, :rate_limited, _message} = RateLimiter.check(name, key)
-
-      Enum.map_join(LogCapture.drain(), "\n", &LogCapture.message_text(&1.msg))
+      LogCapture.drain()
     end)
+  end
+
+  defp spend(name, key) do
+    for _i <- 1..smallest_limit(Limits.fetch!(name)), do: :ok = RateLimiter.check(name, key)
   end
 
   defp smallest_limit(entry) do

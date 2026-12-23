@@ -6,6 +6,7 @@ defmodule Tymeslot.Security.RateLimiter.Helpers do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Security.IPNormaliser
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.SecurityLogger
 
@@ -179,14 +180,18 @@ defmodule Tymeslot.Security.RateLimiter.Helpers do
   defp from_minutes(minutes), do: {minutes, :minute}
 
   # Callers pass an email on the account-keyed buckets and an IP address or a
-  # user id on the rest. Anything address-shaped is masked; an address that
-  # will not parse is dropped rather than logged verbatim, so a malformed
-  # value cannot slip through as "not an email".
+  # user id on the rest. Anything email-shaped is masked; an email that will
+  # not parse is dropped rather than logged verbatim, so a malformed value
+  # cannot slip through as "not an email". An IP address is logged as its
+  # network; user ids and keys such as `user:42` stay readable.
   defp mask_identifier(identifier) when is_binary(identifier) do
     if String.contains?(identifier, "@") do
       SecurityLogger.mask_email(identifier) || "[REDACTED]"
     else
-      identifier
+      case IPNormaliser.truncate_for_log(identifier) do
+        {:ok, network} -> network
+        :error -> identifier
+      end
     end
   end
 

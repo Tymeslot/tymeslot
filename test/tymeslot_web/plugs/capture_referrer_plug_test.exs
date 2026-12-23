@@ -7,6 +7,8 @@ defmodule TymeslotWeb.Plugs.CaptureReferrerPlugTest do
   @moduletag :analytics
 
   alias Plug.Test, as: PlugTest
+  alias Tymeslot.Analytics.UtmExtractor
+  alias Tymeslot.BookingTestHelpers
   alias TymeslotWeb.Plugs.CaptureReferrerPlug
 
   @session_key "scheduling_referrer"
@@ -32,11 +34,32 @@ defmodule TymeslotWeb.Plugs.CaptureReferrerPlugTest do
     if referer, do: put_req_header(conn, "referer", referer), else: conn
   end
 
+  # The session is a cookie, which is only written, and only found too large,
+  # as the response is sent.
+  test "a booking page opens for a visitor coming from a very long address", %{conn: conn} do
+    BookingTestHelpers.seed_booking_account("1", "long-referrer-host", "Etc/UTC")
+    referrer = "https://links.example.org/?next=" <> String.duplicate("a", 3_500)
+
+    conn = conn |> put_req_header("referer", referrer) |> get("/long-referrer-host")
+
+    assert html_response(conn, 200)
+    assert get_session(conn, @session_key) == "https://links.example.org"
+  end
+
   describe "call/2" do
-    test "captures a cross-origin referrer on the initial GET" do
+    test "captures the origin of a cross-origin referrer on the initial GET" do
       conn = "https://www.google.com/search?q=tymeslot" |> build() |> CaptureReferrerPlug.call([])
 
-      assert get_session(conn, @session_key) == "https://www.google.com/search?q=tymeslot"
+      referrer = get_session(conn, @session_key)
+      assert referrer == "https://www.google.com"
+      assert UtmExtractor.referrer_host(referrer) == "www.google.com"
+    end
+
+    test "skips a host longer than a host name can be" do
+      conn =
+        "https://#{String.duplicate("a", 254)}/" |> build() |> CaptureReferrerPlug.call([])
+
+      assert get_session(conn, @session_key) == nil
     end
 
     test "uses first-touch semantics: an existing referrer is never overwritten" do

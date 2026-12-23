@@ -1,7 +1,7 @@
 import Config
 
 # Configure environment
-config :tymeslot, environment: :test, video_room_backoff_base_ms: 0
+config :tymeslot, environment: :test
 
 # The verify-email resend countdown is driven by tests sending its tick
 # message; a real one-second tick firing alongside makes counts flaky.

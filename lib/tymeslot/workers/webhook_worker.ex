@@ -71,6 +71,10 @@ defmodule Tymeslot.Workers.WebhookWorker do
   }
   @refused_destinations Map.keys(@refused_destination_messages)
   @http_status_prefix "HTTP "
+
+  # `last_status` and `disabled_reason` hold 255 characters, including the
+  # prefix `DeliveryStatus` and `DisableReason` put before the reason.
+  @max_failure_text 200
   @gone "Webhook or meeting not found"
   @disabled "Webhook is disabled"
   @insufficient_plan "Insufficient plan"
@@ -423,9 +427,18 @@ defmodule Tymeslot.Workers.WebhookWorker do
         record_failure(webhook, job, reason, http_outcome(status, reason))
 
       {{:ok, _delivery}, {:error, reason}} ->
-        record_failure(webhook, job, to_string(reason), {:error, reason})
+        record_failure(webhook, job, failure_text(reason), {:error, reason})
     end
   end
+
+  # The reason as the webhook row stores it, cut to fit its columns.
+  defp failure_text(reason),
+    do: reason |> describe_failure() |> String.slice(0, @max_failure_text)
+
+  defp describe_failure(reason) when is_binary(reason), do: reason
+  defp describe_failure(reason) when is_atom(reason), do: Atom.to_string(reason)
+  defp describe_failure(reason) when is_exception(reason), do: Exception.message(reason)
+  defp describe_failure(reason), do: LogFormat.reason(reason)
 
   # A failure counts towards the failure limit once per delivery, when the
   # delivery ends: on a discard, or on the last attempt, after which Oban

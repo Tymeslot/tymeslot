@@ -9,9 +9,9 @@ defmodule Tymeslot.BookingSeries.Sessions do
 
   A session is one of:
 
-    * `:upcoming` - live and still to start, with the booker's own
-      reschedule and cancel links: the meeting's on a one-to-one series,
-      their seat's on a group one;
+    * `:upcoming` - live and still to start, or waiting for the booker to
+      pick a new time, with the booker's own reschedule and cancel links: the
+      meeting's on a one-to-one series, their seat's on a group one;
     * `:past` - started or over;
     * `:cancelled` - cancelled, a request that lapsed, or a seat given up;
     * `:awaiting_approval` - held for the host's decision. Within an open
@@ -216,8 +216,8 @@ defmodule Tymeslot.BookingSeries.Sessions do
       MeetingState.terminal?(meeting) -> :cancelled
       MeetingState.awaiting_approval?(meeting) -> :awaiting_approval
       MeetingState.awaiting_payment?(meeting) -> :awaiting_payment
-      DateTime.compare(meeting.start_time, now) != :gt -> :past
-      true -> :upcoming
+      MeetingState.still_to_come?(meeting, now) -> :upcoming
+      true -> :past
     end
   end
 

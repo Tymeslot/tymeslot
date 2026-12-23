@@ -207,6 +207,18 @@ defmodule Tymeslot.Meetings.MeetingState do
   end
 
   @doc """
+  Whether the meeting may still take place at `now`: it is not over, and it
+  either starts later or waits for the attendee to pick a new time, which they
+  may do past the original start until the request lapses.
+  """
+  @spec still_to_come?(Meeting.t() | map(), DateTime.t()) :: boolean()
+  def still_to_come?(%{start_time: start_time} = meeting, now) do
+    not terminal?(meeting) and
+      (DateTime.compare(start_time, now) == :gt or
+         (awaiting_new_time?(meeting) and not reschedule_request_lapsed?(meeting, now)))
+  end
+
+  @doc """
   Query-side counterpart of `reschedule_request_lapsed?/2` for requests still
   open: meetings awaiting a new time whose deadline has been reached at
   `now`, in a status an expiry may end. A booking still waiting on its

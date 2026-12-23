@@ -106,6 +106,44 @@ defmodule Tymeslot.Meetings.MeetingStateTest do
     end
   end
 
+  describe "still_to_come?/2" do
+    @now ~U[2026-03-10 12:00:00Z]
+
+    defp session(attrs) do
+      Map.merge(
+        %{status: :confirmed, start_time: ~U[2026-03-09 12:00:00Z], reschedule_requested_at: nil},
+        Map.new(attrs)
+      )
+    end
+
+    test "holds for a live meeting that starts later, and not once it has started" do
+      assert MeetingState.still_to_come?(session(start_time: ~U[2026-03-10 12:00:01Z]), @now)
+      refute MeetingState.still_to_come?(session(start_time: @now), @now)
+    end
+
+    test "holds past the start while the attendee may still pick a new time" do
+      asked = session(reschedule_requested_at: ~U[2026-03-08 12:00:00Z])
+
+      assert MeetingState.still_to_come?(asked, @now)
+      # The request lapses seven days after it was sent.
+      refute MeetingState.still_to_come?(asked, ~U[2026-03-15 12:00:00Z])
+    end
+
+    test "never holds for a meeting that is over" do
+      for status <- [:cancelled, :completed, :expired] do
+        refute MeetingState.still_to_come?(
+                 session(status: status, start_time: ~U[2026-04-01 12:00:00Z]),
+                 @now
+               )
+
+        refute MeetingState.still_to_come?(
+                 session(status: status, reschedule_requested_at: ~U[2026-03-08 12:00:00Z]),
+                 @now
+               )
+      end
+    end
+  end
+
   describe "slot_void?/1" do
     test "true when cancelled, regardless of reschedule_requested_at" do
       assert MeetingState.slot_void?(%{status: :cancelled, reschedule_requested_at: nil})

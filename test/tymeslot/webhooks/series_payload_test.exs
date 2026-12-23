@@ -379,6 +379,14 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
       assert [_one] = all_enqueued(worker: SlackWorker)
     end
 
+    test "one session's link, used by the signed-in host, withdraws it as the host" do
+      clear_automation_jobs()
+      [first | _rest] = sessions()
+
+      assert {:ok, _withdrawn} = Cancel.execute(first, acted_by: :host)
+      assert %{"acted_by" => "host"} = run_automation()
+    end
+
     test "Slack does not hear of an expiry long past", %{host: host, series: series} do
       clear_automation_jobs()
       insert(:slack_integration, user: host.user, events: ["meeting.series_request_expired"])
@@ -432,7 +440,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     assert length(cancelled) == 3
     assert deliveries("meeting.cancelled") == []
 
-    run_automation()
+    assert %{"acted_by" => "attendee"} = run_automation()
 
     assert deliveries("meeting.cancelled") == []
     assert [delivery] = deliveries("meeting.series_cancelled")
@@ -442,6 +450,20 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
 
     assert Enum.map(body["data"]["series"]["sessions"], & &1["status"]) ==
              ["cancelled", "cancelled", "cancelled"]
+  end
+
+  test "cancel all remaining by the host is told as the host's" do
+    host = host()
+    insert(:slack_integration, user: host.user, events: ["meeting.series_cancelled"])
+    assert {:ok, %{series: series}} = book(host, series_type(host), 3)
+    announce(series)
+    Repo.delete_all(Job)
+
+    assert {:ok, _result} =
+             BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+    assert %{"acted_by" => "host"} = run_automation()
+    assert [%{args: %{"acted_by" => "host"}}] = all_enqueued(worker: SlackWorker)
   end
 
   test "cancelling one session fires the usual cancel with series fields" do

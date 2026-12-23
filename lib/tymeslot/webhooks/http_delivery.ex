@@ -174,6 +174,18 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
     {:ok, Map.get(response, :status), Map.get(response, :body), Map.get(response, :headers, %{})}
   end
 
+  defp normalise_http_result({:error, %{reason: {:tls_alert, alert}}}),
+    do: {:error, "tls_error: #{tls_cause(alert)}"}
+
   defp normalise_http_result({:error, %{reason: reason}}), do: {:error, reason}
   defp normalise_http_result({:error, reason}), do: {:error, reason}
+
+  # What the webhook's owner has to put right. The alert's name says it
+  # (`certificate_expired`, `unknown_ca`), except for a certificate issued to
+  # another host, which only the text of a general `handshake_failure` tells.
+  defp tls_cause({name, detail}) when is_atom(name) do
+    if inspect(detail) =~ "hostname_check_failed", do: "hostname_mismatch", else: name
+  end
+
+  defp tls_cause(_alert), do: "unknown"
 end

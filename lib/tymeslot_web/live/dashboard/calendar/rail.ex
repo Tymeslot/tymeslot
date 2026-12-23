@@ -199,7 +199,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.Rail do
           />
         </div>
         <ul
-          role="group"
           aria-labelledby={item_id(@id_prefix, "account-#{account.id}-name")}
           class={["ml-6 space-y-0.5", account.hidden && "opacity-60"]}
         >

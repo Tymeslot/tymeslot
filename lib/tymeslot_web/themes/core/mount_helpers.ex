@@ -50,10 +50,10 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
 
     cond do
       action in [:reschedule, :cancel, :cancel_confirmed] && params["meeting_uid"] ->
-        mount_meeting_management(profile, params, socket, action)
+        mount_meeting_management(profile, params, assign_viewer(socket, session), action)
 
       action == :series && params["series_uid"] ->
-        mount_series(profile, params, socket)
+        mount_series(profile, params, assign_viewer(socket, session))
 
       action == :poll_voting && params["token"] ->
         mount_poll_voting(profile, params, socket)
@@ -203,6 +203,10 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
          |> LiveView.redirect(to: ~p"/#{profile.username}")}
     end
   end
+
+  # Lets a booking's own pages tell its organiser from the attendee.
+  defp assign_viewer(socket, session),
+    do: assign(socket, :viewer_user_id, session["viewer_user_id"])
 
   # The attendee's page for a whole series. Not found, and a series of
   # another host's, are treated as a meeting's uid is.

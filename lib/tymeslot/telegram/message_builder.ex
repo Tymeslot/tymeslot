@@ -12,6 +12,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   alias Tymeslot.Meetings.AttendeeName
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingLinks
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.BookingDetails
   alias Tymeslot.Notifications.EventTypes
 
@@ -36,11 +37,20 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   (`Tymeslot.BookingSeries.Automation`); a series event counts its
   sessions from it, and names the first of them, which `meeting` is. A
   package arrives on the same events and is worded as its dates.
-  """
-  @spec build_message(String.t(), %{atom() => term()}, String.t(), map() | nil) :: String.t()
-  def build_message(event_type, meeting, timezone, series \\ nil)
 
-  def build_message(@series_created, meeting, timezone, series) do
+  `acted_by` is who cancelled or moved the meeting; without it the message
+  says only what happened.
+  """
+  @spec build_message(
+          String.t(),
+          %{atom() => term()},
+          String.t(),
+          map() | nil,
+          Actor.t() | nil
+        ) :: String.t()
+  def build_message(event_type, meeting, timezone, series \\ nil, acted_by \\ nil)
+
+  def build_message(@series_created, meeting, timezone, series, _acted_by) do
     {title, booked, join} = booked_wording(series)
 
     String.trim("""
@@ -54,19 +64,19 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@series_cancelled, meeting, _timezone, series) do
-    {title, remaining, verb} = cancelled_wording(series)
+  def build_message(@series_cancelled, meeting, _timezone, series, acted_by) do
+    {title, _remaining, _verb} = cancelled_wording(series)
 
     String.trim("""
     #{emoji(:cancel)} <b>#{title}</b>
 
-    <b>#{esc(attendee_name(meeting))}</b>'s #{remaining} of <i>#{esc(type_name(meeting))}</i> #{verb} cancelled
+    #{series_cancelled_line(meeting, series, acted_by)}
     #{cancellation_reason(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
-  def build_message(@series_requested, meeting, timezone, series) do
+  def build_message(@series_requested, meeting, timezone, series, _acted_by) do
     String.trim("""
     #{emoji(:calendar)} <b>New Series Request</b>
 
@@ -78,7 +88,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@series_declined, meeting, _timezone, series) do
+  def build_message(@series_declined, meeting, _timezone, series, _acted_by) do
     String.trim("""
     #{emoji(:cancel)} <b>Series Request Declined</b>
 
@@ -88,7 +98,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@series_request_expired, meeting, _timezone, series) do
+  def build_message(@series_request_expired, meeting, _timezone, series, _acted_by) do
     String.trim("""
     #{emoji(:cancel)} <b>Series Request Expired</b>
 
@@ -98,11 +108,11 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@created, meeting, timezone, _series) do
+  def build_message(@created, meeting, timezone, _series, _acted_by) do
     String.trim("""
     #{emoji(:calendar)} <b>New Meeting</b>
 
-    #{summary_line(meeting, "booked", "You arranged")}
+    #{booked_line(meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
@@ -111,22 +121,22 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@cancelled, meeting, timezone, _series) do
+  def build_message(@cancelled, meeting, timezone, _series, acted_by) do
     String.trim("""
     #{emoji(:cancel)} <b>Meeting Cancelled</b>
 
-    #{summary_line(meeting, "cancelled", "Cancelled")}
+    #{acted_line(acted_by, "cancelled", meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{cancellation_reason(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
-  def build_message(@rescheduled, meeting, timezone, _series) do
+  def build_message(@rescheduled, meeting, timezone, _series, acted_by) do
     String.trim("""
     #{emoji(:reschedule)} <b>Meeting Rescheduled</b>
 
-    #{summary_line(meeting, "rescheduled", "Moved")}
+    #{acted_line(acted_by, "moved", meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
@@ -135,7 +145,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@requested, meeting, timezone, _series) do
+  def build_message(@requested, meeting, timezone, _series, _acted_by) do
     String.trim("""
     #{emoji(:calendar)} <b>New Booking Request</b>
 
@@ -148,7 +158,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@declined, meeting, timezone, _series) do
+  def build_message(@declined, meeting, timezone, _series, _acted_by) do
     String.trim("""
     #{emoji(:cancel)} <b>Booking Request Declined</b>
 
@@ -159,7 +169,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(@request_expired, meeting, timezone, _series) do
+  def build_message(@request_expired, meeting, timezone, _series, _acted_by) do
     String.trim("""
     #{emoji(:cancel)} <b>Booking Request Expired</b>
 
@@ -170,7 +180,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     """)
   end
 
-  def build_message(event_type, meeting, timezone, _series) do
+  def build_message(event_type, meeting, timezone, _series, _acted_by) do
     String.trim("""
     #{emoji(:calendar)} <b>Meeting Update</b>
 
@@ -232,17 +242,41 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     AttendeeName.display_name(meeting) || meeting.attendee_email
   end
 
-  # Who did what. A meeting the host manages is arranged, moved and cancelled
-  # by the host alone, so the guest in its attendee fields is never the one
-  # who acted: `host_verb` leads instead, and the guest is who it is with.
-  defp summary_line(meeting, attendee_verb, host_verb) do
-    who = esc(attendee_name(meeting))
-    title = esc(meeting_title(meeting))
-
+  # Who booked it. A meeting the host manages is arranged by the host alone,
+  # so the guest in its attendee fields is who it is with.
+  defp booked_line(meeting) do
     if HostManaged.managed?(meeting),
-      do: "#{host_verb} <i>#{title}</i> with <b>#{who}</b>",
-      else: "<b>#{who}</b> #{attendee_verb} <i>#{title}</i>"
+      do: with_line("You arranged", meeting),
+      else: "<b>#{esc(attendee_name(meeting))}</b> booked <i>#{esc(meeting_title(meeting))}</i>"
   end
+
+  # Who cancelled or moved a meeting. The chat may be a team's, so the host is
+  # named as such rather than as "you".
+  defp acted_line(:attendee, verb, meeting),
+    do: "<b>#{esc(attendee_name(meeting))}</b> #{verb} <i>#{esc(meeting_title(meeting))}</i>"
+
+  defp acted_line(:host, verb, meeting), do: with_line("The host #{verb}", meeting)
+
+  defp acted_line(:calendar, verb, meeting),
+    do: with_line("#{String.capitalize(verb)} in the host's calendar:", meeting)
+
+  defp acted_line(nil, verb, meeting), do: with_line(String.capitalize(verb), meeting)
+
+  defp series_cancelled_line(meeting, series, acted_by) do
+    {_title, remaining, verb} = cancelled_wording(series)
+    name = "<b>#{esc(attendee_name(meeting))}</b>"
+    sessions = "#{remaining} of <i>#{esc(type_name(meeting))}</i>"
+
+    case acted_by do
+      :attendee -> "#{name} cancelled their #{sessions}"
+      :host -> "The host cancelled #{name}'s #{sessions}"
+      :calendar -> "#{name}'s #{sessions} #{verb} cancelled in the host's calendar"
+      nil -> "#{name}'s #{sessions} #{verb} cancelled"
+    end
+  end
+
+  defp with_line(verb, meeting),
+    do: "#{verb} <i>#{esc(meeting_title(meeting))}</i> with <b>#{esc(attendee_name(meeting))}</b>"
 
   # The address on a line of its own, unless the name line already shows it.
   defp email_line(meeting) do

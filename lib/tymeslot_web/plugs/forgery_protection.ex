@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Plugs.ForgeryProtection do
   alias Phoenix.Controller
   alias Plug.Conn
   alias Plug.CSRFProtection.InvalidCSRFTokenError
+  alias Tymeslot.Infrastructure.Logging.PathMasker
 
   @spec protect_from_forgery(Conn.t(), keyword()) :: Conn.t()
   def protect_from_forgery(conn, opts \\ []) do
@@ -33,7 +34,7 @@ defmodule TymeslotWeb.Plugs.ForgeryProtection do
     InvalidCSRFTokenError ->
       Logger.info("Rejected a request with a stale or missing CSRF token",
         method: conn.method,
-        path: conn.request_path
+        path: PathMasker.mask(conn.request_path)
       )
 
       send_back_to_retry(conn)

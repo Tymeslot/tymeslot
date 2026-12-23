@@ -9,6 +9,8 @@ defmodule Tymeslot.Notifications.Channel do
   switched off for the whole instance answers with an empty list.
   """
 
+  alias Tymeslot.Notifications.Actor
+
   @typedoc "One scheduling outcome per integration the channel tried."
   @type outcome :: {integration_id :: integer(), :ok | {:error, term()}}
 
@@ -22,7 +24,8 @@ defmodule Tymeslot.Notifications.Channel do
 
   @doc """
   Schedules a delivery of `event_type` about `meeting`, carrying `series`,
-  to every active integration of `user_id` subscribed to it. Feature access
+  to every active integration of `user_id` subscribed to it. `acted_by` is
+  who cancelled or moved the meeting, where that is known. Feature access
   is the caller's responsibility; this is called only by
   `ChannelFanout.dispatch/3`.
   """
@@ -30,6 +33,7 @@ defmodule Tymeslot.Notifications.Channel do
               user_id :: integer(),
               event_type :: String.t(),
               meeting :: map(),
-              series :: series()
+              series :: series(),
+              acted_by :: Actor.t() | nil
             ) :: [outcome()]
 end

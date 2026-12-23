@@ -203,13 +203,13 @@ defmodule Tymeslot.Workers.VideoRoom.AnnouncementTest do
 
       decoded =
         moved
-        |> Announcement.rescheduled(meeting, moved_by: :host)
+        |> Announcement.rescheduled(meeting, moved_by: :host, acted_by: :calendar)
         |> Announcement.to_args()
         |> Jason.encode!()
         |> Jason.decode!()
         |> Announcement.from_args()
 
-      assert {:rescheduled, _previous, _to, [moved_by: :host]} = decoded
+      assert {:rescheduled, _previous, _to, [moved_by: :host, acted_by: :calendar]} = decoded
     end
 
     # Jobs enqueued before `moved_by` was carried have no such key; they
