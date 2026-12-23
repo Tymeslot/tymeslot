@@ -488,6 +488,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   resource moved on, re-reads it once and applies the exclusion to what the
   server holds. A resource left with nothing in it is deleted.
 
+  A write whose answer is lost is settled by reading the resource back (see
+  `CalDAV.SeriesRewrite`), and is `{:error, {:unconfirmed, reason}}` when
+  that does not settle it: the server may hold the change.
+
   Returns `{:ok, %{document: String.t() | nil}}` with the document now on the
   server (`nil` once the resource was deleted, or when it was already gone,
   which `missing: :error` makes `{:error, :not_found}`), or `{:error, reason}`.
@@ -520,7 +524,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   occurrence moves the whole series, its exceptions and overrides with it
   (see `ICalBuilder.Series.edit_master/5`). The write is the one
   `delete_occurrence/4` makes: the cached document under its ETag, one
-  re-read on a 412.
+  re-read on a 412. A series the server already has where the edit moves it
+  is not moved a second time, and one moved elsewhere since it was cached is
+  refused with `{:error, :precondition_failed}`.
 
   Returns `{:ok, %{document: String.t()}}` with the document now on the
   server, `{:error, :not_found}` when the series is gone, or
@@ -545,8 +551,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   On a 412 the tail is deleted and the whole split made again, once, from a
   re-read of the server's copy, so both halves carry what changed there
   meanwhile. If the series still cannot be ended, the tail is deleted again
-  and the failure reported, so the series is never left showing its
-  following occurrences twice.
+  and the failure reported, so the series does not show its following
+  occurrences twice. Only when it cannot be told whether the series was
+  ended does the tail stay, with `{:error, {:unconfirmed, reason}}`: it may
+  be the one copy of those occurrences.
+
+  A series that ends before the occurrence on the server is refused with
+  `{:error, :ends_before}`.
 
   An occurrence the rule makes nothing before is the series' first, and the
   edit is written as `update_series/4` writes it.

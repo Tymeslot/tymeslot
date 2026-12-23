@@ -22,6 +22,7 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
   import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
   alias Ecto.Changeset
+  alias Tymeslot.CalDAVServer
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventVideoRoomQueries
   alias Tymeslot.CalendarGrid.EventVideoRooms
@@ -329,6 +330,52 @@ defmodule Tymeslot.CalendarGrid.EventEditCalDAVSplitTest do
       end
 
       refute_enqueued(worker: SyncCalDavCalendarWorker)
+    end
+
+    test "a series ended without an answer is split and saved once", %{
+      user: user,
+      integration: integration,
+      occurrence: occurrence
+    } do
+      server = CalDAVServer.start(%{@series_href => @series_ical})
+      CalDAVServer.script(server, :put, [:ok, {:stored, 504}])
+
+      assert {:ok, _updated} =
+               Changes.update_event(user.id, occurrence, %{summary: "Standup"},
+                 recurrence_scope: :following
+               )
+
+      assert [tail_href] = CalDAVServer.hrefs(server) -- [@series_href]
+
+      assert "SUMMARY:Standup" in LineFolder.unfold_lines(
+               CalDAVServer.document(server, tail_href)
+             )
+
+      assert CalDAVServer.document(server, @series_href) =~ "UNTIL=20260915T065959Z"
+      assert_enqueued(caldav_sync_job(integration))
+    end
+
+    # Whether the series was ended cannot be told, so nothing is taken back,
+    # nothing is repeated later, and the grid is to show what is there.
+    test "a split the calendar did not confirm is not queued, and a full sync is requested", %{
+      user: user,
+      integration: integration,
+      occurrence: occurrence
+    } do
+      server = CalDAVServer.start(%{@series_href => @series_ical})
+      CalDAVServer.script(server, :put, [:ok, {:stored, 504}])
+      CalDAVServer.script(server, :get, [{:lost, 503}, {:lost, 503}])
+
+      assert {:error, %{retry: :not_queued, reason: {:unconfirmed, :service_unavailable}}} =
+               Changes.update_event(user.id, occurrence, %{summary: "Standup"},
+                 recurrence_scope: :following
+               )
+
+      assert length(CalDAVServer.hrefs(server)) == 2
+
+      {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, occurrence.uid)
+      assert {row.summary, row.sync_state} == {"Weekly standup", "synced"}
+      assert_enqueued(caldav_sync_job(integration))
     end
 
     test "from the series' first occurrence, every occurrence is edited", %{

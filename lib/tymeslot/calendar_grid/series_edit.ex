@@ -129,6 +129,13 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   would sit in the queue for good while the grid showed it as saved; Google
   and Outlook have no offline queue. A failed write leaves the cached rows
   as they were and requests no sync.
+
+  The exception is a CalDAV write that may have reached the calendar all the
+  same: one whose answer was lost (`{:unconfirmed, reason}`), or one refused
+  because the series is no longer as it was cached (`:precondition_failed`).
+  The rows then stay, since nothing better is known, but a full sync is
+  requested, so the grid shows what the calendar holds before the organiser
+  makes the edit again.
   """
 
   alias Tymeslot.Availability
@@ -211,8 +218,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
              (family == :provider_ids and scope in [:following, :all]) do
     with :ok <- ensure_series_edit(stored, scope, changes),
          {:ok, changes} <- count_what_is_left(scope, stored, changes, opts) do
-      EventEdit.write_edit(
-        user_id,
+      user_id
+      |> EventEdit.write_edit(
         event,
         stored,
         changes,
@@ -221,6 +228,7 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
         &address(&1, family, stored, scope, {changes, Keyword.get(opts, :until_timezone)}),
         &after_write(scope, user_id, stored, changes, &1)
       )
+      |> resync_when_in_doubt(family, stored)
     end
   end
 
@@ -471,6 +479,16 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # its href, a Google or Outlook series by its id.
   defp tail_address(%{href: href}), do: href
   defp tail_address(%{id: id}), do: id
+
+  defp resync_when_in_doubt({:error, %{reason: reason}} = failure, :caldav, stored) do
+    if in_doubt?(reason), do: request_sync(stored.provider, stored.calendar_integration_id)
+    failure
+  end
+
+  defp resync_when_in_doubt(result, _family, _stored), do: result
+
+  defp in_doubt?({:unconfirmed, _reason}), do: true
+  defp in_doubt?(reason), do: reason == :precondition_failed
 
   # Every cached row of the series now names a slot the series may have left,
   # or, once split, an occurrence another resource now holds, so the rows are

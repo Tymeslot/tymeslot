@@ -203,6 +203,15 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlers do
        when reason in [:unaddressable_occurrence, :unreadable_timing, :not_recurring],
        do: CalendarEditMessages.unmatched_series_message()
 
+  # The write may have reached the calendar, which only the sync the edit has
+  # asked for will tell.
+  defp update_failed_message({:unconfirmed, _reason}) do
+    dgettext(
+      "dashboard_calendar_events",
+      "Your calendar didn't confirm this change, so it may or may not have been saved. It is refreshing now; please check the series before making the change again."
+    )
+  end
+
   defp update_failed_message(_reason),
     do: dgettext("dashboard_calendar_events", "Failed to update event - changes reverted")
 

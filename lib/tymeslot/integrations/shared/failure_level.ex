@@ -61,6 +61,8 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   def of(reason), do: if(expected?(reason), do: :warning, else: :error)
 
   defp expected?(reason) when reason in @expected, do: true
+  # A write that may have been made: it is as expected as what lost its answer.
+  defp expected?({:unconfirmed, reason}), do: expected?(reason)
   defp expected?({:http_error, status, _body}) when status in [404, 410], do: true
   defp expected?({:http_error, status}) when status in [404, 410], do: true
   defp expected?({:unexpected_status, status}) when status in 300..499, do: true

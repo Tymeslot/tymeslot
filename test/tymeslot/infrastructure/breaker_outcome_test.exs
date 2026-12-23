@@ -141,6 +141,13 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
     end
   end
 
+  test "a write whose answer was lost counts as what lost it" do
+    assert BreakerOutcome.classify({:error, {:unconfirmed, :service_unavailable}}) == :failure
+
+    assert BreakerOutcome.classify({:error, {:unconfirmed, :precondition_failed}}) ==
+             BreakerOutcome.classify({:error, :precondition_failed})
+  end
+
   describe "classify_per_account_limits/1" do
     test "a rate limit in any of its shapes is ignored" do
       for result <- [

@@ -55,6 +55,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
     504 => :service_unavailable
   }
 
+  # The connection failures that come before a request is sent: nobody
+  # listening at the address, and no address for the name.
+  @unsent_reasons [:econnrefused, :nxdomain]
+
+  @type write_error ::
+          CalDAVBase.error_reason() | {:unsent, CalDAVBase.error_reason()}
+
   @doc """
   Performs a PROPFIND request with configurable retry logic.
 
@@ -187,9 +194,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   Pass `schedule_reply: false` to send `Schedule-Reply: F` (RFC 6638 §8.1),
   asking the server to mail nobody about the write; `CalDAV.Scheduling`
   decides which servers need it.
+
+  Pass `report_unsent: true` to have a request that never reached the server,
+  because no connection could be made, answered with
+  `{:error, {:unsent, reason}}`, apart from one whose answer was lost.
   """
   @spec put_event(String.t(), String.t(), String.t(), String.t(), keyword()) ::
-          {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
+          {:ok, Req.Response.t()} | {:error, write_error()}
   def put_event(url, username, password, ical_data, opts \\ []) do
     extra_headers = put_event_headers(opts)
     # 45s is the sweet spot for CalDAV writes: long enough that transient
@@ -223,7 +234,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
         )
 
       {:error, reason} ->
-        handle_write_transport_error(reason)
+        handle_write_transport_error(reason, opts)
     end
   end
 
@@ -236,10 +247,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
   resource changed since is left in place and answered with
   `{:error, :precondition_failed}`.
 
-  Takes `schedule_reply: false` as `put_event/5` does.
+  Takes `schedule_reply: false` and `report_unsent: true` as `put_event/5`
+  does.
   """
   @spec delete_event(String.t(), String.t(), String.t(), keyword()) ::
-          {:ok, Req.Response.t()} | {:error, CalDAVBase.error_reason()}
+          {:ok, Req.Response.t()} | {:error, write_error()}
   def delete_event(url, username, password, opts \\ []) do
     # Matches put_event — see the note there for rationale.
     timeout = Keyword.get(opts, :timeout, 45_000)
@@ -267,7 +279,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
         )
 
       {:error, reason} ->
-        handle_write_transport_error(reason)
+        handle_write_transport_error(reason, opts)
     end
   end
 
@@ -502,19 +514,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Http do
     {:error, :network_error}
   end
 
-  defp handle_write_transport_error(%Mint.TransportError{reason: :timeout}),
+  defp handle_write_transport_error(%Mint.TransportError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(%Req.TransportError{reason: :timeout}),
+  defp handle_write_transport_error(%Req.TransportError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(%Mint.HTTPError{reason: :timeout}),
+  defp handle_write_transport_error(%Mint.HTTPError{reason: :timeout}, _opts),
     do: write_timeout_error()
 
-  defp handle_write_transport_error(reason) do
-    Logger.debug("CalDAV PUT/DELETE network error", reason: LogFormat.reason(reason))
-    {:error, :network_error}
+  defp handle_write_transport_error(error, opts) do
+    Logger.debug("CalDAV PUT/DELETE network error", reason: LogFormat.reason(error))
+
+    if Keyword.get(opts, :report_unsent, false) and unsent?(error),
+      do: {:error, {:unsent, :network_error}},
+      else: {:error, :network_error}
   end
+
+  defp unsent?(%{reason: reason}), do: reason in @unsent_reasons
+  defp unsent?(_error), do: false
 
   defp write_timeout_error do
     Logger.warning(
