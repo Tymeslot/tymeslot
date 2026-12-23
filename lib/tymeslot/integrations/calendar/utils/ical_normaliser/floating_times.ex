@@ -47,7 +47,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
   """
   @spec anchor_feed([map()], String.t() | nil) :: [map()]
   def anchor_feed(raw_events, owner_zone),
-    do: Enum.map(raw_events, &anchor_event(&1, &1[:calendar_timezone] || owner_zone))
+    do: Enum.map(raw_events, &anchor_event(&1, stated_zone(&1, owner_zone)))
+
+  @doc """
+  The zone the document `raw` came in states for itself (`X-WR-TIMEZONE`), or
+  else `reader_zone`.
+  """
+  @spec stated_zone(map(), String.t() | nil) :: String.t() | nil
+  def stated_zone(raw, reader_zone), do: raw[:calendar_timezone] || reader_zone
 
   @doc """
   The events of a stored `document` as the sync read them into a row that

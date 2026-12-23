@@ -18,10 +18,12 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   An imported event keeps its title, description, location, timing,
   recurrence and free/busy flag. A floating time (one with no zone) is read
-  as a wall-clock time in the importing user's zone, and a zone the time-zone
-  database does not know is not passed on to the provider. Its organiser and attendees are dropped: an
-  import must never send invitations on someone else's behalf, and the
-  attendees of a meeting the user was invited to are not theirs to invite.
+  as a wall-clock time in the zone the file states for itself
+  (`X-WR-TIMEZONE`), or else in the importing user's, and a zone the time-zone
+  database does not know is not passed on to the provider. Its organiser and
+  attendees are dropped: an import must never send invitations on someone
+  else's behalf, and the attendees of a meeting the user was invited to are not
+  theirs to invite.
 
   A series' cancelled occurrences, and those moved by an override, are carried
   across as exclusions on the series, and each moved occurrence is written as
@@ -127,7 +129,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   @doc """
   Parses an `.ics` document into the events an import would write, reading
-  any floating time as a wall-clock time in `timezone`.
+  any floating time as a wall-clock time in the zone the document states for
+  itself, or else in `timezone`.
 
   Cancelled events are left out and counted under `:cancelled`; `:series`
   counts the recurring ones among `:events`.
@@ -164,7 +167,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp build_plan(content, timezone, from) do
     with {:ok, raw_events} <- parse(content) do
       zone = if Timezones.valid?(timezone), do: timezone, else: @utc
-      raw_events = Enum.map(raw_events, &FloatingTimes.place(&1, zone))
+
+      raw_events =
+        Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone)))
+
       {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1)
       events = build_events(live, cancelled)
       {kept, left_out} = Cutoff.narrow(events, from, zone)
