@@ -7,7 +7,8 @@ defmodule TymeslotWeb.Themes.Shared.BookingSuccessHookElementTest do
   to; on a page opened on its own it names none.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
+
   @moduletag :themes
   @moduletag :live
 
