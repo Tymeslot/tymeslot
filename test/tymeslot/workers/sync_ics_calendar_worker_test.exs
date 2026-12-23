@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.Provider, as: IcsProvider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
@@ -450,6 +451,21 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
 
       assert failed.sync_error ==
                "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
+    end
+
+    test "discards without retrying, as an expected outcome, when the feed is too large",
+         %{integration: integration} do
+      stub_feed(String.duplicate("x", Feed.max_feed_bytes() + 1))
+
+      assert {:discard, reason} =
+               perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+
+      assert SyncIcsCalendarWorker.expected_outcome?(reason)
+
+      # The owner sees why, and the streak that surfaces it counts.
+      {:ok, failed} = CalendarIntegrationQueries.get(integration.id)
+      assert failed.sync_error == "That calendar feed is too large to process."
+      assert health(integration).consecutive_sync_failures == 1
     end
 
     test "discards when the integration no longer exists" do

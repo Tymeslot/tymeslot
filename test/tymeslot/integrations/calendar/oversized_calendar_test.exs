@@ -90,7 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
     test "that grows past the limit keeps the events it had, and says why", ctx do
       serve_calendar(:feed, document(heavy(5)))
 
-      assert {:error, :too_large} = sync_feed(ctx.integration)
+      assert {:discard, _too_large} = sync_feed(ctx.integration)
       assert_kept(ctx)
     end
 
@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       serve_calendar(:feed, document([meeting(ctx.host.date) | large]))
 
       with_scoped_config(:tymeslot, :ics_feed_max_heap_bytes, 8_000_000)
-      assert {:error, :too_large} = sync_feed(ctx.integration)
+      assert {:discard, _too_large} = sync_feed(ctx.integration)
       assert_kept(ctx)
 
       with_scoped_config(:tymeslot, :ics_feed_max_heap_bytes, 2_000_000_000)
