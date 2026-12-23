@@ -311,11 +311,6 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                               <.loading_spinner show={@availability_status == :loading} />
                             </h2>
                             <div class="calendar-nav-cluster">
-                              <.month_error_notice
-                                :if={@month_availability_error}
-                                message={@month_availability_error}
-                                target={@myself}
-                              />
                               <button
                                 phx-click="prev_month"
                                 aria-label={dgettext("booking", "Previous month")}
@@ -356,6 +351,10 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                                 <.icon name="hero-arrow-right" class="inline-icon stroke-2" />
                               </button>
                             </div>
+                          </div>
+                          <%!-- A row of its own: a translation can be as wide as the grid. --%>
+                          <div :if={@month_availability_error} class="flex justify-center mb-2">
+                            <.month_error_notice message={@month_availability_error} target={@myself} />
                           </div>
                           <div class="calendar-grid-container flex-1">
                             <div class="calendar-month-grid grid grid-cols-7 gap-0.5 text-center mb-1">
