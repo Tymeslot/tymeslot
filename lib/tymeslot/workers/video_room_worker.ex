@@ -66,10 +66,6 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
   # event; see "Waiting for the booking's calendar event" above.
   @calendar_event_wait_seconds 3
 
-  # Zero in the test configuration, which runs every retry path.
-  @backoff_base_ms Application.compile_env(:tymeslot, :video_room_backoff_base_ms, 1_000)
-  @backoff_cap_ms 16_000
-
   # Terminal failures that still owe the attendees a booking: there will never
   # be a link, so the announcement goes out now rather than after the attempts
   # are spent. Every terminal reason belongs here except `:meeting_not_found`,
@@ -127,7 +123,6 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
         ErrorTracking.put_context(user_id: meeting.organizer_user_id)
-        backoff(meeting_id, execution)
 
         Logger.info("Starting video room creation",
           meeting_id: meeting_id,
@@ -225,23 +220,6 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
     do: Changeset.traverse_errors(changeset, fn {msg, _opts} -> msg end)
 
   defp format_insert_error(other), do: LogFormat.reason(other)
-
-  # Exponential backoff between ordinary retries: 1s, 2s, 4s, 8s, 16s. Sleeping
-  # in the job rather than snoozing keeps the failure a genuine attempt, so it
-  # is spent against `max_attempts` and the job cannot retry a broken provider
-  # indefinitely.
-  defp backoff(_meeting_id, 1), do: :ok
-
-  defp backoff(meeting_id, execution) do
-    backoff_ms = round(min(@backoff_base_ms * :math.pow(2, execution - 1), @backoff_cap_ms))
-
-    Logger.info("Retrying video room creation after backoff",
-      meeting_id: meeting_id,
-      backoff_ms: backoff_ms
-    )
-
-    Process.sleep(backoff_ms)
-  end
 
   @doc """
   How long the job waits for room creation on `meeting`, in milliseconds.
