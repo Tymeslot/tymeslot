@@ -16,6 +16,8 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
 
+  alias Ecto.Changeset
+  alias Tymeslot.Infrastructure.ResponseTooLargeError
   alias Tymeslot.Webhooks.WebhookDeliverySchema
   alias Tymeslot.Webhooks.WebhookSchema
   alias Tymeslot.Workers.WebhookWorker
@@ -274,6 +276,74 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
       assert {:discard, "HTTP 400"} = WebhookWorker.perform(%{job | attempt: 2})
 
       assert Repo.get(WebhookSchema, webhook.id).failure_count == 1
+    end
+
+    # What OTP reports for a certificate issued to another host.
+    @wrong_host_alert {:tls_alert,
+                       {:handshake_failure,
+                        ~c"TLS client: In state certify at ssl_handshake.erl:2201 generated " ++
+                          ~c"CLIENT ALERT: Fatal - Handshake Failure\n " ++
+                          ~c"{bad_cert,{hostname_check_failed,{requested,\"hooks.example.com\"}," ++
+                          ~c"{received,[{dNSName,\"#{String.duplicate("a", 200)}.example.net\"}]}}}"}}
+
+    for {name, error, stored} <- [
+          {"a refused certificate", %Req.TransportError{reason: @wrong_host_alert}, "tls_error"},
+          {"an answer over the size limit",
+           %ResponseTooLargeError{url: "https://hooks.example.com/secret", max_bytes: 1024},
+           "response exceeded the 1024 byte limit"},
+          {"a reason of another shape",
+           %Req.TransportError{reason: {:proxy, String.duplicate("x", 400)}}, "{:proxy, "}
+        ] do
+      test "records #{name} as a failed delivery, retried and on the last attempt", %{
+        meeting: meeting,
+        webhook: webhook
+      } do
+        expect(Tymeslot.HTTPClientMock, :post, 2, fn _url, _body, _headers, _opts ->
+          {:error, unquote(Macro.escape(error))}
+        end)
+
+        job =
+          persisted_job(WebhookWorker, %{
+            "webhook_id" => webhook.id,
+            "event_type" => "meeting.cancelled",
+            "meeting_id" => meeting.id
+          })
+
+        assert {:error, _reason} = WebhookWorker.perform(job)
+
+        retried = Repo.get(WebhookSchema, webhook.id)
+        assert retried.last_status =~ unquote("failed: " <> stored)
+        assert retried.failure_count == 0
+
+        assert {:error, _reason} = WebhookWorker.perform(%{job | attempt: job.max_attempts})
+        assert Repo.get(WebhookSchema, webhook.id).failure_count == 1
+      end
+    end
+
+    test "switches off a webhook at the failure limit, however long the reason", %{
+      meeting: meeting,
+      webhook: webhook
+    } do
+      webhook
+      |> Changeset.change(failure_count: WebhookSchema.max_failure_count() - 1)
+      |> Repo.update!()
+
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:error, %Req.TransportError{reason: {:proxy, String.duplicate("x", 400)}}}
+      end)
+
+      job =
+        persisted_job(WebhookWorker, %{
+          "webhook_id" => webhook.id,
+          "event_type" => "meeting.cancelled",
+          "meeting_id" => meeting.id
+        })
+
+      assert {:error, _reason} = WebhookWorker.perform(%{job | attempt: job.max_attempts})
+
+      disabled = Repo.get(WebhookSchema, webhook.id)
+      refute disabled.is_active
+      assert disabled.disabled_reason =~ "Too many consecutive failures: {:proxy, "
     end
 
     test "keeps retrying a 503, which a later attempt may clear", %{

@@ -174,6 +174,7 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
     {:ok, Map.get(response, :status), Map.get(response, :body), Map.get(response, :headers, %{})}
   end
 
+  defp normalise_http_result({:error, %{reason: {:tls_alert, _alert}}}), do: {:error, :tls_error}
   defp normalise_http_result({:error, %{reason: reason}}), do: {:error, reason}
   defp normalise_http_result({:error, reason}), do: {:error, reason}
 end
