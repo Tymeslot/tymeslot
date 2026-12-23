@@ -6,7 +6,8 @@ defmodule Tymeslot.Auth.Authentication do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth.ErrorFormatter
-  alias Tymeslot.Auth.{RateLimit, Telemetry, UserQueries, Validation, Verification}
+  alias Tymeslot.Auth.{PasswordUpgrade, RateLimit, Telemetry}
+  alias Tymeslot.Auth.{UserQueries, Validation, Verification}
   alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger, ValidationLog}
 
   @doc """
@@ -77,7 +78,7 @@ defmodule Tymeslot.Auth.Authentication do
       {:error, :not_found} ->
         # Perform a dummy hash check to prevent timing-based email enumeration.
         # Without this, an attacker can distinguish "user not found" (fast) from
-        # "wrong password" (slow bcrypt verify) by measuring response time.
+        # "wrong password" (slow hash check) by measuring response time.
         Password.no_user_verify()
 
         # Logged once, as the security event; the reason says the account
@@ -99,10 +100,10 @@ defmodule Tymeslot.Auth.Authentication do
   # The password is checked before anything about the account is revealed.
   # "Not verified" and "social login" are only disclosed to someone who has
   # just proved they hold the password; everyone else gets the same generic
-  # error, at the same bcrypt cost, as a wrong password on any other account.
+  # error, at the same hashing cost, as a wrong password on any other account.
   defp verify_user_password(user, password, opts) do
     if password_matches?(user, password) do
-      authorise_login(user, opts)
+      authorise_login(user, password, opts)
     else
       log_auth_attempt(user, :invalid_password, opts)
       Telemetry.login_failed(:invalid_password)
@@ -111,7 +112,7 @@ defmodule Tymeslot.Auth.Authentication do
     end
   end
 
-  defp authorise_login(user, opts) do
+  defp authorise_login(user, password, opts) do
     cond do
       user.provider not in [nil, "email"] ->
         # A proved password is never a failed guess, so it clears the lockout
@@ -136,6 +137,7 @@ defmodule Tymeslot.Auth.Authentication do
       true ->
         record_auth_attempt(user, true, opts)
         log_auth_attempt(user, :success, opts)
+        PasswordUpgrade.upgrade(user, password)
 
         Telemetry.login_completed(:password)
 

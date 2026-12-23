@@ -127,7 +127,7 @@ defmodule Tymeslot.Security.RateLimiter.Limits.Accounts do
       log: false
     ],
     # The reset token is the only secret on that form, and each attempt pays
-    # for a bcrypt hash.
+    # for a password hash.
     password_reset_submit: [
       prefix: "password_reset_submit",
       scope: :source,
