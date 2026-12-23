@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageParts
 
   attr :package, :boolean, required: true
   attr :dates_booked, :boolean, required: true
@@ -93,7 +94,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
           data-testid="planned-session"
         >
           <span class="font-semibold text-tymeslot-800">
-            {span_label(session, @timezone)}
+            {PackageParts.span_label(
+              session.start_time,
+              session.end_time,
+              @timezone,
+              &day_and_clock/2
+            )}
           </span>
           <span class="text-tymeslot-600">
             {dgettext("dashboard_meeting_fixed_dates", "%{taken} of %{capacity} seats taken",
@@ -251,26 +257,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
     """
   end
 
-  # A date with its start and end, naming the end's own day when it is a
-  # later one.
-  defp span_label(session, timezone) do
-    {:ok, starts} = LocalizationHelpers.to_attendee_datetime(session.start_time, timezone)
-    {:ok, ends} = LocalizationHelpers.to_attendee_datetime(session.end_time, timezone)
-
-    finish =
-      if DateTime.to_date(starts) == DateTime.to_date(ends),
-        do: clock_label(ends),
-        else: day_and_clock(ends)
-
-    "#{day_and_clock(starts)} – #{finish}"
+  # The day in full, with its year: a host may plan dates far ahead.
+  defp day_and_clock(at, timezone) do
+    {:ok, local} = LocalizationHelpers.to_attendee_datetime(at, timezone)
+    clock = local |> SlotKey.format() |> LocalizationHelpers.format_slot_label()
+    "#{LocalizationHelpers.format_full_date_label(DateTime.to_date(local))}, #{clock}"
   end
-
-  defp day_and_clock(local),
-    do:
-      "#{LocalizationHelpers.format_full_date_label(DateTime.to_date(local))}, #{clock_label(local)}"
-
-  defp clock_label(local),
-    do: local |> SlotKey.format() |> LocalizationHelpers.format_slot_label()
 
   attr :session, :map, required: true
   attr :editing, :map, required: true

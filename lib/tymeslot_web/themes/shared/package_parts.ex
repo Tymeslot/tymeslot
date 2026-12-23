@@ -153,20 +153,30 @@ defmodule TymeslotWeb.Themes.Shared.PackageParts do
   @doc """
   One date with its start and end: "Monday 5 January, 10:00 – 11:00", naming
   the end's own day when it is a later one. The caller states the timezone
-  once for the list, as for `LocalizationHelpers.format_meeting_datetime_compact/2`.
+  once for the list, as for `LocalizationHelpers.format_meeting_datetime_compact/2`,
+  which words the day and time unless `day_and_clock` does.
   """
-  @spec span_label(DateTime.t(), DateTime.t(), String.t() | nil) :: String.t()
-  def span_label(starts_at, ends_at, timezone) do
+  @spec span_label(
+          DateTime.t(),
+          DateTime.t(),
+          String.t() | nil,
+          (DateTime.t(), String.t() | nil -> String.t())
+        ) :: String.t()
+  def span_label(
+        starts_at,
+        ends_at,
+        timezone,
+        day_and_clock \\ &LocalizationHelpers.format_meeting_datetime_compact/2
+      ) do
     {:ok, starts} = LocalizationHelpers.to_attendee_datetime(starts_at, timezone)
     {:ok, ends} = LocalizationHelpers.to_attendee_datetime(ends_at, timezone)
 
     finish =
       if DateTime.to_date(starts) == DateTime.to_date(ends),
         do: ends |> SlotKey.format() |> LocalizationHelpers.format_slot_label(),
-        else: LocalizationHelpers.format_meeting_datetime_compact(ends_at, timezone)
+        else: day_and_clock.(ends_at, timezone)
 
-    LocalizationHelpers.format_meeting_datetime_compact(starts_at, timezone) <>
-      @nbsp <> "– " <> finish
+    day_and_clock.(starts_at, timezone) <> @nbsp <> "– " <> finish
   end
 
   attr :sessions, :map, required: true, doc: "`load/4`'s answer"
