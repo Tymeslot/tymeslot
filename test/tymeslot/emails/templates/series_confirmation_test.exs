@@ -107,6 +107,24 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmationTest do
       refute email.text_body =~ "Total paid"
     end
 
+    test "names each session's length only where they differ" do
+      details = build_series_details(2)
+
+      refute SeriesConfirmation.render(:attendee, "ada@example.com", details).text_body =~
+               "minutes"
+
+      # The second starts at 09:00 in New York and runs past midnight there.
+      [first, second] = details.sessions
+      details = %{details | sessions: [%{first | duration: 45}, %{second | duration: 960}]}
+
+      for role <- [:attendee, :organizer],
+          email = SeriesConfirmation.render(role, "ada@example.com", details),
+          body <- [email.text_body, email.html_body] do
+        assert body =~ "45 minutes"
+        assert body =~ ~r/16 hours, ends \d\d:00 AM on Fri 23 Jan/
+      end
+    end
+
     test "a flexible series names no rhythm" do
       details = build_series_details(2)
       details = %{details | series: %{details.series | mode: :flexible, frequency: nil}}

@@ -183,6 +183,21 @@ defmodule Tymeslot.Emails.Shared.TemplateHelper do
   defp put_audience(meeting_details, :attendee), do: meeting_details
 
   @doc """
+  The action linking one date of a package to the page managing them all, for
+  `MeetingComponents.actions_section/4` beside the seat's own actions, which
+  such a date does not have. Left out when rendered for any other booking,
+  whose payload has no `:package_url`.
+  """
+  @spec package_action(map()) :: map()
+  def package_action(appointment_details) do
+    %{
+      text: dgettext("emails_booking", "Manage your package"),
+      url: Map.get(appointment_details, :package_url),
+      style: :secondary
+    }
+  end
+
+  @doc """
   A guest's answer actions, for `MeetingComponents.actions_section/4`: attend
   or decline, each with the payload's link for it. An answer without a
   linkable URL is left out when rendered; the plain-text counterpart is

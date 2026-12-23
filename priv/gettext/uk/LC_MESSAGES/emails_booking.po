@@ -755,3 +755,8 @@ msgstr "Ваше посилання на відеозустріч - %{date} з %
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Ваше посилання на відеозустріч готове."
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Керувати пакетом"

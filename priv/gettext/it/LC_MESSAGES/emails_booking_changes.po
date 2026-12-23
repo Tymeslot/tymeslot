@@ -466,3 +466,8 @@ msgid "%{amount} from %{count} participant can't be refunded automatically: the 
 msgid_plural "%{amount} from %{count} participants can't be refunded automatically: their payments are older than the 60-day refund window. Refund them from your Stripe dashboard."
 msgstr[0] "Non è possibile rimborsare automaticamente %{amount} a %{count} partecipante, perché il pagamento risale a più di 60 giorni fa ed è oltre il periodo di rimborso. Rimborsalo dalla tua dashboard di Stripe."
 msgstr[1] "Non è possibile rimborsare automaticamente %{amount} a %{count} partecipanti, perché i loro pagamenti risalgono a più di 60 giorni fa e sono oltre il periodo di rimborso. Rimborsali dalla tua dashboard di Stripe."
+
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "This was one date of your package. The package's page shows the dates that still go ahead."
+msgstr "Questa era una delle date del tuo pacchetto. Sulla pagina del pacchetto trovi le date ancora in programma."

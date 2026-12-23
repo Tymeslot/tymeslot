@@ -165,7 +165,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
     do: SeriesActions.handle_event(event, params, socket, &load_meetings/1)
 
   def handle_event("show_cancel_modal", %{"id" => _meeting_id} = params, socket),
-    do: {:noreply, Cancellation.show(socket, params, &Policy.can_cancel_meeting?/1)}
+    do: {:noreply, Cancellation.show(socket, params, &Cancellation.check_allowed/1)}
 
   def handle_event("hide_cancel_modal", _params, socket),
     do: {:noreply, Cancellation.hide(socket)}

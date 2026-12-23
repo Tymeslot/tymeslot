@@ -95,7 +95,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookingActions do
   def handle("cancel", %{"id" => id}, socket) when is_binary(id) do
     user_id = socket.assigns.current_user.id
 
-    case ModalMeeting.fetch(user_id, %{"id" => id}, &Policy.can_cancel_meeting?/1) do
+    case ModalMeeting.fetch(user_id, %{"id" => id}, &Cancellation.check_allowed/1) do
       {:ok, meeting} ->
         socket |> assign(:preview, nil) |> Cancellation.open(meeting)
 

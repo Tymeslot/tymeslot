@@ -39,21 +39,30 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.PackageRefunds
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.GroupMeetingQueries
+  alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.Meetings.Telemetry
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.OneOffEvents
+  alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.Repo
+  alias Tymeslot.Validation.Constraints
 
   @type add_error ::
           :not_fixed_dates
           | :start_in_past
           | :invalid_registration_close
+          | :invalid_duration
           | :time_conflict
+          | PackageDates.add_refusal()
           | {:validation_error, Ecto.Changeset.t()}
           | term()
 
@@ -77,6 +86,40 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   @spec upcoming_by_type([map()], DateTime.t()) :: %{integer() => [Meeting.t()]}
   def upcoming_by_type(meeting_types, now \\ Clock.utc_now()), do: by_type(meeting_types, now)
 
+  @doc """
+  `meeting_types` with the lengths of the dates each fixed-date group type
+  still has to come on it (`:planned_lengths`, in minutes, shortest first),
+  which a listing shows rather than the type's own: each date may have one of
+  its own. A package shows its number of dates instead
+  (`PackageDates.put_counts/1`). One query, and none without such a type.
+  """
+  @spec put_lengths([map()]) :: [map()]
+  def put_lengths(meeting_types) do
+    case Enum.filter(meeting_types, &dated_singly?/1) do
+      [] ->
+        meeting_types
+
+      dated ->
+        sessions_by_type = upcoming_by_type(dated)
+
+        Enum.map(meeting_types, fn type ->
+          case Map.get(sessions_by_type, type.id, []) do
+            [] -> type
+            sessions -> %{type | planned_lengths: lengths(sessions)}
+          end
+        end)
+    end
+  end
+
+  defp dated_singly?(type), do: FixedDates.sessions?(type) and not SeriesSettings.package?(type)
+
+  defp lengths(sessions) do
+    sessions
+    |> Enum.map(&DateTime.diff(&1.end_time, &1.start_time, :minute))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   defp by_type(meeting_types, from) do
     ids = Enum.map(meeting_types, & &1.id)
 
@@ -93,20 +136,49 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   def participant_count(%Meeting{id: id}), do: ParticipantQueries.count_live_for_meeting(id)
 
   @doc """
-  The paid seats that cancelling `sessions` refunds in full (`cancel/2`):
+  How many people are booked on `sessions` of `meeting_type`. Someone on two
+  dates booked one by one counts for each, as they are told of each; a
+  package's bookers are on every date still to come, so each counts once.
+  """
+  @spec booker_count(map(), [Meeting.t()]) :: non_neg_integer()
+  def booker_count(meeting_type, sessions) do
+    counts = Enum.map(sessions, &participant_count/1)
+
+    if SeriesSettings.package?(meeting_type),
+      do: Enum.max(counts, fn -> 0 end),
+      else: Enum.sum(counts)
+  end
+
+  @doc """
+  The paid seats that cancelling `sessions` refunds in full (`cancel/3`):
   how many payments, and each currency's total
-  (`BookingPayments.seat_money_summary/1`). A seat paid outside the refund
+  (`BookingPayments.seat_money_summary/1`). A package booked on them counts
+  once, for the share of its dates still to come
+  (`PackageRefunds.withdrawal_shares/1`). A seat paid outside the refund
   window is left out: the cancellation leaves it to the host's Stripe
   dashboard, and its email to the host says so.
   """
   @spec seat_refunds([Meeting.t()]) :: BookingPayments.outstanding_refunds_summary()
   def seat_refunds(sessions) when is_list(sessions) do
+    seats =
+      Enum.flat_map(
+        sessions,
+        &BookingPayments.seat_payments_for_meeting(&1.id, &1.organizer_user_id)
+      )
+
     {refundable, _outside_window} =
-      sessions
-      |> Enum.flat_map(&BookingPayments.seat_payments_for_meeting(&1.id, &1.organizer_user_id))
-      |> BookingPayments.split_by_refund_window()
+      BookingPayments.split_by_refund_window(seats ++ package_shares(sessions))
 
     BookingPayments.seat_money_summary(refundable)
+  end
+
+  defp package_shares([]), do: []
+
+  defp package_shares([%Meeting{organizer_user_id: host_id} | _rest] = sessions) do
+    sessions
+    |> Enum.map(& &1.id)
+    |> PackageRefunds.booked_on(host_id)
+    |> PackageRefunds.withdrawal_shares()
   end
 
   @doc """
@@ -127,13 +199,21 @@ defmodule Tymeslot.Meetings.PlannedSessions do
 
   @doc """
   Plans a session of `meeting_type`, which `user_id` must own, starting at
-  `starts_at` (UTC), lasting the type's duration and holding its
-  participant limit.
+  `starts_at` (UTC) and holding its participant limit.
 
-  `:registration_closes_at` is optional; when given it must lie in the
-  future and not after the start. The session must not overlap another of
-  the host's Tymeslot bookings, but the host's booking limits do not apply:
-  they meter bookings people make, and this is the host's own plan.
+  Both options may be left out. `:registration_closes_at` must lie in the
+  future and not after the start. `:duration_minutes` is how long this
+  session lasts, by default the type's own duration; any length a meeting
+  type may have will do, else `{:error, :invalid_duration}`. The session
+  must not overlap another of the host's Tymeslot bookings, but the host's
+  booking limits do not apply: they meter bookings people make, and this is
+  the host's own plan.
+
+  A package takes no date once one has started or someone is booked, nor
+  more than a series may have (`PackageDates.check_can_add/2`). That is
+  decided for the type as it is then stored, whatever `meeting_type` says,
+  under the organiser's schedule lock and in the transaction that stores the
+  session, so no booking can land in between.
 
   Once it is stored, its calendar event, reminders and video room are
   scheduled exactly as for a slot a first booking created, and a one-off
@@ -154,13 +234,16 @@ defmodule Tymeslot.Meetings.PlannedSessions do
         nil -> nil
       end
 
+    duration = Keyword.get(opts, :duration_minutes) || meeting_type.duration_minutes
+
     with :ok <- check_fixed_dates(meeting_type),
+         :ok <- check_duration(duration, meeting_type),
          :ok <- check_start(starts_at, now),
          :ok <- check_registration_close(closes_at, starts_at, now),
          {:ok, session} <-
            meeting_type
-           |> session_attrs(starts_at, closes_at)
-           |> Scheduling.create_group_meeting_with_conflict_check(enforce_booking_limits: false) do
+           |> session_attrs(starts_at, duration, closes_at)
+           |> store(meeting_type, now) do
       :ok = OneOffEvents.reopen(meeting_type)
       schedule_session_effects(session)
       Telemetry.created_by_host(:planned_session)
@@ -169,6 +252,33 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   end
 
   def add(_meeting_type, _user_id, _starts_at, _opts), do: {:error, :not_found}
+
+  # The creation takes the schedule lock again, which this transaction then
+  # already holds.
+  defp store(attrs, meeting_type, now) do
+    Repo.transaction(fn ->
+      :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
+
+      with {:ok, stored} <- stored_type(meeting_type),
+           :ok <- check_fixed_dates(stored),
+           :ok <- PackageDates.check_can_add(stored, now),
+           {:ok, session} <-
+             Scheduling.create_group_meeting_with_conflict_check(attrs,
+               enforce_booking_limits: false
+             ) do
+        session
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
+
+  defp stored_type(%{id: id, user_id: user_id}) do
+    case MeetingTypes.get_meeting_type(id, user_id) do
+      nil -> {:error, :not_found}
+      stored -> {:ok, stored}
+    end
+  end
 
   @doc """
   Moves when registration for `session`, which `user_id` must own, closes:
@@ -219,40 +329,73 @@ defmodule Tymeslot.Meetings.PlannedSessions do
           {:ok, Meeting.t()} | {:error, SessionMove.error()}
   defdelegate move(session, user_id, starts_at, closes_at), to: SessionMove
 
-  @doc "The type's next session people can still sign up for, or `nil`."
+  @doc """
+  The type's next session people can still sign up for, or `nil`. For a
+  package, its first session, and `nil` while it cannot be booked
+  (`PackageDates.open?/3`).
+  """
   @spec next_open(map(), DateTime.t()) :: Meeting.t() | nil
   def next_open(meeting_type, now \\ Clock.utc_now()),
-    do: meeting_type |> upcoming(now) |> Enum.find(&open?(&1, now))
+    do: [meeting_type] |> next_open_by_type(now) |> Map.fetch!(meeting_type.id)
 
-  @doc "`next_open/2` for each of `meeting_types` in one query, keyed by type id."
+  @doc """
+  `next_open/2` for each of `meeting_types`, keyed by type id: one query for
+  the types whose dates are booked one by one, and those of
+  `PackageDates.offered_by_type/2` for the packages.
+  """
   @spec next_open_by_type([map()], DateTime.t()) :: %{integer() => Meeting.t() | nil}
   def next_open_by_type(meeting_types, now \\ Clock.utc_now()) do
-    meeting_types
+    {packages, others} = Enum.split_with(meeting_types, &SeriesSettings.package?/1)
+    offered = PackageDates.offered_by_type(packages, now)
+
+    others
     |> upcoming_by_type(now)
     |> Map.new(fn {id, sessions} -> {id, Enum.find(sessions, &open?(&1, now))} end)
+    |> Map.merge(Map.new(packages, &{&1.id, first_offered(offered[&1.id])}))
   end
+
+  defp first_offered({session, _seats_left}), do: session
+  defp first_offered(nil), do: nil
 
   @doc """
   Cancels a planned session the host owns, through the host's own cancel
   path, which tells everyone booked on it. Every paid seat is refunded in
   full (`:refund_seats`, the host's default), as for any group session the
-  host cancels.
+  host cancels, and every package withdrawn with it once
+  (`Tymeslot.MeetingPayments.PackageRefunds`).
+
+  A date of a package somebody is booked on is refused with
+  `{:error, :package_booked}`. `withdraw: true` cancels it all the same, for
+  a caller withdrawing every date with its meeting type.
   """
-  @spec cancel(Meeting.t(), integer()) :: {:ok, Meeting.t()} | {:error, term()}
-  def cancel(%Meeting{planned: true, organizer_user_id: user_id} = session, user_id) do
+  @spec cancel(Meeting.t(), integer(), keyword()) :: {:ok, Meeting.t()} | {:error, term()}
+  def cancel(session, user_id, opts \\ [])
+
+  def cancel(%Meeting{planned: true, organizer_user_id: user_id} = session, user_id, opts) do
     # A group session's seat refunds are recorded and made in the background,
     # so none is left pending here (`{:ok, cancelled, :refund_pending}` is
     # never returned).
-    case Cancellation.cancel(session, user_id, :refund_seats) do
+    case Cancellation.cancel(session, user_id, :refund_seats, Keyword.take(opts, [:withdraw])) do
       {:ok, %Meeting{} = cancelled} -> {:ok, cancelled}
       {:error, reason} -> {:error, reason}
     end
   end
 
-  def cancel(_session, _user_id), do: {:error, :not_found}
+  def cancel(_session, _user_id, _opts), do: {:error, :not_found}
 
   defp check_fixed_dates(meeting_type) do
     if FixedDates.sessions?(meeting_type), do: :ok, else: {:error, :not_fixed_dates}
+  end
+
+  # The type's own duration is taken as it stands: one saved before the step
+  # applied may be off it.
+  defp check_duration(duration, %{duration_minutes: duration}), do: :ok
+
+  defp check_duration(duration, _meeting_type) do
+    if is_integer(duration) and duration in Constraints.duration_minutes_range() and
+         rem(duration, Constraints.duration_step_minutes()) == 0,
+       do: :ok,
+       else: {:error, :invalid_duration}
   end
 
   defp check_start(starts_at, now) do
@@ -273,9 +416,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   # `SeatEffects.slot_attrs/2` as a seat's slot is: a session has no booker,
   # so it holds no attendee copies of its texts until participants book in
   # a translated language (`Tymeslot.Meetings.GroupScheduling`).
-  defp session_attrs(meeting_type, starts_at, closes_at) do
-    duration = meeting_type.duration_minutes
-
+  defp session_attrs(meeting_type, starts_at, duration, closes_at) do
     %{
       meeting_uid: UUID.generate(),
       form_data: %{},

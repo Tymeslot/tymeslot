@@ -173,7 +173,7 @@ msgstr "Zaplaceno %{amount}"
 msgid "%{amount} refunded so far"
 msgstr "Dosud vráceno %{amount}"
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled. The attendee has been told."
 msgid_plural "%{count} sessions cancelled. The attendee has been told."
@@ -202,7 +202,7 @@ msgstr[2] "Přijmout vše (%{count})"
 msgid "Booked by"
 msgstr "Rezervoval(a)"
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel %{count} upcoming session with %{attendee}?"
 msgid_plural "Cancel %{count} upcoming sessions with %{attendee}?"
@@ -210,13 +210,12 @@ msgstr[0] "Zrušit %{count} nadcházející termín s účastníkem %{attendee}?
 msgstr[1] "Zrušit %{count} nadcházející termíny s účastníkem %{attendee}?"
 msgstr[2] "Zrušit %{count} nadcházejících termínů s účastníkem %{attendee}?"
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
-#: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel remaining sessions"
 msgstr "Zrušit zbývající termíny"
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Cancel sessions"
 msgstr "Zrušit termíny"
@@ -257,17 +256,17 @@ msgstr "Zadejte platnou částku částečného vrácení platby."
 msgid "Every session is released immediately and %{name} is told none was confirmed."
 msgstr "Všechny termíny se okamžitě uvolní a %{name} se dozví, že žádný nebyl potvrzen."
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Keep sessions"
 msgstr "Ponechat termíny"
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "No session of this series is left to cancel."
 msgstr "V této sérii už nezbývá žádný termín ke zrušení."
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "One session's share of the series payment for each session cancelled."
 msgstr "Za každý zrušený termín podíl jednoho termínu na platbě za sérii."
@@ -290,7 +289,7 @@ msgstr "Platba"
 msgid "Refund amount exceeds the remaining refundable balance."
 msgstr "Částka k vrácení převyšuje zbývající vratný zůstatek."
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Refund the remaining sessions (%{amount})."
 msgstr "Vrátit platbu za zbývající termíny (%{amount})."
@@ -308,28 +307,28 @@ msgstr[2] "Žádost zamítnuta. Všech %{count} termínů je opět volných."
 msgid "Rhythm"
 msgstr "Opakování"
 
-#: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Series with %{name}"
 msgstr "Série s účastníkem %{name}"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
-#: lib/tymeslot_web/components/dashboard/meetings/series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "Session %{position} of %{count}"
 msgstr "Termín %{position} z %{count}"
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "That series could not be found."
 msgstr "Tuto sérii se nepodařilo najít."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "The sessions could not be cancelled. Please try again."
 msgstr "Termíny se nepodařilo zrušit. Zkuste to prosím znovu."
 
-#: lib/tymeslot_web/components/dashboard/meetings/cancel_series_modal.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "This action cannot be undone. The attendee is sent one email listing every cancelled session. Sessions that already took place stay as they are."
 msgstr "Tuto akci nelze vrátit zpět. Účastník dostane jeden e-mail se seznamem všech zrušených termínů. Termíny, které už proběhly, zůstanou beze změny."
@@ -350,7 +349,7 @@ msgid "Times chosen one by one"
 msgstr "Časy zvolené jednotlivě"
 
 #: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
-#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "View series"
 msgstr "Zobrazit sérii"
@@ -365,7 +364,7 @@ msgstr "Zrušit %{session}"
 msgid "Reschedule %{session}"
 msgstr "Přesunout %{session}"
 
-#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "View the series %{name} booked"
 msgstr "Zobrazit sérii, kterou rezervoval(a) %{name}"
@@ -380,7 +379,7 @@ msgstr "termín %{position}, %{when}"
 msgid "Guests can only be added to single bookings, not to a series."
 msgstr "Hosty lze přidat jen k jednotlivým rezervacím, ne k sérii."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled. Refund of %{amount} is being processed. We'll email you if it fails."
 msgid_plural "%{count} sessions cancelled. Refund of %{amount} is being processed. We'll email you if it fails."
@@ -388,7 +387,7 @@ msgstr[0] "Zrušen %{count} termín. Vrácení %{amount} se zpracovává. Pokud 
 msgstr[1] "Zrušeny %{count} termíny. Vrácení %{amount} se zpracovává. Pokud se nezdaří, pošleme vám e-mail."
 msgstr[2] "Zrušeno %{count} termínů. Vrácení %{amount} se zpracovává. Pokud se nezdaří, pošleme vám e-mail."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe."
 msgid_plural "%{count} sessions cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe."
@@ -396,7 +395,7 @@ msgstr[0] "Zrušen %{count} termín bez vrácení platby, protože platba je sta
 msgstr[1] "Zrušeny %{count} termíny bez vrácení platby, protože platba je starší než 60denní lhůta pro vrácení. Vrátit ji můžete ve Stripe."
 msgstr[2] "Zrušeno %{count} termínů bez vrácení platby, protože platba je starší než 60denní lhůta pro vrácení. Vrátit ji můžete ve Stripe."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
 msgid_plural "%{count} sessions cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
@@ -404,7 +403,7 @@ msgstr[0] "Zrušen %{count} termín bez vrácení platby, protože k platbě pro
 msgstr[1] "Zrušeny %{count} termíny bez vrácení platby, protože k platbě probíhá spor. Nejprve ho vyřešte ve Stripe."
 msgstr[2] "Zrušeno %{count} termínů bez vrácení platby, protože k platbě probíhá spor. Nejprve ho vyřešte ve Stripe."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled without a refund: the series was not paid."
 msgid_plural "%{count} sessions cancelled without a refund: the series was not paid."
@@ -422,7 +421,7 @@ msgstr "Platbu nelze vrátit, protože je starší než 60denní lhůta pro vrá
 msgid "No refund can be made: the payment is under dispute. Settle the dispute in Stripe first."
 msgstr "Platbu nelze vrátit, protože k ní probíhá spor. Nejprve ho vyřešte ve Stripe."
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "No refund can be made: the series was not paid."
 msgstr "Vrácení platby není možné, protože série nebyla zaplacena."
@@ -432,7 +431,7 @@ msgstr "Vrácení platby není možné, protože série nebyla zaplacena."
 msgid "%{amount} being processed"
 msgstr "%{amount} ve zpracování"
 
-#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
 #, elixir-autogen, elixir-format
 msgid "%{count} session cancelled. Refund of %{amount} is being processed."
 msgid_plural "%{count} sessions cancelled. Refund of %{amount} is being processed."
@@ -449,3 +448,126 @@ msgstr "%{lost} strženo po prohraném sporu"
 #, elixir-autogen, elixir-format
 msgid "%{refunded} refunded so far, plus %{lost} lost in a dispute"
 msgstr "Dosud vráceno %{refunded}, navíc %{lost} strženo po prohraném sporu"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date cancelled without a refund: the package was not paid."
+msgid_plural "%{count} dates cancelled without a refund: the package was not paid."
+msgstr[0] "Zrušen %{count} termín bez vrácení platby, protože balíček nebyl zaplacen."
+msgstr[1] "Zrušeny %{count} termíny bez vrácení platby, protože balíček nebyl zaplacen."
+msgstr[2] "Zrušeno %{count} termínů bez vrácení platby, protože balíček nebyl zaplacen."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe."
+msgid_plural "%{count} dates cancelled without a refund: the payment is older than the 60-day refund window. You can refund it from Stripe."
+msgstr[0] "Zrušen %{count} termín bez vrácení platby, protože platba je starší než 60denní lhůta pro vrácení. Vrátit ji můžete ve Stripe."
+msgstr[1] "Zrušeny %{count} termíny bez vrácení platby, protože platba je starší než 60denní lhůta pro vrácení. Vrátit ji můžete ve Stripe."
+msgstr[2] "Zrušeno %{count} termínů bez vrácení platby, protože platba je starší než 60denní lhůta pro vrácení. Vrátit ji můžete ve Stripe."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
+msgid_plural "%{count} dates cancelled without a refund: the payment is under dispute. Settle the dispute in Stripe first."
+msgstr[0] "Zrušen %{count} termín bez vrácení platby, protože k platbě probíhá spor. Nejprve ho vyřešte ve Stripe."
+msgstr[1] "Zrušeny %{count} termíny bez vrácení platby, protože k platbě probíhá spor. Nejprve ho vyřešte ve Stripe."
+msgstr[2] "Zrušeno %{count} termínů bez vrácení platby, protože k platbě probíhá spor. Nejprve ho vyřešte ve Stripe."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date cancelled. Refund of %{amount} is being processed. We'll email you if it fails."
+msgid_plural "%{count} dates cancelled. Refund of %{amount} is being processed. We'll email you if it fails."
+msgstr[0] "Zrušen %{count} termín. Vrácení %{amount} se zpracovává. Pokud se nezdaří, pošleme vám e-mail."
+msgstr[1] "Zrušeny %{count} termíny. Vrácení %{amount} se zpracovává. Pokud se nezdaří, pošleme vám e-mail."
+msgstr[2] "Zrušeno %{count} termínů. Vrácení %{amount} se zpracovává. Pokud se nezdaří, pošleme vám e-mail."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date cancelled. The attendee has been told."
+msgid_plural "%{count} dates cancelled. The attendee has been told."
+msgstr[0] "Zrušen %{count} termín. Účastník byl informován."
+msgstr[1] "Zrušeny %{count} termíny. Účastník byl informován."
+msgstr[2] "Zrušeno %{count} termínů. Účastník byl informován."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel %{attendee}'s place on the %{count} date still to come?"
+msgid_plural "Cancel %{attendee}'s place on the %{count} dates still to come?"
+msgstr[0] "Zrušit místo účastníka %{attendee} na %{count} nadcházejícím termínu?"
+msgstr[1] "Zrušit místo účastníka %{attendee} na %{count} nadcházejících termínech?"
+msgstr[2] "Zrušit místo účastníka %{attendee} na %{count} nadcházejících termínech?"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel dates"
+msgstr "Zrušit termíny"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel remaining dates"
+msgstr "Zrušit zbývající termíny"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Date %{position} of %{count}"
+msgstr "Termín %{position} z %{count}"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Keep dates"
+msgstr "Ponechat termíny"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "No date of this package is left to cancel."
+msgstr "V tomto balíčku už nezbývá žádný termín ke zrušení."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "No refund can be made: the package was not paid."
+msgstr "Vrácení platby není možné, protože balíček nebyl zaplacen."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Package booked by %{name}"
+msgstr "Balíček účastníka %{name}"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "Refund the remaining dates (%{amount})."
+msgstr "Vrátit platbu za zbývající termíny (%{amount})."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "That package could not be found."
+msgstr "Tento balíček se nepodařilo najít."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "The dates could not be cancelled. Please try again."
+msgstr "Termíny se nepodařilo zrušit. Zkuste to prosím znovu."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "The part of the package's price for the dates still to come."
+msgstr "Část ceny balíčku, která připadá na nadcházející termíny."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "This action cannot be undone. The attendee is sent one email listing every cancelled date. The dates stay on your calendar, and those that already took place stay as they are."
+msgstr "Tuto akci nelze vrátit zpět. Účastník dostane jeden e-mail se seznamem všech zrušených termínů. Termíny zůstanou ve vašem kalendáři a na těch, které už proběhly, se nic nezmění."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "View package"
+msgstr "Zobrazit balíček"
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "View the package %{name} booked"
+msgstr "Zobrazit balíček účastníka %{name}"
+
+#: lib/tymeslot_web/live/dashboard/bookings_management/series_actions.ex
+#, elixir-autogen, elixir-format
+msgid "That booking could not be found."
+msgstr "Tuto rezervaci se nepodařilo najít."

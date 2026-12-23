@@ -7,6 +7,10 @@ defmodule Tymeslot.Availability.SessionSlots do
   `%{time: key, seats_left: n, capacity: c}`. The key (`Availability.SlotKey`)
   tells two sessions in the hour the booker's clocks repeat apart.
 
+  A package (`Tymeslot.Meetings.PackageDates`) offers one slot, its first
+  session's, standing for all of its sessions, and only while every one of
+  them can be booked.
+
   The type's availability schedule plays no part, and neither do the host's
   calendar and bookings: a planned session is the host's own commitment, on
   their calendar from the moment it was planned. Each session is listed
@@ -15,8 +19,10 @@ defmodule Tymeslot.Availability.SessionSlots do
 
   alias Tymeslot.Availability.SlotKey
   alias Tymeslot.Clock
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Meetings.Seats
+  alias Tymeslot.MeetingTypes.SeriesSettings
 
   @doc "The open sessions starting on `date` in `user_timezone`."
   @spec day_slots(map(), Date.t(), String.t(), DateTime.t()) :: [map()]
@@ -73,24 +79,32 @@ defmodule Tymeslot.Availability.SessionSlots do
 
   @doc """
   The ids of those `meeting_types` that have a session anyone can still
-  sign up for, in two queries whatever their number.
+  sign up for, or are a package that can be booked. The number of queries
+  does not grow with the number of types.
   """
   @spec open_type_ids([map()], DateTime.t()) :: MapSet.t(integer())
   def open_type_ids(meeting_types, now \\ Clock.utc_now()) do
     meeting_types
-    |> PlannedSessions.upcoming_by_type(now)
-    |> Enum.flat_map(fn {_type_id, sessions} -> sessions end)
-    |> with_seats_left(now)
-    |> MapSet.new(fn {session, _seats_left} -> session.meeting_type_id end)
+    |> offered(now)
+    |> MapSet.new(fn {session, _left} -> session.meeting_type_id end)
   end
 
   defp open_sessions(meeting_type, user_timezone, now) do
-    meeting_type
-    |> PlannedSessions.upcoming(now)
-    |> with_seats_left(now)
-    |> Enum.map(fn {session, seats_left} ->
-      {DateTime.shift_zone!(session.start_time, user_timezone), session, seats_left}
-    end)
+    for {session, seats_left} <- offered([meeting_type], now),
+        do: {DateTime.shift_zone!(session.start_time, user_timezone), session, seats_left}
+  end
+
+  # The sessions `meeting_types` offer, each with its seats left.
+  defp offered(meeting_types, now) do
+    {packages, others} = Enum.split_with(meeting_types, &SeriesSettings.package?/1)
+
+    one_by_one =
+      others
+      |> PlannedSessions.upcoming_by_type(now)
+      |> Enum.flat_map(fn {_type_id, sessions} -> sessions end)
+      |> with_seats_left(now)
+
+    one_by_one ++ (packages |> PackageDates.offered_by_type(now) |> Map.values())
   end
 
   # The sessions open for registration with a seat left, each with its seats

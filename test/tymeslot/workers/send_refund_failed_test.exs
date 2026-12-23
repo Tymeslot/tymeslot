@@ -1,7 +1,7 @@
 defmodule Tymeslot.Workers.SendRefundFailedTest do
   @moduledoc """
   The host's email when a refund they decided failed for good: who it goes
-  to, what it says for a single booking and for a series, and in which
+  to, what it says for a single booking, a series and a package, and in which
   language.
   """
 
@@ -74,6 +74,45 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
     assert_received {:email, email}
     assert email.text_body =~ "You cancelled sessions of a series"
     assert email.text_body =~ "The sessions stay cancelled."
+  end
+
+  # One payment on the package's first seat stands for all its dates.
+  test "a package cancellation's refund speaks of dates, not of a series", %{
+    payment: payment,
+    refund: refund
+  } do
+    payment |> Changeset.change(seat_payment: true) |> Repo.update!()
+    refund = refund |> Changeset.change(source: :series_host) |> Repo.update!()
+
+    assert :ok = run(refund)
+
+    assert_received {:email, email}
+
+    assert email.text_body =~
+             "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of €100.00 to Ada Lovelace. The dates stay cancelled."
+
+    refute email.text_body =~ ~r/series|session/
+    refute email.html_body =~ ~r/of a series|sessions/
+  end
+
+  # The host deleted the meeting type, or one date's event in their calendar.
+  test "a refund for a package that lost its dates another way names the package", %{
+    payment: payment,
+    refund: refund
+  } do
+    series = insert(:booking_series)
+    seat = insert(:participant, series_id: series.id)
+
+    payment
+    |> Changeset.change(seat_payment: true, participant_id: seat.id, meeting_id: seat.meeting_id)
+    |> Repo.update!()
+
+    assert :ok = run(refund)
+
+    assert_received {:email, email}
+
+    assert email.text_body =~
+             "Stripe declined or could not complete the refund of €100.00 to Ada Lovelace for their package."
   end
 
   # Refunded from the payments page, nothing was cancelled with it.

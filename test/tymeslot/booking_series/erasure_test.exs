@@ -58,6 +58,23 @@ defmodule Tymeslot.BookingSeries.ErasureTest do
     {series, sessions}
   end
 
+  defp package_series(host) do
+    insert(:booking_series,
+      organizer_user: host,
+      mode: :package,
+      frequency: nil,
+      interval: nil,
+      attendee_email: @email,
+      occurrences_count: 2
+    )
+  end
+
+  defp closed(series, days_ago) do
+    at = DateTime.add(DateTime.utc_now(), -days_ago, :day)
+
+    series |> Changeset.change(cancelled_at: at, updated_at: at) |> Repo.update!()
+  end
+
   defp series_payment(host, series),
     do:
       insert(:paid_booking_payment,
@@ -161,6 +178,78 @@ defmodule Tymeslot.BookingSeries.ErasureTest do
 
       assert %{attendee_email: nil, attendee_name: nil} =
                Repo.get!(BookingPaymentSchema, payment.id)
+    end
+
+    test "a package's payment keeps its booker until the package's last date ages out" do
+      host = insert(:user)
+      series = package_series(host)
+      old = insert(:group_meeting, ended(@window_days + 20) ++ [organizer_user: host])
+      recent = insert(:group_meeting, ended(10) ++ [organizer_user: host])
+
+      [first, _second] =
+        for {meeting, position} <- [{old, 1}, {recent, 2}] do
+          insert(:participant,
+            meeting: meeting,
+            email: @email,
+            series_id: series.id,
+            series_position: position
+          )
+        end
+
+      payment =
+        insert(:paid_booking_payment,
+          host_user_id: host.id,
+          meeting_id: old.id,
+          participant_id: first.id,
+          seat_payment: true,
+          attendee_email: @email,
+          attendee_name: "Ada"
+        )
+
+      InviteeData.anonymise_expired(@window_days)
+
+      assert %{attendee_email: @email, attendee_name: "Ada"} =
+               Repo.get!(BookingPaymentSchema, payment.id)
+
+      recent |> Changeset.change(ended(@window_days + 1)) |> Repo.update!()
+      InviteeData.anonymise_expired(@window_days)
+
+      assert %{attendee_email: nil, attendee_name: nil} =
+               Repo.get!(BookingPaymentSchema, payment.id)
+
+      assert %{attendee_name: ""} = Repo.get!(SeriesSchema, series.id)
+    end
+
+    test "a package never paid for is erased once closed longer than the window" do
+      host = insert(:user)
+      lapsed = host |> package_series() |> closed(@window_days + 1)
+      recent = host |> package_series() |> closed(@window_days - 1)
+
+      assert {1, nil} = InviteeData.anonymise_expired(@window_days)
+
+      assert %{attendee_name: "", attendee_email: email, invitee_data_erased_at: %DateTime{}} =
+               Repo.get!(SeriesSchema, lapsed.id)
+
+      assert email == "erased-#{lapsed.id}@erased.invalid"
+      assert %{attendee_email: @email} = Repo.get!(SeriesSchema, recent.id)
+
+      assert {0, nil} = InviteeData.anonymise_expired(@window_days)
+    end
+
+    test "a package booked or still held is not taken for one never paid for" do
+      host = insert(:user)
+      date = insert(:group_meeting, ended(10) ++ [organizer_user: host])
+
+      booked = host |> package_series() |> closed(@window_days + 1)
+      insert(:participant, meeting: date, series_id: booked.id, series_position: 1)
+
+      held = host |> package_series() |> closed(@window_days + 1)
+      insert(:seat_hold, meeting: date, series_id: held.id, series_position: 1)
+
+      assert {0, nil} = InviteeData.anonymise_expired(@window_days)
+
+      for series <- [booked, held],
+          do: assert(%{attendee_email: @email} = Repo.get!(SeriesSchema, series.id))
     end
 
     test "a group series is erased once every seat's session has aged out" do

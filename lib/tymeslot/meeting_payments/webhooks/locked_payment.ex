@@ -23,9 +23,12 @@ defmodule Tymeslot.MeetingPayments.Webhooks.LockedPayment do
   first instead: the payment row, then the organiser's schedule lock, the
   hold's meeting row and the hold (`SeatCheckoutCompleted`; `FailAndExpire`
   and `SeatRelease.release_unpaid_hold/1` take the same order without the
-  schedule lock). The two orders belong to different payments, and no path
-  locks a seat's payment row while it holds the schedule lock, so they
-  cannot wait on each other.
+  schedule lock), and a package's hold is followed by its series row, then
+  its meetings and its holds in date order. The two orders belong to
+  different payments, and a path that holds the schedule lock (cancelling a
+  planned session or a series) locks a seat's payment row only once it is
+  paid, when no webhook goes on from it to the schedule lock, so they cannot
+  wait on each other.
 
   This lock is the one concurrency mechanism for a webhook's status change;
   there is deliberately no compare-and-set alternative beside it. The writes

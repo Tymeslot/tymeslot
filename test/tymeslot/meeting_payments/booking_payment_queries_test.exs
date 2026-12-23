@@ -8,6 +8,41 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueriesTest do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
 
+  # Releasing one package after another in any other order than a changed
+  # date releases them would have the two wait on each other.
+  test "list_pending_for_host lists single seats, then each package by its series" do
+    host = insert(:user)
+    meeting = insert(:group_meeting, organizer_user_id: host.id)
+    [low, high] = Enum.sort([UUID.generate(), UUID.generate()])
+
+    payments =
+      for {key, series_id} <- [high: high, low: low, single: nil], into: %{} do
+        if series_id, do: insert(:booking_series, id: series_id, organizer_user: host)
+
+        hold =
+          insert(:seat_hold,
+            meeting: meeting,
+            series_id: series_id,
+            series_position: series_id && 1
+          )
+
+        payment =
+          insert(:booking_payment,
+            meeting: meeting,
+            seat_hold_id: hold.id,
+            seat_payment: true,
+            status: :pending,
+            host_user_id: host.id,
+            provider_checkout_id: "cs_#{key}"
+          )
+
+        {key, payment.id}
+      end
+
+    assert Enum.map(BookingPaymentQueries.list_pending_for_host(host.id), & &1.id) ==
+             [payments.single, payments.low, payments.high]
+  end
+
   describe "a group meeting's seat payments" do
     test "by_meeting_id ignores seat payments" do
       host = insert(:user)

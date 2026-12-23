@@ -258,11 +258,18 @@ defmodule TymeslotWeb.Themes.Shared.Components.LocationField do
           phx-change="location_phone_change"
           phx-target={@target}
           phx-debounce="300"
+          aria-invalid={@location_error && "true"}
+          aria-describedby={@location_error && "location-error"}
           data-testid="location-phone"
         />
       </div>
 
-      <p :if={@location_error} class="location-field__error" data-testid="location-error">
+      <p
+        :if={@location_error}
+        id="location-error"
+        class="location-field__error"
+        data-testid="location-error"
+      >
         {@location_error}
       </p>
     </div>

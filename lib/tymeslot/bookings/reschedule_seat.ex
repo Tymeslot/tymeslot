@@ -34,6 +34,9 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   duration, type and organiser; the booking page it was submitted from must
   belong to that organiser.
 
+  One date of a package is refused with `{:error, :part_of_package}`: only
+  its host moves it, with everyone on it (`Tymeslot.Meetings.SessionMove`).
+
   ## A move off the old meeting's last seat
 
   When the mover is the old meeting's only live seat, the old meeting is
@@ -68,6 +71,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Bookings.Validation
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
@@ -103,6 +107,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
          :ok <- ensure_live(participant),
          {:ok, old_meeting} <- MeetingQueries.get_meeting(participant.meeting_id),
          :ok <- ensure_same_organizer(old_meeting, organizer_user_id),
+         :ok <- PackageSeat.check_separate(participant),
          :ok <- check_movable(old_meeting) do
       meeting_type = resolve_meeting_type(old_meeting)
       # A series seat may move as far as the series reaches, past the window.
@@ -111,13 +116,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
         |> Schedules.booking_config(meeting_type)
         |> BookingSeries.widen_window(participant)
 
-      guest_emails = guest_emails(participant)
-
       with :ok <- ensure_group_type(meeting_type),
            {:ok, new_times} <- new_times(new_params, old_meeting, meeting_type, config),
-           :ok <- ensure_time_changes(old_meeting, new_times),
-           :ok <- check_target(old_meeting, participant, new_times, meeting_type, config) do
-        move_seat(old_meeting, participant, new_times, meeting_type, guest_emails)
+           :ok <- ensure_time_changes(old_meeting, new_times) do
+        move_to_target(old_meeting, participant, new_times, meeting_type, config)
       end
     else
       {:error, :not_found} -> {:error, :meeting_not_found}
@@ -280,8 +282,9 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
 
   # A fixed-date type's seat moves only onto another of its planned sessions
   # (`Tymeslot.Meetings.PlannedSessions`), so the new time is not checked
-  # against the schedule: it is only parsed here, keeping the seat's length,
-  # and `check_target/5` decides whether a session is there to take it.
+  # against the schedule: only its start is read here. `check_target/5`
+  # decides whether a session is there to take it, and gives the times that
+  # session has, whose length need not be the old one's.
   defp new_times(params, old_meeting, meeting_type, config) do
     if FixedDates.sessions?(meeting_type) do
       with {:ok, {start_time, end_time}} <-
@@ -299,15 +302,25 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     end
   end
 
+  defp move_to_target(old_meeting, participant, new_times, meeting_type, config) do
+    guest_emails = guest_emails(participant)
+    booked_against = {meeting_type, config}
+
+    with {:ok, new_times} <-
+           check_target(old_meeting, participant, guest_emails, new_times, booked_against),
+         do: move_seat(old_meeting, participant, new_times, meeting_type, guest_emails)
+  end
+
   # The target of a fixed-date move is one of the type's planned sessions,
   # open for registration with room for the seat and its guests. The host's
   # calendar plays no part: the session is already the host's own. The
   # registration close is read unlocked here and again under the row lock
   # by `GroupScheduling.book_seat/3`, which refuses a session that closed in
   # between as `:slot_full`, bounced as `:slot_taken`.
-  defp check_target(old_meeting, participant, new_times, meeting_type, config) do
-    guest_emails = guest_emails(participant)
-
+  #
+  # Returns the times the seat moves to: the session's own, or `new_times`
+  # for any other type.
+  defp check_target(old_meeting, participant, guest_emails, new_times, {meeting_type, config}) do
     if FixedDates.sessions?(meeting_type) do
       case GroupScheduling.join_target(
              old_meeting.meeting_type_id,
@@ -315,14 +328,26 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
              seats(participant, guest_emails)
            ) do
         %{planned: true} = session ->
-          if PlannedSessions.open?(session), do: :ok, else: {:error, :slot_taken}
+          if PlannedSessions.open?(session),
+            do: {:ok, session_times(session)},
+            else: {:error, :slot_taken}
 
         _no_open_session ->
           {:error, :slot_taken}
       end
     else
-      verify_calendar_free(old_meeting, participant, new_times, config, guest_emails)
+      with :ok <-
+             verify_calendar_free(old_meeting, participant, new_times, config, guest_emails),
+           do: {:ok, new_times}
     end
+  end
+
+  defp session_times(session) do
+    %{
+      start_time: session.start_time,
+      end_time: session.end_time,
+      duration_minutes: session.duration
+    }
   end
 
   # The live target meeting's own snapshotted capacity governs when the move
@@ -454,9 +479,10 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
 
   # The mover already holds a live seat (`:already_booked`) or a checkout
   # still open (`:seat_held`) at the target slot, found under the lock before
-  # the insert; the index catches the rest below.
+  # the insert; the index catches the rest below. Or the type became a
+  # package since the seat was booked, and the target is one of its dates.
   defp handle_move({:error, reason}, old_meeting, participant)
-       when reason in [:already_booked, :seat_held],
+       when reason in [:already_booked, :seat_held, :package_only],
        do: log_and_bounce(old_meeting, participant, reason, reason)
 
   defp handle_move({:error, %Ecto.Changeset{} = changeset}, old_meeting, participant) do

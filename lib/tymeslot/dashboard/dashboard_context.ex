@@ -12,6 +12,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Venues
 
@@ -122,7 +123,7 @@ defmodule Tymeslot.Dashboard.DashboardContext do
         }
   def get_meeting_settings_data(user_id) when is_integer(user_id) do
     %{
-      meeting_types: MeetingTypes.get_all_meeting_types(user_id),
+      meeting_types: user_id |> MeetingTypes.get_all_meeting_types() |> PackageDates.put_counts(),
       video_integrations: Video.list_active_integrations(user_id),
       calendar_integrations: Management.list_calendar_integrations(user_id),
       venues: Venues.list_venues(user_id)

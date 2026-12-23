@@ -5,8 +5,10 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingSeries.Dates
+  alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesSettings
+  alias Tymeslot.Repo
 
   @base %{name: "Course", duration_minutes: 30, user_id: 1}
 
@@ -258,6 +260,15 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
     assert errors(allowed, :series_mode) == []
   end
 
+  test "what rules a package out names the package, never a series" do
+    package = %{series_mode: :package, fixed_dates: true, max_participants: 5}
+
+    for field <- [:one_off, :invitation_only, :requires_email_verification] do
+      assert [{^field, message}] = SeriesSettings.conflicts(Map.put(package, field, true))
+      assert message =~ "cannot be booked as one package."
+    end
+  end
+
   test "a paid group type cannot offer a series" do
     assert SeriesSettings.conflicts(%{
              series_mode: :flexible,
@@ -351,6 +362,157 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
 
       assert changeset(%{requires_email_verification: false}, stored).valid?
       assert changeset(%{series_mode: nil}, stored).valid?
+    end
+  end
+
+  describe "a package" do
+    @package_message "Only a group meeting type with fixed dates can be booked as one package."
+
+    defp group_dates(extra) do
+      Map.merge(
+        %{
+          fixed_dates: true,
+          max_participants: 5,
+          locations: [%{kind: :custom, label: "Online", details: "Link to follow", position: 0}]
+        },
+        extra
+      )
+    end
+
+    defp stored_package(extra \\ %{}) do
+      struct!(
+        MeetingTypeSchema,
+        Map.merge(
+          %{
+            name: "Course",
+            duration_minutes: 30,
+            user_id: 1,
+            series_mode: :package,
+            fixed_dates: true,
+            max_participants: 5,
+            locations: [
+              %LocationOption{id: "online", kind: :custom, label: "Online", position: 0}
+            ]
+          },
+          extra
+        )
+      )
+    end
+
+    test "is valid on a group type with fixed dates, free or paid" do
+      assert changeset(group_dates(%{series_mode: :package})).valid?
+
+      paid =
+        MeetingTypeSchema.changeset(
+          %MeetingTypeSchema{},
+          Map.merge(
+            @base,
+            group_dates(%{series_mode: :package, payment_required: true, price_cents: 5000})
+          ),
+          price_settable: true,
+          currency: "eur"
+        )
+
+      assert paid.valid?
+      assert Changeset.get_field(paid, :payment_required)
+    end
+
+    test "is refused on a one-to-one type and on a group type without fixed dates" do
+      one_to_one = changeset(%{series_mode: :package, fixed_dates: true})
+      refute one_to_one.valid?
+      assert [{@package_message, _opts}] = errors(one_to_one, :series_mode)
+
+      no_dates = changeset(group_dates(%{series_mode: :package, fixed_dates: false}))
+      refute no_dates.valid?
+      assert [{@package_message, _opts}] = errors(no_dates, :series_mode)
+    end
+
+    test "names the setting that was turned off" do
+      dates_off = changeset(%{fixed_dates: false}, stored_package())
+      assert [{@package_message, _opts}] = errors(dates_off, :fixed_dates)
+      assert errors(dates_off, :series_mode) == []
+
+      group_off = changeset(%{max_participants: 1}, stored_package())
+      assert [{@package_message, _opts}] = errors(group_off, :max_participants)
+      assert errors(group_off, :fixed_dates) == []
+    end
+
+    test "cannot be one-off, invitation-only or ask for email confirmation" do
+      settings = %{series_mode: :package, fixed_dates: true, max_participants: 5}
+
+      for field <- [:one_off, :invitation_only, :requires_email_verification] do
+        assert [{^field, _message}] = SeriesSettings.conflicts(Map.put(settings, field, true))
+      end
+
+      assert SeriesSettings.conflicts(Map.put(settings, :payment_required, true)) == []
+    end
+
+    test "clears the counts and rhythm of the series it replaces" do
+      stored =
+        stored_series(%{
+          series_mode: :recurring,
+          series_frequency: :weekly,
+          series_interval: 3,
+          series_required: false
+        })
+
+      cs = changeset(group_dates(%{series_mode: :package}), stored)
+
+      assert cs.valid?
+      assert Changeset.get_field(cs, :series_mode) == :package
+      assert Changeset.get_field(cs, :series_frequency) == nil
+      assert Changeset.get_field(cs, :series_interval) == 1
+      assert Changeset.get_field(cs, :series_min_occurrences) == nil
+      assert Changeset.get_field(cs, :series_max_occurrences) == nil
+      assert Changeset.get_field(cs, :series_required) == true
+    end
+
+    test "package?/1 is true for the package mode alone" do
+      assert SeriesSettings.package?(stored_package())
+      refute SeriesSettings.package?(stored_series())
+      refute SeriesSettings.package?(%MeetingTypeSchema{})
+      refute SeriesSettings.package?(%{})
+    end
+
+    test "is a series of 2 to 26 sessions, never held to a booking limit" do
+      package = stored_package(%{max_bookings_per_week: 1, max_bookings_per_month: 1})
+
+      assert SeriesSettings.series?(package)
+      assert SeriesSettings.count_range(package) == 2..26
+      assert SeriesSettings.limit_conflicts(package) == []
+    end
+  end
+
+  describe "the database check" do
+    defp refused_by(sql, id) do
+      assert {:error, %Postgrex.Error{postgres: %{constraint: constraint}}} =
+               Repo.query(sql, [id], mode: :savepoint)
+
+      constraint
+    end
+
+    test "accepts a package without counts, and refuses one with counts or a frequency" do
+      type = insert(:meeting_type, series_mode: :package, fixed_dates: true, max_participants: 5)
+
+      assert Repo.reload!(type).series_mode == :package
+
+      for change <- [
+            "series_min_occurrences = 2, series_max_occurrences = 4",
+            "series_max_occurrences = 4",
+            "series_frequency = 'weekly'"
+          ] do
+        assert refused_by("UPDATE meeting_types SET #{change} WHERE id = $1", type.id) ==
+                 "meeting_types_series_check"
+      end
+    end
+
+    test "refuses an unknown mode" do
+      type = insert(:meeting_type)
+
+      assert refused_by(
+               "UPDATE meeting_types SET series_mode = 'nonsense' WHERE id = $1",
+               type.id
+             ) == "meeting_types_series_check"
     end
   end
 
@@ -469,6 +631,24 @@ defmodule Tymeslot.MeetingTypes.SeriesSettingsTest do
                series_min_occurrences: 4,
                series_max_occurrences: 6,
                series_required: false
+             }
+    end
+
+    test "a package drops every posted count and rhythm" do
+      assert SeriesSettings.form_attrs(%{
+               "series_mode" => "package",
+               "series_frequency" => "weekly",
+               "series_interval" => "2",
+               "series_min_occurrences" => "4",
+               "series_max_occurrences" => "6",
+               "series_required" => "false"
+             }) == %{
+               series_mode: :package,
+               series_frequency: nil,
+               series_interval: 1,
+               series_min_occurrences: nil,
+               series_max_occurrences: nil,
+               series_required: true
              }
     end
 

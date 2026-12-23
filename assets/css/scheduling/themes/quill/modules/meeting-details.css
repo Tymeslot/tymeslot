@@ -17,6 +17,11 @@
     var(--inset-highlight-subtle);
 }
 
+/* Below a group session's line, whose own box would otherwise touch it. */
+.group-session-line + .meeting-details-card {
+  margin-top: var(--space-md);
+}
+
 /* ===== Detail Rows ===== */
 
 .meeting-detail-rows {

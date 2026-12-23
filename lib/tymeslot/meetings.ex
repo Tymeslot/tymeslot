@@ -195,6 +195,10 @@ defmodule Tymeslot.Meetings do
           {:ok, SeatLookup.seat()} | {:error, SeatLookup.dead_end() | SeatLookup.refusal()}
   defdelegate fetch_cancellable_seat(token), to: SeatLookup
 
+  @doc "Where the package a seat is one date of is managed. See `Tymeslot.Meetings.SeatLookup`."
+  @spec seat_package_path(String.t()) :: {:ok, String.t()} | {:error, :not_found}
+  defdelegate seat_package_path(token), to: SeatLookup, as: :package_path
+
   @doc """
   Works out which refund a host's cancellation choice implies.
 

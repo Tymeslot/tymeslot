@@ -18,6 +18,8 @@ defmodule Tymeslot.Meetings.SeatLookup do
 
   alias Tymeslot.Auth
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.BookingSeries.PackageSeat
+  alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
@@ -28,10 +30,12 @@ defmodule Tymeslot.Meetings.SeatLookup do
 
   @typedoc """
   Why a live seat can no longer be given up online: its meeting is under way
-  (`:meeting_started`) or over (`:meeting_past`). Any other refusal from
-  `Tymeslot.Bookings.Policy` passes through as it stands.
+  (`:meeting_started`) or over (`:meeting_past`), or it is one date of a
+  package, given up only with the rest (`:part_of_package`). Any other refusal
+  from `Tymeslot.Bookings.Policy` passes through as it stands.
   """
-  @type refusal :: :meeting_started | :meeting_past | Policy.cancel_refusal()
+  @type refusal ::
+          :meeting_started | :meeting_past | :part_of_package | Policy.cancel_refusal()
 
   @spec fetch_live_seat(String.t()) :: {:ok, seat()} | {:error, dead_end()}
   def fetch_live_seat(token) when is_binary(token) do
@@ -72,9 +76,25 @@ defmodule Tymeslot.Meetings.SeatLookup do
   """
   @spec fetch_cancellable_seat(String.t()) :: {:ok, seat()} | {:error, dead_end() | refusal()}
   def fetch_cancellable_seat(token) do
-    with {:ok, %{meeting: meeting} = seat} <- fetch_live_seat(token),
+    with {:ok, %{participant: participant, meeting: meeting} = seat} <- fetch_live_seat(token),
+         :ok <- PackageSeat.check_separate(participant),
          :ok <- check_cancellable(meeting) do
       {:ok, seat}
+    end
+  end
+
+  @doc """
+  The page, as a path, on which the booker of the seat behind `token`
+  manages the package it is a date of. `{:error, :not_found}` for a seat of
+  no package, or a host without a username to address the page by.
+  """
+  @spec package_path(String.t()) :: {:ok, String.t()} | {:error, :not_found}
+  def package_path(token) when is_binary(token) do
+    with {:ok, participant} <- ParticipantQueries.get_by_token(token),
+         %{uid: uid} <- PackageSeat.package(participant) do
+      MeetingLinks.current_series_path(uid)
+    else
+      _no_package -> {:error, :not_found}
     end
   end
 

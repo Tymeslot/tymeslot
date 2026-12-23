@@ -20,6 +20,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.OfferMoment do
 
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias TymeslotWeb.Helpers.LocationIcons
   alias TymeslotWeb.Themes.Shared.BookingText
@@ -69,6 +70,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.OfferMoment do
           <div class="folio-meeting folio-meeting--chosen">
             <.entry
               meeting_type={@meeting_type}
+              length={if FixedDates.sessions?(@meeting_type), do: BookingText.duration_label(assigns)}
               price={BookingText.price_label(@meeting_type, @host_currency, @locale)}
             />
           </div>
@@ -107,6 +109,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.OfferMoment do
   end
 
   attr :meeting_type, :map, required: true
+  attr :length, :string, default: nil, doc: "the chosen type's, where its dates decide it"
   attr :price, :string, default: nil
 
   # Spans, not a list: a button holds phrasing content only.
@@ -124,7 +127,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.OfferMoment do
     </span>
     <span class="folio-meeting__facts">
       <span class="folio-meeting__duration">
-        {LocalizationHelpers.format_length_badge(@meeting_type)}
+        {@length || LocalizationHelpers.format_length_badge(@meeting_type)}
       </span>
       <span
         :for={location <- @locations}

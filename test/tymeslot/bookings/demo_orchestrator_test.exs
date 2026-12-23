@@ -6,7 +6,9 @@ defmodule Tymeslot.Bookings.DemoOrchestratorTest do
   alias Tymeslot.Bookings.DemoOrchestrator
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.TestMocks
   import Tymeslot.Factory
+  import Tymeslot.PackageTestHelpers
 
   describe "submit_booking/2" do
     test "returns ok and mock meeting for valid params" do
@@ -185,6 +187,31 @@ defmodule Tymeslot.Bookings.DemoOrchestratorTest do
                submit_series(user, type, %{mode: :flexible, starts: Enum.reverse(starts)})
 
       assert Enum.map(meetings, & &1.start_time) == starts
+    end
+
+    test "simulates every date of a package, each as long as it was planned", %{user: user} do
+      TestMocks.setup_calendar_mocks()
+      type = package_type(%{user: user})
+      starts = [~U[2026-03-19 09:00:00Z], ~U[2026-03-24 15:00:00Z]]
+      long_before = ~U[2026-01-01 00:00:00Z]
+
+      for {start, minutes} <- Enum.zip(starts, [45, 90]),
+          do: plan!(type, start, duration_minutes: minutes, now: long_before)
+
+      planned = Repo.aggregate(MeetingSchema, :count)
+
+      assert {:ok, %{meetings: meetings}} =
+               submit_series(user, type, %{mode: :package, starts: starts})
+
+      assert Enum.map(meetings, & &1.start_time) == starts
+
+      assert Enum.map(meetings, & &1.end_time) ==
+               [~U[2026-03-19 09:45:00Z], ~U[2026-03-24 16:30:00Z]]
+
+      assert Repo.aggregate(MeetingSchema, :count) == planned
+
+      assert submit_series(user, type, %{mode: :package, starts: tl(starts)}) ==
+               {:error, :package_changed}
     end
 
     test "refuses a series the type would refuse", %{user: user} do

@@ -67,6 +67,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
   alias TymeslotWeb.Themes.Shared.Journey.Ambient
   alias TymeslotWeb.Themes.Shared.Journey.Moment
   alias TymeslotWeb.Themes.Shared.Journey.Progress
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.ReschedulePin
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -579,11 +580,22 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
     now = settled.assigns[:current_state]
 
     if now != before and position(journey, now) > position(journey, moment_key),
-      do: {:noreply, assign(settled, :journey_focus, now)},
+      do: {:noreply, assign(settled, :journey_focus, focus_after(settled, moment_key, now))},
       else: {:noreply, settled}
   end
 
   defp after_event(other, _journey, _moment_key), do: other
+
+  # A package's dates need no answer, so the page moves straight on past
+  # them; the visitor is sent to the dates, which come before the details.
+  defp focus_after(%{assigns: %{journey: journey} = assigns}, from, now) do
+    dates = Progress.moment_for(journey, :slot)
+
+    if PackageBooking.package?(assigns) and position(journey, dates) > position(journey, from) and
+         position(journey, dates) < position(journey, now),
+       do: {:passed, dates},
+       else: now
+  end
 
   # A moment's place in the journey; an outcome comes after every moment.
   defp position(%Journey{moments: moments}, key),

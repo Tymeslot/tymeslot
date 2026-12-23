@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTableTest do
 
   import Phoenix.LiveViewTest
 
+  alias Tymeslot.Meetings.MeetingSchema
   alias TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable
 
   defp payment(attrs) do
@@ -67,6 +68,24 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTableTest do
         html = render_table([payment(%{status: status, paid_at: nil})], active_account())
         assert html =~ label
       end
+    end
+
+    test "names the session a seat payment is for, or the package" do
+      seat = %{
+        seat_payment: true,
+        meeting: %MeetingSchema{start_time: ~U[2026-03-02 09:00:00Z]},
+        participant: %{series_id: nil},
+        seat_hold: nil
+      }
+
+      single = render_table([payment(seat)], active_account())
+      assert single =~ ~r/Consult · .*2 Mar/
+      refute single =~ "package"
+
+      booked = %{seat | participant: %{series_id: "9a1b2c3d-0000-4000-8000-000000000001"}}
+
+      assert render_table([payment(booked)], active_account()) =~
+               ~r/Consult · package, first date .*2 Mar/
     end
 
     test "shows the refund button for a refundable payment when the account is active" do

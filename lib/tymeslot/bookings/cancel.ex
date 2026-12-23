@@ -40,7 +40,7 @@ defmodule Tymeslot.Bookings.Cancel do
   5. Closing the meeting's series when nothing of it is left to come
      (`BookingSeries.maybe_close/1`)
 
-  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/4`, which says
+  Step 1 is `Tymeslot.Bookings.Cancel.Transition.cancel/5`, which says
   what follows once it commits, and what a caller cancelling inside its
   own transaction owes.
 
@@ -83,7 +83,12 @@ defmodule Tymeslot.Bookings.Cancel do
 
   Returns `{:ok, meeting, result}`, where `result` is the callback's, or
   `nil` for a held request, which is withdrawn without running it; or
-  `{:error, reason}` as for `execute/2`. Takes the same `opts`.
+  `{:error, reason}` as for `execute/2`. Takes the same `opts`, and:
+
+    * `:guard` - a function returning `:ok` or `{:error, reason}`, run
+      first in that transaction, before any row is locked: a condition the
+      cancellation depends on, which may take the organiser's schedule lock.
+      An error cancels nothing and is returned.
   """
   @spec execute_settling(
           Meeting.t(),
@@ -197,7 +202,7 @@ defmodule Tymeslot.Bookings.Cancel do
       with {:ok, released} <- withdraw_held_request(meeting, announce?, acted_by),
            do: {:ok, released, nil}
     else
-      cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by)
+      cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by, opts)
     end
   end
 
@@ -228,14 +233,16 @@ defmodule Tymeslot.Bookings.Cancel do
     end
   end
 
-  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by) do
+  defp cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by, opts) do
     Logger.info("Cancelling meeting",
       meeting_id: meeting.id
     )
 
     by = if acted_by == :host, do: :host, else: :booker
+    guard = Keyword.get(opts, :guard, fn -> :ok end)
 
-    with {:ok, updated_meeting, settled} <- Transition.cancel(meeting, nil, on_cancelled, by),
+    with {:ok, updated_meeting, settled} <-
+           Transition.cancel(meeting, nil, on_cancelled, by, guard),
          :ok <- ProviderRelease.release_event_and_room(updated_meeting),
          :ok <- maybe_announce(updated_meeting, announce?, acted_by) do
       {:ok, updated_meeting, settled}
@@ -462,32 +469,26 @@ defmodule Tymeslot.Bookings.Cancel do
   # refunded, so the organiser's email says what they still hold. A seat a
   # dispute holds is counted apart, its money being with the card network;
   # no refund is held back for it, so one the dispute returns stays with
-  # the host.
+  # the host. A package's payment is told as the share of this one date.
   defp settle_seats_external(meeting) do
     if Meetings.group?(meeting) do
       fn cancelled ->
         released = SeatHolds.release_open_for_meeting(cancelled.id, :meeting_cancelled)
-        {outstanding, disputed} = paid_seats(cancelled)
-
-        {:ok,
-         %{
-           released_holds: released,
-           seat_money:
-             outstanding |> BookingPayments.seat_money() |> Map.put(:disputed, length(disputed))
-         }}
+        {:ok, %{released_holds: released, seat_money: money_kept(cancelled)}}
       end
     end
   end
 
-  defp paid_seats(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
-    do: BookingPayments.live_seat_payments_for_meeting(meeting.id, host_id)
+  defp money_kept(%Meeting{organizer_user_id: host_id} = meeting) when is_integer(host_id),
+    do: BookingPayments.seat_money_kept(meeting.id, host_id)
 
-  defp paid_seats(_meeting), do: {[], []}
+  defp money_kept(_meeting), do: nil
 
   defp released_holds(nil), do: []
   defp released_holds(%{released_holds: released}), do: released
 
   defp seat_refund_external(nil), do: nil
+  defp seat_refund_external(%{seat_money: nil}), do: nil
   defp seat_refund_external(%{seat_money: money}), do: Map.put(money, :choice, :none)
 
   # A session of a series request is withdrawn with its whole series

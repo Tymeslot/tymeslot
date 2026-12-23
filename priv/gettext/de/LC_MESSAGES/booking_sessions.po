@@ -12,21 +12,25 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Dates"
 msgstr "Termine"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Fully booked"
 msgstr "Ausgebucht"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "No dates are planned at the moment."
 msgstr "Derzeit sind keine Termine geplant."
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closed"
 msgstr "Anmeldung geschlossen"
@@ -37,11 +41,13 @@ msgid "Registration is closed."
 msgstr "Die Anmeldung ist geschlossen."
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Registration until %{datetime}"
 msgstr "Anmeldung bis %{datetime}"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "This event has ended."
 msgstr "Diese Veranstaltung ist beendet."
@@ -55,3 +61,59 @@ msgstr "Alle Termine sind ausgebucht."
 #, elixir-autogen, elixir-format
 msgid "None of the dates can be booked any more."
 msgstr "Keiner der Termine kann mehr gebucht werden."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date"
+msgid_plural "%{count} dates"
+msgstr[0] "%{count} Termin"
+msgstr[1] "%{count} Termine"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date, booked together"
+msgid_plural "%{count} dates, booked together"
+msgstr[0] "%{count} Termin, nur zusammen buchbar"
+msgstr[1] "%{count} Termine, nur zusammen buchbar"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{price} for the %{count} date"
+msgid_plural "%{price} for all %{count} dates"
+msgstr[0] "%{price} für %{count} Termin"
+msgstr[1] "%{price} für alle %{count} Termine"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Already passed"
+msgstr "Bereits vorbei"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Check the dates"
+msgstr "Prüfen Sie die Termine"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Package"
+msgstr "Terminpaket"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Registration for this package is closed."
+msgstr "Die Anmeldung für dieses Terminpaket ist geschlossen."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package can't be booked at the moment."
+msgstr "Dieses Terminpaket kann derzeit nicht gebucht werden."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package has already started, so it can no longer be booked."
+msgstr "Dieses Terminpaket hat bereits begonnen und kann daher nicht mehr gebucht werden."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package is fully booked. Its dates are only booked together."
+msgstr "Dieses Terminpaket ist ausgebucht. Die Termine sind nur zusammen buchbar."

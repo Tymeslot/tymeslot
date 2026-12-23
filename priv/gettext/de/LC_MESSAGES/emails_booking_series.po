@@ -281,3 +281,100 @@ msgstr[1] "Erinnerung: %{attendee} fragt %{count} Termine an"
 #, elixir-autogen, elixir-format
 msgid "Still waiting"
 msgstr "Noch offen"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} booked a package of %{count} date"
+msgid_plural "%{attendee} booked a package of %{count} dates"
+msgstr[0] "%{attendee} hat ein Terminpaket aus %{count} Termin gebucht"
+msgstr[1] "%{attendee} hat ein Terminpaket aus %{count} Terminen gebucht"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} cancelled %{count} date of their package"
+msgid_plural "%{attendee} cancelled %{count} dates of their package"
+msgstr[0] "%{attendee} hat %{count} Termin des gebuchten Terminpakets abgesagt"
+msgstr[1] "%{attendee} hat %{count} Termine des gebuchten Terminpakets abgesagt"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} cancelled their booking of the dates below. The dates themselves stay in your calendar."
+msgstr "%{attendee} hat die Buchung der folgenden Termine storniert. Die Termine selbst bleiben in Ihrem Kalender."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date of your package cancelled"
+msgid_plural "%{count} dates of your package cancelled"
+msgstr[0] "%{count} Termin Ihres Terminpakets abgesagt"
+msgstr[1] "%{count} Termine Ihres Terminpakets abgesagt"
+
+#: lib/tymeslot/emails/shared/series_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "Date %{position} of %{count}"
+msgstr "Termin %{position} von %{count}"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, I'm sorry, but I've had to cancel your package. These are the dates that won't take place for you."
+msgstr "Hallo %{name}, es tut mir leid, aber ich musste Ihr Terminpaket absagen. Die folgenden Termine finden für Sie nicht statt."
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, your package is booked. All its dates are below. They belong together, so the package can only be cancelled as a whole."
+msgstr "Hallo %{name}, Ihr Terminpaket ist gebucht. Unten finden Sie alle Termine. Da sie zusammengehören, kann das Terminpaket nur als Ganzes abgesagt werden."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, your package is cancelled with the dates below, as you asked. There is nothing more you need to do."
+msgstr "Hallo %{name}, wie gewünscht ist Ihr Terminpaket mit den folgenden Terminen abgesagt. Sie müssen nichts weiter tun."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "If you added these dates to your calendar, the attached file removes them there."
+msgstr "Falls Sie diese Termine in Ihren Kalender eingetragen haben, entfernt die angehängte Datei sie dort."
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Terminpaket verwalten"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "New package booking"
+msgstr "Neue Buchung eines Terminpakets"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Package of %{count} date booked"
+msgid_plural "Package of %{count} dates booked"
+msgstr[0] "Terminpaket aus %{count} Termin gebucht"
+msgstr[1] "Terminpaket aus %{count} Terminen gebucht"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "The attached calendar file adds every date to your calendar."
+msgstr "Die angehängte Kalenderdatei trägt alle Termine in Ihren Kalender ein."
+
+#: lib/tymeslot/emails/shared/series_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "This date has been cancelled."
+msgstr "Dieser Termin wurde abgesagt."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled %{attendee}'s booking of the dates below. %{attendee} has been told. The dates themselves stay in your calendar."
+msgstr "Sie haben die Buchung von %{attendee} für die folgenden Termine storniert. %{attendee} wurde darüber informiert. Die Termine selbst bleiben in Ihrem Kalender."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled %{count} date of the package %{attendee} booked"
+msgid_plural "You cancelled %{count} dates of the package %{attendee} booked"
+msgstr[0] "Sie haben %{count} Termin des von %{attendee} gebuchten Terminpakets abgesagt"
+msgstr[1] "Sie haben %{count} Termine des von %{attendee} gebuchten Terminpakets abgesagt"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Your package of %{count} date with %{host} is booked"
+msgid_plural "Your package of %{count} dates with %{host} is booked"
+msgstr[0] "Ihr Terminpaket aus %{count} Termin mit %{host} ist gebucht"
+msgstr[1] "Ihr Terminpaket aus %{count} Terminen mit %{host} ist gebucht"

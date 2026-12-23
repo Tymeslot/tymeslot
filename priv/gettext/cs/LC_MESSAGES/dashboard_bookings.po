@@ -824,3 +824,8 @@ msgstr[2] "%{count} osob"
 #, elixir-autogen, elixir-format
 msgid "Booked for"
 msgstr "Rezervace pro"
+
+#: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} paid for the package"
+msgstr "Zaplaceno %{amount} za balíček"

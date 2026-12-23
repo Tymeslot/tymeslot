@@ -194,6 +194,17 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | recurring bookings (the Pro feature, as named in plans, pricing and marketing) | **wiederkehrende Buchungen** (`Wiederkehrende Buchungen`, `Gruppen- und wiederkehrende Buchungen`). A recurring calendar event is a different thing: **wiederkehrendes Ereignis** |
 | series booking (the meeting-type setting that turns the feature on) | **Serienbuchung** (`Bei aktivierter Serienbuchung …`) |
 
+### Packages (fixed dates sold together)
+
+A **package** is every fixed date of a group meeting type booked and paid for in one go. The booker picks no date, and the dates can only be cancelled together. It is not a series: never call it **Serie**.
+
+| English | de |
+|---|---|
+| package | **Terminpaket** (`Ihr Terminpaket aus %{count} Terminen ist gebucht`, `Terminpaket verwalten`). The bare *Paket* reads as a parcel in an email subject or a button, and *Kurspaket* fits only courses. Always the full word, with **aus** before the number of dates |
+| date (one meeting of a package) | **Termin**, the word for a course date (`Termin %{position} von %{count}`); the same word as a series session, never *Datum* or *Sitzung*. *Datum* stays the label of a calendar-day field |
+| remaining dates / dates still to come | **verbleibende Termine** / **noch anstehende Termine** |
+| cancel a package or its dates / cancel a booking or a place | **absagen** / **stornieren** |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

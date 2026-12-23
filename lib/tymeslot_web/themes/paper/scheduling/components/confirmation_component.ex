@@ -15,7 +15,6 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Paper.Components
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
@@ -51,7 +50,6 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
         series_count: SeriesSummary.booked_count(assigns),
         calendar_path: PathHandlers.calendar_ics_path(assigns),
         google_calendar_path: PathHandlers.google_calendar_path(assigns),
-        minutes: Offer.duration_minutes(assigns.meeting_type, assigns.duration),
         next_day_end: LocalizationHelpers.booking_next_day_end(assigns)
       )
 
@@ -85,9 +83,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
       <div class="paper-confirmation__details">
         <p class="paper-confirmation__meeting">
           <span :if={@meeting_type} class="paper-confirmation__meeting-name">{@meeting_type.name}</span>
-          <span class="paper-badge">{dgettext("booking_confirmation", "%{minutes} min",
-            minutes: @minutes
-          )}</span>
+          <span class="paper-badge">{BookingText.length_badge(assigns)}</span>
         </p>
         <SeriesSummary.booked
           :if={@series_count}
@@ -180,7 +176,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Components.ConfirmationComponent d
         </button>
       </div>
 
-      <p :if={@follow_ups} class="paper-confirmation__help">
+      <p :if={ConfirmationText.change_note?(assigns)} class="paper-confirmation__help">
         {if @held,
           do:
             dgettext(

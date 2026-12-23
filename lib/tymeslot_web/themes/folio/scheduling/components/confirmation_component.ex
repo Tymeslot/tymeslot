@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Folio.Components.Masthead
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
@@ -124,12 +124,10 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
                 {LocalizationHelpers.format_zone_label(@selected_date, @selected_time, @user_timezone)}
               </dd>
             </div>
-            <div class="folio-details__row">
+            <div :if={not SeriesSettings.package?(@meeting_type)} class="folio-details__row">
               <dt>{dgettext("booking_confirmation", "Duration")}</dt>
               <dd>
-                {dgettext("booking_confirmation", "%{minutes} min",
-                  minutes: Offer.duration_minutes(@meeting_type, @duration)
-                )}
+                {BookingText.length_badge(assigns)}
               </dd>
             </div>
             <div :if={@organizer_profile} class="folio-details__row">
@@ -201,7 +199,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
           </button>
         </div>
 
-        <p :if={@follow_ups} class="folio-muted folio-confirmation__help">
+        <p :if={ConfirmationText.change_note?(assigns)} class="folio-muted folio-confirmation__help">
           {if @pending,
             do:
               dgettext(

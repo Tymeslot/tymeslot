@@ -132,6 +132,9 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | session (one meeting within a booking series) | **sessione** (`Sessione %{position} di %{count}`, `Gestisci tutte le sessioni`); feminine, so eyebrows agree: `Confermate`, `Annullate`. Not `riunione` for one session of a series |
 | series (a booking series) | **serie** (`Nuova serie`) |
 | recurring bookings (the Pro feature that lets a booker book a series) | **prenotazioni ricorrenti** (`Recurring bookings` → `Prenotazioni ricorrenti`, `Group and recurring bookings` → `Prenotazioni di gruppo e ricorrenti`). Plural feminine; the feature name, while each booking it creates is a **serie** of **sessioni** (`una serie di sessioni in un'unica prenotazione`) |
+| package (all the fixed dates of a group meeting type, booked and paid for together) | **pacchetto** (`Prenota tutte le %{count} date`, `Gestisci il tuo pacchetto`): the word Italian studios and course providers use for several lessons sold at one price (*pacchetto di lezioni*). Never `corso` (it names the content, not the offer), `abbonamento` (reserved for subscriptions) or `serie` |
+| date (one meeting of a package, or of a fixed-dates meeting type) | **data** / **date**: already the fixed-dates term, and what course providers advertise (*le prossime date del corso*); feminine, so statuses agree: `Annullata`, `Già passata`. Not `sessione` (a series) nor `incontro` / `appuntamento` (reserved above) |
+| remaining dates / dates still to come | **date rimanenti** / **date ancora in programma** (`in programma` for *upcoming*) |
 
 ### Extended termbase
 

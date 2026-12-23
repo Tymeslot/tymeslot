@@ -13,11 +13,18 @@ defmodule TymeslotWeb.Themes.Shared.ChosenLength do
   Kept out of the page's param and entry handlers, which only say *when* the
   length is settled; this module says how. The booking journey asks for the
   length through `Journey.Facts.Length`.
+
+  A group type with fixed dates (`Tymeslot.MeetingTypes.FixedDates`) is as long
+  as the date booked, whatever the type says, since its host may give each date
+  a length of its own. `lengths/1` and `slot_minutes/1` read those from the
+  dates the page lists (`:planned_sessions`); show a length through them rather
+  than from the meeting type.
   """
 
   import Phoenix.Component, only: [assign: 3]
 
   alias Tymeslot.Availability.Offer
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.Lengths
 
   @doc """
@@ -58,6 +65,81 @@ defmodule TymeslotWeb.Themes.Shared.ChosenLength do
       }
 
   def meeting_type(assigns), do: assigns[:meeting_type]
+
+  @doc """
+  Every length the booking may have as far as the page has settled it,
+  shortest first: one, unless the dates still in question differ. Those are
+  the dates of a series booked or being chosen, else the ones the day and time
+  picked leave, else all the page lists. Empty without a type.
+  """
+  @spec lengths(map()) :: [pos_integer()]
+  def lengths(assigns) do
+    case {assigns |> dates() |> Enum.map(&span_minutes/1), meeting_type(assigns)} do
+      {[_first | _rest] = minutes, _meeting_type} -> minutes |> Enum.uniq() |> Enum.sort()
+      {[], %{duration_minutes: minutes}} when is_integer(minutes) -> [minutes]
+      {[], _no_length} -> []
+    end
+  end
+
+  @doc """
+  How long a booking of the day and time picked is: the date's own length on a
+  fixed-date group type, else the length being booked. Nil without a type.
+  """
+  @spec slot_minutes(map()) :: pos_integer() | nil
+  def slot_minutes(assigns) do
+    case {on_slot(listed(assigns), assigns), meeting_type(assigns)} do
+      {[session], _meeting_type} -> span_minutes(session)
+      {_none, %{duration_minutes: minutes}} -> minutes
+      {_none, _no_type} -> nil
+    end
+  end
+
+  defp dates(assigns) do
+    listed = listed(assigns)
+
+    case assigns do
+      %{series_meetings: [_first | _rest] = meetings} when listed != [] ->
+        Enum.map(meetings, &%{starts_at: &1.start_time, ends_at: &1.end_time})
+
+      %{series_choice: %{mode: :flexible, starts: starts}} ->
+        narrow(listed, fn entry ->
+          Enum.any?(starts, &(DateTime.compare(&1, entry.starts_at) == :eq))
+        end)
+
+      _one_date ->
+        listed
+        |> narrow(&(&1.date == assigns[:selected_date]))
+        |> narrow(&(&1.time == assigns[:selected_time]))
+    end
+  end
+
+  # Nothing picked yet, or a pick the list does not hold, leaves every date in
+  # question.
+  defp narrow(entries, picked?) do
+    case Enum.filter(entries, picked?) do
+      [] -> entries
+      picked -> picked
+    end
+  end
+
+  defp on_slot(entries, assigns),
+    do:
+      Enum.filter(
+        entries,
+        &(&1.date == assigns[:selected_date] and &1.time == assigns[:selected_time])
+      )
+
+  # The dates picked one by one; a package's are booked together, and each
+  # shown with its own times.
+  defp listed(%{planned_sessions: %{package: _package}}), do: []
+
+  defp listed(%{planned_sessions: %{entries: entries}, meeting_type: meeting_type}),
+    do: if(FixedDates.sessions?(meeting_type), do: entries, else: [])
+
+  defp listed(_assigns), do: []
+
+  defp span_minutes(%{starts_at: starts_at, ends_at: ends_at}),
+    do: DateTime.diff(ends_at, starts_at, :minute)
 
   @doc """
   Takes a length named by `?minutes=` in the URL, when there is one.

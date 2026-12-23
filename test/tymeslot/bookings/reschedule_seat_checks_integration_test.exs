@@ -18,16 +18,50 @@ defmodule Tymeslot.Bookings.RescheduleSeatChecksIntegrationTest do
     only: [create_bookable_profile: 1, next_bookable_weekday: 0]
 
   import Tymeslot.Factory
+  import Tymeslot.PackageTestHelpers, only: [plan!: 2]
   import Tymeslot.SeatMoveTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Bookings.{Create, RescheduleSeat}
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
 
   setup :verify_on_exit!
 
   setup :seat_move_context
+
+  describe "a seat booked before its type became a package" do
+    setup %{meeting_type: meeting_type} do
+      {:ok, package} =
+        MeetingTypes.update_meeting_type(meeting_type, %{
+          fixed_dates: true,
+          series_mode: :package
+        })
+
+      %{date: plan!(package, new_slot_start())}
+    end
+
+    test "takes no single date of it", %{old_meeting: old_meeting, mover: mover, date: date} do
+      assert {:error, :package_only} = move(mover, new_slot_params())
+
+      assert [%{id: id}] = ParticipantQueries.list_live_for_meeting(old_meeting.id)
+      assert id == mover.id
+      assert ParticipantQueries.list_live_for_meeting(date.id) == []
+    end
+
+    test "takes none as a session of another series either", ctx do
+      series = insert(:booking_series, mode: :flexible, frequency: nil, interval: nil)
+
+      ctx.mover
+      |> Changeset.change(series_id: series.id, series_position: 1)
+      |> Repo.update!()
+
+      assert {:error, :package_only} = move(ctx.mover, new_slot_params())
+      assert ParticipantQueries.list_live_for_meeting(ctx.date.id) == []
+    end
+  end
 
   describe "the move is checked like a booking of the new time" do
     test "a move submitted from another organiser's booking page is refused",

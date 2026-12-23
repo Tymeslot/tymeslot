@@ -35,7 +35,8 @@ defmodule Tymeslot.Telegram.MessageBuilder do
 
   `series` is the event's `series` object
   (`Tymeslot.BookingSeries.Automation`); a series event counts its
-  sessions from it, and names the first of them, which `meeting` is.
+  sessions from it, and names the first of them, which `meeting` is. A
+  package arrives on the same events and is worded as its dates.
 
   `acted_by` is who cancelled or moved the meeting; without it the message
   says only what happened.
@@ -50,20 +51,24 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   def build_message(event_type, meeting, timezone, series \\ nil, acted_by \\ nil)
 
   def build_message(@series_created, meeting, timezone, series, _acted_by) do
-    String.trim("""
-    #{emoji(:calendar)} <b>New Series Booked</b>
+    {title, booked, join} = booked_wording(series)
 
-    <b>#{esc(attendee_name(meeting))}</b> booked #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
+    String.trim("""
+    #{emoji(:calendar)} <b>#{title}</b>
+
+    <b>#{esc(attendee_name(meeting))}</b> booked #{booked} of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
-    #{video_line(meeting, "Join the first session")}\
+    #{video_line(meeting, join)}\
     #{details_block(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
   def build_message(@series_cancelled, meeting, _timezone, series, acted_by) do
+    {title, _remaining, _verb} = cancelled_wording(series)
+
     String.trim("""
-    #{emoji(:cancel)} <b>Series Cancelled</b>
+    #{emoji(:cancel)} <b>#{title}</b>
 
     #{series_cancelled_line(meeting, series, acted_by)}
     #{cancellation_reason(meeting)}\
@@ -194,6 +199,25 @@ defmodule Tymeslot.Telegram.MessageBuilder do
 
   # Private helpers
 
+  # What was booked or cancelled, in the host's own words for it: a package
+  # is made of dates, any other series of sessions.
+  defp booked_wording(%{"mode" => "package"} = series),
+    do:
+      {"New Package Booked", "a package of #{session_count(series)} dates", "Join the first date"}
+
+  defp booked_wording(series),
+    do: {"New Series Booked", "#{session_count(series)} sessions", "Join the first session"}
+
+  defp cancelled_wording(%{"mode" => "package"} = series) do
+    case session_count(series) do
+      1 -> {"Package Cancelled", "last remaining date", "was"}
+      count -> {"Package Cancelled", "#{count} remaining dates", "were"}
+    end
+  end
+
+  defp cancelled_wording(series),
+    do: {"Series Cancelled", "#{session_count(series)} remaining sessions", "were"}
+
   # The sessions a series event is about: those it lists, else the count
   # the series has.
   defp session_count(%{"sessions" => [_first | _rest] = sessions}), do: length(sessions)
@@ -239,16 +263,15 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   defp acted_line(nil, verb, meeting), do: with_line(String.capitalize(verb), meeting)
 
   defp series_cancelled_line(meeting, series, acted_by) do
+    {_title, remaining, verb} = cancelled_wording(series)
     name = "<b>#{esc(attendee_name(meeting))}</b>"
-
-    sessions =
-      "#{session_count(series)} remaining sessions of <i>#{esc(type_name(meeting))}</i>"
+    sessions = "#{remaining} of <i>#{esc(type_name(meeting))}</i>"
 
     case acted_by do
       :attendee -> "#{name} cancelled their #{sessions}"
       :host -> "The host cancelled #{name}'s #{sessions}"
-      :calendar -> "#{name}'s #{sessions} were cancelled in the host's calendar"
-      nil -> "#{name}'s #{sessions} were cancelled"
+      :calendar -> "#{name}'s #{sessions} #{verb} cancelled in the host's calendar"
+      nil -> "#{name}'s #{sessions} #{verb} cancelled"
     end
   end
 

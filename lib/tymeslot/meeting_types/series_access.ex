@@ -12,12 +12,19 @@ defmodule Tymeslot.MeetingTypes.SeriesAccess do
   A type the series rules (`Tymeslot.MeetingTypes.SeriesSettings.conflicts/1`)
   refuse a series, but which was saved with one before the rule existed, is
   not offered it either and books single sessions: one that asks bookers to
-  confirm their email, which a series would skip, and a paid group type,
-  whose seats are paid per session.
+  confirm their email, which a series would skip, and a paid group type that
+  is no package, whose seats are paid per session.
+
+  A package (`SeriesSettings.package?/1`) is a way to book a group type's
+  dates, so it needs group bookings, whose loss pauses the whole type
+  (`Tymeslot.MeetingTypes.GroupAccess`), and not recurring bookings. It may
+  be paid, one price covering every date, and its dates are never booked one
+  at a time, offered or not.
   """
 
   alias Tymeslot.Features
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.SeriesSettings
 
   require Logger
 
@@ -29,12 +36,13 @@ defmodule Tymeslot.MeetingTypes.SeriesAccess do
 
   @doc """
   Whether bookers are offered the series right now: it is configured, no
-  rule saved before it refuses it, and the host has the feature. A checker
-  failure counts as not offered.
+  rule saved before it refuses it, and the host has the feature, which a
+  package does not need. A checker failure counts as not offered.
   """
   @spec offered?(MeetingTypeSchema.t()) :: boolean()
   def offered?(%{series_mode: nil}), do: false
   def offered?(%{requires_email_verification: true}), do: false
+  def offered?(%{series_mode: :package}), do: true
 
   def offered?(%{payment_required: true, max_participants: max_participants})
       when is_integer(max_participants) and max_participants > 1,
@@ -57,7 +65,7 @@ defmodule Tymeslot.MeetingTypes.SeriesAccess do
     end
   end
 
-  @doc "Whether a booker may book one session instead of a series."
+  @doc "Whether a booker may book one session instead of a series: never, for a package."
   @spec single_allowed?(MeetingTypeSchema.t()) :: boolean()
   def single_allowed?(meeting_type), do: offer(meeting_type).single_allowed?
 
@@ -68,6 +76,11 @@ defmodule Tymeslot.MeetingTypes.SeriesAccess do
   @spec offer(MeetingTypeSchema.t()) :: %{offered?: boolean(), single_allowed?: boolean()}
   def offer(meeting_type) do
     offered = offered?(meeting_type)
-    %{offered?: offered, single_allowed?: not offered or meeting_type.series_required == false}
+
+    single_allowed =
+      not SeriesSettings.package?(meeting_type) and
+        (not offered or meeting_type.series_required == false)
+
+    %{offered?: offered, single_allowed?: single_allowed}
   end
 end

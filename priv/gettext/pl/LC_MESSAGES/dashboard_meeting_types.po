@@ -650,3 +650,16 @@ msgid_plural "%{amount} paid by %{count} people is refunded in full."
 msgstr[0] "Kwota %{amount} wpłacona przez %{count} osobę zostanie zwrócona w całości."
 msgstr[1] "Kwota %{amount} wpłacona przez %{count} osoby zostanie zwrócona w całości."
 msgstr[2] "Kwota %{amount} wpłacona przez %{count} osób zostanie zwrócona w całości."
+
+#: lib/tymeslot_web/components/dashboard/meeting_types/delete_meeting_type_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} is refunded to %{count} person, for the dates still to come."
+msgid_plural "%{amount} is refunded to %{count} people, for the dates still to come."
+msgstr[0] "Kwota %{amount} za nadchodzące terminy zostanie zwrócona %{count} osobie."
+msgstr[1] "Kwota %{amount} za nadchodzące terminy zostanie zwrócona %{count} osobom."
+msgstr[2] "Kwota %{amount} za nadchodzące terminy zostanie zwrócona %{count} osobom."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/card.ex
+#, elixir-autogen, elixir-format
+msgid "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
+msgstr "Nie pojawi się na stronie rezerwacji, dopóki pakiet nie będzie mieć co najmniej dwóch terminów: wszystkich nadchodzących, otwartych na zapisy i z wolnym miejscem."

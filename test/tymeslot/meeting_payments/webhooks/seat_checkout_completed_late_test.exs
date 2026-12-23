@@ -92,6 +92,30 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
       assert Repo.aggregate(MeetingSchema, :count) == 1
     end
 
+    test "on a date sold only with its package since is refunded once", ctx do
+      package =
+        insert(:meeting_type,
+          user: ctx.user,
+          max_participants: 4,
+          fixed_dates: true,
+          series_mode: :package,
+          payment_required: true,
+          price_cents: seat_price()
+        )
+
+      session = slot(ctx, status: :confirmed, planned: true, meeting_type_ref: package)
+      {hold, payment} = lapsed_seat(ctx, session, "late@example.com")
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_package", payment))
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_package_again", payment))
+
+      assert %{status: :paid, participant_id: nil} = Repo.reload!(payment)
+      assert [%{amount_cents: amount}] = refunds_for(payment)
+      assert amount == payment.amount_cents
+      assert SeatHolds.get(hold.id).status == :released
+      assert ParticipantQueries.list_live_for_meeting(session.id) == []
+    end
+
     test "whose type was deleted is refunded", ctx do
       lapsed = slot(ctx, status: :expired)
       {_hold, payment} = lapsed_seat(ctx, lapsed, "late@example.com")

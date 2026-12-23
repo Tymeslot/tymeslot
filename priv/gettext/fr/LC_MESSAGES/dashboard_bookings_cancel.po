@@ -295,3 +295,13 @@ msgid "%{count} participant paid and is disputing the payment, so the card netwo
 msgid_plural "%{count} participants paid and are disputing their payments, so the card network holds the money for now. Whatever comes back to you when a dispute closes is refunded to them."
 msgstr[0] "%{count} participant a payé et conteste son paiement : le réseau de cartes bancaires retient donc cet argent pour le moment. S’il vous revient à la clôture du litige, il lui sera remboursé."
 msgstr[1] "%{count} participants ont payé et contestent leur paiement : le réseau de cartes bancaires retient donc cet argent pour le moment. Toute somme qui vous revient à la clôture d’un litige leur sera remboursée."
+
+#: lib/tymeslot_web/live/dashboard/bookings_management/modal_meeting.ex
+#, elixir-autogen, elixir-format
+msgid "This date belongs to a package people have booked. Move it, or cancel each booking."
+msgstr "Cette date fait partie d’un pack déjà réservé. Déplacez-la ou annulez chaque réservation."
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking the package this date belongs to right now. Move it, or try again later."
+msgstr "Quelqu’un est en train de réserver le pack dont cette date fait partie. Déplacez-la ou réessayez plus tard."

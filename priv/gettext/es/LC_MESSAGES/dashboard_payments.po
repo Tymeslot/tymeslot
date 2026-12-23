@@ -645,3 +645,8 @@ msgstr "¿Desconectar tu cuenta de Stripe de Tymeslot? Tus pagos siguen en tu pa
 #, elixir-autogen, elixir-format
 msgid "You can still disconnect Stripe."
 msgstr "Aún puedes desconectar Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
+#, elixir-autogen, elixir-format
+msgid "%{type} · package, first date %{date}"
+msgstr "%{type} · paquete, primera fecha: %{date}"

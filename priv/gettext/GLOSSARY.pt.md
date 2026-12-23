@@ -226,6 +226,17 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **série** (`Nova série`) |
 | recurring bookings (the Pro feature that lets a booker book a series) | **agendamentos recorrentes** (`Agendamentos recorrentes`, `Agendamentos em grupo e recorrentes`); masculine plural, like **agendamento em grupo**. A recurring calendar event (`dashboard_calendar_*`, `emails`) stays **evento recorrente**, with its **ocorrências**; never call the feature *eventos recorrentes* |
 
+### Fixed-date packages
+
+A **package** is a group meeting type on fixed dates whose dates are all booked together, at one price. Its meetings are **dates**, never sessions.
+
+| English | pt |
+|---|---|
+| package (all the fixed dates of a meeting type, sold together) | **pacote** (`Pacote de %{count} datas`, `Gerenciar seu pacote`, `em um só pacote`). The everyday Brazilian word for classes sold together (*pacote de aulas*), and with *de N datas* or the course's name beside it nobody reads a parcel or a holiday package |
+| date (one meeting of a package, with its day and time) | **data** (`Data %{position} de %{count}`), the word the fixed-dates catalogue already uses; feminine: `cancelada`, `lotada`. Never **sessão**, which belongs to a series |
+| remaining dates · dates still to come · upcoming dates | **datas restantes** (`Cancelar todas as datas restantes`); as a condition on the dates themselves, *ainda por acontecer* |
+| people have booked (the package, these dates) | **já há pessoas inscritas** (`no pacote`, `nestas datas`), matching *inscrições* for registration to a date |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

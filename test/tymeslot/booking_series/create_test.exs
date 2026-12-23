@@ -571,6 +571,13 @@ defmodule Tymeslot.BookingSeries.CreateTest do
       end
     end
 
+    test "a package counts as one, with no frequency", %{ref: ref} do
+      assert :ok = Telemetry.series_created(:package, nil)
+
+      assert_received {[:tymeslot, :booking_series, :created], ^ref, %{count: 1},
+                       %{mode: :package, frequency: :none}}
+    end
+
     # The mode and frequency are read from the series once it has committed,
     # so one no booking page knows yet is counted rather than raised over.
     # Their `Ecto.Enum` fields refuse any such value today, so it is fed in

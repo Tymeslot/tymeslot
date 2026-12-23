@@ -47,6 +47,11 @@
   margin: 0;
 }
 
+/* What was paid, below a package's list of dates. */
+.payment-package-dates + .payment-page-body {
+  margin-top: var(--space-md);
+}
+
 /* Return-to-booking link shown after a cancelled checkout so the attendee
    has a clear path back to the booking page. Styled as a primary action. */
 .payment-page-link {

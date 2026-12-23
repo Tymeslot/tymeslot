@@ -175,7 +175,7 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
     {:noreply,
      socket
      |> assign_series(socket.assigns.series)
-     |> put_flash(:info, done_message(outcome))}
+     |> put_flash(:info, done_message(outcome, package?(socket)))}
   end
 
   defp settle({:error, :not_awaiting_approval}, socket, :withdrawn) do
@@ -184,10 +184,7 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
      |> assign_series(socket.assigns.series)
      |> put_flash(
        :info,
-       dgettext(
-         "booking_series",
-         "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
-       )
+       answered_message(package?(socket))
      )}
   end
 
@@ -201,24 +198,57 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
     {:noreply,
      socket
      |> assign_series(socket.assigns.series)
-     |> put_flash(:error, error_message(reason))}
+     |> put_flash(:error, error_message(reason, package?(socket)))}
   end
 
-  defp done_message(:cancelled),
+  defp package?(%{assigns: %{series: series}}), do: series.mode == :package
+
+  defp answered_message(true) do
+    dgettext(
+      "booking_series",
+      "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
+    )
+  end
+
+  defp answered_message(false) do
+    dgettext(
+      "booking_series",
+      "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each session now stands."
+    )
+  end
+
+  defp done_message(:cancelled, true),
+    do:
+      dgettext(
+        "booking_series",
+        "The remaining dates of your package are cancelled. We've emailed you."
+      )
+
+  defp done_message(:cancelled, false),
     do: dgettext("booking_series", "Your remaining sessions are cancelled. We've emailed you.")
 
-  defp done_message(:withdrawn),
+  defp done_message(:withdrawn, _package),
     do: dgettext("booking_series", "Your request is withdrawn. We've emailed you.")
 
   # Someone else (the host, or this booker in another tab) got there first.
-  defp error_message(reason) when reason in [:nothing_to_cancel, :not_awaiting_approval],
+  defp error_message(reason, true) when reason in [:nothing_to_cancel, :not_awaiting_approval],
+    do:
+      dgettext(
+        "booking_series",
+        "Nothing was left to cancel. The list shows where each date stands."
+      )
+
+  defp error_message(_reason, true),
+    do: dgettext("booking_series", "The dates could not be cancelled. Please try again.")
+
+  defp error_message(reason, false) when reason in [:nothing_to_cancel, :not_awaiting_approval],
     do:
       dgettext(
         "booking_series",
         "Nothing was left to cancel. The list shows where each session stands."
       )
 
-  defp error_message(_reason),
+  defp error_message(_reason, false),
     do: dgettext("booking_series", "The sessions could not be cancelled. Please try again.")
 
   @doc """

@@ -79,6 +79,33 @@ defmodule Tymeslot.MeetingTypes.SeriesAccessTest do
     assert SeriesAccess.offered?(paid_one_to_one)
   end
 
+  describe "a package" do
+    defp stored_package(extra \\ %{}) do
+      struct!(
+        MeetingTypeSchema,
+        Map.merge(
+          %{user_id: 1, series_mode: :package, fixed_dates: true, max_participants: 5},
+          extra
+        )
+      )
+    end
+
+    test "is offered to a host without recurring bookings, free or paid, and never as one date" do
+      with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)
+
+      for package <- [stored_package(), stored_package(%{payment_required: true})] do
+        assert SeriesAccess.offer(package) == %{offered?: true, single_allowed?: false}
+      end
+    end
+
+    test "never falls back to single dates, even when it is not offered" do
+      package = stored_package(%{requires_email_verification: true, series_required: false})
+
+      assert SeriesAccess.offer(package) == %{offered?: false, single_allowed?: false}
+      refute SeriesAccess.single_allowed?(package)
+    end
+  end
+
   describe "when the checker denies access" do
     test "offered? is false, and the type books single sessions" do
       with_scoped_config(:tymeslot, feature_access_checker: DenyChecker)

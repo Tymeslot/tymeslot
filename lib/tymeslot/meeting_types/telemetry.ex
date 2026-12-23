@@ -10,8 +10,9 @@ defmodule Tymeslot.MeetingTypes.Telemetry do
 
   @typedoc """
   What kind of meeting a type offers: `:one_off` an event held once,
-  `:fixed_dates` dates its host listed, `:series` several sessions booked
-  together, `:group` several people on one time, else `:one_to_one`.
+  `:fixed_dates` dates its host listed, booked one at a time or as a package,
+  `:series` several sessions booked together, `:group` several people on one
+  time, else `:one_to_one`.
   """
   @type shape :: :one_to_one | :group | :series | :fixed_dates | :one_off
 
@@ -42,7 +43,7 @@ defmodule Tymeslot.MeetingTypes.Telemetry do
 
   defp shape(%{one_off: true}), do: :one_off
   defp shape(%{fixed_dates: true}), do: :fixed_dates
-  defp shape(%{series_mode: mode}) when mode in [:recurring, :flexible], do: :series
+  defp shape(%{series_mode: mode}) when mode in [:recurring, :flexible, :package], do: :series
 
   defp shape(meeting_type) do
     if MeetingTypeSchema.group?(meeting_type), do: :group, else: :one_to_one

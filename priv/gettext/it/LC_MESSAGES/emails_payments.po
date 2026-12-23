@@ -303,3 +303,13 @@ msgid "%{count} paid participant is disputing the payment, so the card network h
 msgid_plural "%{count} paid participants are disputing their payments, so the card network holds that money for now. If any of it comes back to you when a dispute closes, you can refund it under Payments in your dashboard."
 msgstr[0] "%{count} partecipante pagante ha contestato il pagamento, quindi per ora il circuito della carta trattiene quella somma. Se ti viene restituita alla chiusura della contestazione, puoi rimborsarla nella sezione Pagamenti della tua dashboard."
 msgstr[1] "%{count} partecipanti paganti hanno contestato i loro pagamenti, quindi per ora il circuito della carta trattiene quelle somme. Se una parte ti viene restituita alla chiusura di una contestazione, puoi rimborsarla nella sezione Pagamenti della tua dashboard."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
+msgstr "Hai annullato le date rimanenti di un pacchetto, ma Stripe ha rifiutato o non è riuscito a completare il rimborso di %{amount} per %{attendee}. Le date restano annullate."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
+msgstr "Stripe ha rifiutato o non è riuscito a completare il rimborso di %{amount} per %{attendee} relativo al suo pacchetto."

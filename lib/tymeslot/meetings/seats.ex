@@ -105,13 +105,22 @@ defmodule Tymeslot.Meetings.Seats do
   """
   @spec seats_left_by_meeting([MeetingSchema.t()]) :: %{binary() => non_neg_integer()}
   def seats_left_by_meeting(meetings) do
-    ids = Enum.map(meetings, & &1.id)
-    counts = ParticipantQueries.held_counts_by_meeting(ids)
-    held = SeatHolds.seats_held_by_meeting(ids)
+    occupied = meetings |> Enum.map(& &1.id) |> seats_occupied_by_meeting()
+    Map.new(meetings, &{&1.id, max(&1.capacity - Map.fetch!(occupied, &1.id), 0)})
+  end
 
-    Map.new(meetings, fn meeting ->
-      taken = counts |> Map.get(meeting.id, %{seats_taken: 0}) |> Map.fetch!(:seats_taken)
-      {meeting.id, max(meeting.capacity - taken - Map.get(held, meeting.id, 0), 0)}
+  @doc """
+  `seats_occupied/1` for each of `meeting_ids`, in two queries. Every id is
+  in the result.
+  """
+  @spec seats_occupied_by_meeting([binary()]) :: %{binary() => non_neg_integer()}
+  def seats_occupied_by_meeting(meeting_ids) do
+    counts = ParticipantQueries.held_counts_by_meeting(meeting_ids)
+    held = SeatHolds.seats_held_by_meeting(meeting_ids)
+
+    Map.new(meeting_ids, fn id ->
+      taken = counts |> Map.get(id, %{seats_taken: 0}) |> Map.fetch!(:seats_taken)
+      {id, taken + Map.get(held, id, 0)}
     end)
   end
 

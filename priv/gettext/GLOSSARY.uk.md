@@ -132,6 +132,16 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **серія** (`Нова серія`) |
 | recurring bookings (the Pro feature that lets a booker book a series) | **регулярні бронювання** (`Регулярні бронювання`, `Групові та регулярні бронювання`). Never `повторювані бронювання`: `повторюваний` also reads as *duplicate* (`повторювані нагадування`, `повторюваних ключів`). A recurring *calendar event* (an event with a recurrence rule, synced from or edited in a calendar) is a different concept and stays **повторювана подія**; do not carry the booking term over to it |
 
+### Packages (fixed dates sold together)
+
+A **package** is all the fixed dates of one group meeting type, booked and paid for in one go. Its meetings are **dates**, never sessions.
+
+| English | uk |
+|---|---|
+| package | **пакет** (gen. **пакета**; *a package of %{count} dates* → `пакет із %{count} дат`, *as one package* → **одним пакетом**). It is what studios and course providers call several classes sold at one price (`пакет занять`); `абонемент` is a pass for visits of the holder's choice, and `курс` says what is taught, not how it is sold |
+| date (one meeting of a package, or any fixed date of a meeting type) | **дата** (`Дата %{position} з %{count}`), the word the fixed-dates strings already use; never **сесія**, which belongs to a series, and never `заняття`, which fits only classes |
+| remaining dates / dates still to come | **решта дат** / **майбутні дати** |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

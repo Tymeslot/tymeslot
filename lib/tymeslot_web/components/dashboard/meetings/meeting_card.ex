@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
   alias TymeslotWeb.Components.Dashboard.Meetings.MeetingStatusBadge
   alias TymeslotWeb.Components.Dashboard.Meetings.ParticipantPaymentPill
   alias TymeslotWeb.Components.Dashboard.Meetings.RemindersSection
+  alias TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy
 
   attr :meeting, :map, required: true
   attr :profile, :any, required: false
@@ -268,9 +269,10 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
                   >
                     {people_label(participant)}
                   </Feedback.pill>
-                  <ParticipantPaymentPill.participant_payment_pill payment={
-                    participant.booking_payment
-                  } />
+                  <ParticipantPaymentPill.participant_payment_pill
+                    payment={participant.booking_payment}
+                    package={SeriesCopy.package?(participant.series)}
+                  />
                 </span>
                 <span class="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
                   <a
@@ -292,12 +294,10 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
                     phx-value-series={participant.series_id}
                     phx-target={@target}
                     aria-label={
-                      dgettext("dashboard_booking_series", "View the series %{name} booked",
-                        name: participant.name
-                      )
+                      SeriesCopy.text(:view_label, participant.series, name: participant.name)
                     }
                   >
-                    {dgettext("dashboard_booking_series", "View series")}
+                    {SeriesCopy.text(:view, participant.series)}
                   </Buttons.action_button>
                 </span>
               </li>

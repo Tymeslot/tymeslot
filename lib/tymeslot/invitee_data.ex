@@ -59,7 +59,9 @@ defmodule Tymeslot.InviteeData do
 
   A booking series holds its booker's name and email too. An erasure clears
   the series booked under the address, and the purge clears a series with
-  the last of its sessions; either marks it `invitee_data_erased_at`.
+  the last of its sessions; either marks it `invitee_data_erased_at`. A paid
+  package never paid for has no session to go with, so the purge clears its
+  series once the window has passed since it closed.
 
   Booking payments keep their amounts for the statutory period
   (`Tymeslot.FinancialRetention`); only the attendee's name and
@@ -78,6 +80,7 @@ defmodule Tymeslot.InviteeData do
   alias Tymeslot.Clock
   alias Tymeslot.InviteeData.InviteeDataQueries, as: Queries
   alias Tymeslot.InviteeData.SeatHoldErasureQueries
+  alias Tymeslot.InviteeData.SeriesErasureQueries
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Repo
@@ -142,7 +145,9 @@ defmodule Tymeslot.InviteeData do
     draft_polls = count(Queries.clear_draft_invitees_saved_before(cutoff))
     invitations = count(Queries.clear_invitations_before(cutoff, now))
 
-    {meetings + poll_participants + draft_polls + invitations, nil}
+    never_booked = count(SeriesErasureQueries.scrub_never_booked_before(cutoff, now))
+
+    {meetings + poll_participants + draft_polls + invitations + never_booked, nil}
   end
 
   def anonymise_expired(_days), do: {0, nil}
@@ -231,7 +236,7 @@ defmodule Tymeslot.InviteeData do
       seat_holds:
         count(SeatHoldErasureQueries.delete_settled_for_email(email, scope)) +
           count(SeatHoldErasureQueries.scrub_held_for_email(email, scope, now)),
-      series: count(Queries.scrub_series_for_email(email, scope, now)),
+      series: count(SeriesErasureQueries.scrub_for_email(email, scope, now)),
       deliveries: Queries.delete_deliveries(touched_meetings)
     }
   end
@@ -244,7 +249,7 @@ defmodule Tymeslot.InviteeData do
         Queries.delete_deliveries(meeting_ids)
         scrubbed = count(Queries.scrub_meetings(meeting_ids, now, erased_at: now))
         Queries.scrub_booking_payments({:meetings, meeting_ids}, now)
-        Queries.scrub_finished_series(meeting_ids, now)
+        SeriesErasureQueries.scrub_finished(meeting_ids, now)
         scrubbed
       end)
 
