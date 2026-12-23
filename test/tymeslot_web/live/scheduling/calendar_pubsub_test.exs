@@ -10,10 +10,12 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
   @moduletag sync: :global_state
 
   import Mox
+  import Tymeslot.BookingTestHelpers, only: [run_calendar_refresh: 1]
   import Tymeslot.Factory
 
   alias Tymeslot.Availability.Cache
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.BookingDriver.Page
 
   setup :verify_on_exit!
 
@@ -84,6 +86,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
         {:calendar_events_updated, user.id, []}
       )
 
+      run_calendar_refresh(view)
+
       # render/1 drains the LiveView message queue; assert the view still renders
       # and that availability was re-fetched (cache populated from sync fetch in test env)
       assert render(view) =~ "Quick Chat"
@@ -103,6 +107,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
         "calendar_events:#{user.id}",
         {:calendar_sync_complete, user.id, 1}
       )
+
+      run_calendar_refresh(view)
 
       # Both PubSub messages trigger the same handler; verify availability was re-fetched
       assert render(view) =~ "Quick Chat"
@@ -129,6 +135,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
       # so the page does not re-fetch availability.
       html = render(view)
       assert html =~ "Quick Chat"
+      assert Page.assigns(view)[:calendar_refresh_timer_ref] == nil
       assert :ets.info(:availability_cache, :size) == 0
     end
 
@@ -149,6 +156,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarPubSubTest do
       )
 
       assert render(view) =~ "Quick Chat"
+      assert Page.assigns(view)[:calendar_refresh_timer_ref] == nil
       # No re-fetch should have occurred for a different user's calendar topic
       assert :ets.info(:availability_cache, :size) == 0
     end

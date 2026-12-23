@@ -45,6 +45,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def route({:calendar_sync_complete, _user_id, _integration_id}, socket),
     do: handle_calendar_events_updated(socket)
 
+  def route(:refresh_availability, socket), do: handle_refresh_availability(socket)
+
   # The organiser's dashboard calendar hears these on the same topic; a
   # booking page has nothing to redraw for either.
   def route({:calendar_sync_failed, _user_id, _integration_id}, socket), do: {:noreply, socket}
@@ -96,30 +98,89 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def route(:expired, socket), do: handle_payment_expired(socket)
   def route(_message, _socket), do: :unhandled
 
-  @doc """
-  Handles calendar events updated via PubSub.
+  # One sync broadcasts several messages (a cache update per batch of events,
+  # then its completion), and a day's read can hold the page for as long as a
+  # slow calendar is waited for. So the first message only starts this wait,
+  # and the refresh at its end reads once for all that arrived meanwhile.
+  @calendar_refresh_delay_ms Application.compile_env(
+                               :tymeslot,
+                               :calendar_refresh_delay_ms,
+                               1_000
+                             )
 
-  Re-fetches the month availability map and a week view's week, and clears any
-  cached slot data so the scheduling page reflects the latest calendar state.
-  The chosen time is dropped only while the visitor has not moved past the
-  moment collecting the slot (`Progress.at_or_before?/2`); once they have,
-  the booking they are completing keeps it.
+  @doc """
+  Handles the host's calendar having changed or finished a sync, via PubSub.
+
+  Schedules one refresh (`handle_refresh_availability/1`) and lets any message
+  arriving before it runs share it. A message arriving once it has started
+  schedules the next, so the last change is always read.
   """
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_calendar_events_updated(socket) do
-    {:noreply, SlotReads.uncharged(socket, &refresh_availability/1)}
+    if socket.assigns[:calendar_refresh_timer_ref] do
+      {:noreply, socket}
+    else
+      ref = Process.send_after(self(), :refresh_availability, @calendar_refresh_delay_ms)
+      {:noreply, assign(socket, :calendar_refresh_timer_ref, ref)}
+    end
   end
 
+  @doc """
+  Refreshes what the page offers after the host's calendar changed, for the
+  moment and the day the visitor is on when it runs.
+
+  Re-fetches the month availability map and, while the visitor has not moved
+  past the moment collecting the slot (`Progress.at_or_before?/2`), a week
+  view's week and the chosen day's times. The times are replaced in place, and
+  the chosen time is dropped only when it is no longer among them; a failed
+  read changes neither. Once the visitor has moved past that moment, the
+  booking they are completing keeps its time.
+  """
+  @spec handle_refresh_availability(Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_refresh_availability(socket) do
+    {:noreply,
+     socket
+     |> assign(:calendar_refresh_timer_ref, nil)
+     |> SlotReads.uncharged(&refresh_availability/1)}
+  end
+
+  # The day comes last: the month and the week are read in tasks of their own,
+  # which run while it holds the page.
   defp refresh_availability(socket) do
-    if Progress.at_or_before?(socket.assigns, :slot) do
-      socket
-      |> assign(:available_slots, nil)
-      |> assign(:selected_time, nil)
-      |> AvailabilityHelpers.fetch_month_availability_async()
-      |> WeekSlots.refetch()
+    socket = AvailabilityHelpers.fetch_month_availability_async(socket)
+
+    if Progress.at_or_before?(socket.assigns, :slot),
+      do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
+      else: socket
+  end
+
+  defp refresh_chosen_day(%{assigns: %{selected_date: date}} = socket)
+       when is_binary(date) and date != "" do
+    with true <- is_map(socket.assigns[:organizer_profile]),
+         {:ok, socket} <- reread_day(socket, date) do
+      if slot_still_available?(socket.assigns[:available_slots], socket.assigns[:selected_time]),
+        do: socket,
+        else: assign(socket, :selected_time, nil)
     else
-      AvailabilityHelpers.fetch_month_availability_async(socket)
+      _no_organiser_or_failed_read -> socket
+    end
+  end
+
+  defp refresh_chosen_day(socket), do: socket
+
+  # The day's times read again in place, for a refresh the visitor did not ask
+  # for. Its failure is not something they caused and must not cost them what
+  # they already have, so it answers `:error` rather than the socket the
+  # shared fetch wiped the list of and gave an alarming banner.
+  defp reread_day(socket, date) do
+    duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
+    timezone = socket.assigns[:user_timezone]
+
+    case SlotFetchingHandlerComponent.fetch_available_slots(socket, date, duration, timezone) do
+      {:ok, socket} -> {:ok, socket}
+      {:error, _failed_socket} -> :error
     end
   end
 
@@ -352,22 +413,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   end
 
   defp refresh_seats_for_date(socket, date) do
-    duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
-    timezone = socket.assigns[:user_timezone]
-
-    case SlotFetchingHandlerComponent.fetch_available_slots(socket, date, duration, timezone) do
+    case reread_day(socket, date) do
       {:ok, updated_socket} ->
         updated_socket
         |> WeekSlots.refetch()
         |> apply_refreshed_seats()
 
-      # A passive background refresh failing is not something the booker
-      # caused and must not cost them what they already have: restore the
-      # slot list and suppress the error the shared fetch just assigned,
-      # rather than propagating a wiped list and an alarming banner. Their
-      # selection stands until a successful refresh (or the submit-time
-      # check) says otherwise.
-      {:error, _failed_socket} ->
+      # The booker's selection stands until a successful refresh (or the
+      # submit-time check) says otherwise.
+      :error ->
         socket
     end
   end

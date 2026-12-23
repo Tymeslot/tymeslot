@@ -20,6 +20,11 @@ config :tymeslot, :process_scoped_test_state, true
 # the trailing refresh itself.
 config :tymeslot, :seat_update_debounce_ms, :timer.minutes(1)
 
+# How long a booking page gathers a calendar sync's messages before its one
+# refresh. Tests run the refresh themselves
+# (`Tymeslot.BookingTestHelpers.run_calendar_refresh/1`) rather than wait.
+config :tymeslot, :calendar_refresh_delay_ms, :timer.minutes(1)
+
 # Cheapest password hashing for tests: the production costs add ~300ms per
 # password check, which compounds across the suite. Argon2 at its smallest
 # memory and one pass, bcrypt (for older hashes) at its fewest rounds.

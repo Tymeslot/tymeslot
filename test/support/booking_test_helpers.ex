@@ -209,6 +209,22 @@ defmodule Tymeslot.BookingTestHelpers do
   end
 
   @doc """
+  Runs the refresh an open booking page has waiting after a calendar message
+  (`InfoHandlers.handle_calendar_events_updated/1`), without the wait that
+  gathers a burst. Fails when none is waiting.
+  """
+  @spec run_calendar_refresh(Phoenix.LiveViewTest.View.t()) :: :ok
+  def run_calendar_refresh(view) do
+    timer = Page.assigns(view)[:calendar_refresh_timer_ref]
+
+    unless is_reference(timer) and is_integer(Process.cancel_timer(timer)),
+      do: flunk("the booking page has no calendar refresh waiting")
+
+    send(view.pid, :refresh_availability)
+    Page.sync(view)
+  end
+
+  @doc """
   The URL a booking page last patched itself to, which is what its address
   bar holds and so what a reconnect mounts again from
   (`TymeslotWeb.Themes.Shared.ChoicesInUrl`). Every patch is a message to the
