@@ -1,7 +1,9 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest do
   @moduledoc """
-  A queued CalDAV change against a sync that reads the server's own copy of
-  the event before the change has reached it: the change must still arrive.
+  A queued CalDAV change against what else happens to its event: a newer
+  change made while the queue is being replayed, and a sync that reads the
+  server's own copy before the change has reached it. The change the host
+  made last is the one that must arrive.
   """
 
   use Tymeslot.DataCase, async: true
@@ -14,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.ICalParser
 
@@ -34,7 +37,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest
     %{integration: insert(:calendar_integration, provider: "caldav", calendar_paths: ["/cal/"])}
   end
 
-  defp insert_queued(integration, uid, state, attrs) do
+  defp insert_queued(integration, uid, state, attrs \\ []) do
     insert(
       :provider_calendar_event,
       Keyword.merge(
@@ -54,15 +57,118 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest
     )
   end
 
-  # Answers every request with `status`, reporting it to the test.
-  defp stub_server(status) do
+  defp tag(row, action, event_data \\ %{}) do
+    target = %{uid: row.uid, calendar_integration_id: row.calendar_integration_id}
+    assert :ok = QueueWiring.tag(target, action, event_data)
+  end
+
+  defp newer_edit, do: %{summary: "Newer title", start_time: @start, end_time: @finish}
+
+  # Answers every request with `status`, reporting it to the test, and runs
+  # `meanwhile` while the first PUT or DELETE is under way.
+  defp stub_server(status, meanwhile) do
     test_pid = self()
+    writes = :counters.new(1, [])
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
       send(test_pid, {:request, conn.method, conn.request_path, body})
-      Conn.send_resp(conn, status, "")
+
+      if conn.method in ["PUT", "DELETE"] do
+        :counters.add(writes, 1, 1)
+        if :counters.get(writes, 1) == 1, do: meanwhile.()
+      end
+
+      # A server never answers a delete with "created".
+      answer = if conn.method == "DELETE" and status == 201, do: 204, else: status
+      Conn.send_resp(conn, answer, "")
     end)
+  end
+
+  describe "a change queued while the event's own replay is under way" do
+    test "an edit stays queued and is sent by the next cycle", %{integration: integration} do
+      row = insert_queued(integration, "edited", "locally_modified", etag: "\"v1\"")
+      stub_server(204, fn -> tag(row, :update, newer_edit()) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert_received {:request, "PUT", _path, first}
+      assert first =~ "SUMMARY:Queued title"
+
+      assert %{sync_state: "locally_modified", summary: "Newer title"} = Repo.reload!(row)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert_received {:request, "PUT", _path, second}
+      assert second =~ "SUMMARY:Newer title"
+      assert Repo.reload!(row).sync_state == "synced"
+    end
+
+    test "a cancellation of an event being created is sent by the next cycle", %{
+      integration: integration
+    } do
+      row = insert_queued(integration, "cancelled", "locally_created")
+      stub_server(201, fn -> tag(row, :delete) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+      assert Repo.reload!(row).sync_state == "locally_deleted"
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert_received {:request, "DELETE", "/cal/cancelled.ics", _body}
+      assert Repo.reload(row) == nil
+    end
+
+    test "an event made again while its delete is sent keeps its row", %{
+      integration: integration
+    } do
+      row = insert_queued(integration, "remade", "locally_deleted")
+      stub_server(204, fn -> tag(row, :create, newer_edit()) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert %{sync_state: "locally_created", summary: "Newer title"} = Repo.reload!(row)
+    end
+
+    test "is not charged with the failure of the replay it overtook", %{
+      integration: integration
+    } do
+      row = insert_queued(integration, "refused", "locally_modified", etag: "\"v1\"")
+      stub_server(403, fn -> tag(row, :update, newer_edit()) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert %{sync_attempts: 0, sync_last_error: nil} = Repo.reload!(row)
+    end
+  end
+
+  describe "a change to an event further down the queue" do
+    setup %{integration: integration} do
+      %{first: insert_queued(integration, "first", "locally_created")}
+    end
+
+    test "an event written directly meanwhile is not written over", %{integration: integration} do
+      later = insert_queued(integration, "later", "locally_modified", etag: "\"v1\"")
+      target = %{uid: "later", calendar_integration_id: integration.id}
+      stub_server(201, fn -> QueueWiring.clear(target, nil) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      assert_received {:request, "PUT", "/cal/first.ics", _body}
+      refute_received {:request, _method, "/cal/later.ics", _body}
+      assert Repo.reload!(later).sync_state == "synced"
+    end
+
+    test "a create cancelled meanwhile is not sent", %{integration: integration} do
+      later = insert_queued(integration, "later", "locally_created")
+      stub_server(201, fn -> tag(later, :delete) end)
+
+      assert :ok = OfflineQueue.flush(integration, @client)
+
+      refute_received {:request, "PUT", "/cal/later.ics", _body}
+      assert_received {:request, "DELETE", "/cal/later.ics", _body}
+      assert Repo.reload(later) == nil
+    end
   end
 
   describe "a sync reading the event before the change has been sent" do
@@ -97,7 +203,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest
     end
 
     defp assert_host_values_sent(integration, row) do
-      stub_server(204)
+      stub_server(204, fn -> :ok end)
       assert :ok = OfflineQueue.flush(integration, @client)
 
       assert_received {:request, "PUT", _path, body}
@@ -114,7 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueConcurrentChangeTest
           synced_at: ~U[2026-01-01 00:00:00.000000Z]
         )
 
-      stub_server(503)
+      stub_server(503, fn -> :ok end)
       assert :ok = OfflineQueue.flush(integration, @client)
       assert_received {:request, "PUT", _path, _body}
 

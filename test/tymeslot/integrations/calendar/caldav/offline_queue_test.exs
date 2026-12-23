@@ -551,11 +551,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
       row = insert_pending_row(integration, sync_state: "locally_modified")
 
       assert :ok =
-               QueueQueries.mark_sync_failed(
-                 integration.id,
-                 row.uid,
-                 "502 Bad Gateway"
-               )
+               QueueQueries.mark_sync_failed(row, "502 Bad Gateway")
 
       after_first = Repo.reload!(row)
       assert after_first.sync_state == "locally_modified"
@@ -563,11 +559,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueueTest do
       assert after_first.sync_last_error == "502 Bad Gateway"
 
       assert :ok =
-               QueueQueries.mark_sync_failed(
-                 integration.id,
-                 row.uid,
-                 "503 Service Unavailable"
-               )
+               QueueQueries.mark_sync_failed(row, "503 Service Unavailable")
 
       after_second = Repo.reload!(row)
       assert after_second.sync_state == "locally_modified"

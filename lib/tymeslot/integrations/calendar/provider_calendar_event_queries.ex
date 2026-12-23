@@ -599,6 +599,20 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Deletes the cached row `event`, as `delete_by_uid/2` does, unless it was
+  written to since it was read.
+  """
+  @spec delete_unchanged(ProviderCalendarEventSchema.t()) :: {:ok, :deleted | :not_found}
+  def delete_unchanged(%ProviderCalendarEventSchema{id: id, updated_at: updated_at} = event) do
+    condition = dynamic([e], e.id == ^id and e.updated_at == ^updated_at)
+
+    case delete_rows(event.calendar_integration_id, condition) do
+      0 -> {:ok, :not_found}
+      _count -> {:ok, :deleted}
+    end
+  end
+
+  @doc """
   Bulk-deletes events for the integration whose uid is in `uids`. Returns the
   number of rows deleted.
   """
