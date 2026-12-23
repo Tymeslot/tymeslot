@@ -1,8 +1,8 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
   @moduledoc """
   A server that answers a calendar-query with resources but not their calendar
-  data: the events are then read by href with calendar-multiget, and a calendar
-  that still cannot be read is an error, never an empty one.
+  data: those events are then read by href with calendar-multiget, and a
+  calendar that still cannot be read is an error, never an empty one.
   """
 
   use Tymeslot.HttpTransportCase, async: true
@@ -133,7 +133,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     assert unreadable == [href("bad"), href("missing")]
   end
 
-  test "live availability reads the events alone" do
+  test "a client of no stored integration has no last known times to add" do
     serve([{href("a"), ical("a")}, {href("bad"), "not iCalendar"}], with_data())
 
     assert {:ok, [%{uid: "a"}]} =
@@ -175,14 +175,53 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     end
   end
 
-  test "a listing with data in it, or with something else as data, asks nothing more" do
-    serve([{href("a"), ical("a")}, {href("b"), ""}], with_data())
+  test "a listing with all its data, or with something else as data, asks nothing more" do
+    serve([{href("a"), ical("a")}, {href("b"), "not a calendar"}], with_data())
     assert {:ok, [%{uid: "a"}]} = fetch()
 
     serve([{href("a"), "not a calendar"}], with_data())
     assert fetch() == {:error, :unreadable_calendar_data}
 
     refute_received {:multiget, _path, _depth, _hrefs}
+  end
+
+  describe "a listing that leaves out the data of some events only" do
+    setup do
+      %{
+        listing: [
+          {href("a"), ical("a")},
+          {href("withheld"), ""},
+          {href("garbled"), "not a calendar"}
+        ]
+      }
+    end
+
+    test "has those read by href, and no others", %{listing: listing} do
+      serve(listing, with_data())
+
+      assert {:ok, %{events: events, unreadable_hrefs: unreadable}} = fetch_listing()
+      assert Enum.map(events, & &1.uid) == ["a", "withheld"]
+      assert unreadable == [href("garbled")]
+
+      assert_received {:multiget, @path, [], hrefs}
+      assert hrefs == [href("withheld")]
+    end
+
+    test "keeps what it could read when the rest cannot be had", %{listing: listing} do
+      answers = [
+        with_data([href("withheld")]),
+        fn conn, _hrefs -> Conn.send_resp(conn, 403, "") end,
+        fn conn, _hrefs -> ReqTest.transport_error(conn, :timeout) end
+      ]
+
+      for answer <- answers do
+        serve(listing, answer)
+
+        assert {:ok, %{events: [%{uid: "a"}], unreadable_hrefs: unreadable}} = fetch_listing()
+        assert Enum.sort(unreadable) == [href("garbled"), href("withheld")]
+        assert_received {:multiget, _path, _depth, _hrefs}
+      end
+    end
   end
 
   describe "a server that does not give the data by href either" do

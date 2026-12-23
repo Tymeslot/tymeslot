@@ -44,7 +44,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Repo
-  alias Tymeslot.Utils.UriUtils
 
   @doc """
   Atomically reconciles a Tier 2/3 full-fetch response.
@@ -325,16 +324,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   # The cached rows the listing speaks for. An unreadable resource has no UID,
   # so its rows are found by href, every occurrence of a series sharing the
-  # one. Compared as decoded paths: a row Tymeslot wrote itself carries the
-  # path it was sent to, which the server may spell differently.
+  # one.
   defp uids_answered_for(cached, unreadable_hrefs) do
-    unreadable = MapSet.new(unreadable_hrefs, &comparable_href/1)
+    unreadable = MapSet.new(unreadable_hrefs, &UrlBuilder.comparable_href/1)
 
-    for {uid, href} <- cached, comparable_href(href) not in unreadable, do: uid
+    for {uid, href} <- cached, UrlBuilder.comparable_href(href) not in unreadable, do: uid
   end
-
-  defp comparable_href(nil), do: nil
-  defp comparable_href(href), do: href |> UrlBuilder.href_path() |> UriUtils.safe_decode()
 
   defp run_atomic_tier1(integration, calendar_events, deleted_hrefs) do
     txn_result =
