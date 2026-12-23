@@ -144,11 +144,11 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.RescheduleRequestModal do
     """
   end
 
-  # A group meeting has no single attendee: the request goes to everyone who
-  # holds a seat on it.
+  # A group meeting has no single attendee: it is named by how many people hold
+  # a seat on it, guests included.
   defp question(meeting) do
     if Helpers.group_meeting?(meeting) do
-      count = length(Helpers.participants(meeting))
+      count = Helpers.people_count(meeting)
 
       dngettext(
         "dashboard_bookings",

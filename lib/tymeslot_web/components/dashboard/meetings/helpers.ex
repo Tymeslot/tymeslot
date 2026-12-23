@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.Helpers do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Profiles
   alias TymeslotWeb.Dashboard.DashboardFormat
 
@@ -29,6 +30,19 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.Helpers do
   @spec participants(Ecto.Schema.t() | map()) :: [Ecto.Schema.t()]
   def participants(%{participants: participants}) when is_list(participants), do: participants
   def participants(_meeting), do: []
+
+  @doc """
+  How many people a group meeting is with: the participants loaded onto it and
+  the guests they bring, as the organiser's emails count them
+  (`Tymeslot.Meetings.Seats.seats_taken/2`).
+  """
+  @spec people_count(MeetingSchema.t()) :: non_neg_integer()
+  def people_count(meeting), do: Seats.seats_taken(participants(meeting), guests(meeting))
+
+  @doc "The guests loaded onto a meeting, or `[]` when none are loaded."
+  @spec guests(Ecto.Schema.t() | map()) :: [Ecto.Schema.t()]
+  def guests(%{guests: guests}) when is_list(guests), do: guests
+  def guests(_meeting), do: []
 
   @doc """
   Whether the meeting is over. A meeting awaiting a new time is not: the

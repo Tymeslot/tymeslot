@@ -119,8 +119,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.RescheduleRequest do
   end
 
   # A group meeting has no attendee to name; the request went to each of its
-  # participants (`meeting` arrives with them loaded, see
-  # `Meetings.with_live_participants/1`).
+  # participants, not to the guests they bring (`meeting` arrives with them
+  # loaded, see `ModalMeeting.fetch/3`).
   defp sent_message(meeting) do
     if Helpers.group_meeting?(meeting) do
       count = length(Helpers.participants(meeting))
