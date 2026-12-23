@@ -57,6 +57,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           max_guests_per_booking: pos_integer() | nil,
           requires_approval: boolean(),
           requires_email_verification: boolean(),
+          allow_booker_changes: boolean(),
           approval_window_hours: pos_integer() | nil,
           is_archived: boolean(),
           max_bookings_per_day: pos_integer() | nil,
@@ -126,6 +127,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     # `availability_schedule_id` means "use the profile default".
     field(:requires_approval, :boolean, default: false)
     field(:requires_email_verification, :boolean, default: false)
+    # Whether the booker may cancel and reschedule from their emails and the
+    # public pages (`Tymeslot.MeetingTypes.BookerChanges`).
+    field(:allow_booker_changes, :boolean, default: true)
     field(:approval_window_hours, :integer)
     field(:is_archived, :boolean, default: false)
     field(:max_bookings_per_day, :integer)
@@ -255,6 +259,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       :max_guests_per_booking,
       :requires_approval,
       :requires_email_verification,
+      :allow_booker_changes,
       :approval_window_hours,
       :is_archived,
       :max_bookings_per_day,

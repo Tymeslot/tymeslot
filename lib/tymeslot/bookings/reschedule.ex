@@ -126,8 +126,7 @@ defmodule Tymeslot.Bookings.Reschedule do
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, original_meeting} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- validate_can_reschedule(original_meeting),
-         :ok <-
-           log_refusal(Policy.can_booker_move_meeting?(original_meeting), original_meeting),
+         :ok <- validate_booker_may_move(original_meeting),
          meeting_type <-
            fetch_meeting_type(
              original_meeting.meeting_type_id,
@@ -428,6 +427,16 @@ defmodule Tymeslot.Bookings.Reschedule do
       with :ok <- Policy.can_reschedule_meeting?(meeting) do
         refuse_group_meeting(meeting)
       end
+
+    log_refusal(verdict, meeting)
+  end
+
+  # The host may manage the meeting alone, or have turned booker changes off
+  # for its meeting type.
+  defp validate_booker_may_move(meeting) do
+    verdict =
+      with :ok <- Policy.can_booker_move_meeting?(meeting),
+           do: Policy.can_booker_reschedule?(meeting)
 
     log_refusal(verdict, meeting)
   end

@@ -179,8 +179,10 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
 
   defp build_booking_page_data(_meeting), do: nil
 
+  # A link whose page would refuse the booker is nil, so an integration that
+  # passes the links on never sends a dead one.
   defp build_urls(meeting) do
-    links = MeetingLinks.for_meeting(meeting)
+    links = meeting |> MeetingLinks.for_meeting() |> MeetingLinks.offered_to_booker(meeting)
 
     %{
       view: links.view_url,

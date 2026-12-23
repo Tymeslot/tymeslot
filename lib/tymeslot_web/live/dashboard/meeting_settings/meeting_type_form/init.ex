@@ -77,6 +77,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
       guest_limit: Map.get(type || %{}, :max_guests_per_booking),
       requires_approval: get_requires_approval(type),
       requires_email_verification: get_requires_email_verification(type),
+      allow_booker_changes: get_allow_booker_changes(type),
       approval_window_hours: get_approval_window_hours(type),
       show_as_free: get_show_as_free(type),
       redirect_url: Map.get(type || %{}, :redirect_url) || "",
@@ -272,6 +273,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   @spec get_requires_email_verification(Ecto.Schema.t() | nil) :: boolean()
   defp get_requires_email_verification(%{requires_email_verification: true}), do: true
   defp get_requires_email_verification(_type), do: false
+
+  # On unless the type turned it off, as for a new type.
+  @spec get_allow_booker_changes(Ecto.Schema.t() | nil) :: boolean()
+  defp get_allow_booker_changes(%{allow_booker_changes: false}), do: false
+  defp get_allow_booker_changes(_type), do: true
 
   # Nil is meaningful and is not replaced with the default here: the form shows
   # the default as a placeholder so a host can see what blank means without the

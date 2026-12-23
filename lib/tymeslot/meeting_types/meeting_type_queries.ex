@@ -152,6 +152,22 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  Whether the user's meeting type `id` lets bookers cancel and reschedule
+  their own bookings (`Tymeslot.MeetingTypes.BookerChanges`). True for an id
+  the user does not own or that no longer exists, the setting's default.
+  """
+  @spec allow_booker_changes?(integer(), integer()) :: boolean()
+  def allow_booker_changes?(id, user_id) do
+    query =
+      from(mt in MeetingTypeSchema,
+        where: mt.id == ^id and mt.user_id == ^user_id,
+        select: mt.allow_booker_changes
+      )
+
+    Repo.one(query) != false
+  end
+
+  @doc """
   The user's meeting types among `ids`, with their availability schedule
   preloaded. Ids the user does not own are left out.
   """

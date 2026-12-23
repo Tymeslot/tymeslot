@@ -239,7 +239,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
   # and a meeting the host manages (`AppointmentBuilder.organizer_copy/2`)
   # carry only the dashboard link, since the public links to reschedule or
   # cancel are refused for both; a one-to-one booking carries those two and
-  # no dashboard link.
+  # no dashboard link, or only the dashboard link when its meeting type leaves
+  # changes to the host.
   defp organizer_actions(appointment_details) do
     [
       %{

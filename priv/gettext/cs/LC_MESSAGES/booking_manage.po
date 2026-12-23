@@ -714,3 +714,8 @@ msgstr "Co je na stránce špatně?"
 #, elixir-autogen, elixir-format
 msgid "Your report could not be sent. Please try again later."
 msgstr "Hlášení se nepodařilo odeslat. Zkuste to prosím později."
+
+#: lib/tymeslot_web/themes/core/meeting_management.ex
+#, elixir-autogen, elixir-format
+msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Chcete-li tuto rezervaci zrušit nebo změnit, kontaktujte prosím hostitele. Můžete odpovědět na potvrzovací e-mail."
