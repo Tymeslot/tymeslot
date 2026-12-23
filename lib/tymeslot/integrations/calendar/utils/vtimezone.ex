@@ -20,8 +20,12 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   recurrence rule collapse to their fixed `TZOFFSETTO`.
   """
 
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Timezones
+
+  # Where a long content line was folded (RFC 5545 §3.1).
+  @folds ["\r\n ", "\r\n\t", "\n ", "\n\t"]
 
   @enforce_keys [:standard]
   defstruct [:standard, :daylight]
@@ -134,9 +138,10 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     end
   end
 
+  # A `TEXT` value, so a long name may be folded and its commas escaped.
   defp extract_tzid(body) do
-    case Regex.run(~r/^TZID:(.+?)\r?$/m, body) do
-      [_match, raw] -> Timezones.sanitize(raw)
+    case Regex.run(~r/^TZID:(.+?)\r?$/m, String.replace(body, @folds, "")) do
+      [_match, raw] -> raw |> ContentLines.unescape() |> Timezones.sanitize()
       _none -> nil
     end
   end

@@ -40,8 +40,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   @spec date?(String.t()) :: boolean()
   def date?(reference) do
     {name_and_params, value} = ContentLines.split_value(reference)
+    type = ContentLines.parameter(name_and_params, "VALUE")
 
-    Enum.any?(params(name_and_params), &(String.upcase(&1) == "VALUE=DATE")) or
+    (is_binary(type) and String.upcase(type) == "DATE") or
       Regex.match?(~r/^\d{8}$/, String.trim(value))
   end
 
@@ -54,7 +55,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   def zone(reference, fallback) do
     {name_and_params, _value} = ContentLines.split_value(reference)
 
-    case Enum.find_value(params(name_and_params), &tzid/1) do
+    case ContentLines.tzid(name_and_params) do
       nil -> nil
       tzid -> known_zone(Timezones.sanitize(tzid)) || blank_to_nil(fallback)
     end
@@ -73,9 +74,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
           {:ok, String.t()} | {:error, :value_type_change | :unknown_timezone}
   def line(name, value, reference, timezone) do
     {name_and_params, reference_value} = ContentLines.split_value(reference)
-    params = params(name_and_params)
-
-    form = form(reference, params, reference_value)
+    params = ContentLines.parameters(name_and_params)
+    form = form(reference, name_and_params, reference_value)
 
     with {:ok, stamp} <- stamp(value, form, zone(reference, timezone)) do
       {:ok, Enum.join([name | params], ";") <> ":" <> stamp}
@@ -115,11 +115,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   def end_boundary(%Date{} = finish, %Date{} = start), do: exclusive_end(finish, start)
   def end_boundary(finish, _start), do: finish
 
-  defp form(reference, params, value) do
+  defp form(reference, name_and_params, value) do
     cond do
       date?(reference) -> :date
       String.ends_with?(String.trim(value), ["Z", "z"]) -> :utc
-      Enum.find_value(params, &tzid/1) -> :zoned
+      ContentLines.tzid(name_and_params) -> :zoned
       true -> :floating
     end
   end
@@ -153,14 +153,4 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
 
   defp blank_to_nil(zone) when is_binary(zone) and zone != "", do: zone
   defp blank_to_nil(_none), do: nil
-
-  defp params(name_and_params),
-    do: name_and_params |> String.split(";") |> tl()
-
-  defp tzid(param) do
-    case String.split(param, "=", parts: 2) do
-      [key, value] -> if String.upcase(key) == "TZID", do: String.trim(value, "\"")
-      _other -> nil
-    end
-  end
 end

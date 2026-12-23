@@ -57,24 +57,142 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines do
     |> String.upcase()
   end
 
-  # A parameter value may be quoted, and a quoted one may hold a colon
-  # (`ALTREP="http://..."`), so the value separator is the first colon outside
-  # quotes rather than simply the first colon.
-  @name_and_params ~r/^([^:"]*(?:"[^"]*"[^:"]*)*):(.*)$/s
+  # The properties whose value is made of dates, and so never holds a colon.
+  @date_properties ~w(DTSTART DTEND EXDATE RDATE RECURRENCE-ID)
 
   @doc """
   Splits a content line into its name with parameters and its value:
   `"DTSTART;TZID=Europe/Berlin:20260504T100000"` gives
   `{"DTSTART;TZID=Europe/Berlin", "20260504T100000"}`. A line without a value
   separator gives `{line, ""}`.
+
+  A parameter value may be quoted, and a quoted one may hold a colon
+  (`ALTREP="http://..."`), so the separator is the first colon outside quotes,
+  or simply the first one in a line that leaves a quote open. The value of a
+  date property holds no colon, so there it is the last one, which also reads
+  a zone name that holds a colon and lacks its quotes.
   """
   @spec split_value(String.t()) :: {String.t(), String.t()}
   def split_value(line) do
-    case Regex.run(@name_and_params, line) do
-      [_line, name_and_params, value] -> {name_and_params, value}
-      nil -> {line, ""}
+    separator =
+      if property_name(line) in @date_properties,
+        do: last_colon(line, byte_size(line) - 1),
+        else: first_colon(line)
+
+    case separator do
+      nil ->
+        {line, ""}
+
+      at ->
+        <<name_and_params::binary-size(^at), ?:, value::binary>> = line
+        {name_and_params, value}
     end
   end
+
+  defp last_colon(_line, -1), do: nil
+
+  defp last_colon(line, at),
+    do: if(:binary.at(line, at) == ?:, do: at, else: last_colon(line, at - 1))
+
+  defp first_colon(line) do
+    with :open_quote <- outside_quotes(line, ?:, 0, false),
+         {at, _length} <- :binary.match(line, ":") do
+      at
+    else
+      :nomatch -> nil
+      at_or_none -> at_or_none
+    end
+  end
+
+  # The offset of the first `char` outside quotes, `nil` when there is none,
+  # and `:open_quote` when there is none before a quote that is never closed.
+  defp outside_quotes(<<>>, _char, _at, true), do: :open_quote
+  defp outside_quotes(<<>>, _char, _at, false), do: nil
+  defp outside_quotes(<<char, _rest::binary>>, char, at, false), do: at
+
+  defp outside_quotes(<<?", rest::binary>>, char, at, quoted?),
+    do: outside_quotes(rest, char, at + 1, not quoted?)
+
+  defp outside_quotes(<<_other, rest::binary>>, char, at, quoted?),
+    do: outside_quotes(rest, char, at + 1, quoted?)
+
+  @doc """
+  The parameters of `name_and_params`, the first half of `split_value/1`, as
+  written (`["TZID=Europe/Berlin", "VALUE=DATE-TIME"]`). A quoted value may
+  hold the semicolon that separates them; an open quote quotes nothing.
+  """
+  @spec parameters(String.t()) :: [String.t()]
+  def parameters(name_and_params) do
+    case split_parameters(name_and_params, []) do
+      :open_quote -> name_and_params |> String.split(";") |> tl()
+      [_name | parameters] -> parameters
+    end
+  end
+
+  defp split_parameters(rest, acc) do
+    case outside_quotes(rest, ?;, 0, false) do
+      :open_quote ->
+        :open_quote
+
+      nil ->
+        Enum.reverse([rest | acc])
+
+      at ->
+        <<parameter::binary-size(^at), ?;, rest::binary>> = rest
+        split_parameters(rest, [parameter | acc])
+    end
+  end
+
+  @doc """
+  The value of the parameter `name` (upcased) of `name_and_params` without its
+  quotes, or `nil` when it has none.
+  """
+  @spec parameter(String.t(), String.t()) :: String.t() | nil
+  def parameter(name_and_params, name) do
+    name_and_params
+    |> parameters()
+    |> Enum.find_value(fn parameter ->
+      with [key, value] when byte_size(key) == byte_size(name) <-
+             String.split(parameter, "=", parts: 2),
+           ^name <- String.upcase(key) do
+        value |> String.trim() |> String.trim("\"")
+      else
+        _another -> nil
+      end
+    end)
+  end
+
+  @doc """
+  The zone name in the `TZID` parameter of `name_and_params`, or `nil`. A
+  parameter value has no escapes, but some clients repeat the ones of the
+  `TZID` property that defines the zone, so they are read here as they are
+  there and the two names match either way.
+  """
+  @spec tzid(String.t()) :: String.t() | nil
+  def tzid(name_and_params) do
+    case parameter(name_and_params, "TZID") do
+      nil -> nil
+      name -> unescape(name)
+    end
+  end
+
+  @doc """
+  A `TEXT` value with its escapes read (RFC 5545 §3.3.11), in one pass: each
+  is read once, so the escaped backslash in `\\\\new` stays a backslash before
+  "new" rather than becoming a line break, and an uppercase `\\N` is a line
+  break too.
+  """
+  @spec unescape(String.t()) :: String.t()
+  def unescape(text), do: unescape(text, "")
+
+  defp unescape(<<"\\", char, rest::binary>>, acc) when char in [?n, ?N],
+    do: unescape(rest, acc <> "\n")
+
+  defp unescape(<<"\\", char, rest::binary>>, acc) when char in [?\\, ?;, ?,],
+    do: unescape(rest, <<acc::binary, char>>)
+
+  defp unescape(<<char, rest::binary>>, acc), do: unescape(rest, <<acc::binary, char>>)
+  defp unescape(<<>>, acc), do: acc
 
   @doc """
   The first line in `lines` whose property is `name` (upcased), or `nil`.

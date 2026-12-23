@@ -351,8 +351,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # and a duration unless VALUE=DATE-TIME.
   defp trigger_param(lines, param, default) do
     with line when is_binary(line) <- Enum.find(lines, &property_line?(&1, "TRIGGER")),
-         [params | _value] <- String.split(line, ":", parts: 2),
-         [_match, value] <- Regex.run(~r/;#{param}=([^;]+)/i, params) do
+         {name_and_params, _value} = ContentLines.split_value(line),
+         value when is_binary(value) <- ContentLines.parameter(name_and_params, param) do
       String.upcase(value)
     else
       _absent -> default
@@ -485,7 +485,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
     case line do
       nil -> nil
-      line -> line |> String.split(":", parts: 2) |> List.last() |> String.trim()
+      line -> line |> ContentLines.split_value() |> elem(1) |> String.trim()
     end
   end
 
@@ -505,8 +505,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     line = Enum.find(lines, &String.starts_with?(&1, "RECURRENCE-ID;"))
 
     with line when is_binary(line) <- line,
-         params = line |> String.split(":", parts: 2) |> List.first(),
-         true <- Regex.match?(~r/(?:^|;)RANGE=THISANDFUTURE/i, params) do
+         {name_and_params, _value} = ContentLines.split_value(line),
+         range when is_binary(range) <- ContentLines.parameter(name_and_params, "RANGE"),
+         "THISANDFUTURE" <- String.upcase(range) do
       :this_and_future
     else
       _no_range -> nil
@@ -526,10 +527,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         nil
 
       line ->
-        line
-        |> String.split(":", parts: 2)
-        |> List.last()
-        |> decode_value()
+        line |> ContentLines.split_value() |> elem(1) |> decode_value()
     end
   end
 
@@ -542,17 +540,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         nil
 
       line ->
-        # Extract timezone parameter if present
-        timezone = extract_timezone_param(line)
-
-        # Extract the datetime value
-        value =
-          line
-          |> String.split(":", parts: 2)
-          |> List.last()
-          |> String.trim()
-
-        %{value: value, timezone: timezone}
+        {name_and_params, value} = ContentLines.split_value(line)
+        %{value: String.trim(value), timezone: timezone_param(name_and_params)}
     end
   end
 
@@ -561,26 +550,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # Sabre/vobject, Radicale pass-through, and Tymeslot's own writer emit
   # unquoted. `Timezones.sanitize/1` handles both, plus Windows zone names
   # that can leak in through user-imported ICS files.
-  defp extract_timezone_param(line) do
-    case Regex.run(~r/TZID=([^;:]+)/, line) do
-      [_match, timezone] -> Timezones.sanitize(timezone)
-      nil -> nil
-    end
-  end
+  defp timezone_param(name_and_params),
+    do: name_and_params |> ContentLines.tzid() |> Timezones.sanitize()
 
-  # RFC 5545 §3.3.11, in one pass: each escape is read once, so the escaped
-  # backslash in `\\new` stays a backslash before "new" rather than becoming
-  # a line break, and an uppercase `\N` is a line break too.
-  defp decode_value(value), do: value |> String.trim() |> unescape_text("")
-
-  defp unescape_text(<<"\\", char, rest::binary>>, acc) when char in [?n, ?N],
-    do: unescape_text(rest, acc <> "\n")
-
-  defp unescape_text(<<"\\", char, rest::binary>>, acc) when char in [?\\, ?;, ?,],
-    do: unescape_text(rest, <<acc::binary, char>>)
-
-  defp unescape_text(<<char, rest::binary>>, acc), do: unescape_text(rest, <<acc::binary, char>>)
-  defp unescape_text(<<>>, acc), do: acc
+  defp decode_value(value), do: value |> String.trim() |> ContentLines.unescape()
 
   defp parse_datetime_property(nil, _vtimezones), do: nil
 
@@ -698,10 +671,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     lines
     |> Enum.filter(&property_line?(&1, property))
     |> Enum.flat_map(fn line ->
-      timezone = extract_timezone_param(line)
-      value = line |> String.split(":", parts: 2) |> List.last() |> String.trim()
+      {name_and_params, value} = ContentLines.split_value(line)
+      timezone = timezone_param(name_and_params)
 
       value
+      |> String.trim()
       |> String.split(",", trim: true)
       |> Enum.map(fn str ->
         parse_datetime_property(%{value: String.trim(str), timezone: timezone}, vtimezones)
