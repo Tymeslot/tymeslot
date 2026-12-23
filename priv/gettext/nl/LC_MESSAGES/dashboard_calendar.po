@@ -310,7 +310,6 @@ msgstr ""
 msgid "Choose a date"
 msgstr ""
 
-#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a date, %{period}"
@@ -802,4 +801,9 @@ msgstr ""
 #: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
 #, elixir-autogen, elixir-format
 msgid "How to resume it"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
+#, elixir-autogen, elixir-format
+msgid "%{period}, choose a date"
 msgstr ""

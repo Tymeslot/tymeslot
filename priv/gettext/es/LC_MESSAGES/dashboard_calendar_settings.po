@@ -476,3 +476,8 @@ msgstr "En pausa tras varios fallos seguidos, así que tu página de reservas no
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
 msgstr "Tymeslot no pudo leer estos calendarios y dejó de intentarlo. En cada uno se indica qué supone eso para tu página de reservas."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "read-only, doesn't block time and takes no bookings"
+msgstr "solo lectura: no bloquea tiempo ni acepta reservas"

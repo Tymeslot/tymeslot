@@ -34,11 +34,6 @@ msgid "Bookings available up to %{advance}"
 msgstr "Antelación máxima para reservar: %{advance}"
 
 #: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
-#: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
-#: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
-#: lib/tymeslot_web/themes/shared/blocks/day_chips.ex
-#: lib/tymeslot_web/themes/shared/blocks/month_calendar.ex
 #, elixir-autogen, elixir-format
 msgid "Calendar is loading slowly"
 msgstr "El calendario tarda en cargar"
@@ -211,11 +206,6 @@ msgstr "Seleccionar zona horaria"
 #, elixir-autogen, elixir-format
 msgid "Select…"
 msgstr "Seleccionar…"
-
-#: lib/tymeslot_web/themes/rhythm/scheduling/components/schedule_component.ex
-#, elixir-autogen, elixir-format
-msgid "Service slow"
-msgstr "Servicio lento"
 
 #: lib/tymeslot_web/themes/shared/security_fields.ex
 #, elixir-autogen, elixir-format

@@ -1045,3 +1045,18 @@ msgstr "Odejít bez uložení?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Změny v této anketě zatím nejsou uložené. Pokud teď odejdete, budou zahozeny."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Stále kontrolujeme konflikty ve vašem kalendáři…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Váš kalendář se nepodařilo zkontrolovat, takže konflikty nejsou označené."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Váš kalendář se nepodařilo zkontrolovat, takže se tento termín může překrývat s některou z jeho událostí."

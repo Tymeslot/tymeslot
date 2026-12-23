@@ -408,11 +408,6 @@ msgstr "Obrigado, identidade confirmada. Já pode fazer a alteração."
 
 #: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
 #, elixir-autogen, elixir-format
-msgid "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
-msgstr "A sua conta não tem palavra-passe e, neste momento, não é possível iniciar sessão com o serviço que utilizou para se registar. Defina uma palavra-passe através da ligação «Esqueceu-se da palavra-passe?» na página de início de sessão e tente novamente."
-
-#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
-#, elixir-autogen, elixir-format
 msgid "Your password"
 msgstr "A sua palavra-passe"
 
@@ -425,3 +420,8 @@ msgstr "Escolha o idioma do seu painel e dos e-mails que recebe. «Automático»
 #, elixir-autogen, elixir-format
 msgid "This change can send your emails, bookings, calendar data or payments somewhere else, so it needs a recent sign-in."
 msgstr "Esta alteração pode enviar os seus e-mails, marcações, dados de calendário ou pagamentos para outro destino, por isso exige um início de sessão recente."
+
+#: lib/tymeslot_web/components/dashboard/confirm_identity_component.ex
+#, elixir-autogen, elixir-format
+msgid "Your account has no password, and the sign-in service you signed up with has been switched off. Only the operator of this Tymeslot instance can help, so please contact them."
+msgstr "A sua conta não tem palavra-passe e o serviço de início de sessão que utilizou para se registar foi desativado. Só a administração desta instância do Tymeslot pode ajudar, por isso contacte-a."

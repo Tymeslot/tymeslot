@@ -329,7 +329,6 @@ msgstr "Calendario"
 msgid "Choose a date"
 msgstr "Scegli una data"
 
-#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
 #: lib/tymeslot_web/live/dashboard/calendar/toolbar.ex
 #, elixir-autogen, elixir-format
 msgid "Choose a date, %{period}"
@@ -838,3 +837,8 @@ msgstr "%{account} è in pausa dopo ripetuti errori. I suoi eventi potrebbero no
 #, elixir-autogen, elixir-format
 msgid "How to resume it"
 msgstr "Come riattivarlo"
+
+#: lib/tymeslot_web/live/dashboard/calendar/phone_header.ex
+#, elixir-autogen, elixir-format
+msgid "%{period}, choose a date"
+msgstr "%{period}, scegli una data"

@@ -1031,3 +1031,18 @@ msgstr "Ohne Speichern verlassen?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Ihre Änderungen an dieser Umfrage sind noch nicht gespeichert. Wenn Sie die Seite jetzt verlassen, werden sie verworfen."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Kalender wird noch auf Konflikte geprüft…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Ihr Kalender konnte nicht geprüft werden, daher sind Überschneidungen nicht gekennzeichnet."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Ihr Kalender konnte nicht geprüft werden, daher könnte sich diese Zeit mit einem Ereignis darin überschneiden."

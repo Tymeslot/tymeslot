@@ -1045,3 +1045,18 @@ msgstr "Вийти без збереження?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Ваші зміни в цьому опитуванні ще не збережено. Якщо ви вийдете зараз, їх буде втрачено."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Ще перевіряємо ваш календар на конфлікти…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Не вдалося перевірити ваш календар, тому перетини з подіями не позначено."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Не вдалося перевірити ваш календар, тому цей час може перетинатися з подією в ньому."

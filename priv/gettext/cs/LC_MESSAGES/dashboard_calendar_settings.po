@@ -485,3 +485,8 @@ msgstr "Pozastaveno po opakovaných chybách, a proto vaše rezervační stránk
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
 msgstr "Tymeslot nemohl tyto kalendáře načíst, a proto se o to přestal pokoušet. U každého je uvedeno, co to znamená pro vaši rezervační stránku."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/connection_row.ex
+#, elixir-autogen, elixir-format
+msgid "read-only, doesn't block time and takes no bookings"
+msgstr "jen pro čtení, neblokuje čas a nepřijímá rezervace"
