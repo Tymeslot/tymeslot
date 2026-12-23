@@ -282,19 +282,21 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
         end_at: ~U[2026-08-09 10:00:00.000000Z]
       )
 
-      # A null byte in a text field: valid UTF-8, so it survives parsing and
-      # event validation, and Postgres refuses it at the insert. Stands in for
-      # any payload a third-party feed can carry that only blows up once it
+      # A UID past what the unique index on it can hold: it survives parsing
+      # and event validation, and Postgres refuses it at the insert. Stands in
+      # for any payload a third-party feed can carry that only blows up once it
       # reaches the database.
+      oversized_uid = Base.encode64(:crypto.strong_rand_bytes(9_000))
+
       stub_feed("""
       BEGIN:VCALENDAR
       VERSION:2.0
       PRODID:-//Example Corp//Publisher//EN
       BEGIN:VEVENT
-      UID:poison@example.com
+      UID:#{oversized_uid}
       DTSTART:20260810T090000Z
       DTEND:20260810T100000Z
-      SUMMARY:Poison\0event
+      SUMMARY:Poison event
       END:VEVENT
       END:VCALENDAR
       """)

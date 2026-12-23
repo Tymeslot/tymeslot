@@ -32,6 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   alias Tymeslot.Infrastructure.RequestDeadline
   alias Tymeslot.Infrastructure.ResponseTooLargeError
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.Ics.FeedText
   alias Tymeslot.Security.SsrfBlockedError
 
   # Published calendars are whole-account exports with no date-range
@@ -56,8 +57,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   @typedoc """
   What tells whether a feed changed since it was last read: the publisher's
-  own validators, sent back on the next request, and a digest of the body for
-  a publisher that ignores them.
+  own validators, sent back on the next request, and a digest of the body as it
+  was sent for a publisher that ignores them.
   """
   @type validator :: %{
           etag: String.t() | nil,
@@ -99,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
     with {:ok, response} <- fetch(url, opts) do
-      parse(response.body)
+      parse(response)
     end
   end
 
@@ -130,7 +131,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     if validator != nil and current.digest == validator.digest do
       :not_modified
     else
-      with {:ok, events} <- parse(response.body), do: {:ok, events, current}
+      with {:ok, events} <- parse(response), do: {:ok, events, current}
     end
   end
 
@@ -406,8 +407,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp within_size_limit(_response), do: {:error, :invalid_ics}
 
-  defp parse(body) do
-    case ICalParser.parse_document(body) do
+  defp parse(%Response{body: body} = response) do
+    case body
+         |> FeedText.clean(header(response, "content-type"))
+         |> ICalParser.parse_document() do
       {:ok, events} ->
         {:ok, events}
 
