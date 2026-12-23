@@ -29,7 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       cached as `busy_only` rows. `list_busy_intervals/2` is the same read
       answered as one list.
     * `list_calendar_items/2` asks `FindItem` over a `CalendarView` for the
-      ids in range, then one batched `GetItem` for their fields. It answers
+      ids in range, then a batched `GetItem` for their fields. It answers
       *what* each event is: identity, subject, location, change key, which is
       what the dashboard grid renders, and its items are cached as
       `display_only` rows. `item_client_configs/1` builds the one client per
@@ -48,11 +48,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   lists must never be merged: they are different populations, and the item one
   is known to be short.
 
-  `list_calendar_items/2` costs two round trips per window however many events
-  fall in it, because `GetItem` accepts every id at once. `FindItem` is used
-  purely to enumerate: it cannot return an item's iCalendar `UID` — the
-  property is silently dropped rather than faulted — and a cached event needs
-  a stable uid.
+  `list_calendar_items/2` costs one `FindItem` for each two years of the range
+  (`ItemDiscovery.list_item_ids/4`) and one `GetItem` for each batch of the
+  ids found. `FindItem` is used purely to enumerate: it cannot return an
+  item's iCalendar `UID` — the property is silently dropped rather than
+  faulted — and a cached event needs a stable uid.
 
   ## `list_events/2` reads the cache, never the network
 
@@ -412,10 +412,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
     from = Keyword.fetch!(opts, :start_time)
     to = Keyword.fetch!(opts, :end_time)
 
-    with {:ok, doc} <- Client.call(config, Requests.find_item(folder, from, to)),
-         {:ok, ids} <- ItemDiscovery.item_ids(doc) do
-      ItemDiscovery.fetch_items(config, ids)
-    end
+    with {:ok, ids} <- ItemDiscovery.list_item_ids(config, folder, from, to),
+         do: ItemDiscovery.fetch_items(config, ids)
   end
 
   @doc """

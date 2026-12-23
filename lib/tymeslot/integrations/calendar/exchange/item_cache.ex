@@ -83,8 +83,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemCache do
 
   # How stale the last full item read may get before one is forced. Daily: long
   # enough that the incremental path carries almost every cycle, short enough
-  # that the sync window (a year each way) cannot slide past an item between
-  # two full reads. It also bounds how long any drift between the cache and the
+  # that the sync window (`Sync.booking_window/1`) cannot slide past an item
+  # between two full reads. It also bounds how long any drift between the cache and the
   # mailbox can persist, whatever caused it.
   @full_item_sync_after_seconds 24 * 60 * 60
 

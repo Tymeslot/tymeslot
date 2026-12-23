@@ -63,6 +63,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
     end
   end
 
+  describe "list_item_ids/4" do
+    @from ~U[2026-01-01 00:00:00Z]
+    @to ~U[2029-01-01 00:00:00Z]
+
+    test "reads a range over two years long in several views, an item in two of them once" do
+      answer_find_items(fn
+        1 -> ExchangeFixtures.find_item_response([{"early", "ck"}, {"across", "ck"}])
+        2 -> ExchangeFixtures.find_item_response([{"across", "ck"}, {"late", "ck"}])
+      end)
+
+      assert ItemDiscovery.list_item_ids(config(), :calendar, @from, @to) ==
+               {:ok, [{"early", "ck"}, {"across", "ck"}, {"late", "ck"}]}
+    end
+
+    test "fails the whole read when a later view fails" do
+      answer_find_items(fn
+        1 -> ExchangeFixtures.find_item_response([{"early", "ck"}])
+        2 -> ExchangeFixtures.failed_response("FindItem", "ErrorAccessDenied")
+      end)
+
+      assert ItemDiscovery.list_item_ids(config(), :calendar, @from, @to) ==
+               {:error, {:response_code, "ErrorAccessDenied"}}
+    end
+  end
+
   describe "fetch_items/2" do
     test "fetches a large window in batches of 100 ids, answering items in id order" do
       answer_get_item_with(fn ids -> Enum.map(ids, &{:ok, id: &1}) end)
@@ -202,6 +227,19 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
           |> Conn.put_resp_content_type("text/xml")
           |> Conn.resp(200, ExchangeFixtures.get_item_batch_response(entries))
       end
+    end)
+  end
+
+  # Answers the first request with `fun.(1)`, the second with `fun.(2)`.
+  defp answer_find_items(fun) do
+    counter = :counters.new(1, [])
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      :counters.add(counter, 1, 1)
+
+      conn
+      |> Conn.put_resp_content_type("text/xml")
+      |> Conn.resp(200, fun.(:counters.get(counter, 1)))
     end)
   end
 

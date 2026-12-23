@@ -66,6 +66,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   short-circuit stands. The job's verdict is the error, and Oban retries the
   item read.
 
+  ## Both halves read as far ahead as a booking can fall
+
+  The cache is all that blocks a time, so the availability read covers
+  `Sync.booking_window/1`: past the plain sync window a series session would
+  otherwise be offered over an event already in the mailbox. The item read
+  covers the same range, because an interval is recognised as a booking's own
+  only through the booking's item (`Exchange.IntervalItemQueries`): cached
+  without one, a session far ahead would stand in its own way, its free seats
+  closed.
+
   ## The item half syncs incrementally, and re-reads in full once a day
 
   `SyncFolderItems` gives each folder a change feed behind a state token, so an
@@ -84,10 +94,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   of the window has to stop being cached and the feed cannot say which of the
   two happened.
 
-  **A moving window is not a change.** The window is ±`ProviderConfig`'s day
-  counts from *now*, so it slides daily, and an item that slides into it never
-  appears in the feed: nothing about it changed. Only the full re-read can pick
-  those up, which is why one runs when `last_full_sync_at` is older than
+  **A moving window is not a change.** The window (`Sync.booking_window/1`)
+  is counted from *now*, so it slides daily, and an item that slides into it
+  never appears in the feed: nothing about it changed. Only the full re-read
+  can pick those up, which is why one runs when `last_full_sync_at` is older than
   `@full_item_sync_after_seconds` — and why that interval must stay well under
   the window's own width, so an item cannot cross the whole edge unseen.
 
@@ -200,7 +210,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # touched. A delegated mailbox's failure does not: it is carried to the end
   # of a cycle that otherwise completes.
   defp sync(integration) do
-    {from, to} = Sync.window()
+    {from, to} = Sync.booking_window()
 
     with {:ok, busy_uids, busy_failure} <- refresh_busy_intervals(integration, from, to),
          {:ok, item_uids, item_read, item_failure} <- refresh_items(integration, from, to) do

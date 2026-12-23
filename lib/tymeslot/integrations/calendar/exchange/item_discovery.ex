@@ -16,6 +16,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   from a genuinely empty window and persists as an emptied calendar.
   `Soap.require_success/2` surfaces the server's own code instead.
 
+  ## A long range is read in several views
+
+  EWS refuses a `CalendarView` over two years long
+  (`ErrorCalendarViewRangeTooBig`), and a sync reads further than that, so
+  `list_item_ids/4` asks for one view after another (`view_windows/2`). The
+  first that fails fails the read.
+
   ## Fetching the fields lives here too
 
   `fetch_items/2` is the second half of the same read: the batched `GetItem`
@@ -34,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
+  alias Tymeslot.Integrations.Calendar.Exchange.RequestWindows
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
 
   # `GetItem` answers with `BaseShape=Default`, which carries each item's full
@@ -42,11 +50,43 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   # hundred ids keeps every response comfortably inside the EWS byte budget.
   @get_item_batch_size 100
 
+  # Two years, counted without a leap day so that no such span exceeds them.
+  @max_view_days 730
+
   @typedoc """
   An item id and the change key stating which version of it was seen. The
   change key is `""` where the server stated none.
   """
   @type id_pair :: {String.t(), String.t()}
+
+  @doc "The `CalendarView`s, each no longer than EWS accepts, that cover `from` to `to`."
+  @spec view_windows(DateTime.t(), DateTime.t()) :: [RequestWindows.window(), ...]
+  def view_windows(from, to), do: RequestWindows.tile(from, to, @max_view_days)
+
+  @doc """
+  Lists the ids of the items of `folder` that fall between `from` and `to`,
+  each once: an item reaching over the end of one view is in the next too.
+  """
+  @spec list_item_ids(Client.config(), :calendar | String.t(), DateTime.t(), DateTime.t()) ::
+          {:ok, [id_pair()]} | {:error, term()}
+  def list_item_ids(config, folder, from, to) do
+    listed =
+      from
+      |> view_windows(to)
+      |> Enum.reduce_while({:ok, []}, fn view, {:ok, acc} ->
+        case ids_in_view(config, folder, view) do
+          {:ok, ids} -> {:cont, {:ok, acc ++ ids}}
+          {:error, _reason} = error -> {:halt, error}
+        end
+      end)
+
+    with {:ok, ids} <- listed, do: {:ok, Enum.uniq_by(ids, &elem(&1, 0))}
+  end
+
+  defp ids_in_view(config, folder, {from, to}) do
+    with {:ok, doc} <- Client.call(config, Requests.find_item(folder, from, to)),
+         do: item_ids(doc)
+  end
 
   @doc """
   Extracts every calendar item id a parsed `FindItem` response carries.
