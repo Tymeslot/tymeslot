@@ -87,6 +87,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -312,13 +313,19 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   Deletes all cached events belonging to inactive integrations, one
   integration at a time under its cache lock. Returns how many rows each
   integration that lost any lost, by id.
+
+  One whose availability is read from the cache
+  (`ProviderConfig.cached_availability?/1`) keeps its events: they are all it
+  has to block with from the moment it is switched on again until a sync has
+  got through.
   """
   @spec prune_inactive_integrations() :: %{pos_integer() => pos_integer()}
   def prune_inactive_integrations do
     prune_per_integration(
       from(e in ProviderCalendarEventSchema,
         join: i in assoc(e, :calendar_integration),
-        where: i.is_active == false
+        where: i.is_active == false,
+        where: i.provider not in ^ProviderConfig.cached_availability_provider_strings()
       )
     )
   end

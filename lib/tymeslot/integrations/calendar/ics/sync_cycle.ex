@@ -83,8 +83,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   end
 
   # An unchanged feed says nothing about the cache, whose rows can go without
-  # it: `CalendarCachePruneWorker` empties a deactivated subscription's. With
-  # none left the feed is read in full, whatever it looked like last time.
+  # it: `CalendarCachePruneWorker` deletes those that are over. With none left
+  # in the range the feed is read in full, whatever it looked like last time.
   defp last_read(_integration, nil, _range), do: nil
 
   defp last_read(integration, url, {range_start, range_end}) do

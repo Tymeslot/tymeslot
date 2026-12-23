@@ -28,7 +28,8 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   changing an Exchange login's mailboxes (it rediscovers the calendars as a
   refresh does), and a selection change or a default booking calendar that
   makes another person's mailbox block, which asks for a sync of that
-  mailbox.
+  mailbox. The sync asked for when a connection is switched on is the
+  exception: it is part of that change, on the write budget alone.
 
   Switching off a Google calendar, or having it stop blocking, can ask for a
   sync too (`Google.CopyHandover`), on the selection budget alone: an owner
@@ -78,16 +79,21 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   @doc """
   Switches an integration on or off, handing the primary calendar on when
   needed (see `Calendar.Management.toggle_with_primary_rebalance/1`).
+
+  One switched on is synced at once, since its cached events date from
+  before it was switched off, or are gone (`CalendarCachePruneWorker`).
   """
   @spec toggle_integration(pos_integer(), pos_integer()) ::
           {:ok, integration()} | {:error, refusal() | :duplicate_account | term()}
   def toggle_integration(user_id, integration_id) do
-    with_owned(
-      user_id,
-      integration_id,
-      :write,
-      &Management.toggle_with_primary_rebalance/1
-    )
+    with_owned(user_id, integration_id, :write, fn integration ->
+      with {:ok, toggled} <- Management.toggle_with_primary_rebalance(integration) do
+        if toggled.is_active,
+          do: sync_changed(toggled, "Calendar switched on, but its sync could not be requested")
+
+        {:ok, toggled}
+      end
+    end)
   end
 
   @doc """
@@ -314,7 +320,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
 
       Discovery.discovers_calendars?(integration) ->
         with {:ok, updated} <- Workflows.update_integration_with_discovery(integration) do
-          sync_rediscovered(updated)
+          sync_changed(
+            updated,
+            "Calendars rediscovered, but their sync could not be requested"
+          )
+
           {:ok, :calendars_rediscovered}
         end
 
@@ -323,16 +333,16 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
     end
   end
 
-  # The calendar list is already stored by now, so a sync that cannot be
-  # requested does not turn the refresh into a failure: the scheduled sweep
-  # brings the events up to date.
-  defp sync_rediscovered(integration) do
+  # The owner's change is already stored by now, so a sync that cannot be
+  # requested does not turn it into a failure: the scheduled sweep brings the
+  # events up to date.
+  defp sync_changed(integration, failure_message) do
     case SyncSchedule.request_sync(integration) do
       {:ok, _job} ->
         :ok
 
       {:error, reason} ->
-        Logger.warning("Calendars rediscovered, but their sync could not be requested",
+        Logger.warning(failure_message,
           integration_id: integration.id,
           provider: integration.provider,
           reason: LogFormat.reason(reason)
