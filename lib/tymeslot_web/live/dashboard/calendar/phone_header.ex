@@ -35,7 +35,6 @@ defmodule TymeslotWeb.Dashboard.Calendar.PhoneHeader do
     assigns =
       assign(assigns,
         control: @control,
-        title: PeriodLabels.short_title(assigns.view, assigns.date, assigns.days, assigns.locale),
         compact_title:
           PeriodLabels.compact_title(assigns.view, assigns.date, assigns.days, assigns.locale)
       )
@@ -60,13 +59,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.PhoneHeader do
         class="inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-0.5 rounded-token-lg px-1 text-token-sm font-semibold text-tymeslot-900 hover:bg-tymeslot-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-turquoise-400"
         aria-haspopup="dialog"
         aria-expanded={to_string(@open_menu == :date_sheet)}
-        aria-label={dgettext("dashboard_calendar", "Choose a date, %{period}", period: @title)}
+        aria-label={
+          dgettext("dashboard_calendar", "%{period}, choose a date", period: @compact_title)
+        }
         phx-click="calendar:toggle_menu"
         phx-value-menu="date_sheet"
         phx-target={@target}
       >
         <%!-- One line: the dash form fits 360px in English, and a longer
-             translation ends in an ellipsis; the aria-label has it in full. --%>
+             translation ends in an ellipsis; the aria-label has it in full,
+             starting with it, so that it can be spoken as it is read. --%>
         <span class="min-w-0 truncate">{@compact_title}</span>
         <.icon name="hero-chevron-down-mini" class="h-4 w-4 shrink-0 text-tymeslot-500" />
       </button>

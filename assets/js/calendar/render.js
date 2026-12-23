@@ -145,7 +145,7 @@ function head(days, { strings, nowDay, settings }) {
       const label = interpolate(strings.open_day, { date: dateLabel(iso, strings) });
       return (
         `<button type="button" class="cal-dayhead${iso === nowDay ? " is-today" : ""}" data-goto-day="${iso}" aria-label="${escapeHtml(label)}"${iso === nowDay ? ' aria-current="date"' : ""}>` +
-        `<span class="cal-dayhead-name">${escapeHtml(strings.weekdays[isoWeekday(n) - 1])}</span>` +
+        `<span class="cal-dayhead-name">${escapeHtml(strings.weekdays[isoWeekday(n) - 1])}</span> ` +
         `<span class="cal-dayhead-num">${Number(iso.slice(8, 10))}</span></button>`
       );
     })
@@ -189,7 +189,8 @@ function axis({ scale, fold, settings, strings, nowShown, nowMinute }) {
 
   if (fold) {
     const label = interpolate(strings.show_early_hours, { time });
-    html += `<button type="button" class="cal-night" data-night-toggle aria-expanded="false" aria-label="${escapeHtml(label)}">${escapeHtml(shortHour(0, tf))}–${escapeHtml(shortHour(7, tf))}</button>`;
+    const hours = `${shortHour(0, tf)}–${shortHour(7, tf)}`;
+    html += `<button type="button" class="cal-night" data-night-toggle aria-expanded="false" aria-label="${escapeHtml(`${hours}, ${label}`)}">${escapeHtml(hours)}</button>`;
   } else if (settings.fold_night) {
     const label = interpolate(strings.fold_early_hours, { time });
     html += `<button type="button" class="cal-night is-open" data-night-toggle aria-expanded="true" aria-label="${escapeHtml(label)}"></button>`;
@@ -389,14 +390,16 @@ function eventBlock(item, event, { strings, settings, now, measureWidth, movingI
   const classes = ["cal-ev", short && "is-short", tiny && "is-tiny", item.width < 92 && "is-narrow", ...statusClasses(event, now), compact && "has-badge", movingId === event.id && "is-moving", event.replies && !short && "has-replies"]
     .filter(Boolean)
     .join(" ");
-  const label = [event.title, flag && requestAria(event, strings), dateLabel(isoFromDay(event.startDay), strings), range, ...statusNotes(event, strings, now)]
+  // The name starts with the block's own text in its order, title then time,
+  // so that somebody who says what they see is understood.
+  const label = [event.title, flag && requestAria(event, strings), range, dateLabel(isoFromDay(event.startDay), strings), ...statusNotes(event, strings, now)]
     .filter(Boolean)
     .join(", ");
   const style =
     `top:${item.top}px;height:${item.height}px;--l:${item.left + 1}px;--w:${Math.max(item.width - 3, 12)}px;--z:${2 * item.z};--cal-ev:${colour(event.colour)}` +
     (fit ? `;--cal-lines:${fit.lines}` : "") +
     (tiny ? `;--cal-lh:${Math.max(8, Math.floor(item.height - 2))}px` : "");
-  const timeHtml = time ? `<span class="cal-ev-time"${item.timeGap ? ` style="margin-top:${Math.round(item.timeGap)}px"` : ""}>${escapeHtml(time)}</span>` : "";
+  const timeHtml = time ? ` <span class="cal-ev-time"${item.timeGap ? ` style="margin-top:${Math.round(item.timeGap)}px"` : ""}>${escapeHtml(time)}</span>` : "";
   // The compact badge carries no word: the block's aria-label has it.
   const flagHtml = !flag ? "" : compact ? `<span class="cal-ev-request is-compact" aria-hidden="true"></span>` : `<span class="cal-ev-request">${escapeHtml(flag)}</span> `;
 
@@ -543,11 +546,12 @@ function chip(item, byId, strings) {
   // What the warning dot stands for: a request waiting for an answer, an
   // event waiting to sync, or both.
   const notes = [hidden.some(needsAnswer) && strings.request_waiting, hidden.some((e) => e.attention) && strings.waiting_to_sync].filter(Boolean);
-  const label = [interpolate(strings.also_here, { titles }), ...notes].join(", ");
+  const count = `${item.hidden.length} ${strings.more}`;
+  const label = [count, interpolate(strings.also_here, { titles }), ...notes].join(", ");
   return (
     `<button type="button" class="cal-more${item.warn ? " is-warn" : ""}" data-more="${escapeHtml(item.ids.join(","))}" data-hidden="${escapeHtml(item.hidden.join(","))}" ` +
     `aria-label="${escapeHtml(label)}" style="top:${item.top}px;height:${item.height}px;--l:${item.left + 1}px;--w:${item.width - 2}px;--z:${2 * item.z}">` +
-    `+${item.hidden.length}<small>${escapeHtml(strings.more)}</small>` +
+    `+${item.hidden.length} <small>${escapeHtml(strings.more)}</small>` +
     (item.warn ? `<span class="cal-more-dot" aria-hidden="true"></span>` : "") +
     `</button>`
   );
