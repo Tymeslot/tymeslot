@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.JourneyFixtureHelpers
   import Tymeslot.PackageTestHelpers, only: [at: 1, package_type: 2, plan!: 2]
 
@@ -22,11 +23,14 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Repo
   alias Tymeslot.TestHelpers.Eventually
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
+  alias TymeslotWeb.Themes.Shared.Journey.Progress
 
   @attendee %{name: "Ada Lovelace", email: "ada@example.com"}
   @question %{
@@ -52,10 +56,13 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
 
   defp query(url), do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
 
-  # A reconnect: a fresh LiveView mounted from the URL in the address bar.
+  # A reconnect: a fresh LiveView mounted from the URL in the address bar. A
+  # type the overview does not offer sends the visitor on to its own page.
   defp remount(url) do
-    {:ok, view, _html} = live(build_conn(), url)
-    view
+    case live(build_conn(), url) do
+      {:ok, view, _html} -> view
+      {:error, {:redirect, %{to: to}}} -> remount(to)
+    end
   end
 
   defp a_few_days_ahead, do: Date.utc_today() |> Date.add(3) |> Date.to_iso8601()
@@ -276,6 +283,71 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
         assert Repo.aggregate(ParticipantSchema, :count) == 2
       end
 
+      test "a remount after a date moved shows the dates again and says so",
+           %{conn: conn, theme_id: theme_id} do
+        %{profile: profile, type: type} = seed_package(theme_id, "url-package-moved-#{theme_id}")
+        view = open_package(conn, profile)
+        url = BookingTestHelpers.last_patched_url(view)
+
+        [first | _rest] = PlannedSessions.list(type)
+        {:ok, _moved} = PlannedSessions.move(first, type.user_id, at(6), nil)
+
+        view = remount(url)
+        assert render(view) =~ "The dates of this package have changed."
+        assert at_dates?(view)
+
+        assert Enum.map(live_assigns(view).planned_sessions.entries, & &1.starts_at) ==
+                 [at(6), at(12)]
+
+        # The focus follows only a visitor taken back a page. Where the form
+        # stays on screen it would leave the field the browser is restoring.
+        assert Map.has_key?(live_assigns(view).planned_sessions, :focus) ==
+                 unquote(theme in ["quill", "rhythm"])
+      end
+
+      test "a remount after a date filled up says the package is gone",
+           %{conn: conn, theme_id: theme_id} do
+        %{profile: profile, type: type} = seed_package(theme_id, "url-package-full-#{theme_id}")
+        view = open_package(conn, profile)
+        url = BookingTestHelpers.last_patched_url(view)
+
+        [first | _rest] = PlannedSessions.list(type)
+        for _seat <- 1..3, do: insert(:participant, meeting: first)
+
+        view = remount(url)
+        assert render(view) =~ "This package can no longer be booked"
+        assert at_dates?(view)
+      end
+
+      test "a remount after the package ended asks for a date", %{conn: conn, theme_id: theme_id} do
+        %{profile: profile, type: type} = seed_package(theme_id, "url-package-ended-#{theme_id}")
+        view = open_package(conn, profile)
+        url = BookingTestHelpers.last_patched_url(view)
+
+        {:ok, _singly} = MeetingTypes.update_meeting_type(type, %{"series_mode" => nil})
+
+        view = remount(url)
+        assert render(view) =~ "This meeting type is no longer booked as a package."
+        # The package's first time is not theirs to book.
+        assert live_assigns(view).selected_time == nil
+        assert at_dates?(view)
+      end
+
+      test "a remount after the dates became a package shows them all",
+           %{conn: conn, theme_id: theme_id} do
+        %{profile: profile, type: type} = seed_package(theme_id, "url-package-new-#{theme_id}")
+        {:ok, singly} = MeetingTypes.update_meeting_type(type, %{"series_mode" => nil})
+
+        {:ok, view, _html} = live(conn, ~p"/#{profile.username}")
+        BookingDriver.book(view, meeting_type: "pottery-course", until: :attendee)
+        url = BookingTestHelpers.last_patched_url(view)
+        {:ok, _package} = MeetingTypes.update_meeting_type(singly, %{"series_mode" => "package"})
+
+        view = remount(url)
+        assert render(view) =~ "now booked together, as one package"
+        assert at_dates?(view)
+      end
+
       test "a language switch lands on the details", %{conn: conn, theme_id: theme_id} do
         %{profile: profile} = seed_package(theme_id, "url-package-de-#{theme_id}")
         view = conn |> open_package(profile) |> switch_language("de")
@@ -310,7 +382,7 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
 
     plan!(type, at(5))
     plan!(type, at(12))
-    seeded
+    Map.put(seeded, :type, type)
   end
 
   # From the overview to the details of the package.
@@ -318,6 +390,13 @@ defmodule TymeslotWeb.Live.Themes.BookingChoicesUrlTest do
     {:ok, view, _html} = live(conn, ~p"/#{profile.username}")
     BookingDriver.book(view, meeting_type: "pottery-course", answers: answers, until: :attendee)
     view
+  end
+
+  # On the dates, whether the page goes back to them or shows them all along.
+  defp at_dates?(view) do
+    assigns = live_assigns(view)
+
+    Reveal.journey?(assigns.journey) or Progress.collecting_now?(assigns, :slot)
   end
 
   defp assert_past_dates(view, moment) do

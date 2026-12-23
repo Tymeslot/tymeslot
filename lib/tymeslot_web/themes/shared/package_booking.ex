@@ -40,6 +40,47 @@ defmodule TymeslotWeb.Themes.Shared.PackageBooking do
   end
 
   @doc """
+  A mark of the dates on the page, for its URL (`PathHandlers`): the same
+  for the same dates, so a page mounted again from the URL can tell whether
+  the host changed them meanwhile (`carried_change/2`). `nil` without a
+  package or its dates.
+  """
+  @spec to_param(map()) :: String.t() | nil
+  def to_param(assigns) do
+    case package?(assigns) and starts(assigns) do
+      [_first | _rest] = starts ->
+        starts |> Enum.map(&DateTime.to_unix/1) |> :erlang.phash2() |> Integer.to_string()
+
+      _no_dates ->
+        nil
+    end
+  end
+
+  @doc """
+  What changed between the page whose URL gave `params` and the one just
+  read: the package's dates, whether it can still be booked, or whether the
+  meeting type is one at all. `nil` when nothing did, and before the dates
+  are read. A time in a URL without the mark was picked on its own, so the
+  type has become a package since.
+  """
+  @spec carried_change(map(), map()) ::
+          :package_changed | :package_unavailable | :package_only | :package_ended | nil
+  def carried_change(%{meeting_type: %{}} = assigns, params) do
+    carried = params["package"]
+
+    cond do
+      not package?(assigns) -> if carried, do: :package_ended
+      is_nil(sessions(assigns)) -> nil
+      is_nil(carried) -> if params["time"], do: :package_only
+      carried != to_param(assigns) -> :package_changed
+      params["time"] && not open?(assigns) -> :package_unavailable
+      true -> nil
+    end
+  end
+
+  def carried_change(_assigns, _params), do: nil
+
+  @doc """
   Reads the package's dates as they stand, in the booker's timezone, and
   selects the first. No calendar is read: a package's dates are the host's
   own commitments, already on it.

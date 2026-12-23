@@ -162,6 +162,47 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
     end
   end
 
+  @doc """
+  Tells a visitor whose page is mounted again from its URL (a reconnect, a
+  language switch) what changed about the package it showed
+  (`PackageBooking.carried_change/2`), as `refresh_package/1` tells one whose
+  page stayed connected, and takes them back to what there is to choose. A
+  type that is no package any more forgets the day and time the URL carried:
+  they were the package's first date, never the booker's pick.
+  """
+  @spec resume_package(LiveView.Socket.t(), map()) :: LiveView.Socket.t()
+  def resume_package(socket, params) do
+    case PackageBooking.carried_change(socket.assigns, params) do
+      nil ->
+        socket
+
+      :package_ended ->
+        socket |> flash_package_change(:package_ended) |> choose_slot_again()
+
+      reason ->
+        socket |> flash_package_change(reason) |> resume_on_dates()
+    end
+  end
+
+  # A page that shows its dates and its form together keeps the focus where it
+  # is: moving it leaves a field while the browser is still sending back what
+  # was typed there, and the half-empty form that sends would replace it.
+  defp resume_on_dates(socket) do
+    if Reveal.journey?(socket.assigns.journey),
+      do: Runtime.settle(socket),
+      else: show_changed_package(socket, socket.assigns)
+  end
+
+  defp choose_slot_again(socket) do
+    cleared = Component.assign(socket, selected_date: nil, selected_time: nil, carried_time: nil)
+
+    if Progress.at_or_before?(socket.assigns, :slot) and
+         not Progress.collecting_now?(socket.assigns, :slot),
+       do: cleared,
+       else:
+         Runtime.transition_to(cleared, Progress.moment_for(cleared.assigns.journey, :slot), %{})
+  end
+
   defp package_change(before, now) do
     cond do
       PackageBooking.starts(before) != PackageBooking.starts(now) -> :package_changed

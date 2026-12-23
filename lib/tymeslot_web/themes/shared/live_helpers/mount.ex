@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   }
 
   alias TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent
+  alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.ChoicesInUrl
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
@@ -167,7 +168,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
 
   A URL naming a moment of a paged journey (`step`, which `ChoicesInUrl`
   writes) resumes on it, when the choices the URL carries reach it
-  (`Runtime.resume/2`).
+  (`Runtime.resume/2`). A package that changed since that URL was written is
+  shown again, with the reason (`BookingFlow.resume_package/2`).
   """
   @spec handle_scheduling_params(Phoenix.LiveView.Socket.t(), map()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -200,6 +202,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
         |> resume_overview_entry(params)
         |> Runtime.transition_to(initial_state, params)
         |> Runtime.resume(params)
+        |> BookingFlow.resume_package(params)
 
       if socket.redirected do
         {:noreply, socket}
