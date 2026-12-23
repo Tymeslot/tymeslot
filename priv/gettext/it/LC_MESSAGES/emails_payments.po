@@ -44,6 +44,7 @@ msgstr "Stato dell'account"
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Action required"
 msgstr "Azione richiesta"
@@ -56,6 +57,7 @@ msgstr "Email del partecipante:"
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Attendee:"
 msgstr "Partecipante:"
@@ -98,6 +100,7 @@ msgstr "Quando Stripe sarà soddisfatto, lo stato del tuo account si aggiornerà
 
 #: lib/tymeslot/emails/templates/charge_dispute_opened.ex
 #: lib/tymeslot/emails/templates/connect_account_restricted.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "Open Stripe dashboard"
 msgstr "Apri la dashboard di Stripe"
@@ -248,11 +251,13 @@ msgid "The refund was not made"
 msgstr "Il rimborso non è stato effettuato"
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "WHAT TO DO:"
 msgstr "COSA FARE:"
 
 #: lib/tymeslot/emails/templates/refund_failed.ex
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
 #, elixir-autogen, elixir-format
 msgid "What to do"
 msgstr "Cosa fare"
@@ -313,3 +318,40 @@ msgstr "Hai annullato le date rimanenti di un pacchetto, ma Stripe ha rifiutato 
 #, elixir-autogen, elixir-format
 msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
 msgstr "Stripe ha rifiutato o non è riuscito a completare il rimborso di %{amount} per %{attendee} relativo al suo pacchetto."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} payment was still in progress when Tymeslot lost access to your Stripe account"
+msgid_plural "%{count} payments were still in progress when Tymeslot lost access to your Stripe account"
+msgstr[0] "%{count} pagamento era ancora in corso quando Tymeslot ha perso l'accesso al tuo account Stripe"
+msgstr[1] "%{count} pagamenti erano ancora in corso quando Tymeslot ha perso l'accesso al tuo account Stripe"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "PAYMENTS TO CHECK IN STRIPE"
+msgstr "PAGAMENTI DA CONTROLLARE IN STRIPE"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Payments to check"
+msgstr "Pagamenti da controllare"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Payments to check in Stripe"
+msgstr "Pagamenti da controllare in Stripe"
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "The bookings below have been cancelled, but their payments were still in progress when Tymeslot lost access to your Stripe account: the money had not arrived yet, as a bank debit can take days, or its refund had not been made."
+msgstr "Le prenotazioni qui sotto sono state annullate, ma i relativi pagamenti erano ancora in corso quando Tymeslot ha perso l'accesso al tuo account Stripe: il denaro non era ancora arrivato, perché un addebito bancario può richiedere giorni, oppure il rimborso non era stato effettuato."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot can no longer refund these payments for you. Check each one in your Stripe dashboard over the next two weeks, and refund the attendee there if the money arrives."
+msgstr "Tymeslot non può più rimborsare questi pagamenti per te. Nelle prossime due settimane controllali uno per uno nella dashboard di Stripe e, se il denaro arriva, rimborsa da lì il partecipante."
+
+#: lib/tymeslot/emails/templates/settling_payments_cut_off.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot no longer has access to your Stripe account"
+msgstr "Tymeslot non ha più accesso al tuo account Stripe"

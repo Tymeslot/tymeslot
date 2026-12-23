@@ -513,3 +513,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "The title is too long for a meeting. Keep it to 255 characters or fewer."
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar didn't confirm this change, so it may or may not have been saved. It is refreshing now; please check the series before making the change again."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
+msgstr ""

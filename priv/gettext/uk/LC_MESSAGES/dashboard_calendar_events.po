@@ -520,3 +520,13 @@ msgstr "Ця подія міститься в спільному календа�
 #, elixir-autogen, elixir-format
 msgid "The title is too long for a meeting. Keep it to 255 characters or fewer."
 msgstr "Назва задовга для зустрічі. Залишіть не більше 255 символів."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar didn't confirm this change, so it may or may not have been saved. It is refreshing now; please check the series before making the change again."
+msgstr "Ваш календар не підтвердив цю зміну, тому невідомо, чи її збережено. Зараз календар оновлюється; перевірте серію, перш ніж вносити зміну ще раз."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
+msgstr "Новий календар не підтвердив переміщення. Серія залишається в початковому календарі, але в новому може з'явитися її копія. Якщо так станеться, видаліть копію, перш ніж переміщувати серію ще раз."

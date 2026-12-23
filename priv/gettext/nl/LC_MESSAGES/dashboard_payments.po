@@ -650,3 +650,10 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "%{type} · package, first date %{date}"
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/disconnect_modal.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} payment is still settling. Its booking will be cancelled, and the payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgid_plural "%{count} payments are still settling. Their bookings will be cancelled, and each payment refunded in full if it arrives. Tymeslot keeps access to your Stripe account until then, for up to two weeks."
+msgstr[0] ""
+msgstr[1] ""
