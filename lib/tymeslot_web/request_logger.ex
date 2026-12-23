@@ -7,9 +7,10 @@ defmodule TymeslotWeb.RequestLogger do
   It takes the place of the start and stop lines Phoenix would log, which the
   endpoint switches off on `Plug.Telemetry`. The endpoint's
   `request_log_level/1` sets the level, and keeps a path that carries a
-  capability token out of the log altogether: the line has the raw path, so
-  that table is all that stands between such a token and the log. The query
-  string is never logged.
+  capability token out of these lines altogether: they have the raw path, so
+  that table is all that stands between such a token and them. A plug that logs
+  a path itself masks it (`Tymeslot.Infrastructure.Logging.PathMasker`), as
+  `TymeslotWeb.Plugs.ForgeryProtection` does. The query string is never logged.
 
   A request that raises in an endpoint plug, such as one whose body
   `Plug.Parsers` refuses, emits no stop event: Phoenix renders its error from
