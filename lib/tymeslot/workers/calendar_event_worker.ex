@@ -285,9 +285,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
          {:ok, meeting} <- MeetingQueries.get_meeting(meeting_id),
          action_atom when action_atom in [:create, :update, :delete] <- action_to_atom(action) do
       event_data =
-        CalendarEventBuilder.build_event_data(meeting,
-          attendees: Meetings.attendees_for_calendar(meeting)
-        )
+        CalendarEventBuilder.build_event_data(meeting, Meetings.people_for_calendar(meeting))
 
       QueueWiring.tag(meeting, action_atom, event_data)
     else

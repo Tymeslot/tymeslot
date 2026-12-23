@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings do
     CalendarExport,
     CalendarMove,
     Cancellation,
+    GuestQueries,
     Guests,
     GuestSchema,
     Listing,
@@ -149,16 +150,24 @@ defmodule Tymeslot.Meetings do
   defdelegate recipients(meeting), to: Recipient, as: :for_meeting
 
   @doc """
-  The attendees to list on a synced calendar event.
+  The people to tell of on a synced calendar event, as the options
+  `Tymeslot.Meetings.CalendarEventBuilder.build_event_data/2` takes.
 
-  Solo meetings return `[]`: the event already carries its one attendee via
-  the meeting's own `attendee_*` fields. Group meetings, whose `attendee_*`
-  columns are always empty, return `recipients/1`: one entry per live
-  participant.
+  `:attendees` is `[]` for a solo meeting: the event already carries its one
+  attendee via the meeting's own `attendee_*` fields. A group meeting, whose
+  `attendee_*` columns are always empty, lists `recipients/1`: one entry per
+  live participant. `:guests` are the guests invited by email, declined ones
+  included, whom the builder leaves out.
   """
-  @spec attendees_for_calendar(MeetingSchema.t()) :: [Recipient.t()]
-  def attendees_for_calendar(meeting) do
-    if group?(meeting), do: recipients(meeting), else: []
+  @spec people_for_calendar(MeetingSchema.t()) :: [
+          attendees: [Recipient.t()],
+          guests: [GuestSchema.t()]
+        ]
+  def people_for_calendar(meeting) do
+    [
+      attendees: if(group?(meeting), do: recipients(meeting), else: []),
+      guests: GuestQueries.list_live_for_meeting(meeting.id)
+    ]
   end
 
   @doc """

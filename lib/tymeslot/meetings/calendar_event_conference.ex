@@ -173,9 +173,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
   defp write_conference(meeting, conference_data) do
     event_data =
       meeting
-      |> CalendarEventBuilder.build_event_data(
-        attendees: Meetings.attendees_for_calendar(meeting)
-      )
+      |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> Map.put(:conference_data, conference_data)
 
     case CalendarEvents.update_event(meeting.provider_event_id, event_data, meeting) do

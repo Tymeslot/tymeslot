@@ -21,9 +21,11 @@ defmodule Tymeslot.Meetings.Guests do
 
   alias Tymeslot.AccountLimits.SendingBudget
   alias Tymeslot.Auth
+  alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.GuestSchema
@@ -36,6 +38,8 @@ defmodule Tymeslot.Meetings.Guests do
   alias Tymeslot.Repo
   alias Tymeslot.Security.FieldValidators.EmailValidator
   alias Tymeslot.Validation.Constraints
+
+  require Logger
 
   @pubsub Tymeslot.PubSub
 
@@ -186,7 +190,8 @@ defmodule Tymeslot.Meetings.Guests do
   The meeting row is locked for the duration, so two additions cannot both
   read the same count and overshoot the cap, and the invitation job is
   enqueued in the same transaction as the rows it sends to: either both exist
-  or neither does.
+  or neither does. An update of the organiser's calendar entry, which counts
+  the guests, is queued after the commit.
   """
   @spec invite_for_organizer(binary(), integer(), [String.t()] | nil) ::
           {:ok, [GuestSchema.t()]}
@@ -199,17 +204,23 @@ defmodule Tymeslot.Meetings.Guests do
              | String.t()}
   def invite_for_organizer(meeting_id, organizer_user_id, emails)
       when is_integer(organizer_user_id) do
-    Repo.transaction(fn ->
-      with {:ok, meeting} <-
-             MeetingQueries.lock_meeting_for_organizer(meeting_id, organizer_user_id),
-           :ok <- ensure_open(meeting),
-           {:ok, added} <- add_to_meeting(meeting, organizer_user_id, emails),
-           :ok <- schedule_invitations(meeting, added) do
-        added
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    invited =
+      Repo.transaction(fn ->
+        with {:ok, meeting} <-
+               MeetingQueries.lock_meeting_for_organizer(meeting_id, organizer_user_id),
+             :ok <- ensure_open(meeting),
+             {:ok, added} <- add_to_meeting(meeting, organizer_user_id, emails),
+             :ok <- schedule_invitations(meeting, added) do
+          {meeting, added}
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    with {:ok, {meeting, added}} <- invited do
+      if added != [], do: refresh_calendar_entry(meeting)
+      {:ok, added}
+    end
   end
 
   @doc """
@@ -310,7 +321,9 @@ defmodule Tymeslot.Meetings.Guests do
 
   A guest of a group booking holds a seat until they decline; their seat is
   then free for others. An answer that frees or takes a seat refreshes what
-  the booking page offers at once.
+  the booking page offers at once. On any meeting, a guest dropping out or
+  coming back also queues an update of the organiser's calendar entry, which
+  says who is coming.
   """
   @spec record_rsvp(String.t(), :accepted | :declined) ::
           {:ok, GuestSchema.t()}
@@ -322,8 +335,8 @@ defmodule Tymeslot.Meetings.Guests do
            {:ok, updated} <- update_response(guest, response) do
         broadcast_rsvp_update(updated.meeting)
 
-        if seat_changed?(guest, updated),
-          do: SeatEffects.broadcast_and_invalidate(updated.meeting)
+        if Seats.holds_seat?(guest) != Seats.holds_seat?(updated),
+          do: attendance_changed(updated)
 
         {:ok, updated}
       end
@@ -375,13 +388,28 @@ defmodule Tymeslot.Meetings.Guests do
 
   defp rsvp_attrs(response), do: %{status: response, responded_at: now()}
 
-  # Only a group booking's guests take seats; a decline gives one back and a
-  # yes after a decline takes one.
-  defp seat_changed?(%{participant_id: id, status: before}, %{status: now_status})
-       when is_binary(id),
-       do: before == :declined != (now_status == :declined)
+  # A decline gives a place up and a yes after a decline takes one. Only a
+  # group booking's guests take seats others could book.
+  defp attendance_changed(%{participant_id: participant_id, meeting: meeting}) do
+    if is_binary(participant_id), do: SeatEffects.broadcast_and_invalidate(meeting)
+    refresh_calendar_entry(meeting)
+  end
 
-  defp seat_changed?(_guest, _updated), do: false
+  # The answer or invitation stands whether or not the entry can be updated. A
+  # meeting that was never written to a calendar has no entry, and an update
+  # would create one.
+  defp refresh_calendar_entry(%{calendar_integration_id: nil, provider_event_id: nil}), do: :ok
+
+  defp refresh_calendar_entry(meeting) do
+    with {:error, reason} <- CalendarJobs.schedule_job(meeting, "update") do
+      Logger.warning("Failed to queue a calendar update for a change of guests",
+        meeting_id: meeting.id,
+        reason: LogFormat.reason(reason)
+      )
+    end
+
+    :ok
+  end
 
   # A guest brought by a group-booking participant loses their invitation when
   # that participant cancels their seat, even though the meeting carries on.
