@@ -8,9 +8,8 @@ defmodule TymeslotWeb.Themes.Shared.BookingSuccess do
   `prepare/3` runs where the booking is made and assigns
   `:booking_success`, the redirect address and the `data` map
   `Tymeslot.Bookings.RedirectParams` builds, or nil when this booking sends
-  nobody anywhere. `dispatch/1` runs after the transition to the
-  confirmation, since a transition may patch the URL, and a patch put on the
-  socket after the redirect would replace it:
+  nobody anywhere. `dispatch/1` runs once the page has turned to the
+  confirmation, which an embedded page goes on showing:
 
     * on a page not embedded, with a redirect address, the browser leaves
       for it (`Phoenix.LiveView.redirect/2`, `external:`);

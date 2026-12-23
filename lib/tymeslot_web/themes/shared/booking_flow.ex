@@ -62,8 +62,8 @@ defmodule TymeslotWeb.Themes.Shared.BookingFlow do
     socket = assign(socket, :submitting, true)
 
     case BookingSubmissionHandlerComponent.submit_booking(socket, booking_params) do
-      # The meeting type's redirect is dispatched after the transition, which
-      # may patch the URL: a patch put on the socket later would replace it.
+      # The meeting type's redirect goes on the socket last: LiveView raises
+      # on a second navigation in the same callback.
       {:ok, socket} ->
         {:noreply, socket |> transition_fun.(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
