@@ -26,7 +26,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookableLayer do
   or the meeting type changes.
   """
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [push_event: 3, start_async: 3]
 
   require Logger
@@ -101,8 +101,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.BookableLayer do
   @spec reload(socket()) :: socket()
   def reload(socket) do
     socket
-    |> assign(:bookable_types, LayerPreferences.meeting_types(socket.assigns.current_user.id))
+    |> assign_types()
     |> load()
+  end
+
+  @doc "Reads the meeting types the layer can show, or why there are none."
+  @spec assign_types(socket()) :: socket()
+  def assign_types(socket) do
+    {types, empty_reason} =
+      LayerPreferences.meeting_types_or_reason(socket.assigns.current_user.id)
+
+    assign(socket, bookable_types: types, bookable_empty_reason: empty_reason)
   end
 
   @doc """

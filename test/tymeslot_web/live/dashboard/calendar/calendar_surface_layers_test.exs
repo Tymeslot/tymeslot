@@ -196,6 +196,26 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceLayersTest do
       refute has_element?(lv, "#calendar-rail-bookable")
     end
 
+    test "says so when the active types all have fixed dates", %{conn: conn, user: user} do
+      insert(:meeting_type,
+        user: user,
+        name: "Workshop series",
+        fixed_dates: true,
+        max_participants: 8
+      )
+
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      assert has_element?(
+               lv,
+               "#calendar-rail-layers",
+               "Your active meeting types have fixed dates, so there are no other bookable times to show."
+             )
+
+      refute has_element?(lv, "#calendar-rail-layers", "No active meeting types")
+      refute has_element?(lv, "#calendar-rail-bookable")
+    end
+
     test "B changes nothing", %{conn: conn, user: user} do
       {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
 

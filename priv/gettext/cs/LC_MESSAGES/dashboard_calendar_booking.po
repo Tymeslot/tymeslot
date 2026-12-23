@@ -472,3 +472,8 @@ msgid_plural "%{count} people"
 msgstr[0] "%{count} osoba"
 msgstr[1] "%{count} osoby"
 msgstr[2] "%{count} osob"
+
+#: lib/tymeslot_web/live/dashboard/calendar/rail_layers.ex
+#, elixir-autogen, elixir-format
+msgid "Your active meeting types have fixed dates, so there are no other bookable times to show."
+msgstr "Vaše aktivní typy schůzek mají pevné termíny, proto nelze zobrazit žádné další termíny k rezervaci."
