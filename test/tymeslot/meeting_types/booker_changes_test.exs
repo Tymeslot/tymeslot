@@ -14,9 +14,11 @@ defmodule Tymeslot.MeetingTypes.BookerChangesTest do
 
   import Tymeslot.MeetingTestHelpers
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Policy
+  alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Templates.AppointmentReminder
   alias Tymeslot.Meetings
@@ -71,6 +73,24 @@ defmodule Tymeslot.MeetingTypes.BookerChangesTest do
 
       assert Orchestrator.get_meeting_for_reschedule(meeting.uid, user.id) ==
                {:error, :changes_by_host}
+    end
+
+    test "a new time submitted from a page opened before the setting was turned off is refused" do
+      %{user: user, meeting_type: meeting_type, meeting: meeting} = booking(true)
+
+      assert {:ok, _meeting} = Orchestrator.get_meeting_for_reschedule(meeting.uid, user.id)
+
+      meeting_type |> Changeset.change(allow_booker_changes: false) |> Repo.update!()
+
+      new_time = %{
+        date: Date.utc_today() |> Date.add(7) |> Date.to_string(),
+        time: "2:00 PM",
+        duration: "60min",
+        user_timezone: "Etc/UTC"
+      }
+
+      assert Reschedule.execute(meeting.uid, new_time, user.id) == {:error, :changes_by_host}
+      assert Repo.reload!(meeting).start_time == meeting.start_time
     end
 
     test "the host still cancels from the dashboard" do
