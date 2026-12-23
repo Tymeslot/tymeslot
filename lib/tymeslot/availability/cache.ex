@@ -33,6 +33,10 @@ defmodule Tymeslot.Availability.Cache do
   too, because a reschedule page does not count the meeting being moved
   against those limits; pass only a uid already proven to be the organiser's,
   so visitor input cannot mint entries. Nil for every other page.
+  `window_until` is the date past the booking window that moving a session of
+  a series may reach, nil elsewhere. It is part of the key because moving one
+  seat of a session others keep has no `moving_uid` to tell its days from an
+  ordinary visitor's.
   """
   @spec availability_range_key(
           integer(),
@@ -41,10 +45,11 @@ defmodule Tymeslot.Availability.Cache do
           String.t(),
           integer() | nil,
           integer() | nil,
-          String.t() | nil
+          String.t() | nil,
+          Date.t() | nil
         ) ::
           {atom(), integer(), Date.t(), Date.t(), String.t(), integer() | nil, integer() | nil,
-           String.t() | nil}
+           String.t() | nil, Date.t() | nil}
   def availability_range_key(
         user_id,
         start_date,
@@ -52,10 +57,11 @@ defmodule Tymeslot.Availability.Cache do
         timezone,
         duration,
         meeting_type_id,
-        moving_uid
+        moving_uid,
+        window_until \\ nil
       ) do
     {:range_availability, user_id, start_date, end_date, timezone, duration, meeting_type_id,
-     moving_uid}
+     moving_uid, window_until}
   end
 
   @doc """
@@ -90,7 +96,7 @@ defmodule Tymeslot.Availability.Cache do
 
   def invalidate_for_user(user_id) do
     invalidate_together([
-      {:pattern, {:range_availability, user_id, :_, :_, :_, :_, :_, :_}},
+      {:pattern, ranges_pattern(user_id)},
       {:key, booking_window_events_key(user_id)}
     ])
 
@@ -111,7 +117,11 @@ defmodule Tymeslot.Availability.Cache do
   def invalidate_ranges_for_user(nil), do: :ok
 
   def invalidate_ranges_for_user(user_id) do
-    invalidate_together([{:pattern, {:range_availability, user_id, :_, :_, :_, :_, :_, :_}}])
+    invalidate_together([{:pattern, ranges_pattern(user_id)}])
     :ok
   end
+
+  # Every `availability_range_key/8` of the user, element for element.
+  defp ranges_pattern(user_id),
+    do: {:range_availability, user_id, :_, :_, :_, :_, :_, :_, :_}
 end
