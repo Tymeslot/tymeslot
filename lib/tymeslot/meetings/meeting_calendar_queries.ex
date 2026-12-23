@@ -50,6 +50,41 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Points the meeting at `event_id` in the calendar `calendar_path`, the event
+  the provider gave a new id when the host moved it there, while the meeting
+  still names the event it was read with. A room that is the booking's own
+  event (`Tymeslot.Integrations.Video.EventRoom`) follows it.
+  """
+  @spec put_moved_event(Meeting.t(), String.t(), String.t() | nil) :: :ok
+  def put_moved_event(%Meeting{} = meeting, event_id, calendar_path) do
+    Meeting
+    |> where([m], m.id == ^meeting.id)
+    |> where([m], m.calendar_integration_id == ^meeting.calendar_integration_id)
+    |> where(
+      [m],
+      fragment("? IS NOT DISTINCT FROM ?", m.provider_event_id, ^meeting.provider_event_id)
+    )
+    |> update([m],
+      set: [
+        provider_event_id: ^event_id,
+        calendar_path: ^(calendar_path || meeting.calendar_path),
+        video_room_id:
+          fragment(
+            "CASE WHEN ? = ? THEN ? ELSE ? END",
+            m.video_room_id,
+            m.provider_event_id,
+            type(^event_id, m.video_room_id),
+            m.video_room_id
+          ),
+        updated_at: ^DateTime.utc_now(:second)
+      ]
+    )
+    |> Repo.update_all([])
+
+    :ok
+  end
+
+  @doc """
   Finds a meeting by its external provider event ID and calendar integration.
 
   Returns `{:ok, meeting}` if found, `{:error, :not_found}` otherwise.

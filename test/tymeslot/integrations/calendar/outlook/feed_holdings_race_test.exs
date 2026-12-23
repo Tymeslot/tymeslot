@@ -147,7 +147,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldingsRaceTest do
     end)
 
     send(remover, :release)
-    assert Task.await(removal) == []
+    assert Task.await(removal) == {:ok, []}
 
     unboxed(fn ->
       assert %{provider_calendar_id: "own-default", provider_event_id: "host-standup"} =

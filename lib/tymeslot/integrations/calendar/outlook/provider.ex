@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
+  alias Tymeslot.Integrations.Calendar.Outlook.EventLookup
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesPatch
@@ -322,89 +323,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alone cannot tell a moved event from a deleted one. The event is then looked
   up by the iCalendar UID in `ical_uid`, which a move keeps, and it is
   `{:error, :not_found}` only when no calendar holds it. Without an
-  `ical_uid` the absence is unconfirmed.
+  `ical_uid`, or when the search itself is not answered, the absence is
+  unconfirmed.
 
   An occurrence (`series_master_id`) is gone when its master is still where
   it was. When the master is not, the series is looked up by the master's
-  iCalendar UID, and answered in the occurrence's place once found.
+  iCalendar UID, and answered in the occurrence's place once found. See
+  `Outlook.EventLookup`.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def fetch_event(integration, %{provider_event_id: event_id} = ref)
       when is_binary(event_id) and event_id != "" do
-    calendar_id = Map.get(ref, :calendar_id)
-
-    fetched =
-      case get_live_event(integration, calendar_id, event_id) do
-        {:error, :not_found} -> find_moved(integration, calendar_id, ref)
-        other -> other
-      end
-
-    normalise_fetched(fetched, ref)
-  end
-
-  def fetch_event(_integration, _ref), do: {:error, :unaddressable}
-
-  # An occurrence lives in its master's calendar.
-  defp find_moved(integration, calendar_id, %{series_master_id: master_id} = ref)
-       when is_binary(master_id) do
-    case get_live_event(integration, calendar_id, master_id) do
-      {:ok, _master} -> {:error, :not_found}
-      {:error, :not_found} -> find_by_ical_uid(integration, Map.get(ref, :ical_uid))
-      error -> error
-    end
-  end
-
-  defp find_moved(integration, _calendar_id, ref),
-    do: find_by_ical_uid(integration, Map.get(ref, :ical_uid))
-
-  defp get_live_event(integration, calendar_id, event_id) do
-    case read_event(integration, calendar_id, event_id) do
-      {:ok, %{"isCancelled" => true}} -> {:error, :not_found}
-      {:ok, raw} -> {:ok, raw}
-      {:error, type, _message} when type in [:not_found, :gone] -> {:error, :not_found}
-      {:error, type, _message} -> {:error, type}
-      {:error, _reason} = error -> error
-    end
-  end
-
-  defp read_event(integration, calendar_id, event_id) do
-    case EventAddress.calendar(integration, calendar_id) do
-      nil -> api_module().get_event(integration, event_id)
-      address -> api_module().get_event(integration, event_id, calendar_id: address)
-    end
-  end
-
-  defp find_by_ical_uid(integration, ical_uid) when is_binary(ical_uid) and ical_uid != "" do
-    case api_module().find_events_by_ical_uid(integration, ical_uid) do
-      {:ok, found} ->
-        case Enum.reject(found, &(&1["isCancelled"] == true)) do
-          [] ->
-            {:error, :not_found}
-
-          [%{"id" => moved_id} = moved | _rest] ->
-            get_live_event(integration, moved["calendarId"], moved_id)
-        end
-
-      {:error, type, _message} ->
-        {:error, type}
-
-      {:error, _reason} = error ->
-        error
-    end
-  end
-
-  defp find_by_ical_uid(_integration, _ical_uid), do: {:error, :unconfirmed}
-
-  defp normalise_fetched({:ok, raw}, ref),
-    do:
+    with {:ok, {raw, _place}} <- EventLookup.locate(integration, ref) do
       EventNormaliser.normalise_events([raw], %{
         calendar_integration_id: Map.get(ref, :calendar_integration_id),
         # Only a label: an event found moved keeps the calendar it was asked in.
         provider_calendar_id: Map.get(ref, :calendar_id) || "primary",
         synced_at: DateTime.utc_now()
       })
+    end
+  end
 
-  defp normalise_fetched(error, _ref), do: error
+  def fetch_event(_integration, _ref), do: {:error, :unaddressable}
 
   @impl OAuthProvider
   @spec call_delete_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
