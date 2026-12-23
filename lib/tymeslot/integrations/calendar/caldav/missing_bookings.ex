@@ -29,8 +29,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     * A lookup the server refuses is final: the booking is left alone and the
       sync carries on.
     * A lookup that only ever fails for the moment is given up as refused once
-      the cached event has gone `@give_up_after_hours` without the server
-      returning it.
+      its check has been outstanding for `@give_up_after_hours`, counted from
+      the first sync that left it so (`missing_since` on the cached row).
   """
 
   require Logger
@@ -49,9 +49,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
   @max_lookups 20
 
-  # The daily full fetch confirms every cached event in the sync window, so
-  # one that has just been deleted was last confirmed up to a day ago, and its
-  # lookup is tried for two days at the least.
   @give_up_after_hours 72
 
   @typedoc "A cached event missing from its calendar."
@@ -200,14 +197,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   defp passing?({:unexpected_status, status}) when status in 300..399, do: true
   defp passing?(reason), do: CancellationCheck.passing_failure?(reason)
 
-  # `synced_at` stands still from the last read that returned the event.
   defp overdue?(integration, refs) do
     uids = Enum.map(refs, & &1.uid)
     cutoff = DateTime.add(Clock.utc_now(), -@give_up_after_hours, :hour)
 
-    case ProviderCalendarEventQueries.max_synced_at_for_uids(integration.id, uids) do
+    case ProviderCalendarEventQueries.min_missing_since_for_uids(integration.id, uids) do
       nil -> false
-      last_confirmed_at -> DateTime.before?(last_confirmed_at, cutoff)
+      missing_since -> DateTime.before?(missing_since, cutoff)
     end
   end
 

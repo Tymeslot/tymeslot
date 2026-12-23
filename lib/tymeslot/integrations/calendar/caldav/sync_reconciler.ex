@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   require Logger
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
@@ -336,6 +337,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         case Sync.upsert_cache(integration, calendar_events) do
           {:ok, _count} ->
             ProviderCalendarEventQueries.delete_by_uids(integration.id, uids(deleted))
+
+            ProviderCalendarEventQueries.mark_missing(
+              integration.id,
+              uids(outstanding),
+              Clock.utc_now()
+            )
+
             {outstanding, deleted}
 
           {:error, reason} ->

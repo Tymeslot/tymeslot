@@ -303,6 +303,35 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Records that a sync found the cached events `uids` missing and kept their
+  rows, on those not recorded so already. An upsert clears it.
+  """
+  @spec mark_missing(integer(), [String.t()], DateTime.t()) :: :ok
+  def mark_missing(_calendar_integration_id, [], _now), do: :ok
+
+  def mark_missing(calendar_integration_id, uids, now) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.uid in ^uids and is_nil(e.missing_since))
+    |> Repo.update_all(set: [missing_since: now])
+
+    :ok
+  end
+
+  @doc """
+  When the first of the cached events `uids` was recorded missing
+  (`mark_missing/3`), or `nil` when none is.
+  """
+  @spec min_missing_since_for_uids(integer(), [String.t()]) :: DateTime.t() | nil
+  def min_missing_since_for_uids(calendar_integration_id, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.uid in ^uids)
+    |> select([e], min(e.missing_since))
+    |> Repo.one()
+  end
+
+  @doc """
   Applies a where clause filtering events that overlap the given DateTime range,
   `[range_start, range_end)`. A zero-length timed event overlaps it when it
   starts inside it, including at `range_start` exactly, which a strict
@@ -650,6 +679,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       :reminders,
       :etag,
       :synced_at,
+      :missing_since,
       :provider_updated_at,
       :provider_metadata,
       :raw_ical,

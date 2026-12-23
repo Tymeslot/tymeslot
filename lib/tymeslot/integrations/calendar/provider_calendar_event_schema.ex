@@ -84,6 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
           reminders: [map()],
           etag: String.t() | nil,
           synced_at: DateTime.t() | nil,
+          missing_since: DateTime.t() | nil,
           provider_updated_at: DateTime.t() | nil,
           provider_metadata: map(),
           raw_ical: String.t() | nil,
@@ -162,6 +163,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     # Sync
     field :etag, :string
     field :synced_at, :utc_datetime_usec
+    # When a sync first found the event missing and kept its row because the
+    # linked booking's check was outstanding; `nil` once a sync returns the
+    # event. See `CalDAV.MissingBookings`.
+    field :missing_since, :utc_datetime_usec
     field :provider_updated_at, :utc_datetime_usec
     field :provider_metadata, :map, default: %{}
     field :raw_ical, :string

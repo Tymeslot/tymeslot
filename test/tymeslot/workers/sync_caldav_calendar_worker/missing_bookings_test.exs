@@ -143,9 +143,15 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
     test "gives up a lookup that has failed for days, leaving the booking alone" do
       integration = integration(2)
       meeting = booking(integration, path1())
-      confirmed_days_ago(integration, 4)
       serve(%{failing: %{@unselected => 503}})
 
+      # The first lookup is not the last, however long ago the last sync was.
+      confirmed_days_ago(integration, 4)
+      assert :ok = sync(integration)
+      assert @booking in cached_uids(integration)
+      assert tokens(integration)[path1()] == "old"
+
+      missing_for_days(integration, 4)
       assert :ok = sync(integration)
 
       assert_kept(meeting, path1())
@@ -423,6 +429,16 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       from(e in ProviderCalendarEventSchema, where: e.calendar_integration_id == ^integration.id),
       set: [synced_at: DateTime.add(DateTime.utc_now(:microsecond), -days, :day)]
     )
+  end
+
+  defp missing_for_days(integration, days) do
+    {1, _rows} =
+      Repo.update_all(
+        from(e in ProviderCalendarEventSchema,
+          where: e.calendar_integration_id == ^integration.id and not is_nil(e.missing_since)
+        ),
+        set: [missing_since: DateTime.add(DateTime.utc_now(:microsecond), -days, :day)]
+      )
   end
 
   defp sync_failures(integration) do
