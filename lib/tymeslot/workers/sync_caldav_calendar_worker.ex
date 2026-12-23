@@ -119,6 +119,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # job snoozing for ever, with no alert.
   @max_circuit_open_snoozes 12
 
+  @busy_snooze_seconds 60
+
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
@@ -147,7 +149,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
     CalendarSyncJob.run(job, &sync(&1, force_full_fetch?),
       max_snoozes: @max_circuit_open_snoozes,
-      exhausted_reason: "CalDAV server's circuit breaker did not close within the maximum wait"
+      exhausted_reason:
+        "CalDAV server's circuit breaker did not close, or this node stayed too busy, within the maximum wait"
     )
   end
 
@@ -291,6 +294,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     {:snooze, circuit_open_snooze_seconds()}
   end
 
+  # A calendar of many series whose turn to be read did not come: this node's
+  # own load, and neither the server's nor the owner's fault.
+  defp handle_sync_result({:error, :busy}, _integration), do: {:snooze, @busy_snooze_seconds}
+
   # The remote never answered: a read that timed out, a connection that failed,
   # or a server that took the connection and then went quiet. Same shape as the
   # 5xx above (the remote's condition, not the request's), and `Base` has
@@ -345,8 +352,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The failures that flag the integration for reconnection record their own
   # reason with the flag, and the deletion breaker's refusal resolves itself
-  # without the owner, as do an outstanding booking check and an open host
-  # breaker, which sent nothing to learn from. Every other failure is stored
+  # without the owner, as do an outstanding booking check, an open host breaker,
+  # which sent nothing to learn from, and a node busy with other calendars. Every other failure is stored
   # as the owner-facing sentence, which the integration card shows while the
   # sync is unhealthy. A successful cycle clears it in
   # `SyncHealth.record_outcome/2`.
@@ -357,7 +364,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :no_calendar_paths,
     :suspicious_bulk_deletion,
     :booking_checks_outstanding,
-    :circuit_open
+    :circuit_open,
+    :busy
   ]
 
   defp record_failure(integration, {:error, reason}) when reason not in @recorded_elsewhere do

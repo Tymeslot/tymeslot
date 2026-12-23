@@ -41,10 +41,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
+  alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
+  alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
@@ -70,7 +72,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
   populated cache, `:too_large` for one that would take more memory or make
-  more events than a feed may, or a fetch or write failure. Nothing is recorded
+  more events than a feed may, `:busy` for a large one whose turn to be read
+  did not come (`LargeReads`), or a fetch or write failure. Nothing is recorded
   against the integration on a failure: what a failure means is the caller's.
   """
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
@@ -101,9 +104,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     last_read = if opts[:full], do: nil, else: last_read(integration, {url, zone}, range)
 
     case Provider.fetch_feed_if_changed(url, integration, last_read) do
-      {:ok, raw_events, validator} ->
-        with :ok <-
-               refresh_cache(integration, FloatingTimes.anchor_feed(raw_events, zone), range),
+      {:ok, document, validator} ->
+        with :ok <- refresh_cache(integration, document, zone, range),
              do: FeedValidators.record(integration.id, {url, zone}, validator)
 
       :not_modified ->
@@ -134,7 +136,38 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
        do: FeedValidators.last_read(integration.id, source)
   end
 
-  defp refresh_cache(integration, raw_events, range) do
+  # Every row a feed writes is `both`: a feed has no busy-only read and,
+  # being read-only, no locally deleted rows, so the guard counts exactly
+  # the rows this refresh would replace. It judges the whole feed, before the
+  # range is applied: a feed left with only old events is not an empty one.
+  defp refresh_cache(integration, document, zone, range) do
+    read = fn -> read(integration, document, zone, range) end
+
+    with {:ok, any_event, rows} <- LargeReads.run(document.body, read),
+         :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), any_event, range),
+         do: write_cache(integration, rows)
+  end
+
+  # The rows of the feed, and one of its events or none. Everything else the
+  # feed was read into is given up here, before the rows are written.
+  defp read(integration, document, zone, range) do
+    with {:ok, raw_events} <- Feed.parse(document) do
+      LargeReads.run(raw_events, fn ->
+        raw_events = FloatingTimes.anchor_feed(raw_events, zone)
+
+        with {:ok, events} <- normalise(integration, raw_events) do
+          rows =
+            for event <- events,
+                CalendarEvent.overlaps?(event, range),
+                do: ProviderCalendarEventSchema.from_calendar_event(event)
+
+          {:ok, Enum.take(events, 1), rows}
+        end
+      end)
+    end
+  end
+
+  defp normalise(integration, raw_events) do
     context = %{
       calendar_integration_id: integration.id,
       provider_calendar_id: @calendar_id,
@@ -142,26 +175,18 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
       expansion_range: Sync.booking_window()
     }
 
-    # Every row a feed writes is `both`: a feed has no busy-only read and,
-    # being read-only, no locally deleted rows, so the guard counts exactly
-    # the rows this refresh would replace. It judges the whole feed, before the
-    # range is applied: a feed left with only old events is not an empty one.
-    with {:ok, events} <- Provider.normalise_events(raw_events, context),
-         :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), events, range),
-         do: write_cache(integration, Enum.filter(events, &CalendarEvent.overlaps?(&1, range)))
+    Provider.normalise_events(raw_events, context)
   end
 
-  defp write_cache(integration, events) do
-    attrs = Enum.map(events, &ProviderCalendarEventSchema.from_calendar_event/1)
-
-    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, attrs) do
+  defp write_cache(integration, rows) do
+    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows) do
       {:ok, count} ->
         # Deliberately not `Sync.post_commit_reconciliation/2`: that also
         # rewrites linked meetings whose times moved externally, which a
         # read-only mirror of someone else's calendar has no business doing.
         # The cache invalidation and grid broadcast are still wanted.
         Sync.invalidate_cache_for_user(integration)
-        SyncBroadcast.broadcast_cache_update(integration.user_id, Enum.map(events, & &1.uid))
+        SyncBroadcast.broadcast_cache_update(integration.user_id, Enum.map(rows, & &1.uid))
 
         mark_synced(
           integration,

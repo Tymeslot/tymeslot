@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Profiles
@@ -93,8 +94,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         calendar_path,
         opts \\ []
       ) do
+    context = normalisation_context(integration)
+
     with {:ok, calendar_events, invalid_hrefs} <-
-           EventProcessor.normalise_listing(events, normalisation_context(integration)) do
+           LargeReads.run(events, fn -> EventProcessor.normalise_listing(events, context) end) do
       reconcile_listing(
         integration,
         calendar_events,
@@ -149,7 +152,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   def process_tier1(integration, events, deleted_hrefs) do
     context = normalisation_context(integration)
 
-    with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
+    with {:ok, calendar_events} <-
+           LargeReads.run(events, fn -> CalDAVProvider.normalise_events(events, context) end) do
       read_cached = fn -> refs_under(integration, deleted_hrefs) end
 
       apply_read(

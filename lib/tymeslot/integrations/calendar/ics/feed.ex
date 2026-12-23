@@ -109,30 +109,28 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   parsed, when the feed is still the one `validator` describes. The publisher
   says so with a 304, or sends the same body again.
 
-  Otherwise returns the events with the validator to pass next time. `nil`
-  reads the feed in full.
+  Otherwise returns the document, for `parse/1`, with the validator to pass
+  next time. `nil` fetches the feed in full.
   """
   @spec fetch_if_changed(String.t(), validator() | nil, keyword()) ::
-          {:ok, [map()], validator()} | :not_modified | {:error, error()}
+          {:ok, Response.t(), validator()} | :not_modified | {:error, error()}
   def fetch_if_changed(url, validator, opts \\ []) when is_binary(url) do
     opts = Keyword.put(opts, :validator, validator)
 
     case fetch(url, opts) do
-      {:ok, response} -> parse_if_changed(response, validator)
+      {:ok, response} -> if_changed(response, validator)
       # Only an answer to our own conditions says the feed we hold is current.
       {:error, {:http_status, 304}} when validator != nil -> :not_modified
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp parse_if_changed(response, validator) do
+  defp if_changed(response, validator) do
     current = validator(response)
 
-    if validator != nil and current.digest == validator.digest do
-      :not_modified
-    else
-      with {:ok, events} <- parse(response), do: {:ok, events, current}
-    end
+    if validator != nil and current.digest == validator.digest,
+      do: :not_modified,
+      else: {:ok, response, current}
   end
 
   defp validator(%Response{body: body} = response) do
@@ -407,7 +405,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp within_size_limit(_response), do: {:error, :invalid_ics}
 
-  defp parse(%Response{body: body} = response) do
+  @doc "The events of a feed `fetch_if_changed/3` fetched."
+  @spec parse(Response.t()) :: {:ok, [map()]} | {:error, error()}
+  def parse(%Response{body: body} = response) do
     case body
          |> FeedText.clean(header(response, "content-type"))
          |> ICalParser.parse_document() do

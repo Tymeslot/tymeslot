@@ -106,7 +106,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedEncodingTest do
   test "an unchanged feed is still recognised" do
     stub_feed(feed("Caf\xE9\0"), "text/calendar")
 
-    assert {:ok, [%{summary: "Café"}], validator} = Feed.fetch_if_changed(@feed_url, nil)
+    assert {:ok, document, validator} = Feed.fetch_if_changed(@feed_url, nil)
+    assert {:ok, [%{summary: "Café"}]} = Feed.parse(document)
     assert validator.digest == :crypto.hash(:sha256, feed("Caf\xE9\0"))
     assert :not_modified = Feed.fetch_if_changed(@feed_url, validator)
   end

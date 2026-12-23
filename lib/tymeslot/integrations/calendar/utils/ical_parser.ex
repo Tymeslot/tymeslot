@@ -5,13 +5,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
 
   require Logger
-  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Metrics
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
+  alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.VTimezone
-  alias Tymeslot.Integrations.Shared.Lock
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Utils.DateTimeUtils.Duration
@@ -26,12 +25,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # One line can hold millions, each parsed into a date of its own, so the
   # line limit does not bound them.
   @max_listed_dates 100_000
-
-  # The size from which a document waits its turn to be parsed. Below it, any
-  # number at once costs little.
-  @large_document_bytes 1_000_000
-  @large_document_lock {:ical_parser, :large_document}
-  @large_document_wait_ms 30_000
 
   @doc """
   Parses iCal content and returns a list of events.
@@ -93,29 +86,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   Parsing holds the document as lines, and as events and dates made from
   them, at many times its own size. So a document of more than
   #{@max_document_lines} lines is refused unread as `:too_large`, and
-  those over #{div(@large_document_bytes, 1_000_000)} MB are parsed one at a
-  time on each node. One kept waiting longer than
-  #{div(@large_document_wait_ms, 1_000)} seconds is `:busy`.
+  a large one waits its turn, and is `:busy` when that does not come
+  (`Tymeslot.Integrations.Calendar.LargeReads`).
   """
   @spec parse_document(binary()) ::
           {:ok, list(map())} | {:error, :too_large | :busy | String.t()}
   def parse_document(content) when is_binary(content) do
-    cond do
-      count_lines(content, 1) > @max_document_lines ->
-        {:error, :too_large}
-
-      byte_size(content) > @large_document_bytes ->
-        Lock.with_slot(@large_document_lock, large_document_wait_ms(), fn -> parse(content) end)
-
-      true ->
-        parse(content)
-    end
+    if count_lines(content, 1) > @max_document_lines,
+      do: {:error, :too_large},
+      else: LargeReads.run(content, fn -> parse(content) end)
   end
 
   # Private functions
-
-  defp large_document_wait_ms,
-    do: AppEnv.get_env(:tymeslot, :ical_large_document_wait_ms, @large_document_wait_ms)
 
   # Counts the line endings `LineFolder.unfold_lines/1` splits at.
   defp count_lines(<<"\r\n", rest::binary>>, count), do: count_lines(rest, count + 1)

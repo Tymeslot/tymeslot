@@ -53,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Req.Response
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
@@ -171,7 +172,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   @doc "`fetch_feed/2` for a feed read before; see `Feed.fetch_if_changed/3`."
   @spec fetch_feed_if_changed(String.t() | nil, map(), Feed.validator() | nil) ::
-          {:ok, [map()], Feed.validator()} | :not_modified | {:error, Feed.error()}
+          {:ok, Response.t(), Feed.validator()} | :not_modified | {:error, Feed.error()}
   def fetch_feed_if_changed(url, subscription, validator) do
     with {:ok, url} <- require_url(url),
          do: Feed.fetch_if_changed(url, validator, feed_opts(subscription))
