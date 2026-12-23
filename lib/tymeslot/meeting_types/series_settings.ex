@@ -50,6 +50,17 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   @intervals 1..4
   @span_days 365
 
+  # The settings `conflicts/1` weighs against each other.
+  @conflict_fields [
+    :series_mode,
+    :one_off,
+    :invitation_only,
+    :fixed_dates,
+    :requires_email_verification,
+    :payment_required,
+    :max_participants
+  ]
+
   # The series fields of a type with no counts or rhythm to set: one without
   # a series, and a package.
   @default_rules %{
@@ -98,11 +109,13 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
       when mode != nil,
       do: min..max
 
+  @doc "The settings of a type that `conflicts/1` reads."
+  @spec conflict_fields() :: [atom()]
+  def conflict_fields, do: @conflict_fields
+
   @doc """
-  The settings of a type (a map with `:series_mode`, `:one_off`,
-  `:invitation_only`, `:fixed_dates`, `:requires_email_verification`,
-  `:payment_required` and `:max_participants`) that cannot go with a series, as
-  `{culprit_field, message}`. The culprit is the field that, were it not set,
+  The settings of a type (a map of `conflict_fields/0`) that cannot go with a
+  series, as `{culprit_field, message}`. The culprit is the field that, were it not set,
   would lift the conflict; for a package, which needs fixed dates and group
   bookings, it is the one of the two that is missing. Empty when there is no
   series.
@@ -396,24 +409,25 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   Adds an error for every setting that cannot go with the series mode, read
   with `get_field/2`. For the narrow changesets that can set `one_off`,
   `invitation_only` or `fixed_dates` without running `validate_changeset/1`.
-  The error sits on `:series_mode` when the change turns the series on or
-  changes its mode, and otherwise on the conflicting setting.
   """
   @spec validate_conflicts(Changeset.t()) :: Changeset.t()
-  def validate_conflicts(changeset) do
-    settings = %{
-      series_mode: get_field(changeset, :series_mode),
-      one_off: get_field(changeset, :one_off),
-      invitation_only: get_field(changeset, :invitation_only),
-      fixed_dates: get_field(changeset, :fixed_dates),
-      requires_email_verification: get_field(changeset, :requires_email_verification),
-      payment_required: get_field(changeset, :payment_required),
-      max_participants: get_field(changeset, :max_participants)
-    }
+  def validate_conflicts(changeset),
+    do: add_conflicts(changeset, Map.new(@conflict_fields, &{&1, get_field(changeset, &1)}))
 
+  @doc """
+  Adds an error to `changeset` for every conflict (`conflicts/1`) in
+  `settings`, a map or a meeting type. The error sits on `:series_mode` when
+  the change turns the series on or changes its mode, and otherwise on the
+  conflicting setting.
+  """
+  @spec add_conflicts(Changeset.t(), map()) :: Changeset.t()
+  def add_conflicts(changeset, settings) do
     series_changed? = fetch_change(changeset, :series_mode) != :error
 
-    Enum.reduce(conflicts(settings), changeset, fn {culprit, message}, acc ->
+    settings
+    |> Map.take(@conflict_fields)
+    |> conflicts()
+    |> Enum.reduce(changeset, fn {culprit, message}, acc ->
       add_error(acc, if(series_changed?, do: :series_mode, else: culprit), message)
     end)
   end

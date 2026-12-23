@@ -85,15 +85,58 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   def open_for_booking?(meeting_type), do: reject_unbookable([meeting_type]) != []
 
   @doc """
-  Refuses an update that would stop `meeting_type` offering its planned
-  sessions (fixed dates or group bookings turned off) while it still has
-  upcoming ones: they would stay on the calendar and in people's diaries
-  with nothing left to manage them from. The host cancels the dates first.
+  The type an update must be judged against: `meeting_type` itself, or, when
+  `changeset` changes anything that decides how its dates are booked, the type
+  as stored, read under the organiser's schedule lock.
+
+  The caller's `meeting_type` may be older than the stored one (a form open in
+  a second tab), and the update writes its changes onto the stored row,
+  whatever else the caller's copy says. Every booking and every new date takes
+  the same lock, so neither can land between the checks and the write. Call
+  this in the transaction of the update, before the checks below.
+  """
+  @spec lock_stored(map(), Ecto.Changeset.t()) :: map()
+  def lock_stored(meeting_type, changeset) do
+    if Enum.any?(SeriesSettings.conflict_fields(), &changed?(changeset, &1)) do
+      :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
+
+      MeetingTypeQueries.get_meeting_type(meeting_type.id, meeting_type.user_id) || meeting_type
+    else
+      meeting_type
+    end
+  end
+
+  # The stored row once the update is written.
+  defp updated(stored, changeset), do: struct!(stored, changeset.changes)
+
+  @doc """
+  Refuses an update that is sound for the caller's copy of the type but would
+  leave the stored one with a series its other settings rule out
+  (`SeriesSettings.conflicts/1`), which nobody could book: a package made one
+  in another tab, say, asked here to have emails confirmed.
+
+  `stored` is `lock_stored/2`'s answer, as for the checks below.
+  """
+  @spec check_series_settings(map(), Ecto.Changeset.t()) :: :ok | {:error, Ecto.Changeset.t()}
+  def check_series_settings(_stored, %{valid?: false}), do: :ok
+
+  def check_series_settings(stored, changeset) do
+    case SeriesSettings.add_conflicts(changeset, updated(stored, changeset)) do
+      %{valid?: true} -> :ok
+      refused -> {:error, refused}
+    end
+  end
+
+  @doc """
+  Refuses an update that would stop the type offering its planned sessions
+  (fixed dates or group bookings turned off) while it still has upcoming
+  ones: they would stay on the calendar and in people's diaries with nothing
+  left to manage them from. The host cancels the dates first.
   """
   @spec check_sessions_kept(map(), Ecto.Changeset.t()) :: :ok | {:error, Ecto.Changeset.t()}
-  def check_sessions_kept(meeting_type, changeset) do
-    if sessions?(meeting_type) and not sessions?(apply_changes(changeset)) and
-         PlannedSessions.upcoming(meeting_type) != [] do
+  def check_sessions_kept(stored, changeset) do
+    if sessions?(stored) and not sessions?(updated(stored, changeset)) and
+         PlannedSessions.upcoming(stored) != [] do
       {:error,
        add_error(
          changeset,
@@ -106,21 +149,15 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   end
 
   @doc """
-  Refuses an update that would change whether `meeting_type`'s dates are
-  booked as one package, either way, while anyone is booked on them
+  Refuses an update that would change whether the type's dates are booked as
+  one package, either way, while anyone is booked on them
   (`Tymeslot.Meetings.PackageDates.booked?/2`): they booked one date, or
   every date, and the change would leave them with something else.
-
-  The caller's `meeting_type` may be older than the stored one (a form open
-  in a second tab), so an update of anything that decides it is judged
-  against the type as stored, under the organiser's schedule lock, which
-  every booking takes too. Call this in the transaction of the update,
-  before it writes.
   """
   @spec check_package_kept(map(), Ecto.Changeset.t()) :: :ok | {:error, Ecto.Changeset.t()}
-  def check_package_kept(meeting_type, changeset) do
-    if decides_package?(meeting_type, changeset) and
-         changes_booked_package?(meeting_type, changeset) do
+  def check_package_kept(stored, changeset) do
+    if booked_whole?(stored) != booked_whole?(updated(stored, changeset)) and
+         PackageDates.booked?(stored) do
       {:error,
        add_error(
          changeset,
@@ -132,26 +169,6 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
        )}
     else
       :ok
-    end
-  end
-
-  defp decides_package?(meeting_type, changeset) do
-    changed?(changeset, :series_mode) or changed?(changeset, :fixed_dates) or
-      group?(meeting_type) != group?(apply_changes(changeset))
-  end
-
-  # The update writes its changes onto the stored row, whatever else the
-  # caller's copy says.
-  defp changes_booked_package?(meeting_type, changeset) do
-    :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
-
-    case MeetingTypeQueries.get_meeting_type(meeting_type.id, meeting_type.user_id) do
-      nil ->
-        false
-
-      stored ->
-        booked_whole?(stored) != booked_whole?(struct!(stored, changeset.changes)) and
-          PackageDates.booked?(stored)
     end
   end
 
@@ -169,11 +186,9 @@ defmodule Tymeslot.MeetingTypes.FixedDates do
   """
   @spec check_offered_times_kept(map(), Ecto.Changeset.t()) ::
           :ok | {:error, Ecto.Changeset.t()}
-  def check_offered_times_kept(meeting_type, changeset) do
-    updated = apply_changes(changeset)
-
-    if not group?(meeting_type) and group?(updated) and
-         OfferedTimes.upcoming(meeting_type) != [] do
+  def check_offered_times_kept(stored, changeset) do
+    if not group?(stored) and group?(updated(stored, changeset)) and
+         OfferedTimes.upcoming(stored) != [] do
       {:error,
        add_error(
          changeset,

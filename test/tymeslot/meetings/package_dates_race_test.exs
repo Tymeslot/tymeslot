@@ -89,12 +89,59 @@ defmodule Tymeslot.Meetings.PackageDatesRaceTest do
              end)
   end
 
+  # The other way round: a date is being added while the type leaves fixed
+  # dates, and would be left on a type that no longer shows it.
+  test "a type taken off fixed dates while a date is added is refused", ctx do
+    unboxed(fn ->
+      for session <- [ctx.first, ctx.second],
+          do: {:ok, _cancelled} = PlannedSessions.cancel(session, ctx.user.id)
+    end)
+
+    assert {:error, %Changeset{errors: [fixed_dates: _refusal]}} =
+             while_locked(
+               ctx,
+               fn -> insert(:group_meeting, planned_attrs(ctx)) end,
+               fn ->
+                 MeetingTypes.update_meeting_type(ctx.type, %{
+                   series_mode: nil,
+                   fixed_dates: false
+                 })
+               end
+             )
+  end
+
+  test "a date added from a page opened before the type left fixed dates is refused", ctx do
+    unboxed(fn ->
+      ctx.type |> Changeset.change(%{series_mode: nil, fixed_dates: false}) |> Repo.update!()
+    end)
+
+    assert unboxed(fn -> PlannedSessions.add(ctx.type, ctx.user.id, at(19)) end) ==
+             {:error, :not_fixed_dates}
+  end
+
+  defp planned_attrs(ctx) do
+    [
+      organizer_user_id: ctx.user.id,
+      meeting_type_id: ctx.type.id,
+      start_time: at(19),
+      end_time: DateTime.add(at(19), 30, :minute),
+      capacity: 3,
+      planned: true,
+      status: :confirmed
+    ]
+  end
+
   defp at(days),
     do: Date.utc_today() |> Date.add(days) |> DateTime.new!(~T[10:00:00], "Etc/UTC")
 
   # Runs `change` while a booking has its seat on the second date but has
   # not committed, and returns the change's result once it has.
-  defp during_booking(ctx, change) do
+  defp during_booking(ctx, change),
+    do: while_locked(ctx, fn -> insert(:participant, meeting: ctx.second) end, change)
+
+  # Runs `change` while `write` is done under the schedule lock but not yet
+  # committed.
+  defp while_locked(ctx, write, change) do
     park = RaceConductor.park_here(self())
 
     booking =
@@ -102,7 +149,7 @@ defmodule Tymeslot.Meetings.PackageDatesRaceTest do
         unboxed(fn ->
           Repo.transaction(fn ->
             :ok = MeetingConflictQueries.lock_organizer_schedule(ctx.user.id)
-            insert(:participant, meeting: ctx.second)
+            write.()
             park.(nil)
           end)
         end)

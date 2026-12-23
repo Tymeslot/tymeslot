@@ -282,9 +282,12 @@ defmodule Tymeslot.MeetingTypes do
   defp do_update_meeting_type(meeting_type, attrs, opts) do
     changeset = MeetingTypeSchema.changeset(meeting_type, attrs, opts)
 
-    with :ok <- FixedDates.check_sessions_kept(meeting_type, changeset),
-         :ok <- FixedDates.check_package_kept(meeting_type, changeset),
-         :ok <- FixedDates.check_offered_times_kept(meeting_type, changeset),
+    stored = FixedDates.lock_stored(meeting_type, changeset)
+
+    with :ok <- FixedDates.check_sessions_kept(stored, changeset),
+         :ok <- FixedDates.check_package_kept(stored, changeset),
+         :ok <- FixedDates.check_offered_times_kept(stored, changeset),
+         :ok <- FixedDates.check_series_settings(stored, changeset),
          {:ok, changeset} <- Slugs.claim_address(changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
          {:ok, updated} <- MeetingTypeQueries.update_meeting_type(meeting_type, attrs, opts) do
@@ -298,8 +301,9 @@ defmodule Tymeslot.MeetingTypes do
   # Capacity follows the type: a new seat limit above one applies to the
   # type's future group meetings, in the same transaction as the type itself.
   # A limit below the seats already taken on a meeting leaves that meeting
-  # exactly full rather than over capacity, and nobody is cancelled. Solo bookings are never touched, so a
-  # one-to-one booking stays private when its type becomes a group type.
+  # exactly full rather than over capacity, and nobody is cancelled. Solo
+  # bookings are never touched, so a one-to-one booking stays private when its
+  # type becomes a group type.
   # Turning group bookings off (a limit of one) leaves existing group
   # meetings' capacity alone; they keep their seats but take no new joins,
   # because joins and availability check the type as well.

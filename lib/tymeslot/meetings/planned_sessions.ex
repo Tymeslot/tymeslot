@@ -226,6 +226,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
       :ok = MeetingConflictQueries.lock_organizer_schedule(meeting_type.user_id)
 
       with {:ok, stored} <- stored_type(meeting_type),
+           :ok <- check_fixed_dates(stored),
            :ok <- PackageDates.check_can_add(stored, now),
            {:ok, session} <-
              Scheduling.create_group_meeting_with_conflict_check(attrs,
