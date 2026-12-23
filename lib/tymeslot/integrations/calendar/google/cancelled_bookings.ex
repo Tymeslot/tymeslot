@@ -21,19 +21,15 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
 
   require Logger
 
-  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
+  alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
-  alias Tymeslot.Meetings.MeetingState
-
-  # The client's failures that pass by themselves.
-  @passing_failures [:rate_limited, :network_error, :timeout, :server_error]
 
   @doc """
   Reconciles the meetings linked to `refs`, the events the booking calendar's
@@ -64,14 +60,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
     end
   end
 
-  # A booking that is over, or whose event is not expected, is not cancelled
-  # whatever the lookup says, so none is made for it.
   defp booked_elsewhere?(integration, %{provider_event_id: event_id} = meeting)
        when is_binary(event_id) do
     booking_calendar = Defaults.booking_calendar_id(integration)
 
-    MeetingState.expects_calendar_event?(meeting) and
-      DateTime.after?(meeting.end_time, Clock.utc_now()) and
+    CancellationCheck.cancellable?(meeting) and
       not CalendarCopies.same_calendar?(integration, calendar_of(meeting), booking_calendar)
   end
 
@@ -106,20 +99,25 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
       {:error, type, _message} when type in [:not_found, :gone] ->
         false
 
-      {:error, type, _message} when type in @passing_failures ->
-        {:error, type}
+      {:error, type, _message} = failure ->
+        failed_lookup(integration, meeting, type, failure)
 
-      {:error, reason} when reason in [:circuit_open, :lock_timeout] ->
-        {:error, reason}
+      {:error, reason} = failure ->
+        failed_lookup(integration, meeting, reason, failure)
+    end
+  end
 
-      failure ->
-        Logger.warning("Could not check a booking's event in its own calendar; leaving it booked",
-          calendar_integration_id: integration.id,
-          meeting_id: meeting.id,
-          error: LogFormat.reason(failure)
-        )
+  defp failed_lookup(integration, meeting, reason, failure) do
+    if CancellationCheck.passing_failure?(reason) do
+      {:error, reason}
+    else
+      Logger.warning("Could not check a booking's event in its own calendar; leaving it booked",
+        calendar_integration_id: integration.id,
+        meeting_id: meeting.id,
+        error: LogFormat.reason(failure)
+      )
 
-        true
+      true
     end
   end
 end
