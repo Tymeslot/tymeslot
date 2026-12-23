@@ -465,7 +465,7 @@ defmodule TymeslotWeb.Router do
     pipe_through [:maybe_missing_organiser, :theme_browser]
 
     live_session :meeting_management,
-      session: {TymeslotWeb.Plugs.LocalePlug, :live_session_data, []},
+      session: {__MODULE__, :meeting_management_session, []},
       on_mount: [
         TymeslotWeb.Hooks.LocaleHook,
         TymeslotWeb.Hooks.ThemeHook,
@@ -645,6 +645,16 @@ defmodule TymeslotWeb.Router do
       # session token must never be put here.
       "viewer_user_id" => viewer_user_id(conn)
     })
+  end
+
+  @doc false
+  @spec meeting_management_session(Plug.Conn.t()) :: map()
+  def meeting_management_session(conn) do
+    # Lets the page tell its organiser from the attendee, whose link the
+    # organiser's own reminder email carries too.
+    conn
+    |> LocalePlug.live_session_data()
+    |> Map.put("viewer_user_id", viewer_user_id(conn))
   end
 
   defp viewer_user_id(conn) do

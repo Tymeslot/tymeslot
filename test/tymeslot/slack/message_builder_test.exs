@@ -95,6 +95,32 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
     end
   end
 
+  describe "build_blocks/5: who cancelled or moved it" do
+    test "names the attendee, the host or the host's calendar" do
+      for {event_type, verb} <- [
+            {"meeting.cancelled", "Cancelled"},
+            {"meeting.series_cancelled", "Cancelled"},
+            {"meeting.rescheduled", "Moved"}
+          ],
+          {actor, who} <- [
+            attendee: " by *John Smith*.",
+            host: " by the host.",
+            calendar: " in the host's calendar."
+          ] do
+        blocks = MessageBuilder.build_blocks(event_type, @meeting, @timezone, nil, actor)
+        assert Jason.encode!(blocks) =~ verb <> who
+      end
+    end
+
+    test "says only what happened when nobody in particular did it" do
+      cancelled = MessageBuilder.build_blocks("meeting.cancelled", @meeting, @timezone)
+      moved = MessageBuilder.build_blocks("meeting.rescheduled", @meeting, @timezone)
+
+      assert Jason.encode!(cancelled) =~ "Cancelled.\\n"
+      refute Jason.encode!(moved) =~ "Moved"
+    end
+  end
+
   describe "build_blocks/3: which booking an ended one was" do
     # Two bookings by the same person share a title.
     for event <- ["meeting.cancelled", "meeting.declined", "meeting.request_expired"] do

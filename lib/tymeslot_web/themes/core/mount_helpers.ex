@@ -50,7 +50,12 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
 
     cond do
       action in [:reschedule, :cancel, :cancel_confirmed] && params["meeting_uid"] ->
-        mount_meeting_management(profile, params, socket, action)
+        mount_meeting_management(
+          profile,
+          params,
+          assign(socket, :viewer_user_id, session["viewer_user_id"]),
+          action
+        )
 
       action == :series && params["series_uid"] ->
         mount_series(profile, params, socket)

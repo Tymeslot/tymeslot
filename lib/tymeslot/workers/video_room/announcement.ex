@@ -38,6 +38,7 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
 
   require Logger
@@ -45,8 +46,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   @typedoc "Where the meeting was before a reschedule, as its email reads it."
   @type previous_times :: %{start_time: DateTime.t(), end_time: DateTime.t()}
 
-  @typedoc "The reschedule emails' options (`Events.meeting_rescheduled/3`)."
-  @type reschedule_opts :: [moved_by: :host]
+  @typedoc "The announcement's options (`Events.meeting_rescheduled/3`)."
+  @type reschedule_opts :: [{:moved_by, :host} | {:acted_by, Actor.t()}]
 
   @typedoc "A reschedule's announcement: where the meeting was, and where it went."
   @type rescheduled :: {:rescheduled, previous_times(), DateTime.t(), reschedule_opts()}
@@ -55,7 +56,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
   @doc """
   The reschedule announcement for a meeting moved from `original` to `updated`.
-  `opts` are passed on to the reschedule emails (`moved_by: :host`).
+  `opts` are passed on to the reschedule emails (`moved_by: :host`) and the
+  chat messages (`acted_by:`).
   """
   @spec rescheduled(MeetingSchema.t(), MeetingSchema.t(), reschedule_opts()) :: rescheduled()
   def rescheduled(
@@ -64,7 +66,7 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
         opts \\ []
       ) do
     {:rescheduled, %{start_time: original.start_time, end_time: original.end_time}, start_time,
-     Keyword.take(opts, [:moved_by])}
+     Keyword.take(opts, [:moved_by, :acted_by])}
   end
 
   @doc "The job args that encode `announcement`."
@@ -73,15 +75,14 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   def to_args(:created), do: %{"announce" => true}
 
   def to_args({:rescheduled, previous, rescheduled_to, opts}) do
-    Map.merge(
-      %{
-        "announce" => "rescheduled",
-        "previous_start_time" => DateTime.to_iso8601(previous.start_time),
-        "previous_end_time" => DateTime.to_iso8601(previous.end_time),
-        "start_time" => DateTime.to_iso8601(rescheduled_to)
-      },
-      moved_by_args(opts[:moved_by])
-    )
+    %{
+      "announce" => "rescheduled",
+      "previous_start_time" => DateTime.to_iso8601(previous.start_time),
+      "previous_end_time" => DateTime.to_iso8601(previous.end_time),
+      "start_time" => DateTime.to_iso8601(rescheduled_to)
+    }
+    |> Map.merge(moved_by_args(opts[:moved_by]))
+    |> Actor.put_arg(opts[:acted_by])
   end
 
   defp moved_by_args(:host), do: %{"moved_by" => "host"}
@@ -103,13 +104,17 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
         } = args
       ) do
     {:rescheduled, %{start_time: parse!(previous_start), end_time: parse!(previous_end)},
-     parse!(rescheduled_to), moved_by_opts(args["moved_by"])}
+     parse!(rescheduled_to),
+     moved_by_opts(args["moved_by"]) ++ acted_by_opts(Actor.from_args(args))}
   end
 
   def from_args(_args), do: :none
 
   defp moved_by_opts("host"), do: [moved_by: :host]
   defp moved_by_opts(_absent), do: []
+
+  defp acted_by_opts(nil), do: []
+  defp acted_by_opts(actor), do: [acted_by: actor]
 
   @doc "Whether the job still owes the attendees an announcement."
   @spec owed?(t()) :: boolean()

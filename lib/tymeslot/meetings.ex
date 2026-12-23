@@ -131,12 +131,13 @@ defmodule Tymeslot.Meetings do
   @doc """
   Cancels a meeting including all side effects.
 
-  Delegates to Bookings.Cancel module.
+  Delegates to Bookings.Cancel module, as the public cancel link: `opts`
+  takes only `acted_by: :host`, for a signed-in host using that link.
   """
-  @spec cancel_meeting(MeetingSchema.t()) ::
+  @spec cancel_meeting(MeetingSchema.t(), acted_by: :attendee | :host) ::
           {:ok, MeetingSchema.t()} | {:error, term()}
-  def cancel_meeting(%MeetingSchema{} = meeting) do
-    Cancel.execute(meeting)
+  def cancel_meeting(%MeetingSchema{} = meeting, opts \\ []) do
+    Cancel.execute(meeting, Keyword.take(opts, [:acted_by]))
   end
 
   @doc """

@@ -407,7 +407,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     assert length(cancelled) == 3
     assert deliveries("meeting.cancelled") == []
 
-    run_automation()
+    assert %{"acted_by" => "attendee"} = run_automation()
 
     assert deliveries("meeting.cancelled") == []
     assert [delivery] = deliveries("meeting.series_cancelled")

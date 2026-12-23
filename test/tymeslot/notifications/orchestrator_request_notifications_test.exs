@@ -113,7 +113,11 @@ defmodule Tymeslot.Notifications.OrchestratorRequestNotificationsTest do
       unload_if_mocked(Webhooks)
       :meck.new(Webhooks, [:passthrough])
 
-      :meck.expect(Webhooks, :schedule_for_event, fn _user_id, _event_type, _meeting ->
+      :meck.expect(Webhooks, :schedule_for_event, fn _user_id,
+                                                     _event_type,
+                                                     _meeting,
+                                                     _series,
+                                                     _acted_by ->
         raise "simulated webhook scheduling failure"
       end)
 

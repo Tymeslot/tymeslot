@@ -37,8 +37,9 @@ defmodule Tymeslot.Bookings.FollowCalendar do
   alias Tymeslot.Workers.VideoSyncWorker
 
   # The organiser's copy of the reschedule emails says the host moved the
-  # meeting rather than naming the attendee.
-  @reschedule_opts [moved_by: :host]
+  # meeting rather than naming the attendee, and the chat messages that it was
+  # moved in their calendar.
+  @reschedule_opts [moved_by: :host, acted_by: :calendar]
 
   @doc """
   Moves `meeting` to `start_time`–`end_time`. The caller decides whether the

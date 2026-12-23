@@ -140,8 +140,8 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   handed to a job of its own; whichever job creates the room, the other finds
   it attached and announces with the link.
 
-  `opts` are passed on to the reschedule emails the job sends
-  (`moved_by: :host`, as `Events.meeting_rescheduled/3` takes them).
+  `opts` are passed on to the announcement the job makes (`moved_by:` and
+  `acted_by:`, as `Events.meeting_rescheduled/3` takes them).
 
   Returns `:scheduled` when the room's job now owns the announcement, and
   `:not_scheduled` when the caller still has to send it.

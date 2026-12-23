@@ -324,6 +324,9 @@ defmodule Tymeslot.Notifications.Events do
   `integrations: false` tells no integration: a session cancelled with the
   rest of its series, announced whole by `meeting.series_cancelled`.
 
+  `acted_by:` (`Tymeslot.Notifications.Actor`) is who cancelled it, for the
+  Telegram and Slack messages.
+
   `seat_refund:` (`Tymeslot.Meetings.Cancellation.seat_refund/0`) is
   passed on to the organiser's cancellation email of a group session the
   host cancelled: whether its paid seats are refunded, how many and how
@@ -349,7 +352,8 @@ defmodule Tymeslot.Notifications.Events do
     # never fail the cancellation itself.
     cancel_reminders(meeting)
 
-    if integrations?(opts), do: dispatch_integrations(:meeting_cancelled, meeting)
+    if integrations?(opts),
+      do: dispatch_integrations(:meeting_cancelled, meeting, opts[:acted_by])
 
     result
   end
@@ -369,7 +373,8 @@ defmodule Tymeslot.Notifications.Events do
 
   `opts` are passed on to the reschedule emails: `moved_by: :host` marks a
   move the host made in their own calendar, which the organiser's copy says
-  instead of blaming the attendee.
+  instead of blaming the attendee. `acted_by:` (`Tymeslot.Notifications.Actor`)
+  says who moved it in the Telegram and Slack messages.
   """
   @spec meeting_rescheduled(term(), term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_rescheduled(updated_meeting, original_meeting, opts \\ []) do
@@ -382,7 +387,7 @@ defmodule Tymeslot.Notifications.Events do
     # Reminders were re-pinned to the new time in the reschedule's own
     # transaction (`Tymeslot.Bookings.Reschedule`), so they committed with it.
 
-    dispatch_integrations(:meeting_rescheduled, updated_meeting)
+    dispatch_integrations(:meeting_rescheduled, updated_meeting, opts[:acted_by])
 
     result
   end
@@ -405,7 +410,9 @@ defmodule Tymeslot.Notifications.Events do
   # it. A meeting-level event on a group meeting reaches integrations once per
   # live seat, each as that seat's booking: the slot row has no attendee, and
   # one event for it would name nobody.
-  defp dispatch_integrations(event, %MeetingSchema{} = meeting) do
+  defp dispatch_integrations(event, meeting, acted_by \\ nil)
+
+  defp dispatch_integrations(event, %MeetingSchema{} = meeting, acted_by) do
     if MeetingSchema.group?(meeting) do
       Guard.seat_guard(event, meeting, fn ->
         # Every seat's event fires at the same moment, so they share one count.
@@ -413,14 +420,17 @@ defmodule Tymeslot.Notifications.Events do
 
         meeting.id
         |> ParticipantQueries.list_live_for_meeting()
-        |> Enum.each(&dispatch_channels(event, SeatView.at_event(meeting, &1, seats_taken)))
+        |> Enum.each(
+          &dispatch_channels(event, SeatView.at_event(meeting, &1, seats_taken), acted_by)
+        )
       end)
     else
-      dispatch_channels(event, meeting)
+      dispatch_channels(event, meeting, acted_by)
     end
   end
 
-  defp dispatch_integrations(event, meeting), do: dispatch_channels(event, meeting)
+  defp dispatch_integrations(event, meeting, acted_by),
+    do: dispatch_channels(event, meeting, acted_by)
 
   # Every event, the request-lifecycle ones (`meeting.requested`,
   # `meeting.declined`, `meeting.request_expired`) included, fans out to all
@@ -428,7 +438,8 @@ defmodule Tymeslot.Notifications.Events do
   # channel itself, so a raising channel cannot abort the fan-out or escape
   # into callers this module documents as non-failing. Each channel may
   # subscribe to every event (`Tymeslot.Notifications.EventTypes.all/0`).
-  defp dispatch_channels(event, meeting), do: ChannelFanout.dispatch(event, meeting)
+  defp dispatch_channels(event, meeting, acted_by \\ nil),
+    do: ChannelFanout.dispatch(event, meeting, acted_by: acted_by)
 
   defp cancel_reminders_strict(meeting) do
     Orchestrator.cancel_reminder_notifications(meeting)

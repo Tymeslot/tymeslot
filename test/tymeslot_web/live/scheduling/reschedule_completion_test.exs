@@ -39,6 +39,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
 
   import Ecto.Query, only: [where: 2]
   import Mox
+  import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.BookingTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -48,6 +49,7 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   alias Tymeslot.Repo
   alias Tymeslot.RescheduleTestSetup
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.TelegramWorker
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -216,6 +218,38 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
   # The walk above runs on the default theme; each theme carries the
   # reschedule context through its own journey (a continuous page keeps it
   # across moments rather than across steps), so each completes one.
+  describe "who the host's chat hears moved the meeting" do
+    setup %{user: user} do
+      with_scoped_config(:tymeslot, telegram_notifications_allowed: true)
+      insert(:telegram_integration, user: user, events: ["meeting.rescheduled"])
+      :ok
+    end
+
+    @tag :capture_log
+    test "the attendee, for a visitor", %{conn: conn} = context do
+      assert moved_by(conn, context) == "attendee"
+    end
+
+    @tag :capture_log
+    test "the host, when signed in", %{conn: conn, user: user} = context do
+      assert conn |> init_test_session(%{}) |> log_in_user(user) |> moved_by(context) == "host"
+    end
+
+    defp moved_by(conn, %{profile: profile, meeting_type: meeting_type, meeting: meeting}) do
+      conn
+      |> navigate_to_booking_form(profile, meeting_type, reschedule_meeting_uid: meeting.uid)
+      |> form("form[phx-submit='submit']", %{
+        "booking" => %{"name" => "Test Attendee", "email" => "attendee@example.com"}
+      })
+      |> render_submit()
+
+      wait_until(fn -> all_enqueued(worker: TelegramWorker) != [] end)
+
+      assert [%{args: args}] = all_enqueued(worker: TelegramWorker)
+      args["acted_by"]
+    end
+  end
+
   describe "completing a reschedule on each theme" do
     for theme <- ThemeTestMatrix.registered() do
       @tag theme: theme.id

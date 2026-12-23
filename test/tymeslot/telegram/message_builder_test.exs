@@ -76,9 +76,45 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
       assert msg =~ "john@example.com"
     end
 
-    # The host may have cancelled or moved it, in the dashboard or in their own
-    # calendar, and the event does not say who did.
-    test "an ordinary booking cancelled or moved does not say the attendee did it" do
+    test "an ordinary booking cancelled or moved names who did it" do
+      build = &MessageBuilder.build_message(&1, @meeting, @timezone, nil, &2)
+      title = "<i>30-minute intro call</i>"
+
+      assert build.("meeting.cancelled", :attendee) =~ "<b>John Smith</b> cancelled #{title}\n"
+
+      assert build.("meeting.cancelled", :host) =~
+               "The host cancelled #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.cancelled", :calendar) =~
+               "Cancelled in the host's calendar: #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :attendee) =~ "<b>John Smith</b> moved #{title}\n"
+
+      assert build.("meeting.rescheduled", :host) =~
+               "The host moved #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :calendar) =~
+               "Moved in the host's calendar: #{title} with <b>John Smith</b>"
+    end
+
+    test "the rest of a series cancelled names who did it" do
+      build =
+        &MessageBuilder.build_message(
+          "meeting.series_cancelled",
+          @meeting,
+          @timezone,
+          %{"count" => 3},
+          &1
+        )
+
+      assert build.(:attendee) =~ "<b>John Smith</b> cancelled their 3 remaining sessions"
+      assert build.(:host) =~ "The host cancelled <b>John Smith</b>'s 3 remaining sessions"
+      assert build.(:calendar) =~ "were cancelled in the host's calendar"
+      assert build.(nil) =~ ~r/<b>John Smith<\/b>'s 3 remaining sessions of .* were cancelled\n/
+    end
+
+    # A job queued without an actor, as those of an older release are.
+    test "a cancellation or move by nobody in particular does not blame the attendee" do
       cancelled = MessageBuilder.build_message("meeting.cancelled", @meeting, @timezone)
       moved = MessageBuilder.build_message("meeting.rescheduled", @meeting, @timezone)
 
@@ -86,7 +122,7 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
       refute cancelled =~ "</b> cancelled"
 
       assert moved =~ "Moved <i>30-minute intro call</i> with <b>John Smith</b>"
-      refute moved =~ "</b> rescheduled"
+      refute moved =~ "</b> moved"
     end
 
     test "a poll-confirmed one names its guest, with the address beneath" do

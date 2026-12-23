@@ -40,6 +40,7 @@ defmodule Tymeslot.BookingSeries.Automation do
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.ChannelFanout
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Notifications.Recipients
@@ -77,11 +78,11 @@ defmodule Tymeslot.BookingSeries.Automation do
   @doc """
   The job announcing that `occurrence_ids` (meeting or seat ids) of
   `series` were cancelled together, for the caller to insert in the
-  transaction that cancels them.
+  transaction that cancels them. `acted_by` is who cancelled them.
   """
-  @spec cancelled_job(SeriesSchema.t(), [binary(), ...]) :: Ecto.Changeset.t()
-  def cancelled_job(%SeriesSchema{id: series_id}, [_first | _rest] = occurrence_ids),
-    do: SeriesAutomationWorker.new_event(series_id, @cancelled, occurrence_ids)
+  @spec cancelled_job(SeriesSchema.t(), [binary(), ...], Actor.t()) :: Ecto.Changeset.t()
+  def cancelled_job(%SeriesSchema{id: series_id}, [_first | _rest] = occurrence_ids, acted_by),
+    do: SeriesAutomationWorker.new_event(series_id, @cancelled, occurrence_ids, acted_by)
 
   @doc """
   The job announcing that `series` was requested, its sessions held for the
@@ -111,17 +112,21 @@ defmodule Tymeslot.BookingSeries.Automation do
   event is about. `occurrence_ids` names the sessions of every event but
   `meeting.series_created`, which names the sessions still booked.
 
+  `acted_by` is who cancelled the sessions of a `meeting.series_cancelled`.
+
   `:ok` when there is nothing to announce: a series cancelled before it was
   confirmed, or no session left to name; and when the host's plan has no
   automations, as for any event. Only a failed check of that plan is
   returned, `{:error, :feature_access_checker_failed}`, for the job to
   retry.
   """
-  @spec announce(SeriesSchema.t(), String.t(), [binary()] | nil) ::
+  @spec announce(SeriesSchema.t(), String.t(), [binary()] | nil, Actor.t() | nil) ::
           :ok | {:error, :feature_access_checker_failed}
-  def announce(%SeriesSchema{cancelled_at: %DateTime{}}, @created, _ids), do: :ok
+  def announce(series, event_type, occurrence_ids, acted_by \\ nil)
 
-  def announce(%SeriesSchema{} = series, event_type, occurrence_ids)
+  def announce(%SeriesSchema{cancelled_at: %DateTime{}}, @created, _ids, _acted_by), do: :ok
+
+  def announce(%SeriesSchema{} = series, event_type, occurrence_ids, acted_by)
       when event_type in [@created | @by_ids] do
     occurrences = SeriesQueries.list_occurrences(series)
 
@@ -135,7 +140,8 @@ defmodule Tymeslot.BookingSeries.Automation do
         event_type
         |> ChannelFanout.dispatch(meeting,
           series: summary(series, meeting, sessions, occurrences),
-          relevant_until: relevant_until(event_type, meeting, sessions)
+          relevant_until: relevant_until(event_type, meeting, sessions),
+          acted_by: acted_by
         )
         |> retry_only_unchecked()
     end

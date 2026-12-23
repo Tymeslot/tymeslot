@@ -36,6 +36,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Telegram
@@ -99,7 +100,15 @@ defmodule Tymeslot.Workers.TelegramWorker do
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
          {:ok, token} <- Telegram.resolve_bot_token(integration) do
       timezone = Recipients.get_organizer_timezone(meeting)
-      message = MessageBuilder.build_message(event_type, meeting, timezone, args["series"])
+
+      message =
+        MessageBuilder.build_message(
+          event_type,
+          meeting,
+          timezone,
+          args["series"],
+          Actor.from_args(args)
+        )
 
       DeliveryClaims.once(job, "telegram_message", fn ->
         result = send_message(token, integration.chat_id, message)
@@ -143,28 +152,38 @@ defmodule Tymeslot.Workers.TelegramWorker do
   `series` is the event's `series` object
   (`Tymeslot.BookingSeries.Automation`), stored with the job for the
   message of a series event.
+
+  `acted_by` is who cancelled or moved the meeting, for the message to say
+  so. It is part of the uniqueness key: a move by the host is not absorbed
+  by one of the attendee's still waiting to be sent.
   """
-  @spec schedule_delivery(integer(), String.t(), binary(), binary() | nil, map() | nil) ::
-          :ok | {:error, term()}
+  @spec schedule_delivery(
+          integer(),
+          String.t(),
+          binary(),
+          binary() | nil,
+          map() | nil,
+          Actor.t() | nil
+        ) :: :ok | {:error, term()}
   def schedule_delivery(
         integration_id,
         event_type,
         meeting_id,
         participant_id \\ nil,
-        series \\ nil
+        series \\ nil,
+        acted_by \\ nil
       ) do
     MeetingNotificationJob.schedule(
       __MODULE__,
-      put_series(
-        %{
-          "integration_id" => integration_id,
-          "event_type" => event_type,
-          "meeting_id" => meeting_id
-        },
-        series
-      ),
+      %{
+        "integration_id" => integration_id,
+        "event_type" => event_type,
+        "meeting_id" => meeting_id
+      }
+      |> put_series(series)
+      |> Actor.put_arg(acted_by),
       participant_id,
-      [:integration_id, :event_type, :meeting_id],
+      [:integration_id, :event_type, :meeting_id, :acted_by],
       queue: :telegram_messages
     )
   end

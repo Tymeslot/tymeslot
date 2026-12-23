@@ -44,6 +44,8 @@ defmodule Tymeslot.Notifications.ChannelFanout do
     * `:series` — the `series` object a series event carries
       (`Tymeslot.BookingSeries.Automation`). Without it, the event carries
       the meeting's place in its series, or nil for a booking outside one.
+    * `:acted_by` — who cancelled or moved the meeting
+      (`Tymeslot.Notifications.Actor`), for the messages that say so.
     * `:relevant_until` — when Telegram and Slack stop being told: past it,
       only webhooks are scheduled. Defaults to
       `Tymeslot.Notifications.Relevance.channel_event/2` for the event.
@@ -75,7 +77,13 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       |> Keyword.get(:channels, @channels)
       |> still_owed(relevant_until, event_type, meeting)
       |> Enum.each(fn {channel, context} ->
-        dispatch_channel(channel, context, user_id, event_type, {meeting, series})
+        dispatch_channel(
+          channel,
+          context,
+          user_id,
+          event_type,
+          {meeting, series, opts[:acted_by]}
+        )
       end)
     end
   end
@@ -157,9 +165,9 @@ defmodule Tymeslot.Notifications.ChannelFanout do
       nil
   end
 
-  defp dispatch_channel(channel, context, user_id, event_type, {meeting, series}) do
+  defp dispatch_channel(channel, context, user_id, event_type, {meeting, series, acted_by}) do
     user_id
-    |> context.schedule_for_event(event_type, meeting, series)
+    |> context.schedule_for_event(event_type, meeting, series, acted_by)
     |> Enum.each(&log_outcome(&1, channel, event_type))
   rescue
     exception ->

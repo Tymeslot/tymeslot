@@ -137,7 +137,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
         RateLimiter.check(:meeting_cancel, client_ip),
         socket,
         fn ->
-          case Meetings.cancel_meeting(meeting) do
+          case Meetings.cancel_meeting(meeting, acted_by: acted_by(socket, meeting)) do
             {:ok, _result} ->
               cancel_confirmed_url = build_cancel_confirmed_url(socket, meeting)
               {:noreply, redirect(socket, to: cancel_confirmed_url)}
@@ -172,6 +172,12 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
       {:noreply, socket}
     end
   end
+
+  # The organiser's own reminder carries this page's link too.
+  defp acted_by(%{assigns: %{viewer_user_id: id}}, %{organizer_user_id: id}) when is_integer(id),
+    do: :host
+
+  defp acted_by(_socket, _meeting), do: :attendee
 
   @doc "Assigns action-specific data to the socket (e.g. duration for reschedule)."
   @spec assign_action_specific_data(Phoenix.LiveView.Socket.t(), atom(), map(), map()) ::

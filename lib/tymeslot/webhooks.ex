@@ -408,7 +408,7 @@ defmodule Tymeslot.Webhooks do
   # ============================================================================
 
   @impl Channel
-  def schedule_for_event(user_id, event_type, meeting, series \\ nil) do
+  def schedule_for_event(user_id, event_type, meeting, series \\ nil, _acted_by \\ nil) do
     user_id
     |> WebhookQueries.list_active_webhooks_for_event(event_type)
     |> Enum.map(&{&1.id, schedule_delivery(&1, event_type, meeting, series)})

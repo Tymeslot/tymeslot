@@ -121,7 +121,8 @@ defmodule Tymeslot.Bookings.Orchestrator do
          is_rescheduling: is_rescheduling,
          reschedule_uid: reschedule_uid,
          reschedule_seat_token: reschedule_seat_token,
-         organizer_user_id: organizer_user_id
+         organizer_user_id: organizer_user_id,
+         acted_by: acted_by
        }) do
     case submit_action(
            reschedule_seat_token,
@@ -129,7 +130,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
            reschedule_uid,
            meeting_params,
            form_data,
-           organizer_user_id
+           {organizer_user_id, acted_by}
          ) do
       {:ok, :payment_required, _payload} = payment_tuple ->
         payment_tuple
@@ -155,7 +156,8 @@ defmodule Tymeslot.Bookings.Orchestrator do
       is_rescheduling: Keyword.get(opts, :is_rescheduling, false),
       reschedule_uid: Keyword.get(opts, :reschedule_uid),
       reschedule_seat_token: Keyword.get(opts, :reschedule_seat_token),
-      organizer_user_id: Keyword.get(opts, :organizer_user_id)
+      organizer_user_id: Keyword.get(opts, :organizer_user_id),
+      acted_by: Keyword.get(opts, :acted_by, :attendee)
     }
   end
 
@@ -163,7 +165,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
   # reschedule link, so the submission moves their seat instead of creating
   # a booking. The token authorises the move; the page's organiser must
   # still be the seat's, since the new time was picked from their schedule.
-  defp submit_action(seat_token, _rescheduling?, _uid, meeting_params, _form_data, org_id)
+  defp submit_action(seat_token, _rescheduling?, _uid, meeting_params, _form_data, {org_id, _by})
        when is_binary(seat_token) do
     case RescheduleSeat.execute(seat_token, meeting_params, org_id) do
       {:ok, %{meeting: meeting, participant: participant}} ->
@@ -174,8 +176,8 @@ defmodule Tymeslot.Bookings.Orchestrator do
     end
   end
 
-  defp submit_action(_seat_token, true, uid, meeting_params, _form_data, org_id),
-    do: reschedule_meeting(uid, meeting_params, org_id)
+  defp submit_action(_seat_token, true, uid, meeting_params, _form_data, {org_id, acted_by}),
+    do: reschedule_meeting(uid, meeting_params, org_id, acted_by)
 
   # A series is booked as a whole; a reschedule moves one of its sessions
   # like any other meeting.
@@ -186,7 +188,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
            with_video_room: meeting_params[:with_video_room] == true
          )
 
-  defp submit_action(_seat_token, false, _uid, meeting_params, form_data, _org_id),
+  defp submit_action(_seat_token, false, _uid, meeting_params, form_data, _organiser),
     do: create_meeting(meeting_params, form_data)
 
   defp create_meeting(meeting_params, sanitized_data) do
@@ -210,11 +212,11 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   defp as_booked_seat(result, _form_data), do: result
 
-  defp reschedule_meeting(_meeting_uid, _meeting_params, nil),
+  defp reschedule_meeting(_meeting_uid, _meeting_params, nil, _acted_by),
     do: {:error, :meeting_not_found}
 
-  defp reschedule_meeting(meeting_uid, meeting_params, organizer_user_id)
+  defp reschedule_meeting(meeting_uid, meeting_params, organizer_user_id, acted_by)
        when is_integer(organizer_user_id) do
-    Reschedule.execute(meeting_uid, meeting_params, organizer_user_id)
+    Reschedule.execute(meeting_uid, meeting_params, organizer_user_id, acted_by: acted_by)
   end
 end

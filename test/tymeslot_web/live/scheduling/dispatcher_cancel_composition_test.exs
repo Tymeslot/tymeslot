@@ -29,7 +29,11 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
   @moduletag :scheduling
   @moduletag :live
 
+  use Oban.Testing, repo: Tymeslot.Repo
+
   import Mox
+  import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.RateLimiterTestHelpers, only: [exhaust_limit!: 2]
 
@@ -41,6 +45,7 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.TelegramWorker
   alias TymeslotWeb.ThemeMeetingTestCases
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -109,6 +114,46 @@ defmodule TymeslotWeb.Live.Scheduling.DispatcherCancelCompositionTest do
     view |> element("[data-testid='cancel-meeting']") |> render_click()
 
     assert render(view) =~ "This booking was already cancelled."
+  end
+
+  # The organiser's own reminder email carries this page's link too.
+  describe "who the host's chat hears cancelled it" do
+    setup %{user: user, profile: profile} do
+      with_scoped_config(:tymeslot, telegram_notifications_allowed: true)
+      insert(:telegram_integration, user: user, events: ["meeting.cancelled"])
+
+      meeting =
+        insert(:meeting,
+          organizer_user: user,
+          organizer_user_id: user.id,
+          organizer_name: user.name,
+          attendee_timezone: profile.timezone,
+          status: :confirmed
+        )
+
+      %{path: "/#{profile.username}/meeting/#{meeting.uid}/cancel"}
+    end
+
+    test "the attendee, for a visitor", %{conn: conn, path: path} do
+      assert cancelled_by(conn, path) == "attendee"
+    end
+
+    test "the host, when signed in", %{conn: conn, path: path, user: user} do
+      assert conn |> init_test_session(%{}) |> log_in_user(user) |> cancelled_by(path) == "host"
+    end
+
+    test "the attendee, for someone else signed in", %{conn: conn, path: path} do
+      assert conn |> init_test_session(%{}) |> log_in_user(insert(:user)) |> cancelled_by(path) ==
+               "attendee"
+    end
+
+    defp cancelled_by(conn, path) do
+      {:ok, view, _html} = live(conn, path)
+      view |> element("[data-testid='cancel-meeting']") |> render_click()
+
+      assert [%{args: args}] = all_enqueued(worker: TelegramWorker)
+      args["acted_by"]
+    end
   end
 
   @tag :capture_log

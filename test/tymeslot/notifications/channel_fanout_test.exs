@@ -270,7 +270,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
     @behaviour Tymeslot.Notifications.Channel
 
     @impl Tymeslot.Notifications.Channel
-    def schedule_for_event(_user_id, _event_type, _meeting, _series),
+    def schedule_for_event(_user_id, _event_type, _meeting, _series, _acted_by),
       do: raise("scheduling failed")
   end
 
@@ -279,7 +279,7 @@ defmodule Tymeslot.Notifications.ChannelFanoutTest do
     @behaviour Tymeslot.Notifications.Channel
 
     @impl Tymeslot.Notifications.Channel
-    def schedule_for_event(_user_id, _event_type, _meeting, _series),
+    def schedule_for_event(_user_id, _event_type, _meeting, _series, _acted_by),
       do: [{4242, {:error, :boom}}]
   end
 

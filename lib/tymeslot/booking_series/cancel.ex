@@ -71,6 +71,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
 
@@ -327,7 +328,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
     with {:ok, _job} <-
            Notifications.schedule_series_cancellation(locked, cancelled_occurrences, caller),
-         {:ok, _job} <- schedule_automation(locked, cancelled_occurrences),
+         {:ok, _job} <- schedule_automation(locked, cancelled_occurrences, caller),
          {:ok, refund} <- schedule_refund(locked, cancelled, refund_plan) do
       {cancelled, refund}
     else
@@ -337,9 +338,9 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   # One `meeting.series_cancelled` for the host's automations, in place of
   # a `meeting.cancelled` per session (`after_commit/2`).
-  defp schedule_automation(series, cancelled) do
+  defp schedule_automation(series, cancelled, caller) do
     series
-    |> Automation.cancelled_job(Enum.map(cancelled, & &1.id))
+    |> Automation.cancelled_job(Enum.map(cancelled, & &1.id), Actor.from_caller(caller))
     |> Oban.insert()
   end
 
