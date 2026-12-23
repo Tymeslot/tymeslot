@@ -88,6 +88,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
     )
     |> render_submit()
 
+    render_async(view, 5_000)
+
     assert has_element?(
              view,
              "input[type=checkbox][checked][disabled][value='/calendars/alice/work/']"
@@ -141,6 +143,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ReconnectBookingCalendarTest do
       reconnect: %{url: integration.base_url, username: "alice", password: "oldpass"}
     )
     |> render_submit()
+
+    render_async(view, 5_000)
 
     # From another tab, while this form waits to be saved.
     {:ok, _updated} = Blocking.set(integration, "/calendars/alice/work/", false)
