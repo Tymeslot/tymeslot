@@ -454,9 +454,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   def resolve_refund_choice(_payment, _params), do: {:ok, :remaining}
 
-  # A refusal here aborts the cancellation's transaction (it is a nested
-  # rollback), so nothing is cancelled: an amount the balance no longer
-  # holds, a pending refund among it, reads as more than remains.
+  # The error a refusal returns rolls the cancellation back
+  # (`cancel_in_transaction/4`), so nothing is cancelled: an amount the
+  # balance no longer holds, a pending refund among it, reads as more than
+  # remains.
   defp insert_refund(series, payment, cents) do
     case MeetingPayments.request_refund(payment, cents, :series_host,
            host_user_id: series.organizer_user_id,
