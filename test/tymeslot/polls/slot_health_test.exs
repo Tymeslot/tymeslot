@@ -96,7 +96,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
       assert SlotHealth.check(poll) == %{slot.id => :ok}
     end
 
-    test "degrades to all-:ok when the calendar fetch fails" do
+    test "every slot is :unknown when the calendar fetch fails" do
       poll = insert(:poll)
 
       slot_a =
@@ -119,7 +119,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
 
       poll = %{poll | time_slots: [slot_a, slot_b]}
 
-      assert SlotHealth.check(poll) == %{slot_a.id => :ok, slot_b.id => :ok}
+      assert SlotHealth.check(poll) == %{slot_a.id => :unknown, slot_b.id => :unknown}
     end
 
     test "an all-day event blocks the host's local day" do
@@ -226,7 +226,7 @@ defmodule Tymeslot.Polls.SlotHealthTest do
       assert SlotHealth.check_within(poll, 5_000) == %{slot.id => :conflict}
     end
 
-    test "degrades to all-:ok when the check outlasts the timeout", %{poll: poll, slot: slot} do
+    test "every slot is :unknown when the check outlasts the timeout", %{poll: poll, slot: slot} do
       test_pid = self()
 
       stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
@@ -239,8 +239,16 @@ defmodule Tymeslot.Polls.SlotHealthTest do
 
       # The fetch never answers, so the timeout decides however long it is;
       # it only has to outlast the check reaching the fetch on a loaded machine.
-      assert SlotHealth.check_within(poll, 1_000) == %{slot.id => :ok}
+      assert SlotHealth.check_within(poll, 1_000) == %{slot.id => :unknown}
       assert_received :fetch_started
+    end
+
+    test "every slot is :unknown when the check crashes", %{poll: poll, slot: slot} do
+      stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+        raise "provider blew up"
+      end)
+
+      assert SlotHealth.check_within(poll, 5_000) == %{slot.id => :unknown}
     end
   end
 

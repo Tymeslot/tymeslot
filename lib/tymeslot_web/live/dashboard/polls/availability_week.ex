@@ -10,7 +10,8 @@ defmodule TymeslotWeb.Dashboard.Polls.AvailabilityWeek do
   (`Tymeslot.Polls.HostAvailability.status/3`), so the busy stretch grows
   with the duration. The voting deadline is drawn as a line where it falls.
   Busy and outside-hours times stay clickable: like the warnings under the
-  rows, this is a hint, and confirmation is the binding check.
+  rows, this is a hint. Confirmation refuses a clash with a Tymeslot meeting or
+  time off, not with an event on a connected calendar.
   """
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext

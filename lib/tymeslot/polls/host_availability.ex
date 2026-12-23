@@ -14,7 +14,8 @@ defmodule Tymeslot.Polls.HostAvailability do
       outside of.
 
   Like `Tymeslot.Polls.SlotHealth`, this is a hint only. A host may propose
-  any time; confirmation is where a clash is enforced.
+  any time. Confirmation refuses a clash with a Tymeslot meeting or time off,
+  but not with an event on a connected calendar.
   """
 
   alias Tymeslot.Availability.{Intervals, Schedules, WeeklySchedule, Window}

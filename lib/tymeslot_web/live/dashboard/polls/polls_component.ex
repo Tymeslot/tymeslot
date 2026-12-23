@@ -189,7 +189,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
             poll={@selected_poll}
             slot={@confirming_slot}
             time_format={@time_format}
-            conflict?={@confirming_slot != nil and @slot_health[@confirming_slot.id] == :conflict}
+            slot_health={@slot_health}
+            checking?={@slot_health_loading}
             myself={@myself}
           />
 
@@ -426,8 +427,8 @@ defmodule TymeslotWeb.Dashboard.Polls.PollsComponent do
     end
   end
 
-  # The check never raises; an exit is the task cut short, and the slots are
-  # shown without badges, as they are when the calendar fetch fails.
+  # The check never raises; an exit is the task cut short, which leaves no time
+  # with an answer: all read as unchecked, as when the calendar fetch fails.
   def handle_async(:slot_health, {:exit, _reason}, socket),
     do: {:noreply, assign(socket, slot_health: %{}, slot_health_loading: false)}
 

@@ -2,15 +2,17 @@ defmodule Tymeslot.Polls.SlotHealth do
   @moduledoc """
   Advisory conflict check for a poll's candidate slots against the host's calendar.
 
-  Powers the host's results view: each candidate slot is flagged `:ok` or
-  `:conflict` depending on whether it overlaps a blocking event on the host's
-  calendar. This is a hint only, **not** an authoritative gate. The binding
-  conflict check happens at confirmation time in
-  `Tymeslot.Meetings.Scheduling.create_meeting_with_conflict_check/2`, which,
-  like this hint, counts only what overlaps the slot itself.
+  Powers the host's results view and the create form's warnings: each candidate
+  slot is `:ok` or `:conflict` depending on whether it overlaps a blocking
+  event on the host's calendar, or `:unknown` when the calendar could not be
+  read.
 
-  Because it is advisory, it degrades gracefully: any failure fetching the
-  host's calendar events returns every slot as `:ok` and never blocks anything.
+  This is a hint only, and blocks nothing: a host may book over an event on
+  purpose. It is also the only check of the connected calendars, since
+  confirmation (`Tymeslot.Meetings.Scheduling.create_meeting_with_conflict_check/2`)
+  refuses a clash with another Tymeslot meeting or with time off, not with a
+  calendar event. An unread calendar is therefore never reported as `:ok`: the
+  host has to be told that nothing was checked.
   """
 
   alias Tymeslot.Availability.Bookability
@@ -26,10 +28,10 @@ defmodule Tymeslot.Polls.SlotHealth do
 
   @task_supervisor Tymeslot.TaskSupervisor
 
-  @type slot_status :: :ok | :conflict
+  @type slot_status :: :ok | :conflict | :unknown
 
   @doc """
-  Returns a `%{slot_id => :ok | :conflict}` map for every slot in the poll.
+  Returns a `%{slot_id => slot_status()}` map for every slot in the poll.
 
   The poll's `time_slots` association must be loaded. A poll with no slots
   returns an empty map.
@@ -46,18 +48,18 @@ defmodule Tymeslot.Polls.SlotHealth do
         Map.new(slots, &{&1.id, slot_status(&1, busy)})
 
       {:error, reason} ->
-        Logger.warning("Poll slot-health calendar fetch failed; treating all slots as available",
+        Logger.warning("Poll slot-health calendar fetch failed; no time could be checked",
           poll_id: poll.id,
           reason: LogFormat.reason(reason)
         )
 
-        Map.new(slots, &{&1.id, :ok})
+        all_unknown(slots)
     end
   end
 
   @doc """
   `check/1`, given at most `timeout` milliseconds. A check that runs longer,
-  or crashes, is abandoned and every slot comes back `:ok`, like a failed
+  or crashes, is abandoned and every slot comes back `:unknown`, like a failed
   calendar fetch.
 
   Runs the check in a supervised task, so the caller is not linked to it.
@@ -68,9 +70,12 @@ defmodule Tymeslot.Polls.SlotHealth do
 
     case Task.yield(task, timeout) || Task.shutdown(task) do
       {:ok, health} -> health
-      _timeout_or_crash -> Map.new(poll.time_slots, &{&1.id, :ok})
+      _timeout_or_crash -> all_unknown(poll.time_slots)
     end
   end
+
+  @spec all_unknown([map()]) :: %{binary() => slot_status()}
+  defp all_unknown(slots), do: Map.new(slots, &{&1.id, :unknown})
 
   # Padded by a day each side: an all-day event blocks the host's local day,
   # which can sit in the UTC day before or after a slot's, and a provider asked

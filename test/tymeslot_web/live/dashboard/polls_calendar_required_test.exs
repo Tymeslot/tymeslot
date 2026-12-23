@@ -10,12 +10,14 @@ defmodule TymeslotWeb.Dashboard.PollsCalendarRequiredTest do
   @moduletag :polls
   @moduletag :live
 
+  import Mox
   import Tymeslot.AuthTestHelpers
   import Tymeslot.Factory
   import TymeslotWeb.PollDashboardHelpers
 
   alias Tymeslot.Polls
   alias Tymeslot.TestMocks
+  alias TymeslotWeb.Dashboard.Polls.ConfirmSlotModal
 
   setup %{conn: conn} do
     TestMocks.setup_calendar_mocks(events: [])
@@ -31,6 +33,12 @@ defmodule TymeslotWeb.Dashboard.PollsCalendarRequiredTest do
   defp select_poll(view, poll) do
     view
     |> element("button[phx-click='select_poll'][phx-value-id='#{poll.id}']")
+    |> render_click()
+  end
+
+  defp request_confirm(view, slot) do
+    view
+    |> element("#poll-slot-#{slot.id} button[phx-click='request_confirm_slot']")
     |> render_click()
   end
 
@@ -158,6 +166,109 @@ defmodule TymeslotWeb.Dashboard.PollsCalendarRequiredTest do
 
       assert has_element?(view, "#confirm-slot-modal")
       refute has_element?(view, "[data-testid='confirm-slot-conflict']")
+      refute has_element?(view, "[data-testid='confirm-slot-unknown']")
+      refute has_element?(view, "[data-testid='confirm-slot-checking']")
+      refute has_element?(view, "[data-testid='poll-slot-health-unknown']")
+    end
+
+    test "an unreadable calendar is said to be unchecked, and the time can still be confirmed",
+         %{conn: conn, user: user} do
+      %{poll: poll, slot: slot} = open_poll(user)
+      TestMocks.setup_calendar_mocks(result: {:error, :some_calendars_unavailable})
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+      select_poll(view, poll)
+      await_slot_health(view)
+
+      assert has_element?(
+               view,
+               "[data-testid='poll-slot-health-unknown']",
+               "Your calendar could not be checked"
+             )
+
+      request_confirm(view, slot)
+
+      assert has_element?(
+               view,
+               "#confirm-slot-modal [data-testid='confirm-slot-unknown']",
+               "Your calendar could not be checked"
+             )
+
+      assert has_element?(view, "#confirm-slot-modal [data-testid='confirm-slot']")
+    end
+
+    test "the confirmation says the calendar is still being checked until it answers",
+         %{conn: conn, user: user} do
+      %{poll: poll, slot: slot} = open_poll(user)
+      test_pid = self()
+
+      stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, _to ->
+        send(test_pid, {:fetching, self()})
+
+        receive do
+          :answer -> {:ok, []}
+        end
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+      select_poll(view, poll)
+      assert_receive {:fetching, fetcher}, 5_000
+      request_confirm(view, slot)
+
+      assert has_element?(view, "#confirm-slot-modal [data-testid='confirm-slot-checking']")
+      refute has_element?(view, "[data-testid='confirm-slot-unknown']")
+      refute has_element?(view, "[data-testid='poll-slot-health-unknown']")
+
+      send(fetcher, :answer)
+      await_slot_health(view)
+
+      refute has_element?(view, "[data-testid='confirm-slot-checking']")
+      refute has_element?(view, "[data-testid='confirm-slot-unknown']")
+    end
+
+    # A check task that exits leaves no answer for any time.
+    test "a time the check gave no answer for is said to be unchecked" do
+      start_time = ~U[2027-01-12 10:00:00Z]
+
+      html =
+        render_component(&ConfirmSlotModal.confirm_slot_modal/1,
+          poll: %{title: "Sync", timezone: "Etc/UTC"},
+          slot: %{
+            id: "slot-1",
+            start_time: start_time,
+            end_time: DateTime.add(start_time, 1, :hour)
+          },
+          slot_health: %{},
+          checking?: false,
+          time_format: nil,
+          myself: %Phoenix.LiveComponent.CID{cid: 1}
+        )
+
+      assert html =~ ~s(data-testid="confirm-slot-unknown")
+    end
+
+    test "the form says once, not under each time, that the calendar could not be checked",
+         %{conn: conn} do
+      TestMocks.setup_calendar_mocks(result: {:error, :all_calendars_unavailable})
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/polls")
+      view |> element("button", "New poll") |> render_click()
+      view |> element("button", "Add time") |> render_click()
+      view |> element("button", "Add time") |> render_click()
+
+      date = Date.utc_today() |> Date.add(7) |> Date.to_iso8601()
+
+      view
+      |> form("form[phx-submit='create_poll']", %{"poll" => %{"title" => "Sync"}})
+      |> render_change(%{
+        "poll" => %{"slots" => %{"0" => "#{date}T09:00", "1" => "#{date}T14:00"}}
+      })
+
+      html = render_async(view)
+
+      assert [_before, _after] = String.split(html, "Your calendar could not be checked")
+      assert has_element?(view, "[data-testid='poll-form-calendar-unknown']")
+      refute has_element?(view, "[data-testid='poll-slot-conflict-warning']")
     end
   end
 end

@@ -104,7 +104,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
         socket
 
       ranges == [] ->
-        assign(socket, checked_ranges: [], conflict_keys: MapSet.new())
+        assign(socket, checked_ranges: [], conflict_keys: MapSet.new(), calendar_unread?: false)
 
       true ->
         user_id = socket.assigns.current_user.id
@@ -114,7 +114,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesState do
         |> assign(:checked_ranges, ranges)
         |> start_async(
           :calendar_conflicts,
-          Tasks.with_context(fn -> SlotWarnings.conflict_keys(user_id, draft_id, ranges) end)
+          Tasks.with_context(fn -> SlotWarnings.calendar_check(user_id, draft_id, ranges) end)
         )
     end
   end

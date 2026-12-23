@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
   alias TymeslotWeb.Dashboard.Polls.PollEditor
   alias TymeslotWeb.Dashboard.Polls.PollInvite
   alias TymeslotWeb.Dashboard.Polls.PollShareLink
+  alias TymeslotWeb.Dashboard.Polls.SlotWarnings
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   @responses [:yes, :if_need_be, :no]
@@ -177,6 +178,11 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
         {dgettext("dashboard_polls", "Checking your calendar for conflicts…")}
       </p>
 
+      <SlotWarnings.unread_notice
+        :if={@open? && !@slot_health_loading && unread_slot?(@poll, @slot_health)}
+        data-testid="poll-slot-health-unknown"
+      />
+
       <p class="text-token-sm text-tymeslot-600" data-testid="poll-respondent-count">
         {dngettext(
           "dashboard_polls",
@@ -213,7 +219,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
           votes={@votes}
           counts={Map.get(@tallies, slot.id, empty_counts())}
           participant_count={@participant_count}
-          health={Map.get(@slot_health, slot.id, :ok)}
+          health={Map.get(@slot_health, slot.id, :unknown)}
           slot_error={Map.get(@slot_errors, slot.id)}
           timezone={@poll.timezone}
           time_format={@time_format}
@@ -337,6 +343,11 @@ defmodule TymeslotWeb.Dashboard.Polls.PollResults do
       do: dgettext("dashboard_polls", "Voting closes %{on_deadline}", on_deadline: on_deadline),
       else: dgettext("dashboard_polls", "Voting closed %{on_deadline}", on_deadline: on_deadline)
   end
+
+  # A time without an answer was not checked either: the check's task exiting
+  # leaves none at all.
+  defp unread_slot?(poll, slot_health),
+    do: Enum.any?(poll.time_slots, &(Map.get(slot_health, &1.id, :unknown) == :unknown))
 
   # --- Slot summary card ---
 
