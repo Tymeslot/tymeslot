@@ -174,16 +174,8 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
   """
   @spec headline(map(), pos_integer()) :: String.t()
   def headline(assigns, count) do
-    case {ConfirmationText.status(assigns), SeriesSettings.package?(assigns[:meeting_type])} do
-      {:held, true} ->
-        dngettext(
-          "booking_series",
-          "Your request for the package of %{count} date has been sent",
-          "Your request for the package of %{count} dates has been sent",
-          count
-        )
-
-      {_booked, true} ->
+    cond do
+      SeriesSettings.package?(assigns[:meeting_type]) ->
         dngettext(
           "booking_series",
           "Your package of %{count} date is booked",
@@ -191,7 +183,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
           count
         )
 
-      {:held, false} ->
+      ConfirmationText.status(assigns) == :held ->
         dngettext(
           "booking_series",
           "Your request for %{count} session has been sent",
@@ -199,7 +191,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
           count
         )
 
-      {_booked, false} ->
+      true ->
         dngettext("booking_series", "%{count} session booked", "%{count} sessions booked", count)
     end
   end

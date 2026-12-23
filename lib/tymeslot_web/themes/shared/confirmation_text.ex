@@ -50,13 +50,11 @@ defmodule TymeslotWeb.Themes.Shared.ConfirmationText do
 
   @doc """
   Whether the step adds how to change the booking. A package's dates cannot
-  be moved, so a booked one has nothing to add; its request can still be
-  withdrawn.
+  be moved, so it has nothing to add.
   """
   @spec change_note?(map()) :: boolean()
   def change_note?(assigns) do
-    follow_ups?(assigns) and
-      (pending?(assigns) or not SeriesSettings.package?(assigns[:meeting_type]))
+    follow_ups?(assigns) and not SeriesSettings.package?(assigns[:meeting_type])
   end
 
   @doc """

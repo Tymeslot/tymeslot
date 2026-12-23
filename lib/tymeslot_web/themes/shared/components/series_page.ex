@@ -11,7 +11,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
   one action for the whole series behind a confirmation step: "Cancel all
   remaining sessions", or "Withdraw request" while the host has not
   answered. A package is worded as one, in dates; its dates have no links
-  of their own, since they are only given up together. The events are `TymeslotWeb.Themes.Core.SeriesManagement`'s.
+  of their own, since they are only given up together. The events are
+  `TymeslotWeb.Themes.Core.SeriesManagement`'s.
 
   The markup carries the `manage-page__*` classes of the default meeting
   pages (`manage-pages.css`) and the session list of `series.css`, both
@@ -196,7 +197,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
       role="alert"
       data-testid="series-confirm"
     >
-      {withdraw_question(@package, @held)}
+      {withdraw_question(@held)}
     </p>
     <div class="manage-page__actions">
       <button
@@ -297,16 +298,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
     )
   end
 
-  defp withdraw_question(true, count) do
-    dngettext(
-      "booking_series",
-      "Withdraw your request for the package of %{count} date? This can't be undone.",
-      "Withdraw your request for the package of %{count} dates? This can't be undone.",
-      count
-    )
-  end
-
-  defp withdraw_question(false, count) do
+  # Never a package's: a group type cannot be approval-gated.
+  defp withdraw_question(count) do
     dngettext(
       "booking_series",
       "Withdraw your request for %{count} session? This can't be undone.",

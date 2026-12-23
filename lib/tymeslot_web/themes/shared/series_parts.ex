@@ -88,17 +88,8 @@ defmodule TymeslotWeb.Themes.Shared.SeriesParts do
   dates".
   """
   @spec submit_label(map() | nil, pos_integer()) :: String.t()
-  def submit_label(%{series_mode: :package} = package, count) do
-    if Approval.required?(package),
-      do:
-        dngettext(
-          "booking_series",
-          "Request %{count} date",
-          "Request all %{count} dates",
-          count
-        ),
-      else: dngettext("booking_series", "Book %{count} date", "Book all %{count} dates", count)
-  end
+  def submit_label(%{series_mode: :package}, count),
+    do: dngettext("booking_series", "Book %{count} date", "Book all %{count} dates", count)
 
   def submit_label(meeting_type, count) do
     if Approval.required?(meeting_type),
