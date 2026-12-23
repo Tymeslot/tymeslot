@@ -3,7 +3,9 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
   Which of the organiser's accounts the calendar's sync banner names, and
   why:
 
-    * `:reauth`: the account needs signing in again;
+    * `:reauth`: the account needs signing in again, or the system paused it
+      (`Tymeslot.Integrations.Calendar.SystemPause`): it is not synced until
+      its owner acts;
     * `:unreachable`: its sync has kept failing or been discarded while the
       calendar was open (`failed_ids`, which the caller fills only once a
       failure persists, since one failed attempt is usually retried);
@@ -15,6 +17,7 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
   """
 
   alias Tymeslot.CalendarGrid.EventPayload
+  alias Tymeslot.Integrations.Calendar.SystemPause
 
   @type kind :: :reauth | :unreachable | :waiting
   @type problem :: %{
@@ -48,10 +51,9 @@ defmodule Tymeslot.CalendarGrid.SyncProblems do
     end)
   end
 
-  defp kind(%{needs_reauth: true}, _failed_ids, _titles), do: :reauth
-
-  defp kind(%{id: id}, failed_ids, titles) do
+  defp kind(%{id: id} = integration, failed_ids, titles) do
     cond do
+      SystemPause.awaiting_owner?(integration) -> :reauth
       MapSet.member?(failed_ids, id) -> :unreachable
       titles != [] -> :waiting
       true -> nil

@@ -575,3 +575,23 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
 msgstr ""
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr ""
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, switch it off or remove it, because Tymeslot will not offer a time it cannot check against this calendar. Nothing has been deleted, and your existing bookings are not affected."
+msgstr ""
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr ""

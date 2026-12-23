@@ -6,8 +6,9 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryElection do
 
   When the primary stops being usable (it was deleted, switched off by its
   owner, or paused for being unhealthy), `elect_next/2` promotes the newest
-  integration that is active, not waiting to be reconnected, and bookable (not
-  read-only), or clears the primary when none qualifies.
+  integration that is active, not paused by the system, not waiting to be
+  reconnected, and bookable (not read-only), or clears the primary when none
+  qualifies.
 
   When an integration becomes usable (it was created, switched on, or
   reconnected), `adopt_if_vacant/1` makes it the primary if it is bookable,
@@ -30,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryElection do
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Primary
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
 
@@ -95,7 +97,7 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryElection do
     candidates =
       user_id
       |> IntegrationLookup.list_active_calendar_integrations()
-      |> Enum.reject(&(&1.id in exclude_ids or &1.needs_reauth))
+      |> Enum.reject(&(&1.id in exclude_ids or SystemPause.awaiting_owner?(&1)))
       |> BookingEligibility.filter_bookable()
       |> Enum.sort(&newer?/2)
 
@@ -121,8 +123,9 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryElection do
   A read-only integration is never adopted: it blocks time but refuses every
   write. Nor is one waiting to be reconnected, which `elect_next/2` would
   pass over too: its writes fail until its owner reconnects it, and the
-  reconnect clears the flag before adopting. Whether `integration` is still active is checked on the stored row
-  by `Calendar.Primary.set_primary_calendar_integration/2`, so a struct read
+  reconnect clears the flag before adopting. Whether `integration` is still
+  active and not paused is checked on the stored row by
+  `Calendar.Primary.set_primary_calendar_integration/2`, so a struct read
   before the lock cannot adopt a calendar paused since.
 
   The decision reads the stored primary row, not a decrypted one: a primary

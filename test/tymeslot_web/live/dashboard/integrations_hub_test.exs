@@ -102,6 +102,33 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubTest do
       refute html =~ "bg-red-500"
     end
 
+    test "surfaces a calendar the system paused, with what it does to the booking page",
+         %{conn: conn, user: user} do
+      paused_at = DateTime.utc_now(:second)
+
+      insert(:calendar_integration, user: user, name: "Work", paused_by_system_at: paused_at)
+
+      insert(:calendar_integration,
+        user: user,
+        name: "Office",
+        provider: "exchange",
+        paused_by_system_at: paused_at
+      )
+
+      insert(:calendar_integration, user: user, name: "Old", is_active: false)
+
+      {:ok, view, html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      # The banner counts both and names the first; "Old", switched off by its
+      # owner, is not among them.
+      assert html =~ "2 connections need attention"
+      assert html =~ "Office is paused after repeated failures."
+
+      html = render(view)
+      assert html =~ "so your booking page offers no times. Reconnect it to resume"
+      assert html =~ "Only the events already known from it block times."
+    end
+
     test "surfaces an unhealthy calendar with a banner, a jump link and a tab dot",
          %{conn: conn, user: user} do
       integration =

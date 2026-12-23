@@ -2,6 +2,10 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
   @moduledoc """
   Email telling a user that an integration has been automatically paused, and
   how many days it had been failing by then, in the user's own language.
+
+  For a calendar the availability check counts on, it also says what the pause
+  does to their booking page: that no times are offered, or that only the
+  events known so far block (`SystemPause.effect/1`).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -11,6 +15,8 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
   alias Swoosh.Email
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Emails.Shared.{IntegrationLabels, IntegrationNotice}
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.SystemPause
 
   @doc "The email, addressed and rendered in the recipient's locale."
   @spec render(
@@ -27,6 +33,7 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
 
   defp copy(integration, kind, days) do
     name = IntegrationLabels.integration_name(integration, kind)
+    effect = if kind == :calendar, do: SystemPause.effect(integration), else: :none
 
     %{
       subject: subject(kind),
@@ -53,18 +60,11 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
           integration: name
         ),
       happening_heading: dgettext("emails_integrations", "What's happening?"),
-      happening:
-        {dngettext(
-           "emails_integrations",
-           "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
-           "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
-           days,
-           integration: name
-         ), name},
+      happening: {happening(effect, name, days), name},
       next_heading: dgettext("emails_integrations", "How do I bring it back?"),
       next: [
         dgettext("emails_integrations", "Open your integration settings"),
-        reconnect_step(),
+        resume_step(integration),
         dgettext(
           "emails_integrations",
           "If you no longer need this integration, you can simply remove it"
@@ -78,6 +78,60 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
           "This is the only paused-integration notification you'll receive for this integration. Reactivating it will reset the health monitor."
         )
     }
+  end
+
+  defp happening(:closes_booking_page, name, _days),
+    do:
+      dgettext(
+        "emails_integrations",
+        "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, switch it off or remove it, because Tymeslot will not offer a time it cannot check against this calendar. Nothing has been deleted, and your existing bookings are not affected.",
+        integration: name
+      )
+
+  defp happening(:keeps_known_events, name, _days),
+    do:
+      dgettext(
+        "emails_integrations",
+        "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected.",
+        integration: name
+      )
+
+  defp happening(:none, name, days),
+    do:
+      dngettext(
+        "emails_integrations",
+        "Your %{integration} integration has been failing connection checks for at least %{count} day. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
+        "Your %{integration} integration has been failing connection checks for at least %{count} days. We've paused it so it stops consuming resources and stops generating noise. Nothing has been deleted: your settings, calendar selections, and history are all preserved.",
+        days,
+        integration: name
+      )
+
+  # A calendar the system paused still shows as switched on, so it is resumed
+  # by switching it off and on; a subscription has no Reconnect button, and a
+  # dead link is replaced by subscribing again.
+  defp resume_step(integration) do
+    cond do
+      not SystemPause.paused?(integration) -> reconnect_step()
+      ProviderConfig.subscription?(integration.provider) -> resubscribe_step()
+      true -> reconnect_calendar_step()
+    end
+  end
+
+  defp resubscribe_step,
+    do:
+      dgettext(
+        "emails_integrations",
+        "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+      )
+
+  defp reconnect_calendar_step do
+    action = dgettext("emails_integrations", "Reconnect")
+
+    {dgettext(
+       "emails_integrations",
+       "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed",
+       action: action
+     ), action}
   end
 
   defp reconnect_step do

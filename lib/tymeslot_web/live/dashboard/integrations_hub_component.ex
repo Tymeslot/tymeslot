@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingPayments
@@ -217,9 +218,26 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
       :ok ->
         stuck_attention(Map.get(stuck_changes, integration.id), integration, tab)
 
-      _paused ->
-        []
+      :paused ->
+        paused_attention(integration, tab)
     end
+  end
+
+  # One the owner switched off themselves is no news to them; one the system
+  # paused is, until they act on it.
+  defp paused_attention(integration, tab) do
+    if SystemPause.paused?(integration),
+      do: [
+        %{
+          tab: tab,
+          severity: :warning,
+          message:
+            dgettext("dashboard_integrations", "%{name} is paused after repeated failures.",
+              name: integration.name
+            )
+        }
+      ],
+      else: []
   end
 
   # CalDAV changes made in Tymeslot that the server kept refusing are no

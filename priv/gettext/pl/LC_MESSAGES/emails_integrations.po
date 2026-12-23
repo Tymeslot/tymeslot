@@ -583,3 +583,23 @@ msgstr "Integrację %{integration} nadal trzeba połączyć ponownie"
 #, elixir-autogen, elixir-format
 msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
 msgstr "Integracja %{integration} przestała działać tydzień temu i nadal trzeba ją połączyć ponownie."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr "Kliknij %{action} i podaj nowe dane logowania albo wyłącz integrację i włącz ją ponownie, jeśli przyczyna problemu została już usunięta"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr "Jeśli link do kalendarza znów działa, wyłącz integrację i włącz ją ponownie. W przeciwnym razie usuń ją i zasubskrybuj kalendarz, podając nowy link"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, switch it off or remove it, because Tymeslot will not offer a time it cannot check against this calendar. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot nie mógł odczytać danych z integracji %{integration}, więc przestał próbować. Strona rezerwacji nie będzie oferować terminów, dopóki nie połączysz tej integracji ponownie, nie wyłączysz jej lub nie usuniesz, ponieważ Tymeslot nie zaproponuje terminu, którego nie może sprawdzić w tym kalendarzu. Nic nie zostało usunięte, a istniejące rezerwacje pozostają bez zmian."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot nie mógł odczytać danych z integracji %{integration}, więc przestał próbować. Strona rezerwacji nadal działa, ale terminy blokują tylko te wydarzenia z tego kalendarza, które Tymeslot już znał. Wydarzenia dodane później nie są uwzględniane, a nowe rezerwacje nie są w nim zapisywane. Nic nie zostało usunięte, a istniejące rezerwacje pozostają bez zmian."

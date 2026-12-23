@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.HealthCheck
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCard
@@ -199,7 +200,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
           provider={@integration.provider}
           integration_id={@integration.id}
           myself={@myself}
-          variant={(@integration.needs_reauth && :attention) || :normal}
+          variant={if SystemPause.awaiting_owner?(@integration), do: :attention, else: :normal}
         />
       </:actions>
       <:end_actions>
@@ -238,7 +239,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   # integration through `reconnect_oauth`, everything else opens the CalDAV
   # reconnect modal.
   # `variant` picks the tile style: `:attention` when the integration needs
-  # re-authentication, `:normal` otherwise (see `reconnect_button_class/1`).
+  # re-authentication or the system paused it, `:normal` otherwise (see
+  # `reconnect_button_class/1`).
   attr :provider, :string, required: true
   attr :integration_id, :any, required: true
   attr :myself, :any, required: true
@@ -292,9 +294,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
   # Retrying resets the changes for the next sync to send, so it is offered
   # only while syncs run: not while the calendar waits to be reconnected or
   # is paused.
-  defp retry_offered?(%{needs_reauth: true}, _stuck), do: false
   defp retry_offered?(%{is_active: false}, _stuck), do: false
-  defp retry_offered?(_integration, stuck), do: stuck != nil
+
+  defp retry_offered?(integration, stuck),
+    do: stuck != nil and not SystemPause.awaiting_owner?(integration)
 
   @doc """
   Builds a one-line human summary for a calendar integration: account
@@ -331,6 +334,10 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConnectionRow do
       :ok -> {:success, dgettext("dashboard_calendar_settings", "Healthy")}
     end
   end
+
+  # A calendar the system paused is not checked; its card's notice says what
+  # that does to the booking page.
+  defp conflict_segment(%{paused_by_system_at: %DateTime{}}, _calendar_list), do: nil
 
   defp conflict_segment(%{is_active: true}, calendar_list) when calendar_list != [] do
     selected = Enum.count(calendar_list, & &1.selected)

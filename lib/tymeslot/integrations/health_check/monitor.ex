@@ -308,6 +308,15 @@ defmodule Tymeslot.Integrations.HealthCheck.Monitor do
   end
 
   @doc """
+  Whether the probe itself is failing, as opposed to an integration held
+  `:unhealthy` by a streak of failed syncs, or still recovering, while its
+  probe passes: any passing probe zeroes `failures`.
+  """
+  @spec probe_failing?(%{:failures => non_neg_integer(), optional(atom()) => term()}) ::
+          boolean()
+  def probe_failing?(%{failures: failures}), do: failures >= @failure_threshold
+
+  @doc """
   Determines the health status from the failure and success counts and the
   status the integration held before this probe.
 

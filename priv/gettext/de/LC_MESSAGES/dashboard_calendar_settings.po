@@ -454,3 +454,18 @@ msgstr "Termintypen ohne festgelegten Kalender tragen Buchungen jetzt in diesen 
 #, elixir-autogen, elixir-format
 msgid "This calendar cannot take bookings."
 msgstr "In diesen Kalender können keine Buchungen eingetragen werden."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume, or switch it off to offer times without it."
+msgstr "Nach wiederholten Fehlern pausiert, daher bietet Ihre Buchungsseite keine Zeiten an. Verbinden Sie den Kalender erneut, um ihn wieder zu nutzen, oder schalten Sie ihn aus, um Zeiten ohne ihn anzubieten."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
+msgstr "Nach wiederholten Fehlern pausiert. Sobald der Kalender wieder funktioniert, schalten Sie ihn aus und wieder ein, um ihn weiter zu nutzen."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
+msgstr "Nach wiederholten Fehlern pausiert. Nur die bereits bekannten Ereignisse aus diesem Kalender blockieren Zeiten. Sobald er wieder funktioniert, schalten Sie ihn aus und wieder ein, um ihn weiter zu nutzen."

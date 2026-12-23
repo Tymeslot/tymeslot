@@ -38,6 +38,7 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
   alias Tymeslot.Integrations.Calendar.Outlook.EventMapper
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Video.EventDetails
@@ -590,17 +591,15 @@ defmodule Tymeslot.CalendarGrid.EventCreation do
   # sending a flash — this runs in a Task whose mailbox the LiveView never
   # reads. The web layer maps the flag to a flash.
   #
-  # An integration already flagged (its provider refused the credentials) gets
-  # the same signal: the booking client never writes to a flagged integration,
-  # so the event the user just created landed in another of their calendars,
-  # and reconnecting is the only thing that puts the one they picked back.
+  # An integration already flagged (its provider refused the credentials) or
+  # paused by the system gets the same signal: the booking client never writes
+  # to either, so the event the user just created landed in another of their
+  # calendars, and the one they picked is not back until they act.
   defp lookup_integration_metadata(integration_id) do
     case CalendarIntegrationQueries.get(integration_id) do
-      {:ok, %{needs_reauth: true} = integration} ->
-        {integration.provider, integration.default_booking_calendar_id, true}
-
       {:ok, integration} ->
-        {integration.provider, integration.default_booking_calendar_id, false}
+        {integration.provider, integration.default_booking_calendar_id,
+         SystemPause.awaiting_owner?(integration)}
 
       {:error, :requires_reencryption, integration} ->
         ReauthHandling.flag(:calendar, integration)

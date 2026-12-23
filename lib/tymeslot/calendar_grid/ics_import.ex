@@ -432,7 +432,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   defp owned_active_integration(user_id, integration_id) do
     case CalendarIntegrationQueries.get_for_user(integration_id, user_id) do
-      {:ok, %{is_active: true} = integration} -> {:ok, integration}
+      {:ok, %{is_active: true, paused_by_system_at: nil} = integration} -> {:ok, integration}
       _missing_or_inactive -> {:error, :not_found}
     end
   end

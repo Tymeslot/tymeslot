@@ -451,3 +451,18 @@ msgstr "Los tipos de reunión sin calendario asignado ahora agregan sus reservas
 #, elixir-autogen, elixir-format
 msgid "This calendar cannot take bookings."
 msgstr "Este calendario no admite reservas."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume, or switch it off to offer times without it."
+msgstr "En pausa tras varios fallos seguidos, así que tu página de reservas no ofrece horarios. Vuelve a conectarlo para reanudarlo, o desactívalo para ofrecer horarios sin tenerlo en cuenta."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
+msgstr "En pausa tras varios fallos seguidos. Cuando vuelva a funcionar, desactívalo y vuelve a activarlo para reanudarlo."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
+msgstr "En pausa tras varios fallos seguidos. Solo bloquean horarios los eventos de este calendario que ya se conocían. Cuando vuelva a funcionar, desactívalo y vuelve a activarlo para reanudarlo."

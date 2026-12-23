@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.Offer
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
@@ -538,12 +539,15 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
       refute "2:00 PM" in offered(ctx.profile, ctx.date, "30min")
     end
 
-    test "frees a calendar's times at once when its connection is paused", ctx do
+    test "offers no times at once when the system pauses its connection", ctx do
       refute "2:00 PM" in offered(ctx.profile, ctx.date, "30min")
 
-      {:ok, %{is_active: false}} = Management.pause_integration(ctx.integration)
+      {:ok, %{is_active: true}} = Management.pause_integration(ctx.integration)
 
-      assert "2:00 PM" in offered(ctx.profile, ctx.date, "30min")
+      request = %{profile: ctx.profile, user_timezone: "Etc/UTC", meeting_type: nil}
+
+      assert {:error, _unreadable} =
+               Offer.slots_for_date(request, Date.to_iso8601(ctx.date), "30min")
     end
 
     test "frees a calendar's times at once when it is switched off", ctx do

@@ -227,6 +227,16 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
         :ok
 
+      # Paused by the system: what a probe finds changes nothing until the
+      # owner acts.
+      {:ok, %{paused_by_system_at: %DateTime{}}} ->
+        Logger.debug("Skipping health check for integration paused by the system",
+          type: type,
+          integration_id: id
+        )
+
+        :ok
+
       {:ok, integration} ->
         # Step 2: Use Assessor to test the integration
         {check_result, _duration} = Assessor.assess(type, integration)

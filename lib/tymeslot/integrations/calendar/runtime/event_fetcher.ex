@@ -92,10 +92,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   # "an unread calendar is not an empty calendar" policy lives once in
   # `FetchAggregate`; this function only classifies raw results and logs the
   # outcome for this call site. An integration whose credentials no longer
-  # decrypt was never fetched, and counts as a calendar that could not be read.
+  # decrypt, or that the system paused, was never fetched, and counts as a
+  # calendar that could not be read.
   defp resolve_availability_fetch(results, unreadable_ids, user_id) do
     unreadable =
-      Enum.map(unreadable_ids, &{:error, :credentials_undecryptable, {:integration, &1}})
+      Enum.map(unreadable_ids, &{:error, :integration_unreadable, {:integration, &1}})
 
     client_count = length(results) + length(unreadable)
 

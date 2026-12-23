@@ -583,3 +583,23 @@ msgstr "Вашу інтеграцію %{integration} усе ще потрібн�
 #, elixir-autogen, elixir-format
 msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
 msgstr "Ваша інтеграція %{integration} перестала працювати тиждень тому, і її все ще потрібно перепідключити."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr "Натисніть %{action} і введіть нові облікові дані або вимкніть інтеграцію й увімкніть її знову, якщо причину проблеми вже усунено"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr "Якщо посилання на календар знову працює, вимкніть інтеграцію й увімкніть її знову. В іншому разі видаліть її та підпишіться за новим посиланням"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, switch it off or remove it, because Tymeslot will not offer a time it cannot check against this calendar. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot не міг отримати дані з вашої інтеграції %{integration}, тому припинив спроби. Ваша сторінка бронювання не пропонуватиме слотів, доки ви не перепідключите, не вимкнете або не видалите цю інтеграцію, бо Tymeslot не пропонує час, який не може звірити з цим календарем. Нічого не видалено, і наявних бронювань це не стосується."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot не міг отримати дані з вашої інтеграції %{integration}, тому припинив спроби. Ваша сторінка бронювання й далі працює, але час блокують лише ті події з цього календаря, про які Tymeslot уже знав. Усього, що додано до календаря відтоді, Tymeslot не бачить, а нові бронювання до нього не вносяться. Нічого не видалено, і наявних бронювань це не стосується."

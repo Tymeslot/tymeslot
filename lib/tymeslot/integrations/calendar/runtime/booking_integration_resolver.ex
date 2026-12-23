@@ -15,19 +15,21 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver do
   4. Finally, any integration is used.
 
   Every tier applies the same test, `booking_target?/1`: the integration is
-  active, its credentials have not been refused (`needs_reauth`), and its
-  provider accepts writes. Read-only integrations (a subscribed feed) can
-  block availability but can never receive a booking, so resolving one would
-  hand the booking flow an integration that builds no client; see
+  active, not paused by the system (`SystemPause`), its credentials have not
+  been refused (`needs_reauth`), and its provider accepts writes. Read-only
+  integrations (a subscribed feed) can block availability but can never
+  receive a booking, so resolving one would hand the booking flow an
+  integration that builds no client; see
   `Tymeslot.Integrations.Calendar.BookingEligibility`. A flagged integration
-  stays active so the dashboard, the health probe and the token refresh sweep
-  keep seeing it, but every write against it fails, retries, and alerts the
+  stays active so the dashboard and the token refresh sweep keep seeing it,
+  but every write against it fails, retries, and alerts the
   owner, while a working calendar sits unused.
   """
 
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Primary
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
@@ -144,10 +146,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver do
 
   # The one answer to "can this integration take the booking?", asked by every
   # tier above. Paused and flagged integrations are both excluded here and
-  # nowhere else: they stay listed for the dashboard, the health probe and the
-  # token refresh sweep, which are what get a flagged one reconnected.
+  # nowhere else: they stay listed for the dashboard and the token refresh
+  # sweep, and one paused by the system for the availability read too.
   defp booking_target?(%{is_active: true, needs_reauth: false} = integration),
-    do: BookingEligibility.bookable?(integration)
+    do: not SystemPause.paused?(integration) and BookingEligibility.bookable?(integration)
 
   defp booking_target?(_integration), do: false
 end

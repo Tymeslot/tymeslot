@@ -41,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
   alias Tymeslot.Integrations.Calendar.Connection
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
+  alias Tymeslot.Integrations.Calendar.PrimaryElection
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
   alias Tymeslot.Integrations.Telemetry
@@ -287,6 +288,7 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
       # refuse the reconnected integration until it times out.
       {:ok, updated} ->
         Connection.reset_host_breaker(updated)
+        adopt_if_vacant(updated)
         Telemetry.reconnected(:calendar, updated.provider)
         {:ok, updated}
 
@@ -297,6 +299,16 @@ defmodule Tymeslot.Integrations.Calendar.Reconnection do
         {:error, :not_found}
     end
   end
+
+  # A calendar the system paused gave up its place as the primary, and nothing
+  # may have taken it. An inactive one is adopted when it is switched back on.
+  defp adopt_if_vacant(%CalendarIntegrationSchema{is_active: true} = integration) do
+    PrimaryElection.under_lock(integration.user_id, fn ->
+      PrimaryElection.adopt_if_vacant(integration)
+    end)
+  end
+
+  defp adopt_if_vacant(_inactive), do: :ok
 
   defp apply_account_change(%CalendarIntegrationSchema{} = integration, params, discover) do
     case discover.(

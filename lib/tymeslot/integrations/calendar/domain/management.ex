@@ -141,12 +141,15 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   @doc """
-  Pauses an active integration: sets it inactive, never the other way round,
-  and when it was the user's primary calendar elects the next one (see
+  Pauses an active integration on the system's behalf, because it can no
+  longer be read: marks it (`Tymeslot.Integrations.Calendar.SystemPause`),
+  leaving it active so that it goes on counting for availability, and when it
+  was the user's primary calendar elects the next one (see
   `Tymeslot.Integrations.Calendar.PrimaryElection`), under the same lock as
-  a user's own toggle. For the system pausing an unhealthy integration.
+  a user's own toggle.
 
-  An integration already inactive stays inactive.
+  Acts on the row as it stands: one its owner has switched off is left as it
+  is.
   """
   @spec pause_integration(CalendarIntegrationSchema.t()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, any()}
@@ -154,8 +157,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     PrimaryElection.under_lock(integration.user_id, fn ->
       primary_id = PrimaryElection.stored_primary_id(integration.user_id)
 
-      # Only ever `false`: whatever the struct says, this never activates.
-      case deactivate_stored(integration) do
+      case mark_stored(integration) do
         {:ok, %{id: id, user_id: user_id} = paused} when id == primary_id ->
           PrimaryElection.elect_next(user_id, [id])
           paused
@@ -193,10 +195,10 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     end
   end
 
-  defp deactivate_stored(integration) do
+  defp mark_stored(integration) do
     case CalendarIntegrationQueries.reload(integration) do
       nil -> {:error, :not_found}
-      stored -> CalendarIntegrationActivationQueries.deactivate(stored)
+      stored -> CalendarIntegrationActivationQueries.mark_paused_by_system(stored)
     end
   end
 

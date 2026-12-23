@@ -478,14 +478,16 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   # A Google push channel watches the calendar bookings went to before, so
   # another has to be registered (`CalendarIntegrationSchema.changeset/2`). The
   # choice stands whether or not that can be queued: the daily renewal run
-  # finds the channel expired too. An integration out of use, or waiting for
-  # its owner to reconnect it, is left to that run or the reconnect.
+  # finds the channel expired too. An integration out of use, paused by the
+  # system or waiting for its owner to reconnect it, is left to that run or
+  # the reconnect.
   defp request_new_channel(
          {:ok,
           %{
             provider: "google",
             is_active: true,
             needs_reauth: false,
+            paused_by_system_at: nil,
             google_channel_id: channel_id,
             google_channel_expires_at: %DateTime{} = expires_at
           } = updated} = ok

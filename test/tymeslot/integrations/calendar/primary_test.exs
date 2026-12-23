@@ -180,7 +180,7 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryTest do
   end
 
   describe "pausing a calendar" do
-    test "pauses the primary read before it was switched back on, and hands the role on",
+    test "marks the primary read before it was switched back on, and hands the role on",
          %{user: user} do
       other = insert(:calendar_integration, user: user, provider: "caldav")
 
@@ -192,7 +192,7 @@ defmodule Tymeslot.Integrations.Calendar.PrimaryTest do
       assert {:ok, _paused} =
                Management.pause_integration(%{primary | is_active: false})
 
-      refute Repo.reload!(primary).is_active
+      assert %{is_active: true, paused_by_system_at: %DateTime{}} = Repo.reload!(primary)
       assert stored_primary_id(user) == other.id
     end
   end

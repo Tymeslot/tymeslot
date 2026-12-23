@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           default_booking_calendar_id: String.t() | nil,
           verify_ssl: boolean(),
           is_active: boolean(),
+          paused_by_system_at: DateTime.t() | nil,
           all_events_busy: boolean(),
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
@@ -118,6 +119,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # drop the column on the apparent grounds that nothing reads it.
     field(:verify_ssl, :boolean, default: true)
     field(:is_active, :boolean, default: true)
+    # When the system gave up on reading this calendar, until its owner
+    # reconnects it or switches it off; see `SystemPause`. The row stays
+    # active meanwhile. Never cast.
+    field(:paused_by_system_at, :utc_datetime)
     # A subscription (`ics_url`) whose events all block availability, even
     # those its feed marks free: holiday feeds mark every event that way. Read
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
@@ -469,7 +474,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   end
 
   @doc """
-  Changeset for flipping `is_active`.
+  Changeset for flipping `is_active`, which ends a pause by the system
+  (`SystemPause`) either way.
 
   Carries the same uniqueness declarations as `changeset/2`, because both
   partial indexes are predicated on `is_active = true`: reactivating a row moves
@@ -480,7 +486,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   @spec activation_changeset(t(), boolean()) :: Ecto.Changeset.t()
   def activation_changeset(%__MODULE__{} = integration, is_active) do
     integration
-    |> change(%{is_active: is_active})
+    |> change(%{is_active: is_active, paused_by_system_at: nil})
     |> unique_constraint([:user_id, :provider, :provider_account_id],
       name: @account_index,
       message: dgettext_noop("errors", "an integration for this account already exists")
