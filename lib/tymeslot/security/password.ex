@@ -40,7 +40,9 @@ defmodule Tymeslot.Security.Password do
 
   @spec hash_password(String.t()) :: String.t()
   def hash_password(password) when is_binary(password) do
-    Argon2.hash_pwd_salt(password, argon2_opts())
+    # The library returns a tuple for `format: :report`, so the match is what
+    # tells Dialyzer that these options always give a string.
+    <<_hash::binary>> = Argon2.hash_pwd_salt(password, argon2_opts())
   end
 
   @spec verify_password(String.t(), String.t()) :: boolean()
