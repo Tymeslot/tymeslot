@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncStatus do
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.SyncProblems
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Dashboard.Calendar.CalendarSurface
   alias TymeslotWeb.Dashboard.Calendar.Toast
@@ -60,7 +61,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncStatus do
 
     socket.assigns.integrations
     |> CalendarGrid.stale_integrations()
-    |> Enum.reject(&(&1.needs_reauth or MapSet.member?(failing, &1.id)))
+    |> Enum.reject(&(SystemPause.awaiting_owner?(&1) or MapSet.member?(failing, &1.id)))
     |> Enum.reduce(socket, &request(&2, &1.id, :opened))
   end
 
@@ -145,7 +146,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncStatus do
     %{
       sync_problems: problems,
       problem_ids: MapSet.new(problems, & &1.integration_id),
-      reauth_ids: MapSet.new(for(%{needs_reauth: true, id: id} <- assigns.integrations, do: id))
+      reauth_ids:
+        assigns.integrations |> Enum.filter(&SystemPause.awaiting_owner?/1) |> MapSet.new(& &1.id)
     }
   end
 

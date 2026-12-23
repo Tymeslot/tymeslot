@@ -189,8 +189,9 @@ defmodule Tymeslot.Integrations.HealthCheck do
   a green badge and no alert.
 
   Feeding the failure into the same pipeline the probe uses means a streak of
-  them raises the badge, the 48-hour notification and the auto-pause sweep,
-  without touching the deliberate decision that a single failed cycle is not
+  them raises the badge and the 48-hour notification, and for a calendar whose
+  availability is read from what the sync stores, the auto-pause too
+  (`HealthCheck.AutoPause`), without touching the deliberate decision that a single failed cycle is not
   worth retrying to exhaustion or paging an operator over. The streak is
   cleared by the successful sync that follows, via
   `mark_synced_successfully/2`.
@@ -221,6 +222,16 @@ defmodule Tymeslot.Integrations.HealthCheck do
     case IntegrationTypes.queries(type).get(id) do
       {:ok, %{is_active: false}} ->
         Logger.debug("Skipping health check for deactivated integration",
+          type: type,
+          integration_id: id
+        )
+
+        :ok
+
+      # Paused by the system: what a probe finds changes nothing until the
+      # owner acts.
+      {:ok, %{paused_by_system_at: %DateTime{}}} ->
+        Logger.debug("Skipping health check for integration paused by the system",
           type: type,
           integration_id: id
         )

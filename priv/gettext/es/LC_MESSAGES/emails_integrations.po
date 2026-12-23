@@ -575,3 +575,23 @@ msgstr "Todavía hay que volver a conectar tu integración %{integration}"
 #, elixir-autogen, elixir-format
 msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
 msgstr "Tu integración %{integration} dejó de funcionar hace una semana y todavía hay que volver a conectarla."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr "Haz clic en %{action} y escribe datos de acceso nuevos. Si el problema ya está resuelto, también puedes desactivar la integración y volver a activarla."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr "Si el enlace del calendario vuelve a funcionar, desactiva la integración y vuelve a activarla. Si no, elimínala y suscríbete con un enlace nuevo."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot no pudo leer tu integración %{integration}, así que dejó de intentarlo. Tu página de reservas sigue abierta, pero solo bloquean horarios los eventos de este calendario que Tymeslot ya conocía. Lo que se agregó después no se tiene en cuenta, y las reservas nuevas no se agregan a este calendario. No se eliminó nada y tus reservas existentes no se ven afectadas."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot no pudo leer tu integración %{integration}, así que dejó de intentarlo. Tu página de reservas no ofrecerá horarios hasta que vuelvas a conectar la integración, porque Tymeslot no ofrece ningún horario que no pueda comprobar en este calendario. Si tienes otro calendario conectado, también puedes desactivar este o quitarlo. No se eliminó nada y tus reservas existentes no se ven afectadas."

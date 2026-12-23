@@ -290,7 +290,7 @@ defmodule Tymeslot.MeetingTypes do
          :ok <- FixedDates.check_series_settings(stored, changeset),
          {:ok, changeset} <- Slugs.claim_address(changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
-         {:ok, updated} <- MeetingTypeQueries.update_meeting_type(meeting_type, attrs, opts) do
+         {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
       sync_group_capacity(meeting_type, updated)
       {updated, promotion}
     else

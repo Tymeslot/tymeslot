@@ -123,6 +123,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: ["Integration already removed"], recorded: []},
     {Workers.VideoTranscoder,
      expected: ["Video source no longer present"], recorded: ["ffmpeg not available"]},
+    {Workers.CheckOutlookBookingWorker,
+     expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,
      expected: [:event_not_cached, :raw_ical_never_synced, :provider_has_no_event_colour],
      recorded: []},

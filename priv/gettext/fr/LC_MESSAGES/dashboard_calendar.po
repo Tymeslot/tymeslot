@@ -833,3 +833,13 @@ msgstr "Impossible d’enregistrer cette couleur. Veuillez réessayer."
 #, elixir-autogen, elixir-format
 msgid "Colour of %{calendar}"
 msgstr "Couleur : %{calendar}"
+
+#: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
+#, elixir-autogen, elixir-format
+msgid "%{account} is paused after repeated failures. Its events may be out of date."
+msgstr "%{account} est en pause après des échecs répétés. Ses événements ne sont peut-être pas à jour."
+
+#: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
+#, elixir-autogen, elixir-format
+msgid "How to resume it"
+msgstr "Comment le réactiver"

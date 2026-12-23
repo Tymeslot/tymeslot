@@ -124,12 +124,12 @@ defmodule Tymeslot.Integrations.Calendar.ExpiredGoogleGrantTest do
         {"google", :rejected_credentials},
         {"outlook", :expired_grant}
       ] do
-    test "a #{provider} calendar flagged as #{cause} is still refreshed and checked" do
+    test "a #{provider} calendar flagged as #{cause} is still refreshed and checked, but not paused" do
       integration = flagged(unquote(provider), unquote(cause))
 
       assert refreshed?(integration)
       assert checked?(integration)
-      assert pausable?(integration)
+      refute pausable?(integration)
     end
   end
 
@@ -139,7 +139,7 @@ defmodule Tymeslot.Integrations.Calendar.ExpiredGoogleGrantTest do
 
     assert refreshed?(integration)
     assert checked?(integration)
-    assert pausable?(integration)
+    refute pausable?(integration)
 
     # The refusal that refresh meets records the cause.
     assert :ok = ReauthHandling.flag(:calendar, Repo.reload!(integration), :expired_grant)

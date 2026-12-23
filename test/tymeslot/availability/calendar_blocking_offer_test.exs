@@ -72,13 +72,19 @@ defmodule Tymeslot.Availability.CalendarBlockingOfferTest do
     }
   end
 
-  defp google_integration(user, calendar_list) do
-    insert(:calendar_integration,
-      user: user,
-      provider: "google",
-      is_active: true,
-      oauth_scope: "https://www.googleapis.com/auth/calendar",
-      calendar_list: calendar_list
+  defp google_integration(user, calendar_list, attrs \\ []) do
+    insert(
+      :calendar_integration,
+      Keyword.merge(
+        [
+          user: user,
+          provider: "google",
+          is_active: true,
+          oauth_scope: "https://www.googleapis.com/auth/calendar",
+          calendar_list: calendar_list
+        ],
+        attrs
+      )
     )
   end
 
@@ -160,6 +166,68 @@ defmodule Tymeslot.Availability.CalendarBlockingOfferTest do
     refute "3:00 PM" in slots
     assert "2:00 PM" in slots
     assert {:error, :slot_unavailable} = probe(user, date, ~T[15:00:00])
+  end
+
+  # Google gives every attendee's copy of a meeting the same event id. The
+  # copy read first is the one that does not block: calendars are read in
+  # their stored order, accounts by name.
+  describe "a meeting on two calendars, busy on only one of them" do
+    for {kind, attrs} <- [
+          {"declined", %{"attendees" => [%{"self" => true, "responseStatus" => "declined"}]}},
+          {"free", %{"transparency" => "transparent"}}
+        ] do
+      @tag attrs: attrs
+      test "takes its time when the first calendar of an account has it #{kind}", ctx do
+        stub_shared_meeting(ctx.date, ctx.attrs)
+
+        google_integration(ctx.user, [
+          %{id: "team", selected: true},
+          %{id: "work", selected: true, primary: true}
+        ])
+
+        assert_shared_meeting_blocks(ctx)
+      end
+
+      @tag attrs: attrs
+      test "takes its time when the first account has it #{kind}", ctx do
+        stub_shared_meeting(ctx.date, ctx.attrs)
+
+        google_integration(ctx.user, [%{id: "team", selected: true}], name: "A team")
+        google_integration(ctx.user, [%{id: "work", selected: true}], name: "Z work")
+
+        assert_shared_meeting_blocks(ctx)
+      end
+    end
+
+    test "leaves its time bookable when no calendar has it busy", ctx do
+      declined = %{"attendees" => [%{"self" => true, "responseStatus" => "declined"}]}
+      stub_shared_meeting(ctx.date, declined, declined)
+
+      google_integration(ctx.user, [
+        %{id: "team", selected: true},
+        %{id: "work", selected: true, primary: true}
+      ])
+
+      assert "11:00 AM" in offered(ctx.profile, ctx.date, "30min")
+      assert :ok = probe(ctx.user, ctx.date, ~T[11:00:00])
+    end
+
+    defp stub_shared_meeting(date, team_attrs, work_attrs \\ %{}) do
+      copy = google_event("shared", date, ~T[11:00:00])
+
+      stub(GoogleCalendarAPIMock, :list_events, fn
+        _integration, "team", _from, _to -> {:ok, [Map.merge(copy, team_attrs)]}
+        _integration, "work", _from, _to -> {:ok, [Map.merge(copy, work_attrs)]}
+      end)
+    end
+
+    defp assert_shared_meeting_blocks(%{user: user, profile: profile, date: date}) do
+      slots = offered(profile, date, "30min")
+
+      refute "11:00 AM" in slots
+      assert "2:00 PM" in slots
+      assert {:error, :slot_unavailable} = probe(user, date, ~T[11:00:00])
+    end
   end
 
   describe "a calendar that cannot be read" do

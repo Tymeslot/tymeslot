@@ -158,10 +158,10 @@ defmodule Tymeslot.Bookings.Errors do
   Classifies a failed read of the organiser's availability, as
   `classify_error/1` does, but tells a refused calendar apart from a
   transient failure: when the read was unverifiable and one of the
-  organiser's calendars is flagged `needs_reauth`
-  (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the result is
-  `:host_calendar_disconnected`. That calendar fails every read until the
-  organiser reconnects it, so the booker must not be told to try again in a
+  organiser's calendars is flagged `needs_reauth`, or paused by the system and
+  read live (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the
+  result is `:host_calendar_disconnected`. That calendar fails every read
+  until the organiser reconnects it, so the booker must not be told to try again in a
   few minutes. The health is looked up only on that path, never for a read
   that succeeded or failed for another reason.
   """

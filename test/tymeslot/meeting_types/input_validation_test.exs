@@ -303,7 +303,7 @@ defmodule Tymeslot.MeetingTypes.InputValidationTest do
     end
   end
 
-  describe "validate_meeting_type_form/2 - names that produce empty slugs" do
+  describe "validate_meeting_type_form/2 - names without a letter" do
     test "rejects name consisting only of special characters" do
       params = %{
         "name" => "!!!",

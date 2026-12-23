@@ -51,6 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.Calendar.SyncSchedule
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.Shared.InputValidators
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Workers.SyncIcsCalendarWorker
@@ -249,17 +250,19 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   end
 
   @doc """
-  Refreshes every active integration of the user, charging the refresh
-  budget once. Answers each integration's name with `:ok` or
-  `{:error, reason}`, in the order they are listed; one that does not answer
-  in time is `{:error, :timeout}`.
+  Refreshes every active integration of the user but those paused by the
+  system, charging the refresh budget once. Answers each integration's name
+  with `:ok` or `{:error, reason}`, in the order they are listed; one that
+  does not answer in time is `{:error, :timeout}`.
   """
   @spec refresh_all_integrations(pos_integer()) ::
           {:ok, [{String.t(), :ok | {:error, term()}}]} | {:error, {:rate_limited, String.t()}}
   def refresh_all_integrations(user_id) do
     with :ok <- charge(:refresh, user_id) do
       active =
-        user_id |> Management.list_calendar_integrations() |> Enum.filter(& &1.is_active)
+        user_id
+        |> Management.list_calendar_integrations()
+        |> Enum.filter(&(&1.is_active and not SystemPause.paused?(&1)))
 
       results =
         Tymeslot.TaskSupervisor

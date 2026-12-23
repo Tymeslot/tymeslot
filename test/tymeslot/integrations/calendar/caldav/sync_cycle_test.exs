@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   setup do
@@ -399,6 +400,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
 
   describe "a calendar listed with one event that cannot be read" do
     # Path 1 lists `entries`, with `verdict` after them; path 2 is healthy.
+    # A search of the account for one event finds it in neither.
     defp list_path1(entries, verdict \\ "") do
       body =
         entries
@@ -406,14 +408,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         |> String.replace("</D:multistatus>", verdict <> "</D:multistatus>")
 
       ReqTest.stub(:tymeslot_http, fn conn ->
-        if conn.request_path == path1() do
-          conn
-          |> Conn.put_resp_header("content-type", "application/xml")
-          |> Conn.send_resp(207, body)
-        else
-          respond_to_dual_paths(conn)
+        {:ok, request, conn} = Conn.read_body(conn)
+
+        cond do
+          conn.method == "PROPFIND" -> search(conn, :propfind, request)
+          request =~ "text-match" -> search(conn, :report, request)
+          conn.request_path == path1() -> send_xml(conn, body)
+          true -> respond_to_dual_paths(conn)
         end
       end)
+    end
+
+    defp search(conn, method, request) do
+      account = %{calendars: [path1(), path2()]}
+      {:ok, response} = CalDAVAccountStub.answer(account, method, conn.request_path, request)
+      send_xml(conn, response.body)
+    end
+
+    defp send_xml(conn, body) do
+      conn
+      |> Conn.put_resp_header("content-type", "application/xml")
+      |> Conn.send_resp(207, body)
     end
 
     defp meeting_for(integration, uid, days_ahead) do
@@ -423,7 +438,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         calendar_integration_id: integration.id,
         organizer_user_id: integration.user_id,
         calendar_uid: uid,
-        provider_event_id: "#{path1()}#{uid}.ics",
+        provider_event_id: nil,
         status: :confirmed,
         start_time: start_time,
         end_time: DateTime.add(start_time, 1, :hour)

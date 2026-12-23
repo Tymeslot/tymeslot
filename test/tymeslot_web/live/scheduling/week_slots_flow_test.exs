@@ -21,7 +21,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   @moduletag :integration
 
   import Mox
-  import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.BookingTestHelpers, only: [run_calendar_refresh: 1, seed_booking_account: 3]
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
@@ -182,6 +182,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       # (`SyncReconciliation`).
       Cache.invalidate_for_user(user.id)
       send(view.pid, {:calendar_events_updated, user.id, []})
+      run_calendar_refresh(view)
       render_async(view)
 
       refute {day, "9:00 AM"} in shown_slots(view)
@@ -320,6 +321,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
       for _sync <- 1..3 do
         send(view.pid, {:calendar_events_updated, user.id, []})
+        run_calendar_refresh(view)
         render_async(view)
       end
 

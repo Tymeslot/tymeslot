@@ -12,6 +12,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.ContentTranslations.AttendeeTexts
+  alias Tymeslot.MeetingPayments.PaymentTiming
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingQueries
@@ -72,6 +73,8 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
     * A hold of one date whose type has since become a package
       (`PackageDates.check_single_seat/1`) is refused as
       `:hold_not_convertible`.
+    * A hold whose meeting has started (`PaymentTiming.too_late?/1`), live or
+      lapsed, is refused as `:already_started`; for a package, any date's.
     * No room for the hold's seats, a closed registration it did not
       reserve against, or no meeting to join on a type that takes no new
       one, is refused as `:slot_full`.
@@ -112,7 +115,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   """
   @spec convert_hold(Ecto.UUID.t(), keyword()) ::
           {:ok, converted()}
-          | {:refused, :slot_full | :hold_not_convertible}
+          | {:refused, :slot_full | :already_started | :hold_not_convertible}
           | {:error, term()}
   def convert_hold(hold_id, opts) when is_binary(hold_id) do
     hooks = %{
@@ -280,23 +283,29 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   # stopped counting, so a slot found joinable here is joined without a
   # rollback.
   defp conversion_target(hold, own, hooks) do
-    if slot_live?(own) do
-      join_target_for(own, hold)
-    else
-      case hooks.new_slot.(hold, own) do
-        {:ok, build_attrs, max_participants} ->
-          # A second meeting row, locked after the hold. Safe: every path
-          # that locks two meetings takes the organiser's schedule lock
-          # first (held here), and a writer locking a single meeting never
-          # waits on a second one while holding it.
-          case GroupMeetingQueries.get_live_for_update(own.meeting_type_id, own.start_time) do
-            nil -> create_target_for(build_attrs, max_participants, hold)
-            %Meeting{} = live -> join_target_for(live, hold)
-          end
+    cond do
+      PaymentTiming.too_late?(own) -> {:refused, :already_started}
+      slot_live?(own) -> join_target_for(own, hold)
+      true -> fallback_target(hold, own, hooks)
+    end
+  end
 
-        :none ->
-          {:refused, :slot_full}
-      end
+  # The hold's own meeting no longer holds its slot: the live meeting there
+  # now, or a new one.
+  defp fallback_target(hold, own, hooks) do
+    case hooks.new_slot.(hold, own) do
+      {:ok, build_attrs, max_participants} ->
+        # A second meeting row, locked after the hold. Safe: every path
+        # that locks two meetings takes the organiser's schedule lock
+        # first (held here), and a writer locking a single meeting never
+        # waits on a second one while holding it.
+        case GroupMeetingQueries.get_live_for_update(own.meeting_type_id, own.start_time) do
+          nil -> create_target_for(build_attrs, max_participants, hold)
+          %Meeting{} = live -> join_target_for(live, hold)
+        end
+
+      :none ->
+        {:refused, :slot_full}
     end
   end
 

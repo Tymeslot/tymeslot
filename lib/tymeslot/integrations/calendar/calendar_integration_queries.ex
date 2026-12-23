@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
 
@@ -48,13 +49,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> Repo.exists?()
   end
 
-  @doc "Names of the user's active integrations flagged `needs_reauth`, by name."
-  @spec active_needing_reauth_names(integer()) :: [String.t()]
-  def active_needing_reauth_names(user_id) do
+  @doc """
+  The user's active integrations out of use until their owner acts, by name:
+  those flagged `needs_reauth` and those paused by the system
+  (`SystemPause`). Credentials are left encrypted.
+  """
+  @spec list_active_awaiting_owner(integer()) :: [CalendarIntegrationSchema.t()]
+  def list_active_awaiting_owner(user_id) do
     CalendarIntegrationSchema
-    |> where([c], c.user_id == ^user_id and c.is_active == true and c.needs_reauth == true)
+    |> where([c], c.user_id == ^user_id and c.is_active == true)
+    |> where([c], c.needs_reauth == true or not is_nil(c.paused_by_system_at))
     |> order_by([c], asc: c.name)
-    |> select([c], c.name)
     |> Repo.all()
   end
 
@@ -92,11 +97,36 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   The query for every active integration a scheduled check can learn something
-  about: `active_query/0` without the Google calendars whose grant is gone
-  (`without_expired_google_grants/1`).
+  about: `active_query/0` without those paused by the system (`SystemPause`),
+  the Google calendars whose grant is gone (`without_expired_google_grants/1`)
+  and any other calendar but Google's and Outlook's awaiting reconnection.
+
+  A flagged CalDAV, Exchange or feed calendar holds credentials or a link its
+  server refused, which stay refused until the owner replaces them. A flagged
+  Google or Outlook one may hold a grant that still works.
   """
   @spec probeable_query() :: Ecto.Query.t()
-  def probeable_query, do: without_expired_google_grants(active_query())
+  def probeable_query do
+    active_query()
+    |> not_paused_by_system()
+    |> without_expired_google_grants()
+    |> where(
+      [c],
+      not c.needs_reauth or c.provider in ^ProviderConfig.oauth_provider_strings()
+    )
+  end
+
+  @doc """
+  The query for every integration the auto-pause may pause:
+  `probeable_query/0` without those awaiting reconnection, whose owner has
+  been told already.
+  """
+  @spec pausable_query() :: Ecto.Query.t()
+  def pausable_query, do: where(probeable_query(), [c], not c.needs_reauth)
+
+  @doc "Leaves out of `query` the integrations paused by the system (`SystemPause`)."
+  @spec not_paused_by_system(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def not_paused_by_system(query), do: where(query, [c], is_nil(c.paused_by_system_at))
 
   @doc """
   Leaves out of `query` the Google integrations awaiting reconnection because
@@ -119,9 +149,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
-  The next page of active integrations not waiting to be reconnected, in id
-  order: at most `limit` of them with an id above `after_id` (`0` for the
-  first page). Credentials are left encrypted, as for `list_all_active/0`.
+  The next page of active integrations neither waiting to be reconnected nor
+  paused by the system (`SystemPause`), in id order: at most `limit` of them
+  with an id above `after_id` (`0` for the first page). Credentials are left
+  encrypted, as for `list_all_active/0`.
 
   An account waiting to be deleted is left out until restored, so nothing
   flags its calendars or emails its owner meanwhile.
@@ -133,6 +164,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   @spec list_active_page(non_neg_integer(), pos_integer()) :: [CalendarIntegrationSchema.t()]
   def list_active_page(after_id, limit) do
     CalendarIntegrationSchema
+    |> not_paused_by_system()
     |> join(:inner, [c], u in UserSchema, on: u.id == c.user_id)
     |> where([c], c.is_active == true and c.needs_reauth == false and c.id > ^after_id)
     |> where([_c, u], is_nil(u.deletion_scheduled_at))
@@ -350,7 +382,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Updates a calendar integration with credentials its owner has just supplied,
-  clearing `needs_reauth`, its cause and the `sync_error` that explained it. A
+  clearing `needs_reauth`, its cause, the `sync_error` that explained it and a
+  pause by the system (`SystemPause`). A
   failure after the reconnect that records no reason of its own (a refused
   bulk deletion, or any failure of a provider whose sync workers do not write
   one) would otherwise show the old reason on the card again.
@@ -372,6 +405,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> Changeset.put_change(:needs_reauth, false)
     |> Changeset.put_change(:reauth_cause, nil)
     |> Changeset.put_change(:sync_error, nil)
+    |> Changeset.put_change(:paused_by_system_at, nil)
     |> Repo.update()
   end
 
@@ -487,8 +521,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Which of `user_ids` have an active calendar integration awaiting
-  reconnection, or one flagged for it at or after `since` even if since
-  reconnected or deactivated.
+  reconnection, one paused by the system that is read live and so refuses
+  every availability read (`SystemPause`), or one flagged for reconnection at
+  or after `since` even if since reconnected or deactivated.
 
   An inactive integration is never read, so one still awaiting reconnection
   explains no refusal; deactivating keeps the flag, and counting it would
@@ -502,7 +537,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def user_ids_flagged_for_reauth(user_ids, %DateTime{} = since) do
     CalendarIntegrationSchema
     |> where([c], c.user_id in ^user_ids)
-    |> where([c], (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since)
+    |> where(
+      [c],
+      (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since or
+        (c.is_active and not is_nil(c.paused_by_system_at) and
+           c.provider not in ^ProviderConfig.cached_availability_provider_strings())
+    )
     |> distinct(true)
     |> select([c], c.user_id)
     |> Repo.all()

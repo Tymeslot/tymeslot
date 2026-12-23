@@ -293,6 +293,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       message: dgettext_noop("errors", "must be one of the available icons")
     )
     |> normalize_slug()
+    |> put_slug_for_unspellable_name()
     |> validate_slug()
     |> validate_derived_slug()
     |> validate_video_integration()
@@ -411,6 +412,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     meeting_type
     |> cast(attrs, [:slug])
     |> normalize_slug()
+    |> put_slug_for_unspellable_name()
     |> validate_slug()
     |> validate_derived_slug()
     |> unique_constraint([:user_id, :slug],
@@ -432,6 +434,20 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           normalized -> normalized
         end
     end)
+  end
+
+  # Without a custom slug a type's address comes from its name; one whose name
+  # gives none (emoji only) gets a random slug instead, whenever its name or
+  # link is saved.
+  defp put_slug_for_unspellable_name(changeset) do
+    name = get_field(changeset, :name)
+
+    with true <- get_field(changeset, :slug) in [nil, ""] and is_binary(name),
+         slug when is_binary(slug) <- SlugRules.slug_for_unspellable(name) do
+      put_change(changeset, :slug, slug)
+    else
+      _addressed -> changeset
+    end
   end
 
   # Only on a changed duration, so a type saved before the rule keeps saving.

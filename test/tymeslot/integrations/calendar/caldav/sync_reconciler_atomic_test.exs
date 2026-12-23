@@ -118,7 +118,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     # `provider_calendar_event_queries_test.exs` ("deduplicates entries
     # with the same uid within a single batch"). The rollback wrapping
     # itself is a straight `Repo.transaction(fn -> … Repo.rollback(_) end)`
-    # in `SyncReconciler.run_atomic_full_fetch/7` — changing it would
+    # in `SyncReconciler.apply_read/4` — changing it would
     # require a new error trigger, at which point this suite is the right
     # place to regain rollback coverage.
   end

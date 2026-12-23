@@ -457,3 +457,28 @@ msgstr "Typy spotkań bez wybranego kalendarza zapisują teraz rezerwacje w tym 
 #, elixir-autogen, elixir-format
 msgid "This calendar cannot take bookings."
 msgstr "W tym kalendarzu nie można zapisywać rezerwacji."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
+msgstr "Wstrzymany po powtarzających się błędach. Gdy znów zacznie działać, wyłącz go i włącz ponownie, aby go wznowić."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
+msgstr "Wstrzymany po powtarzających się błędach. Terminy blokują tylko te jego wydarzenia, które są już znane. Gdy znów zacznie działać, wyłącz go i włącz ponownie, aby go wznowić."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Paused After Repeated Failures"
+msgstr "Wstrzymane po powtarzających się błędach"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume. If you have another calendar connected, you can switch this one off instead, to offer times without it."
+msgstr "Wstrzymany po powtarzających się błędach, więc strona rezerwacji nie oferuje terminów. Połącz go ponownie, aby wznowić działanie. Jeśli masz podłączony inny kalendarz, możesz zamiast tego wyłączyć ten, aby oferować terminy bez niego."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
+msgstr "Tymeslot nie mógł odczytać tych kalendarzy i przestał próbować. Karta każdego z nich wyjaśnia, co to oznacza dla strony rezerwacji."

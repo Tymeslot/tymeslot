@@ -15,8 +15,26 @@ defmodule Tymeslot.MeetingTypes.SlugRulesTest do
       assert SlugRules.from_name("Café Réunion") == "caf-r-union"
     end
 
-    test "gives an empty slug for a name with no letters or digits" do
+    test "transliterates a name that would otherwise give nothing" do
+      assert SlugRules.from_name("Ознайомча розмова") == "oznaiomcha-rozmova"
+      assert SlugRules.from_name("É") == "e"
+    end
+
+    test "leaves a name that gives something untransliterated, as its link may be shared" do
+      assert SlugRules.from_name("Консультація 30") == "30"
+      assert SlugRules.from_name("Zoom дзвінок") == "zoom"
+    end
+
+    test "cuts a transliteration to the longest slug allowed" do
+      slug = SlugRules.from_name(String.duplicate("борщ ", 20))
+
+      assert slug =~ ~r/\Aborshch(-borshch)+\z/
+      assert String.length(slug) <= SlugRules.max_length()
+    end
+
+    test "gives an empty slug for a name nothing can be spelt from" do
       assert SlugRules.from_name("¿¡ — !?") == ""
+      assert SlugRules.from_name("🎉") == ""
     end
   end
 

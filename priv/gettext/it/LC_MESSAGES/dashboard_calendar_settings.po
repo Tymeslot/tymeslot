@@ -454,3 +454,28 @@ msgstr "I tipi di riunione che non indicano un calendario ora salvano le prenota
 #, elixir-autogen, elixir-format
 msgid "This calendar cannot take bookings."
 msgstr "Questo calendario non può ricevere prenotazioni."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Once it works again, switch it off and on to resume."
+msgstr "In pausa dopo ripetuti errori. Quando il calendario funziona di nuovo, disattivalo e riattivalo per riprendere."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures. Only the events already known from it block times. Once it works again, switch it off and on to resume."
+msgstr "In pausa dopo ripetuti errori. Solo gli eventi già noti di questo calendario bloccano gli orari. Quando il calendario funziona di nuovo, disattivalo e riattivalo per riprendere."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Paused After Repeated Failures"
+msgstr "In pausa dopo ripetuti errori"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Paused after repeated failures, so your booking page offers no times. Reconnect it to resume. If you have another calendar connected, you can switch this one off instead, to offer times without it."
+msgstr "In pausa dopo ripetuti errori, quindi la tua pagina di prenotazione non offre fasce orarie. Ricollega il calendario per riattivarlo. Se hai collegato un altro calendario, puoi invece disattivare questo per offrire fasce orarie senza tenerne conto."
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/components.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
+msgstr "Tymeslot non è riuscito a leggere questi calendari e ha smesso di provarci. La scheda di ciascuno indica che cosa comporta per la tua pagina di prenotazione."

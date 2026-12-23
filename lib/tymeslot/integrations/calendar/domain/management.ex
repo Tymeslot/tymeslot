@@ -141,21 +141,25 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   @doc """
-  Pauses an active integration: sets it inactive, never the other way round,
-  and when it was the user's primary calendar elects the next one (see
+  Pauses an active integration on the system's behalf, because it can no
+  longer be read: marks it (`Tymeslot.Integrations.Calendar.SystemPause`),
+  leaving it active so that it goes on counting for availability, and when it
+  was the user's primary calendar elects the next one (see
   `Tymeslot.Integrations.Calendar.PrimaryElection`), under the same lock as
-  a user's own toggle. For the system pausing an unhealthy integration.
+  a user's own toggle.
 
-  An integration already inactive stays inactive.
+  Acts on the row as it stands: one its owner has switched off is left as it
+  is, and one written since `integration` was read, as by a reconnect or a
+  toggle that held the lock, is `{:error, :changed}`, since the failures that
+  led to the pause may be over.
   """
   @spec pause_integration(CalendarIntegrationSchema.t()) ::
-          {:ok, CalendarIntegrationSchema.t()} | {:error, any()}
+          {:ok, CalendarIntegrationSchema.t()} | {:error, :changed | :not_found | term()}
   def pause_integration(%CalendarIntegrationSchema{} = integration) do
     PrimaryElection.under_lock(integration.user_id, fn ->
       primary_id = PrimaryElection.stored_primary_id(integration.user_id)
 
-      # Only ever `false`: whatever the struct says, this never activates.
-      case deactivate_stored(integration) do
+      case mark_stored(integration) do
         {:ok, %{id: id, user_id: user_id} = paused} when id == primary_id ->
           PrimaryElection.elect_next(user_id, [id])
           paused
@@ -193,10 +197,16 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     end
   end
 
-  defp deactivate_stored(integration) do
+  defp mark_stored(%{updated_at: read_at} = integration) do
     case CalendarIntegrationQueries.reload(integration) do
-      nil -> {:error, :not_found}
-      stored -> CalendarIntegrationActivationQueries.deactivate(stored)
+      nil ->
+        {:error, :not_found}
+
+      %{updated_at: ^read_at} = stored ->
+        CalendarIntegrationActivationQueries.mark_paused_by_system(stored)
+
+      _written_since ->
+        {:error, :changed}
     end
   end
 

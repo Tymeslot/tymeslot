@@ -43,6 +43,43 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ComponentsTest do
       assert html =~ "Active for Conflict Checking"
       assert html =~ "My Calendar"
     end
+
+    test "shows a calendar the system paused apart from those checked, booking into none" do
+      paused = %{
+        id: 1,
+        name: "My Calendar",
+        provider: "caldav",
+        is_active: true,
+        needs_reauth: false,
+        paused_by_system_at: ~U[2026-12-23 02:00:00Z],
+        calendar_list: [%{id: "work", path: "work", name: "Work", selected: true}],
+        calendar_paths: ["work"],
+        base_url: nil,
+        is_primary: false,
+        default_booking_calendar_id: "work",
+        provider_account_email: nil
+      }
+
+      assigns = %{integrations: [paused], is_refreshing: false, myself: "target"}
+      html = render_component(&Components.connected_calendars_section/1, assigns)
+
+      assert html =~ "Paused After Repeated Failures"
+      assert html =~ "If you have another calendar connected, you can switch this one off"
+      refute html =~ "Active for Conflict Checking"
+      refute html =~ "ignored during conflict checking"
+      refute html =~ "books into"
+
+      checked = %{paused | paused_by_system_at: nil}
+
+      html =
+        render_component(&Components.connected_calendars_section/1, %{
+          assigns
+          | integrations: [checked]
+        })
+
+      assert html =~ "books into"
+      refute html =~ "Paused After Repeated Failures"
+    end
   end
 
   describe "config_view" do

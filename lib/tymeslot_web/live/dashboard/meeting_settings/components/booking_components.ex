@@ -10,6 +10,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
 
   alias Phoenix.LiveView.JS
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
@@ -197,7 +198,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
                     if(@selected_calendar_integration_id == integration.id,
                       do: "glass-selector--active"
                     ),
-                    if(not integration.is_active, do: "opacity-60"),
+                    if(out_of_use?(integration), do: "opacity-60"),
                     if(@refreshing_calendars, do: "opacity-50 cursor-not-allowed")
                   ]}
                   title={integration.name}
@@ -207,7 +208,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
                     <span class="text-token-sm font-medium truncate max-w-full">
                       {integration.name}
                     </span>
-                    <.pill :if={not integration.is_active} tone={:warning}>
+                    <.pill :if={out_of_use?(integration)} tone={:warning}>
                       {dgettext("dashboard_meeting_form", "Reconnect")}
                     </.pill>
                   </div>
@@ -330,4 +331,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Components.BookingComponents do
     </section>
     """
   end
+
+  defp out_of_use?(integration),
+    do: not integration.is_active or SystemPause.paused?(integration)
 end

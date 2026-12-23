@@ -4,8 +4,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   (`Webhooks.CheckoutCompleted`) and of a paid series
   (`Webhooks.SeriesCheckoutCompleted`), so the two cannot confirm a paid
   booking differently: recording the payment paid, the status a paid
-  meeting moves to, its calendar job, the host still accepting bookings,
-  and the charge id backfilled once committed.
+  meeting moves to, its calendar job, the start still to come, the host
+  still accepting bookings, and the charge id backfilled once committed.
   """
 
   require Logger
@@ -17,6 +17,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ChargeBackfill
+  alias Tymeslot.MeetingPayments.PaymentTiming
   alias Tymeslot.MeetingPayments.Provider.Checkout
   alias Tymeslot.MeetingPayments.Telemetry
   alias Tymeslot.MeetingPayments.Workers.BackfillCharge
@@ -48,6 +49,16 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentCompletion do
 
         BackfillCharge.enqueue(payment, payment_id)
     end
+  end
+
+  # A payment that arrives once the meeting has started (a bank debit settling
+  # days later, say) has nothing left to book. A series is asked by its first
+  # session.
+  @spec start_ahead(MeetingSchema.t()) :: :ok | {:refuse, :already_started, MeetingSchema.t()}
+  def start_ahead(meeting) do
+    if PaymentTiming.too_late?(meeting),
+      do: {:refuse, :already_started, meeting},
+      else: :ok
   end
 
   # A host whose account waits to be deleted takes no booking, even one whose

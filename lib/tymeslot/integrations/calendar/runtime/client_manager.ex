@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
@@ -47,28 +48,36 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
 
   @doc """
   The clients that read the user's blocking calendars, plus the ids of the
-  active integrations with a blocking calendar whose credentials no longer
-  decrypt.
+  active integrations with a blocking calendar that cannot be read: those
+  whose credentials no longer decrypt, and those the system paused whose
+  provider is read live (`SystemPause.effect/1`). A paused subscription or
+  Exchange mailbox gets its clients as usual, since they answer from the
+  event cache.
 
   Each integration is read through `AvailabilityView.of/1`, so a
   calendar set to show only gets no client and can never refuse a slot, and
   an integration with nothing blocking contributes none at all. The
-  availability check must count an undecryptable integration as a calendar
-  it could not read rather than one with no events, so those ids are
-  returned rather than dropped; its calendar list is stored unencrypted, so
-  one whose calendars all show only is left out instead.
+  availability check must count such an integration as a calendar it could
+  not read rather than one with no events, so those ids are returned rather
+  than dropped; its calendar list is stored unencrypted, so one whose
+  calendars all show only is left out instead.
   """
   @spec availability_sources(user_id() | nil) :: {[client()], [integration_id()]}
   def availability_sources(user_id) do
     case fetch_active_integrations(user_id) do
-      {:ok, integrations, unreadable} ->
+      {:ok, integrations, undecryptable} ->
+        {closing, read} =
+          Enum.split_with(integrations, &(SystemPause.effect(&1) == :closes_booking_page))
+
         clients =
-          integrations
+          read
           |> Enum.map(&AvailabilityView.of/1)
           |> Enum.reject(&is_nil/1)
           |> Enum.flat_map(&clients_for_integration/1)
 
-        {clients, for(i <- unreadable, AvailabilityView.of(i) != nil, do: i.id)}
+        unreadable = closing ++ Enum.filter(undecryptable, &(AvailabilityView.of(&1) != nil))
+
+        {clients, Enum.map(unreadable, & &1.id)}
 
       :not_found ->
         Logger.warning(
@@ -110,10 +119,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   @doc """
   The client a write for `user_id` falls back to when nothing names an
   integration: the user's booking client, or failing that the first writable
-  calendar of an integration that can take bookings and whose credentials
-  have not been refused. Never a read-only calendar or a subscribed feed,
-  which `clients/1` includes so that their events block time, but which take
-  no writes.
+  calendar of an integration that can take bookings, whose credentials have
+  not been refused and that the system has not paused. Never a read-only
+  calendar or a subscribed feed, which `clients/1` includes so that their
+  events block time, but which take no writes.
   """
   @spec client(user_id() | nil) :: client() | nil
   def client(user_id \\ nil) do
@@ -401,12 +410,14 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
 
   # Only an integration a booking could be written to: never a subscribed
   # feed (whose single calendar `write_target?/1` cannot tell from a writable
-  # one), nor one whose credentials were refused.
+  # one), nor one whose credentials were refused or that the system paused.
   defp first_writable_client(user_id) do
     case fetch_active_integrations(user_id) do
       {:ok, integrations, _unreadable} ->
         integrations
-        |> Enum.filter(&(BookingEligibility.bookable?(&1) and &1.needs_reauth != true))
+        |> Enum.filter(
+          &(BookingEligibility.bookable?(&1) and not SystemPause.awaiting_owner?(&1))
+        )
         |> Enum.find_value(&List.first(writable_clients_for_integration(&1)))
 
       _none ->

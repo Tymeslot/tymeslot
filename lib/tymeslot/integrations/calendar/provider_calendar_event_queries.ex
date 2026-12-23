@@ -269,6 +269,19 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Returns `{uid, provider_event_id}` of every cached event of the integration
+  that has a `provider_event_id`, whatever its dates.
+  """
+  @spec list_refs(integer()) :: [{String.t(), String.t()}]
+  def list_refs(calendar_integration_id) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], not is_nil(e.provider_event_id))
+    |> select([e], {e.uid, e.provider_event_id})
+    |> Repo.all()
+  end
+
+  @doc """
   Returns the most recent `synced_at` among the given UIDs, or `nil` when no
   row matches.
 
@@ -286,6 +299,35 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
     |> where([e], e.calendar_integration_id == ^calendar_integration_id)
     |> where([e], e.uid in ^uids)
     |> select([e], max(e.synced_at))
+    |> Repo.one()
+  end
+
+  @doc """
+  Records that a sync found the cached events `uids` missing and kept their
+  rows, on those not recorded so already. An upsert clears it.
+  """
+  @spec mark_missing(integer(), [String.t()], DateTime.t()) :: :ok
+  def mark_missing(_calendar_integration_id, [], _now), do: :ok
+
+  def mark_missing(calendar_integration_id, uids, now) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.uid in ^uids and is_nil(e.missing_since))
+    |> Repo.update_all(set: [missing_since: now])
+
+    :ok
+  end
+
+  @doc """
+  When the first of the cached events `uids` was recorded missing
+  (`mark_missing/3`), or `nil` when none is.
+  """
+  @spec min_missing_since_for_uids(integer(), [String.t()]) :: DateTime.t() | nil
+  def min_missing_since_for_uids(calendar_integration_id, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.uid in ^uids)
+    |> select([e], min(e.missing_since))
     |> Repo.one()
   end
 
@@ -637,6 +679,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
       :reminders,
       :etag,
       :synced_at,
+      :missing_since,
       :provider_updated_at,
       :provider_metadata,
       :raw_ical,

@@ -36,6 +36,18 @@ defmodule Tymeslot.BookingPages.MeetingTypeAddressTest do
       assert MeetingTypes.get_all_meeting_types(user.id) == []
     end
 
+    test "whose transliterated name gives a page's slug is refused on the name", %{
+      user: user,
+      profile: profile
+    } do
+      insert(:booking_page, profile: profile, slug: "konsultatsiia")
+
+      assert {:error, changeset} =
+               MeetingTypes.create_meeting_type(attrs(user, %{name: "Консультація"}))
+
+      assert {@clash, _opts} = changeset.errors[:name]
+    end
+
     test "whose custom slug is a page's is refused on the slug", %{user: user} do
       assert {:error, changeset} =
                MeetingTypes.create_meeting_type(attrs(user, %{slug: "coaching"}))

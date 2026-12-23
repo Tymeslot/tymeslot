@@ -280,13 +280,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.Transfer do
   def not_moving(socket, event),
     do: if(moving?(socket, EventPayload.id(event)), do: {:error, :moving}, else: :ok)
 
-  # The calendar `key` names, when it is one the select offers: a writable
-  # calendar of one of the organiser's writable accounts.
+  # The calendar `key` names, when it is one the select offers.
   defp destination(assigns, key) do
     with {:ok, id, calendar_id} <- CalendarDirectory.parse_key(key),
-         %{read_only: false} = account <- Enum.find(assigns.accounts, &(&1.id == id)),
-         %{read_only: false, name: name} <-
-           Enum.find(account.calendars, &(&1.id == calendar_id)),
+         %{name: name} <-
+           Enum.find(CalendarDirectory.choices(assigns.accounts), &(&1.key == key)),
          %{} = integration <- Enum.find(assigns.integrations, &(&1.id == id)) do
       {:ok, %{integration: integration, calendar_id: calendar_id, name: name, key: key}}
     else

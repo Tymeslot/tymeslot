@@ -89,6 +89,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfig do
   @ews_providers Families.members(@provider_families, :ews)
   @ews_provider_strings Families.member_strings(@provider_families, :ews)
   @subscription_provider_strings Families.member_strings(@provider_families, :subscription)
+  @oauth_provider_strings Families.member_strings(@provider_families, :oauth)
+
+  # Providers whose `list_events/2` answers from the event cache. See
+  # `cached_availability?/1`.
+  @cached_availability_provider_strings @ews_provider_strings ++ @subscription_provider_strings
 
   # Compile-time lookup from the provider's string form to its atom, covering
   # every statically known provider regardless of runtime toggles. Parsing
@@ -246,6 +251,29 @@ defmodule Tymeslot.Integrations.Calendar.ProviderConfig do
   """
   @spec ews?(atom() | String.t() | any()) :: boolean()
   def ews?(provider), do: in_family?(provider, :ews)
+
+  @doc """
+  Checks whether a provider's availability is read from the event cache its
+  sync fills (a subscribed feed, Exchange) rather than live from the server.
+  When the server cannot be reached, such a calendar still has its last known
+  events to block with; any other has nothing.
+  """
+  @spec cached_availability?(atom() | String.t() | any()) :: boolean()
+  def cached_availability?(provider), do: ews?(provider) or subscription?(provider)
+
+  @doc """
+  The providers `cached_availability?/1` is true for, in the string form they
+  are stored in, for a query that must tell them apart.
+  """
+  @spec cached_availability_provider_strings() :: [String.t()]
+  def cached_availability_provider_strings, do: @cached_availability_provider_strings
+
+  @doc """
+  Returns OAuth-based providers as strings, for matching against database
+  string values such as `integration.provider`.
+  """
+  @spec oauth_provider_strings() :: [String.t()]
+  def oauth_provider_strings, do: @oauth_provider_strings
 
   # Order follows @providers — the canonical provider list — for deterministic results.
   @providers_with_circuit_breakers for p <- @providers, p not in @without_circuit_breaker, do: p

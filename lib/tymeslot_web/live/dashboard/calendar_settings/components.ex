@@ -7,6 +7,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Integrations.Calendar.SystemPause
+
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.{
     CaldavFamilyConfig,
     ExchangeConfig,
@@ -137,7 +139,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
   end
 
   @doc """
-  Renders the section for already connected calendars.
+  Renders the already connected calendars: those checked for conflicts, those
+  the system paused (`SystemPause`), and those their owner switched off.
   """
   attr :integrations, :list, required: true
   attr :is_refreshing, :boolean, required: true
@@ -148,10 +151,12 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
   @spec connected_calendars_section(map()) :: Phoenix.LiveView.Rendered.t()
   def connected_calendars_section(assigns) do
     {active, inactive} = Enum.split_with(assigns.integrations, & &1.is_active)
+    {paused, checked} = Enum.split_with(active, &SystemPause.paused?/1)
 
     assigns =
       assigns
-      |> assign(:active_integrations, active)
+      |> assign(:active_integrations, checked)
+      |> assign(:paused_integrations, paused)
       |> assign(:inactive_integrations, inactive)
 
     ~H"""
@@ -187,6 +192,29 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.Components do
 
         <.connection_rows
           integrations={@active_integrations}
+          myself={@myself}
+          health_states={@health_states}
+          stuck_changes={@stuck_changes}
+        />
+      </div>
+
+      <%!-- Calendars Paused by the System Section --%>
+      <div :if={@paused_integrations != []} class="space-y-6">
+        <div>
+          <h2 class="text-token-lg font-semibold text-tymeslot-900 flex items-center gap-3">
+            <div class="w-2 h-2 rounded-token-full bg-amber-500"></div>
+            {dgettext("dashboard_calendar_settings", "Paused After Repeated Failures")}
+          </h2>
+          <p class="text-tymeslot-500 font-medium mt-1 ml-5">
+            {dgettext(
+              "dashboard_calendar_settings",
+              "Tymeslot could not read these calendars and has stopped trying. Each one says what that means for your booking page."
+            )}
+          </p>
+        </div>
+
+        <.connection_rows
+          integrations={@paused_integrations}
           myself={@myself}
           health_states={@health_states}
           stuck_changes={@stuck_changes}

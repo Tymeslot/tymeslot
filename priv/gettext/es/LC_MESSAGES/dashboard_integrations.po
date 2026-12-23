@@ -506,3 +506,8 @@ msgstr "El servidor rechazó la clave de API. Edita esta integración y escribe 
 #, elixir-autogen, elixir-format
 msgid "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
 msgstr "Microsoft no concede a las cuentas personales el permiso para los calendarios compartidos. Tu calendario sigue conectado como antes."
+
+#: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} is paused after repeated failures."
+msgstr "%{name} está en pausa tras varios fallos seguidos."

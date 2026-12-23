@@ -75,6 +75,22 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     to: ExternalCalendarChanges
 
   @doc """
+  Records the calendar a meeting's event was found in after the host moved it
+  there, so that later changes to the meeting are written to that calendar.
+  """
+  defdelegate record_calendar_path(meeting, calendar_path),
+    to: MeetingCalendarQueries,
+    as: :put_calendar_path
+
+  @doc """
+  Points a meeting at the new event id and calendar its event has after the
+  host moved it, for a provider that gives a moved event a new id.
+  """
+  defdelegate record_moved_event(meeting, event_id, calendar_path),
+    to: MeetingCalendarQueries,
+    as: :put_moved_event
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """

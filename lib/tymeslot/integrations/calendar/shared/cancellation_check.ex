@@ -1,0 +1,40 @@
+defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
+  @moduledoc """
+  The rules a provider's sync shares when it looks a booking's event up
+  before cancelling the booking for the event's deletion
+  (`Google.CancelledBookings`, `CalDAV.MissingBookings`,
+  `Outlook.MissingBookings`).
+
+  An event reported gone may only have been moved to another calendar, and a
+  cancellation tells the guest at once and cannot be taken back. A lookup
+  that fails therefore never counts as an answer: one that failed for the
+  moment (`passing_failure?/1`) is made again by a later run, and one the
+  provider refuses outright leaves the booking alone. A missed cancellation
+  leaves the owner a booking to cancel by hand.
+  """
+
+  alias Tymeslot.Clock
+  alias Tymeslot.Infrastructure.BreakerOutcome
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
+
+  # The call was never sent, or its answer never came.
+  @unsent [:circuit_open, :circuit_breaker_error, :lock_timeout, :server_unresponsive]
+
+  @doc """
+  Whether the deletion of `meeting`'s event would cancel it: one that is over,
+  or whose event is not expected, stays as it is, so no lookup is needed.
+  """
+  @spec cancellable?(MeetingSchema.t()) :: boolean()
+  def cancellable?(meeting) do
+    MeetingState.expects_calendar_event?(meeting) and
+      DateTime.after?(meeting.end_time, Clock.utc_now())
+  end
+
+  @doc """
+  Whether a lookup that failed with `reason` may succeed when made again
+  later, rather than being refused every time.
+  """
+  @spec passing_failure?(term()) :: boolean()
+  def passing_failure?(reason), do: reason in @unsent or BreakerOutcome.transient?(reason)
+end

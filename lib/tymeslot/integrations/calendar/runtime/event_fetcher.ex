@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   Responsibilities:
   - Range fetches with request coalescing
   - Event filtering and deduplication
+  - Whether one integration can be read at all (`readable?/1`)
 
   Named a fetcher rather than a queries module because it performs no data
   access of its own: this is provider HTTP fan-out, metrics, and the
@@ -14,9 +15,12 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   """
 
   require Logger
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Infrastructure.Tasks
+  alias Tymeslot.Integrations.Calendar.AvailabilityView
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
   alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
@@ -38,6 +42,31 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
     end)
   end
 
+  @doc """
+  Whether the booking page can read `integration`: each of its calendars that
+  blocks answers a read of the coming day, made as the page makes it. False
+  when none of its calendars blocks, since the page then reads nothing of it.
+
+  Calls the provider, so never to be called inside a transaction.
+  """
+  @spec readable?(map()) :: boolean()
+  def readable?(integration) do
+    now = Clock.utc_now()
+
+    results =
+      case AvailabilityView.of(integration) do
+        nil ->
+          []
+
+        read ->
+          read
+          |> ClientManager.clients_for_integration()
+          |> read_all(now, DateTime.add(now, 1, :day))
+      end
+
+    results != [] and Enum.all?(results, &match?({:ok, _events, _path}, &1))
+  end
+
   # --- Private Implementation ---
 
   # Private function that does the actual fetching for range queries
@@ -49,39 +78,41 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
     # Fetch events from all configured calendars
     {all_clients, unreadable_ids} = ClientManager.availability_sources(user_id)
 
-    # Fetch events from each calendar in parallel. Each calendar runs unlinked
-    # and is timed out individually via `async_stream_nolink/on_timeout:
-    # :kill_task`, so one slow calendar can't discard every other calendar's
-    # already-fetched result: it surfaces as a normal failed entry that
-    # `resolve_availability_fetch/3` classifies, and the coalesced fetch does
-    # not die with `{:error, :timeout}`.
-    #
-    # Stream over indices, not over the clients themselves. A crashing task
-    # makes OTP log a termination report containing the task function's
-    # arguments verbatim, and a client carries the integration's decrypted
-    # CalDAV password: streaming the clients directly put plaintext
-    # credentials into the shipped logs every time a fetch raised. The
-    # closure's captured environment is not part of that report, so resolving
-    # the client inside the task keeps the credential out of it while leaving
-    # the crash, the alert and the per-client isolation exactly as they were.
+    all_clients
+    |> read_all(start_datetime, end_datetime)
+    |> resolve_availability_fetch(unreadable_ids, user_id)
+  end
+
+  # Fetches events from each calendar in parallel. Each calendar runs unlinked
+  # and is timed out individually via `async_stream_nolink/on_timeout:
+  # :kill_task`, so one slow calendar can't discard every other calendar's
+  # already-fetched result: it surfaces as a normal failed entry that
+  # `resolve_availability_fetch/3` classifies, and the coalesced fetch does
+  # not die with `{:error, :timeout}`.
+  #
+  # Streams over indices, not over the clients themselves. A crashing task
+  # makes OTP log a termination report containing the task function's
+  # arguments verbatim, and a client carries the integration's decrypted
+  # CalDAV password: streaming the clients directly would put plaintext
+  # credentials into the shipped logs every time a fetch raised. The
+  # closure's captured environment is not part of that report, so resolving
+  # the client inside the task keeps the credential out of it.
+  defp read_all(clients, start_datetime, end_datetime) do
     clients_by_index =
-      all_clients |> Enum.with_index() |> Map.new(fn {client, index} -> {index, client} end)
+      clients |> Enum.with_index() |> Map.new(fn {client, index} -> {index, client} end)
 
-    results =
-      Tymeslot.TaskSupervisor
-      |> Tasks.async_stream_nolink(
-        0..(length(all_clients) - 1)//1,
-        fn index ->
-          clients_by_index
-          |> Map.fetch!(index)
-          |> fetch_events_for_client_in_range(start_datetime, end_datetime)
-        end,
-        timeout: Base.task_await_timeout_ms(),
-        on_timeout: :kill_task
-      )
-      |> unwrap_async_results()
-
-    resolve_availability_fetch(results, unreadable_ids, user_id)
+    Tymeslot.TaskSupervisor
+    |> Tasks.async_stream_nolink(
+      0..(length(clients) - 1)//1,
+      fn index ->
+        clients_by_index
+        |> Map.fetch!(index)
+        |> fetch_events_for_client_in_range(start_datetime, end_datetime)
+      end,
+      timeout: Base.task_await_timeout_ms(),
+      on_timeout: :kill_task
+    )
+    |> unwrap_async_results()
   end
 
   # This is the availability path, so anything less than a complete picture
@@ -91,10 +122,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   # "an unread calendar is not an empty calendar" policy lives once in
   # `FetchAggregate`; this function only classifies raw results and logs the
   # outcome for this call site. An integration whose credentials no longer
-  # decrypt was never fetched, and counts as a calendar that could not be read.
+  # decrypt, or that the system paused, was never fetched, and counts as a
+  # calendar that could not be read.
   defp resolve_availability_fetch(results, unreadable_ids, user_id) do
     unreadable =
-      Enum.map(unreadable_ids, &{:error, :credentials_undecryptable, {:integration, &1}})
+      Enum.map(unreadable_ids, &{:error, :integration_unreadable, {:integration, &1}})
 
     client_count = length(results) + length(unreadable)
 
@@ -124,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   defp classify_fetch_result({:error, reason}), do: {:error, :unknown, reason}
 
   defp log_and_dedupe_availability({:ok, events}, user_id, _client_count) do
-    all_events = Enum.uniq_by(events, &{&1.uid, &1.start_time})
+    all_events = CalendarEvent.unique_copies(events)
 
     event_count = length(all_events)
 

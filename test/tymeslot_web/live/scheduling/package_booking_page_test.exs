@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
 
   import Ecto.Query, only: [from: 2]
   import Mox
+  import Tymeslot.BookingTestHelpers, only: [run_calendar_refresh: 1]
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [live_assigns: 1]
   import Tymeslot.PackageTestHelpers
@@ -319,6 +320,19 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
       end
 
       @tag :capture_log
+      test "a calendar sync reads the dates again", %{user: user} do
+        %{profile: profile, dates: [_first, _second, third]} = setup_package(user, unquote(theme))
+        view = open(profile)
+        before = shown_dates(view)
+        move_silently(third, DateTime.add(third.start_time, 2, :hour))
+
+        send(view.pid, {:calendar_sync_complete, user.id, 1})
+        run_calendar_refresh(view)
+
+        assert Enum.take(shown_dates(view), 2) == Enum.take(before, 2)
+        assert List.last(shown_dates(view)) != List.last(before)
+      end
+
       test "a date another booker fills brings the booker back to the dates", %{user: user} do
         %{profile: profile, type: type} = setup_package(user, unquote(theme), max_participants: 2)
         for date <- PlannedSessions.list(type), do: insert(:participant, meeting: date)

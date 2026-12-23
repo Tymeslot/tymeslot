@@ -205,7 +205,13 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
     end
   end
 
-  describe "update_meeting_type/2" do
+  describe "update_meeting_type/1" do
+    defp update_meeting_type(meeting_type, attrs) do
+      meeting_type
+      |> MeetingTypeSchema.changeset(attrs)
+      |> MeetingTypeQueries.update_meeting_type()
+    end
+
     test "updates meeting type with valid attributes" do
       user = insert(:user)
 
@@ -218,7 +224,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         description: "Updated description"
       }
 
-      assert {:ok, updated} = MeetingTypeQueries.update_meeting_type(meeting_type, attrs)
+      assert {:ok, updated} = update_meeting_type(meeting_type, attrs)
       assert updated.name == "Updated Name"
       assert updated.duration_minutes == 45
       assert updated.description == "Updated description"
@@ -236,7 +242,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
         duration_minutes: 0
       }
 
-      assert {:error, changeset} = MeetingTypeQueries.update_meeting_type(meeting_type, attrs)
+      assert {:error, changeset} = update_meeting_type(meeting_type, attrs)
       refute changeset.valid?
       assert "can't be blank" in errors_on(changeset).name
       assert "must be greater than or equal to 5" in errors_on(changeset).duration_minutes
@@ -250,7 +256,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
       # Try to update meeting_type2 to have the same name as meeting_type1
       attrs = %{name: "First Meeting"}
 
-      assert {:error, changeset} = MeetingTypeQueries.update_meeting_type(meeting_type2, attrs)
+      assert {:error, changeset} = update_meeting_type(meeting_type2, attrs)
       assert "You already have a meeting type with this name" in errors_on(changeset).name
     end
 
@@ -260,7 +266,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueriesTest do
 
       attrs = %{name: "Same Name", duration_minutes: 45}
 
-      assert {:ok, updated} = MeetingTypeQueries.update_meeting_type(meeting_type, attrs)
+      assert {:ok, updated} = update_meeting_type(meeting_type, attrs)
       assert updated.name == "Same Name"
       assert updated.duration_minutes == 45
     end

@@ -1,8 +1,9 @@
 defmodule TymeslotWeb.Themes.Shared.Components.CalendarRefusedNotice do
   @moduledoc """
   Tells the organiser, on their own booking page, that a calendar of theirs
-  is flagged for reconnection, that visitors may see no times until it is
-  reconnected, and where to reconnect it.
+  is flagged for reconnection, or paused by the system so that no time can be
+  checked against it, that visitors may see no times until it is reconnected,
+  and where to reconnect it.
 
   A guest on the same page is told only that times cannot be shown
   (`BookingErrorMessage.message(:host_calendar_disconnected)`): the

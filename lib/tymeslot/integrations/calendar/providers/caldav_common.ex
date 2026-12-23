@@ -482,21 +482,52 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   @spec find_moved_event(caldav_client(), map()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
   def find_moved_event(client, %{uid: uid} = event_ref) when is_binary(uid) and uid != "" do
-    with {:ok, calendars} <- discover_calendars(client) do
-      calendars
-      |> Enum.reject(& &1.read_only)
-      |> Enum.map(& &1.path)
-      |> Enum.reject(&(&1 in [nil, ""]))
-      |> Enum.uniq()
-      |> EventSearch.first_found(fn path ->
-        with {:ok, raw_events} <- Events.find_calendar_event(client, path, uid) do
-          normalise_live(client, raw_events, path, event_ref)
-        end
-      end)
-    end
+    with {:ok, paths} <- searchable_calendars(client),
+         do: find_event_in(client, paths, event_ref)
   end
 
   def find_moved_event(_client, _event_ref), do: {:error, :unaddressable}
+
+  @doc """
+  The paths of the calendars `find_moved_event/2` asks, for a caller that
+  looks for several events and discovers the account once for all of them
+  (`find_event_in/3`). A server that answers the listing itself with a 404 is
+  `{:error, :calendars_not_listed}`, never `:not_found`, which a caller would
+  take as proof that the event is gone.
+  """
+  @spec searchable_calendars(caldav_client()) :: {:ok, [String.t()]} | {:error, term()}
+  def searchable_calendars(client) do
+    case discover_calendars(client) do
+      {:ok, calendars} ->
+        {:ok,
+         calendars
+         |> Enum.reject(& &1.read_only)
+         |> Enum.map(& &1.path)
+         |> Enum.reject(&(&1 in [nil, ""]))
+         |> Enum.uniq()}
+
+      {:error, :not_found} ->
+        {:error, :calendars_not_listed}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  @doc """
+  Looks for the event with the iCalendar UID `uid` in the calendars at
+  `paths`, answering as `find_moved_event/2` does. An event found names the
+  calendar it is in as its `provider_calendar_id`.
+  """
+  @spec find_event_in(caldav_client(), [String.t()], map()) ::
+          {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def find_event_in(client, paths, %{uid: uid} = event_ref) do
+    EventSearch.first_found(paths, fn path ->
+      with {:ok, raw_events} <- Events.find_calendar_event(client, path, uid) do
+        normalise_live(client, raw_events, path, event_ref)
+      end
+    end)
+  end
 
   # A resource whose every component is cancelled holds no live event. One
   # cancelled occurrence of a live series leaves the master live.

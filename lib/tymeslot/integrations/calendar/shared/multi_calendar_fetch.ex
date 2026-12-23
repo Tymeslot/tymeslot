@@ -43,6 +43,11 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
   know, not a calendar with no events. This function does not itself decide
   fail-open vs. fail-closed policy — see `FetchAggregate.require_complete/1`,
   applied once at the outermost availability boundary.
+
+  An event on several of the calendars is returned once per calendar. The
+  copies can differ in whether they block (declined on one, accepted on
+  another), which these raw provider maps cannot answer, so they are reduced
+  to one after conversion, by `CalendarEvent.unique_copies/1`.
   """
   @spec list_events_with_selection(map(), DateTime.t(), DateTime.t(), module()) ::
           {:ok, list()} | {:error, Outcome.t()} | {:error, term()}
@@ -86,14 +91,6 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
 
   def get_selected_calendars(_integration), do: []
 
-  # Events are a separate shape from calendar entries: Outlook's API module
-  # normalises to atom keys, Google's returns the raw string-keyed payload.
-  # Dispatch on shape once here instead of probing both key types at every
-  # read.
-  defp event_id(%{id: id}), do: id
-  defp event_id(%{"id" => id}), do: id
-  defp event_id(_event), do: nil
-
   # Classifies each `{task_result, calendar}` pair for `FetchAggregate.collect/3`
   # into a real success, a confirmed-absent calendar (404 → already
   # de-selected above, so an empty contribution is correct, not a gap), or a
@@ -130,12 +127,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
       calendar_integration_id: Map.get(integration, :id),
       provider: Map.get(integration, :provider)
     )
-    |> dedupe_outcome_events()
     |> to_result()
-  end
-
-  defp dedupe_outcome_events(%Outcome{events: events} = outcome) do
-    %{outcome | events: Enum.uniq_by(events, &event_id/1)}
   end
 
   defp to_result(%Outcome{failed: []} = outcome), do: {:ok, outcome.events}

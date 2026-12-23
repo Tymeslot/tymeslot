@@ -9,8 +9,9 @@ defmodule Tymeslot.CalendarGrid.BlockTime do
   integration. It is written through `NewEvent.create/2`, so it is cached at
   once, shows on every calendar the organiser uses and drops the booking
   page's cache. With no such calendar (none connected, or only read-only,
-  subscribed or show-only ones) it is a part-day time off period, which the
-  booking page honours with no calendar at all.
+  subscribed, show-only or paused ones, or ones to be reconnected) it is a
+  part-day time off period, which the booking page honours with no calendar at
+  all.
 
   A failed event write is reported as it is, and one queued for a retry as
   `{:error, {:queued, reason}}`; neither falls back to time off, which would

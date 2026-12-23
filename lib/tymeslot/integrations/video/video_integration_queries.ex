@@ -58,6 +58,10 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   @spec probeable_query() :: Ecto.Query.t()
   def probeable_query, do: active_query()
 
+  @doc "The query for every integration the auto-pause may pause: `probeable_query/0`."
+  @spec pausable_query() :: Ecto.Query.t()
+  def pausable_query, do: probeable_query()
+
   @doc """
   Gets every active integration for `provider`, across all users.
 

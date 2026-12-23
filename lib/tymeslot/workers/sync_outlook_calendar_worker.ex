@@ -9,8 +9,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
   On a 404 (event deleted by the user) the cache row is removed, or handed to
   another selected calendar holding a copy of the meeting
-  (`Outlook.FeedHoldings`), and the linked meeting (if any) is reconciled
-  with `:deleted`. On 401 the integration is
+  (`Outlook.FeedHoldings`). A moved event answers 404 too, so a live booking
+  linked to it is handed to `Tymeslot.Workers.CheckOutlookBookingWorker`, and
+  its row kept until that has looked for the event. On 401 the integration is
   flagged for reconnection and the job discarded rather than retried, matching
   REQ-012: no retry can re-authorise a credential Graph has rejected.
   """
@@ -203,12 +204,13 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
       calendar_integration_id: integration.id
     )
 
-    FeedHoldings.remove(integration, :notification, [
-      %{provider_event_id: graph_resource_id, uid: nil}
-    ])
-
-    stamp_external_sync(integration)
-    :ok
+    with {:ok, _changed_uids} <-
+           FeedHoldings.remove(integration, :notification, [
+             %{provider_event_id: graph_resource_id, uid: nil}
+           ]) do
+      stamp_external_sync(integration)
+      :ok
+    end
   end
 
   # A notification names an event in the account's own mailbox, and not the

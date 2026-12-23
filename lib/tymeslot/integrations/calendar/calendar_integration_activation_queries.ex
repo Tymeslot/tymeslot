@@ -1,28 +1,33 @@
 defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries do
   @moduledoc """
-  Pausing and reactivating calendar integrations, and the check that keeps a
-  reactivated row clear of the `is_active`-predicated unique indexes.
+  Pausing, switching off and reactivating calendar integrations, and the check
+  that keeps a reactivated row clear of the `is_active`-predicated unique
+  indexes.
   """
 
   import Ecto.Query
 
   alias Ecto.Changeset
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Repo
 
   @doc """
-  Sets the integration inactive, never the other way round: the write forces
-  `is_active` to false whatever the struct says, so a stale struct cannot turn
-  a pause into a no-op or a reactivation.
+  Marks an active integration as paused by the system (see `SystemPause`),
+  leaving it active. One its owner has switched off, or one marked already, is
+  returned as it is.
   """
-  @spec deactivate(CalendarIntegrationSchema.t()) ::
+  @spec mark_paused_by_system(CalendarIntegrationSchema.t()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Changeset.t()}
-  def deactivate(%CalendarIntegrationSchema{} = integration) do
+  def mark_paused_by_system(
+        %CalendarIntegrationSchema{is_active: true, paused_by_system_at: nil} = integration
+      ) do
     integration
-    |> Changeset.change()
-    |> Changeset.force_change(:is_active, false)
+    |> Changeset.change(paused_by_system_at: DateTime.truncate(Clock.utc_now(), :second))
     |> Repo.update()
   end
+
+  def mark_paused_by_system(%CalendarIntegrationSchema{} = integration), do: {:ok, integration}
 
   @doc """
   Toggles the active status of an integration.

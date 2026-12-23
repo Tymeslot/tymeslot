@@ -134,6 +134,19 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   end
 
   @doc """
+  The live-read `events` (plain maps) with the copies of one event, which
+  share a uid and a start, reduced to one. A copy that blocks is kept over one
+  that does not: the host may have declined a meeting on one calendar and
+  accepted it on another, and the time is busy.
+  """
+  @spec unique_copies([map()]) :: [map()]
+  def unique_copies(events) do
+    events
+    |> Enum.sort_by(&blocking?/1, :desc)
+    |> Enum.uniq_by(&{&1[:uid], &1[:start_time]})
+  end
+
+  @doc """
   Whether the event overlaps `{range_start, range_end}`, by the rule
   `ProviderCalendarEventQueries.where_overlapping_range/3` reads the cache
   with, so an event kept by one is found by the other.

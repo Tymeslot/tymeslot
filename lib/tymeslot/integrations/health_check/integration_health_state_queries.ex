@@ -373,9 +373,9 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
       mixed in. Catches "token revoked, server is gone, nothing transient is
       happening" cases much earlier than the calendar trigger.
 
-  Only integrations still being checked (`probeable_query/0`) are listed: the
-  health of any other is as old as its last check, and its owner has been asked
-  to reconnect it.
+  Only integrations each kind's `pausable_query/0` allows are listed, which
+  leaves out those no longer checked: their health is as old as their last
+  check, and their owner has been asked to act already.
 
   Used by `Tymeslot.Integrations.HealthCheck.AutoPause`. Both triggers carry
   the same outcome (pause + notify) but the pause logs which one fired.
@@ -384,14 +384,14 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
           [IntegrationHealthStateSchema.t()]
   def list_pausable(type, %DateTime{} = calendar_cutoff, hard_failure_count)
       when is_integer(hard_failure_count) and hard_failure_count >= 0 do
-    active_ids = select(IntegrationTypes.queries(type).probeable_query(), [i], i.id)
+    pausable_ids = select(IntegrationTypes.queries(type).pausable_query(), [i], i.id)
 
     IntegrationHealthStateSchema
     |> where(
       [s],
       s.integration_type == ^type and
         s.status == :unhealthy and
-        s.integration_id in subquery(active_ids) and
+        s.integration_id in subquery(pausable_ids) and
         ((not is_nil(s.became_unhealthy_at) and s.became_unhealthy_at < ^calendar_cutoff) or
            s.consecutive_hard_failures >= ^hard_failure_count)
     )

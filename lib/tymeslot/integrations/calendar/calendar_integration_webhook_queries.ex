@@ -191,7 +191,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   @doc """
   Lists the active Google and Outlook integrations whose live channel has
   left a change unannounced since before `seen_before`, longest first. Those
-  awaiting reauthorisation are left out: their owner has been told already.
+  awaiting reauthorisation or paused by the system are left out: their owner
+  has been told already.
   """
   @spec list_silent_channels(DateTime.t()) :: [CalendarIntegrationSchema.t()]
   def list_silent_channels(seen_before) do
@@ -200,6 +201,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
       provider
       |> with_live_channel(fields)
       |> where([c], c.is_active == true and c.needs_reauth == false)
+      |> CalendarIntegrationQueries.not_paused_by_system()
       |> where([c], c.unannounced_change_seen_at < ^seen_before)
       |> Repo.all()
     end)
@@ -223,6 +225,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # (on a successful refresh) and `TokenRefreshJob` (on a failed one) keep a
   # flagged integration's `sync_error` intact, so exercising the token here
   # does not erase the reason the dashboard notice and reauth email depend on.
+  # One paused by the system (`SystemPause`) is refreshed for the same reason:
+  # its owner can switch it back on without reconnecting it.
   @doc """
   Lists Google Calendar integrations with tokens expiring before the given
   threshold, leaving out those Google will not refresh again.
@@ -446,7 +450,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # `needs_reauth` is excluded for the same reason as in
   # `list_unregistered_webhook_integrations/2`: renewing a channel for an
   # integration awaiting reconnection re-runs a registration that cannot
-  # succeed until its owner acts.
+  # succeed until its owner acts. So is one paused by the system.
   defp list_expiring_webhook_integrations(provider, id_field, expires_at_field, hours_ahead) do
     threshold = DateTime.add(DateTime.utc_now(), hours_ahead, :hour)
 
@@ -454,6 +458,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> where([c], c.provider == ^provider)
     |> where([c], c.is_active == true)
     |> where([c], c.needs_reauth == false)
+    |> CalendarIntegrationQueries.not_paused_by_system()
     |> where([c], not is_nil(field(c, ^id_field)))
     |> where([c], field(c, ^expires_at_field) < ^threshold)
     |> order_by([c], asc: field(c, ^expires_at_field))
@@ -465,6 +470,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> where([c], c.provider == ^provider)
     |> where([c], c.is_active == true)
     |> where([c], c.needs_reauth == false)
+    |> CalendarIntegrationQueries.not_paused_by_system()
     |> where([c], is_nil(field(c, ^id_field)))
     |> Repo.all()
   end
