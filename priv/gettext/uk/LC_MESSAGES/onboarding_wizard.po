@@ -784,8 +784,8 @@ msgstr "Відскануйте камерою телефону."
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format
-msgid "Send or keep your link first"
-msgstr "Спершу надішліть або збережіть посилання"
+msgid "To go to your dashboard, copy or send your link first"
+msgstr "Щоб перейти до панелі керування, скопіюйте або надішліть посилання"
 
 #: lib/tymeslot_web/live/onboarding_live/ready_step.ex
 #, elixir-autogen, elixir-format

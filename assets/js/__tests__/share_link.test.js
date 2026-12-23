@@ -63,21 +63,15 @@ describe('ShareLink hook', () => {
 
   function setup(attrs = '') {
     document.body.innerHTML = `
-      <div class="onboarding-keep-card">
-        <button id="send" data-share-text="Hi Sam, pick a time: https://x.test/sam"
-          data-share-subject="Book a time with me" ${attrs}>Send</button>
-      </div>`;
+      <button id="send" data-share-text="Hi Sam, pick a time: https://x.test/sam"
+        data-share-subject="Book a time with me" ${attrs}>Send</button>`;
     const el = document.getElementById('send');
-    const handlers = {};
     const hook = Object.assign(Object.create(ShareLink), {
       el,
-      pushEvent: vi.fn(),
-      handleEvent: (name, fun) => {
-        handlers[name] = fun;
-      }
+      pushEvent: vi.fn()
     });
     hook.mounted();
-    return { el, hook, handlers };
+    return { el, hook };
   }
 
   function stubShare(impl) {
@@ -149,15 +143,6 @@ describe('ShareLink hook', () => {
     // Opening the mail client sends nothing yet, so it says how it went.
     expect(hook.pushEvent).toHaveBeenCalledWith('keep_link', { method: 'first_person', via: 'mail' });
     expect(hook.pushEvent).toHaveBeenCalledTimes(1);
-  });
-
-  test('the focus event focuses the button and pulses its card', () => {
-    const { el, handlers } = setup();
-
-    handlers['share_link:focus']();
-
-    expect(document.activeElement).toBe(el);
-    expect(el.closest('.onboarding-keep-card').classList).toContain('onboarding-keep-pulse');
   });
 });
 
