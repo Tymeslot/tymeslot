@@ -428,12 +428,13 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
       assert {:ok, _cancelled} = Cancel.execute_external(second)
 
       assert refunds_of(ctx.payment) == []
-      assert [one, two, nil, nil] = told(ctx)
 
-      for %{"choice" => "none", "totals" => [total]} <- [one, two],
-          do: assert(total["amount_cents"] == @one_date)
-
-      assert [one["count"], two["count"]] == [1, 1]
+      assert [
+               %{"choice" => "none", "count" => 1, "totals" => [%{"amount_cents" => @one_date}]},
+               %{"choice" => "none", "count" => 1, "totals" => [%{"amount_cents" => @one_date}]},
+               nil,
+               nil
+             ] = told(ctx)
     end
 
     test "says so of a disputed payment instead", ctx do

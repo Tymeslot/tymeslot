@@ -265,7 +265,10 @@ defmodule Tymeslot.BookingSeries.PaidPackageRaceTest do
     test "twice at once is refunded once", ctx do
       deleting = fn -> MeetingTypes.delete_meeting_type(ctx.type) end
 
-      overlapping(deleting, refund_recorded(), deleting)
+      # The second finds the first's dates cancelled, and stops there.
+      assert {{:ok, _deleted}, {:error, :already_cancelled}} =
+               overlapping(deleting, refund_recorded(), deleting)
+
       assert settled(ctx) == {:paid, [{:cancellation, package_price_cents()}]}
     end
 
