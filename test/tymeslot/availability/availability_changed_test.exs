@@ -5,8 +5,8 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
   The month view's days are cached per host, and neither the host's timezone
   nor their booking limits are part of the key. A change to either reaches
   the next page view at once, rather than after the cache's lifetime. So does
-  a meeting type that can be booked further ahead than the events cached so
-  far.
+  a change made while the host's calendars are being read, and a meeting type
+  that can be booked further ahead than the events cached so far.
   """
 
   use Tymeslot.DataCase, async: true
@@ -18,8 +18,10 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
   import Tymeslot.AvailabilityTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Availability
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
@@ -74,6 +76,28 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
     assert days(capped, monday, monday) == %{Date.to_iso8601(monday) => false}
   end
 
+  test "a page view after a change does not share a calendar read started before it", context do
+    %{user: user, profile: profile, monday: monday} = context
+    monday_key = Date.to_iso8601(monday)
+    hold_calendar_reads()
+
+    before = Task.async(fn -> days(profile, monday, monday) end)
+    assert_receive {:reading, old_read}
+
+    :ok = Availability.changed(user.id)
+
+    later = Task.async(fn -> days(profile, monday, monday) end)
+    assert_receive {:reading, new_read}
+    send(new_read, {:answer, [busy_day(monday)]})
+    assert Task.await(later) == %{monday_key => false}
+
+    # The older read, answering last, reaches the view that waited for it and
+    # does not replace the newer answer.
+    send(old_read, {:answer, []})
+    assert Task.await(before) == %{monday_key => true}
+    assert days(profile, monday, monday) == %{monday_key => false}
+  end
+
   describe "a meeting type booked further ahead than the cached events reach" do
     setup %{schedule: schedule, monday: monday} do
       schedule |> Changeset.change(advance_booking_days: 30) |> Repo.update!()
@@ -117,6 +141,24 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
                Date.to_iso8601(Date.add(busy_monday, 1)) => true
              }
     end
+  end
+
+  # Calendar reads go through the coalescer, as they do outside tests, and each
+  # one reports itself and then answers the events it is sent.
+  defp hold_calendar_reads do
+    test_pid = self()
+
+    stub(CalendarMock, :get_events_for_range_fresh, fn user_id, from, to ->
+      RequestCoalescer.coalesce(user_id, from, to, fn ->
+        send(test_pid, {:reading, self()})
+
+        receive do
+          {:answer, events} -> {:ok, events}
+        after
+          5_000 -> {:error, :test_timeout}
+        end
+      end)
+    end)
   end
 
   defp busy_day(date) do
