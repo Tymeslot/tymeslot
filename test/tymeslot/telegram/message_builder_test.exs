@@ -76,6 +76,19 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
       assert msg =~ "john@example.com"
     end
 
+    # The host may have cancelled or moved it, in the dashboard or in their own
+    # calendar, and the event does not say who did.
+    test "an ordinary booking cancelled or moved does not say the attendee did it" do
+      cancelled = MessageBuilder.build_message("meeting.cancelled", @meeting, @timezone)
+      moved = MessageBuilder.build_message("meeting.rescheduled", @meeting, @timezone)
+
+      assert cancelled =~ "Cancelled <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute cancelled =~ "</b> cancelled"
+
+      assert moved =~ "Moved <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute moved =~ "</b> rescheduled"
+    end
+
     test "a poll-confirmed one names its guest, with the address beneath" do
       msg =
         MessageBuilder.build_message(

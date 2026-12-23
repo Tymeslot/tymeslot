@@ -97,7 +97,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     String.trim("""
     #{emoji(:calendar)} <b>New Meeting</b>
 
-    #{summary_line(meeting, "booked", "You arranged")}
+    #{booked_line(meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
@@ -110,7 +110,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     String.trim("""
     #{emoji(:cancel)} <b>Meeting Cancelled</b>
 
-    #{summary_line(meeting, "cancelled", "Cancelled")}
+    #{with_line("Cancelled", meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{cancellation_reason(meeting)}\
     #{link_line(meeting)}\
@@ -121,7 +121,7 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     String.trim("""
     #{emoji(:reschedule)} <b>Meeting Rescheduled</b>
 
-    #{summary_line(meeting, "rescheduled", "Moved")}
+    #{with_line("Moved", meeting)}
     #{emoji(:clock)} #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
     #{video_line(meeting)}\
@@ -208,17 +208,18 @@ defmodule Tymeslot.Telegram.MessageBuilder do
     AttendeeName.display_name(meeting) || meeting.attendee_email
   end
 
-  # Who did what. A meeting the host manages is arranged, moved and cancelled
-  # by the host alone, so the guest in its attendee fields is never the one
-  # who acted: `host_verb` leads instead, and the guest is who it is with.
-  defp summary_line(meeting, attendee_verb, host_verb) do
-    who = esc(attendee_name(meeting))
-    title = esc(meeting_title(meeting))
-
+  # Who booked it. A meeting the host manages is arranged by the host alone,
+  # so the guest in its attendee fields is who it is with.
+  defp booked_line(meeting) do
     if HostManaged.managed?(meeting),
-      do: "#{host_verb} <i>#{title}</i> with <b>#{who}</b>",
-      else: "<b>#{who}</b> #{attendee_verb} <i>#{title}</i>"
+      do: with_line("You arranged", meeting),
+      else: "<b>#{esc(attendee_name(meeting))}</b> booked <i>#{esc(meeting_title(meeting))}</i>"
   end
+
+  # What happened to a meeting, without saying who did it: the event does not
+  # carry whether the host or the attendee cancelled or moved it.
+  defp with_line(verb, meeting),
+    do: "#{verb} <i>#{esc(meeting_title(meeting))}</i> with <b>#{esc(attendee_name(meeting))}</b>"
 
   # The address on a line of its own, unless the name line already shows it.
   defp email_line(meeting) do
