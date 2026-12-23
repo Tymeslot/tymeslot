@@ -99,7 +99,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
     extra = %{
       user_id: owner_user_id,
       removed: change == :attendees_removed,
-      event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event))
+      event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event)),
+      event_recurrence_rule: new_series_rule(event, change, charge)
     }
 
     case AttendeeNotifications.send_immediate(
@@ -114,6 +115,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  # A change to a series is never saved to sync later, so guests told of one
+  # that was are being invited to a series just created, as a whole.
+  defp new_series_rule(event, :attendees_added, :charged_only),
+    do: Map.get(event, :recurrence_rule)
+
+  defp new_series_rule(_event, _change, _charge), do: nil
 
   # Held back until the change saved to sync later reaches the calendar. Only
   # the organiser's guests are owed anything, so nothing is held for anyone

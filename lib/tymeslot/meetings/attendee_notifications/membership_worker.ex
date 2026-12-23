@@ -5,12 +5,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   reached, has been replayed to it.
 
   Enqueued by `Dispatcher.schedule_membership/4` from
-  `AttendeeNotifications.membership_changed/3`, with the attendees as they
+  `AttendeeNotifications.membership_changed/4`, with the attendees as they
   stood before the first change saved. Until the replay has succeeded the
   job snoozes (`ReplayWait`); once it has, the emails are worked out from
   those attendees and the event as the replay left it, so a guest added and
   removed again before the replay hears nothing, and a later saved change
-  does not invite or cancel anyone twice.
+  does not invite or cancel anyone twice. An event created while the calendar
+  could not be reached waits here too (`AttendeeNotifications.event_queued/3`),
+  with nobody attending before it.
+
+  A sync replaces the row of a new repeating event with one per occurrence, so
+  its guests are invited from the first of those, under the series' own uid.
 
   An event gone by then, deleted or dropped by the replay as elapsed, owes
   nobody anything here: the delete tells its own guests.
@@ -27,6 +32,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
   alias Tymeslot.Repo
@@ -42,7 +48,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
           }
         } = job
       ) do
-    case ProviderCalendarEventQueries.get_by_uid(integration_id, uid) do
+    case cached_event(integration_id, uid) do
       {:error, :not_found} ->
         Logger.info("AttendeeNotifications.MembershipWorker skipped — event not found",
           calendar_integration_id: integration_id
@@ -55,6 +61,14 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
           do: ReplayWait.wait(job),
           else: tell(%{attendees: attendees_before}, event, owner_user_id)
     end
+  end
+
+  # The guests are charged under the series' uid, as the row it had was.
+  defp cached_event(integration_id, uid) do
+    with {:error, :not_found} <- ProviderCalendarEventQueries.get_by_uid(integration_id, uid),
+         {:ok, first} <-
+           ProviderCalendarSeriesQueries.get_first_occurrence(integration_id, uid),
+         do: {:ok, %{first | uid: uid}}
   end
 
   # In one transaction, so that a failure to schedule one email rolls back

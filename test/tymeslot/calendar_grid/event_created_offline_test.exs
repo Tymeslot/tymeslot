@@ -1,8 +1,9 @@
 defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
   @moduledoc """
   An event made in the calendar while its CalDAV server cannot be reached,
-  from the refused create to the sync that sends it, with any edit the host
-  made meanwhile.
+  from the refused create to the sync that sends it: the server must be given
+  everything the host asked for, in the calendar they chose, with any edit
+  they made meanwhile, and the guests invited once it is there.
   """
 
   use Tymeslot.DataCase, async: true
@@ -20,7 +21,12 @@ defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
   alias Tymeslot.CalendarGrid.EventCreation
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
+  alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
+  alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
   setup :verify_on_exit!
@@ -113,7 +119,68 @@ defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
 
   defp flush(integration), do: assert(:ok = OfflineQueue.flush(integration, @client))
 
+  defp held_job do
+    assert [%{args: args}] = all_enqueued(worker: MembershipWorker)
+    args
+  end
+
+  defp invitations do
+    [worker: EmailWorker]
+    |> all_enqueued()
+    |> Enum.map(& &1.args)
+    |> Enum.filter(&(&1["action"] == "send_calendar_invitation"))
+  end
+
   describe "the event the next sync sends" do
+    test "carries all the host asked for, to the calendar they chose", ctx do
+      row =
+        create_offline(ctx.user, ctx.integration, %{
+          calendar_id: "/team/",
+          attendees: ["ada@example.com"],
+          recurrence_rule: "FREQ=WEEKLY;COUNT=3",
+          reminders: [%{value: 30, unit: "minutes"}],
+          transparency: "transparent",
+          location: "Room 4",
+          description: "Bring the numbers"
+        })
+
+      stub_server()
+      flush(ctx.integration)
+
+      path = "/team/#{row.uid}.ics"
+      assert_received {:stored, ^path, body}
+      body = String.replace(body, "\r\n ", "")
+
+      assert body =~ "RRULE:FREQ=WEEKLY;COUNT=3"
+      assert body =~ "DTSTART;TZID=Europe/Berlin:20991118T190000"
+      assert body =~ "ada@example.com"
+      assert body =~ "BEGIN:VALARM"
+      assert body =~ "TRANSP:TRANSPARENT"
+      assert body =~ "LOCATION:Room 4"
+      assert body =~ "DESCRIPTION:Bring the numbers"
+      assert Repo.reload!(row).sync_state == "synced"
+    end
+
+    test "goes to the booking calendar when the chosen one takes no events", ctx do
+      row = create_offline(ctx.user, ctx.integration, %{calendar_id: "/elsewhere/"})
+      assert row.provider_calendar_id == "/cal/"
+    end
+
+    test "keeps the link of the room made for it", ctx do
+      video =
+        insert(:video_integration,
+          user: ctx.user,
+          provider: "custom",
+          custom_meeting_url: "https://meet.example.com/{{meeting_id}}"
+        )
+
+      row = create_offline(ctx.user, ctx.integration, %{video_integration_id: video.id})
+
+      assert row.video_integration_id == video.id
+      assert "https://meet.example.com/" <> _room = row.video_link
+      assert row.description =~ row.video_link
+    end
+
     test "is written as an update when the first attempt had arrived after all", ctx do
       row = create_offline(ctx.user, ctx.integration)
       stub_server(%{"/cal/#{row.uid}.ics" => "BEGIN:VCALENDAR"})
@@ -165,6 +232,56 @@ defmodule Tymeslot.CalendarGrid.EventCreatedOfflineTest do
       assert_received {:stored, _path, body}
       assert body =~ "SUMMARY:Moved"
       assert Repo.reload!(ctx.row).sync_state == "synced"
+    end
+  end
+
+  describe "the guests" do
+    test "are invited once the event has reached the calendar, and not before", ctx do
+      create_offline(ctx.user, ctx.integration, %{attendees: ["ada@example.com"]})
+
+      assert {:snooze, _seconds} = perform_job(MembershipWorker, held_job())
+      assert invitations() == []
+
+      stub_server()
+      flush(ctx.integration)
+
+      assert :ok = perform_job(MembershipWorker, held_job())
+      assert [%{"attendee_email" => "ada@example.com"}] = invitations()
+    end
+
+    test "nobody waits for an event without guests", ctx do
+      create_offline(ctx.user, ctx.integration)
+      refute_enqueued(worker: MembershipWorker)
+    end
+
+    # The sync that follows the replay swaps the series' one row for a row per
+    # occurrence, none of them under the uid the job knows.
+    test "of a repeating event are invited to the series after its occurrences are synced", ctx do
+      row =
+        create_offline(ctx.user, ctx.integration, %{
+          calendar_id: "/team/",
+          attendees: ["ada@example.com"],
+          recurrence_rule: "FREQ=WEEKLY;COUNT=3"
+        })
+
+      stub_server()
+      flush(ctx.integration)
+      assert_received {:stored, path, body}
+
+      {:ok, [event]} = ICalParser.parse(body)
+      event = Map.put(event, :href, path)
+      assert :ok = SyncReconciler.process_tier1(ctx.integration, [event], [])
+
+      assert {:error, :not_found} =
+               ProviderCalendarEventQueries.get_by_uid(ctx.integration.id, row.uid)
+
+      assert :ok = perform_job(MembershipWorker, held_job())
+
+      assert [invitation] = invitations()
+      assert invitation["attendee_email"] == "ada@example.com"
+      assert invitation["event_uid"] == row.uid
+      assert invitation["event_start_at"] =~ "2099-11-18T18:00:00"
+      assert invitation["event_recurrence_rule"] == "FREQ=WEEKLY;COUNT=3"
     end
   end
 end

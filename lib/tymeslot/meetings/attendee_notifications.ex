@@ -97,6 +97,31 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     end
   end
 
+  @doc """
+  Holds the invitations of an event the user `owner_user_id` just created
+  until it has reached the calendar, for a create saved to sync later: one to
+  each of `attendees` still on the event by then (`MembershipWorker`).
+  `event` names its integration and uid.
+
+  The guests were charged as the event was asked for, before it had a uid, so
+  they are recorded for it here: the job tells nobody else.
+  """
+  @spec event_queued(event, [attendee], pos_integer()) ::
+          {:ok, :after_sync | :noop} | {:error, term}
+  def event_queued(_event, [], _owner_user_id), do: {:ok, :noop}
+
+  def event_queued(event, attendees, owner_user_id) when is_list(attendees) do
+    with {:ok, _recorded} <- Charges.for_send(:invited, attendees, event, owner_user_id),
+         {:ok, :scheduled} <-
+           Dispatcher.schedule_membership(
+             event.calendar_integration_id,
+             event.uid,
+             [],
+             owner_user_id
+           ),
+         do: {:ok, :after_sync}
+  end
+
   @spec event_updated(event, event, [attendee]) ::
           {:ok, :no_changes} | {:needs_confirmation, ChangeSummary.t()}
   def event_updated(_old_event, _new_event, []), do: {:ok, :no_changes}
