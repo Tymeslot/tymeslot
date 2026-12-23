@@ -519,7 +519,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
           )
         end)
 
-      assert_receive :held, 5_000
+      # Any other test reading a large document may have the slot first.
+      assert_receive :held, 30_000
       result = fun.()
       send(holder, :release)
       result

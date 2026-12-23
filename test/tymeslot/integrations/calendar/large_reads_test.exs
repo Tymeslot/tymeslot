@@ -1,9 +1,12 @@
 defmodule Tymeslot.Integrations.Calendar.LargeReadsTest do
-  use Tymeslot.DataCase, async: true
+  # async: false because the turn is one for the whole node: a large document
+  # read by a test running beside these would take it from them.
+  use Tymeslot.DataCase, async: false
   use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integration
+  @moduletag sync: :global_state
   @moduletag :capture_log
 
   import Tymeslot.ConfigTestHelpers
