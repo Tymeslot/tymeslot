@@ -11,7 +11,6 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
   alias TymeslotWeb.Themes.Shared.BookingLabels
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.BookingText
-  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.ApprovalNotice
   alias TymeslotWeb.Themes.Shared.Components.BookingForm
   alias TymeslotWeb.Themes.Shared.Components.GuestField
@@ -51,9 +50,8 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
             <div class="schedule-header">
               <OrganizerHeader.organizer_header_small
                 organizer_profile={@organizer_profile}
-                length_minutes={ChosenLength.minutes(assigns)}
                 meeting_type={@meeting_type}
-                selected_duration={@duration}
+                length_label={BookingText.duration_label(assigns)}
                 host_currency={@host_currency}
                 show_price={!@is_rescheduling}
                 locale={@locale}
@@ -98,11 +96,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.BookingComponent do
                   <.icon name="hero-clock" class="summary-icon hero-icon hero-icon--md" />
                   <div>
                     <div class="summary-value">
-                      {BookingText.duration_label(%{
-                        meeting_type: @meeting_type,
-                        duration: @selected_duration,
-                        chosen_length_minutes: ChosenLength.minutes(assigns)
-                      })}
+                      {BookingText.duration_label(assigns)}
                     </div>
                     <div class="summary-label">{dgettext("booking", "meeting")}</div>
                   </div>

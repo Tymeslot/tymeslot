@@ -14,7 +14,6 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Folio.Components.Masthead
@@ -128,9 +127,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
             <div :if={not SeriesSettings.package?(@meeting_type)} class="folio-details__row">
               <dt>{dgettext("booking_confirmation", "Duration")}</dt>
               <dd>
-                {dgettext("booking_confirmation", "%{minutes} min",
-                  minutes: Offer.duration_minutes(@meeting_type, @duration)
-                )}
+                {BookingText.length_badge(assigns)}
               </dd>
             </div>
             <div :if={@organizer_profile} class="folio-details__row">

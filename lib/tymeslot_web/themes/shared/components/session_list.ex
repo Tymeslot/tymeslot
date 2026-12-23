@@ -2,7 +2,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
   @moduledoc """
   The dates of a fixed-date meeting type on its booking page
   (`Tymeslot.MeetingTypes.FixedDates`): every upcoming session its host
-  planned, with its seats and when registration closes.
+  planned, with its start and end, its seats and when registration closes.
 
   A session open for registration selects its date, as a day in the
   calendar does, so the booker carries on with the time and the form as for
@@ -38,6 +38,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
           date: String.t(),
           time: String.t(),
           starts_at: DateTime.t(),
+          ends_at: DateTime.t(),
           closes_at: DateTime.t() | nil,
           seats_left: non_neg_integer(),
           capacity: pos_integer(),
@@ -92,6 +93,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
       date: local |> DateTime.to_date() |> Date.to_iso8601(),
       time: SlotKey.format(local),
       starts_at: session.start_time,
+      ends_at: session.end_time,
       closes_at: session.registration_closes_at,
       seats_left: seats_left,
       capacity: session.capacity,
@@ -177,7 +179,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SessionList do
             data-testid="session-entry"
           >
             <span class="session-list-when">
-              {LocalizationHelpers.format_meeting_datetime_compact(entry.starts_at, @timezone)}
+              {PackageParts.span_label(entry.starts_at, entry.ends_at, @timezone)}
             </span>
             <SeatBadge.seat_badge :if={entry.open?} display={entry.seats} />
             <span class="session-list-status">{status(entry, @timezone)}</span>

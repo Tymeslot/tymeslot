@@ -143,7 +143,7 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
 
   @doc """
   `format_next_day_end/4` for a booking or confirmation step's assigns: the
-  chosen date and time, the length being booked (`ChosenLength.meeting_type/1`,
+  chosen date and time, how long that booking is (`ChosenLength.slot_minutes/1`,
   or the bare `duration` without a meeting type) and the booker's timezone. A
   package lists each date's own end instead.
   """
@@ -151,16 +151,10 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
   def booking_next_day_end(%{meeting_type: %{series_mode: :package}}), do: nil
 
   def booking_next_day_end(assigns) do
-    duration =
-      case ChosenLength.meeting_type(assigns) do
-        %{duration_minutes: minutes} -> minutes
-        _no_meeting_type -> assigns[:duration]
-      end
-
     format_next_day_end(
       assigns[:selected_date],
       assigns[:selected_time],
-      duration,
+      ChosenLength.slot_minutes(assigns) || assigns[:duration],
       assigns[:user_timezone]
     )
   end
@@ -321,22 +315,26 @@ defmodule TymeslotWeb.Themes.Shared.LocalizationHelpers do
 
   @doc """
   The badge for a meeting type on the overview: its duration, or the span of
-  lengths it offers when the booker chooses one ("15–120 min"), or a
-  package's number of dates, whose lengths can differ.
+  lengths it offers when the booker chooses one ("15–120 min") or its dates
+  differ (`PlannedSessions.put_lengths/1`), or a package's number of dates.
   """
   @spec format_length_badge(map()) :: String.t()
   def format_length_badge(%{series_mode: :package} = package),
     do: PackageParts.length_label(package)
 
   def format_length_badge(meeting_type) do
-    case Lengths.offered(meeting_type) do
-      [shortest, _next | _rest] = offered ->
-        dgettext("booking", "%{min}–%{max} min", min: shortest, max: List.last(offered))
-
-      _single ->
-        format_duration(Map.get(meeting_type, :duration_minutes))
+    case Map.get(meeting_type, :planned_lengths) || Lengths.offered(meeting_type) do
+      [] -> format_duration(Map.get(meeting_type, :duration_minutes))
+      lengths -> format_lengths(lengths)
     end
   end
+
+  @doc "One length as `format_duration/1` writes it, or the span of several, shortest first."
+  @spec format_lengths([pos_integer(), ...]) :: String.t()
+  def format_lengths([minutes]), do: format_duration(minutes)
+
+  def format_lengths([shortest | _rest] = lengths),
+    do: dgettext("booking", "%{min}–%{max} min", min: shortest, max: List.last(lengths))
 
   @doc """
   The full name of ISO weekday `day` (1 is Monday) in the booking language,

@@ -9,6 +9,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
   alias TymeslotWeb.Live.Scheduling.CalendarDays
   alias TymeslotWeb.Live.Scheduling.CalendarNavigation
   alias TymeslotWeb.Themes.Rhythm.Shared.OrganizerHeader
+  alias TymeslotWeb.Themes.Shared.BookingText
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.GroupSession
   alias TymeslotWeb.Themes.Shared.Components.MeetingTypeDescription
@@ -67,9 +68,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
             <div class="schedule-header">
               <OrganizerHeader.organizer_header_small
                 organizer_profile={@organizer_profile}
-                length_minutes={ChosenLength.minutes(assigns)}
                 meeting_type={@meeting_type}
-                selected_duration={@selected_duration}
+                length_label={
+                  BookingText.duration_label(Map.put(assigns, :duration, @selected_duration))
+                }
                 host_currency={@host_currency}
                 show_price={!@is_rescheduling}
                 locale={@locale}

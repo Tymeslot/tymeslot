@@ -86,6 +86,40 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   @spec upcoming_by_type([map()], DateTime.t()) :: %{integer() => [Meeting.t()]}
   def upcoming_by_type(meeting_types, now \\ Clock.utc_now()), do: by_type(meeting_types, now)
 
+  @doc """
+  `meeting_types` with the lengths of the dates each fixed-date group type
+  still has to come on it (`:planned_lengths`, in minutes, shortest first),
+  which a listing shows rather than the type's own: each date may have one of
+  its own. A package shows its number of dates instead
+  (`PackageDates.put_counts/1`). One query, and none without such a type.
+  """
+  @spec put_lengths([map()]) :: [map()]
+  def put_lengths(meeting_types) do
+    case Enum.filter(meeting_types, &dated_singly?/1) do
+      [] ->
+        meeting_types
+
+      dated ->
+        sessions_by_type = upcoming_by_type(dated)
+
+        Enum.map(meeting_types, fn type ->
+          case Map.get(sessions_by_type, type.id, []) do
+            [] -> type
+            sessions -> %{type | planned_lengths: lengths(sessions)}
+          end
+        end)
+    end
+  end
+
+  defp dated_singly?(type), do: FixedDates.sessions?(type) and not SeriesSettings.package?(type)
+
+  defp lengths(sessions) do
+    sessions
+    |> Enum.map(&DateTime.diff(&1.end_time, &1.start_time, :minute))
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   defp by_type(meeting_types, from) do
     ids = Enum.map(meeting_types, & &1.id)
 
