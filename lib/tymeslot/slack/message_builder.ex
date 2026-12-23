@@ -62,7 +62,7 @@ defmodule Tymeslot.Slack.MessageBuilder do
   end
 
   def build_blocks(@series_cancelled, meeting, _timezone, series) do
-    [
+    base = [
       header("Series cancelled"),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s #{session_count(series)} remaining sessions of " <>
@@ -71,6 +71,8 @@ defmodule Tymeslot.Slack.MessageBuilder do
       divider(),
       section_cancellation(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
   def build_blocks(@series_requested, meeting, timezone, series) do
@@ -89,7 +91,7 @@ defmodule Tymeslot.Slack.MessageBuilder do
   end
 
   def build_blocks(@series_declined, meeting, _timezone, series) do
-    [
+    base = [
       header("Series request declined"),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s request for #{session_count(series)} sessions of " <>
@@ -98,10 +100,12 @@ defmodule Tymeslot.Slack.MessageBuilder do
       divider(),
       section_decline(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
   def build_blocks(@series_request_expired, meeting, _timezone, series) do
-    [
+    base = [
       header("Series request expired"),
       section_text(
         "*#{escape(attendee_name(meeting))}*'s request for #{session_count(series)} sessions of " <>
@@ -110,6 +114,8 @@ defmodule Tymeslot.Slack.MessageBuilder do
       divider(),
       section_expired()
     ]
+
+    append_actions(base, meeting)
   end
 
   def build_blocks(@created, meeting, timezone, _series) do
@@ -124,13 +130,16 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@cancelled, meeting, _timezone, _series) do
-    [
+  def build_blocks(@cancelled, meeting, timezone, _series) do
+    base = [
       header("Booking cancelled"),
       section_summary(meeting),
       divider(),
+      section_details(meeting, timezone),
       section_cancellation(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
   def build_blocks(@rescheduled, meeting, timezone, _series) do
@@ -157,22 +166,28 @@ defmodule Tymeslot.Slack.MessageBuilder do
     append_actions(base, meeting)
   end
 
-  def build_blocks(@declined, meeting, _timezone, _series) do
-    [
+  def build_blocks(@declined, meeting, timezone, _series) do
+    base = [
       header("Booking request declined"),
       section_summary(meeting),
       divider(),
+      section_details(meeting, timezone),
       section_decline(meeting)
     ]
+
+    append_actions(base, meeting)
   end
 
-  def build_blocks(@request_expired, meeting, _timezone, _series) do
-    [
+  def build_blocks(@request_expired, meeting, timezone, _series) do
+    base = [
       header("Booking request expired"),
       section_summary(meeting),
       divider(),
+      section_details(meeting, timezone),
       section_expired()
     ]
+
+    append_actions(base, meeting)
   end
 
   def build_blocks(event_type, meeting, _timezone, _series) do

@@ -95,6 +95,45 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
     end
   end
 
+  describe "build_blocks/3: which booking an ended one was" do
+    # Two bookings by the same person share a title.
+    for event <- ["meeting.cancelled", "meeting.declined", "meeting.request_expired"] do
+      test "#{event} shows the time and links the booking" do
+        meeting = Map.put(@meeting, :meeting_url, "https://video.example.com/room")
+        blocks = MessageBuilder.build_blocks(unquote(event), meeting, @timezone)
+
+        assert Enum.map(blocks, & &1["type"]) ==
+                 ["header", "section", "divider", "section", "section", "actions"]
+
+        assert %{"fields" => [%{"text" => time}, %{"text" => "*Duration*\n30 min"}]} =
+                 Enum.at(blocks, 3)
+
+        assert time =~ "10 Mar 2026"
+        assert time =~ "14:00"
+        assert linked_booking(blocks) =~ @meeting.id
+        refute Jason.encode!(blocks) =~ "video.example.com"
+      end
+    end
+
+    for event <- [
+          "meeting.series_cancelled",
+          "meeting.series_declined",
+          "meeting.series_request_expired"
+        ] do
+      test "#{event} links the series' first booking" do
+        series = %{"count" => 3}
+        blocks = MessageBuilder.build_blocks(unquote(event), @meeting, @timezone, series)
+
+        assert linked_booking(blocks) =~ @meeting.id
+      end
+    end
+
+    defp linked_booking(blocks) do
+      assert %{"type" => "actions", "elements" => [%{"url" => url}]} = List.last(blocks)
+      url
+    end
+  end
+
   describe "build_blocks/3 — meeting.cancelled" do
     test "includes the cancellation reason in a quote block" do
       meeting = %{@meeting | cancellation_reason: "Schedule conflict"}
@@ -168,7 +207,9 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
                %{"type" => "header", "text" => %{"text" => "Booking request declined"}},
                %{"type" => "section"},
                %{"type" => "divider"},
-               %{"type" => "section"}
+               %{"type" => "section"},
+               %{"type" => "section"},
+               %{"type" => "actions"}
              ] = Enum.map(blocks, &Map.take(&1, ["type", "text"]))
 
       json = Jason.encode!(blocks)
@@ -201,7 +242,9 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
                %{"type" => "header", "text" => %{"text" => "Booking request expired"}},
                %{"type" => "section"},
                %{"type" => "divider"},
-               %{"type" => "section"}
+               %{"type" => "section"},
+               %{"type" => "section"},
+               %{"type" => "actions"}
              ] = Enum.map(blocks, &Map.take(&1, ["type", "text"]))
 
       json = Jason.encode!(blocks)
