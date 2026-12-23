@@ -19,19 +19,26 @@ defmodule Tymeslot.Captcha.Altcha do
   ## Capacity
 
   Verifying re-derives the key from the submitted counter, one derivation at
-  `memory_cost/0` per payload, whether or not it was solved. Callers
-  rate-limit before calling `verify/1`; on top of that, at most
-  `max_concurrent_verifications/0` run at once on a node, each in a task under
-  a bounded supervisor, so a flood spread over many addresses cannot exhaust
-  memory. A payload arriving while every slot is taken is `{:error, :busy}`
-  and is left unspent.
+  `memory_cost/0`. A challenge buys at most one, whether or not it was solved
+  (see *Replay protection*). Callers rate-limit before calling `verify/1`; on
+  top of that, at most `max_concurrent_verifications/0` run at once on a node,
+  each in a task under a bounded supervisor, so a flood spread over many
+  addresses cannot exhaust memory. A payload arriving while every slot is taken
+  is `{:error, :busy}` and is left unspent.
 
   ## Replay protection
 
-  A verified payload is single use: its signature is recorded through
-  `Tymeslot.Captcha.SpentChallengeQueries`, and a second submission of
-  the same challenge is `{:error, :replayed}`. The key is the challenge's
-  signature, which our own HMAC has validated, never the client's bytes.
+  A challenge is single use, whether its solution is right or wrong: its
+  signature is recorded through `Tymeslot.Captcha.SpentChallengeQueries` before
+  the key is derived, and a second submission of the same challenge is
+  `{:error, :replayed}`. Were a wrong solution to leave the challenge unspent,
+  one unsolved challenge would buy derivations on the server until it expired.
+
+  The order in `verify/1` is what makes this safe. The signature is checked
+  before the challenge is spent, so invented signatures never reach the table,
+  and the key is the challenge's signature, which our own HMAC has validated,
+  never the client's bytes. The slot is taken before the challenge is spent, so
+  a visitor told the server is busy keeps the challenge they solved.
 
   ## Expiry
 
@@ -61,6 +68,7 @@ defmodule Tymeslot.Captcha.Altcha do
   """
 
   alias Altcha.V2
+  alias Plug.Crypto
   alias Plug.Crypto.KeyGenerator
   alias Tymeslot.AppEnv
   alias Tymeslot.AppSettings
@@ -220,9 +228,9 @@ defmodule Tymeslot.Captcha.Altcha do
   defp log2(power_of_two), do: power_of_two |> Integer.digits(2) |> length() |> Kernel.-(1)
 
   @doc """
-  Whether `value` is something `verify/1` checks as a payload (and so spends
-  when it verifies): not nothing, and not a marker the hook posts in place of
-  one.
+  Whether `value` is something `verify/1` checks as a payload, which spends the
+  challenge it carries even when the solution is wrong: not nothing, and not a
+  marker the hook posts in place of one.
   """
   @spec payload?(term()) :: boolean()
   def payload?(value) when value in [nil, "", @unreachable_marker, @insecure_context_marker],
@@ -231,11 +239,13 @@ defmodule Tymeslot.Captcha.Altcha do
   def payload?(value), do: is_binary(value)
 
   @doc """
-  Verifies the base64 (or raw) JSON payload the widget submits and spends it.
+  Verifies the base64 (or raw) JSON payload the widget submits and spends its
+  challenge.
 
   `:ok` means the payload carries a challenge we issued, unexpired, solved
   correctly, and not seen before. `{:error, :busy}` means every verification
-  slot was taken (see *Capacity*) and the payload was left unspent.
+  slot was taken (see *Capacity*) and the challenge was left unspent, or that a
+  verification that got a slot did not finish in time.
   """
   @spec verify(String.t() | nil) ::
           :ok
@@ -257,13 +267,9 @@ defmodule Tymeslot.Captcha.Altcha do
   def verify(payload) do
     with %V2.Payload{challenge: %V2.Challenge{} = challenge, solution: solution} = decoded <-
            V2.decode_payload(payload),
-         :ok <- check_shape(challenge.parameters, solution),
-         secret = hmac_secret(),
-         :ok <- in_verification_slot(fn -> check_solution(decoded, secret) end) do
-      SpentChallengeQueries.spend(
-        challenge.signature,
-        DateTime.from_unix!(challenge.parameters.expires_at)
-      )
+         :ok <- check_shape(challenge.parameters, solution) do
+      secret = hmac_secret()
+      in_verification_slot(fn -> spend_and_check(decoded, secret) end)
     else
       {:error, _reason} = error -> error
       _other -> {:error, :invalid}
@@ -302,7 +308,9 @@ defmodule Tymeslot.Captcha.Altcha do
   # field the library feeds into crypto, or that decides expiry, is pinned to
   # exactly what we issue before the library sees it. The memory cost and
   # lanes are the ones we issue now, never a visitor's choice: a challenge
-  # signed under another memory cost is refused rather than derived at it.
+  # signed under another memory cost is refused rather than derived at it. A
+  # claimed key without the prefix solves nothing, which the library would only
+  # notice after deriving.
   defp check_shape(
          %V2.ChallengeParameters{
            algorithm: @algorithm,
@@ -316,11 +324,11 @@ defmodule Tymeslot.Captcha.Altcha do
            data: nil,
            expires_at: expires_at
          },
-         %V2.Solution{counter: counter, derived_key: derived_key}
+         %V2.Solution{counter: counter, derived_key: @key_prefix <> _rest}
        )
        when is_binary(nonce) and is_binary(salt) and is_integer(cost) and cost > 0 and
               is_integer(key_length) and key_length > 0 and is_integer(counter) and
-              counter >= 0 and is_binary(derived_key) do
+              counter >= 0 do
     if memory_cost === memory_cost(),
       do: check_expiry_shape(expires_at),
       else: {:error, :invalid}
@@ -330,8 +338,8 @@ defmodule Tymeslot.Captcha.Altcha do
 
   # A challenge we issued always carries an integer expiry between now and
   # `@expires_in_seconds` ahead; the library reads a missing or zero one as
-  # "never expires". A past expiry is left to the library, which reports it as
-  # expired.
+  # "never expires". A past expiry is left to `check_expiry/1`, which reports it
+  # as expired.
   defp check_expiry_shape(expires_at)
        when is_integer(expires_at) and expires_at != 0 do
     if expires_at <= System.os_time(:second) + @expires_in_seconds + @expiry_slack_seconds,
@@ -381,6 +389,37 @@ defmodule Tymeslot.Captcha.Altcha do
         end
     end
   end
+
+  # See *Replay protection* for why the steps come in this order.
+  defp spend_and_check(%V2.Payload{challenge: challenge} = payload, secret) do
+    with :ok <- check_expiry(challenge.parameters),
+         :ok <- check_signature(challenge, secret),
+         :ok <-
+           SpentChallengeQueries.spend(
+             challenge.signature,
+             DateTime.from_unix!(challenge.parameters.expires_at)
+           ) do
+      check_solution(payload, secret)
+    end
+  end
+
+  defp check_expiry(%V2.ChallengeParameters{expires_at: expires_at}) do
+    if expires_at * 1000 < System.os_time(:millisecond), do: {:error, :expired}, else: :ok
+  end
+
+  # The library checks the signature too, but only in the call that also
+  # derives the key.
+  defp check_signature(%V2.Challenge{parameters: parameters, signature: signature}, secret)
+       when is_binary(signature) do
+    expected =
+      :hmac
+      |> :crypto.mac(:sha256, secret, V2.canonical_json(parameters))
+      |> Base.encode16(case: :lower)
+
+    if Crypto.secure_compare(signature, expected), do: :ok, else: {:error, :invalid}
+  end
+
+  defp check_signature(_challenge, _secret), do: {:error, :invalid}
 
   defp check_solution(%V2.Payload{challenge: challenge, solution: solution}, secret) do
     result =

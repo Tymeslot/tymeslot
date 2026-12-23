@@ -1,10 +1,11 @@
 defmodule Tymeslot.Captcha.SpentChallengeSchema do
   @moduledoc """
-  A solved ALTCHA challenge, keyed on the signature our server produced for it.
+  A submitted ALTCHA challenge, keyed on the signature our server produced for it.
 
-  A row means the challenge has been accepted once; the primary key makes a
-  second acceptance impossible across processes and nodes. Rows are purged
-  after `expires_at`, since an expired challenge is rejected on its own.
+  A row means a solution to the challenge, right or wrong, has been checked
+  once; the primary key makes a second check impossible across processes and
+  nodes. Rows are purged after `expires_at`, since an expired challenge is
+  rejected on its own.
   """
 
   use Ecto.Schema
