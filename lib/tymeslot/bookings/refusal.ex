@@ -16,10 +16,17 @@ defmodule Tymeslot.Bookings.Refusal do
           Policy.cancel_refusal()
           | Policy.reschedule_refusal()
           | Policy.booker_move_refusal()
+          | Policy.booker_change_refusal()
           | Validation.booking_time_refusal()
           | :invalid_datetime
 
-  @refusal_atoms [:already_cancelled, :in_past, :invalid_datetime, :managed_by_host]
+  @refusal_atoms [
+    :already_cancelled,
+    :in_past,
+    :invalid_datetime,
+    :managed_by_host,
+    :changes_by_host
+  ]
   @refusal_tags [:not_cancellable, :not_reschedulable, :too_soon, :too_far_ahead]
 
   @doc "Whether `reason` is a `t/0`."

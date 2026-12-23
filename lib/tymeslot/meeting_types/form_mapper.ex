@@ -72,6 +72,7 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
         |> maybe_put_locations(params)
         |> maybe_put_extra_lengths(params)
         |> maybe_put_fixed_dates(params)
+        |> maybe_put_allow_booker_changes(params)
         |> Map.merge(SeriesSettings.form_attrs(params))
         |> Map.merge(payment)
 
@@ -90,6 +91,13 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
     do: Map.put(attrs, :fixed_dates, value == "true")
 
   defp maybe_put_fixed_dates(attrs, _params), do: attrs
+
+  # On by default, so only an explicit "false" turns it off, and a form that
+  # does not render the toggle leaves the stored setting alone.
+  defp maybe_put_allow_booker_changes(attrs, %{"allow_booker_changes" => value}),
+    do: Map.put(attrs, :allow_booker_changes, value != "false")
+
+  defp maybe_put_allow_booker_changes(attrs, _params), do: attrs
 
   # The booking page's spots display, and how a booking brings guests.
   # Only keys the form posted are set, so a caller that does not render these

@@ -190,6 +190,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  def message(:changes_by_host) do
+    dgettext(
+      "booking_errors",
+      "To change this booking, please contact the host. You can reply to your confirmation email."
+    )
+  end
+
   def message(:seat_not_movable) do
     dgettext(
       "booking_errors",

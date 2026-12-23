@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
     ApprovalSection,
     Autosave,
     AvailabilitySection,
+    BookerChangesSection,
     CustomQuestionsSection,
     DetailsPanel,
     EmailVerificationSection,
@@ -54,6 +55,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
 
   import ApprovalSection, only: [approval_section: 1]
+  import BookerChangesSection, only: [booker_changes_section: 1]
   import DetailsPanel, only: [details_panel: 1]
   import EmailVerificationSection, only: [email_verification_section: 1]
   import AvailabilitySection, only: [availability_section: 1]
@@ -327,6 +329,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
               |> FormValidationHelpers.field_errors(:requires_email_verification)
               |> Enum.map(&Helpers.format_errors/1)
             }
+            myself={@myself}
+          />
+
+          <.booker_changes_section
+            :if={not @group_bookings_enabled}
+            allow_booker_changes={@allow_booker_changes}
             myself={@myself}
           />
 

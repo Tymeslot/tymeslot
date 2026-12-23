@@ -416,12 +416,17 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   end
 
   defp url_details(meeting, organizer_profile) do
-    links = MeetingLinks.for_meeting(meeting, organizer_profile)
+    links =
+      meeting
+      |> MeetingLinks.for_meeting(organizer_profile)
+      |> MeetingLinks.offered_to_booker(meeting)
+
     calendar_urls = MeetingLinks.calendar_urls(meeting, organizer_profile)
 
     %{
-      # nil when the meeting has no such link: the templates leave an action
-      # without a URL out rather than linking it to nowhere.
+      # nil when the meeting has no such link, or its meeting type leaves
+      # changes to the host: the templates leave an action without a URL out
+      # rather than linking it to nowhere.
       view_url: links.view_url,
       reschedule_url: links.reschedule_url,
       cancel_url: links.cancel_url,

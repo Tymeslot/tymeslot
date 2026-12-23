@@ -59,10 +59,12 @@ defmodule Tymeslot.Emails.Templates.BookingRequestReceived do
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
       # The stored title and texts are in the organiser's language; the booker
       # reads them in theirs (`AttendeeTexts`). The links are built now, not
-      # read from the booking-time copy.
+      # read from the booking-time copy, and the withdraw link is left out
+      # when the meeting type leaves changes to the host.
       meeting =
         meeting
         |> MeetingLinks.with_current_links()
+        |> MeetingLinks.offered_to_booker(meeting)
         |> AttendeeView.build(locale)
 
       kind = if rescheduled?(meeting), do: :reschedule, else: :booking

@@ -1,0 +1,62 @@
+defmodule TymeslotWeb.Dashboard.MeetingTypeFormBookerChangesTest do
+  @moduledoc """
+  The toggle that lets invitees cancel and reschedule on their own. It is on
+  for every type until the host turns it off, and a group type does not show
+  it, as its participants manage their own spots.
+  """
+
+  use TymeslotWeb.LiveCase, async: true
+
+  @moduletag :meeting_types
+  @moduletag :live
+
+  import Phoenix.LiveViewTest
+  import Tymeslot.DashboardTestHelpers
+  import Tymeslot.Factory
+
+  alias Tymeslot.MeetingTypes
+
+  setup :setup_dashboard_user
+
+  @toggle "[data-testid='allow-booker-changes-toggle']"
+
+  defp open_form(conn, meeting_type) do
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+    view
+    |> element("button[phx-click='edit_type'][phx-value-id='#{meeting_type.id}']")
+    |> render_click()
+
+    view
+  end
+
+  defp saved(meeting_type),
+    do: MeetingTypes.get_meeting_type(meeting_type.id, meeting_type.user_id)
+
+  test "turning it off and on again autosaves it", %{conn: conn, user: user} do
+    meeting_type = insert(:meeting_type, user: user)
+    view = open_form(conn, meeting_type)
+
+    assert has_element?(view, "#meeting-type-form-tabs-panel-booking #{@toggle}[checked]")
+
+    view |> element(@toggle) |> render_click()
+    assert saved(meeting_type).allow_booker_changes == false
+
+    view |> element(@toggle) |> render_click()
+    assert saved(meeting_type).allow_booker_changes == true
+  end
+
+  test "a type with changes off opens with the toggle off", %{conn: conn, user: user} do
+    meeting_type = insert(:meeting_type, user: user, allow_booker_changes: false)
+    view = open_form(conn, meeting_type)
+
+    assert has_element?(view, @toggle)
+    refute has_element?(view, "#{@toggle}[checked]")
+  end
+
+  test "a group type does not show it", %{conn: conn, user: user} do
+    view = open_form(conn, insert(:meeting_type, user: user, max_participants: 10))
+
+    refute has_element?(view, @toggle)
+  end
+end

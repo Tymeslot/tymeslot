@@ -64,6 +64,7 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     :guest_mode,
     :requires_approval,
     :requires_email_verification,
+    :allow_booker_changes,
     :approval_window_hours,
     :max_bookings_per_day,
     :max_bookings_per_week,

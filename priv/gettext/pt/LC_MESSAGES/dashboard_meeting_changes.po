@@ -1,0 +1,27 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: pt\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Changes by invitees"
+msgstr "Alterações por quem agenda"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Let invitees cancel and reschedule on their own"
+msgstr "Permitir que quem agenda cancele e remarque por conta própria"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
+msgstr "Quando desativado, os e-mails dessas pessoas não trazem os links para cancelar e remarcar, e essas páginas pedem que entrem em contato com você. Você ainda pode cancelar, ou pedir que escolham um novo horário, pelo seu painel."

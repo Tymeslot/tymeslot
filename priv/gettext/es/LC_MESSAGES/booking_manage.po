@@ -714,3 +714,8 @@ msgstr "¿Qué problema tiene?"
 #, elixir-autogen, elixir-format
 msgid "Your report could not be sent. Please try again later."
 msgstr "No se pudo enviar tu denuncia. Inténtalo de nuevo más tarde."
+
+#: lib/tymeslot_web/themes/core/meeting_management.ex
+#, elixir-autogen, elixir-format
+msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Para cancelar o cambiar esta reserva, ponte en contacto con el anfitrión. Puedes responder a tu correo de confirmación."

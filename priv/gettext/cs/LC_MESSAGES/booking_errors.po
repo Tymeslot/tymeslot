@@ -345,3 +345,8 @@ msgstr "S tímto e-mailem už na tento čas čeká nedokončená platba. Dokonč
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Vaše hosty teď nelze pozvat. Chcete-li rezervovat, odeberte je prosím, nebo to zkuste znovu později."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "To change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Chcete-li tuto rezervaci změnit, kontaktujte prosím hostitele. Můžete odpovědět na potvrzovací e-mail."

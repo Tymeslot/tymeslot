@@ -324,11 +324,16 @@ defmodule Tymeslot.Bookings.Cancel do
   """
   @spec validate_cancellation(Meeting.t(), keyword()) ::
           :ok
-          | {:error, Policy.cancel_refusal() | :group_meeting_not_cancellable | :managed_by_host}
+          | {:error,
+             Policy.cancel_refusal()
+             | Policy.booker_change_refusal()
+             | :group_meeting_not_cancellable
+             | :managed_by_host}
   def validate_cancellation(meeting, opts \\ []) do
     with :ok <- Policy.can_cancel_meeting?(meeting),
-         :ok <- refuse_group_meeting(meeting, opts) do
-      refuse_host_managed(meeting, opts)
+         :ok <- refuse_group_meeting(meeting, opts),
+         :ok <- refuse_host_managed(meeting, opts) do
+      refuse_booker_changes(meeting, opts)
     end
   end
 
@@ -365,6 +370,15 @@ defmodule Tymeslot.Bookings.Cancel do
     else
       :ok
     end
+  end
+
+  # A meeting type can leave every change to the host
+  # (`Tymeslot.MeetingTypes.BookerChanges`): its booker is then asked to
+  # contact them instead, and only the host cancels, from their dashboard.
+  defp refuse_booker_changes(meeting, opts) do
+    if Keyword.get(opts, :caller) == :organizer,
+      do: :ok,
+      else: Policy.can_booker_cancel?(meeting)
   end
 
   # Same split as `execute_permitted/1`: the host deleting the tentative hold
