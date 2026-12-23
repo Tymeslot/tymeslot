@@ -146,6 +146,10 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   duration, forward again — is a new landing and gets its own hop budget.
   Without the reset a search that spent its budget on a booked-out duration
   would silently disable itself for every duration chosen afterwards.
+
+  The booker asking again for a month that failed to load, with the calendar
+  still where the page left it, is a new landing too: the one `settle/1`
+  spent on the failure had no days to land on.
   """
   @spec reset(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def reset(socket) do

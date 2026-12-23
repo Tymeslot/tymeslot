@@ -19,7 +19,14 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
 
   alias Tymeslot.Availability.Calculate
   alias TymeslotWeb.Components.MeetingUtils
-  alias TymeslotWeb.Live.Scheduling.{AvailabilityHelpers, CalendarHelpers, WeekSlots}
+
+  alias TymeslotWeb.Live.Scheduling.{
+    AvailabilityHelpers,
+    CalendarHelpers,
+    NextAvailable,
+    WeekSlots
+  }
+
   alias TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent
   alias TymeslotWeb.Themes.Shared.Journey.Fact
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Length
@@ -212,7 +219,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   defp retry_failed_reads(%{assigns: assigns} = socket) do
     socket =
       if assigns[:availability_status] == :error,
-        do: AvailabilityHelpers.fetch_month_availability_async(socket),
+        do: socket |> rearm_landing() |> AvailabilityHelpers.fetch_month_availability_async(),
         else: socket
 
     {:ok, socket} =
@@ -221,6 +228,15 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
         else: {:ok, socket}
 
     if assigns[:week_slots_error], do: WeekSlots.refetch(socket), else: socket
+  end
+
+  # The failed read spent the page's one landing (`NextAvailable.settle/1`).
+  # A visitor who has chosen no day and moved nowhere still gets it; anyone
+  # else stays where they are.
+  defp rearm_landing(%{assigns: assigns} = socket) do
+    if assigns[:selected_date] in [nil, ""] and CalendarHelpers.untouched?(assigns),
+      do: NextAvailable.reset(socket),
+      else: socket
   end
 
   # `expanded_hour` holds three states, not two: nil means "not chosen, so
