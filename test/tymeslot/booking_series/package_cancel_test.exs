@@ -21,6 +21,7 @@ defmodule Tymeslot.BookingSeries.PackageCancelTest do
   import Tymeslot.PackageTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.CancelSeat
   alias Tymeslot.Bookings.RescheduleSeat
   alias Tymeslot.BookingSeries
@@ -257,6 +258,28 @@ defmodule Tymeslot.BookingSeries.PackageCancelTest do
       Oban.drain_queue(queue: :emails, with_scheduled: DateTime.add(DateTime.utc_now(), 1, :hour))
       assert_received {:email, %{to: [{"Ada Lovelace", "ada@example.com"}]} = email}
       assert_leads_to_package(email, ctx)
+    end
+
+    test "the notice of a date lost does too, rather than asking for a new booking", ctx do
+      with_scoped_config(:tymeslot, :email_service_module, EmailService)
+      # The host deleted its event in their own calendar.
+      assert {:ok, _cancelled} = ctx.dates |> hd() |> Cancel.execute_external()
+
+      Oban.drain_queue(queue: :emails, with_recursion: true)
+
+      assert_received {:email,
+                       %{
+                         to: [{"Ada Lovelace", "ada@example.com"}],
+                         subject: "Meeting Cancelled" <> _date
+                       } = email}
+
+      assert_leads_to_package(email, ctx)
+
+      for body <- [email.text_body, email.html_body] do
+        assert body =~ "This was one date of your package."
+        refute body =~ "schedule a new appointment"
+        refute body =~ "available for booking again"
+      end
     end
   end
 
