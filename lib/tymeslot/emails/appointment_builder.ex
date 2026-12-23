@@ -150,8 +150,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   into it, which the confirmation says) and `:guests` (each
   `%{name:, email:}`, the name nil where the guest gave none) set, no
   attendee to reply to, and its links pointing at the dashboard, since the
-  public booking links are refused for such a meeting. Any other meeting's
-  `details` come back unchanged.
+  public booking links are refused for such a meeting. A booking whose
+  meeting type leaves changes to the host carries no booking links either, and
+  links to itself in the dashboard instead. Any other meeting's `details` come
+  back unchanged.
   """
   @spec organizer_copy(map(), MeetingSchema.t()) :: map()
   def organizer_copy(details, %MeetingSchema{} = meeting) do
@@ -174,9 +176,16 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
         attendee_message: nil
       })
     else
-      details
+      link_to_dashboard_without_booking_links(details)
     end
   end
+
+  defp link_to_dashboard_without_booking_links(
+         %{reschedule_url: nil, cancel_url: nil, view_url: view_url} = details
+       ),
+       do: Map.put(details, :dashboard_url, view_url)
+
+  defp link_to_dashboard_without_booking_links(details), do: details
 
   @doc """
   `details` in the organiser's own wording. The payload is built for the

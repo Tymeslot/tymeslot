@@ -18,6 +18,7 @@ defmodule Tymeslot.MeetingTypes.BookerChangesTest do
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.Policy
   alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Emails.Templates.AppointmentReminder
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Cancellation
   alias Tymeslot.Meetings.MeetingQueries
@@ -117,6 +118,29 @@ defmodule Tymeslot.MeetingTypes.BookerChangesTest do
 
       assert details.cancel_url == nil
       assert details.reschedule_url == nil
+    end
+
+    test "give the host a link to the booking in their dashboard instead" do
+      %{meeting: meeting} = booking(false)
+
+      copy =
+        meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
+
+      email = AppointmentReminder.render(:organizer, copy.organizer_email, copy)
+
+      assert copy.dashboard_url =~ "/dashboard/meetings?meeting=#{meeting.id}"
+      assert email.html_body =~ "/dashboard/meetings?meeting=#{meeting.id}"
+      assert email.text_body =~ copy.dashboard_url
+    end
+
+    test "give the host no dashboard link while the booking links are there" do
+      %{meeting: meeting} = booking(true)
+
+      copy =
+        meeting |> AppointmentBuilder.from_meeting() |> AppointmentBuilder.organizer_copy(meeting)
+
+      refute Map.has_key?(copy, :dashboard_url)
+      assert copy.cancel_url =~ "/cancel"
     end
 
     test "keep them when changes are on" do
