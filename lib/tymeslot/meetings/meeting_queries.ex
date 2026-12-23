@@ -62,6 +62,24 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   end
 
   @doc """
+  Locks the organiser's active one-to-one meetings (`MeetingState.active/0`),
+  a series' sessions in series order, the order every writer of a series
+  locks them in.
+  """
+  @spec lock_active_for_organizer(integer()) :: :ok
+  def lock_active_for_organizer(organizer_user_id) do
+    Meeting
+    |> where([m], m.organizer_user_id == ^organizer_user_id)
+    |> where([m], m.capacity <= 1 and m.status in ^MeetingState.active())
+    |> order_by([m], asc: m.series_id, asc: m.series_position, asc: m.id)
+    |> lock("FOR UPDATE")
+    |> select([m], m.id)
+    |> Repo.all()
+
+    :ok
+  end
+
+  @doc """
   Gets a single meeting by ID and locks it for update.
   """
   @spec get_meeting_for_update(String.t()) :: {:ok, Meeting.t()} | {:error, :not_found}

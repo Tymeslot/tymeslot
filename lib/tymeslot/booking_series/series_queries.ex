@@ -9,6 +9,7 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
   alias Ecto.UUID
   alias Tymeslot.BookingSeries.SeriesSchema, as: Series
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Repo
@@ -97,6 +98,29 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
     |> where([s], s.id == ^id)
     |> lock("FOR UPDATE")
     |> Repo.one()
+  end
+
+  @doc """
+  Locks the organiser's one-to-one series that have an active session. Every
+  writer of a series locks its row before its sessions.
+  """
+  @spec lock_active_for_organizer(integer()) :: :ok
+  def lock_active_for_organizer(organizer_user_id) do
+    active_session =
+      from m in Meeting,
+        where: m.series_id == parent_as(:series).id,
+        where: m.capacity <= 1 and m.status in ^MeetingState.active()
+
+    Repo.all(
+      from s in Series,
+        as: :series,
+        where: s.organizer_user_id == ^organizer_user_id and exists(active_session),
+        order_by: s.id,
+        lock: "FOR UPDATE",
+        select: s.id
+    )
+
+    :ok
   end
 
   @doc "Stamps `cancelled_at` on the series: nothing of it is left to come."
