@@ -202,6 +202,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
       |> render_click("series:show", %{"series" => other.id})
 
       refute has_element?(view, "#series-modal [data-testid=series-modal]")
+      assert render(view) =~ "That booking could not be found."
     end
   end
 

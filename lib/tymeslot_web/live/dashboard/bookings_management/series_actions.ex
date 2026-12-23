@@ -97,7 +97,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.SeriesActions do
         ModalHook.show_modal(socket, @series_modal, BookingSeries.organizer_overview(series))
 
       {:error, :not_found} ->
-        Flash.error(dgettext("dashboard_booking_series", "That series could not be found."))
+        # Not found, so it may as well have been a package.
+        Flash.error(dgettext("dashboard_booking_series", "That booking could not be found."))
         socket
     end
   end
