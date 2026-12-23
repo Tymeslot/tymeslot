@@ -160,7 +160,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityAsyncFetchTest do
     assert state.selected_date == nil
     assert state.auto_select_settled == true
 
-    assert render(view) =~ "Calendar is loading slowly"
+    assert render(view) =~ "We couldn&#39;t check the host&#39;s calendar right now."
   end
 
   for theme <- ThemeTestMatrix.all() do

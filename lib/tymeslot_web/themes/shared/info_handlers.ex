@@ -199,11 +199,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_availability_ok(socket, ref, availability_map) do
     Process.demonitor(ref, [:flush])
-    finalize_availability_task(socket, ref, :loaded, availability_map)
+    finalize_availability_task(socket, ref, :loaded, availability_map, & &1)
   end
 
   @doc """
   Handles month availability fetch completion (error).
+
+  The page keeps what to tell the visitor in `:month_availability_error`,
+  worded as a failed day is, so a calendar only its host can reconnect is not
+  passed off as a slow one.
 
   There is no crash counterpart: the fetch runs in a *linked* task, so a
   task that raises takes the LiveView with it and never delivers a
@@ -217,22 +221,28 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
     # A visitor past the read limit (`SlotReads`) is no fault to log, and a
     # script would write a line per click.
-    finalize_availability_task(socket, ref, :error, nil, fn ->
+    finalize_availability_task(socket, ref, :error, nil, fn socket ->
       if reason != :rate_limited,
         do: Logger.warning("Month availability fetch failed", reason: LogFormat.reason(reason))
+
+      assign(
+        socket,
+        :month_availability_error,
+        SlotFetchingHandlerComponent.slot_fetch_error_message(socket, reason)
+      )
     end)
   end
 
   # Applies the terminal availability-task state, but only for the *current*
   # task ref — a stale ref (the user moved on before the fetch finished) is a
-  # no-op. `on_active` runs only when the ref matches, so an error warning is
-  # never emitted for a superseded fetch.
-  defp finalize_availability_task(socket, ref, status, map, on_active \\ fn -> :ok end) do
+  # no-op. `on_active` is given the socket only when the ref matches, so a
+  # superseded fetch neither logs a warning nor leaves an error on the page.
+  defp finalize_availability_task(socket, ref, status, map, on_active) do
     if ref == socket.assigns[:availability_task_ref] do
-      on_active.()
-
       socket =
         socket
+        |> assign(:month_availability_error, nil)
+        |> on_active.()
         |> assign(:month_availability_map, map)
         |> assign(:availability_status, status)
         |> assign(:availability_task, nil)

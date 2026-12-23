@@ -129,7 +129,11 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
 
         if moved_month? do
           socket
-          |> assign(month_availability_map: nil, availability_status: :not_loaded)
+          |> assign(
+            month_availability_map: nil,
+            month_availability_error: nil,
+            availability_status: :not_loaded
+          )
           |> AvailabilityHelpers.fetch_month_availability_async()
         else
           socket
@@ -272,6 +276,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
       |> assign(:current_month, reference_date.month)
       |> assign(:current_year, reference_date.year)
       |> assign(:month_availability_map, nil)
+      |> assign(:month_availability_error, nil)
       |> assign(:availability_status, :not_loaded)
       |> AvailabilityHelpers.fetch_month_availability_async()
     else
@@ -302,6 +307,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
       selected_time: nil,
       available_slots: [],
       month_availability_map: nil,
+      month_availability_error: nil,
       availability_status: :not_loaded
     )
     |> AvailabilityHelpers.fetch_month_availability_async()

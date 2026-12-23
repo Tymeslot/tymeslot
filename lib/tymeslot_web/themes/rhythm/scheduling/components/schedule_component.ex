@@ -156,10 +156,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
                   </div>
                 </div>
 
-                <div :if={@availability_status == :error} class="calendar-error-inline">
+                <div :if={@month_availability_error} class="calendar-error-inline">
                   <.icon name="hero-exclamation-triangle" />
-                  {dgettext("booking", "Service slow")}
-                  <.retry_availability target={@myself} />
+                  {@month_availability_error}
+                  <.retry_availability target={@myself} message={@month_availability_error} />
                 </div>
 
                 <div class="calendar-grid">

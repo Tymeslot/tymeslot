@@ -179,9 +179,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
           </button>
         </div>
 
-        <p :if={@availability_status == :error} class="folio-calendar__notice" role="status">
-          {dgettext("booking", "Calendar is loading slowly")}
-          <.retry_availability target={@myself} />
+        <p :if={@month_availability_error} class="folio-calendar__notice" role="status">
+          {@month_availability_error}
+          <.retry_availability target={@myself} message={@month_availability_error} />
         </p>
 
         <div

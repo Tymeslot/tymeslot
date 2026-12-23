@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChipsTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Tymeslot.Test.ClockHelpers
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.Blocks.DayChips
 
   @availability %{
@@ -111,12 +112,26 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.DayChipsTest do
   end
 
   test "says so when the fetch failed, instead of loading for ever" do
-    doc = render_chips(availability: nil, availability_status: :error)
+    doc =
+      render_chips(
+        availability: nil,
+        availability_status: :error,
+        error: "Calendar is loading slowly"
+      )
 
     assert chips(doc) == []
     assert doc |> Floki.find(".day-chips__error") |> Floki.text() =~ "Calendar is loading slowly"
+    assert [_button] = Floki.find(doc, ".day-chips__error button")
     assert Floki.find(doc, ".day-chips__loading") == []
     assert Floki.find(doc, ".day-chips__empty") == []
+  end
+
+  test "offers no retry when only the host can mend the calendar" do
+    refused = BookingErrorMessage.message(:host_calendar_disconnected)
+    doc = render_chips(availability: nil, availability_status: :error, error: refused)
+
+    assert doc |> Floki.find(".day-chips__error") |> Floki.text() =~ refused
+    assert Floki.find(doc, ".day-chips__error button") == []
   end
 
   test "says when no day is free" do

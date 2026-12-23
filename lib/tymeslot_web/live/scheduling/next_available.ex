@@ -327,6 +327,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
           socket
           |> CalendarHelpers.land_on(Date.new!(year, month, 1))
           |> assign(:month_availability_map, nil)
+          |> assign(:month_availability_error, nil)
           |> assign(:availability_status, :not_loaded)
           |> assign(:auto_select_months_searched, months_searched + 1)
 

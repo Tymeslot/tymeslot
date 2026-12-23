@@ -77,6 +77,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Pick do
         first_day={@week_start}
         selected_date={@selected_date}
         availability_status={@availability_status}
+        error={@month_availability_error}
         booking_window_days={assigns[:booking_window_days]}
         organizer_profile={@organizer_profile}
         month_availability_map={@month_availability_map}

@@ -70,6 +70,7 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
     socket
     |> assign(:month_availability_map, :loading)
     |> assign(:availability_status, :loading)
+    |> assign(:month_availability_error, nil)
   end
 
   @doc """
