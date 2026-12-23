@@ -80,4 +80,16 @@ defmodule Tymeslot.Scheduling.ThemeFlowRescheduleContextTest do
     assert ThemeFlow.reschedule_context(meeting.uid, user.id) ==
              {:error, {:not_reschedulable, :cancelled}}
   end
+
+  test "is refused for a booking whose type has since become a package", %{
+    user: user,
+    meeting_type: meeting_type,
+    meeting: meeting
+  } do
+    meeting_type
+    |> Changeset.change(%{max_participants: 4, fixed_dates: true, series_mode: :package})
+    |> Repo.update!()
+
+    assert ThemeFlow.reschedule_context(meeting.uid, user.id) == {:error, :package_only}
+  end
 end

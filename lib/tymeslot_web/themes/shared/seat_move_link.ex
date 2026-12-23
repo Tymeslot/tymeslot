@@ -29,7 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.SeatMoveLink do
   alias TymeslotWeb.Themes.Shared.PathHandlers
 
   # A live seat that cannot move, with why.
-  @refusals [:seat_not_movable, :part_of_package]
+  @refusals [:seat_not_movable, :part_of_package, :package_only]
 
   @doc """
   Loads the seat the token in the URL names, once, into `:seat_move_context`

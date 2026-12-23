@@ -50,6 +50,10 @@ defmodule TymeslotWeb.Themes.Shared.ReschedulePin do
 
   require Refusal
 
+  # A refusal the visitor is told: the booking can no longer be moved, or its
+  # type's dates are now booked only together.
+  defguardp is_reported(reason) when Refusal.is_refusal(reason) or reason == :package_only
+
   @doc """
   Loads the booking the page's `:reschedule_meeting_uid` names, once, into
   `:reschedule_context` (`Tymeslot.Scheduling.ThemeFlow.reschedule_context/2`):
@@ -72,7 +76,7 @@ defmodule TymeslotWeb.Themes.Shared.ReschedulePin do
       when is_binary(uid) and is_integer(user_id) do
     case ThemeFlow.reschedule_context(uid, user_id) do
       {:ok, context} -> assign_context(socket, context, nil)
-      {:error, reason} when Refusal.is_refusal(reason) -> assign_context(socket, nil, reason)
+      {:error, reason} when is_reported(reason) -> assign_context(socket, nil, reason)
       {:error, _not_the_organisers} -> assign_context(socket, nil, nil)
     end
   end
@@ -109,7 +113,8 @@ defmodule TymeslotWeb.Themes.Shared.ReschedulePin do
   @doc """
   Sends a page whose URL names a booking the rules no longer let be moved
   (cancelled, completed, expired, under way or over), or one its booker may
-  not move (one its host manages), on to a fresh booking,
+  not move (one its host manages, or one whose type has become a package), on
+  to a fresh booking,
   telling the visitor why, rather than letting them fill in a form whose
   submit can only be refused. The manage page's reschedule link refuses the
   same bookings at mount. Reads the refusal `load_context/1` found; a page
@@ -118,7 +123,7 @@ defmodule TymeslotWeb.Themes.Shared.ReschedulePin do
   """
   @spec leave_if_refused(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def leave_if_refused(%{assigns: %{reschedule_refusal: reason}} = socket)
-      when Refusal.is_refusal(reason) do
+      when is_reported(reason) do
     socket
     |> put_flash(:error, BookingErrorMessage.message(reason))
     |> push_navigate(to: PathHandlers.restart_path(socket))

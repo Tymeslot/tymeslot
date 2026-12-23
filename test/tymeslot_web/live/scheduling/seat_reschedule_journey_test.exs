@@ -41,6 +41,8 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.ThemeTestMatrix
 
+  @package [fixed_dates: true, series_mode: :package]
+
   setup tags do
     context = RescheduleTestSetup.reschedule_journey(tags)
     user = Keyword.fetch!(context, :user)
@@ -348,7 +350,12 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
     # the email link's own landing page does, rather than offering times the
     # move refuses, or (with the type's slug gone) turning the visitor away as
     # an invalid meeting type without their token, to book a second seat.
-    for {change, label} <- [delete: "deleted", solo: "no longer taking group bookings"] do
+    # Nor can one whose type has become a package, with no one date to pick.
+    for {change, label, reason} <- [
+          {:delete, "deleted", "This spot can no longer be moved"},
+          {:solo, "no longer taking group bookings", "This spot can no longer be moved"},
+          {:package, "now a package", "now booked together, as one package"}
+        ] do
       @tag :capture_log
       test "whose type is #{label} is refused on arrival, saying it cannot move", %{
         conn: conn,
@@ -359,6 +366,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
         case unquote(change) do
           :delete -> Repo.delete!(group_type)
           :solo -> group_type |> Changeset.change(%{max_participants: 1}) |> Repo.update!()
+          :package -> group_type |> Changeset.change(@package) |> Repo.update!()
         end
 
         assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
@@ -368,7 +376,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
                  )
 
         assert to == "/#{profile.username}?timezone=UTC"
-        assert flash["error"] =~ "This spot can no longer be moved"
+        assert flash["error"] =~ unquote(reason)
         assert {:ok, %{cancelled_at: nil}} = ParticipantQueries.get(seat.id)
       end
     end
@@ -392,7 +400,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
 
     # The time the seat is moving to is one of the package's dates.
     package =
-      group_type |> Changeset.change(fixed_dates: true, series_mode: :package) |> Repo.update!()
+      group_type |> Changeset.change(@package) |> Repo.update!()
 
     %{selected_date: date, selected_time: time} = :sys.get_state(view.pid).socket.assigns
     {:ok, {starts_at, _ends_at}} = Validation.parse_meeting_times(date, time, 30, "UTC")
