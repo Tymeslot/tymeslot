@@ -145,20 +145,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Split do
   defp boundary(dtstart, slot, zone) do
     cond do
       Timing.date?(dtstart) -> NaiveDateTime.to_date(slot)
-      floating?(dtstart) -> slot
+      Timing.floating?(dtstart) -> slot
       true -> instant(slot, zone)
     end
   end
 
-  defp floating?(dtstart) do
-    {name_and_params, value} = ContentLines.split_value(dtstart)
-
-    not String.contains?(String.upcase(name_and_params), ";TZID=") and
-      not String.ends_with?(String.trim(value), ["Z", "z"])
-  end
-
   # A wall clock on the series' clock as the instant the sync reads it as; a
-  # floating or UTC series has no zone and is read in UTC.
+  # UTC series has no zone and is read in UTC.
   defp instant(wall, zone) do
     DateTimeUtils.create_datetime_safe(
       NaiveDateTime.to_date(wall),

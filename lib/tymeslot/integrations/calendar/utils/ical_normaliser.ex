@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   alias Tymeslot.Integrations.Calendar.EventColour
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.Reminder
@@ -40,6 +41,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   Recurring events are expanded over the context's `:expansion_range`, by
   default the sync window every provider reads, so a cached occurrence never
   falls outside the range the sync answers for.
+
+  An event that names no zone is placed on the clock of the context's
+  `:owner_timezone` (`ICalNormaliser.FloatingTimes`), and read as UTC without
+  one.
 
   Events that fail validation are skipped, logged, and recorded with
   `InvalidEventReport`, so one malformed entry never costs a whole sync and the
@@ -65,6 +70,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     {events, skipped, defaulted} =
       raw_events
       |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
+      |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
       |> Expansion.expand_all(range_start, range_end)
       |> Enum.reduce({[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
         case build_calendar_event(raw, context, provider) do
@@ -177,7 +183,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
         etag: raw[:etag],
         colour: EventColour.nearest_key(raw[:colour]),
         provider_metadata:
-          Map.drop(raw, [:raw_ical, :href, :duration_defaulted | Expansion.marker_keys()]),
+          Map.drop(
+            raw,
+            [:raw_ical, :href, :duration_defaulted] ++
+              Expansion.marker_keys() ++ FloatingTimes.marker_keys()
+          ),
         raw_ical: raw[:raw_ical],
         created_by_tymeslot: tymeslot_origin?(raw)
       }

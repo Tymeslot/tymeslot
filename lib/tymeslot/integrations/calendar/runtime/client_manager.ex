@@ -29,6 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Profiles
 
   @type user_id :: pos_integer()
   @type integration_id :: pos_integer()
@@ -332,7 +333,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
       |> Enum.filter(keep?)
       |> Enum.map(&create_adapter_client(provider, &1))
       |> Enum.reject(&is_nil/1)
-      |> with_host_addresses(provider, integration)
+      |> with_host(provider, integration)
     else
       _other ->
         Logger.warning("Unknown or unsupported calendar provider",
@@ -344,13 +345,21 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   end
 
   # The CalDAV family's reads mark the invitations its host declined
-  # (`CalDAV.HostAddresses`); only they need to know who the host is.
-  defp with_host_addresses([], _provider, _integration), do: []
+  # (`CalDAV.HostAddresses`) and place the events that name no zone on the
+  # host's clock (`ICalNormaliser.FloatingTimes`); only they need to know who
+  # the host is.
+  defp with_host([], _provider, _integration), do: []
 
-  defp with_host_addresses(clients, provider, integration) do
+  defp with_host(clients, provider, integration) do
     if ProviderConfig.caldav_based?(provider) do
       addresses = HostAddresses.for_integration(integration)
-      Enum.map(clients, &Map.put(&1, :host_addresses, addresses))
+      zone = Profiles.get_user_timezone(integration.user_id)
+
+      Enum.map(clients, fn client ->
+        client
+        |> Map.put(:host_addresses, addresses)
+        |> put_in([:client, Access.key!(:owner_timezone)], zone)
+      end)
     else
       clients
     end
@@ -380,7 +389,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
          # credo:disable-for-next-line Credo.Check.Refactor.Apply
          %{} = config <- apply(provider_module, :build_booking_client_config, [integration]),
          %{} = client <- create_adapter_client(provider, config) do
-      [client] |> with_host_addresses(provider, integration) |> hd()
+      [client] |> with_host(provider, integration) |> hd()
     else
       _other -> nil
     end

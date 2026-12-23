@@ -20,6 +20,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   has no end to keep everything up to, so its occurrences are cached as far
   ahead as a booking can fall (`Sync.booking_window/1`).
 
+  An event that names no zone takes the zone the feed states for itself, and
+  the owner's when it states none (`ICalNormaliser.FloatingTimes`).
+
   This is the only place the feed URL is fetched. The provider's own read
   path serves this cache, so the freshness of every availability check is
   bounded by how often a refresh runs rather than by the publisher's
@@ -35,12 +38,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Profiles
 
   @calendar_id "subscription"
 
@@ -61,13 +66,15 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
     url = feed_url(integration)
+    zone = Profiles.get_user_timezone(integration.user_id)
     range = cached_range()
-    last_read = if opts[:full], do: nil, else: last_read(integration, url, range)
+    last_read = if opts[:full], do: nil, else: last_read(integration, {url, zone}, range)
 
     case Provider.fetch_feed_if_changed(url, integration, last_read) do
       {:ok, raw_events, validator} ->
-        with :ok <- refresh_cache(integration, raw_events, range),
-             do: FeedValidators.record(integration.id, url, validator)
+        with :ok <-
+               refresh_cache(integration, FloatingTimes.anchor_feed(raw_events, zone), range),
+             do: FeedValidators.record(integration.id, {url, zone}, validator)
 
       :not_modified ->
         mark_synced(integration, :debug, "Calendar subscription unchanged")
@@ -85,16 +92,16 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # An unchanged feed says nothing about the cache, whose rows can go without
   # it: `CalendarCachePruneWorker` deletes those that are over. With none left
   # in the range the feed is read in full, whatever it looked like last time.
-  defp last_read(_integration, nil, _range), do: nil
+  defp last_read(_integration, {nil, _zone}, _range), do: nil
 
-  defp last_read(integration, url, {range_start, range_end}) do
+  defp last_read(integration, source, {range_start, range_end}) do
     if CalendarEventQueries.any_in_range?(
          integration.id,
          EventRole.both(),
          range_start,
          range_end
        ),
-       do: FeedValidators.last_read(integration.id, url)
+       do: FeedValidators.last_read(integration.id, source)
   end
 
   defp refresh_cache(integration, raw_events, range) do

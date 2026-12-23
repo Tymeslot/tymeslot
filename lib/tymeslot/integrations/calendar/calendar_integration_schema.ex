@@ -81,6 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           unannounced_change_seen_at: DateTime.t() | nil,
           caldav_sync_tier: integer() | nil,
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
+          caldav_sync_timezone: String.t() | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
@@ -223,6 +224,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # integration keeps one per path, or every calendar but one would be
     # fetched in full every cycle.
     field(:caldav_sync_tokens, :map, default: %{})
+    # The owner's timezone the tokens' events were read in; see
+    # `CalDAV.Sync.State.follow_timezone/2`.
+    field(:caldav_sync_timezone, :string)
 
     # Exchange (EWS) sync fields. A map rather than a single token because
     # `SyncFolderItems` is folder-scoped: an Exchange mailbox syncs each

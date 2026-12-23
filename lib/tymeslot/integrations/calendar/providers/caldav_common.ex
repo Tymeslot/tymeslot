@@ -548,6 +548,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
       %{
         calendar_integration_id: Map.get(event_ref, :calendar_integration_id),
         provider_calendar_id: path || "",
+        owner_timezone: Map.get(client, :owner_timezone),
         synced_at: DateTime.utc_now()
       },
       Map.get(client, :provider, :caldav)

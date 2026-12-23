@@ -33,7 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Meeting-level reconciliation and PubSub broadcasts run **after** the
   commit, because they have observable side effects (emails, cancellation
-  workflows) that must not be rolled back. They are best-effort.
+  workflows) that must not be rolled back. They are best-effort. An event that
+  only moved because it is read on another clock (`CalDAV.FloatingRereads`) is
+  no change to the booking linked to it.
 
   ## Results
 
@@ -47,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
+  alias Tymeslot.Integrations.Calendar.CalDAV.FloatingRereads
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
@@ -55,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Profiles
   alias Tymeslot.Repo
 
   @doc """
@@ -278,6 +282,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       provider_calendar_id: List.first(calendar_paths),
       calendar_paths: calendar_paths,
       host_addresses: HostAddresses.for_integration(integration),
+      owner_timezone: Profiles.get_user_timezone(integration.user_id),
       synced_at: DateTime.utc_now(:microsecond)
     }
   end
@@ -334,6 +339,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     txn_result =
       Repo.transaction(fn ->
         lock_cache!(integration)
+        reread = FloatingRereads.among(integration.id, calendar_events)
         {outstanding, deleted} = split_outstanding(integration, missing, read_cached, answers)
 
         case Sync.upsert_cache(integration, calendar_events) do
@@ -346,14 +352,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
               Clock.utc_now()
             )
 
-            {outstanding, deleted}
+            {outstanding, deleted, reread}
 
           {:error, reason} ->
             Repo.rollback(reason)
         end
       end)
 
-    with {:ok, {outstanding, deleted}} <- txn_result do
+    with {:ok, {outstanding, deleted, reread}} <- txn_result do
+      # Taken as they stand first, so the reconciliation finds no change in them.
+      Sync.accept_calendar_timing(integration, reread)
       Sync.post_commit_reconciliation(integration, calendar_events)
 
       # post_commit_reconciliation is a no-op when calendar_events is empty.

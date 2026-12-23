@@ -49,6 +49,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTimingTest do
       assert SeriesTiming.compare(before, sent, current, @zone) == :applied
     end
 
+    test "a floating series is told by its hours, however the server names their zone" do
+      before = series(["DTSTART:20260105T100000", "DURATION:PT30M", "RRULE:FREQ=WEEKLY"])
+      sent = String.replace(before, "T100000", "T110000")
+
+      assert SeriesTiming.compare(before, sent, sent, @zone) == :applied
+      assert SeriesTiming.compare(before, sent, before, @zone) == :unchanged
+      assert SeriesTiming.moved?(before, sent, @zone)
+
+      rewritten = String.replace(sent, "DTSTART:", "DTSTART;TZID=Europe/Berlin:")
+      assert SeriesTiming.compare(before, sent, rewritten, @zone) == :applied
+      refute SeriesTiming.moved?(sent, rewritten, @zone)
+    end
+
     test "a start neither as it was nor as it was sent is somebody else's" do
       before = weekly("FREQ=WEEKLY")
       sent = String.replace(before, "T100000", "T110000")
@@ -109,6 +122,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTimingTest do
 
       assert SeriesTiming.ends_before?(ended, "20260126", @zone)
       refute SeriesTiming.ends_before?(ended, "20260119", @zone)
+    end
+
+    # The zone of a floating series is that of the calendar's owner, which the
+    # caller has from the cached row. The last occurrence, 10:00 on 26 January,
+    # is 09:00 UTC in Berlin.
+    test "a floating series, on its owner's clock" do
+      floating = &series(["DTSTART:20260105T100000", "DURATION:PT30M", "RRULE:" <> &1])
+      ended = floating.("FREQ=WEEKLY;UNTIL=20260126T090000Z")
+
+      refute SeriesTiming.ends_before?(ended, "20260126T100000", @zone)
+      assert SeriesTiming.ends_before?(ended, "20260202T100000", @zone)
+
+      ended = floating.("FREQ=WEEKLY;UNTIL=20260126T095959")
+
+      refute SeriesTiming.ends_before?(ended, "20260119T100000", @zone)
+      assert SeriesTiming.ends_before?(ended, "20260126T100000", @zone)
+
+      three = floating.("FREQ=WEEKLY;COUNT=3")
+
+      refute SeriesTiming.ends_before?(three, "20260119T100000", @zone)
+      assert SeriesTiming.ends_before?(three, "20260126T100000", @zone)
     end
 
     test "a series without an end never does" do

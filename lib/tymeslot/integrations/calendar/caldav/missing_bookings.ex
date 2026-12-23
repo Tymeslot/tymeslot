@@ -58,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Meetings.ExternalCalendar
+  alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
 
   @max_lookups 20
@@ -198,7 +199,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   defp search_client(integration) do
     %{
       CaldavCommon.client_for_integration(integration)
-      | known_calendars: integration.calendar_list || []
+      | known_calendars: integration.calendar_list || [],
+        owner_timezone: Profiles.get_user_timezone(integration.user_id)
     }
   end
 

@@ -145,9 +145,37 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     # time zone database can't resolve — IANA zones never touch it.
     vtimezones = VTimezone.parse(content)
 
-    content
-    |> extract_vevent_blocks()
-    |> parse_event_blocks(vtimezones, @max_listed_dates, {[], 0})
+    blocks = extract_vevent_blocks(content)
+
+    with {:ok, events, skipped} <-
+           parse_event_blocks(blocks, vtimezones, @max_listed_dates, {[], 0}) do
+      {:ok, put_calendar_timezone(events, calendar_timezone(content)), skipped}
+    end
+  end
+
+  # The zone the document states for the whole calendar. Not a property of RFC
+  # 5545, but what most publishers write, among the calendar's own properties
+  # ahead of its components.
+  defp calendar_timezone(content) do
+    [properties | _events] = String.split(content, "BEGIN:VEVENT", parts: 2)
+
+    with [_line, name] <- Regex.run(~r/^X-WR-TIMEZONE(?:;[^:\n]*)?:(.+)$/mi, properties),
+         zone when is_binary(zone) <- Timezones.sanitize(name),
+         true <- Timezones.valid?(zone) do
+      zone
+    else
+      _none -> nil
+    end
+  end
+
+  # Carried by the events it can say anything about: those that name no zone
+  # of their own.
+  defp put_calendar_timezone(events, nil), do: events
+
+  defp put_calendar_timezone(events, zone) do
+    Enum.map(events, fn event ->
+      if event.floating, do: Map.put(event, :calendar_timezone, zone), else: event
+    end)
   end
 
   # `dates_left` is what remains of `@max_listed_dates`. Going over it refuses
@@ -247,9 +275,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
         # zone to restore.
         timezone: dtstart_timezone(dtstart),
         # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
-        # which `start_time`/`end_time` above read as UTC. Kept so a caller that
-        # knows whose wall clock it is can place it there.
+        # which `start_time`/`end_time` above read as UTC.
+        # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
         floating: floating?(dtstart),
+        # An end counted from the start floats with it.
+        floating_end: is_nil(dtend) or floating?(dtend),
         # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
         # which the normaliser maps to the reminders it can represent.
         valarm: extract_alarms(subcomponents)
