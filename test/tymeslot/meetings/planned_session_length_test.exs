@@ -148,4 +148,37 @@ defmodule Tymeslot.Meetings.PlannedSessionLengthTest do
     assert Enum.map(occurrences, & &1.status) == [:available, :available]
     assert Enum.map(occurrences, & &1.end) == [at(5, ~T[11:30:00]), at(6, ~T[14:00:00])]
   end
+
+  describe "a series picked from dates close together" do
+    setup ctx do
+      %{
+        series:
+          insert(:meeting_type,
+            user: ctx.user,
+            duration_minutes: 90,
+            max_participants: 5,
+            fixed_dates: true,
+            series_mode: :flexible,
+            series_min_occurrences: 2,
+            series_max_occurrences: 4
+          )
+      }
+    end
+
+    test "takes dates shorter than the type that do not overlap", %{series: type} do
+      starts = [at(5, ~T[10:00:00]), at(5, ~T[11:00:00])]
+      for start <- starts, do: plan!(type, start, duration_minutes: 30)
+
+      assert {:ok, occurrences} = BookingSeries.preview(type, starts)
+      assert Enum.map(occurrences, & &1.status) == [:available, :available]
+      assert Enum.map(occurrences, & &1.end) == [at(5, ~T[10:30:00]), at(5, ~T[11:30:00])]
+    end
+
+    test "refuses a date that is longer than the type and runs into the next", %{series: type} do
+      plan!(type, at(5, ~T[10:00:00]), duration_minutes: 240)
+
+      assert BookingSeries.preview(type, [at(5, ~T[10:00:00]), at(5, ~T[12:00:00])]) ==
+               {:error, :overlapping_starts}
+    end
+  end
 end

@@ -22,6 +22,7 @@ defmodule Tymeslot.BookingSeries.Plan do
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.BookingSeries.Dates
   alias Tymeslot.Meetings.PackageDates
+  alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
@@ -140,8 +141,11 @@ defmodule Tymeslot.BookingSeries.Plan do
 
   @doc """
   A flexible series of the sessions the booker picked, in any order. Picks
-  whose sessions overlap (`[start, start + duration)`) are refused: one
-  booking cannot hold the host twice at once.
+  whose sessions overlap (`[start, end)`) are refused: one booking cannot
+  hold the host twice at once.
+
+  A session picked from a type's fixed dates lasts as long as the host
+  planned it; any other lasts the meeting's length.
 
   Takes the same options as `recurring/4`.
   """
@@ -153,6 +157,7 @@ defmodule Tymeslot.BookingSeries.Plan do
       |> Enum.map(&DateTime.shift_zone!(&1, "Etc/UTC"))
       |> Enum.sort(DateTime)
       |> sessions(duration_minutes(meeting_type, opts))
+      |> with_planned_ends(meeting_type)
 
     cond do
       not valid_count?(meeting_type, length(sessions)) ->
@@ -231,6 +236,21 @@ defmodule Tymeslot.BookingSeries.Plan do
   defp same_starts?(starts, sessions) do
     starts |> Enum.map(&DateTime.to_unix/1) |> Enum.sort() ==
       Enum.map(sessions, &DateTime.to_unix(&1.start))
+  end
+
+  # A date the host has since cancelled keeps the type's length; the check
+  # refuses it.
+  defp with_planned_ends(sessions, meeting_type) do
+    if FixedDates.sessions?(meeting_type) do
+      ends =
+        meeting_type
+        |> PlannedSessions.list()
+        |> Map.new(&{DateTime.to_unix(&1.start_time), &1.end_time})
+
+      Enum.map(sessions, &%{&1 | end: Map.get(ends, DateTime.to_unix(&1.start), &1.end)})
+    else
+      sessions
+    end
   end
 
   defp sessions(starts, duration),
