@@ -590,4 +590,26 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> CalendarIntegrationSchema.bookkeeping_changeset(attrs)
     |> Repo.update()
   end
+
+  @doc """
+  Stores the sync token Google ended a read of `integration`'s booking
+  calendar with, unless bookings have moved to another calendar since
+  `integration` was read: a token is only good for the calendar it came from.
+  """
+  @spec put_google_sync_token(CalendarIntegrationSchema.t(), String.t()) :: :ok
+  def put_google_sync_token(%CalendarIntegrationSchema{} = integration, token) do
+    CalendarIntegrationSchema
+    |> where([c], c.id == ^integration.id)
+    |> where(
+      [c],
+      fragment(
+        "? IS NOT DISTINCT FROM ?",
+        c.default_booking_calendar_id,
+        type(^integration.default_booking_calendar_id, :string)
+      )
+    )
+    |> Repo.update_all(set: [google_sync_token: token])
+
+    :ok
+  end
 end

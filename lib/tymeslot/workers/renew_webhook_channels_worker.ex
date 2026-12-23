@@ -14,6 +14,10 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
   registration that keeps failing is retried at most once per day rather than
   on every fallback-sync tick.
 
+  Between runs, `enqueue_google_renewal/1` asks for one integration's renewal:
+  a Google channel watches the calendar bookings go to, so it has to be
+  replaced when the owner chooses another.
+
   ## Repeated runs
 
   A per-integration job may run twice for one renewal: the Oban lifeline
@@ -66,8 +70,6 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
     "outlook" => "Outlook Graph subscription"
   }
 
-  # Batch entry point: enumerate expiring integrations and schedule one
-  # per-integration renewal job with a staggered `schedule_in` delay.
   @behaviour ExpectedJobOutcome
 
   # The integration is gone, or only its owner can fix it by reconnecting.
@@ -81,6 +83,23 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
       reason in [@integration_gone, @calendar_gone, @credentials_rejected] or
         reason == ReauthHandling.discard_reason()
 
+  @doc """
+  Enqueues the renewal of one Google integration's push channel, as the daily
+  run would, for a channel that has stopped watching the booking calendar.
+
+  A renewal already waiting stands for this one. One that is running does not:
+  it may have read the integration before the change.
+  """
+  @spec enqueue_google_renewal(pos_integer()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue_google_renewal(integration_id) do
+    integration_id
+    |> renewal_args("google")
+    |> new(unique: [period: :infinity, states: [:available, :scheduled, :retryable, :suspended]])
+    |> Oban.insert()
+  end
+
+  # Batch entry point: enumerate expiring integrations and schedule one
+  # per-integration renewal job with a staggered `schedule_in` delay.
   @impl Oban.Worker
   def perform(%Oban.Job{args: args}) when not is_map_key(args, "calendar_integration_id") do
     google_ids = schedule_google_renewals()
@@ -163,10 +182,8 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
     |> Enum.flat_map(fn {integration, index} ->
       stagger = index * Enum.random(5..30)
 
-      case %{
-             "calendar_integration_id" => integration.id,
-             "provider" => provider
-           }
+      case integration.id
+           |> renewal_args(provider)
            |> new(schedule_in: stagger)
            |> Oban.insert() do
         {:ok, _job} ->
@@ -183,6 +200,9 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorker do
       end
     end)
   end
+
+  defp renewal_args(integration_id, provider),
+    do: %{"calendar_integration_id" => integration_id, "provider" => provider}
 
   defp renew_if_due(integration, provider) do
     if renewal_due?(integration, provider) do

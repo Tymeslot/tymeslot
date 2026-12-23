@@ -528,8 +528,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   defp cancelled_ref(event), do: %{provider_event_id: event["id"], uid: event["iCalUID"]}
 
   defp persist_sync_state(integration, next_sync_token) do
-    attrs =
-      maybe_put_sync_token(%{last_external_sync_at: DateTime.utc_now(:second)}, next_sync_token)
+    if next_sync_token,
+      do: CalendarIntegrationQueries.put_google_sync_token(integration, next_sync_token)
+
+    attrs = %{last_external_sync_at: DateTime.utc_now(:second)}
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
@@ -544,7 +546,4 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         :ok
     end
   end
-
-  defp maybe_put_sync_token(attrs, nil), do: attrs
-  defp maybe_put_sync_token(attrs, token), do: Map.put(attrs, :google_sync_token, token)
 end

@@ -261,6 +261,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   Persists Google push channel fields and touches last_external_sync_at. Every
   registration is a new channel, so its time is recorded and a change the last
   one left unannounced is forgotten.
+
+  The integration returned carries the default booking calendar stored by now,
+  which may have changed since `integration` was read to register the channel.
   """
   @spec update_push_channel(CalendarIntegrationSchema.t(), map()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
@@ -270,7 +273,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
       Map.put(attrs, :last_external_sync_at, DateTime.utc_now(:second))
     )
     |> start_channel()
-    |> Repo.update()
+    |> Repo.update(returning: [:default_booking_calendar_id])
   end
 
   @doc """
