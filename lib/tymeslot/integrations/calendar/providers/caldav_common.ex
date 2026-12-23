@@ -497,16 +497,20 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   """
   @spec searchable_calendars(caldav_client()) :: {:ok, [String.t()]} | {:error, term()}
   def searchable_calendars(client) do
-    with {:ok, calendars} <- discover_calendars(client) do
-      {:ok,
-       calendars
-       |> Enum.reject(& &1.read_only)
-       |> Enum.map(& &1.path)
-       |> Enum.reject(&(&1 in [nil, ""]))
-       |> Enum.uniq()}
-    else
-      {:error, :not_found} -> {:error, :calendars_not_listed}
-      {:error, _reason} = error -> error
+    case discover_calendars(client) do
+      {:ok, calendars} ->
+        {:ok,
+         calendars
+         |> Enum.reject(& &1.read_only)
+         |> Enum.map(& &1.path)
+         |> Enum.reject(&(&1 in [nil, ""]))
+         |> Enum.uniq()}
+
+      {:error, :not_found} ->
+        {:error, :calendars_not_listed}
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
