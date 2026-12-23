@@ -67,10 +67,15 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Checkouts do
       client_reference_id: request.reference,
       expires_at: DateTime.to_unix(request.expires_at),
       # Stripe fills the placeholder in, for the success URL only.
-      success_url: request.success_url <> "?session_id={CHECKOUT_SESSION_ID}",
+      success_url: with_session_id(request.success_url),
       cancel_url: request.cancel_url,
       locale: locale(request.locale)
     }
+  end
+
+  defp with_session_id(url) do
+    separator = if String.contains?(url, "?"), do: "&", else: "?"
+    url <> separator <> "session_id={CHECKOUT_SESSION_ID}"
   end
 
   defp payment_intent_data(%{metadata: metadata, application_fee_cents: fee_cents}) do

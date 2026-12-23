@@ -7,6 +7,7 @@
 import { initializeBundle } from "./bundle_utils"
 import { AutoScrollToSlots } from "../utility_hooks"
 import { PaymentRedirectOpenTab } from "../hooks/payment_redirect_open_tab"
+import { BookingSuccess } from "../hooks/booking_success"
 import { WeekGridScroll } from "../hooks/week_grid_scroll"
 import { ClampedText } from "../hooks/clamped_text"
 import { RhythmVideo, QuillVideo, BackgroundMotionToggle } from "../video_hooks"
@@ -20,6 +21,8 @@ installRevealIntoView()
 const PublicHooks = {
   AutoScrollToSlots,
   PaymentRedirectOpenTab,
+  // Hands a confirmed embedded booking to the host page (embed.js onSuccess/redirect).
+  BookingSuccess,
   // The shared week grid's sideways scroll, on a narrow booking page.
   WeekGridScroll,
   // "Show more" on a meeting type's description, only when it is cut.
