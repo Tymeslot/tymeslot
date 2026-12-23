@@ -19,6 +19,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
+    # After every write of a booking, and after a requested sync
+    # (`Tymeslot.Workers.SyncRequest`).
+    priority: 4,
     unique: [
       period: 60,
       keys: [:calendar_integration_id, :graph_resource_id],

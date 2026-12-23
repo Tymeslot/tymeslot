@@ -22,6 +22,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
+    # After every write of a booking, and after a requested sync
+    # (`Tymeslot.Workers.SyncRequest`).
+    priority: 4,
     unique: [
       # Longer than the whole retry ladder (`backoff/1`) with every fetch
       # timing out, and the snoozes of a busy node besides, so the next sweep

@@ -18,7 +18,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
-    # High priority for calendar sync
+    # Before every sync of a calendar, which share this queue.
     priority: 1
 
   alias Tymeslot.Availability
