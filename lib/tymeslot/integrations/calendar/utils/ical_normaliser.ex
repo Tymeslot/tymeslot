@@ -77,14 +77,26 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
            raw_events
            |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
            |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
-           |> Expansion.expand_all(range_start, range_end),
+           |> Expansion.expand_each(range_start, range_end),
          do: build_calendar_events(expanded, context, provider)
+  end
+
+  # What the occurrences of a series have in common is worked out once and
+  # shared by them all: a series can come to hundreds, each otherwise holding a
+  # copy of every guest and every exception.
+  defp occurrences({_raw, []}, _context, _provider), do: []
+
+  defp occurrences({raw, marks}, context, provider) do
+    fields = event_fields(raw, context, provider)
+    Stream.map(marks, &{Map.merge(raw, &1), fields})
   end
 
   defp build_calendar_events(expanded, context, provider) do
     {events, skipped, defaulted} =
-      Enum.reduce(expanded, {[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
-        case build_calendar_event(raw, context, provider) do
+      expanded
+      |> Stream.flat_map(&occurrences(&1, context, provider))
+      |> Enum.reduce({[], [], %{}}, fn {raw, fields}, {acc, skipped, defaulted} ->
+        case build_calendar_event(raw, fields) do
           {:ok, event} ->
             {[event | acc], skipped, note_default(defaulted, raw)}
 
@@ -167,45 +179,44 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
   defp exdates_as_dates(_other), do: []
 
-  defp build_calendar_event(raw, context, provider) do
+  defp build_calendar_event(raw, fields) do
     {all_day, start_val, end_val, timezone} = resolve_timing(raw)
 
-    attrs =
-      %{
-        uid: build_uid(raw),
-        provider: provider,
-        calendar_integration_id: context.calendar_integration_id,
-        provider_calendar_id: calendar_id_for(raw, context),
-        provider_event_id: raw[:href] || raw[:uid],
-        synced_at: context.synced_at,
-        summary: raw[:summary],
-        description: raw[:description],
-        location: raw[:location],
-        visibility: map_visibility(raw[:class]),
-        transparency: map_transparency(raw[:transparency]),
-        status: map_status(raw[:status]),
-        organiser: map_organiser(raw[:organizer]),
-        attendees: attendees(raw),
-        reminders: map_reminders(raw[:valarm]),
-        recurrence_rule: raw[:rrule] || raw[:recurrence_rule],
-        recurrence_exceptions: exdates_as_dates(raw[:exdate] || raw[:exdates] || []),
-        recurrence_id: raw[:recurrence_id],
-        recurrence_id_range: raw[:recurrence_id_range],
-        etag: raw[:etag],
-        colour: EventColour.nearest_key(raw[:colour]),
-        provider_metadata:
-          Map.drop(
-            raw,
-            [:raw_ical, :href, :duration_defaulted] ++
-              Expansion.marker_keys() ++ FloatingTimes.marker_keys()
-          ),
-        raw_ical: raw[:raw_ical],
-        created_by_tymeslot: tymeslot_origin?(raw)
-      }
-      |> Map.merge(timing_fields(all_day, start_val, end_val))
-      |> maybe_put_timezone(timezone)
+    fields
+    |> Map.put(:uid, build_uid(raw))
+    |> Map.merge(timing_fields(all_day, start_val, end_val))
+    |> maybe_put_timezone(timezone)
+    |> CalendarEvent.new()
+  end
 
-    CalendarEvent.new(attrs)
+  # Everything but the identity and the times of an occurrence.
+  defp event_fields(raw, context, provider) do
+    %{
+      provider: provider,
+      calendar_integration_id: context.calendar_integration_id,
+      provider_calendar_id: calendar_id_for(raw, context),
+      provider_event_id: raw[:href] || raw[:uid],
+      synced_at: context.synced_at,
+      summary: raw[:summary],
+      description: raw[:description],
+      location: raw[:location],
+      visibility: map_visibility(raw[:class]),
+      transparency: map_transparency(raw[:transparency]),
+      status: map_status(raw[:status]),
+      organiser: map_organiser(raw[:organizer]),
+      attendees: attendees(raw),
+      reminders: map_reminders(raw[:valarm]),
+      recurrence_rule: raw[:rrule] || raw[:recurrence_rule],
+      recurrence_exceptions: exdates_as_dates(raw[:exdate] || raw[:exdates] || []),
+      recurrence_id: raw[:recurrence_id],
+      recurrence_id_range: raw[:recurrence_id_range],
+      etag: raw[:etag],
+      colour: EventColour.nearest_key(raw[:colour]),
+      provider_metadata:
+        Map.drop(raw, [:raw_ical, :href, :duration_defaulted] ++ FloatingTimes.marker_keys()),
+      raw_ical: raw[:raw_ical],
+      created_by_tymeslot: tymeslot_origin?(raw)
+    }
   end
 
   # A CalDAV batch can span several collections, but the sync builds one context

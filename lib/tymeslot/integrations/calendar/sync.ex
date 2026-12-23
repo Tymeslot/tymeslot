@@ -33,6 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
@@ -364,8 +365,15 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
             |> Map.put(:role, role))
         )
 
-      {:ok, count} =
-        ProviderCalendarEventQueries.upsert_batch(attrs_list, unread_fields(integration))
+      keep = unread_fields(integration)
+
+      count =
+        attrs_list
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
 
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)

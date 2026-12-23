@@ -47,13 +47,25 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       assert 110 |> daily() |> document() |> expand(1_400) == {:error, :response_too_large}
     end
 
-    test "counts an occurrence for more the more its event says" do
-      assert {:ok, _occurrences} = 5 |> daily() |> document() |> expand(1_400)
+    # Every occurrence is stored with all its event says.
+    test "is refused for few occurrences that each say much" do
+      assert {:ok, _occurrences} = 2 |> daily() |> document() |> expand(1_400)
+      assert 2 |> bulky() |> document() |> expand(1_400) == {:error, :response_too_large}
+    end
 
-      said_at_length = daily(5, ["DESCRIPTION:" <> String.duplicate("x", 100_000)])
+    # And with the document of its CalDAV resource.
+    test "is refused for few occurrences that each come with a large document" do
+      {:ok, raw} = 1 |> daily() |> document() |> ICalParser.parse()
+      start = DateTime.new!(~D[2026-06-01], ~T[00:00:00])
 
-      assert said_at_length |> document() |> expand(1_400) == {:error, :response_too_large}
-      assert 5 |> heavy() |> document() |> expand(1_400) == {:error, :response_too_large}
+      expand = fn bytes ->
+        raw
+        |> Enum.map(&Map.put(&1, :raw_ical, String.duplicate("x", bytes)))
+        |> ICalNormaliser.expand_occurrences(start, DateTime.add(start, 1_400, :day))
+      end
+
+      assert {:ok, _occurrences} = expand.(600_000)
+      assert expand.(2_000_000) == {:error, :response_too_large}
     end
 
     test "counts no event that does not repeat, however many there are" do
@@ -64,7 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
     end
 
     test "is refused whole by the normaliser too" do
-      {:ok, raw} = 5 |> heavy() |> document() |> ICalParser.parse()
+      {:ok, raw} = 3 |> bulky() |> document() |> ICalParser.parse()
 
       context = %{
         calendar_integration_id: 1,
@@ -88,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
     end
 
     test "that grows past the limit keeps the events it had, and says why", ctx do
-      serve_calendar(:feed, document(heavy(5)))
+      serve_calendar(:feed, document(bulky(3)))
 
       assert {:discard, _too_large} = sync_feed(ctx.integration)
       assert_kept(ctx)
@@ -125,12 +137,14 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
 
     # Every event is marked free, so a page that read them would offer the day.
     test "too large to read offers no time as free", %{host: host} do
-      free = &Enum.map(&1, fn event -> document([event]) end)
-      connect_calendar(host, :caldav, 30 |> daily(["TRANSP:TRANSPARENT"]) |> free.())
+      connect_calendar(host, :caldav, 3 |> daily(["TRANSP:TRANSPARENT"]) |> document())
       assert "1:00 PM" in offered_slots(host, host.date)
 
       Cache.invalidate_for_user(host.user.id)
-      serve_calendar(:caldav, 30 |> heavy(["TRANSP:TRANSPARENT"]) |> free.())
+
+      # Every occurrence comes with the 4 MB document they all share.
+      said = "DESCRIPTION:" <> String.duplicate("x", 100_000)
+      serve_calendar(:caldav, 40 |> daily(["TRANSP:TRANSPARENT", said]) |> document())
 
       request = %{profile: host.profile, user_timezone: "Etc/UTC", meeting_type: nil}
 
@@ -155,7 +169,7 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
         cached = cache_meeting(integration, host.date)
 
         resources =
-          for {vevent, n} <- Enum.with_index(heavy(5)),
+          for {vevent, n} <- Enum.with_index(bulky(3)),
               do: {"#{caldav_path()}#{n}.ics", document([vevent])}
 
         account = %{
@@ -243,8 +257,8 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
 
   # An import writes a series as one event, so what it comes to is no matter.
   test "an imported file is planned by its events, not by their occurrences" do
-    assert {:ok, %{events: events, series: 5}} = IcsImport.plan(document(heavy(5)), "Etc/UTC")
-    assert length(events) == 5
+    assert {:ok, %{events: events, series: 3}} = IcsImport.plan(document(bulky(3)), "Etc/UTC")
+    assert length(events) == 3
   end
 
   defp cached_uids(integration) do
@@ -266,16 +280,8 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
     do: for(n <- 1..count, do: event("daily-#{n}", ["RRULE:FREQ=DAILY" | lines]))
 
   # Series that each say close to a megabyte.
-  defp bulky(count, lines \\ []),
-    do: daily(count, ["DESCRIPTION:" <> String.duplicate("x", 900_000) | lines])
-
-  # Series that each leave out thousands of days long past.
-  defp heavy(count, lines \\ []) do
-    left_out =
-      Enum.map_join(1..3_000, ",", &"#{Date.to_iso8601(Date.add(@first, &1), :basic)}T090000Z")
-
-    daily(count, ["EXDATE:" <> left_out | lines])
-  end
+  defp bulky(count),
+    do: daily(count, ["DESCRIPTION:" <> String.duplicate("x", 900_000)])
 
   defp event(uid, lines, start \\ "#{Date.to_iso8601(@first, :basic)}T090000Z") do
     Enum.join(

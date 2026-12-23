@@ -88,6 +88,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -234,10 +235,14 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
       replaced = Map.new(rows)
 
-      {:ok, count} =
+      count =
         events_attrs
         |> Enum.map(&keep_local_fields(&1, replaced[&1.uid], local_fields))
-        |> ProviderCalendarEventQueries.upsert_batch(keep)
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
 
       drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
