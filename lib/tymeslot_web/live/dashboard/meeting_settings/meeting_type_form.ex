@@ -109,6 +109,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        guest_limit: nil,
        requires_approval: false,
        requires_email_verification: false,
+       allow_booker_changes: true,
        approval_window_hours: nil,
        show_as_free: false,
        group_bookings_enabled: false,
@@ -377,6 +378,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
            )
          )}
     end
+  end
+
+  @impl Phoenix.LiveComponent
+  def handle_event("toggle_allow_booker_changes", _params, socket) do
+    {:noreply,
+     socket
+     |> assign(:allow_booker_changes, !socket.assigns.allow_booker_changes)
+     |> Autosave.maybe_run()}
   end
 
   @impl Phoenix.LiveComponent

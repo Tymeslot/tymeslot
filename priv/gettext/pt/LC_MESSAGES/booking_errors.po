@@ -345,3 +345,8 @@ msgstr "Já existe um pagamento em aberto com este e-mail para este horário. Co
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Não é possível enviar convites aos seus convidados agora. Remova-os para agendar ou tente novamente mais tarde."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "To change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Para alterar este agendamento, entre em contato com o anfitrião. Você pode responder ao seu e-mail de confirmação."

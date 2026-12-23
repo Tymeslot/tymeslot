@@ -1,0 +1,27 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: uk\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Changes by invitees"
+msgstr "Зміни з боку запрошених"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Let invitees cancel and reschedule on their own"
+msgstr "Дозволити запрошеним самостійно скасовувати й переносити бронювання"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
+msgstr "Коли цю опцію вимкнено, їхні листи не містять посилань для скасування й перенесення, а ці сторінки просять їх зв’язатися з вами. Ви й далі можете скасувати бронювання або попросити обрати новий час на панелі керування."

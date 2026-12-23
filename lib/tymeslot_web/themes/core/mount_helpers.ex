@@ -177,6 +177,14 @@ defmodule TymeslotWeb.Themes.Core.MountHelpers do
          |> LiveView.put_flash(:error, MeetingManagement.managed_by_host_message())
          |> LiveView.redirect(to: ~p"/#{profile.username}")}
 
+      # The meeting type leaves every change to the host: the visitor is
+      # told to contact them.
+      {:error, :changes_by_host} ->
+        {:ok,
+         socket
+         |> LiveView.put_flash(:error, MeetingManagement.changes_by_host_message())
+         |> LiveView.redirect(to: ~p"/#{profile.username}")}
+
       {:error, :not_found} ->
         {:ok, meeting_not_found(socket, profile, meeting_uid, action)}
 

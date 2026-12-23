@@ -345,3 +345,8 @@ msgstr "Płatność za ten termin powiązana z tym adresem e-mail nie została j
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Dodanych gości nie można teraz zaprosić. Usuń ich, aby zarezerwować termin, albo spróbuj ponownie później."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "To change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Aby zmienić tę rezerwację, skontaktuj się z organizatorem. Możesz odpowiedzieć na e-mail z potwierdzeniem."

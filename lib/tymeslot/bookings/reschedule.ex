@@ -126,6 +126,7 @@ defmodule Tymeslot.Bookings.Reschedule do
     with {:ok, original_meeting} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- validate_can_reschedule(original_meeting),
          :ok <- Policy.can_booker_move_meeting?(original_meeting),
+         :ok <- Policy.can_booker_reschedule?(original_meeting),
          meeting_type <-
            fetch_meeting_type(
              original_meeting.meeting_type_id,

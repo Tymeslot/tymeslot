@@ -60,6 +60,7 @@ defmodule Tymeslot.Bookings.Telemetry do
     :already_cancelled,
     :group_meeting_not_reschedulable,
     :managed_by_host,
+    :changes_by_host,
     :seat_not_movable,
     :seat_time_unchanged,
     :invalid_datetime,
