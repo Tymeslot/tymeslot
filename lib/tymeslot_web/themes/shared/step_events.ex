@@ -18,14 +18,14 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   `next_step` (overview); `select_length`, `next_step`, `back_step` (length);
   `select_date`, `select_time`, `toggle_hour`, `change_timezone`,
   `search_timezone`, `toggle_timezone_dropdown`, `close_timezone_dropdown`,
-  `prev_month`, `next_month`, `prev_week`, `next_week`, `load_week`, `select_slot`, `first_available_week`, `back_step`,
-  `next_step` (schedule); `series_set_count`, `series_single` (just the
+  `prev_month`, `next_month`, `prev_week`, `next_week`, `load_week`, `select_slot`, `first_available_week`,
+  `retry_availability`, `back_step`, `next_step` (schedule); `series_set_count`, `series_single` (just the
   slot picked, then the way on, relayed as `series_single` and `next_step`),
   `series_as_series`, `series_add_start`, `series_remove_start`,
   `series_retry`, `series_picker_open`, `series_picker_close`,
   `series_picker_week`, `series_picker_day`, `series_picker_retry`,
   `next_step`, `back_step`
-  (series); `validate`, `field_blur`, `submit`, `back_step`,
+  (series); `validate`, `recover`, `field_blur`, `submit`, `back_step`,
   `select_location`, `select_video_provider`, `select_venue`,
   `location_phone_change`, `toggle_guests`, `close_guests`, `guest_input_change`, `add_guest`,
   `remove_guest`, `change_guest_count` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
@@ -159,7 +159,12 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("load_week", _params), do: {:load_week, nil}
   defp message("select_slot", %{"date" => date, "time" => time}), do: {:select_slot, {date, time}}
   defp message("first_available_week", _params), do: {:first_available_week, nil}
+  defp message("retry_availability", _params), do: {:retry_availability, nil}
   defp message("validate", %{"booking" => booking_params}), do: {:validate, booking_params}
+
+  defp message("recover", %{"booking" => booking_params} = params),
+    do: {:recover, {booking_params, params["guest_count"]}}
+
   defp message("field_blur", %{"field" => field}), do: {:field_blur, field}
   defp message("select_location", %{"id" => id}), do: {:select_location, id}
   defp message("select_video_provider", %{"id" => id}), do: {:select_video_provider, id}

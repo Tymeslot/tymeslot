@@ -37,6 +37,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
@@ -88,6 +89,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
           calendar_integration_id: integration.id,
           event_count: event_count
         )
+
+        PushSilence.observe(integration, Enum.map(events, & &1["updated"]))
 
         relist =
           if Keyword.get(opts, :list_booking_calendar, false),
@@ -525,8 +528,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   defp cancelled_ref(event), do: %{provider_event_id: event["id"], uid: event["iCalUID"]}
 
   defp persist_sync_state(integration, next_sync_token) do
-    attrs =
-      maybe_put_sync_token(%{last_external_sync_at: DateTime.utc_now(:second)}, next_sync_token)
+    if next_sync_token,
+      do: CalendarIntegrationQueries.put_google_sync_token(integration, next_sync_token)
+
+    attrs = %{last_external_sync_at: DateTime.utc_now(:second)}
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
@@ -541,7 +546,4 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         :ok
     end
   end
-
-  defp maybe_put_sync_token(attrs, nil), do: attrs
-  defp maybe_put_sync_token(attrs, token), do: Map.put(attrs, :google_sync_token, token)
 end

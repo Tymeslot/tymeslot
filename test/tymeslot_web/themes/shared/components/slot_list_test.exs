@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotListTest do
   import Phoenix.Component, only: [sigil_H: 2]
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.Components.SlotList
 
   @date "2026-09-10"
@@ -91,11 +92,23 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotListTest do
       assert Floki.find(doc, "[data-slots-loaded]") == []
     end
 
+    test "a failure offers another try, unless only the host can mend it" do
+      retry = ".slot-list__error button[phx-click='retry_availability']"
+      doc = render_list(calendar_error: BookingErrorMessage.message(:availability_unverifiable))
+      assert text(doc, retry) == "Try again"
+
+      refused =
+        render_list(calendar_error: BookingErrorMessage.message(:host_calendar_disconnected))
+
+      assert text(refused, ".slot-list__error") == "This booking page can't show times right now."
+      assert Floki.find(refused, retry) == []
+    end
+
     test "default loading, error and fully-booked markup" do
       assert text(render_list(loading_slots: true), ".slot-list__loading") ==
                "Loading available times..."
 
-      assert text(render_list(calendar_error: "Calendar unavailable"), ".slot-list__error") ==
+      assert text(render_list(calendar_error: "Calendar unavailable"), ".slot-list__error") =~
                "Calendar unavailable"
 
       assert render_list(available_slots: []) |> Floki.find(".slot-list__empty p") |> length() ==

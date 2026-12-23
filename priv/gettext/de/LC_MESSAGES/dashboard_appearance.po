@@ -799,3 +799,8 @@ msgstr "Dieses Video konnte nicht konvertiert werden. Besucher erhalten die Orig
 #, elixir-autogen, elixir-format
 msgid "We are preparing smaller versions of this video for phones and slow connections. Visitors see the original until they are ready."
 msgstr "Wir erstellen gerade kleinere Versionen dieses Videos für Handys und langsame Verbindungen. Bis diese bereit sind, sehen Besucher das Original."
+
+#: lib/tymeslot_web/live/dashboard/theme_settings/theme_customization/pickers/uploaded_background.ex
+#, elixir-autogen, elixir-format
+msgid "The file of this video is missing, so visitors see the page without a video. Upload the video again."
+msgstr "Die Datei zu diesem Video fehlt, daher sehen Besucher die Seite ohne Video. Laden Sie das Video erneut hoch."

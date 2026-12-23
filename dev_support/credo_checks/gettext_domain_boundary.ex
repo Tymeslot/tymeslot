@@ -65,8 +65,9 @@ defmodule CredoChecks.GettextDomainBoundary do
         emails_host emails_integrations emails_payments emails_polls
         auth auth_invitation auth_oauth account onboarding onboarding_wizard
         dashboard_common
-        dashboard_home dashboard_meeting_types dashboard_meeting_form dashboard_meeting_guests
-        dashboard_meeting_lengths dashboard_meeting_questions dashboard_meeting_locations dashboard_meeting_fixed_dates
+        dashboard_home dashboard_meeting_types dashboard_meeting_form
+        dashboard_meeting_guests dashboard_meeting_lengths dashboard_meeting_questions
+        dashboard_meeting_locations dashboard_meeting_fixed_dates
         dashboard_availability dashboard_availability_policy dashboard_availability_time_off
         dashboard_calendar_settings dashboard_calendar dashboard_calendar_events
         dashboard_calendar_repeat dashboard_group_events

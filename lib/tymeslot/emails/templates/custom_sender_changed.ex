@@ -1,9 +1,10 @@
 defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   @moduledoc """
   Tells an organiser that the custom sender for their booking emails was
-  changed. Saving sending settings asks for no re-authentication, so this
-  email is how an owner learns about a change made from a session that was
-  not theirs.
+  changed. Switching the sender off or deleting it asks for no recent sign-in,
+  and one is no proof that it was the owner who saved, connected or switched on
+  a sender. This email is how they learn of a change made from a session that
+  was not theirs.
 
   It names only what kind of change was made and when, in the owner's own
   timezone: never a host, username, password or From address. It is built with

@@ -39,6 +39,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
   alias TymeslotWeb.Themes.Shared.StepEvents
 
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @impl Phoenix.LiveComponent
   defdelegate update(assigns, socket), to: StepEvents
@@ -180,6 +181,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
 
         <p :if={@availability_status == :error} class="folio-calendar__notice" role="status">
           {dgettext("booking", "Calendar is loading slowly")}
+          <.retry_availability target={@myself} />
         </p>
 
         <div

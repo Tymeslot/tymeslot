@@ -48,7 +48,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
     assigns =
       assign(assigns,
         timezone: timezone,
-        guests: guest_list(assigns.meeting),
+        guests: Helpers.guests(assigns.meeting),
         group?: Helpers.group_meeting?(assigns.meeting),
         managed?: HostManaged.managed?(assigns.meeting),
         from_poll?: from_poll?(assigns.meeting),
@@ -480,14 +480,12 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
     end)
   end
 
-  defp guest_list(%{guests: guests}) when is_list(guests), do: guests
-  defp guest_list(_meeting), do: []
-
   # A cancelled group meeting holds no seats any more, so "0/3" would only
   # say that it is cancelled. What the host wants to know is how many people
   # were still booked when it was called off: the participants whose own seat
   # was never released (the host cancelled the slot, or its calendar event was
-  # deleted), with the guests they were bringing. A slot cancelled because its last seat was released had nobody left.
+  # deleted), with the guests they were bringing. A slot cancelled because its
+  # last seat was released had nobody left.
   defp seats_label(%{status: :cancelled} = meeting, guests) do
     case Enum.filter(Helpers.participants(meeting), &is_nil(&1.cancelled_at)) do
       [] ->

@@ -44,8 +44,8 @@
  * attributes are auto, challenge, configuration, display, form, language,
  * name, theme, type and workers):
  *   - attributes `challenge`, `name`, `auto="onfocus"`, `language` (the page
- *     locale) and `configuration` (JSON: `hideLogo`, `hideFooter`), rendered
- *     by the server;
+ *     locale) and `configuration` (JSON: `hideLogo`, `hideFooter`,
+ *     `humanInteractionSignature`), rendered by the server;
  *   - methods `verify()`, `reset()` and `getState()`;
  *   - the `statechange` event, `detail.state` one of unverified, verifying,
  *     verified, expired, error (and code for code challenges, unused here);

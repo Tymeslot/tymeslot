@@ -41,6 +41,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
     EventProcessor,
     FreeBusy,
     Http,
+    LastKnownEvents,
     Scheduling,
     SeriesWrites,
     UrlBuilder,
@@ -58,11 +59,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
 
   Applies retry logic for transient failures — reads are safe to retry.
   Returns parsed event maps with domain fields (`uid`, `summary`, etc.), read
-  as `CalDAV.EventListing` describes.
+  as `CalDAV.EventListing` describes. An event the server lists but whose data
+  cannot be read is answered at its last known times (`CalDAV.LastKnownEvents`),
+  so that a caller weighing availability does not take its time for free.
   """
   @spec fetch_events(Base.client(), String.t(), DateTime.t(), DateTime.t(), keyword()) ::
-          {:ok, list(XmlHandler.parsed_event())} | {:error, Base.error_reason()}
+          {:ok, [XmlHandler.parsed_event() | map()]} | {:error, Base.error_reason()}
   def fetch_events(client, calendar_path, start_time, end_time, opts \\ []) do
+    with {:ok, %{events: events, unreadable_hrefs: unreadable}} <-
+           fetch_listing(client, calendar_path, start_time, end_time, opts) do
+      {:ok, events ++ LastKnownEvents.at_hrefs(client, unreadable, start_time, end_time)}
+    end
+  end
+
+  @doc """
+  The events `fetch_events/5` could read, and beside them the hrefs of the
+  resources the server listed but whose data could not be read. For a caller that takes
+  an event missing from the answer for a deleted one.
+  """
+  @spec fetch_listing(Base.client(), String.t(), DateTime.t(), DateTime.t(), keyword()) ::
+          {:ok, EventListing.listing()} | {:error, Base.error_reason()}
+  def fetch_listing(client, calendar_path, start_time, end_time, opts \\ []) do
     deadline = EventListing.deadline()
 
     report(
@@ -598,7 +615,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
             EventListing.read(client, calendar_path, body, deadline)
 
           {:error, reason} when reason in [:not_found, :gone] ->
-            {:ok, []}
+            {:ok, %{events: []}}
 
           {:error, reason} ->
             {:error, reason}
@@ -606,7 +623,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       end)
 
     case result do
-      {:ok, events} ->
+      {:ok, %{events: events}} ->
         case Enum.filter(events, &(&1.uid == uid)) do
           [] -> {:error, :not_found}
           found -> {:ok, found}

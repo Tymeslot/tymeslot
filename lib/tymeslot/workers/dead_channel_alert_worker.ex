@@ -1,14 +1,19 @@
 defmodule Tymeslot.Workers.DeadChannelAlertWorker do
   @moduledoc """
-  Oban worker that detects calendar integrations with silent webhook channels.
+  Oban worker that tells the operator about push channels that have died: a
+  live Google channel or Microsoft Graph subscription that left a change
+  unannounced (`Tymeslot.Integrations.Calendar.PushSilence`) and has sent no
+  notification in the hour since. A quiet calendar has no change to announce
+  and is never among them.
 
-  An integration is flagged when ALL of the following are true:
-  - The integration is active
-  - The channel/subscription has not expired
-  - No notification has been received in the past 12 hours (or ever)
-  - At least one confirmed meeting linked to this integration exists within the past 72 hours
+  Runs every 6 hours. Each run that finds any raises one
+  `:calendar_channels_silent` admin alert naming them all, which is
+  deduplicated on the set of integrations, and logs a warning for each that
+  the previous run did not report.
 
-  Runs every 6 hours. Emits a structured log warning for each flagged integration.
+  Nothing is re-registered: the calendars are still synced every 15 minutes
+  by `FallbackSyncSweepWorker`, only later than a notification would have
+  them, and a channel is replaced when it expires.
   """
 
   use Oban.Worker,
@@ -18,46 +23,59 @@ defmodule Tymeslot.Workers.DeadChannelAlertWorker do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
 
-  @silence_threshold_hours 12
-  @meeting_lookback_hours 72
+  # How long a notification may be late. The sweep can see a change moments
+  # before its notification arrives.
+  @grace_hours 1
+
+  # The cron interval (`config/config.exs`): what became due within it was not
+  # reported by the previous run.
+  @run_interval_hours 6
 
   @impl Oban.Worker
   def perform(%Oban.Job{}) do
-    cutoff = DateTime.add(DateTime.utc_now(), -@silence_threshold_hours * 3600, :second)
-    meeting_since = DateTime.add(DateTime.utc_now(), -@meeting_lookback_hours * 3600, :second)
+    due_before = DateTime.add(DateTime.utc_now(), -@grace_hours, :hour)
+    previously_due_before = DateTime.add(due_before, -@run_interval_hours, :hour)
+    silent = CalendarIntegrationWebhookQueries.list_silent_channels(due_before)
 
-    dead_google =
-      CalendarIntegrationWebhookQueries.list_silent_google_channels(cutoff, meeting_since)
+    silent
+    |> Enum.reject(&DateTime.before?(&1.unannounced_change_seen_at, previously_due_before))
+    |> Enum.each(&warn/1)
 
-    dead_outlook =
-      CalendarIntegrationWebhookQueries.list_silent_outlook_subscriptions(cutoff, meeting_since)
+    if silent != [], do: alert(silent)
 
-    Enum.each(dead_google ++ dead_outlook, fn integration ->
-      Logger.warning("Calendar integration silent — possible dead channel",
-        calendar_integration_id: integration.id,
-        provider: integration.provider,
-        user_id: integration.user_id,
-        last_notification_at: format_timestamp(notification_timestamp(integration))
-      )
-    end)
-
-    count = length(dead_google) + length(dead_outlook)
-
-    Logger.info("DeadChannelAlertWorker complete",
-      flagged_google: length(dead_google),
-      flagged_outlook: length(dead_outlook),
-      total_flagged: count
-    )
-
+    Logger.info("DeadChannelAlertWorker complete", total_flagged: length(silent))
     :ok
   end
 
-  defp notification_timestamp(%{provider: "google"} = i), do: i.last_google_notification_at
-  defp notification_timestamp(%{provider: "outlook"} = i), do: i.last_outlook_notification_at
-  defp notification_timestamp(_integration), do: nil
+  defp warn(integration) do
+    Logger.warning("Calendar push channel silent: a change arrived without a notification",
+      calendar_integration_id: integration.id,
+      provider: integration.provider,
+      user_id: integration.user_id,
+      unannounced_change_seen_at: DateTime.to_iso8601(integration.unannounced_change_seen_at),
+      last_notification_at: format_timestamp(last_notification_at(integration))
+    )
+  end
+
+  defp alert(silent) do
+    AdminAlerts.report(:calendar_channels_silent,
+      summary: "Calendar push channels have stopped announcing changes",
+      context: %{
+        calendar_integration_ids: silent |> Enum.map(& &1.id) |> Enum.sort(),
+        providers: Enum.frequencies_by(silent, & &1.provider)
+      }
+    )
+  end
+
+  defp last_notification_at(%{provider: "google"} = integration),
+    do: integration.last_google_notification_at
+
+  defp last_notification_at(%{provider: "outlook"} = integration),
+    do: integration.last_outlook_notification_at
 
   defp format_timestamp(nil), do: "never"
-  defp format_timestamp(%DateTime{} = dt), do: DateTime.to_iso8601(dt)
+  defp format_timestamp(%DateTime{} = timestamp), do: DateTime.to_iso8601(timestamp)
 end

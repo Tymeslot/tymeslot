@@ -37,7 +37,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.Bounded
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
-  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
   require Logger
 
@@ -150,25 +149,17 @@ defmodule Tymeslot.Workers.EmailWorker do
     end
   end
 
-  # `:rate_limited`, `:circuit_open`, and `{:recipient_rejected, _}` all mean
-  # something other than an ordinary retry, and mean the same thing for every
-  # email job — the policy for them lives once in `TransactionalEmailDelivery`
-  # and is shared with the Stripe-triggered workers that deliver outside this
-  # worker entirely. `failure_message` is unused by those three cases.
-  defp handle_email_error(:rate_limited, %Oban.Job{} = job) do
-    TransactionalEmailDelivery.handle_failure(:rate_limited, "",
-      executions: SnoozePolicy.executions(job)
-    )
-  end
+  # These reasons all mean something other than an ordinary retry, and mean the
+  # same thing for every email job: the policy for them lives once in
+  # `TransactionalEmailDelivery` and is shared with the Stripe-triggered workers
+  # that deliver outside this worker entirely. `failure_message` is unused by
+  # them.
+  defp handle_email_error(reason, job)
+       when reason in [:circuit_open, :rate_limited, :no_free_slot],
+       do: TransactionalEmailDelivery.handle_failure(reason, "", job)
 
-  defp handle_email_error(:circuit_open, %Oban.Job{} = job) do
-    TransactionalEmailDelivery.handle_failure(:circuit_open, "",
-      executions: SnoozePolicy.executions(job)
-    )
-  end
-
-  defp handle_email_error({:recipient_rejected, reason}, %{args: args}) do
-    TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "",
+  defp handle_email_error({:recipient_rejected, reason}, %{args: args} = job) do
+    TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "", job,
       action: args["action"],
       meeting_id: args["meeting_id"]
     )

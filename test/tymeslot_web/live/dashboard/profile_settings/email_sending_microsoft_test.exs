@@ -224,6 +224,31 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingMicrosoftTest do
       refute identity(user).enabled
     end
 
+    # Found by the keep-alive sweep while it was off, which writes to nobody.
+    test "one already known to have lost its access says so only when switched on",
+         %{conn: conn, user: user} do
+      stub_provider(%{"/common/oauth2/v2.0/token" => &refuse(&1, 400, "invalid_grant")})
+
+      saved_microsoft_identity(user,
+        enabled: false,
+        token_expires_at: DateTime.utc_now(),
+        last_error: "reconnect_required",
+        last_failed_at: DateTime.utc_now()
+      )
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
+      assert has_element?(view, "#smtp-status[data-state='disabled']")
+      refute has_element?(view, "#smtp-delivery-error")
+      refute has_element?(view, "#smtp-error")
+
+      toggle(view)
+      render_async(view, 5_000)
+
+      assert has_element?(view, "#smtp-error", "Connect it again to resume sending")
+      assert has_element?(view, "#microsoft-connect:not([disabled])", "Connect again")
+      refute identity(user).enabled
+    end
+
     test "goes back to off while Microsoft cannot be reached", %{conn: conn, user: user} do
       stub_provider(%{
         "/common/oauth2/v2.0/token" => &refuse(&1, 503, "temporarily_unavailable")

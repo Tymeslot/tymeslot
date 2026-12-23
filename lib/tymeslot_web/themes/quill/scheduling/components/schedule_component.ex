@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
   use TymeslotWeb.Components.CoreComponents
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @impl Phoenix.LiveComponent
   defdelegate update(assigns, socket), to: StepEvents
@@ -264,6 +265,9 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                               <.icon name="hero-arrow-right" class="inline-icon stroke-2" />
                             </button>
                           </div>
+                          <div :if={@availability_status == :error} class="flex justify-center mb-2">
+                            <.slow_notice target={@myself} data-alternate />
+                          </div>
                           <div class="week-day-strip">
                             <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns), @booking_window_days) do %>
                               <button
@@ -304,10 +308,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                             </h2>
                             <div class="calendar-nav-cluster">
                               <%= if @availability_status == :error do %>
-                                <div class="text-xs text-amber-300 bg-amber-900/40 px-2 py-1 rounded border border-amber-700/50 flex items-center gap-1">
-                                  <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
-                                  {dgettext("booking", "Calendar is loading slowly")}
-                                </div>
+                                <.slow_notice target={@myself} />
                               <% end %>
                               <button
                                 phx-click="prev_month"
@@ -401,6 +402,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                         <:error :let={message}>
                           <.info_box variant={:warning}>
                             {message}
+                            <.retry_availability target={@myself} message={message} />
                           </.info_box>
                         </:error>
                         <:empty>
@@ -517,6 +519,19 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
           </div>
         </:trigger>
       </TimezonePicker.timezone_picker>
+    </div>
+    """
+  end
+
+  attr :target, :any, required: true
+  attr :rest, :global
+
+  defp slow_notice(assigns) do
+    ~H"""
+    <div class="text-xs text-amber-300 bg-amber-900/40 px-2 py-1 rounded border border-amber-700/50 flex items-center gap-1">
+      <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+      {dgettext("booking", "Calendar is loading slowly")}
+      <.retry_availability target={@target} {@rest} />
     </div>
     """
   end

@@ -77,6 +77,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.GuestField do
           >
             <.icon name="hero-minus" class="w-4 h-4 stroke-2" />
           </button>
+          <%!-- Posts with the booking form, so a page that reconnects gets the number back (`GuestBooking.restore_count/2`). --%>
+          <input type="hidden" name="guest_count" value={@guest_count} form="booking-form" />
           <output
             class="guest-field__label guest-count__value"
             aria-live="polite"

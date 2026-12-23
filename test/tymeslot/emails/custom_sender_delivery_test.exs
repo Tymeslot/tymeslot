@@ -159,9 +159,10 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     assert_receive {:smtp_relay, {:message, _body}}, 1_000
     flush_relay_events()
 
-    assert {:error, :rate_limited} =
+    assert {:error, :no_free_slot} =
              Delivery.deliver(email(context.sender), sender: context.sender)
 
+    # Its owner is told what a spent test budget tells them.
     assert {:error, :rate_limited} =
              EmailSending.test_and_save_settings(
                context.owner,

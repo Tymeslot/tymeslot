@@ -36,6 +36,20 @@ defmodule TymeslotWeb.AuthLiveSignupAltchaTest do
     refute render(view) =~ "protected by reCAPTCHA"
   end
 
+  test "the widget does not record the visitor's pointer, scroll or focus activity",
+       %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/auth/signup")
+
+    assert [configuration] =
+             view
+             |> render()
+             |> Floki.parse_document!()
+             |> Floki.find("#signup-altcha altcha-widget")
+             |> Floki.attribute("configuration")
+
+    assert %{"humanInteractionSignature" => false} = Jason.decode!(configuration)
+  end
+
   test "a solved payload signs up", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/auth/signup")
 

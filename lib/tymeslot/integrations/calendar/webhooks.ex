@@ -183,8 +183,8 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
 
       graph_resource_id ->
         # Only a queued sync counts as a notification received: the timestamp
-        # is what `DeadChannelAlertWorker` reads to tell a silent channel from
-        # a working one, so a run of failed inserts must not look healthy.
+        # is what `PushSilence` tells a silent channel from a working one by,
+        # so a run of failed inserts must not look healthy.
         with :ok <- enqueue_outlook_sync(integration, graph_resource_id) do
           touch_notification_at(integration, :last_outlook_notification_at)
         end
@@ -243,8 +243,8 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
 
   # The event names no resource, so only a refresh of the calendar finds what
   # was missed. It is not a change notification, so
-  # `last_outlook_notification_at`, which `DeadChannelAlertWorker` reads as
-  # one, stays as it is.
+  # `last_outlook_notification_at`, which `PushSilence` reads as one, stays
+  # as it is.
   defp handle_lifecycle_event(integration, "missed") do
     Logger.info("Outlook Graph missed change notifications; refreshing the calendar",
       integration_id: integration.id,

@@ -102,7 +102,8 @@ defmodule Tymeslot.Notifications.Email.SeatJobs do
   def send_result({:ok, _result}, _label, _metadata), do: :ok
 
   def send_result({:error, reason}, label, metadata) do
-    Logger.error(
+    Logger.log(
+      DeliveryOutcome.log_level(reason),
       "Failed to send seat email",
       metadata ++ [label: label, error: LogFormat.reason(reason)]
     )

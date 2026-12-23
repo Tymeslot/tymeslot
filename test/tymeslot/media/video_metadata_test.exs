@@ -213,35 +213,46 @@ defmodule Tymeslot.Media.VideoMetadataTest do
   # A structure is a few bytes long, so an upload within the size limit can
   # hold tens of millions, each costing memory or a read.
   describe "bounding a crafted file" do
+    # The bounds are tested from memory. Each read or write of a file waits for
+    # the scheduler, so tens of thousands of them take minutes on a busy machine.
+    test "refuses a WebM with too many elements to remove" do
+      at_bound = webm_of(ebml(0xBF, <<1::32>>), 20_000)
+      assert {:ok, patches} = Webm.patches(reader(at_bound), byte_size(at_bound))
+      # Two for each element: the header that voids it, and the zeros after.
+      assert length(patches) == 40_000
+
+      over = webm_of(ebml(0xBF, <<1::32>>), 20_001)
+      assert Webm.patches(reader(over), byte_size(over)) == {:error, :too_many_elements}
+    end
+
+    test "refuses an MP4 with too many boxes to remove" do
+      at_bound = mp4([String.duplicate(mp4_box("udta", ""), 20_000)])
+      assert {:ok, patches} = Mp4.patches(reader(at_bound), byte_size(at_bound))
+      # Two for each box: its new type, and the zeros over its payload.
+      assert length(patches) == 40_000
+
+      over = mp4([String.duplicate(mp4_box("udta", ""), 20_001)])
+      assert Mp4.patches(reader(over), byte_size(over)) == {:error, :too_many_elements}
+    end
+
     @tag :tmp_dir
-    test "refuses a WebM with too many elements to remove, and leaves it untouched",
+    test "leaves a file refused part-way untouched, metadata found before that included",
          %{tmp_dir: tmp_dir} do
-      contents = webm_of(ebml(0xBF, <<0::32>>), 20_001)
-      path = write!(tmp_dir, "checksums.webm", contents)
+      overrunning_box = <<100::32, "free">>
+      mp4 = mp4([mp4_box("udta", "SECRET"), overrunning_box])
+      mp4_path = write!(tmp_dir, "refused.mp4", mp4)
 
-      assert {:error, :too_many_elements} = VideoMetadata.strip(path)
-      assert File.read!(path) == contents
+      assert {:error, :malformed} = VideoMetadata.strip(mp4_path)
+      assert File.read!(mp4_path) == mp4
+
+      overrunning_element = <<0xEC, 0x90>>
+      webm = webm_of(ebml(0xBF, <<1::32>>) <> overrunning_element, 1)
+      webm_path = write!(tmp_dir, "refused.webm", webm)
+
+      assert {:error, :malformed} = VideoMetadata.strip(webm_path)
+      assert File.read!(webm_path) == webm
     end
 
-    @tag :tmp_dir
-    test "refuses an MP4 with too many boxes to remove, and leaves it untouched",
-         %{tmp_dir: tmp_dir} do
-      contents = mp4([String.duplicate(mp4_box("udta", ""), 20_001)])
-      path = write!(tmp_dir, "udta.mp4", contents)
-
-      assert {:error, :too_many_elements} = VideoMetadata.strip(path)
-      assert File.read!(path) == contents
-    end
-
-    @tag :tmp_dir
-    test "still strips a file at the bound", %{tmp_dir: tmp_dir} do
-      path = write!(tmp_dir, "at_bound.webm", webm_of(ebml(0xBF, <<1::32>>), 20_000))
-
-      assert {:ok, :stripped} = VideoMetadata.strip(path)
-      assert {:ok, :unchanged} = VideoMetadata.strip(path)
-    end
-
-    # From memory: millions of reads from disk take seconds.
     test "refuses more elements than any recording holds, even with nothing to remove" do
       assert Webm.patches(reader(webm_of(ebml(0xEC, ""), 1_000_000)), 2_000_017) == {:ok, []}
 

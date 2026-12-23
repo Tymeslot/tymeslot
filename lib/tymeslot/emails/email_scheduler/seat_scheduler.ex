@@ -3,7 +3,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   Schedules the per-seat emails of a group booking via Oban.
 
   Each participant's copy of an email is its own job, unique per seat and per
-  logical email (`schedule_seat_email/5`), so one recipient's failure or retry
+  logical email (`schedule_seat_email/6`), so one recipient's failure or retry
   never holds up or duplicates another's. That covers the seat's own
   confirmation, cancellation and reschedule, and each participant's share of
   the whole-meeting cancellation, reminder, session move and reschedule
@@ -13,6 +13,10 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Workers.EmailWorker
+
+  # Outlasts every wait of a dispatcher that re-runs, as `schedule_seat_email/6`
+  # explains.
+  @unique_period_seconds 24 * 60 * 60
 
   @doc """
   Schedules a single-seat email job.
@@ -31,21 +35,21 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   re-run must not send a seat its email a second time. So anything that can
   legitimately send the same action to the same seat twice must say which
   email it is in `extra_keys`. A meeting with reminders at one hour and at 15
-  minutes sends two different reminders, keyed by their offset; a host's
-  second reschedule request is a second email, keyed by when it was made.
+  minutes sends two different reminders, keyed by their offset, and by the
+  start they announce, as a session moved after its reminder has a new one; a
+  host's second reschedule request is a second email, keyed by when it was made.
   `unique_overrides` replaces any of these unique options for an action that
   needs a narrower guarantee (see `schedule_seat_session_moved/3`).
 
-  The uniqueness window is wider than the usual 5 minutes deliberately: a
-  seat job that hits an open mail circuit breaker snoozes for the breaker's
-  recovery window plus jitter (up to ~330 seconds — see
-  `Tymeslot.Workers.TransactionalEmailDelivery`), and a meeting-level
-  dispatcher retried after its own circuit-open snooze re-runs this function
-  for every participant again. A 5-minute window would have already elapsed
-  by the time either of those wake up, so the just-inserted (or just
-  completed) per-seat job would no longer read as a duplicate and this would
-  insert a second one — re-sending to a participant who already got their
-  email instead of the harmless no-op re-dispatch is meant to be.
+  The uniqueness window is wider than the usual 5 minutes deliberately. A
+  meeting-level dispatcher sends the organiser's own email after it has
+  dispatched the seats, and when that email has to wait, the dispatcher re-runs
+  this function for every participant. It can wait for an open mail circuit
+  breaker, a provider's rate limit, or one of the organiser's sending slots,
+  which its own seat jobs are using: up to ten hours for all three together
+  (`Tymeslot.Workers.TransactionalEmailDelivery` holds the bounds). Were the
+  window over by then, a completed seat job would no longer read as a duplicate,
+  and its participant would be sent the same email again.
   """
   @spec schedule_seat_email(String.t(), term(), term(), map(), [atom()], keyword()) ::
           :ok | {:error, term()}
@@ -69,10 +73,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
       unique:
         Keyword.merge(
           [
-            # 1 hour — comfortably past the ~330s worst-case circuit-open
-            # snooze on either the seat job itself or the meeting-level
-            # dispatcher that re-runs this. See the @doc above.
-            period: 3600,
+            period: @unique_period_seconds,
             fields: [:args, :queue],
             keys: [:action, :meeting_id, :participant_id | extra_keys]
           ],
@@ -196,7 +197,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
         "reminder_unit" => reminder_unit,
         "relevant_until" => Helpers.relevant_until(relevant_until)
       },
-      [:reminder_value, :reminder_unit]
+      [:reminder_value, :reminder_unit, :relevant_until]
     )
   end
 

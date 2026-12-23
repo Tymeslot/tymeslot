@@ -141,6 +141,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
           {:error, :recipient_rejected},
           {:error, {:recipient_rejected, %{reason: "raw-relay-password-secret"}}},
           {:error, :rate_limited},
+          {:error, :no_free_slot},
           {:error, :circuit_open},
           {:error, :breaker_unavailable},
           {:error, :connection_unavailable},

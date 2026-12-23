@@ -24,7 +24,6 @@ defmodule Tymeslot.Test.AltchaHelpers do
 
     * `:expires_at`: the expiry to sign (unix seconds, or `nil` for none)
     * `:tamper_signature`: when `true`, flips the signature after solving
-    * `:tamper_solution`: when `true`, replaces the derived key with zeros
     * `:memory_cost`: the memory cost (KiB) to sign and solve at, in place of
       the one the server issues
     * `:parallelism`: the lanes to sign and solve with, in place of one
@@ -50,7 +49,7 @@ defmodule Tymeslot.Test.AltchaHelpers do
         do: %{challenge | signature: String.duplicate("0", 64)},
         else: challenge
 
-    encode(challenge, tamper_solution: Keyword.get(opts, :tamper_solution, false))
+    encode(challenge)
   end
 
   @doc """
@@ -99,17 +98,12 @@ defmodule Tymeslot.Test.AltchaHelpers do
     :ok
   end
 
-  defp encode(challenge, opts \\ []) do
+  defp encode(challenge) do
     solution =
       V2.solve_challenge(%V2.SolveChallengeOptions{
         challenge: challenge,
         derive_key_fn: &Altcha.derive_key/3
       })
-
-    solution =
-      if opts[:tamper_solution],
-        do: %{solution | derived_key: String.duplicate("0", 64)},
-        else: solution
 
     %V2.Payload{challenge: challenge, solution: solution}
     |> Jason.encode!()

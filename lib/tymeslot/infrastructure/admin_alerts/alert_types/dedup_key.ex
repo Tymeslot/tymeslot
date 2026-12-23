@@ -174,6 +174,14 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     ])
   end
 
+  # Reported by every run while it lasts, so key on the integrations: an
+  # unchanged set alerts once per window, and one that gains or loses a
+  # channel alerts again.
+  def dedup_key(:calendar_channels_silent, metadata) do
+    ids = metadata |> Map.get(:calendar_integration_ids, []) |> Enum.sort() |> Enum.join(",")
+    "calendar_channels_silent:#{ids}"
+  end
+
   # Every sweep that discards jobs is its own incident, but two sweeps that
   # each discard one job of the same worker read the same, so key on the
   # jobs themselves.

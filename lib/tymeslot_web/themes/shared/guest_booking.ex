@@ -109,6 +109,37 @@ defmodule TymeslotWeb.Themes.Shared.GuestBooking do
     end
   end
 
+  @doc """
+  Takes back the number of guests the browser sent with the booking form
+  after a reconnect, which mounts the page afresh with none
+  (`Components.GuestField` keeps it in the form).
+
+  Cut to what the meeting type and the slot allow, and ignored unless the
+  page asks for a number and what was sent is a positive whole one.
+  """
+  @spec restore_count(Phoenix.LiveView.Socket.t(), term()) :: Phoenix.LiveView.Socket.t()
+  def restore_count(socket, submitted) do
+    count = BookerGuests.unnamed(whole_number(submitted), socket.assigns[:meeting_type])
+
+    if count > 0 and guests_allowed?(socket.assigns) do
+      socket
+      |> assign(:guest_count, count)
+      |> assign(:guests_open, true)
+      |> assign_seat_cap()
+    else
+      socket
+    end
+  end
+
+  defp whole_number(submitted) when is_binary(submitted) do
+    case Integer.parse(submitted) do
+      {number, ""} -> number
+      _not_whole -> nil
+    end
+  end
+
+  defp whole_number(_submitted), do: nil
+
   defp over_count_message(people) do
     dngettext(
       "booking",

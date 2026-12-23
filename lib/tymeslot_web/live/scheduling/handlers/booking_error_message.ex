@@ -391,6 +391,14 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
   def message(_other), do: unrecognised_message()
 
   @doc """
+  Whether a visitor shown `message`, a rendered failure to load free times,
+  gains anything by trying again. Only a calendar its host has to reconnect
+  rules that out.
+  """
+  @spec retry_helps?(String.t() | nil) :: boolean()
+  def retry_helps?(message), do: message != message(:host_calendar_disconnected)
+
+  @doc """
   Like `message/1`, but a reason it does not recognise renders `fallback`
   instead of the booking-specific generic message, for callers outside the
   booking submission (cancelling, rescheduling) whose generic failure reads

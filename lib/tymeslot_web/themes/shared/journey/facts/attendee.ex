@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   @events [
     :validate,
+    :recover,
     :field_blur,
     :select_location,
     :select_video_provider,
@@ -85,6 +86,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   @impl Fact
   def handle(socket, :validate, data), do: BookingFlow.handle_form_validation(socket, data)
+
+  # The browser sending back the form it held before the page reconnected.
+  def handle(socket, :recover, {data, guest_count}) do
+    socket
+    |> GuestBooking.restore_count(guest_count)
+    |> BookingFlow.handle_form_validation(data)
+  end
 
   def handle(socket, :field_blur, field),
     do: {:noreply, OrganizerHelpers.mark_field_touched(socket, field)}

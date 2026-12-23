@@ -8,10 +8,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusy do
   The server answers with one `VFREEBUSY` component listing `FREEBUSY`
   periods, as `start/end` or `start/duration`. Busy periods (`FBTYPE=BUSY`,
   the default, `BUSY-TENTATIVE` and `BUSY-UNAVAILABLE`) come back as events
-  in the shape `XmlHandler.parse_calendar_query/1` gives, opaque and
-  confirmed, so the availability read takes them as it takes any other
-  calendar's; `FREE` periods are dropped. They carry no title or detail: the
-  share grants none.
+  in the shape of `t:XmlHandler.parsed_event/0`, opaque and confirmed, so the
+  availability read takes them as it takes any other calendar's; `FREE`
+  periods are dropped. They carry no title or detail: the share grants none.
   """
 
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler

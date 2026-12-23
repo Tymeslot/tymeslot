@@ -70,7 +70,7 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
     end
   end
 
-  for reason <- [:rate_limited, :circuit_open, :authentication_failed] do
+  for reason <- [:rate_limited, :no_free_slot, :circuit_open, :authentication_failed] do
     test "confirmation retries a guest's #{reason} after the primary copies were stamped", %{
       owner: owner
     } do
@@ -209,8 +209,9 @@ defmodule Tymeslot.Notifications.Email.CustomGuestRecoveryTest do
     expect(EmailServiceMock, fun, fn "missed@example.com", _details -> {:ok, :sent} end)
   end
 
-  defp assert_guest_failure(result, reason) when reason in [:rate_limited, :circuit_open],
-    do: assert(result == {:error, reason})
+  defp assert_guest_failure(result, reason)
+       when reason in [:rate_limited, :no_free_slot, :circuit_open],
+       do: assert(result == {:error, reason})
 
   defp assert_guest_failure(result, _reason),
     do: assert(match?({:error, reason} when is_binary(reason), result))

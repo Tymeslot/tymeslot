@@ -397,6 +397,151 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
     end
   end
 
+  describe "a calendar listed with one event that cannot be read" do
+    # Path 1 lists `entries`, with `verdict` after them; path 2 is healthy.
+    defp list_path1(entries, verdict \\ "") do
+      body =
+        entries
+        |> caldav_report_xml()
+        |> String.replace("</D:multistatus>", verdict <> "</D:multistatus>")
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        if conn.request_path == path1() do
+          conn
+          |> Conn.put_resp_header("content-type", "application/xml")
+          |> Conn.send_resp(207, body)
+        else
+          respond_to_dual_paths(conn)
+        end
+      end)
+    end
+
+    defp meeting_for(integration, uid, days_ahead) do
+      start_time = DateTime.add(DateTime.utc_now(:second), days_ahead, :day)
+
+      insert(:meeting,
+        calendar_integration_id: integration.id,
+        organizer_user_id: integration.user_id,
+        calendar_uid: uid,
+        provider_event_id: "#{path1()}#{uid}.ics",
+        status: :confirmed,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 1, :hour)
+      )
+    end
+
+    test "keeps its cached event and its meeting, while an event no longer listed goes", %{
+      integration: integration
+    } do
+      uids = ["a@test", "b@test", "garbled@test", "gone@test"]
+      insert_confirmed_events(integration, path1(), uids)
+      kept = meeting_for(integration, "garbled@test", 30)
+      cancelled = meeting_for(integration, "gone@test", 31)
+
+      list_path1([
+        {"#{path1()}a@test.ics", future_ical("a@test")},
+        {"#{path1()}b@test.ics", future_ical("b@test")},
+        # The server is free to spell the href its own way.
+        {"https://dav.example.com#{path1()}garbled%40test.ics", "not iCalendar"}
+      ])
+
+      assert :ok = CalDAVSync.run(integration, true)
+
+      assert cached_uids(integration) ==
+               ["a@test", "b@test", "event-from-path2@test", "garbled@test"]
+
+      assert Repo.reload!(kept).status == :confirmed
+      assert Repo.reload!(cancelled).status == :cancelled
+    end
+
+    test "keeps the event and its meeting when the data is iCalendar but the event malformed", %{
+      integration: integration
+    } do
+      malformed = %{
+        "no-start@test" => &String.replace(&1, ~r/DTSTART:.*/, "DTSTART:whenever"),
+        "no-uid@test" => &String.replace(&1, ~r/UID:.*/, "X-UID:none"),
+        # Read by the parser, and refused as an event.
+        "blank-uid@test" => &String.replace(&1, ~r/UID:.*/, "UID:")
+      }
+
+      uids = Map.keys(malformed)
+      insert_confirmed_events(integration, path1(), ["a@test", "gone@test" | uids])
+
+      kept =
+        uids |> Enum.with_index(30) |> Enum.map(fn {u, d} -> meeting_for(integration, u, d) end)
+
+      cancelled = meeting_for(integration, "gone@test", 40)
+
+      list_path1([
+        {"#{path1()}a@test.ics", future_ical("a@test")}
+        | Enum.map(malformed, fn {uid, spoil} ->
+            {"#{path1()}#{uid}.ics", spoil.(future_ical(uid))}
+          end)
+      ])
+
+      assert :ok = CalDAVSync.run(integration, true)
+
+      assert cached_uids(integration) ==
+               Enum.sort(["a@test", "event-from-path2@test" | uids])
+
+      assert Enum.map(kept, &Repo.reload!(&1).status) == [:confirmed, :confirmed, :confirmed]
+      assert Repo.reload!(cancelled).status == :cancelled
+    end
+
+    test "does not fail a calendar whose only event is malformed", %{integration: integration} do
+      insert_confirmed_events(integration, path1(), ["only@test"])
+
+      list_path1([
+        {"#{path1()}only@test.ics",
+         String.replace(future_ical("only@test"), ~r/DTSTART:.*/, "DTSTART:whenever")}
+      ])
+
+      assert :ok = CalDAVSync.run(integration, true)
+      assert cached_uids(integration) == ["event-from-path2@test", "only@test"]
+    end
+
+    test "changes nothing when the server cut the listing short", %{integration: integration} do
+      uids = ["a@test", "b@test", "c@test", "left-out@test"]
+      insert_confirmed_events(integration, path1(), uids)
+      meeting = meeting_for(integration, "left-out@test", 30)
+
+      list_path1(
+        for(uid <- uids -- ["left-out@test"], do: {"#{path1()}#{uid}.ics", future_ical(uid)}),
+        """
+        <D:response>
+          <D:href>#{path1()}</D:href>
+          <D:status>HTTP/1.1 507 Insufficient Storage</D:status>
+        </D:response>
+        """
+      )
+
+      assert {:error, :unreadable_calendar_data} = CalDAVSync.run(integration, true)
+      assert cached_uids(integration) == Enum.sort(["event-from-path2@test" | uids])
+      assert Repo.reload!(meeting).status == :confirmed
+    end
+
+    test "keeps every cached occurrence of a series it could not read", %{
+      integration: integration
+    } do
+      insert_confirmed_events(integration, path1(), ["a@test", "s@test_1", "s@test_2"])
+
+      Repo.update_all(
+        from(e in ProviderCalendarEventSchema, where: like(e.uid, "s@test%")),
+        set: [provider_event_id: "#{path1()}series.ics"]
+      )
+
+      list_path1([
+        {"#{path1()}a@test.ics", future_ical("a@test")},
+        {"#{path1()}series.ics", ""}
+      ])
+
+      assert :ok = CalDAVSync.run(integration, true)
+
+      assert cached_uids(integration) ==
+               ["a@test", "event-from-path2@test", "s@test_1", "s@test_2"]
+    end
+  end
+
   test "a server that does not answer is the cycle's outcome", %{integration: integration} do
     ReqTest.stub(:tymeslot_http, &ReqTest.transport_error(&1, :timeout))
 

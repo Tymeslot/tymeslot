@@ -77,9 +77,26 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
     end
 
-    test "a validly signed challenge with the wrong solution is invalid" do
-      assert {:error, :invalid} = Altcha.verify(payload_with(tamper_solution: true))
+    # One challenge must not buy a second Argon2id derivation, so a wrong
+    # solution spends it: neither the same payload nor the right solution is
+    # checked afterwards.
+    test "a wrong solution is invalid and spends the challenge" do
+      solved = solved_payload()
+      wrong = with_derived_key(solved, String.duplicate("0", 64))
+
+      assert {:error, :invalid} = Altcha.verify(wrong)
+      assert {:error, :replayed} = Altcha.verify(wrong)
+      assert {:error, :replayed} = Altcha.verify(solved)
+    end
+
+    test "a claimed key without the required prefix is refused before the challenge is spent" do
+      solved = solved_payload()
+
+      assert {:error, :invalid} =
+               Altcha.verify(with_derived_key(solved, String.duplicate("f", 64)))
+
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+      assert :ok = Altcha.verify(solved)
     end
 
     test "numbers that sign the same as integers but are floats are refused, not a crash" do
@@ -319,6 +336,9 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert {:error, :invalid} = Altcha.verify(payload)
     end
   end
+
+  defp with_derived_key(payload, key),
+    do: rewrite(payload, &put_in(&1, ["solution", "derivedKey"], key))
 
   defp with_memory_cost(kib, fun), do: with_altcha_setting(:memory_cost, kib, fun)
 

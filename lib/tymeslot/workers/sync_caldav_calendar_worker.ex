@@ -94,8 +94,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The integration is gone, or only its owner can fix it by reconnecting.
   # A server error or a server that never answered is retried by the next
-  # sync, and a refusal (`@server_refused`) is the owner's server
-  # configuration. The deletion circuit breaker refusing a sync is recorded.
+  # sync, as is a listing the deletion circuit breaker refused, and a refusal
+  # (`@server_refused`) is the owner's server configuration.
   @integration_gone "Integration not found"
   @rejections [:unauthorized, :forbidden]
 
@@ -108,6 +108,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @too_large "CalDAV server returned more data than Tymeslot can process at once"
   @unreadable_data "CalDAV server listed events without readable calendar data; the cached events are kept and the next scheduled sync will retry"
   @free_busy_unreadable "A CalDAV calendar shared as busy times only could not be read; its last busy times are kept and the next scheduled sync will retry"
+  @bulk_deletion_refused "CalDAV deletion circuit breaker refused a suspicious bulk deletion"
   @server_refused "CalDAV server refused the sync request"
 
   # An open breaker is waited out with a snooze, which from Oban 2.24 costs no
@@ -128,7 +129,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @server_unreachable,
         @too_large,
         @unreadable_data,
-        @free_busy_unreadable
+        @free_busy_unreadable,
+        @bulk_deletion_refused
       ] or reason == ReauthHandling.discard_reason() or refusal?(reason)
 
   defp refusal?(reason) when is_binary(reason),
@@ -247,7 +249,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # corroborated over time (see `SyncReconciler`'s grace period). The next
   # scheduled sync re-evaluates from scratch.
   defp handle_sync_result({:error, :suspicious_bulk_deletion}, _integration) do
-    {:discard, "CalDAV deletion circuit breaker refused a suspicious bulk deletion"}
+    {:discard, @bulk_deletion_refused}
   end
 
   # A 5xx is the remote failing, not the request being wrong, so it stays

@@ -12,8 +12,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
-  alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+
+  @channel_fields %{
+    "google" => %{
+      id: :google_channel_id,
+      expires_at: :google_channel_expires_at,
+      notified_at: :last_google_notification_at
+    },
+    "outlook" => %{
+      id: :graph_subscription_id,
+      expires_at: :graph_subscription_expires_at,
+      notified_at: :last_outlook_notification_at
+    }
+  }
 
   # ---------------------------------------------------------------------------
   # Look-ups by webhook/subscription ID
@@ -146,39 +158,52 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # ---------------------------------------------------------------------------
 
   @doc """
-  Returns active Google integrations where the channel has not sent a notification
-  since `cutoff_dt` (or never) AND the channel is not expired AND there is at least
-  one confirmed meeting linked to the integration since `meeting_since_dt`.
+  Records now as the time a sync found a change the integration's channel or
+  subscription has not announced, unless one is already recorded, it has no
+  live channel, the channel was registered at or after `changed_at`, or a
+  notification came at or after it.
+
+  One conditional update, so a notification that arrives while the sync runs
+  is not overlooked.
   """
-  @spec list_silent_google_channels(DateTime.t(), DateTime.t()) :: [CalendarIntegrationSchema.t()]
-  def list_silent_google_channels(cutoff_dt, meeting_since_dt) do
-    list_silent_webhook_integrations(
-      "google",
-      :google_channel_id,
-      :google_channel_expires_at,
-      :last_google_notification_at,
-      cutoff_dt,
-      meeting_since_dt
-    )
+  @spec record_unannounced_change(CalendarIntegrationSchema.t(), DateTime.t()) :: :ok
+  def record_unannounced_change(%CalendarIntegrationSchema{} = integration, changed_at) do
+    case Map.fetch(@channel_fields, integration.provider) do
+      {:ok, %{notified_at: notified_at} = fields} ->
+        integration.provider
+        |> with_live_channel(fields)
+        |> where([c], c.id == ^integration.id)
+        |> where([c], is_nil(c.unannounced_change_seen_at))
+        |> where([c], is_nil(field(c, ^notified_at)) or field(c, ^notified_at) < ^changed_at)
+        |> where(
+          [c],
+          is_nil(c.push_channel_registered_at) or c.push_channel_registered_at < ^changed_at
+        )
+        |> Repo.update_all(set: [unannounced_change_seen_at: DateTime.utc_now(:second)])
+
+        :ok
+
+      :error ->
+        :ok
+    end
   end
 
   @doc """
-  Returns active Outlook integrations where the subscription has not sent a notification
-  since `cutoff_dt` (or never) AND the subscription is not expired AND there is at least
-  one confirmed meeting linked to the integration since `meeting_since_dt`.
+  Lists the active Google and Outlook integrations whose live channel has
+  left a change unannounced since before `seen_before`, longest first. Those
+  awaiting reauthorisation are left out: their owner has been told already.
   """
-  @spec list_silent_outlook_subscriptions(DateTime.t(), DateTime.t()) :: [
-          CalendarIntegrationSchema.t()
-        ]
-  def list_silent_outlook_subscriptions(cutoff_dt, meeting_since_dt) do
-    list_silent_webhook_integrations(
-      "outlook",
-      :graph_subscription_id,
-      :graph_subscription_expires_at,
-      :last_outlook_notification_at,
-      cutoff_dt,
-      meeting_since_dt
-    )
+  @spec list_silent_channels(DateTime.t()) :: [CalendarIntegrationSchema.t()]
+  def list_silent_channels(seen_before) do
+    @channel_fields
+    |> Enum.flat_map(fn {provider, fields} ->
+      provider
+      |> with_live_channel(fields)
+      |> where([c], c.is_active == true and c.needs_reauth == false)
+      |> where([c], c.unannounced_change_seen_at < ^seen_before)
+      |> Repo.all()
+    end)
+    |> Enum.sort_by(&{DateTime.to_unix(&1.unannounced_change_seen_at), &1.id})
   end
 
   # ---------------------------------------------------------------------------
@@ -232,7 +257,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
   # Webhook state mutations
   # ---------------------------------------------------------------------------
 
-  @doc "Persists Google push channel fields and touches last_external_sync_at."
+  @doc """
+  Persists Google push channel fields and touches last_external_sync_at. Every
+  registration is a new channel, so its time is recorded and a change the last
+  one left unannounced is forgotten.
+
+  The integration returned carries the default booking calendar stored by now,
+  which may have changed since `integration` was read to register the channel.
+  """
   @spec update_push_channel(CalendarIntegrationSchema.t(), map()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def update_push_channel(integration, attrs) do
@@ -240,18 +272,28 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> CalendarIntegrationSchema.bookkeeping_changeset(
       Map.put(attrs, :last_external_sync_at, DateTime.utc_now(:second))
     )
-    |> Repo.update()
+    |> start_channel()
+    |> Repo.update(returning: [:default_booking_calendar_id])
   end
 
-  @doc "Persists Microsoft Graph subscription fields and touches last_external_sync_at."
+  @doc """
+  Persists Microsoft Graph subscription fields and touches
+  last_external_sync_at. `attrs` naming a `:graph_subscription_id` is a new
+  subscription, so its time is recorded and a change the last one left
+  unannounced is forgotten; a renewal is the same one, and keeps both.
+  """
   @spec update_graph_subscription(CalendarIntegrationSchema.t(), map()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def update_graph_subscription(integration, attrs) do
-    integration
-    |> CalendarIntegrationSchema.bookkeeping_changeset(
-      Map.put(attrs, :last_external_sync_at, DateTime.utc_now(:second))
-    )
-    |> Repo.update()
+    changeset =
+      CalendarIntegrationSchema.bookkeeping_changeset(
+        integration,
+        Map.put(attrs, :last_external_sync_at, DateTime.utc_now(:second))
+      )
+
+    if Map.has_key?(attrs, :graph_subscription_id),
+      do: changeset |> start_channel() |> Repo.update(),
+      else: Repo.update(changeset)
   end
 
   @doc "Updates the delta link and last_external_sync_at for an integration."
@@ -383,13 +425,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     :ok
   end
 
-  @doc "Touches the notification timestamp for the given integration and field."
+  @doc """
+  Touches the notification timestamp for the given integration and field, and
+  forgets a change left unannounced: the channel works.
+  """
   @spec touch_notification_at(CalendarIntegrationSchema.t(), atom()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def touch_notification_at(integration, field)
       when field in [:last_google_notification_at, :last_outlook_notification_at] do
     integration
     |> Changeset.change(%{field => DateTime.utc_now(:second)})
+    |> forget_unannounced_change()
     |> Repo.update()
   end
 
@@ -423,36 +469,23 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries do
     |> Repo.all()
   end
 
-  defp list_silent_webhook_integrations(
-         provider,
-         sub_id_field,
-         expires_at_field,
-         notification_at_field,
-         cutoff_dt,
-         meeting_since_dt
-       ) do
+  defp with_live_channel(provider, %{id: id, expires_at: expires_at}) do
     now = DateTime.utc_now()
 
-    meeting_integration_ids =
-      from(m in MeetingSchema,
-        where: m.status == :confirmed and m.start_time >= ^meeting_since_dt,
-        where: not is_nil(m.calendar_integration_id),
-        select: m.calendar_integration_id,
-        distinct: true
-      )
-
-    Repo.all(
-      from(i in CalendarIntegrationSchema,
-        where:
-          i.provider == ^provider and
-            i.is_active == true and
-            not is_nil(field(i, ^sub_id_field)) and
-            not is_nil(field(i, ^expires_at_field)) and
-            field(i, ^expires_at_field) > ^now and
-            (is_nil(field(i, ^notification_at_field)) or
-               field(i, ^notification_at_field) < ^cutoff_dt),
-        where: i.id in subquery(meeting_integration_ids)
-      )
-    )
+    CalendarIntegrationSchema
+    |> where([c], c.provider == ^provider)
+    |> where([c], not is_nil(field(c, ^id)))
+    |> where([c], field(c, ^expires_at) > ^now)
   end
+
+  defp start_channel(changeset) do
+    changeset
+    |> Changeset.put_change(:push_channel_registered_at, DateTime.utc_now(:second))
+    |> forget_unannounced_change()
+  end
+
+  # A channel registered or heard from starts with nothing held against it.
+  # Forced, because the struct in hand may predate the sync that recorded it.
+  defp forget_unannounced_change(changeset),
+    do: Changeset.force_change(changeset, :unannounced_change_seen_at, nil)
 end

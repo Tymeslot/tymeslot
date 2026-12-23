@@ -242,6 +242,41 @@ defmodule TymeslotWeb.Themes.Shared.GuestBookingTest do
       assert %{guest_count: 0, guest_emails: ["a@example.com"]} =
                cap.(%{type | guest_mode: :email}).assigns
     end
+
+    test "restores the number the form held, cut to the type's limit and the seats left",
+         %{type: type} do
+      restore = fn type, seats_left, submitted ->
+        seats_left
+        |> group_assigns(%{meeting_type: type, guest_count: 0, guest_emails: []})
+        |> socket_with()
+        |> GuestBooking.restore_count(submitted)
+        |> Map.fetch!(:assigns)
+        |> Map.fetch!(:guest_count)
+      end
+
+      assert restore.(type, 9, "3") == 3
+      assert restore.(%{type | max_guests_per_booking: 2}, 9, "500") == 2
+      assert restore.(type, 3, "9") == 2
+
+      for tampered <- ["-4", "2.5", "3 people", "", nil, %{"0" => "3"}, ["3"]] do
+        assert restore.(type, 9, tampered) == 0, "#{inspect(tampered)} was taken"
+      end
+    end
+
+    test "restores no number where the page does not ask for one", %{type: type} do
+      for {why, extra} <- [
+            {"a type that asks for addresses", %{meeting_type: %{type | guest_mode: :email}}},
+            {"a type without guests", %{meeting_type: %{type | allow_guests: false}}},
+            {"a reschedule", %{is_rescheduling: true}}
+          ] do
+        socket =
+          9
+          |> group_assigns(Map.merge(%{meeting_type: type, guest_count: 0}, extra))
+          |> socket_with()
+
+        assert GuestBooking.restore_count(socket, "3") == socket, why
+      end
+    end
   end
 
   describe "summary/1" do

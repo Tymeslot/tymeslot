@@ -4,13 +4,20 @@ defmodule Tymeslot.EmailSending.Connections do
   four through Microsoft and two through Google.
 
   Booking deliveries and configuration tests share monitored connection slots,
-  regardless of configuration revision. Ten slots accommodate the normal email
-  queue's concurrency without repeatedly snoozing a healthy group fan-out.
-  Microsoft Graph serves at most four requests at a time for one mailbox and
-  refuses the rest. Gmail allows an account sixty sends a minute and refuses
-  parallel ones beyond a number it does not publish.
-  When every slot is full, workers use their existing bounded rate-limit snooze
-  without changing breaker state. Holders release slots on return or death.
+  regardless of configuration revision. Ten slots match the email queue's
+  concurrency, so jobs sending over SMTP seldom find none free. Microsoft Graph
+  serves at most four requests at a time for one mailbox and refuses the rest.
+  Gmail allows an account sixty sends a minute and refuses parallel ones beyond
+  a number it does not publish. A group meeting's emails, one job per seat, are
+  therefore more than an account's slots can take at once.
+
+  When every slot is full the answer is `{:error, :no_free_slot}`, at once: a
+  job that waited here would keep a queue worker from other owners' email.
+  It says nothing about the account or its provider, so it is not
+  `:rate_limited`, a provider's own refusal, and it touches neither breaker nor
+  delivery status. Email jobs come back for a slot shortly
+  (`Tymeslot.Workers.TransactionalEmailDelivery`). Holders release slots on
+  return or death.
 
   This is a node-local cap. Restarting the shared lock manager forgets active
   reservations, and multiple nodes have independent caps. It does not claim a
@@ -24,7 +31,7 @@ defmodule Tymeslot.EmailSending.Connections do
 
   @limits %{smtp: 10, microsoft: 4, google: 2}
 
-  @type refusal :: :rate_limited | :connection_unavailable | :invalid_owner
+  @type refusal :: :no_free_slot | :connection_unavailable | :invalid_owner
 
   @doc "The maximum simultaneous sends by `method` for one owner on this node."
   @spec limit(SendingIdentitySchema.method()) :: pos_integer()
@@ -71,5 +78,5 @@ defmodule Tymeslot.EmailSending.Connections do
     end
   end
 
-  defp with_slot(_owner_id, _slot, _fun), do: {:error, :rate_limited}
+  defp with_slot(_owner_id, _slot, _fun), do: {:error, :no_free_slot}
 end

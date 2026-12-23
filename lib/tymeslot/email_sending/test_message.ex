@@ -17,19 +17,24 @@ defmodule Tymeslot.EmailSending.TestMessage do
   recipient.
 
   Charges the owner's test budget, then shares the connection slots of their
-  booking emails: `{:error, :rate_limited}` for either.
+  booking emails. `{:error, :rate_limited}` for either: to the owner, who can
+  only try again in a while, a spent budget and a busy account are the same.
   """
   @spec deliver(UserSchema.t(), SendingIdentitySchema.t(), map()) ::
           {:ok, term()} | {:error, atom()}
   def deliver(%UserSchema{id: user_id} = owner, %SendingIdentitySchema{} = candidate, credentials) do
     with :ok <- charge(user_id) do
-      Connections.with_owner(
-        user_id,
+      user_id
+      |> Connections.with_owner(
         fn -> Transport.deliver(email(owner, candidate), credentials) end,
         candidate.method
       )
+      |> slot_refusal()
     end
   end
+
+  defp slot_refusal({:error, :no_free_slot}), do: {:error, :rate_limited}
+  defp slot_refusal(result), do: result
 
   defp charge(user_id) do
     case RateLimiter.consume(:custom_sender_test, user_id, 1) do

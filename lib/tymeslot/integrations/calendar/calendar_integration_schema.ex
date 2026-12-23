@@ -76,6 +76,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           graph_client_state: String.t() | nil,
           graph_delta_link: String.t() | nil,
           last_outlook_notification_at: DateTime.t() | nil,
+          push_channel_registered_at: DateTime.t() | nil,
+          unannounced_change_seen_at: DateTime.t() | nil,
           caldav_sync_tier: integer() | nil,
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
@@ -199,6 +201,16 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     field(:graph_calendar_feeds, :map, default: %{})
     field(:last_outlook_notification_at, :utc_datetime)
 
+    # When the stored Google channel or Outlook subscription was created, which
+    # renewing a subscription does not move; nil for one stored before this was
+    # recorded.
+    field(:push_channel_registered_at, :utc_datetime)
+
+    # When a sync first found a change that the Google channel or Outlook
+    # subscription had not announced; nil while it announces them
+    # (`PushSilence`).
+    field(:unannounced_change_seen_at, :utc_datetime)
+
     # CalDAV sync fields
     field(:caldav_sync_tier, :integer)
     # Keyed by calendar path, because a `DAV:sync-token` (Tier 1) and a
@@ -309,6 +321,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     |> update_change(:delegated_mailboxes, &DelegatedMailboxes.normalise/1)
     |> update_change(:base_url, &PathUtils.normalize_base_url/1)
     |> prune_caldav_sync_tokens()
+    |> restart_google_sync()
     |> validate_required([:name, :provider, :user_id])
     # The column is a varchar(255); provider-supplied names (an Outlook mailbox,
     # a CalDAV collection title) are not length-checked anywhere upstream, so
@@ -351,6 +364,23 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       message: dgettext_noop("errors", "an integration for this provider already exists")
     )
   end
+
+  # Google issues a sync token and a push channel for one calendar, the one
+  # bookings go to, so neither outlives a change of it. Without its token the
+  # next sync reads the new calendar in full. The channel still runs at Google
+  # and has to be stopped there, so it stays on record, but counts as expired:
+  # `PushSilence` expects nothing more of it, and
+  # `Tymeslot.Workers.RenewWebhookChannelsWorker` replaces it. No other
+  # provider's integration has either.
+  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset) do
+    changeset = put_change(changeset, :google_sync_token, nil)
+
+    if get_field(changeset, :google_channel_id),
+      do: put_change(changeset, :google_channel_expires_at, DateTime.utc_now(:second)),
+      else: changeset
+  end
+
+  defp restart_google_sync(changeset), do: changeset
 
   # Checked whenever the list, the provider or the account address changes, so
   # moving either of the latter cannot leave a list that now breaks a rule.

@@ -1,8 +1,8 @@
 defmodule Tymeslot.Workers.VideoTranscoder do
   @moduledoc """
   Oban worker that generates responsive video variants from a user-uploaded
-  video: desktop (WebM + MP4), mobile and low-quality variants, with
-  faststart for immediate playback.
+  video: desktop (WebM and MP4) and mobile, with faststart for immediate
+  playback.
 
   One job per video: its args carry the customisation, the asset field the
   video was uploaded into (`"background_video_path"`) and its path, and the
@@ -37,6 +37,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   @status_completed "completed"
   @status_failed "failed"
+  @status_missing "missing"
 
   # Jobs queued before videos were tracked per field carry no field: every
   # one of them was for the background video.
@@ -78,7 +79,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   # Every variant gets its own bound inside the transcoder; this is the
   # backstop for the job as a whole, with room for the status writes and
-  # cleanup around the four encodes. Without it Oban lets a job run forever,
+  # cleanup around the encodes. Without it Oban lets a job run forever,
   # and the queue runs one job at a time.
   @impl Oban.Worker
   def timeout(_job) do
@@ -143,10 +144,11 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
       # Retrying cannot bring the bytes back. Usually the video was replaced or
       # removed, and `settle/2` then records nothing; a field that still names
-      # the lost file is failed, so its owner knows to upload it again.
+      # the lost file is recorded as missing, so its owner knows to upload it
+      # again.
       {:error, :source_missing} ->
         cleanup_variants(base_path)
-        settle(video, @status_failed)
+        settle(video, @status_missing)
 
         Logger.info("Video source no longer present, cancelling transcode",
           theme_customization_id: id,

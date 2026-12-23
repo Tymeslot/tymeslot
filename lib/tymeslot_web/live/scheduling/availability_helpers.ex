@@ -189,10 +189,11 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   # back into the task path.
   #
   # `Task.async/1` links, so the task's lifetime is exactly the
-  # LiveView's: a booker who closes the tab cannot leave a calendar fetch
-  # running behind them. The cost is that a fetch which raises takes the
-  # page down with it rather than arriving as a `:DOWN`, which is why
-  # `InfoHandlers` has no `:DOWN` handler.
+  # LiveView's: a booker who closes the tab leaves no month being worked out
+  # behind them, only the calendar read it may be waiting for, which fills a
+  # cache every visitor shares (`Offer.HostCalendar`). The cost is that a
+  # fetch which raises takes the page down with it rather than arriving as a
+  # `:DOWN`, which is why `InfoHandlers` has no `:DOWN` handler.
   defp start_availability_task(socket) do
     # Build the request and the range up front so the closure captures plain
     # values, never the socket.

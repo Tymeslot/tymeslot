@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
   alias TymeslotWeb.Themes.Shared.StepEvents
 
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @impl Phoenix.LiveComponent
   defdelegate update(assigns, socket), to: StepEvents
@@ -134,12 +135,6 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
                     {LocalizationHelpers.get_week_display(@current_week_start)}
                   </h3>
                   <div class="cluster cluster-xs">
-                    <%= if @availability_status == :error do %>
-                      <div class="calendar-error-inline">
-                        <.icon name="hero-exclamation-triangle" />
-                        {dgettext("booking", "Service slow")}
-                      </div>
-                    <% end %>
                     <button
                       class="calendar-nav-button phx-click-loading:animate-pulse phx-click-loading:pointer-events-none"
                       phx-click="next_week"
@@ -157,6 +152,12 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ScheduleComponent do
                       <.icon name="hero-arrow-right" class="inline-icon stroke-2" />
                     </button>
                   </div>
+                </div>
+
+                <div :if={@availability_status == :error} class="calendar-error-inline">
+                  <.icon name="hero-exclamation-triangle" />
+                  {dgettext("booking", "Service slow")}
+                  <.retry_availability target={@myself} />
                 </div>
 
                 <div class="calendar-grid">

@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   from, so the day picked here is always a day the booker can see and
   click. No extra query buys the common case.
 
-  Two boundaries decide the rest:
+  These decide the rest:
 
     * The map spans a *display* range, not a calendar month, so it
       carries days belonging to the neighbouring months. Selecting one
@@ -27,6 +27,10 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
     * The search starts where the host's minimum notice ends, since that is
       where the calendar opens (`CalendarHelpers.anchor_on_opening_day/1`).
       A notice of weeks or months therefore costs none of the months below.
+
+    * A fixed-date type's open sessions are already listed on the page
+      (`:planned_sessions`), so with none of them in the loaded range the
+      booker lands on the first, however far ahead it is, without a search.
 
     * When the whole range is dead the search steps forward a month at a
       time, bounded by the resolved booking window. That bound is the same
@@ -92,11 +96,17 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   end
 
   defp land(socket) do
-    case first_available_date(socket) do
+    case first_available_date(socket) || first_open_session(socket.assigns[:planned_sessions]) do
       nil -> search_forward(socket)
       date -> {socket |> select(date) |> settle(), :done}
     end
   end
+
+  # `SessionList.load/3`'s answer, in start order; `nil` for any other type.
+  defp first_open_session(%{entries: entries}),
+    do: Enum.find_value(entries, &if(&1.open?, do: &1.date))
+
+  defp first_open_session(_no_sessions), do: nil
 
   @doc """
   Spends the landing attempt without selecting anything.
@@ -136,6 +146,10 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailable do
   duration, forward again — is a new landing and gets its own hop budget.
   Without the reset a search that spent its budget on a booked-out duration
   would silently disable itself for every duration chosen afterwards.
+
+  The booker asking again for a month that failed to load, with the calendar
+  still where the page left it, is a new landing too: the one `settle/1`
+  spent on the failure had no days to land on.
   """
   @spec reset(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def reset(socket) do

@@ -10,8 +10,11 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
     * `:circuit_open` — the provider's breaker is open, so every attempt made
       inside the recovery window fails instantly. The worker snoozes past the
       window rather than spending attempts on a provider it knows is unavailable.
-    * `:rate_limited` — the sender's connection capacity is occupied. The
-      worker snoozes with its existing bounded rate-limit policy.
+    * `:rate_limited` — the provider refused the message for now. The worker
+      snoozes with its bounded rate-limit policy.
+    * `:no_free_slot` — the owner already has as many sends under way as their
+      account takes at once (`Tymeslot.EmailSending.Connections`). The worker
+      comes back shortly.
     * `{:recipient_rejected, _}` — the address is permanently undeliverable, so
       no number of retries can succeed. The worker discards.
 
@@ -30,13 +33,24 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   @spec from_error(term(), String.t()) :: {:error, term()}
-  def from_error(reason, _message) when reason in [:circuit_open, :rate_limited],
-    do: {:error, reason}
+  def from_error(reason, _message)
+      when reason in [:circuit_open, :rate_limited, :no_free_slot],
+      do: {:error, reason}
 
   def from_error({:recipient_rejected, _reason} = rejection, _message),
     do: {:error, rejection}
 
   def from_error(_reason, message), do: {:error, message}
+
+  @doc """
+  The level to log a failed delivery at: an error, except that a wait for a
+  sending slot is how a large meeting's emails go out, each job meeting it
+  several times.
+  """
+  @spec log_level(term()) :: :error | :debug
+  def log_level(:no_free_slot), do: :debug
+  def log_level({:error, reason}), do: log_level(reason)
+  def log_level(_reason), do: :error
 
   @doc """
   The job outcome for a send to several recipients whose deliveries are each
@@ -56,7 +70,10 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
         :ok
 
       failures ->
-        Logger.warning(
+        level = if Enum.all?(failures, &(log_level(&1) == :debug)), do: :debug, else: :warning
+
+        Logger.log(
+          level,
           "Some emails failed and will be retried",
           metadata ++ [label: label, failures: Enum.map(failures, &LogFormat.reason/1)]
         )
@@ -100,8 +117,9 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
 
   `:circuit_open` always wins: the provider is down for every recipient, so
   the worker snoozes past the outage regardless of what else is in the list.
-  A rate limit takes precedence over ordinary errors and recipient rejection
-  so temporary contention cannot consume every delivery attempt immediately.
+  A rate limit, and after it a wait for a sending slot, takes precedence over
+  ordinary errors and recipient rejection so that neither can consume every
+  delivery attempt immediately.
   A permanent rejection is only returned when *every* result that isn't a
   success is a rejection — i.e. no recipient in the list still needs a
   retryable attempt. A rejection mixed with a genuinely retryable failure
@@ -113,6 +131,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
     cond do
       Enum.any?(results, &match?({:error, :circuit_open}, &1)) -> :circuit_open
       Enum.any?(results, &match?({:error, :rate_limited}, &1)) -> :rate_limited
+      Enum.any?(results, &match?({:error, :no_free_slot}, &1)) -> :no_free_slot
       true -> terminal_rejection(results)
     end
   end

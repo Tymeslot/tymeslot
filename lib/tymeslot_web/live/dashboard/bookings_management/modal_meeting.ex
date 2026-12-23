@@ -19,7 +19,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
   action on it. Refuses a malformed id with `:validation_failed`, a meeting
   the host does not own with `:not_found`, and one the policy refuses with
   `:policy_blocked` and the policy's reason. A group meeting arrives with its
-  live participants, since its modals and flashes speak of them.
+  live participants and their guests, since its modals and flashes speak of
+  them.
   """
   @spec fetch(integer(), map(), (Meetings.MeetingSchema.t() -> :ok | {:error, term()})) ::
           {:ok, Meetings.MeetingSchema.t()}
@@ -52,7 +53,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
   defp fetch_meeting_for_organizer(id, user_id) do
     with {:ok, meeting} <- Meetings.get_meeting_for_organizer(id, user_id) do
       if Meetings.group?(meeting),
-        do: {:ok, Meetings.with_live_participants(meeting)},
+        do: {:ok, Meetings.with_live_people(meeting)},
         else: {:ok, meeting}
     end
   end

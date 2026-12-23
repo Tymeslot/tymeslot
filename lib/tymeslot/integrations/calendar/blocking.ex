@@ -58,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
+  alias Tymeslot.Workers.RenewWebhookChannelsWorker
 
   @type integration :: CalendarIntegrationSchema.t()
 
@@ -470,8 +471,39 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
       with :ok <- guard.(fresh), do: write_default(fresh, calendar_id)
     end)
     |> request_needed_sync()
+    |> request_new_channel()
     |> invalidate_on_success()
   end
+
+  # A Google push channel watches the calendar bookings went to before, so
+  # another has to be registered (`CalendarIntegrationSchema.changeset/2`). The
+  # choice stands whether or not that can be queued: the daily renewal run
+  # finds the channel expired too. An integration out of use, or waiting for
+  # its owner to reconnect it, is left to that run or the reconnect.
+  defp request_new_channel(
+         {:ok,
+          %{
+            provider: "google",
+            is_active: true,
+            needs_reauth: false,
+            google_channel_id: channel_id,
+            google_channel_expires_at: %DateTime{} = expires_at
+          } = updated} = ok
+       )
+       when is_binary(channel_id) do
+    if not DateTime.after?(expires_at, DateTime.utc_now()) do
+      with {:error, reason} <- RenewWebhookChannelsWorker.enqueue_google_renewal(updated.id) do
+        Logger.warning("Could not request a push channel for the new booking calendar",
+          calendar_integration_id: updated.id,
+          error: LogFormat.reason(reason)
+        )
+      end
+    end
+
+    ok
+  end
+
+  defp request_new_channel(result), do: result
 
   defp write_default(fresh, calendar_id) do
     {attrs, starts_reading?} =

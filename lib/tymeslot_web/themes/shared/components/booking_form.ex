@@ -32,8 +32,12 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
   `contact_class` wrapping the name and email (Quill lays them side by side),
   the message's `message_rows`, and the field `labels` (defaults below). The
   events are the canonical `validate`, `field_blur` and `submit`
-  (`Shared.StepEvents`), sent to `target`, the step component. The `<form>`
-  carries the markup contract's `data-fact="attendee"`.
+  (`Shared.StepEvents`), sent to `target`, the step component. After a
+  reconnect the browser sends the form back as `recover` rather than
+  `validate`: it also brings back the number of guests (`GuestField`), which
+  an ordinary change must not, as it can carry a number older than the last
+  press of the picker. The `<form>` carries the markup contract's
+  `data-fact="attendee"`.
   """
 
   use Phoenix.Component
@@ -88,6 +92,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingForm do
       for={@form}
       as={:booking}
       phx-change="validate"
+      phx-auto-recover="recover"
       phx-submit="submit"
       phx-target={@target}
       data-testid="booking-form"

@@ -256,8 +256,9 @@ defmodule Tymeslot.EmailSending do
   are reused when their edit fields are blank. Client-supplied lifecycle and
   ownership fields are never cast.
 
-  Test and booking sends share a node-local owner connection reservation;
-  contention returns `{:error, :rate_limited}` before opening another socket.
+  Test and booking sends share a node-local owner connection reservation; a
+  test that finds none free, or whose owner has spent their test budget, is
+  refused with `{:error, :rate_limited}` before opening another socket.
   """
   @spec test_and_save_settings(UserSchema.t(), map(), :new | Settings.version(), keyword()) ::
           result()

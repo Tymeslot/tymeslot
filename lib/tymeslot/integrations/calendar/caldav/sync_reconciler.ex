@@ -15,11 +15,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   3. **UID-based deletion detection** (Tier 2/3 full fetch) — compares
      fetched event UIDs against the local cache to identify events that have
-     disappeared from the server within the sync time window.
+     disappeared from the server within the sync time window. An event the
+     server still lists but whose data could not be read, or is not valid, has
+     not disappeared, and keeps its cached row.
 
   ## Atomicity
 
-  `process_full_fetch/6` and `process_tier1/3` wrap the cache-level writes
+  `process_full_fetch/7` and `process_tier1/3` wrap the cache-level writes
   (upsert + delete) in a single `Repo.transaction`. A crash, exception, or
   error return mid-way rolls the whole batch back, so the cache can never
   observe a partial sync.
@@ -33,8 +35,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   require Logger
 
+  alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
+  alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -55,6 +59,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   6. Post-commit: broadcasts, runs meeting-time-change reconciliation,
      runs deletion reconciliation (may send emails; must not roll back)
 
+  Options:
+
+    * `:unreadable_hrefs` — the hrefs of resources the server listed but whose
+      data could not be read. Cached rows under one of them are left as they
+      are, neither deleted nor counted by the circuit breaker.
+
   Returns `:ok` on success. On `{:error, reason}` the transaction has
   already rolled back — the cache is untouched and no side effects fire.
   """
@@ -64,7 +74,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
           DateTime.t(),
           DateTime.t(),
           DateTime.t(),
-          String.t()
+          String.t(),
+          keyword()
         ) :: :ok | {:error, term()}
   def process_full_fetch(
         integration,
@@ -72,20 +83,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         start_time,
         end_time,
         sync_started_at,
-        calendar_path
+        calendar_path,
+        opts \\ []
       ) do
-    context = normalisation_context(integration)
+    {calendar_events, invalid_hrefs} =
+      EventProcessor.normalise_listing(events, normalisation_context(integration))
 
-    with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
-      run_atomic_full_fetch(
-        integration,
-        calendar_events,
-        start_time,
-        end_time,
-        sync_started_at,
-        calendar_path
-      )
-    end
+    run_atomic_full_fetch(
+      integration,
+      calendar_events,
+      start_time,
+      end_time,
+      sync_started_at,
+      calendar_path,
+      invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, [])
+    )
   end
 
   @doc """
@@ -93,7 +105,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Wraps cache upsert AND href-based cache deletion in a single
   `Repo.transaction`. Returns `:ok` or `{:error, reason}`. See
-  `process_full_fetch/6` for the post-commit contract.
+  `process_full_fetch/7` for the post-commit contract.
   """
   @spec process_tier1(map(), list(map()), list(String.t())) :: :ok | {:error, term()}
   def process_tier1(integration, events, deleted_hrefs) do
@@ -172,7 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   # True once *every* missing row has gone unconfirmed for longer than the grace
   # period; the newest of them decides. Measured against `sync_started_at`, the
-  # same reference `list_uids_in_range/5` uses to pick these rows, so the whole
+  # same reference `list_refs_in_range/5` uses to pick these rows, so the whole
   # comparison runs off one clock.
   defp absent_beyond_grace?(integration, missing_uids, sync_started_at) do
     cutoff = DateTime.add(sync_started_at, -@bulk_delete_grace_hours, :hour)
@@ -256,7 +268,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
          start_time,
          end_time,
          sync_started_at,
-         calendar_path
+         calendar_path,
+         unreadable_hrefs
        ) do
     txn_result =
       Repo.transaction(fn ->
@@ -267,13 +280,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         # see only the rows the server left out, and the circuit breaker would
         # measure every deletion as the whole cache.
         cached_uids =
-          ProviderCalendarEventQueries.list_uids_in_range(
-            integration.id,
+          integration.id
+          |> ProviderCalendarEventQueries.list_refs_in_range(
             start_time,
             end_time,
             sync_started_at,
             calendar_path
           )
+          |> uids_answered_for(unreadable_hrefs)
 
         case Sync.upsert_cache(integration, calendar_events) do
           {:ok, _count} ->
@@ -308,6 +322,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     end
   end
 
+  # The cached rows the listing speaks for. An unreadable resource has no UID,
+  # so its rows are found by href, every occurrence of a series sharing the
+  # one.
+  defp uids_answered_for(cached, unreadable_hrefs) do
+    unreadable = MapSet.new(unreadable_hrefs, &UrlBuilder.comparable_href/1)
+
+    for {uid, href} <- cached, UrlBuilder.comparable_href(href) not in unreadable, do: uid
+  end
+
   defp run_atomic_tier1(integration, calendar_events, deleted_hrefs) do
     txn_result =
       Repo.transaction(fn ->
@@ -331,7 +354,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       {:ok, hrefs} ->
         Sync.post_commit_reconciliation(integration, calendar_events)
 
-        # As in `run_atomic_full_fetch/6`: invalidate the cache when the sync
+        # As in `run_atomic_full_fetch/7`: invalidate the cache when the sync
         # only deleted events.
         if calendar_events == [] and hrefs != [] do
           Sync.invalidate_cache_for_user(integration)

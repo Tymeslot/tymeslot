@@ -170,7 +170,7 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
           sent
 
         other ->
-          Logger.error("Guest reminder email failed",
+          Logger.log(DeliveryOutcome.log_level(other), "Guest reminder email failed",
             meeting_id: meeting.id,
             guest_id: guest.id,
             result: LogFormat.reason(other)
@@ -208,7 +208,7 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
       other ->
         GuestQueries.release_confirmation_claim(guest, claimed_at)
 
-        Logger.error("Guest confirmation email failed",
+        Logger.log(DeliveryOutcome.log_level(other), "Guest confirmation email failed",
           meeting_id: meeting.id,
           guest_email: guest.email,
           result: LogFormat.reason(other)

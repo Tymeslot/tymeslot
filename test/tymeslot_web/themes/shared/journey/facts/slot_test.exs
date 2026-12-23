@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.SlotTest do
              :load_week,
              :select_slot,
              :first_available_week,
+             :retry_availability,
              :prev_month,
              :next_month
            ]
@@ -58,6 +59,29 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.SlotTest do
 
       assert socket.assigns.loading_slots
       assert_received {:load_slots, "2027-01-05"}
+    end
+
+    test "trying again asks for the day that failed" do
+      failed = %{selected_date: "2027-01-05", calendar_error: "Please try again."}
+
+      assert {:noreply, socket} = Slot.handle(socket(failed), :retry_availability, nil)
+
+      assert %{loading_slots: true, calendar_error: nil} = socket.assigns
+      assert_received {:fetch_available_slots, "2027-01-05", _duration, _timezone}
+    end
+
+    test "trying again leaves what has loaded alone" do
+      shown =
+        socket(%{
+          selected_date: "2027-01-05",
+          calendar_error: nil,
+          availability_status: :loaded,
+          week_slots: %{},
+          week_slots_error: nil
+        })
+
+      assert {:noreply, ^shown} = Slot.handle(shown, :retry_availability, nil)
+      refute_received _anything
     end
 
     test "picking the chosen time again unchooses it" do

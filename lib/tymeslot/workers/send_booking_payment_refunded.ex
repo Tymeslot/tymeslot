@@ -57,7 +57,6 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.Meetings.BookingTitle
   alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -120,9 +119,8 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         {:discard, "missing attendee_email"}
 
       {:error, reason} ->
-        TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed",
-          booking_payment_id: payment.id,
-          executions: SnoozePolicy.executions(job)
+        TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed", job,
+          booking_payment_id: payment.id
         )
     end
   end

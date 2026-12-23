@@ -13,12 +13,16 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   The first failure of a healthy identity is news its owner must hear: with
   no fallback to the platform sender, their guests now receive nothing. That
   transition records a notice as owed, and `record_failure/3` sends an owed
-  notice once no other was sent in the last 24 hours. A notice refused by
-  that window is deferred, not dropped: the next recorded failure after the
-  window sends it, unless a success has settled the debt first.
+  notice once no other was sent in the last 24 hours, and only while the
+  owner's email leaves through the identity (`Access.sending_as?/2`). With the
+  method or the feature switched off, or not in the owner's plan, the platform
+  sends it and nothing is being lost. A notice held back by either is deferred,
+  not dropped: the next recorded failure once both allow it sends it, unless a
+  success has settled the debt first.
   """
 
   alias Tymeslot.Emails.EmailScheduler
+  alias Tymeslot.EmailSending.Access
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.EmailSending.SendingIdentityQueries
   alias Tymeslot.Repo
@@ -31,6 +35,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
   @ignored [
     :recipient_rejected,
     :rate_limited,
+    :no_free_slot,
     :circuit_open,
     :connection_unavailable,
     :breaker_unavailable,
@@ -53,7 +58,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
 
   @doc """
   Records `code` against the sender's exact revision and, when a notice is
-  owed and none went out in the last 24 hours, schedules it.
+  owed, none went out in the last 24 hours and the owner's email leaves through
+  this identity, schedules it.
 
   The debt is written with the status itself, so a crash before the notice
   is scheduled leaves it owed for the next failure. The claim and the job
@@ -68,7 +74,9 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
 
     case SendingIdentityQueries.record_failure(sender, code, now) do
       {:recorded, true, notified_at} ->
-        if window_passed?(notified_at, now), do: send_owed_notice(sender, code, now)
+        if window_passed?(notified_at, now) and
+             Access.sending_as?(sender.owner_id, sender.method),
+           do: send_owed_notice(sender, code, now)
 
       _nothing_owed ->
         :ok
