@@ -437,8 +437,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   end
 
   # Without a custom slug a type's address comes from its name; one whose name
-  # gives none (emoji only) gets a random slug instead, on any save, so no
-  # type is ever stored without an address.
+  # gives none (emoji only) gets a random slug instead, whenever its name or
+  # link is saved.
   defp put_slug_for_unspellable_name(changeset) do
     name = get_field(changeset, :name)
 

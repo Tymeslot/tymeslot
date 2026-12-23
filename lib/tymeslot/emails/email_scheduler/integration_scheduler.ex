@@ -186,9 +186,9 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   @doc """
   Schedules an integration paused notification email.
 
-  Sent once when the auto-pause worker deactivates an integration. The
+  Sent once when the auto-pause worker pauses an integration. The
   90-day uniqueness window keeps a second notification from going out for
-  the same integration within it, so one the user reactivates and that is
+  the same integration within it, so one the user resumes and that is
   paused again inside 90 days is paused without an email.
 
   `days_unhealthy` is how many whole days the integration had been failing
