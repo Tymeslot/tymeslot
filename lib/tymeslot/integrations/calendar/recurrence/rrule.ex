@@ -201,6 +201,23 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
   def until_instant(%__MODULE__{until: until}, zone), do: Until.instant(until, zone)
 
   @doc """
+  The rule of a floating series, once the series is placed in `zone`: its
+  `UNTIL`, if in UTC, is read as `RRule.Until.place/2` says, and every other
+  part is kept as written.
+  """
+  @spec place_until(String.t(), String.t()) :: String.t()
+  def place_until(rrule, zone) when is_binary(rrule) do
+    case parse(rrule) do
+      {:ok, %__MODULE__{until: until}} when is_binary(until) ->
+        placed = Until.place(until, zone)
+        if placed == until, do: rrule, else: replace_until(rrule, placed)
+
+      _no_until ->
+        rrule
+    end
+  end
+
+  @doc """
   Builds an `RRULE` value from the editor's option map.
 
   Parts are emitted in a stable order: `FREQ`, `INTERVAL` (only when > 1),
@@ -289,8 +306,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
       no occurrences at all (`{:error, :until_before_start}`); the check is
       skipped when no start date is given;
     * `UNTIL` must have the value type of `DTSTART` (RFC 5545 §3.3.10), so it
-      is rewritten as a bare date for an all-day event and as an end-of-day
-      instant for a timed one, as `build/2` would emit it.
+      is rewritten as a bare date for an all-day event, as an end-of-day wall
+      clock for a floating one, and as an end-of-day instant for any other, as
+      `build/2` would emit it.
 
   Only the `UNTIL` part is rewritten; every other part, including ones
   `options/2` does not show, is kept as it was. A `nil` rule stays `nil`.
@@ -301,6 +319,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
 
   ## Options
     - `:all_day` — boolean, default `false`
+    - `:floating` — whether the event's `DTSTART` is floating, default `false`
     - `:start_date` — the event's start date, `Date.t()` or `nil`
     - `:timezone` — the event's timezone, default `nil` (the UTC day)
   """
@@ -315,7 +334,12 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule do
     case options(rrule, timezone: timezone) do
       %{until: until} ->
         with :ok <- validate_until_after_start(until, Keyword.get(opts, :start_date)) do
-          {:ok, replace_until(rrule, Until.format(until, all_day, timezone))}
+          until =
+            if Keyword.get(opts, :floating, false),
+              do: Until.format_floating(until),
+              else: Until.format(until, all_day, timezone)
+
+          {:ok, replace_until(rrule, until)}
         end
 
       _no_until ->

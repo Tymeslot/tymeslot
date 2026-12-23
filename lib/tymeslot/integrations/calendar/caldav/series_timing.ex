@@ -79,7 +79,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
 
     with dtstart when is_binary(dtstart) <- ContentLines.find("DTSTART", properties),
          line when is_binary(line) <- ContentLines.find("RRULE", properties),
-         {:ok, rule} <- RRule.parse(value(line)),
+         rule_value = placed_rule(line, dtstart, zone),
+         {:ok, rule} <- RRule.parse(rule_value),
          {:ok, start} <- Shift.wall(dtstart, zone, timezone),
          {:ok, slot} <- Shift.key_wall(key) do
       slot = instant(slot, zone)
@@ -87,7 +88,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
       first =
         if Timing.date?(dtstart), do: NaiveDateTime.to_date(start), else: instant(start, zone)
 
-      until_passed?(rule, slot, zone) or count_spent?(rule, value(line), first, slot)
+      until_passed?(rule, slot, zone) or count_spent?(rule, rule_value, first, slot)
     else
       _unreadable -> false
     end
@@ -111,10 +112,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
   # reads as nothing for each property.
   defp read(document, timezone) do
     {properties, zone} = master(document, timezone)
+    dtstart = ContentLines.find("DTSTART", properties)
 
     %{
-      start: start(ContentLines.find("DTSTART", properties), timezone),
-      rule: rule(ContentLines.find("RRULE", properties), zone),
+      start: start(dtstart, timezone),
+      rule: rule(ContentLines.find("RRULE", properties), dtstart, zone),
       exceptions: exceptions(properties, zone, timezone),
       duration: Shift.duration(properties, zone, timezone)
     }
@@ -135,10 +137,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
   defp start(nil, _timezone), do: nil
   defp start(line, timezone), do: {Timing.date?(line), Shift.wall(line, @utc, timezone)}
 
-  defp rule(nil, _zone), do: nil
+  defp rule(nil, _dtstart, _zone), do: nil
 
-  defp rule(line, zone) do
-    case RRule.parse(value(line)) do
+  defp rule(line, dtstart, zone) do
+    case line |> placed_rule(dtstart, zone) |> RRule.parse() do
       {:ok, rule} ->
         %{
           rule
@@ -154,6 +156,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesTiming do
       :error ->
         value(line)
     end
+  end
+
+  # The rule of an `RRULE` line as the sync reads it: a floating series' end is
+  # placed with the series (`ICalNormaliser.FloatingTimes`).
+  defp placed_rule(line, dtstart, zone) do
+    if is_binary(dtstart) and Timing.floating?(dtstart),
+      do: line |> value() |> RRule.place_until(zone || @utc),
+      else: value(line)
   end
 
   defp sorted(nil), do: nil

@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
   """
 
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Timezones
   alias Tymeslot.Utils.DateTimeUtils
 
@@ -75,7 +76,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
   One event placed in `zone` when it is floating, whatever its hours, with
   the slots its `EXDATE` and `RDATE` lines name. Those take the form of its
   start (RFC 5545 §3.8.5.1); one written in a zone or in UTC all the same names
-  its own instant, and keeps it.
+  its own instant, and keeps it. An `UNTIL` in UTC is read as
+  `RRule.place_until/2` says.
   """
   @spec place(map(), String.t() | nil) :: map()
   def place(%{floating: true} = raw, zone),
@@ -96,6 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
       Map.merge(raw, %{
         start_time: on_clock(raw.start_time, zone),
         end_time: end_time,
+        recurrence_rule: place_rule(raw[:recurrence_rule], zone),
         exdates: Enum.map(raw[:exdates] || [], place_date),
         rdates: Enum.map(raw[:rdates] || [], place_date),
         timezone: zone
@@ -104,6 +107,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes do
       raw
     end
   end
+
+  defp place_rule(nil, _zone), do: nil
+  defp place_rule(rule, zone), do: RRule.place_until(rule, zone)
 
   # An event of no length at midnight is a moment, not a day.
   defp whole_days?(%{start_time: same, end_time: same}), do: false

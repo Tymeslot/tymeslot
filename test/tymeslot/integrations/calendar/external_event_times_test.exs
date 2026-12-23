@@ -199,6 +199,29 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEventTimesTest do
       assert {:ok, _meeting} = book_slot(host, host.date, "12:00 PM")
     end
 
+    test "a series that names no zone keeps its last date when its end is in UTC (#{kind})" do
+      host = external_calendar_host(timezone: "America/New_York")
+      [last, after_it] = for weeks <- 1..2, do: Date.add(host.date, 7 * weeks)
+
+      connect_calendar(host, unquote(kind), """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:shift@example.com
+      DTSTART:#{on(host.date)}T130000
+      DURATION:PT30M
+      RRULE:FREQ=WEEKLY;UNTIL=#{on(last)}T130000Z
+      SUMMARY:Shift
+      END:VEVENT
+      END:VCALENDAR
+      """)
+
+      assert taken(host, host.date) == ["1:00 PM"]
+      assert taken(host, last) == ["1:00 PM"]
+      assert taken(host, after_it) == []
+      assert {:error, :slot_taken} = book_slot(host, last, "1:00 PM")
+    end
+
     test "an event written to end before it starts still takes an hour (#{kind})" do
       host = external_calendar_host(timezone: "America/New_York")
 
