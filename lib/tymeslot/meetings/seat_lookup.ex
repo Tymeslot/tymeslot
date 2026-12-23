@@ -31,8 +31,8 @@ defmodule Tymeslot.Meetings.SeatLookup do
   @typedoc """
   Why a live seat can no longer be given up online: its meeting is under way
   (`:meeting_started`) or over (`:meeting_past`), or it is one date of a
-  package, given up only with the rest (`:part_of_package`). Any other refusal from
-  `Tymeslot.Bookings.Policy` passes through as it stands.
+  package, given up only with the rest (`:part_of_package`). Any other refusal
+  from `Tymeslot.Bookings.Policy` passes through as it stands.
   """
   @type refusal ::
           :meeting_started | :meeting_past | :part_of_package | Policy.cancel_refusal()

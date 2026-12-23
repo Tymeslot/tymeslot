@@ -42,12 +42,13 @@ defmodule Tymeslot.BookingSeries.Create do
   pages the checkout returns to. The payment books every seat, or none
   (`Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted`).
 
-  On a paid one-to-one type every session is held `awaiting_payment` instead, with nothing else done for it
-  and no confirmation scheduled, and once the series commits one Stripe
-  Checkout is opened for all of them (`Tymeslot.BookingSeries.Payment`).
-  The result is then `{:ok, :payment_required, %{series, meeting,
-  meetings, checkout_url}}`, `meeting` being the first session, whose
-  payment pages the checkout returns to.
+  On a paid one-to-one type every session is held `awaiting_payment` instead,
+  with nothing else done for it and no confirmation scheduled, and once the
+  series commits one Stripe Checkout is opened for all of them
+  (`Tymeslot.BookingSeries.Payment`). The result is then
+  `{:ok, :payment_required, %{series, meeting, meetings, checkout_url}}`,
+  `meeting` being the first session, whose payment pages the checkout returns
+  to.
 
   On a type requiring approval (one-to-one only: a group type cannot be
   approval-gated) every session is held `awaiting_approval`, all with the
@@ -127,9 +128,9 @@ defmodule Tymeslot.BookingSeries.Create do
 
   Returns the series, its meetings in position order and, on a group type,
   the booker's seats in them (`participants`, in the same order; empty
-  otherwise), the payment to make on a paid type (see the module docs), or `{:error, {:occurrences_unavailable, occurrences}}` with
-  only the sessions that cannot be booked, or any other
-  `Tymeslot.Bookings.Errors` reason.
+  otherwise), the payment to make on a paid type (see the module docs), or
+  `{:error, {:occurrences_unavailable, occurrences}}` with only the sessions
+  that cannot be booked, or any other `Tymeslot.Bookings.Errors` reason.
 
   Options: `:with_video_room`, as `Tymeslot.Bookings.Create.execute/3`.
   """

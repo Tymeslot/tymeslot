@@ -10,9 +10,10 @@ defmodule Tymeslot.Emails.SeriesBuilder do
   cancel links are the seat's own and its calendar identity is the seat's.
 
   Each session also carries its `:position` in the series, the series'
-  `:series_count`, whether it is a date of a `:package`, a `:dashboard_url` for the organiser and `:video_pending`:
-  the session's video room is wanted but has no join link yet, so the email
-  promises the link in the reminder instead.
+  `:series_count`, whether it is a date of a `:package`, a `:dashboard_url`
+  for the organiser and `:video_pending`: the session's video room is wanted
+  but has no join link yet, so the email promises the link in the reminder
+  instead.
   """
 
   alias Tymeslot.BookingSeries.Price

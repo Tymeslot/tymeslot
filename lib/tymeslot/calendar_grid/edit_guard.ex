@@ -37,10 +37,10 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   asks `writable/2` against the organiser's own integration, loaded by the
   event's `calendar_integration_id`, the booking copy's rule when the change
   is one of timing, `seat_lock/2`, and for a delete whether the event is a
-  date its host may cancel (`BookingCopy.check_deletable/1`). The rate limits stay with the
-  callers, which count an organiser's actions rather than the writes they
-  turn into; the calendar asks `check/3` first anyway, so it can refuse
-  before drawing the change.
+  date its host may cancel (`BookingCopy.check_deletable/1`). The rate limits
+  stay with the callers, which count an organiser's actions rather than the
+  writes they turn into; the calendar asks `check/3` first anyway, so it can
+  refuse before drawing the change.
 
   An event's colour is not gated here: it is the organiser's own override
   in Tymeslot (`Calendar.set_event_colour/3`), kept whatever the calendar

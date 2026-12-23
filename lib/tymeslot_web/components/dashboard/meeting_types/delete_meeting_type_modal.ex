@@ -21,7 +21,8 @@ defmodule TymeslotWeb.Components.Dashboard.MeetingTypes.DeleteMeetingTypeModal d
       delete cancels and the people booked on them
       (`Tymeslot.MeetingTypes.upcoming_sign_ups/1`)
     * `seat_refunds` - the paid seats on those dates the delete refunds in
-      full, or for a package the share of its dates still to come (`Tymeslot.MeetingTypes.upcoming_seat_refunds/1`), or nil
+      full, or for a package the share of its dates still to come
+      (`Tymeslot.MeetingTypes.upcoming_seat_refunds/1`), or nil
     * `myself` - The LiveComponent target for event handling (required)
 
   ## Examples

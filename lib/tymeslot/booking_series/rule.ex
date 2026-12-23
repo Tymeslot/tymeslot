@@ -20,8 +20,9 @@ defmodule Tymeslot.BookingSeries.Rule do
   reads as "on the last Friday".
 
   A flexible series has no rhythm (its sessions were picked at different
-  times), so it has no phrase: `nil`, as for a type that offers no series.
-  The caller names the session count instead, which it already knows.
+  times), nor has a package (its dates were planned one by one), so neither
+  has a phrase: `nil`, as for a type that offers no series. The caller names
+  the count instead, which it already knows.
 
   Each position (the second Thursday) and each weekday (on Thursday) is one
   translated phrase rather than an ordinal or a name glued into a sentence:
@@ -87,7 +88,8 @@ defmodule Tymeslot.BookingSeries.Rule do
   `timezone`: the full phrase while every session keeps the series' day and
   time, the rhythm alone once one was moved, since a moved session (the
   first one included) would otherwise put its own day and time on the whole
-  series. Nil for a flexible series. `opts` as for `describe/3`.
+  series. Nil for a flexible series or a package. `opts` as for
+  `describe/3`.
 
   A monthly series that began on a fifth weekday is held on the month's last
   one (`Tymeslot.BookingSeries.Dates`), so a session on a fourth weekday that

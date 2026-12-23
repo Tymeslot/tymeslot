@@ -13,8 +13,8 @@ defmodule TymeslotWeb.SeatController do
   and `Meetings.cancel_seat/1`): a seat already given up or moved, a meeting
   the host cancelled, a meeting under way, a meeting that is over. One date
   of a package, which cannot be changed alone, is sent on to the page
-  managing the whole package. Only a
-  cancellation made by this very request reports that anyone was told.
+  managing the whole package. Only a cancellation made by this very request
+  reports that anyone was told.
 
   A page about a seat is written in the language the participant booked in
   (`participant.locale`), since the link is theirs and arrives from an email

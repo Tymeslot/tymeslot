@@ -12,13 +12,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Components do
       can take the keyboard focus (`tabindex="-1"`), and takes it when its
       moment has just become current through the visitor's own action (the
       runtime's `:journey_focus`), or was passed by itself on the way to the
-      next (a package's dates, which ask nothing); never on page load. Its id carries the
-      moment's state, so a moment that becomes current again mounts a new
-      heading and takes the focus again. The focus alone scrolls only until the heading
-      is in sight (in Chrome, to the middle of the view, smoothly), so the
-      heading then asks to be brought to the top (`reveal_into_view.js`,
-      below a sticky bar through its `scroll-margin-top`), unless it is
-      already in the top third of the view.
+      next (a package's dates, which ask nothing); never on page load. Its id
+      carries the moment's state, so a moment that becomes current again
+      mounts a new heading and takes the focus again. The focus alone scrolls
+      only until the heading is in sight (in Chrome, to the middle of the
+      view, smoothly), so the heading then asks to be brought to the top
+      (`reveal_into_view.js`, below a sticky bar through its
+      `scroll-margin-top`), unless it is already in the top third of the view.
   """
 
   use Phoenix.Component

@@ -342,8 +342,8 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   @doc """
   What a host's cancellation of one booking refunds by default: the
   remaining balance, or, when the payment paid for a whole series, one
-  session's share of it (`Price.remaining_share_cents/3`). A series payment whose series is gone falls back to the
-  remaining balance.
+  session's share of it (`Price.remaining_share_cents/3`). A series payment
+  whose series is gone falls back to the remaining balance.
   """
   @spec default_cancellation_refund_cents(BookingPaymentSchema.t()) :: non_neg_integer()
   def default_cancellation_refund_cents(%BookingPaymentSchema{series_id: id} = payment)

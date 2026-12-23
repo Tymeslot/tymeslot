@@ -11,7 +11,8 @@ defmodule Tymeslot.MeetingTypes.Telemetry do
   @typedoc """
   What kind of meeting a type offers: `:one_off` an event held once,
   `:fixed_dates` dates its host listed, booked one at a time or as a package,
-  `:series` several sessions booked together, `:group` several people on one time, else `:one_to_one`.
+  `:series` several sessions booked together, `:group` several people on one
+  time, else `:one_to_one`.
   """
   @type shape :: :one_to_one | :group | :series | :fixed_dates | :one_off
 

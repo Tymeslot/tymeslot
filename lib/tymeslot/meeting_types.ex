@@ -345,8 +345,9 @@ defmodule Tymeslot.MeetingTypes do
   A fixed-date type's upcoming dates are cancelled first, through the host's own
   cancel path, which tells everyone booked on them (`PlannedSessions.cancel/3`):
   deleted with the type, they would stay on the calendar with nothing left to
-  manage them from. The dates of a package go too, whoever is booked on it. Should a cancellation fail, the type is kept, so the host can
-  try again. `upcoming_sign_ups/1` is what the confirmation shows.
+  manage them from. The dates of a package go too, whoever is booked on it.
+  Should a cancellation fail, the type is kept, so the host can try again.
+  `upcoming_sign_ups/1` is what the confirmation shows.
   """
   @spec delete_meeting_type(Ecto.Schema.t()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}

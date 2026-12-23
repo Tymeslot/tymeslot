@@ -96,9 +96,9 @@ defmodule Tymeslot.MeetingPayments.SeatPaymentQueries do
   The seat payments of the seats still live on the group meeting
   `meeting_id`, oldest first: each linked to a participant who has not
   cancelled. A package's payment is not one of them, being for its other dates
-  too (`list_for_packages_on/2`). A payment whose hold never became a seat (no participant: its
-  hold was refused or released before converting) and the payment of a
-  participant who has left are not returned.
+  too (`list_for_packages_on/2`). A payment whose hold never became a seat (no
+  participant: its hold was refused or released before converting) and the
+  payment of a participant who has left are not returned.
   """
   @spec list_for_live_seats(Ecto.UUID.t()) :: [BookingPaymentSchema.t()]
   def list_for_live_seats(meeting_id) do

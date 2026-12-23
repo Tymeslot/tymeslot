@@ -163,7 +163,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
       declined, or someone else cancelled it first; the message says which):
       the dialog closes and `reload` refreshes the list.
     * the meeting started or ended meanwhile, or someone booked the package
-      it is a date of, so nothing changed: the dialog closes and `reload` refreshes the stale list.
+      it is a date of, so nothing changed: the dialog closes and `reload`
+      refreshes the stale list.
     * what was paid changed since the dialog opened (`recheck/3`, or the
       cancellation's own read of the paid seats under the meeting's lock), so
       nothing was cancelled: the dialog stays open, showing the payments as

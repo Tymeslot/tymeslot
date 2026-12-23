@@ -356,7 +356,8 @@ defmodule Tymeslot.InviteeData.InviteeDataQueries do
 
   Selected by meetings, the payment of a series or a package is cleared only
   once every session it paid for is erased, as its series is
-  (`SeriesErasureQueries.scrub_finished/2`): run it after the meetings are scrubbed, in the same transaction.
+  (`SeriesErasureQueries.scrub_finished/2`): run it after the meetings are
+  scrubbed, in the same transaction.
   """
   @spec scrub_booking_payments(
           {:meetings, [binary()]} | {:email, String.t(), scope()},
