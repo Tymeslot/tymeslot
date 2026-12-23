@@ -520,6 +520,19 @@ defmodule Tymeslot.BookingPages do
   end
 
   @doc """
+  Takes the lock every write of an address of `user_id`'s pages and meeting
+  types takes, until the caller's transaction ends
+  (`BookingPageQueries.lock_addresses/1`). A user without a profile has none.
+  """
+  @spec lock_addresses(integer()) :: :ok
+  def lock_addresses(user_id) when is_integer(user_id) do
+    case ProfileQueries.id_for_user(user_id) do
+      nil -> :ok
+      profile_id -> BookingPageQueries.lock_addresses(profile_id)
+    end
+  end
+
+  @doc """
   Claims `slug` as a meeting type's address for `user_id`'s profile, inside
   the caller's transaction: refused when one of the profile's pages holds
   it, and otherwise ending the redirect a former page address of that slug
