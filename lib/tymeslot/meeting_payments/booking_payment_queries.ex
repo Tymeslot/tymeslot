@@ -231,16 +231,22 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   `provider_checkout_id`.
 
   Used by `Tymeslot.MeetingPayments.ConnectAccountRetirement.disconnect/1` to
-  collect open checkout sessions that must be expired before disconnecting.
+  collect open checkout sessions that must be expired before disconnecting,
+  and to release what they hold one after the other. Ordered as
+  `Tymeslot.Meetings.SeatHolds.release_open_for_meeting/2` releases the holds
+  of a meeting, single seats first and then each package by its series, so
+  that the two queue rather than deadlock.
   """
   @spec list_pending_for_host(integer()) :: [BookingPaymentSchema.t()]
   def list_pending_for_host(host_user_id) do
     query =
       from b in BookingPaymentSchema,
+        left_join: h in assoc(b, :seat_hold),
         where:
           b.host_user_id == ^host_user_id and
             b.status == :pending and
-            not is_nil(b.provider_checkout_id)
+            not is_nil(b.provider_checkout_id),
+        order_by: [asc_nulls_first: h.series_id, asc: b.id]
 
     Repo.all(query)
   end
