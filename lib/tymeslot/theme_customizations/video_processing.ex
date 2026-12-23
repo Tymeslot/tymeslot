@@ -8,14 +8,21 @@ defmodule Tymeslot.ThemeCustomizations.VideoProcessing do
   alias Tymeslot.ThemeCustomizations.ThemeCustomizationQueries
   alias Tymeslot.ThemeCustomizations.ThemeCustomizationSchema
 
-  @type status :: :pending | :completed | :failed
+  @type status :: :pending | :completed | :failed | :missing
 
-  @statuses %{"pending" => :pending, "completed" => :completed, "failed" => :failed}
+  @statuses %{
+    "pending" => :pending,
+    "completed" => :completed,
+    "failed" => :failed,
+    "missing" => :missing
+  }
 
   @doc """
   The status of the video in the asset field `field` (such as
-  `:background_video_path`), or `nil` when none was ever recorded. Every kind
-  of failure is `:failed`; which one it was is not stored.
+  `:background_video_path`), or `nil` when none was ever recorded. `:missing`
+  is a video whose file is gone, so there is nothing to play. Every other
+  failure is `:failed`, which leaves the uploaded original playing; which one
+  it was is not stored.
   """
   @spec status(ThemeCustomizationSchema.t(), atom()) :: status() | nil
   def status(%ThemeCustomizationSchema{video_processing_status: statuses}, field),

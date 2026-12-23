@@ -145,7 +145,7 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
     Repo.get_by(ProfileSchema, user_id: user_id)
   end
 
-  @video_processing_states ~w(pending completed failed)
+  @video_processing_states ~w(pending completed failed missing)
 
   @doc """
   Records the processing state of the video in the asset field `field`

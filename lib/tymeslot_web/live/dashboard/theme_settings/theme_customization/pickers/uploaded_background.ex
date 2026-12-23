@@ -134,6 +134,17 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.Pickers.Uploade
             "This video could not be converted. Visitors get the original file, which can be slow to load and may not play on every device. Try uploading a smaller or shorter MP4."
           )}
         </.info_box>
+        <.info_box
+          :if={@video_status == :missing}
+          variant={:warning}
+          spacing={:stacked}
+          data-testid="uploaded-video-missing"
+        >
+          {dgettext(
+            "dashboard_appearance",
+            "The file of this video is missing, so visitors see the page without a video. Upload the video again."
+          )}
+        </.info_box>
       </div>
     </div>
     """

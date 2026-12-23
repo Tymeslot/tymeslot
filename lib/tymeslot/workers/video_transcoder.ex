@@ -37,6 +37,7 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
   @status_completed "completed"
   @status_failed "failed"
+  @status_missing "missing"
 
   # Jobs queued before videos were tracked per field carry no field: every
   # one of them was for the background video.
@@ -143,10 +144,11 @@ defmodule Tymeslot.Workers.VideoTranscoder do
 
       # Retrying cannot bring the bytes back. Usually the video was replaced or
       # removed, and `settle/2` then records nothing; a field that still names
-      # the lost file is failed, so its owner knows to upload it again.
+      # the lost file is recorded as missing, so its owner knows to upload it
+      # again.
       {:error, :source_missing} ->
         cleanup_variants(base_path)
-        settle(video, @status_failed)
+        settle(video, @status_missing)
 
         Logger.info("Video source no longer present, cancelling transcode",
           theme_customization_id: id,

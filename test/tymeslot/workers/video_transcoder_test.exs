@@ -213,7 +213,7 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
       assert statuses(customization) == %{@field => "pending"}
     end
 
-    test "fails a field that still names the lost file" do
+    test "records a field that still names the lost file as missing" do
       customization = insert_theme_customization()
       put_video!(customization, @field, "uploads/test-video.mp4")
 
@@ -226,7 +226,7 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
       assert {:cancel, "Video source no longer present"} =
                perform_job(VideoTranscoder, args(customization, "uploads/test-video.mp4"))
 
-      assert statuses(customization) == %{@field => "failed"}
+      assert statuses(customization) == %{@field => "missing"}
     end
   end
 
