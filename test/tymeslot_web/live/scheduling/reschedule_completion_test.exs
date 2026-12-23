@@ -212,12 +212,6 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
     end
   end
 
-  # The page writes the booker's choices into its own URL, and a reconnect
-  # mounts again from that URL. The reschedule is part of the URL too: lost
-  # from a patch, the remounted page books a second meeting instead.
-  # The walk above runs on the default theme; each theme carries the
-  # reschedule context through its own journey (a continuous page keeps it
-  # across moments rather than across steps), so each completes one.
   describe "who the host's chat hears moved the meeting" do
     setup %{user: user} do
       with_scoped_config(:tymeslot, telegram_notifications_allowed: true)
@@ -250,6 +244,9 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
     end
   end
 
+  # The walk above runs on the default theme; each theme carries the
+  # reschedule context through its own journey (a continuous page keeps it
+  # across moments rather than across steps), so each completes one.
   describe "completing a reschedule on each theme" do
     for theme <- ThemeTestMatrix.registered() do
       @tag theme: theme.id
@@ -306,6 +303,9 @@ defmodule TymeslotWeb.Live.Scheduling.RescheduleCompletionTest do
     end
   end
 
+  # The page writes the booker's choices into its own URL, and a reconnect
+  # mounts again from that URL. The reschedule is part of the URL too: lost
+  # from a patch, the remounted page books a second meeting instead.
   describe "a reschedule interrupted by a reconnect" do
     @tag :capture_log
     test "the remounted page still moves the meeting", %{
