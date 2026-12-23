@@ -318,6 +318,8 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
         }
       })
       |> render_submit()
+
+      render_async(view, 5_000)
     end
 
     test "steps aside while confirming, keeps what was typed, and tries it once confirmed",
@@ -361,6 +363,7 @@ defmodule TymeslotWeb.Dashboard.ConfirmIdentityTest do
 
       submit_reconnect(view)
       confirm(view)
+      render_async(view, 5_000)
 
       refute has_element?(view, @dialog)
       assert_received {:probed, "https://dav.example.org" <> _path}
