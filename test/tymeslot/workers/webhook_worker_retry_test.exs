@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
   @moduletag sync: :migrations
 
   use Oban.Testing, repo: Tymeslot.Repo
+  import Ecto.Query, only: [from: 2]
   import Mox
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -287,7 +288,13 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
                           ~c"{received,[{dNSName,\"#{String.duplicate("a", 200)}.example.net\"}]}}}"}}
 
     for {name, error, stored} <- [
-          {"a refused certificate", %Req.TransportError{reason: @wrong_host_alert}, "tls_error"},
+          {"another host's certificate", %Req.TransportError{reason: @wrong_host_alert},
+           "tls_error: hostname_mismatch"},
+          {"an expired certificate",
+           %Req.TransportError{
+             reason:
+               {:tls_alert, {:certificate_expired, ~c"TLS client: Fatal - Certificate Expired\n"}}
+           }, "tls_error: certificate_expired"},
           {"an answer over the size limit",
            %ResponseTooLargeError{url: "https://hooks.example.com/secret", max_bytes: 1024},
            "response exceeded the 1024 byte limit"},
@@ -318,6 +325,27 @@ defmodule Tymeslot.Workers.WebhookWorkerRetryTest do
         assert {:error, _reason} = WebhookWorker.perform(%{job | attempt: job.max_attempts})
         assert Repo.get(WebhookSchema, webhook.id).failure_count == 1
       end
+    end
+
+    test "the delivery log says why the certificate was refused", %{
+      meeting: meeting,
+      webhook: webhook
+    } do
+      expect(Tymeslot.HTTPClientMock, :post, fn _url, _body, _headers, _opts ->
+        {:error, %Req.TransportError{reason: {:tls_alert, {:unknown_ca, ~c"Unknown CA"}}}}
+      end)
+
+      job =
+        persisted_job(WebhookWorker, %{
+          "webhook_id" => webhook.id,
+          "event_type" => "meeting.cancelled",
+          "meeting_id" => meeting.id
+        })
+
+      assert {:error, _reason} = WebhookWorker.perform(job)
+
+      assert [%{error_message: "tls_error: unknown_ca"}] =
+               Repo.all(from(d in WebhookDeliverySchema, where: d.webhook_id == ^webhook.id))
     end
 
     test "switches off a webhook at the failure limit, however long the reason", %{
