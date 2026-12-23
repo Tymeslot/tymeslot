@@ -87,12 +87,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
     test "leaves a booking where it is while its own calendar does not answer" do
       integration = integration(3)
       meeting = booking(integration, path2())
-      serve(%{resources: %{path1() => [moved_to(path1())]}, failing: %{path2() => 503}})
+      # One event for both syncs: rebuilt later, it could start a second later.
+      moved = moved_to(path1())
+      serve(%{resources: %{path1() => [moved]}, failing: %{path2() => 503}})
 
       assert :ok = sync(integration)
       assert_kept(meeting, path2())
 
-      serve(%{resources: %{path1() => [moved_to(path1())]}})
+      serve(%{resources: %{path1() => [moved]}})
       assert :ok = sync(integration)
       assert_kept(meeting, path1())
     end
