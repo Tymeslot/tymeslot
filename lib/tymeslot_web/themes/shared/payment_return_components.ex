@@ -197,7 +197,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
         length(@dates)
       )}
     </p>
-    <div data-testid="payment-package-dates">
+    <div class="payment-package-dates" data-testid="payment-package-dates">
       <p class="payment-page-body">
         {dgettext("booking_payments", "Times in %{zone}",
           zone: LocalizationHelpers.format_zone_label(nil, nil, @timezone)
