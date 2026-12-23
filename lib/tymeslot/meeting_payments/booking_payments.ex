@@ -16,6 +16,7 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   alias Tymeslot.MeetingPayments.Providers
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.SeatPaymentQueries
+  alias Tymeslot.MeetingPayments.SettlingPaymentQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
 
@@ -80,6 +81,24 @@ defmodule Tymeslot.MeetingPayments.BookingPayments do
   @spec count_pending_payments_for_host(integer()) :: non_neg_integer()
   def count_pending_payments_for_host(host_user_id),
     do: BookingPaymentQueries.count_pending_for_host(host_user_id)
+
+  @doc """
+  Returns how many of the host's pending payments are settling: the attendee
+  has finished the checkout, and the money (a bank debit's, say) has yet to
+  arrive.
+  """
+  @spec count_settling_payments_for_host(integer()) :: non_neg_integer()
+  def count_settling_payments_for_host(host_user_id),
+    do: SettlingPaymentQueries.count_for_host(host_user_id)
+
+  @doc """
+  Those of the payments `ids` that belong to cancelled bookings and are
+  still in flight: the money has yet to arrive, or its refund to be made
+  (`SettlingPaymentQueries.list_awaited_by_ids/1`). For a system caller, as
+  it is not scoped to a host.
+  """
+  @spec list_payments_in_flight([Ecto.UUID.t()]) :: [BookingPaymentSchema.t()]
+  def list_payments_in_flight(ids), do: SettlingPaymentQueries.list_awaited_by_ids(ids)
 
   @doc """
   Returns lifetime payment totals for a host, one entry per currency.

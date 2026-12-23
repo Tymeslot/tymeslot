@@ -10,6 +10,15 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   An account that has a live row by the time this runs has been connected
   again, by the same host or another, and is left alone.
 
+  An account with a payment to be refunded on arrival
+  (`SettlingPaymentQueries`), or with a refund of one still pending, is not
+  revoked yet, since the refund needs the access. The job snoozes, looking
+  again every hour, and asks Stripe about each such payment itself in case
+  its event was lost. The wait ends two weeks after the last of them was
+  marked, by when a bank debit has long settled: the account is revoked all
+  the same, and an admin alert names the payments nobody can refund from
+  Tymeslot any more. Snoozing does not count as an attempt.
+
   A failed attempt is retried with Oban's default backoff, which over twenty
   attempts spans days. When the last one fails, an admin alert names the
   account, since Tymeslot would otherwise keep access to an account it has no
@@ -33,11 +42,17 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   require Logger
 
   alias Tymeslot.Infrastructure.AdminAlerts
+  alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.ConnectOAuth, as: StripeOAuthClient
+  alias Tymeslot.MeetingPayments.CheckoutReconciliation
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
   alias Tymeslot.MeetingPayments.Providers.Stripe.OAuth
+  alias Tymeslot.MeetingPayments.SettlingPaymentQueries
+
+  @settling_snooze_seconds 60 * 60
+  @settling_wait_days 14
 
   @doc """
   Schedules the revocation of `stripe_account_id` to run in `delay_seconds`.
@@ -67,7 +82,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   def perform(%Oban.Job{args: %{"stripe_account_id" => stripe_account_id}} = job)
       when is_binary(stripe_account_id) do
     case ConnectAccountQueries.by_provider_account(:stripe, stripe_account_id) do
-      nil -> revoke(job, stripe_account_id)
+      nil -> revoke_once_settled(job, stripe_account_id)
       %ConnectAccountSchema{} -> :ok
     end
   end
@@ -78,6 +93,59 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
     )
 
     {:discard, "missing stripe_account_id"}
+  end
+
+  defp revoke_once_settled(job, stripe_account_id) do
+    case awaited(stripe_account_id) do
+      [] ->
+        revoke(job, stripe_account_id)
+
+      payments ->
+        if Enum.any?(payments, &worth_waiting_for?/1) do
+          {:snooze, @settling_snooze_seconds}
+        else
+          with :ok <- revoke(job, stripe_account_id),
+               do: alert_cut_off(stripe_account_id, payments)
+        end
+    end
+  end
+
+  # Read again after asking Stripe, which can settle a payment or record
+  # its refund.
+  defp awaited(stripe_account_id) do
+    case SettlingPaymentQueries.list_awaited(:stripe, stripe_account_id) do
+      [] ->
+        []
+
+      payments ->
+        payments |> Enum.filter(&is_nil(&1.paid_at)) |> Enum.each(&reconcile/1)
+        SettlingPaymentQueries.list_awaited(:stripe, stripe_account_id)
+    end
+  end
+
+  # A crash over one payment must not use up the attempts of the revocation.
+  defp reconcile(payment) do
+    CheckoutReconciliation.reconcile(payment)
+  rescue
+    exception ->
+      ErrorTracking.report_error(exception, __STACKTRACE__, %{booking_payment_id: payment.id})
+  end
+
+  defp worth_waiting_for?(payment) do
+    give_up_at = DateTime.add(payment.refund_on_arrival_since, @settling_wait_days, :day)
+    DateTime.before?(DateTime.utc_now(), give_up_at)
+  end
+
+  defp alert_cut_off(stripe_account_id, payments) do
+    AdminAlerts.report(:connect_revoked_while_settling,
+      summary: "A Stripe account was revoked with payments on it still to be refunded",
+      context: %{
+        stripe_account_id: stripe_account_id,
+        booking_payment_ids: Enum.map(payments, & &1.id)
+      }
+    )
+
+    :ok
   end
 
   defp revoke(job, stripe_account_id) do

@@ -49,7 +49,8 @@ defmodule Tymeslot.Notifications.Telemetry do
   # Mail sent by jobs that are not `Tymeslot.Workers.EmailWorker` actions,
   # each named after its worker.
   @standalone_actions ~w(send_configured_email send_refund_failed send_booking_payment_refunded
-                         send_connect_account_restricted send_charge_dispute_opened)
+                         send_connect_account_restricted send_charge_dispute_opened
+                         send_settling_payments_cut_off)
 
   @channels [:webhook, :slack, :telegram]
   @changes [:connected, :disabled, :removed]

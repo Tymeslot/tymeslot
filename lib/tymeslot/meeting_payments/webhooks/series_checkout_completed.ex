@@ -27,6 +27,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
       expired and the payment refunded in full.
     * A host whose account is pending deletion takes no booking: refused the
       same way.
+    * A payment still settling when the host's account left
+      (`BookingPaymentSchema.refund_on_arrival?/1`): refused before anything
+      else is asked, and refunded in full.
     * Some sessions released while the rest were held: the series cannot
       go ahead whole, so the held sessions are expired and the payment
       refunded in full, as for a refused booking.
@@ -252,6 +255,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
     {held, others} = Enum.split_with(meetings, &MeetingState.awaiting_payment?/1)
 
     cond do
+      BookingPaymentSchema.refund_on_arrival?(payment) ->
+        {:refuse, :account_left, hd(meetings)}
+
       others == [] ->
         {:proceed, :advanced}
 

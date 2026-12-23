@@ -59,6 +59,8 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
           last_event_id: String.t() | nil,
           provider_dispute_id: String.t() | nil,
           dispute_closed_at: DateTime.t() | nil,
+          settling_since: DateTime.t() | nil,
+          refund_on_arrival_since: DateTime.t() | nil,
           host_deleted_at: DateTime.t() | nil,
           meeting_id: Ecto.UUID.t() | nil,
           series_id: Ecto.UUID.t() | nil,
@@ -112,6 +114,12 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
     # from a new dispute.
     field :provider_dispute_id, :string, source: :stripe_dispute_id
     field :dispute_closed_at, :utc_datetime
+
+    # A checkout finished with its money still to arrive, and one whose host's
+    # account left meanwhile; see `SettlingPaymentQueries`.
+    field :settling_since, :utc_datetime
+    field :refund_on_arrival_since, :utc_datetime
+
     field :host_deleted_at, :utc_datetime
 
     # Per-seat pricing on a group meeting: the booker pays `price × seats`.
@@ -143,6 +151,7 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
                 status paid_at refunded_amount_cents refunds_made_cents disputed_lost_cents last_event_id
                 host_deleted_at
                 provider_dispute_id dispute_closed_at
+                settling_since refund_on_arrival_since
               )a
 
   @spec create_changeset(map()) :: Ecto.Changeset.t()
@@ -220,6 +229,17 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
   """
   @spec refundable_statuses() :: [status()]
   def refundable_statuses, do: @refundable_statuses
+
+  @doc """
+  Whether the payment's money goes back in full when it arrives, as its
+  host's account left Tymeslot while it was settling. False once it has
+  arrived and been recorded.
+  """
+  @spec refund_on_arrival?(t()) :: boolean()
+  def refund_on_arrival?(%__MODULE__{refund_on_arrival_since: %DateTime{}, paid_at: nil}),
+    do: true
+
+  def refund_on_arrival?(%__MODULE__{}), do: false
 
   @doc """
   What a payment was taken for: a group seat, through its hold (nil once the

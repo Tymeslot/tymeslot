@@ -140,6 +140,8 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
       _request -> StripeFixtures.object("checkout_session_expired")
     end)
 
+    StripeStub.stub(:retrieve_checkout_session, StripeFixtures.object("checkout_session_payment"))
+
     assert %{success: 1} = Oban.drain_queue(queue: :payments)
     assert_cancelled(raising_meeting, raising_payment)
     assert_cancelled(other_meeting, other_payment)
@@ -170,6 +172,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
     request_deletion(host)
 
     StripeStub.expect(:expire_checkout_session, {:error_fixture, "invalid_request_error"})
+    StripeStub.expect(:retrieve_checkout_session, StripeFixtures.object("checkout_session_paid"))
 
     assert %{success: 1} = Oban.drain_queue(queue: :payments)
 
@@ -200,6 +203,7 @@ defmodule Tymeslot.MeetingPayments.PendingDeletionCheckoutTest do
     {meeting, payment} = open_checkout(host, "GONE")
 
     StripeStub.stub(:expire_checkout_session, {:error_fixture, "invalid_request_error"})
+    StripeStub.stub(:retrieve_checkout_session, StripeFixtures.object("checkout_session_paid"))
 
     request_deletion(host)
     Oban.drain_queue(queue: :default, with_scheduled: true)

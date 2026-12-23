@@ -167,6 +167,17 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
       "Tymeslot from the account's authorised apps in the Stripe dashboard"
   end
 
+  def format_message(:connect_revoked_while_settling, metadata) do
+    account = Map.get(metadata, :stripe_account_id, "unknown")
+    ids = Map.get(metadata, :booking_payment_ids, [])
+
+    "Tymeslot's access to Stripe account #{account}, which its host disconnected, was " <>
+      "revoked after two weeks of waiting with #{length(ids)} payment(s) of cancelled " <>
+      "bookings still to be refunded: booking payments #{Enum.join(ids, ", ")}. Tymeslot " <>
+      "can no longer refund them; ask the host to check each one in their Stripe dashboard " <>
+      "and refund any that has arrived"
+  end
+
   def format_message(:connect_event_unmatched, metadata) do
     get = &Map.get(metadata, &1, "unknown")
 
