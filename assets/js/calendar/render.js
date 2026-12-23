@@ -17,7 +17,6 @@ import {
   HOUR_HEIGHT,
   MINUTES_PER_DAY,
   NIGHT_END,
-  NIGHT_STRIP,
   dayNumber,
   formatHour,
   formatMinutes,
@@ -108,10 +107,10 @@ export function renderGrid(model) {
   const { view, days, events, settings, strings, now, width, measureWidth, nightOpen } = model;
   // A Ctrl + scroll zoom (hooks/calendar_canvas/zoom.js) overrides the density's height.
   const hourHeight = Math.round(model.hourHeight) || HOUR_HEIGHT[settings.density] || HOUR_HEIGHT.comfortable;
-  // Phones draw taller events and all-day rows (viewport.js); the default is the desktop's.
+  // Phones draw taller events, all-day rows and folded night (viewport.js); the default is the desktop's.
   const metrics = model.metrics ?? metricsFor(false);
   const fold = settings.fold_night && !nightOpen;
-  const scale = makeScale(hourHeight, fold);
+  const scale = makeScale(hourHeight, fold, metrics.nightStrip);
   const colWidth = Math.max(40, (width - AXIS_WIDTH - 1) / days.length);
   const nowDay = isoFromDay(Math.floor(now / MINUTES_PER_DAY));
   const nowMinute = now % MINUTES_PER_DAY;
@@ -125,7 +124,7 @@ export function renderGrid(model) {
   const ctx = { settings, strings, now, scale, fold, colWidth, measureWidth, byId, nowDay, nowMinute, nowShown, movingId, layer, metrics };
 
   return (
-    `<div class="cal-grid" data-density="${escapeHtml(settings.density)}" style="--cal-days:${days.length};--cal-axis:${AXIS_WIDTH}px;--cal-hour:${hourHeight}px;--cal-strip:${fold ? NIGHT_STRIP : 0}px;--cal-allday-row:${metrics.allDayRow}px">` +
+    `<div class="cal-grid" data-density="${escapeHtml(settings.density)}" style="--cal-days:${days.length};--cal-axis:${AXIS_WIDTH}px;--cal-hour:${hourHeight}px;--cal-strip:${scale.strip}px;--cal-allday-row:${metrics.allDayRow}px">` +
     `<div class="cal-scroll" data-scroll role="application" aria-roledescription="${escapeHtml(strings.calendar_role)}" aria-label="${escapeHtml(periodLabel(days, strings))}">` +
     `<div class="cal-top">${head(days, ctx)}${allDayLane(allDay, days, ctx)}</div>` +
     `<div class="cal-body" style="height:${Math.ceil(scale.height)}px">` +

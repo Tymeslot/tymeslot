@@ -494,6 +494,18 @@ describe("renderGrid metrics", () => {
     expect(grid.querySelector(".cal-grid").getAttribute("style")).toContain("--cal-allday-row:22px");
   });
 
+  test.each([
+    ["without metrics", undefined, 28],
+    ["with phone metrics", metricsFor(true), 44],
+  ])("%s the folded night is as tall as the hours below it expect", (_name, metrics, strip) => {
+    const grid = draw({ events: call, metrics });
+    expect(grid.querySelector(".cal-grid").style.getPropertyValue("--cal-strip")).toBe(`${strip}px`);
+    const eight = [...grid.querySelectorAll(".cal-hour")].find((hour) => hour.textContent === "08:00");
+    expect(eight.style.top).toBe(`${strip + 52}px`);
+    // The 11:00 event sits four hours below the strip.
+    expect(grid.querySelector('[data-event-id="event-1"]').style.top).toBe(`${strip + 4 * 52}px`);
+  });
+
   test("with phone metrics all-day rows are 32px, and the bars are told so", () => {
     const grid = draw({ events: trip, metrics: metricsFor(true) });
     expect(grid.querySelector(".cal-allday").getAttribute("style")).toContain("repeat(1, 32px)");

@@ -168,6 +168,20 @@ describe("the calendar's z-index ladder", () => {
   });
 });
 
+describe("the calendar's touch targets on a phone", () => {
+  const inPhoneQuery = (name) =>
+    where(rules(component("calendar-phone.css")), name).filter((r) => r.at.some((a) => a.includes(PHONE)));
+
+  test.each([
+    [".cal-head", "height"],
+    [".cal-skeleton", "padding-top"],
+    [".cal-night", "height"],
+  ])("%s is given 44px", (name, property) => {
+    const values = inPhoneQuery(name).map((r) => decl(r.body, property)).filter(Boolean);
+    expect(values).toEqual(["44px"]);
+  });
+});
+
 describe("the phone, views and touch stylesheets", () => {
   test.each(NEW)("%s exists and stays under 650 lines", (file) => {
     expect(existsSync(resolve(cssDir, "components", file))).toBe(true);

@@ -6,8 +6,9 @@
  * The layout never depends on this: CSS shows the phone or the desktop
  * chrome. The hook reads `this.phone` for what only it does: the first
  * request (`calendar:ready` carries `phone`), a week asked for on a phone
- * (drawn as three days at once, as the server will answer), and the
- * overlays' placement (`sheetMode()`). A width that crosses the boundary (a
+ * (drawn as three days at once, as the server will answer), the sizes the
+ * time grid is drawn at (`metricsFor`), and the overlays' placement
+ * (`sheetMode()`). A width that crosses the boundary (a
  * rotation, a resized window) is reported as `calendar:viewport` once it
  * has settled; the server answers with the period it now shows.
  */
@@ -49,10 +50,9 @@ export const ViewportMixin = {
     this.placeQuickCreate();
     this.pushEventTo(this.el, "calendar:viewport", { phone });
     // The cache holds the three days; the server's answer confirms them.
-    if (phone && this.view === "week" && !this.pending) {
-      this.view = "three_day";
-      this.render();
-    }
+    if (phone && this.view === "week" && !this.pending) this.view = "three_day";
+    // The grid's event, all-day and folded-night sizes follow the width.
+    this.render();
   },
 
   // iOS leaves position: fixed elements behind the on-screen keyboard. The

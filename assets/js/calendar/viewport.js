@@ -4,6 +4,8 @@
  * layout itself is chosen by CSS; scripts read this only to tell the server,
  * which picks the view, and to place overlays.
  */
+import { NIGHT_STRIP } from "./time.js";
+
 export const PHONE_QUERY = "(width < 40rem)";
 
 export function isPhone(win = typeof window === "undefined" ? undefined : window) {
@@ -19,10 +21,11 @@ export function isCoarse(win = typeof window === "undefined" ? undefined : windo
   return typeof win?.matchMedia === "function" && win.matchMedia(COARSE_QUERY).matches === true;
 }
 
-// Event and all-day sizes for the time grid. A phone's are taller, so a short
-// event or an all-day bar is a thumb-sized target.
-const PHONE_METRICS = Object.freeze({ minEventHeight: 24, allDayRow: 32 });
-const WIDE_METRICS = Object.freeze({ minEventHeight: 20, allDayRow: 22 });
+// Event, all-day and folded-night sizes for the time grid. A phone's are
+// taller: a short event or an all-day bar is easier to hit, and the night's
+// buttons are a full 44px.
+const PHONE_METRICS = Object.freeze({ minEventHeight: 24, allDayRow: 32, nightStrip: 44 });
+const WIDE_METRICS = Object.freeze({ minEventHeight: 20, allDayRow: 22, nightStrip: NIGHT_STRIP });
 
 export function metricsFor(phone) {
   return phone ? PHONE_METRICS : WIDE_METRICS;

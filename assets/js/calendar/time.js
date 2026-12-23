@@ -15,7 +15,7 @@
  */
 export const MINUTES_PER_DAY = 1440;
 export const NIGHT_END = 420; // 07:00, where the folded night strip ends
-export const NIGHT_STRIP = 28; // px the folded night occupies
+export const NIGHT_STRIP = 28; // px the folded night occupies, unless the view asks for more
 export const HOUR_HEIGHT = { comfortable: 52, compact: 38 };
 
 const MS_PER_DAY = 86_400_000;
@@ -128,27 +128,28 @@ export function shiftPeriod(view, iso, direction) {
 
 /**
  * Vertical scale of the time grid. Folded, everything before 07:00 shares one
- * strip of NIGHT_STRIP pixels and the hours start below it.
+ * strip of `nightStrip` pixels (metricsFor in viewport.js sizes it by width)
+ * and the hours start below it. `strip` is the height drawn: 0 unfolded.
  */
-export function makeScale(hourHeight, foldNight) {
+export function makeScale(hourHeight, foldNight, nightStrip = NIGHT_STRIP) {
   const yOf = (minute) =>
     foldNight
       ? minute <= NIGHT_END
-        ? (minute / NIGHT_END) * NIGHT_STRIP
-        : NIGHT_STRIP + ((minute - NIGHT_END) / 60) * hourHeight
+        ? (minute / NIGHT_END) * nightStrip
+        : nightStrip + ((minute - NIGHT_END) / 60) * hourHeight
       : (minute / 60) * hourHeight;
 
   // The minute at `y` pixels from the day's top, within the day.
   const minuteOf = (y) => {
     const minute = foldNight
-      ? y <= NIGHT_STRIP
-        ? (y / NIGHT_STRIP) * NIGHT_END
-        : NIGHT_END + ((y - NIGHT_STRIP) / hourHeight) * 60
+      ? y <= nightStrip
+        ? (y / nightStrip) * NIGHT_END
+        : NIGHT_END + ((y - nightStrip) / hourHeight) * 60
       : (y / hourHeight) * 60;
     return Math.min(MINUTES_PER_DAY, Math.max(0, minute));
   };
 
-  return { hourHeight, foldNight, firstMinute: foldNight ? NIGHT_END : 0, yOf, minuteOf, height: yOf(MINUTES_PER_DAY) };
+  return { hourHeight, foldNight, strip: foldNight ? nightStrip : 0, firstMinute: foldNight ? NIGHT_END : 0, yOf, minuteOf, height: yOf(MINUTES_PER_DAY) };
 }
 
 export function formatMinutes(minute, timeFormat) {
