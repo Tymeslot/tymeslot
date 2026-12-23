@@ -259,6 +259,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
       |> assign(:target_calendar_status, :ok)
       |> assign(:selected_target_calendar_id, nil)
       |> Validation.clear_error(:calendar_integration)
+      |> Autosave.await_companion()
 
     {:noreply, socket}
   end

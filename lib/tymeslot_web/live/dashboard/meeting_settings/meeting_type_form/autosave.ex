@@ -21,7 +21,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   | `:unsaved`    | "Unsaved changes"                           | Form is valid but in-flight (e.g. invalid-form pre-save). |
   | `:incomplete` | "Complete the form to save"                 | A required companion field is not yet set (video          |
   |               |                                             | provider or target calendar absent, or no price entered   |
-  |               |                                             | yet when payment is required). Not a failure: the form    |
+  |               |                                             | yet when payment is required), or the chosen account has  |
+  |               |                                             | no calendar to write to. Not a failure: the form          |
   |               |                                             | is legitimately in progress.                              |
   | `:throttled`  | "Too many changes - saving shortly…"        | Rate limit hit. A retry is automatically scheduled.       |
   | `:error`      | "Couldn't save changes"                     | The save was refused. Either the organiser's own input    |
@@ -55,6 +56,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   def maybe_run(%{assigns: %{is_edit: true}} = socket), do: run(socket)
   def maybe_run(socket), do: socket
 
+  @doc """
+  Shows an edited meeting type as incomplete, for a change that cannot be
+  saved until the organiser fills in the field that goes with it. A save
+  attempt would be refused and still spend the rate limit.
+  """
+  @spec await_companion(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def await_companion(%{assigns: %{is_edit: true}} = socket),
+    do: assign(socket, :save_status, :incomplete)
+
+  def await_companion(socket), do: socket
+
   defp run(socket) do
     case RateLimiter.check(:meeting_type_autosave, socket.assigns.current_user.id) do
       :ok ->
@@ -81,8 +93,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   # per-field validators that already drive inline display.
   #
   # Companion-field-not-yet-set errors (:video_integration_required,
-  # :target_calendar_required) and a price_cents error while no price has been
-  # entered after enabling payment are expected incomplete states: the form is
+  # :target_calendar_required, :no_writable_calendars) and a price_cents error
+  # while no price has been entered after enabling payment are expected
+  # incomplete states: the form is
   # legitimately in progress and no alarming error indicator should show.
   #
   # An entered price the changeset refuses is shown as :error with its message
@@ -117,10 +130,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   end
 
   # Companion-field missing — video provider not yet chosen after switching to
-  # video mode, or target calendar not yet chosen after changing the integration.
+  # video mode, or target calendar not yet chosen after changing the integration
+  # (or not choosable, the new account having none Tymeslot can write to).
   # Surface as :incomplete (guidance), not :error.
   defp apply_result({:error, reason}, socket)
-       when reason in [:video_integration_required, :target_calendar_required] do
+       when reason in [
+              :video_integration_required,
+              :target_calendar_required,
+              :no_writable_calendars
+            ] do
     assign(socket, :save_status, :incomplete)
   end
 
