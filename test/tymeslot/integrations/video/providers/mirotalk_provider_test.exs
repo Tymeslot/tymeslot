@@ -231,106 +231,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
     end
   end
 
-  describe "generate_secure_token/5" do
-    test "generates JWT token with correct structure" do
-      config = %{api_key: "test_secret"}
-      room_id = "room123"
-      user_name = "John Doe"
-      role = "admin"
-      meeting_time = DateTime.add(DateTime.utc_now(), 3600, :second)
-
-      token =
-        JoinUrlBuilder.generate_secure_token(config, room_id, user_name, role, meeting_time)
-
-      # JWT has 3 parts separated by dots
-      parts = String.split(token, ".")
-      assert length(parts) == 3
-
-      # Decode header and verify algorithm
-      [header_b64, payload_b64, _jwt_signature] = parts
-      {:ok, header_json} = Base.url_decode64(header_b64, padding: false)
-      header = Jason.decode!(header_json)
-
-      assert header["alg"] == "HS256"
-      assert header["typ"] == "JWT"
-
-      # Decode payload and verify claims
-      {:ok, payload_json} = Base.url_decode64(payload_b64, padding: false)
-      payload = Jason.decode!(payload_json)
-
-      assert payload["room"] == room_id
-      assert payload["user"] == user_name
-      assert payload["role"] == role
-      assert payload["exp"] == DateTime.to_unix(meeting_time)
-      # jti is a UUID v4, making each issued token individually revocable.
-      assert payload["jti"] =~
-               ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/
-    end
-
-    test "sanitizes user name in token payload" do
-      config = %{api_key: "test_secret"}
-      meeting_time = DateTime.utc_now()
-
-      token =
-        JoinUrlBuilder.generate_secure_token(
-          config,
-          "room123",
-          "John<script>",
-          "guest",
-          meeting_time
-        )
-
-      [_header, payload_b64, _jwt_signature] = String.split(token, ".")
-      {:ok, payload_json} = Base.url_decode64(payload_b64, padding: false)
-      payload = Jason.decode!(payload_json)
-
-      assert payload["user"] == "Johnscript"
-    end
-  end
-
-  describe "create_secure_direct_join_url/5" do
-    test "creates secure join URL with token for organizer" do
-      config = %{base_url: "https://mirotalk.example.com", api_key: "test_key"}
-      room_id = "room123"
-      participant_name = "John Doe"
-      role = "organizer"
-      meeting_time = DateTime.add(DateTime.utc_now(), 3600, :second)
-
-      url =
-        JoinUrlBuilder.create_secure_direct_join_url(
-          config,
-          room_id,
-          participant_name,
-          role,
-          meeting_time
-        )
-
-      assert String.starts_with?(url, "https://mirotalk.example.com/join?")
-      assert String.contains?(url, "room=room123")
-      assert String.contains?(url, "role=admin")
-      assert String.contains?(url, "screen=1")
-      assert String.contains?(url, "token=")
-      assert String.contains?(url, "exp=#{DateTime.to_unix(meeting_time)}")
-    end
-
-    test "creates secure join URL with token for attendee" do
-      config = %{base_url: "https://mirotalk.example.com", api_key: "test_key"}
-      meeting_time = DateTime.utc_now()
-
-      url =
-        JoinUrlBuilder.create_secure_direct_join_url(
-          config,
-          "room123",
-          "Guest User",
-          "attendee",
-          meeting_time
-        )
-
-      assert String.contains?(url, "role=guest")
-      assert String.contains?(url, "screen=0")
-    end
-  end
-
   describe "create_meeting_room/1" do
     test "successfully creates a meeting room" do
       config = %{api_key: "test_key", base_url: "https://mirotalk.example.com"}
@@ -426,7 +326,9 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
       assert join_url == "https://mirotalk.example.com/join/room123?token=abc"
     end
 
-    test "falls back to manual URL generation if API fails" do
+    # A link signed here would be refused by the server, which signs tokens with
+    # a key of its own; on an error the caller hands out the room's address.
+    test "returns the error if the API fails" do
       room_data = %{
         room_id: "room123",
         provider_config: %{base_url: "https://mirotalk.example.com", api_key: "test_key"}
@@ -437,7 +339,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
         {:ok, %Req.Response{status: 500, body: "Error"}}
       end)
 
-      assert {:ok, join_url} =
+      assert {:error, {:http_error, 500, _message}} =
                MiroTalkProvider.create_join_url(
                  room_data,
                  "John Doe",
@@ -445,10 +347,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProviderTest do
                  "attendee",
                  DateTime.utc_now()
                )
-
-      assert String.contains?(join_url, "/join?")
-      assert String.contains?(join_url, "room=room123")
-      assert String.contains?(join_url, "token=")
     end
   end
 end

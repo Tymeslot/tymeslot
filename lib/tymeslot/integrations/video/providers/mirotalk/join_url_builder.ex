@@ -2,14 +2,12 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.JoinUrlBuilder do
   @moduledoc """
   Builds join URLs for MiroTalk P2P video conferencing sessions.
 
-  Supports two strategies:
-  - API-based generation via the MiroTalk `/api/v1/join` endpoint
-  - Direct URL construction with an HMAC-signed JWT token
+  They come from the MiroTalk `/api/v1/join` endpoint: the server signs a
+  join token with a key only it holds, so one cannot be built here.
   """
 
   require Logger
 
-  alias Ecto.UUID
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
@@ -56,72 +54,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalk.JoinUrlBuilder do
         Config.http_client_module().post(url, body, headers, SsrfOptions.request_options())
       end)
     )
-  end
-
-  # ---------------------------------------------------------------------------
-  # Direct URL construction
-  # ---------------------------------------------------------------------------
-
-  @doc """
-  Builds a direct join URL with an HMAC-signed JWT token for secure access.
-  """
-  @spec create_secure_direct_join_url(config(), String.t(), String.t(), String.t(), DateTime.t()) ::
-          String.t()
-  def create_secure_direct_join_url(config, room_id, participant_name, role, meeting_time) do
-    base_url = "#{Map.get(config, :base_url)}/join"
-    mirotalk_role = map_role(role)
-    token = generate_secure_token(config, room_id, participant_name, mirotalk_role, meeting_time)
-    sanitized_name = sanitize_input(participant_name)
-
-    params = %{
-      room: room_id,
-      name: sanitized_name,
-      role: mirotalk_role,
-      token: token,
-      audio: 1,
-      video: 1,
-      screen: if(mirotalk_role == "admin", do: 1, else: 0),
-      hide: 0,
-      notify: 1,
-      exp: DateTime.to_unix(meeting_time)
-    }
-
-    query_string = URI.encode_query(params)
-    "#{base_url}?#{query_string}"
-  end
-
-  # ---------------------------------------------------------------------------
-  # Token generation
-  # ---------------------------------------------------------------------------
-
-  @doc """
-  Generates an HMAC-SHA256 signed JWT token for MiroTalk room access.
-  """
-  @spec generate_secure_token(config(), String.t(), String.t(), String.t(), DateTime.t()) ::
-          String.t()
-  def generate_secure_token(config, room_id, user_name, role, meeting_time) do
-    secret = Map.get(config, :api_key)
-
-    header = %{alg: "HS256", typ: "JWT"}
-
-    payload = %{
-      room: room_id,
-      user: sanitize_input(user_name),
-      role: role,
-      exp: DateTime.to_unix(meeting_time),
-      iat: DateTime.to_unix(DateTime.utc_now()),
-      jti: UUID.generate()
-    }
-
-    encoded_header = header |> Jason.encode!() |> Base.url_encode64(padding: false)
-    encoded_payload = payload |> Jason.encode!() |> Base.url_encode64(padding: false)
-
-    signing_input = encoded_header <> "." <> encoded_payload
-
-    signature =
-      Base.url_encode64(:crypto.mac(:hmac, :sha256, secret, signing_input), padding: false)
-
-    encoded_header <> "." <> encoded_payload <> "." <> signature
   end
 
   # ---------------------------------------------------------------------------
