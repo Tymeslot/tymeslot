@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   alias Ecto.UUID
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
+  alias Tymeslot.MeetingTypes.SlugRules
 
   # The name and description are translated when seeded (see `templates/0`),
   # so they are stored in the sign-up's language.
@@ -73,13 +74,15 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   end
 
   # A new account has no calendar yet, so the defaults carry no booking
-  # calendar.
+  # calendar. They are inserted without the changeset, so the slug a
+  # translated name may need is given here.
   defp default_meeting_type_templates(user_id, now) do
     templates()
     |> Enum.with_index()
     |> Enum.map(fn {template, sort_order} ->
       Map.merge(template, %{
         user_id: user_id,
+        slug: SlugRules.slug_for_unspellable(template.name),
         sort_order: sort_order,
         is_active: true,
         allow_video: false,

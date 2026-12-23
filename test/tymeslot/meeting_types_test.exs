@@ -191,9 +191,25 @@ defmodule Tymeslot.MeetingTypesTest do
              )
     end
 
-    # No catalogue carries a translation of the name yet, so a non-English
-    # locale stores the English msgid; this pins that the name goes through
-    # the gettext lookup at seed time, in the sign-up's locale.
+    test "gives the default an address in every language the app is in" do
+      unaddressed =
+        Enum.filter(Gettext.known_locales(TymeslotWeb.Gettext), fn locale ->
+          user = insert(:user)
+
+          Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
+            :ok = MeetingTypes.seed_default_meeting_types(user.id)
+          end)
+
+          [type] = MeetingTypes.get_all_meeting_types(user.id)
+
+          MeetingTypes.find_by_slug(user.id, MeetingTypes.effective_slug(type)) == nil or
+            MeetingTypes.effective_slug(type) == ""
+        end)
+
+      assert "uk" in Gettext.known_locales(TymeslotWeb.Gettext)
+      assert unaddressed == []
+    end
+
     test "stores the name and description as looked up in the seeding locale" do
       user = insert(:user)
 

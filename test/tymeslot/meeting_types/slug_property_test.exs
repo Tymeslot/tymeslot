@@ -56,8 +56,9 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
     end
 
     test "returns empty string when no custom slug is set and name is unicode-only" do
-      # effective_slug/1 does NOT guard against an empty name-derived slug;
-      # the guard lives in InputValidation.validate_meeting_name/2.
+      # effective_slug/1 does NOT guard against an empty name-derived slug:
+      # whatever saves such a type gives it a custom one
+      # (`SlugRules.slug_for_unspellable/1`).
       mt = %{slug: nil, name: "🎯"}
       assert Slugs.effective_slug(mt) == ""
     end
@@ -85,6 +86,11 @@ defmodule Tymeslot.MeetingTypes.SlugPropertyTest do
       unicode_name = String.duplicate("🎯", 10)
       assert {:error, %{name: msg}} = InputValidation.validate_field(:name, unicode_name, %{})
       assert msg =~ "letter or number"
+    end
+
+    test "accepts a Cyrillic-only name, whose slug is its transliteration" do
+      assert {:ok, name} = InputValidation.validate_field(:name, "Консультація", %{})
+      assert Slugs.to_slug(%{name: name}) == "konsultatsiia"
     end
 
     test "accepts a name that mixes ASCII with unicode (ASCII chars survive slugification)" do
