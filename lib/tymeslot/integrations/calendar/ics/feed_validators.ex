@@ -5,9 +5,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedValidators do
   unchanged feed parses and writes nothing.
 
   An entry lasts a day, however often the feed is found unchanged, which makes
-  the sync read the feed in full once a day. It has to: the sync window moves
-  on, so an unchanged feed still gains events that enter it and occurrences of
-  its recurring ones.
+  the sync read the feed in full once a day. It has to: the range its recurring
+  events are expanded over moves on, so an unchanged feed still gains
+  occurrences of them.
 
   Held in memory on each node, so a restart costs one full read per feed. The
   URL is part of the key, as a digest since it is a credential, so a

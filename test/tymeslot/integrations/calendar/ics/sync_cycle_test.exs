@@ -100,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
     long_ago
   end
 
-  # Everything cached, inside the sync window or not.
+  # Everything cached, however far away.
   defp cached(integration) do
     ProviderCalendarEventQueries.list_for_range(
       [integration.id],
@@ -183,13 +183,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
     end
   end
 
-  describe "the sync window" do
+  describe "the range cached" do
     setup do
       {range_start, range_end} = Sync.window()
       %{range_start: DateTime.truncate(range_start, :second), range_end: range_end}
     end
 
-    test "keeps what overlaps it and leaves out what does not", ctx do
+    test "leaves out only what ended before the sync window, however far ahead the rest", ctx do
       %{integration: integration, range_start: from, range_end: to} = ctx
       first_day = DateTime.to_date(from)
       hours = &DateTime.add(&1, &2, :hour)
@@ -208,7 +208,28 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycleTest do
       assert :ok = SyncCycle.run(integration)
 
       assert cached_uids(integration) ==
-               ["inside@example.com", "running-day@example.com", "running@example.com"]
+               [
+                 "beyond@example.com",
+                 "inside@example.com",
+                 "running-day@example.com",
+                 "running@example.com"
+               ]
+    end
+
+    test "counts events beyond the sync window as cached ones", ctx do
+      %{integration: integration, range_end: to} = ctx
+      far = to |> DateTime.add(30, :day) |> DateTime.truncate(:second)
+
+      stub_conditional_feed(feed_of([{"far@example.com", far, DateTime.add(far, 1, :hour)}]))
+
+      assert :ok = SyncCycle.run(integration)
+      assert :ok = SyncCycle.run(integration)
+      assert_received {:requested, []}
+      assert_received {:requested, [~s("v1")]}
+
+      stub_feed(feed([]))
+      assert {:error, :empty_feed_with_populated_cache} = SyncCycle.run(integration)
+      assert cached_uids(integration) == ["far@example.com"]
     end
 
     test "leaves the nightly prune nothing to delete", ctx do
