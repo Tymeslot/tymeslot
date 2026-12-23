@@ -35,6 +35,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
+  alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.HealthCheck.Monitor
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -315,6 +316,12 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
   end
 
   describe "guards against emptying the cache" do
+    defp switch_off_and_on(integration) do
+      for _off_then_on <- 1..2,
+          do:
+            {:ok, _toggled} = OwnerActions.toggle_integration(integration.user_id, integration.id)
+    end
+
     test "refuses to report a booked mailbox as free when no busy time comes back", %{
       integration: integration
     } do
@@ -345,6 +352,36 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
       assert {:error, {:empty_feed_with_populated_cache, "display_only"}} = run(integration)
 
       assert [_item] = grid_rows(integration)
+    end
+
+    test "believes an empty mailbox once it has been switched off and on", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+      switch_off_and_on(integration)
+      age_last_full_sync(integration)
+
+      stub_full_sync(intervals: [], find_item: ExchangeFixtures.empty_find_item_response())
+      assert :ok = run(integration)
+      assert availability_events(integration) == []
+      assert grid_rows(integration) == []
+    end
+
+    test "keeps the busy time stored since it was switched on, though no sync has completed", %{
+      integration: integration
+    } do
+      stub_full_sync()
+      assert :ok = run(integration)
+      switch_off_and_on(integration)
+      age_last_full_sync(integration)
+
+      stub_full_sync(find_item: "not an answer")
+      refute run(integration) == :ok
+
+      stub_full_sync(intervals: [])
+      assert {:error, {:empty_feed_with_populated_cache, "busy_only"}} = run(integration)
+      assert [_busy] = availability_events(integration)
     end
 
     test "an empty free/busy response does not stop the grid half being judged on its own", %{

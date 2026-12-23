@@ -4,7 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.ResumedCalendarTest do
   nothing and shows nowhere. Switched on again it is synced at once, and one
   whose availability is read from the cache (a subscribed feed, Exchange)
   blocks from that moment with the events it last held, however long it was
-  off and whether or not the sync gets through.
+  off, until a sync gets through.
   """
 
   use Tymeslot.DataCase, async: true
@@ -16,7 +16,10 @@ defmodule Tymeslot.Integrations.Calendar.ResumedCalendarTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.Agenda
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.Orchestrator
@@ -27,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.ResumedCalendarTest do
   alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
+  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
@@ -141,6 +145,94 @@ defmodule Tymeslot.Integrations.Calendar.ResumedCalendarTest do
         assert args["calendar_integration_id"] == integration.id
       end
     end
+  end
+
+  describe "a source that is empty when its calendar is switched on again" do
+    setup ctx do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+
+      integration =
+        insert(:calendar_integration,
+          user: ctx.user,
+          provider: "ics_url",
+          base_url: "https://feeds.example.com",
+          username_encrypted: nil,
+          password_encrypted: nil,
+          subscription_url_encrypted: Encryption.encrypt("https://feeds.example.com/a.ics")
+        )
+
+      stub_feed(200, feed([ctx.date]))
+      assert :ok = sweep(integration)
+      refute "2:00 PM" in offered_times(ctx)
+
+      %{integration: integration}
+    end
+
+    test "frees the times, also when the first sync after it fails", ctx do
+      %{integration: integration} = ctx
+      switch_off_and_on(ctx.user, integration)
+
+      stub_feed(503, "")
+      assert {:error, {:http_status, 503}} = sweep(integration)
+      refute "2:00 PM" in offered_times(ctx)
+
+      stub_feed(200, feed([]))
+      assert :ok = sweep(integration)
+      assert cached(integration) == []
+      assert "2:00 PM" in offered_times(ctx)
+    end
+
+    test "is believed only until a sync has got through", ctx do
+      %{integration: integration} = ctx
+      switch_off_and_on(ctx.user, integration)
+
+      # The sync asked for when it was switched on.
+      [%{args: args}] = all_enqueued(worker: SyncIcsCalendarWorker)
+      assert :ok = perform_job(SyncIcsCalendarWorker, args)
+
+      stub_feed(200, feed([]))
+      assert {:error, :empty_feed_with_populated_cache} = sweep(integration)
+      refute "2:00 PM" in offered_times(ctx)
+    end
+
+    test "is not believed for a calendar that stayed on", ctx do
+      stub_feed(200, feed([]))
+      assert {:error, :empty_feed_with_populated_cache} = sweep(ctx.integration)
+      refute "2:00 PM" in offered_times(ctx)
+    end
+  end
+
+  defp switch_off_and_on(user, integration) do
+    assert {:ok, %{is_active: false}} = toggle(user, integration)
+    assert {:ok, %{is_active: true}} = toggle(user, integration)
+  end
+
+  # As the scheduled sweep starts it, with nothing saying who asked.
+  defp sweep(integration),
+    do: perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+
+  defp stub_feed(status, body) do
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      conn |> Conn.put_resp_content_type("text/calendar") |> Conn.send_resp(status, body)
+    end)
+  end
+
+  defp feed(dates) do
+    events =
+      for date <- dates do
+        day = Calendar.strftime(date, "%Y%m%d")
+
+        """
+        BEGIN:VEVENT
+        UID:#{day}@example.com
+        DTSTART:#{day}T140000Z
+        DTEND:#{day}T143000Z
+        SUMMARY:Dentist
+        END:VEVENT
+        """
+      end
+
+    "BEGIN:VCALENDAR\nVERSION:2.0\n#{events}END:VCALENDAR\n"
   end
 
   defp assert_blocks_and_shows(ctx) do

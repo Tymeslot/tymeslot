@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
 
   import Ecto.Changeset
   alias Tymeslot.ChangesetValidators.URL, as: URLValidator
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.EventColour
@@ -57,6 +58,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           verify_ssl: boolean(),
           is_active: boolean(),
           paused_by_system_at: DateTime.t() | nil,
+          switched_on_at: DateTime.t() | nil,
           all_events_busy: boolean(),
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
@@ -124,6 +126,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # reconnects it or switches it off; see `SystemPause`. The row stays
     # active meanwhile. Never cast.
     field(:paused_by_system_at, :utc_datetime)
+    # When the owner last switched the calendar back on; nil for one never
+    # switched off. Its cached events may date from before
+    # (`Sync.refuse_empty_over_populated/4`). Never cast.
+    field(:switched_on_at, :utc_datetime_usec)
     # A subscription (`ics_url`) whose events all block availability, even
     # those its feed marks free: holiday feeds mark every event that way. Read
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
@@ -479,7 +485,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
 
   @doc """
   Changeset for flipping `is_active`, which ends a pause by the system
-  (`SystemPause`) either way.
+  (`SystemPause`) either way, and records when the calendar was switched on.
 
   Carries the same uniqueness declarations as `changeset/2`, because both
   partial indexes are predicated on `is_active = true`: reactivating a row moves
@@ -491,6 +497,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   def activation_changeset(%__MODULE__{} = integration, is_active) do
     integration
     |> change(%{is_active: is_active, paused_by_system_at: nil})
+    |> stamp_switched_on(is_active)
     |> unique_constraint([:user_id, :provider, :provider_account_id],
       name: @account_index,
       message: dgettext_noop("errors", "an integration for this account already exists")
@@ -500,6 +507,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       message: dgettext_noop("errors", "an integration for this provider already exists")
     )
   end
+
+  defp stamp_switched_on(changeset, true),
+    do: put_change(changeset, :switched_on_at, Clock.utc_now())
+
+  defp stamp_switched_on(changeset, false), do: changeset
 
   @doc """
   Changeset for the state the application itself records on an integration:
