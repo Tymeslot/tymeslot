@@ -308,8 +308,9 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   The job also carries the time `meeting` moved to and the status the move
   left it in, so a notice overtaken by a later move, a cancellation or a
   pending reschedule request is dropped rather than sent with times it never
-  announced. `moved_by: :host` in `opts` marks a move the host made in their
-  own calendar, which the organiser's copy then says.
+  announced. `opts` say who moved it when that was the host, for the
+  organiser's copy: `moved_by: :host` for a move in their own calendar,
+  `acted_by: :host` for one in Tymeslot. Any other `acted_by` is left out.
   """
   @spec schedule_reschedule_emails(
           %{id: term(), start_time: DateTime.t(), status: MeetingState.status()},
@@ -325,6 +326,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     }
     |> maybe_put_original(original)
     |> maybe_put_moved_by(Keyword.get(opts, :moved_by))
+    |> maybe_put_acted_by(Keyword.get(opts, :acted_by))
     |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(meeting_id: meeting.id)
     |> Helpers.ok()
@@ -332,6 +334,9 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
 
   defp maybe_put_moved_by(args, :host), do: Map.put(args, "moved_by", "host")
   defp maybe_put_moved_by(args, nil), do: args
+
+  defp maybe_put_acted_by(args, :host), do: Map.put(args, "acted_by", "host")
+  defp maybe_put_acted_by(args, _other), do: args
 
   defp maybe_put_original(args, nil), do: args
 

@@ -114,7 +114,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
     original = Map.get(args, "original")
     # The same payload for any view of the meeting: a guest with a language
     # and timezone of their own is told in those.
-    build = &(&1 |> content(original) |> put_moved_by(args["moved_by"]))
+    build = &(&1 |> content(original) |> Map.merge(moved_by_host(args)))
     content = build.(meeting)
     service = Config.email_service_module()
 
@@ -165,11 +165,13 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
     })
   end
 
-  # A move the host made in their own calendar
-  # (`Tymeslot.Bookings.FollowCalendar.execute/4`): the organiser's copy
-  # says so rather than naming the attendee.
-  defp put_moved_by(content, "host"), do: Map.put(content, :moved_by, :host)
-  defp put_moved_by(content, _attendee), do: content
+  # A move the host made, in their own calendar
+  # (`Tymeslot.Bookings.FollowCalendar.execute/4`) or in Tymeslot
+  # (`Tymeslot.Bookings.Reschedule.execute/4`): the organiser's copy says so
+  # rather than naming the attendee.
+  defp moved_by_host(%{"moved_by" => "host"}), do: %{moved_by: :host}
+  defp moved_by_host(%{"acted_by" => "host"}), do: %{acted_by: :host}
+  defp moved_by_host(_attendee), do: %{}
 
   defp parse_datetime(iso) when is_binary(iso) do
     {:ok, datetime, _offset} = DateTime.from_iso8601(iso)

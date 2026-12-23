@@ -532,6 +532,10 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
   defp organizer_moved_line(%{host_managed: true}),
     do: dgettext("emails_booking", "You moved this meeting.")
 
+  # The host used the booking's public link while signed in.
+  defp organizer_moved_line(%{acted_by: :host}),
+    do: dgettext("emails_booking", "You moved this meeting.")
+
   defp organizer_moved_line(appointment_details) do
     dgettext("emails_booking", "%{name} has moved your meeting.",
       name: appointment_details.attendee_name

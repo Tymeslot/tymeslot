@@ -19,7 +19,7 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
       moved the meeting onto a video location it has no room for yet. `opts`
       are the reschedule emails' options, passed on to
       `Events.meeting_rescheduled/3` (`moved_by: :host` for a move the host
-      made in their own calendar). Nothing on the
+      made in their own calendar, `acted_by:` for who moved it). Nothing on the
       meeting records that a reschedule was announced, and `announced_at` is
       the booking's claim, not this one's, so the job itself has to know when
       it no longer owes the event (see `deliver/3`).
@@ -56,8 +56,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
   @doc """
   The reschedule announcement for a meeting moved from `original` to `updated`.
-  `opts` are passed on to the reschedule emails (`moved_by: :host`) and the
-  chat messages (`acted_by:`).
+  `opts` are passed on to the reschedule emails (`moved_by:` and
+  `acted_by:`) and the chat messages (`acted_by:`).
   """
   @spec rescheduled(MeetingSchema.t(), MeetingSchema.t(), reschedule_opts()) :: rescheduled()
   def rescheduled(
