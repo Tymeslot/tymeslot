@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Live.Shared.RateLimit
+  alias TymeslotWeb.Themes.Core.MeetingManagement
 
   @confirmations %{"cancel_all" => :cancel_all, "withdraw" => :withdraw}
 
@@ -141,9 +142,15 @@ defmodule TymeslotWeb.Themes.Core.SeriesManagement do
   # answered meanwhile leaves the series as they left it, and the page says
   # so with the sessions as they now stand.
   defp cancel_remaining(socket, outcome) do
+    series = socket.assigns.series
+
     with_rate_limit(socket, fn ->
-      socket.assigns.series
-      |> BookingSeries.cancel_remaining(caller: :attendee, expect: expected(outcome))
+      series
+      |> BookingSeries.cancel_remaining(
+        caller: :attendee,
+        acted_by: MeetingManagement.acted_by(socket, series),
+        expect: expected(outcome)
+      )
       |> settle(socket, outcome)
     end)
   end

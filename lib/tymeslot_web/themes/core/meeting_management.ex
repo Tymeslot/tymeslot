@@ -173,11 +173,16 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
     end
   end
 
-  # The organiser's own reminder carries this page's link too.
-  defp acted_by(%{assigns: %{viewer_user_id: id}}, %{organizer_user_id: id}) when is_integer(id),
+  @doc """
+  Who acts on `booking` (a meeting or a series) through its own page: its
+  organiser when signed in, whose reminder email carries the link too, else
+  the attendee.
+  """
+  @spec acted_by(Phoenix.LiveView.Socket.t(), map()) :: :host | :attendee
+  def acted_by(%{assigns: %{viewer_user_id: id}}, %{organizer_user_id: id}) when is_integer(id),
     do: :host
 
-  defp acted_by(_socket, _meeting), do: :attendee
+  def acted_by(_socket, _booking), do: :attendee
 
   @doc "Assigns action-specific data to the socket (e.g. duration for reschedule)."
   @spec assign_action_specific_data(Phoenix.LiveView.Socket.t(), atom(), map(), map()) ::

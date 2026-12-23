@@ -216,7 +216,9 @@ defmodule Tymeslot.Bookings.Cancel do
 
     announce? = announce? and announces_withdrawal?(meeting)
 
-    with {:ok, released} <- withdraw(meeting, []),
+    withdrawn_by = if acted_by == :host, do: :organizer, else: :attendee
+
+    with {:ok, released} <- withdraw(meeting, withdrawn_by: withdrawn_by),
          :ok <- maybe_announce(released, announce?, acted_by) do
       {:ok, released}
     else

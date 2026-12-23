@@ -96,8 +96,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   `extra_changes` lets `Bookings.Cancel` record why (e.g. an external
   calendar deletion) without this module knowing about that reason itself,
   and say who withdrew it: `withdrawn_by: :calendar` for an external
-  deletion, which a series is told as the host's cancellation, and the
-  default `:attendee` otherwise.
+  deletion and `:organizer` for the host, both of which a series is told as
+  the host's cancellation, and the default `:attendee` otherwise.
   Notification is deliberately not sent from here: `Bookings.Cancel` sends
   its own ordinary cancellation email for every exit it owns, and decline/
   expire's host-facing wording would be wrong for a withdrawal.
