@@ -33,7 +33,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
   alias TymeslotWeb.Themes.Shared.PackageParts
 
   attr :package, :boolean, required: true
-  attr :dates_booked, :boolean, required: true
+  attr :dates_lock, :atom, required: true, doc: "`PackageDates.lock/2`'s answer"
   attr :package_conflict, :string, required: true
   attr :errors, :list, required: true
   attr :default_length, :integer, required: true
@@ -54,14 +54,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
       assign(
         assigns,
         :status,
-        if(assigns.package, do: PackageHandlers.status(assigns.sessions, assigns.dates_booked))
+        if(assigns.package, do: PackageHandlers.status(assigns.sessions, assigns.dates_lock))
       )
 
     ~H"""
     <div class="space-y-4">
       <PackageChoice.package_choice
         package={@package}
-        dates_booked={@dates_booked}
+        dates_lock={@dates_lock}
         conflict={@package_conflict}
         errors={@errors}
         form_id={@form_id}
@@ -105,6 +105,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
             {dgettext("dashboard_meeting_fixed_dates", "%{taken} of %{capacity} seats taken",
               taken: session.seats_taken,
               capacity: session.capacity
+            )}
+          </span>
+          <span
+            :if={session.seats_held > 0 and not session.past?}
+            class="text-tymeslot-600"
+            data-testid="session-seats-held"
+          >
+            {dngettext(
+              "dashboard_meeting_fixed_dates",
+              "%{count} seat on hold",
+              "%{count} seats on hold",
+              session.seats_held
             )}
           </span>
           <span
@@ -183,7 +195,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
                 data-testid="edit-session-button"
               />
               <Buttons.icon_button
-                :if={@status != :booked}
+                :if={@status not in [:booked, :held]}
                 icon="hero-x-mark"
                 variant={:danger}
                 size={:sm}
@@ -200,7 +212,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEdit
       <.clock_change_notice notice={@session_notice} testid="session-clock-change" />
 
       <div
-        :if={@status not in [:booked, :started]}
+        :if={@status not in [:booked, :held, :started]}
         class="flex flex-wrap items-end gap-3"
         data-testid="new-session"
       >

@@ -349,3 +349,21 @@ msgstr "Ці ліміти не стосуються пакета. Кількіс
 #, elixir-autogen, elixir-format
 msgid "This package has started. Duplicate the meeting type to run it again."
 msgstr "Цей пакет уже розпочався. Щоб провести його знову, дублюйте тип зустрічі."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} seat on hold"
+msgid_plural "%{count} seats on hold"
+msgstr[0] "Тимчасово зарезервовано %{count} місце"
+msgstr[1] "Тимчасово зарезервовано %{count} місця"
+msgstr[2] "Тимчасово зарезервовано %{count} місць"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking these dates right now, so this can't be changed. Try again later."
+msgstr "Хтось саме зараз бронює ці дати, тому змінити це не можна. Спробуйте пізніше."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
+msgstr "Хтось саме зараз бронює цей пакет, тому перелік його дат не можна змінити. Спробуйте пізніше. Однак дату все ще можна перенести."

@@ -248,10 +248,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
                 fixed_dates: @fixed_dates,
                 session_rows: @session_rows,
                 series: @series,
-                dates_booked: @dates_booked
+                dates_lock: @dates_lock
               })
             }
-            package_booked={@package and @dates_booked}
+            package_lock={if @package, do: @dates_lock}
             form_id={@id}
             current_user={@current_user}
             form_errors={@form_errors}
@@ -290,7 +290,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             series_conflict={@series_conflicts.fixed_dates}
             package={@package}
             package_conflict={@package_conflict}
-            dates_booked={@dates_booked}
+            dates_lock={@dates_lock}
             default_length={@type && @type.duration_minutes}
             errors={
               for field <- if(@package, do: [:fixed_dates, :series_mode], else: [:fixed_dates]),

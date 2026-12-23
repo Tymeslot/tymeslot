@@ -147,6 +147,26 @@ defmodule Tymeslot.Meetings.PackageDatesTest do
     end
   end
 
+  describe "lock/2" do
+    test "tells people booked from someone who has not finished booking", ctx do
+      assert PackageDates.lock(ctx.package) == nil
+
+      insert(:seat_hold, meeting: ctx.second)
+      assert PackageDates.lock(ctx.package) == :held
+
+      insert(:participant, meeting: ctx.first)
+      assert PackageDates.lock(ctx.package) == :booked
+    end
+
+    test "takes no account of a date that has ended", ctx do
+      times!(ctx.first, ago(120), ago(60))
+      insert(:participant, meeting: ctx.first)
+      insert(:seat_hold, meeting: ctx.first)
+
+      assert PackageDates.lock(ctx.package) == nil
+    end
+  end
+
   describe "a package nobody is booked on" do
     test "stops taking dates once one has started, but its dates can be cancelled", ctx do
       times!(ctx.first, ago(30), DateTime.add(ago(30), 60, :minute))

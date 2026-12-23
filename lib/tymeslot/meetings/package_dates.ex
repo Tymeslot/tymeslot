@@ -30,6 +30,7 @@ defmodule Tymeslot.Meetings.PackageDates do
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.SeriesSettings
 
+  @type lock :: :booked | :held | nil
   @type add_refusal :: :package_booked | :package_started | :too_many_dates
 
   @doc "The dates of `meeting_type`, in start order, past ones included."
@@ -103,11 +104,43 @@ defmodule Tymeslot.Meetings.PackageDates do
 
   defp any_booked?(sessions, now) do
     sessions
-    |> Enum.filter(&(DateTime.compare(&1.end_time, now) == :gt))
+    |> Enum.reject(&ended?(&1, now))
     |> Enum.map(& &1.id)
     |> Seats.seats_occupied_by_meeting()
     |> Enum.any?(fn {_id, occupied} -> occupied > 0 end)
   end
+
+  @doc """
+  Who keeps the dates of `meeting_type` from changing, for telling the host:
+  `:booked` when people are booked on one that has not ended, `:held` when
+  only a booker who has not finished is (still paying, or still to confirm
+  their email), so it may lift by itself, and nil when nobody is. It is
+  `booked?/2` with the reason.
+  """
+  @spec lock(map(), DateTime.t()) :: lock()
+  def lock(meeting_type, now \\ Clock.utc_now()),
+    do: Map.fetch!(locks(%{meeting_type.id => sessions(meeting_type)}, now), meeting_type.id)
+
+  defp locks(sessions_by_type, now) do
+    ids_by_type =
+      Map.new(sessions_by_type, fn {type_id, sessions} ->
+        {type_id, for(session <- sessions, not ended?(session, now), do: session.id)}
+      end)
+
+    ids = ids_by_type |> Map.values() |> List.flatten()
+    booked = Seats.counts_by_meeting(ids)
+    occupied = Seats.seats_occupied_by_meeting(ids)
+
+    Map.new(ids_by_type, fn {type_id, ids} ->
+      cond do
+        Enum.any?(ids, &(booked[&1].seats_taken > 0)) -> {type_id, :booked}
+        Enum.any?(ids, &(occupied[&1] > 0)) -> {type_id, :held}
+        true -> {type_id, nil}
+      end
+    end)
+  end
+
+  defp ended?(session, now), do: DateTime.compare(session.end_time, now) != :gt
 
   @doc "Whether the host may add a date to `meeting_type`; always, when it is no package."
   @spec check_can_add(map(), DateTime.t()) :: :ok | {:error, add_refusal()}

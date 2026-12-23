@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
   import Phoenix.Component, only: [assign: 3]
 
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.MeetingTypes.SeriesSettings
 
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
@@ -24,21 +25,21 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
   }
 
   @typedoc """
-  What a package's host has to know about its dates: `:booked` (none can be
-  added or cancelled), `:started` (none can be added), `:too_few` or
+  What a package's host has to know about its dates: `:booked` or `:held`
+  (none can be added or cancelled, `PackageDates.lock/2`), `:started` (none can be added), `:too_few` or
   `:too_many` to be bookable, `:closed` (registration for one is over, so
   none can be booked), or nil.
   """
-  @type status :: :booked | :started | :too_few | :too_many | :closed | nil
+  @type status :: PackageDates.lock() | :started | :too_few | :too_many | :closed | nil
 
   @doc "Whether the form holds the type as a package."
   @spec package?(map()) :: boolean()
   def package?(%{series: series}), do: SeriesSettings.package?(series)
   def package?(_assigns), do: false
 
-  @doc "Whether the form's type is a package someone is booked on."
-  @spec booked?(map()) :: boolean()
-  def booked?(assigns), do: package?(assigns) and Map.get(assigns, :dates_booked) == true
+  @doc "Whether the form's type is a package someone is booked on, or is booking."
+  @spec locked?(map()) :: boolean()
+  def locked?(assigns), do: package?(assigns) and Map.get(assigns, :dates_lock) != nil
 
   @doc """
   Applies `choose_dates_booked`: `"package"` for all dates together, in
@@ -58,7 +59,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
   defp sessions?(assigns),
     do: assigns.is_edit and assigns.fixed_dates == true and assigns.group_bookings_enabled
 
-  defp switch(%{assigns: %{dates_booked: true}} = socket, _choice), do: socket
+  defp switch(%{assigns: %{dates_lock: lock}} = socket, _choice) when lock != nil, do: socket
   defp switch(socket, "each"), do: socket |> clear() |> save()
 
   defp switch(socket, "package") do
@@ -88,10 +89,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
     do: assign(socket, :series, %{socket.assigns.series | series_mode: mode})
 
   @doc "Where a package with the dates `rows` (`SessionHandlers.rows/1`) stands."
-  @spec status([map()], boolean()) :: status()
-  def status(_rows, true = _booked), do: :booked
+  @spec status([map()], PackageDates.lock()) :: status()
+  def status(_rows, lock) when lock != nil, do: lock
 
-  def status(rows, _booked) do
+  def status(rows, _unlocked) do
     count = length(rows)
 
     cond do

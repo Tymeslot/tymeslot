@@ -33,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias TymeslotWeb.Components.CoreComponents.Buttons
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PlannedDatesEditor
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
@@ -53,7 +54,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
     doc: "`SessionHandlers.clock_change_notice/2` for the time just added"
 
   attr :package, :boolean, default: false, doc: "whether the dates are booked as one package"
-  attr :dates_booked, :boolean, default: false, doc: "whether anyone is booked on the dates"
+  attr :dates_lock, :atom, default: nil, doc: "`PackageDates.lock/2`'s answer"
 
   attr :package_conflict, :string,
     default: nil,
@@ -88,7 +89,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
     assigns =
       assign(assigns,
         upcoming?: assigns.group and Enum.any?(assigns.sessions, &(not &1.past?)),
-        package_booked?: assigns.group and assigns.package and assigns.dates_booked
+        package_lock: if(assigns.group and assigns.package, do: assigns.dates_lock)
       )
 
     ~H"""
@@ -103,7 +104,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
           )
         }
         checked={@fixed_dates}
-        disabled={if @fixed_dates, do: @upcoming? or @package_booked?, else: @series_conflict != nil}
+        disabled={
+          if @fixed_dates, do: @upcoming? or @package_lock != nil, else: @series_conflict != nil
+        }
         on_change="toggle_fixed_dates"
         target={@myself}
       >
@@ -111,7 +114,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
           <%= cond do %>
             <% not @fixed_dates -> %>
               {@series_conflict}
-            <% @package_booked? -> %>
+            <% @package_lock == :held -> %>
+              {PackageChoice.held_reason()}
+            <% @package_lock == :booked -> %>
               {dgettext(
                 "dashboard_meeting_fixed_dates",
                 "People have booked this package, so this can't be turned off."
@@ -144,7 +149,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FixedDatesSectio
       <PlannedDatesEditor.planned_dates_editor
         :if={@fixed_dates and @is_edit and @group}
         package={@package}
-        dates_booked={@dates_booked}
+        dates_lock={@dates_lock}
         package_conflict={@package_conflict}
         errors={@errors}
         default_length={@default_length}

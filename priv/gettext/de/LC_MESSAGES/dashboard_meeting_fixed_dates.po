@@ -345,3 +345,20 @@ msgstr "Diese Limits gelten nicht für ein Terminpaket. Die Zahl der Buchungen w
 #, elixir-autogen, elixir-format
 msgid "This package has started. Duplicate the meeting type to run it again."
 msgstr "Dieses Terminpaket hat begonnen. Duplizieren Sie den Termintyp, um es erneut anzubieten."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} seat on hold"
+msgid_plural "%{count} seats on hold"
+msgstr[0] "%{count} Platz vorübergehend reserviert"
+msgstr[1] "%{count} Plätze vorübergehend reserviert"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking these dates right now, so this can't be changed. Try again later."
+msgstr "Diese Termine werden gerade gebucht, daher lässt sich das nicht ändern. Versuchen Sie es später erneut."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
+msgstr "Dieses Terminpaket wird gerade gebucht, daher können keine Termine hinzugefügt oder entfernt werden. Versuchen Sie es später erneut. Verschieben können Sie einen Termin weiterhin."

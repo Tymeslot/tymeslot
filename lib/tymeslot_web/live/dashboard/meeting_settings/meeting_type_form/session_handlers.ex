@@ -48,7 +48,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     socket
     |> Component.assign(:host_timezone, timezone)
     |> Component.assign(:session_rows, rows(socket.assigns[:type]))
-    |> Component.assign(:dates_booked, dates_booked?(socket.assigns[:type]))
+    |> Component.assign(:dates_lock, dates_lock(socket.assigns[:type]))
     |> Component.assign_new(:new_session, fn -> %{} end)
     |> Component.assign_new(:session_error, fn -> nil end)
     |> Component.assign_new(:session_notice, fn -> nil end)
@@ -102,7 +102,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def rows(%{id: id} = type) when is_integer(id) do
     now = Clock.utc_now()
     sessions = PlannedSessions.list(type)
-    counts = sessions |> Enum.map(& &1.id) |> Seats.counts_by_meeting()
+    ids = Enum.map(sessions, & &1.id)
+    counts = Seats.counts_by_meeting(ids)
+    occupied = Seats.seats_occupied_by_meeting(ids)
 
     Enum.map(sessions, fn session ->
       %{participants: participants, seats_taken: seats_taken} = counts[session.id]
@@ -114,6 +116,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
         registration_closes_at: session.registration_closes_at,
         capacity: session.capacity,
         seats_taken: seats_taken,
+        # By bookers who have not finished, so not booked yet, but not free.
+        seats_held: occupied[session.id] - seats_taken,
         participants: participants,
         past?: DateTime.compare(session.start_time, now) != :gt,
         open?: PlannedSessions.open?(session, now)
@@ -123,11 +127,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
 
   def rows(_type), do: []
 
-  # Whether anyone is booked on a date of `type` that has not ended.
-  defp dates_booked?(%{id: id} = type) when is_integer(id),
-    do: FixedDates.sessions?(type) and PackageDates.booked?(type)
+  # Who keeps how the dates of `type` are booked from changing.
+  defp dates_lock(%{id: id} = type) when is_integer(id),
+    do: if(FixedDates.sessions?(type), do: PackageDates.lock(type))
 
-  defp dates_booked?(_type), do: false
+  defp dates_lock(_type), do: nil
 
   @doc """
   Whether the form's fixed dates are held on by upcoming planned dates, or
@@ -139,7 +143,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   @spec dates_planned?(map()) :: boolean()
   def dates_planned?(assigns) do
     Map.get(assigns, :fixed_dates) == true and
-      (PackageHandlers.booked?(assigns) or
+      (PackageHandlers.locked?(assigns) or
          Enum.any?(Map.get(assigns, :session_rows) || [], &(not &1.past?)))
   end
 
@@ -202,9 +206,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
       |> assign_sessions()
     else
       {:error, reason} ->
-        socket
-        |> Component.assign(session_error: error_message(reason), session_notice: nil)
-        |> assign_sessions()
+        socket |> assign_sessions() |> refuse(reason)
 
       _no_type ->
         Component.assign(socket,
@@ -256,7 +258,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def cancel(id, socket) do
     with %{} = session <- owned_session(socket, id),
          {:error, reason} <- PlannedSessions.cancel(session, socket.assigns.current_user.id) do
-      Flash.error(cancel_error(reason))
+      Flash.error(cancel_error(reason, socket.assigns.type))
     end
 
     socket
@@ -264,9 +266,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> assign_sessions()
   end
 
-  defp cancel_error(:package_booked), do: PackageChoice.message(:booked)
+  defp cancel_error(:package_booked, type), do: PackageChoice.message(dates_lock(type) || :booked)
 
-  defp cancel_error(_reason),
+  defp cancel_error(_reason, _type),
     do:
       dgettext(
         "dashboard_meeting_fixed_dates",
@@ -440,6 +442,20 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     if String.length(time) == 5, do: time <> ":00", else: time
   end
 
+  # Reads the package's lock as the rows were just read with it: people
+  # booked, or someone booking who may yet give up.
+  defp refuse(socket, reason) do
+    Component.assign(socket,
+      session_error: refusal_message(reason, socket.assigns),
+      session_notice: nil
+    )
+  end
+
+  defp refusal_message(:package_booked, assigns),
+    do: PackageChoice.message(assigns.dates_lock || :booked)
+
+  defp refusal_message(reason, _assigns), do: error_message(reason)
+
   defp error_message(:invalid_start),
     do: dgettext("dashboard_meeting_fixed_dates", "Enter the date and time of the session.")
 
@@ -480,7 +496,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     )
   end
 
-  defp error_message(:package_booked), do: PackageChoice.message(:booked)
   defp error_message(:package_started), do: PackageChoice.message(:started)
   defp error_message(:too_many_dates), do: PackageChoice.message(:too_many)
 

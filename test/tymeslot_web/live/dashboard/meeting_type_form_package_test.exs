@@ -386,6 +386,37 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
     end
   end
 
+  describe "a package someone is still booking" do
+    test "says so, not that people have booked it", %{conn: conn, user: user} do
+      type = package_type(%{user: user})
+      [first, _second] = Enum.map([at(5), at(12)], &plan!(type, &1))
+      insert(:seat_hold, meeting: first)
+
+      view = edit_meeting_type(conn, type)
+
+      held = "Someone is booking this package right now, so dates can't be added or removed."
+      assert has_element?(view, "[data-testid='package-note'][data-status='held']", held)
+      assert has_element?(view, "[data-testid='session-seats-held']", "1 seat on hold")
+      refute has_element?(view, "[data-testid='add-session']")
+      refute has_element?(view, "[data-testid='remove-session']")
+
+      reason = "Someone is booking these dates right now, so this can't be changed."
+      assert has_element?(view, "[data-testid='dates-booked-reason']", reason)
+
+      for event <- ~w(toggle_fixed_dates toggle_group_bookings) do
+        assert has_element?(view, "input[phx-click='#{event}'][disabled]")
+        forge(view, event, %{})
+      end
+
+      forge(view, "cancel_session", %{"id" => first.id})
+      assert has_element?(view, ".flash-group", held)
+
+      refute render(view) =~ "People have booked"
+      assert %{fixed_dates: true, max_participants: 3} = reload(type)
+      assert Repo.get!(MeetingSchema, first.id).status == :confirmed
+    end
+  end
+
   describe "what the rest of the form says of a package" do
     test "guests, limits and notice do not apply to it", %{conn: conn, user: user} do
       type = package_type(%{user: user}, allow_guests: true)

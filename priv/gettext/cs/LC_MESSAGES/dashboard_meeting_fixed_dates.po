@@ -349,3 +349,21 @@ msgstr "Tyto limity se na balíček nevztahují. Počet rezervací omezuje jeho 
 #, elixir-autogen, elixir-format
 msgid "This package has started. Duplicate the meeting type to run it again."
 msgstr "Tento balíček už začal. Chcete-li ho nabídnout znovu, duplikujte typ schůzky."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/planned_dates_editor.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} seat on hold"
+msgid_plural "%{count} seats on hold"
+msgstr[0] "%{count} dočasně držené místo"
+msgstr[1] "%{count} dočasně držená místa"
+msgstr[2] "%{count} dočasně držených míst"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking these dates right now, so this can't be changed. Try again later."
+msgstr "Tyto termíny si právě někdo rezervuje, proto toto nastavení nelze změnit. Zkuste to prosím později."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/package_choice.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking this package right now, so dates can't be added or removed. Try again later. You can still move a date."
+msgstr "Tento balíček si právě někdo rezervuje, proto termíny nelze přidávat ani odebírat. Zkuste to prosím později. Přesunout termíny ale stále můžete."
