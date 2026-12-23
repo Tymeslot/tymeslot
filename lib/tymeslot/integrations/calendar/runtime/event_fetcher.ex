@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
   alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
@@ -124,7 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   defp classify_fetch_result({:error, reason}), do: {:error, :unknown, reason}
 
   defp log_and_dedupe_availability({:ok, events}, user_id, _client_count) do
-    all_events = Enum.uniq_by(events, &{&1.uid, &1.start_time})
+    all_events = CalendarEvent.unique_copies(events)
 
     event_count = length(all_events)
 

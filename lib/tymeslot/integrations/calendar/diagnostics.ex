@@ -152,7 +152,7 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
     if success_count == 0 and results != [] do
       {:error, :all_clients_failed}
     else
-      {:ok, Enum.uniq_by(successes, &{&1[:uid], &1[:start_time]})}
+      {:ok, CalendarEvent.unique_copies(successes)}
     end
   end
 

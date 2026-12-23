@@ -274,6 +274,38 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventTest do
     end
   end
 
+  describe "unique_copies/1" do
+    defp copy(attrs) do
+      Map.merge(
+        %{
+          uid: "shared",
+          start_time: ~U[2026-06-15 10:00:00Z],
+          end_time: ~U[2026-06-15 11:00:00Z],
+          status: "confirmed",
+          transparency: "opaque"
+        },
+        attrs
+      )
+    end
+
+    test "keeps the copy that blocks, wherever it comes" do
+      busy = copy(%{summary: "Busy"})
+
+      for attrs <- [%{status: "declined"}, %{status: "CANCELLED"}, %{transparency: "transparent"}] do
+        other = copy(attrs)
+
+        assert CalendarEvent.unique_copies([other, busy]) == [busy]
+        assert CalendarEvent.unique_copies([busy, other]) == [busy]
+      end
+    end
+
+    test "keeps each occurrence of a series" do
+      later = copy(%{start_time: ~U[2026-06-22 10:00:00Z], end_time: ~U[2026-06-22 11:00:00Z]})
+
+      assert CalendarEvent.unique_copies([copy(%{}), later, later]) == [copy(%{}), later]
+    end
+  end
+
   describe "blocking?/1" do
     test "confirmed opaque event blocks" do
       {:ok, event} = build_timed_event(%{status: :confirmed, transparency: :opaque})

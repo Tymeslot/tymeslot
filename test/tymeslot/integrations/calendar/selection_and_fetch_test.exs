@@ -76,7 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.SelectionAndFetchTest do
       assert_receive :primary_called
     end
 
-    test "deduplicates events by id across selected calendars" do
+    test "returns an event on several selected calendars once per calendar" do
       integration = %{
         calendar_list: [
           %{"id" => "work", "selected" => true},
@@ -101,7 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.SelectionAndFetchTest do
           DuplicateAPI
         )
 
-      assert events == [%{"id" => "same"}]
+      assert events == [%{"id" => "same"}, %{"id" => "same"}]
     end
   end
 end
