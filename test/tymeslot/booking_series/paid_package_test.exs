@@ -28,6 +28,7 @@ defmodule Tymeslot.BookingSeries.PaidPackageTest do
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.CalendarMock
+  alias Tymeslot.Emails.EmailService
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
@@ -269,6 +270,42 @@ defmodule Tymeslot.BookingSeries.PaidPackageTest do
 
       assert_received {[:tymeslot, :booking_series, :created], ^ref, _count, %{mode: :package}}
       refute_received {_event, ^ref, _measurements, _metadata}
+    end
+
+    test "is confirmed at the price of the whole package", ctx do
+      with_scoped_config(:tymeslot, :email_service_module, EmailService)
+      lead = hold_package!(ctx.type)
+      assert :ok = pay_package(lead)
+
+      assert :ok = perform_job(SeriesAnnouncementWorker, %{"series_id" => lead.series_id})
+      Oban.drain_queue(queue: :emails)
+
+      assert_received {:email, first}
+      assert_received {:email, second}
+
+      assert Enum.sort([first.subject, second.subject]) == [
+               "Ada Lovelace booked a package of 4 dates",
+               "Your package of 4 dates with Grace Hopper is booked"
+             ]
+
+      for email <- [first, second], body <- [email.text_body, email.html_body] do
+        assert body =~ "Total paid: €100.01"
+      end
+    end
+
+    test "is listed to the host as a package's, also once its holds are gone", ctx do
+      lead = hold_package!(ctx.type)
+      assert :ok = pay_package(lead)
+
+      assert [payment] = BookingPayments.list_payments_for_host(ctx.host.user.id)
+      assert BookingPaymentSchema.package?(payment)
+
+      Repo.delete_all(SeatHoldSchema)
+
+      assert [%{seat_hold: nil} = payment] =
+               BookingPayments.list_payments_for_host(ctx.host.user.id)
+
+      assert BookingPaymentSchema.package?(payment)
     end
 
     test "reported again changes nothing", ctx do

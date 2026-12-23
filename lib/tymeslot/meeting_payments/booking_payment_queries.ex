@@ -293,8 +293,8 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
             not (b.status == :failed and is_nil(b.paid_at)),
         order_by: [desc: b.inserted_at],
         limit: ^limit,
-        # A seat payment's row names its session.
-        preload: :meeting
+        # A seat payment's row names its session, or the package it paid for.
+        preload: [:meeting, :participant, :seat_hold]
 
     query |> with_pending_refund_cents() |> Repo.all()
   end
