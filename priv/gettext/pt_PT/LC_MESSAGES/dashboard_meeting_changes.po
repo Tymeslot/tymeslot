@@ -24,7 +24,7 @@ msgstr "Permitir que quem faz a marcação a cancele e remarque por conta própr
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
-msgstr "Quando está desativado, os e-mails destas pessoas não incluem as ligações para cancelar e remarcar, e essas páginas pedem-lhes que o contactem. Continua a poder cancelar, ou pedir-lhes que escolham outra hora, a partir do seu painel."
+msgstr "Quando está desativado, os e-mails destas pessoas não incluem as ligações para cancelar e remarcar, e essas páginas pedem-lhes que entrem em contacto consigo. Continua a poder cancelar, ou pedir-lhes que escolham outra hora, a partir do seu painel."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format

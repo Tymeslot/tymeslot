@@ -19,12 +19,12 @@ msgstr "Cambios de quien reserva"
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "Let invitees cancel and reschedule on their own"
-msgstr "Permitir que quien reserve cancele y reprograme por su cuenta"
+msgstr "Permitir que quien reserve cancele y reprograme la reunión por su cuenta"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
-msgstr "Si lo desactivas, sus correos no incluyen los enlaces para cancelar y reprogramar, y esas páginas le piden que se ponga en contacto contigo. Puedes seguir cancelando, o pedirle que elija otra hora, desde tu panel."
+msgstr "Si lo desactivas, los correos que recibe quien reserva no incluyen los enlaces para cancelar y reprogramar, y esas páginas le piden que se ponga en contacto contigo. Tú puedes seguir cancelando la reunión, o pedirle que elija otro horario, desde tu panel."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format

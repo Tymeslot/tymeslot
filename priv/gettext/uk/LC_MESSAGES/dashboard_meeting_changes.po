@@ -24,7 +24,7 @@ msgstr "Дозволити запрошеним самостійно скасо�
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format
 msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
-msgstr "Коли цю опцію вимкнено, їхні листи не містять посилань для скасування й перенесення, а ці сторінки просять їх зв’язатися з вами. Ви й далі можете скасувати бронювання або попросити обрати новий час на панелі керування."
+msgstr "Коли цю опцію вимкнено, їхні листи не містять посилань для скасування й перенесення, а ці сторінки просять їх зв'язатися з вами. Ви й далі можете скасувати бронювання або попросити обрати новий час на панелі керування."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
 #, elixir-autogen, elixir-format

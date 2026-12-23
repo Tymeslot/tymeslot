@@ -349,4 +349,4 @@ msgstr "Зараз неможливо запросити ваших гостей
 #: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
 #, elixir-autogen, elixir-format
 msgid "To change this booking, please contact the host. You can reply to your confirmation email."
-msgstr "Щоб змінити це бронювання, зв’яжіться з організатором. Ви можете відповісти на лист із підтвердженням."
+msgstr "Щоб змінити це бронювання, зв'яжіться з організатором. Ви можете відповісти на лист із підтвердженням."
