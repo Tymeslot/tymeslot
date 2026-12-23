@@ -304,3 +304,13 @@ msgid_plural "%{count} paid participants are disputing their payments, so the ca
 msgstr[0] "%{count} uczestnik, który zapłacił, kwestionuje płatność, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli odzyskasz je po rozstrzygnięciu sporu, możesz je zwrócić w sekcji Płatności w panelu."
 msgstr[1] "%{count} uczestników, którzy zapłacili, kwestionuje swoje płatności, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli po rozstrzygnięciu sporu cokolwiek do ciebie wróci, możesz to zwrócić w sekcji Płatności w panelu."
 msgstr[2] "%{count} uczestników, którzy zapłacili, kwestionuje swoje płatności, więc organizacja kartowa na razie blokuje te pieniądze. Jeśli po rozstrzygnięciu sporu cokolwiek do ciebie wróci, możesz to zwrócić w sekcji Płatności w panelu."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled."
+msgstr "Odwołano pozostałe terminy pakietu, ale Stripe odrzucił zwrot %{amount} (odbiorca: %{attendee}) albo nie mógł go zrealizować. Terminy pozostają odwołane."
+
+#: lib/tymeslot/emails/templates/refund_failed.ex
+#, elixir-autogen, elixir-format
+msgid "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package."
+msgstr "Stripe odrzucił zwrot %{amount} za pakiet (odbiorca: %{attendee}) albo nie mógł go zrealizować."

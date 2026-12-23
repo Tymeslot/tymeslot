@@ -56,6 +56,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -72,14 +73,16 @@ defmodule Tymeslot.Bookings.CancelSeat do
   Refuses what `Tymeslot.Meetings.SeatLookup.fetch_cancellable_seat/1`
   refuses: an unknown token (`:not_found`), a seat already given up or moved
   (`:already_cancelled`), a meeting the host cancelled
-  (`:meeting_cancelled`), and a meeting under way or over
-  (`:meeting_started`, `:meeting_past`).
+  (`:meeting_cancelled`), a meeting under way or over
+  (`:meeting_started`, `:meeting_past`), and one date of a package
+  (`:part_of_package`), which is cancelled only with the rest.
   """
   @spec execute(String.t()) ::
           {:ok, :seat_cancelled | :meeting_cancelled} | {:error, term()}
   def execute(management_token) when is_binary(management_token) do
     with {:ok, %{participant: participant, meeting: meeting}} <-
            SeatLookup.fetch_live_seat(management_token),
+         :ok <- PackageSeat.check_separate(participant),
          :ok <- check_cancellable(meeting) do
       meeting
       |> cancel_seat(participant)
@@ -107,7 +110,8 @@ defmodule Tymeslot.Bookings.CancelSeat do
   remains (`SeatRelease.cancel_if_emptied/1`). Refuses, for the caller to
   roll back, what `execute/1` refuses once it holds the lock
   (`:already_cancelled`, `:meeting_cancelled`); the caller has checked the
-  meeting has not started.
+  meeting has not started. A date of a package is not refused here: the
+  caller is giving up the package, or the date is going whoever holds it.
 
   Nothing is announced: once the caller's transaction has committed, it
   owes a `finish/2` on each result.

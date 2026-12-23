@@ -34,28 +34,33 @@ defmodule Tymeslot.Telegram.MessageBuilder do
 
   `series` is the event's `series` object
   (`Tymeslot.BookingSeries.Automation`); a series event counts its
-  sessions from it, and names the first of them, which `meeting` is.
+  sessions from it, and names the first of them, which `meeting` is. A
+  package arrives on the same events and is worded as its dates.
   """
   @spec build_message(String.t(), %{atom() => term()}, String.t(), map() | nil) :: String.t()
   def build_message(event_type, meeting, timezone, series \\ nil)
 
   def build_message(@series_created, meeting, timezone, series) do
-    String.trim("""
-    #{emoji(:calendar)} <b>New Series Booked</b>
+    {title, booked, join} = booked_wording(series)
 
-    <b>#{esc(attendee_name(meeting))}</b> booked #{session_count(series)} sessions of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
+    String.trim("""
+    #{emoji(:calendar)} <b>#{title}</b>
+
+    <b>#{esc(attendee_name(meeting))}</b> booked #{booked} of <i>#{esc(type_name(meeting))}</i>, starting #{format_time(meeting, timezone)}
     #{email_line(meeting)}\
-    #{video_line(meeting, "Join the first session")}\
+    #{video_line(meeting, join)}\
     #{details_block(meeting)}\
     #{link_line(meeting)}\
     """)
   end
 
   def build_message(@series_cancelled, meeting, _timezone, series) do
-    String.trim("""
-    #{emoji(:cancel)} <b>Series Cancelled</b>
+    {title, remaining, verb} = cancelled_wording(series)
 
-    <b>#{esc(attendee_name(meeting))}</b>'s #{session_count(series)} remaining sessions of <i>#{esc(type_name(meeting))}</i> were cancelled
+    String.trim("""
+    #{emoji(:cancel)} <b>#{title}</b>
+
+    <b>#{esc(attendee_name(meeting))}</b>'s #{remaining} of <i>#{esc(type_name(meeting))}</i> #{verb} cancelled
     #{cancellation_reason(meeting)}\
     #{link_line(meeting)}\
     """)
@@ -183,6 +188,25 @@ defmodule Tymeslot.Telegram.MessageBuilder do
   end
 
   # Private helpers
+
+  # What was booked or cancelled, in the host's own words for it: a package
+  # is made of dates, any other series of sessions.
+  defp booked_wording(%{"mode" => "package"} = series),
+    do:
+      {"New Package Booked", "a package of #{session_count(series)} dates", "Join the first date"}
+
+  defp booked_wording(series),
+    do: {"New Series Booked", "#{session_count(series)} sessions", "Join the first session"}
+
+  defp cancelled_wording(%{"mode" => "package"} = series) do
+    case session_count(series) do
+      1 -> {"Package Cancelled", "last remaining date", "was"}
+      count -> {"Package Cancelled", "#{count} remaining dates", "were"}
+    end
+  end
+
+  defp cancelled_wording(series),
+    do: {"Series Cancelled", "#{session_count(series)} remaining sessions", "were"}
 
   # The sessions a series event is about: those it lists, else the count
   # the series has.

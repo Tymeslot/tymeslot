@@ -52,6 +52,8 @@ defmodule Tymeslot.Bookings.Telemetry do
     :series_required,
     :overlapping_starts,
     :invalid_count,
+    :package_changed,
+    :package_only,
     :guests_not_allowed_on_series,
     :guests_over_sending_limit,
     :occurrences_unavailable,
@@ -62,6 +64,7 @@ defmodule Tymeslot.Bookings.Telemetry do
     :managed_by_host,
     :changes_by_host,
     :seat_not_movable,
+    :part_of_package,
     :seat_time_unchanged,
     :invalid_datetime,
     :invalid_date,
@@ -264,13 +267,13 @@ defmodule Tymeslot.Bookings.Telemetry do
   @doc """
   Emits `[:tymeslot, :booking_series, :created]` for a series booked, with the
   series' `mode` and, for a recurring one, its `frequency` (`:none` for a
-  flexible one). A mode or frequency outside these reads as `:other`: the
+  flexible one or a package). A mode or frequency outside these reads as `:other`: the
   values come from the series as stored, once it has committed.
   """
   @spec series_created(atom(), atom() | nil) :: :ok
   def series_created(mode, frequency) do
     :telemetry.execute([:tymeslot, :booking_series, :created], %{count: 1}, %{
-      mode: allowed(mode, [:recurring, :flexible]),
+      mode: allowed(mode, [:recurring, :flexible, :package]),
       frequency: allowed(frequency || :none, [:daily, :weekly, :monthly, :none])
     })
   end

@@ -1068,3 +1068,23 @@ msgstr "denúncias de abuso"
 #, elixir-autogen, elixir-format
 msgid "must be a full web address starting with http:// or https://"
 msgstr "tem de ser um endereço web completo que comece por http:// ou https://"
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+msgstr "Os tipos de reunião que pedem a quem marca que confirme o e-mail não podem ser marcados como pacote."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "One-off and invitation-only meeting types cannot be booked as one package."
+msgstr "Os tipos de reunião únicos e os tipos de reunião apenas por convite não podem ser marcados como pacote."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Only a group meeting type with fixed dates can be booked as one package."
+msgstr "Só um tipo de reunião de grupo com datas fixas pode ser marcado como pacote."
+
+#: lib/tymeslot/meeting_types/fixed_dates.ex
+#, elixir-autogen, elixir-format
+msgid "People are booked on these dates, so how they are booked cannot be changed."
+msgstr "Estas datas já têm marcações, por isso não é possível alterar a forma como são marcadas."

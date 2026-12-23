@@ -616,3 +616,9 @@ msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Групова зустріч: у вас %{taken} з %{count} місця."
 msgstr[1] "Групова зустріч: у вас %{taken} з %{count} місць."
 msgstr[2] "Групова зустріч: у вас %{taken} з %{count} місць."
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package:"
+msgstr "Керувати пакетом:"

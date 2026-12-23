@@ -1089,3 +1089,23 @@ msgstr "скарг"
 #, elixir-autogen, elixir-format
 msgid "must be a full web address starting with http:// or https://"
 msgstr "має бути повною веб-адресою, що починається з http:// або https://"
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+msgstr "Типи зустрічей, які просять запрошених підтвердити електронну пошту, не можна бронювати одним пакетом."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "One-off and invitation-only meeting types cannot be booked as one package."
+msgstr "Одноразові типи зустрічей і типи зустрічей лише за запрошенням не можна бронювати одним пакетом."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Only a group meeting type with fixed dates can be booked as one package."
+msgstr "Одним пакетом можна бронювати лише груповий тип зустрічі з фіксованими датами."
+
+#: lib/tymeslot/meeting_types/fixed_dates.ex
+#, elixir-autogen, elixir-format
+msgid "People are booked on these dates, so how they are booked cannot be changed."
+msgstr "На ці дати вже записано людей, тому спосіб їх бронювання не можна змінити."

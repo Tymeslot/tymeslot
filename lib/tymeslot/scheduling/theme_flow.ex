@@ -8,10 +8,12 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   alias Tymeslot.Bookings.Errors
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.Bookings.RescheduleSeat
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Demo
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.SeatLookup
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Scheduling.RescheduleContext
   alias Tymeslot.Scheduling.SeatMoveContext
   alias Tymeslot.Security.FieldValidators.EmailValidator
@@ -37,7 +39,9 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   The lookup is scoped to the organiser, so a uid cannot reveal another
   organiser's attendee, and refuses a booking the rules no longer let move
   with the reason `Tymeslot.Bookings.Orchestrator.get_meeting_for_reschedule/2`
-  gives.
+  gives. A booking whose type has since become a package is
+  `{:error, :package_only}`: its dates are booked together, so there is no one
+  date to move to.
 
   The meeting type is the one the reschedule is already committed to.
   Matching by duration is right while a visitor is still choosing what to
@@ -53,8 +57,10 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   def reschedule_context(meeting_uid, organizer_user_id)
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, meeting} <-
-           Orchestrator.get_meeting_for_reschedule(meeting_uid, organizer_user_id) do
-      {:ok, RescheduleContext.new(meeting, meeting_type_of(meeting, organizer_user_id))}
+           Orchestrator.get_meeting_for_reschedule(meeting_uid, organizer_user_id),
+         meeting_type = meeting_type_of(meeting, organizer_user_id),
+         :ok <- check_dates_offered_singly(meeting_type) do
+      {:ok, RescheduleContext.new(meeting, meeting_type)}
     end
   end
 
@@ -62,6 +68,10 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
     do: MeetingTypes.get_meeting_type(id, organizer_user_id)
 
   defp meeting_type_of(_meeting, _organizer_user_id), do: nil
+
+  defp check_dates_offered_singly(meeting_type) do
+    if SeriesSettings.package?(meeting_type), do: {:error, :package_only}, else: :ok
+  end
 
   @doc """
   The live group seat a seat-move page is moving, loaded once from its
@@ -79,13 +89,18 @@ defmodule Tymeslot.Scheduling.ThemeFlow do
   `organizer_user_id`'s: a seat on another organiser's meeting (a hand-edited
   username) has none. A seat of this organiser's whose type has since been
   deleted, or no longer takes group bookings, cannot be moved at all, and is
-  `{:error, :seat_not_movable}`, the refusal the move itself would give.
+  `{:error, :seat_not_movable}`, the refusal the move itself would give, as are
+  `{:error, :part_of_package}` for one date of a package and
+  `{:error, :package_only}` for a seat whose type has since become one.
   """
   @spec seat_move_context(String.t() | nil, integer() | nil) ::
-          {:ok, SeatMoveContext.t()} | {:error, SeatLookup.dead_end() | :seat_not_movable}
+          {:ok, SeatMoveContext.t()}
+          | {:error, SeatLookup.dead_end() | :seat_not_movable | :part_of_package | :package_only}
   def seat_move_context(seat_token, organizer_user_id) when is_binary(seat_token) do
     with {:ok, seat} <- Meetings.fetch_live_seat(seat_token),
-         {:ok, meeting_type} <- seat_meeting_type(seat, organizer_user_id) do
+         :ok <- PackageSeat.check_separate(seat.participant),
+         {:ok, meeting_type} <- seat_meeting_type(seat, organizer_user_id),
+         :ok <- check_dates_offered_singly(meeting_type) do
       {:ok, SeatMoveContext.new(seat_token, seat, meeting_type)}
     end
   end

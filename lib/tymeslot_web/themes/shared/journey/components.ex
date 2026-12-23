@@ -11,13 +11,14 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Components do
       navigator (on a paged theme, the heading of the moment's screen). It
       can take the keyboard focus (`tabindex="-1"`), and takes it when its
       moment has just become current through the visitor's own action (the
-      runtime's `:journey_focus`); never on page load. Its id carries the
-      moment's state, so a moment that becomes current again mounts a new
-      heading and takes the focus again. The focus alone scrolls only until the heading
-      is in sight (in Chrome, to the middle of the view, smoothly), so the
-      heading then asks to be brought to the top (`reveal_into_view.js`,
-      below a sticky bar through its `scroll-margin-top`), unless it is
-      already in the top third of the view.
+      runtime's `:journey_focus`), or was passed by itself on the way to the
+      next (a package's dates, which ask nothing); never on page load. Its id
+      carries the moment's state, so a moment that becomes current again
+      mounts a new heading and takes the focus again. The focus alone scrolls
+      only until the heading is in sight (in Chrome, to the middle of the
+      view, smoothly), so the heading then asks to be brought to the top
+      (`reveal_into_view.js`, below a sticky bar through its
+      `scroll-margin-top`), unless it is already in the top third of the view.
   """
 
   use Phoenix.Component
@@ -37,7 +38,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Components do
 
   attr :moment, :atom, required: true
   attr :moment_state, :atom, required: true, values: [:current, :done, :open]
-  attr :focus, :atom, default: nil, doc: "the `:journey_focus` assign"
+
+  attr :focus, :any,
+    default: nil,
+    doc:
+      "the `:journey_focus` assign: a moment's key, or `{:passed, key}` for one the page " <>
+        "moved past by itself"
+
   attr :tag, :string, default: "h2", values: ~w(h1 h2 h3 h4)
   attr :rest, :global
   slot :inner_block, required: true
@@ -48,7 +55,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Components do
       assign(
         assigns,
         :take_focus,
-        assigns.focus == assigns.moment and assigns.moment_state == :current
+        assigns.focus == {:passed, assigns.moment} or
+          (assigns.focus == assigns.moment and assigns.moment_state == :current)
       )
 
     ~H"""

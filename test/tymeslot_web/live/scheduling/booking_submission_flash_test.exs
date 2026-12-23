@@ -499,6 +499,8 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       # not survive the metadata filter to do.
       assert LogCapture.await_log("Form validation failed").meta.fields == "email"
 
+      assert has_element?(view, "input[name='booking[email]'][aria-invalid='true']")
+      assert_push_event(view, "focus-first-error", %{})
       refute_push_event(view, "captcha:reset", %{})
       assert :ok = Altcha.verify(payload)
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0

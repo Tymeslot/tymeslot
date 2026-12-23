@@ -469,3 +469,8 @@ msgid_plural "%{amount} from %{count} participants can't be refunded automatical
 msgstr[0] "Kwoty %{amount} od %{count} uczestnika nie można zwrócić automatycznie, ponieważ płatność jest starsza niż 60-dniowy okres na zwrot. Zwróć ją w panelu Stripe."
 msgstr[1] "Kwoty %{amount} od %{count} uczestników nie można zwrócić automatycznie, ponieważ ich płatności są starsze niż 60-dniowy okres na zwrot. Zwróć je w panelu Stripe."
 msgstr[2] "Kwoty %{amount} od %{count} uczestników nie można zwrócić automatycznie, ponieważ ich płatności są starsze niż 60-dniowy okres na zwrot. Zwróć je w panelu Stripe."
+
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "This was one date of your package. The package's page shows the dates that still go ahead."
+msgstr "To był jeden z terminów pakietu. Na stronie pakietu zobaczysz, które terminy są nadal aktualne."

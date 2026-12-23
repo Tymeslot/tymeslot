@@ -20,6 +20,9 @@ defmodule Tymeslot.BookingSeries.Sessions do
       its own cancel link;
     * `:awaiting_payment` - held for the series' checkout, no links.
 
+  A date of a package has no links in any state: its booker can only cancel
+  everything still to come.
+
   `upcoming` counts the sessions "Cancel all remaining" cancels, by the
   rule `Tymeslot.BookingSeries.Cancel` itself applies
   (`Cancel.cancellable?/2`), so the page never promises a different
@@ -32,6 +35,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   """
 
   alias Tymeslot.BookingSeries.Cancel
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
@@ -114,7 +118,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   `Cancel.cancellable?/2`, as for the booker), whether it is still an open
   request, the payment taken for it (nil when none was taken), and the
   refund cancelling the remaining sessions makes by default
-  (`Cancel.remaining_share_cents/3`, 0 without a payment).
+  (`Price.remaining_share_cents/3`, 0 without a payment).
   """
   @spec for_organizer(SeriesSchema.t(), DateTime.t()) :: organizer_overview()
   def for_organizer(%SeriesSchema{} = series, now \\ Clock.utc_now()) do
@@ -164,7 +168,7 @@ defmodule Tymeslot.BookingSeries.Sessions do
   defp remaining_refund(_series, nil, _count), do: 0
 
   defp remaining_refund(series, payment, count),
-    do: Cancel.remaining_share_cents(series, payment, count)
+    do: Price.remaining_share_cents(series, payment, count)
 
   defp session(%Meeting{} = meeting, organizer_profile, open_request, now) do
     status = status(meeting, true, now)
@@ -225,6 +229,8 @@ defmodule Tymeslot.BookingSeries.Sessions do
   end
 
   defp seat_links(_meeting, _seat_without_token), do: nil
+
+  defp urls(%{reschedule_url: nil, cancel_url: nil}), do: nil
 
   defp urls(%{reschedule_url: reschedule_url, cancel_url: cancel_url}),
     do: %{reschedule_url: reschedule_url, cancel_url: cancel_url}

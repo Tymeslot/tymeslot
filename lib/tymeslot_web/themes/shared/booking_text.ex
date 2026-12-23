@@ -42,11 +42,13 @@ defmodule TymeslotWeb.Themes.Shared.BookingText do
 
   alias Tymeslot.Availability.Offer
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Themes.Catalog
   alias TymeslotWeb.Components.PaymentHelpers
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageParts
   alias TymeslotWeb.Themes.Shared.Voice
 
   @type theme_key :: Catalog.theme_key()
@@ -204,25 +206,45 @@ defmodule TymeslotWeb.Themes.Shared.BookingText do
   defp present(text), do: if(String.trim(text) == "", do: nil, else: text)
 
   @doc """
-  The meeting's length as a step shows it: the meeting type's own duration
-  when the page has resolved one, or the length the booking is for when the
-  type offers several (`ChosenLength.minutes/1`), otherwise the duration
+  The meeting's length as a step shows it: the length the booking is for
+  (`ChosenLength.lengths/1`: the chosen date's own on a fixed-date group type,
+  or the range of the dates still to choose from), otherwise the duration
   selected in the URL (`:duration`, e.g. `"30-minutes"`).
 
-  Takes a map with `:meeting_type` and `:duration`, and the length assigns, so
-  a step component can pass its assigns straight through; a component whose
-  selected duration lives under another key builds the map itself.
+  Takes a step component's assigns whole, since which length applies depends on
+  what is chosen so far; a component drawing a part of a step takes the ready
+  label. A package's dates have lengths of their own, so it reads their number
+  instead.
   """
   @spec duration_label(map()) :: String.t()
-  def duration_label(%{meeting_type: %{duration_minutes: minutes} = meeting_type} = assigns)
-      when is_integer(minutes),
-      do:
-        LocalizationHelpers.format_duration(
-          Offer.duration_minutes(meeting_type, nil, ChosenLength.minutes(assigns))
-        )
+  def duration_label(%{meeting_type: %{series_mode: :package} = package}),
+    do: PackageParts.length_label(package)
 
-  def duration_label(assigns),
-    do: LocalizationHelpers.format_duration(Map.get(assigns, :duration))
+  def duration_label(assigns) do
+    case ChosenLength.lengths(assigns) do
+      [] -> LocalizationHelpers.format_duration(Map.get(assigns, :duration))
+      lengths -> LocalizationHelpers.format_lengths(lengths)
+    end
+  end
+
+  @doc """
+  The confirmation's length badge, from its assigns: "60 min", the range of a
+  series whose dates differ, or a package's number of dates.
+  """
+  @spec length_badge(map()) :: String.t()
+  def length_badge(%{meeting_type: %{series_mode: :package} = package}),
+    do: PackageParts.length_label(package)
+
+  def length_badge(assigns) do
+    case ChosenLength.lengths(assigns) do
+      [_shortest, _next | _rest] = lengths -> LocalizationHelpers.format_lengths(lengths)
+      [minutes] -> minutes_badge(minutes)
+      [] -> minutes_badge(Offer.duration_minutes(nil, assigns[:duration]))
+    end
+  end
+
+  defp minutes_badge(minutes),
+    do: dgettext("booking_confirmation", "%{minutes} min", minutes: minutes)
 
   @doc """
   A paid meeting type's price in the organiser's currency (`@host_currency`,
@@ -233,14 +255,15 @@ defmodule TymeslotWeb.Themes.Shared.BookingText do
 
   A group type charges each seat (`MeetingTypes.group_type?/1`), so its price
   reads "€20.00 per person" wherever it is listed; only the submit shows
-  what a booking with guests costs in all (`SubmitPrice.label/5`).
+  what a booking with guests costs in all (`SubmitPrice.label/5`). A package
+  takes no guests and has one price for all its dates, shown plain.
   """
   @spec price_label(map() | nil, String.t() | nil, String.t()) :: String.t() | nil
   def price_label(%{payment_required: true, price_cents: cents} = meeting_type, currency, locale)
       when is_integer(cents) and cents > 0 and is_binary(currency) do
     formatted = PaymentHelpers.format_amount(cents, currency, locale)
 
-    if MeetingTypes.group_type?(meeting_type),
+    if MeetingTypes.group_type?(meeting_type) and not SeriesSettings.package?(meeting_type),
       do: dgettext("booking", "%{price} per person", price: formatted),
       else: formatted
   end

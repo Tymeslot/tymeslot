@@ -706,3 +706,78 @@ msgstr "Nel frattempo l'organizzatore ha risposto alla tua richiesta, quindi non
 #, elixir-autogen, elixir-format
 msgid "Your payment is still open"
 msgstr "Il tuo pagamento è ancora in sospeso"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date, first on %{date}"
+msgid_plural "%{count} dates, first on %{date}"
+msgstr[0] "%{count} data, la prima il %{date}"
+msgstr[1] "%{count} date, la prima il %{date}"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "%{type}: a package of %{count} date with %{host}"
+msgid_plural "%{type}: a package of %{count} dates with %{host}"
+msgstr[0] "%{type}: un pacchetto di %{count} data con %{host}"
+msgstr[1] "%{type}: un pacchetto di %{count} date con %{host}"
+
+#: lib/tymeslot_web/themes/shared/series_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Book %{count} date"
+msgid_plural "Book all %{count} dates"
+msgstr[0] "Prenota %{count} data"
+msgstr[1] "Prenota tutte le %{count} date"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel all remaining dates"
+msgstr "Annulla tutte le date rimanenti"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel the %{count} upcoming date of your package? This can't be undone."
+msgid_plural "Cancel all %{count} upcoming dates of your package? This can't be undone."
+msgstr[0] "Annullare la %{count} data in programma del tuo pacchetto? Non si potrà tornare indietro."
+msgstr[1] "Annullare tutte le %{count} date in programma del tuo pacchetto? Non si potrà tornare indietro."
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Keep my package"
+msgstr "Mantieni il pacchetto"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Gestisci il tuo pacchetto"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "No date of this package is left to come."
+msgstr "In questo pacchetto non resta nessuna data in programma."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was left to cancel. The list shows where each date stands."
+msgstr "Non c'era più nulla da annullare. L'elenco mostra a che punto è ogni data."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The dates could not be cancelled. Please try again."
+msgstr "Non è stato possibile annullare le date. Riprova."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
+msgstr "Nel frattempo l'organizzatore ha risposto alla tua richiesta, quindi non è stato ritirato nulla. L'elenco mostra lo stato attuale di ogni data."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The remaining dates of your package are cancelled. We've emailed you."
+msgstr "Le date rimanenti del tuo pacchetto sono state annullate. Ti abbiamo inviato un'email."
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Your package of %{count} date is booked"
+msgid_plural "Your package of %{count} dates is booked"
+msgstr[0] "Il tuo pacchetto di %{count} data è prenotato"
+msgstr[1] "Il tuo pacchetto di %{count} date è prenotato"

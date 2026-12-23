@@ -184,6 +184,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # Notification-only identity snapshot. It holds no credentials and is never
     # cast or persisted; a handler shares it across all recipient views.
     field(:email_sender, :any, virtual: true)
+    # On the host's own list only: what keeps this date of a package from
+    # being cancelled (`Tymeslot.Meetings.PackageDates.put_locks/2`).
+    field(:package_lock, Ecto.Enum, values: [:booked, :held], virtual: true)
 
     # Organizer details
     field(:organizer_name, :string)

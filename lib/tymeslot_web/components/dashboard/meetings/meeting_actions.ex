@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingActions do
   alias Tymeslot.Meetings.MeetingState
   alias TymeslotWeb.Components.Dashboard.Appointments.JoinLink
   alias TymeslotWeb.Components.Dashboard.Meetings.Helpers
+  alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
 
   attr :meeting, :map, required: true
   attr :series?, :boolean, default: false, doc: "a session of a one-to-one series"
@@ -147,7 +148,8 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingActions do
           phx-target={@target}
           loading={@cancelling_meeting == @meeting.id}
           loading_text={dgettext("dashboard_bookings", "Processing...")}
-          disabled={!Helpers.can_cancel?(@meeting)}
+          disabled={!Helpers.can_cancel?(@meeting) or @meeting.package_lock != nil}
+          tooltip={cancel_refusal_tip(@meeting)}
           variant={:danger_soft}
           size={:sm}
           icon="hero-x-mark"
@@ -183,6 +185,20 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingActions do
         false
     end
   end
+
+  # Why the Cancel button is disabled on a date of a package; `false` leaves
+  # it without a tooltip.
+  defp cancel_refusal_tip(%{package_lock: :booked}),
+    do: ModalMeeting.refusal_message(:package_booked)
+
+  defp cancel_refusal_tip(%{package_lock: :held}),
+    do:
+      dgettext(
+        "dashboard_bookings_cancel",
+        "Someone is booking the package this date belongs to right now. Move it, or try again later."
+      )
+
+  defp cancel_refusal_tip(_meeting), do: false
 
   defp awaiting_new_time_tip(meeting) do
     if Helpers.group_meeting?(meeting),

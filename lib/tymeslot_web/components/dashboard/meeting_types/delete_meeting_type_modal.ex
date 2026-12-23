@@ -21,7 +21,8 @@ defmodule TymeslotWeb.Components.Dashboard.MeetingTypes.DeleteMeetingTypeModal d
       delete cancels and the people booked on them
       (`Tymeslot.MeetingTypes.upcoming_sign_ups/1`)
     * `seat_refunds` - the paid seats on those dates the delete refunds in
-      full (`Tymeslot.MeetingTypes.upcoming_seat_refunds/1`), or nil
+      full, or for a package the share of its dates still to come
+      (`Tymeslot.MeetingTypes.upcoming_seat_refunds/1`), or nil
     * `myself` - The LiveComponent target for event handling (required)
 
   ## Examples
@@ -73,14 +74,7 @@ defmodule TymeslotWeb.Components.Dashboard.MeetingTypes.DeleteMeetingTypeModal d
             )}
           </span>
           <span :if={@seat_refunds && @seat_refunds.count > 0} data-testid="delete-refunds-seats">
-            {dngettext(
-              "dashboard_meeting_types",
-              "%{amount} paid by %{count} person is refunded in full.",
-              "%{amount} paid by %{count} people is refunded in full.",
-              @seat_refunds.count,
-              count: @seat_refunds.count,
-              amount: PaymentHelpers.format_totals(@seat_refunds.totals)
-            )}
+            {refunds_label(@meeting_type, @seat_refunds)}
           </span>
         </p>
         <p class="text-tymeslot-500">
@@ -92,5 +86,27 @@ defmodule TymeslotWeb.Components.Dashboard.MeetingTypes.DeleteMeetingTypeModal d
       <% end %>
     </Modal.confirm_modal>
     """
+  end
+
+  # Once a date of a package has been held, its bookers get back only the
+  # share of the others, so the words claim no more than that.
+  defp refunds_label(%{series_mode: :package}, refunds) do
+    dngettext(
+      "dashboard_meeting_types",
+      "%{amount} is refunded to %{count} person, for the dates still to come.",
+      "%{amount} is refunded to %{count} people, for the dates still to come.",
+      refunds.count,
+      amount: PaymentHelpers.format_totals(refunds.totals)
+    )
+  end
+
+  defp refunds_label(_meeting_type, refunds) do
+    dngettext(
+      "dashboard_meeting_types",
+      "%{amount} paid by %{count} person is refunded in full.",
+      "%{amount} paid by %{count} people is refunded in full.",
+      refunds.count,
+      amount: PaymentHelpers.format_totals(refunds.totals)
+    )
   end
 end

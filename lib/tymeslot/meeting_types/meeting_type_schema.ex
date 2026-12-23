@@ -46,7 +46,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           max_participants: integer(),
           fixed_dates: boolean(),
           one_off: boolean(),
-          series_mode: :recurring | :flexible | nil,
+          series_mode: :recurring | :flexible | :package | nil,
           series_frequency: :daily | :weekly | :monthly | nil,
           series_interval: pos_integer(),
           series_min_occurrences: pos_integer() | nil,
@@ -110,12 +110,18 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:fixed_dates, :boolean, default: false)
     field(:one_off, :boolean, default: false)
     # See `Tymeslot.MeetingTypes.SeriesSettings`; nil mode is no series.
-    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible])
+    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible, :package])
     field(:series_frequency, Ecto.Enum, values: [:daily, :weekly, :monthly])
     field(:series_interval, :integer, default: 1)
     field(:series_min_occurrences, :integer)
     field(:series_max_occurrences, :integer)
     field(:series_required, :boolean, default: true)
+    # A package's number of dates, for the pages that list the type; nil until
+    # `Tymeslot.Meetings.PackageDates.put_counts/1` has read them.
+    field(:package_dates_count, :integer, virtual: true)
+    # The lengths of the dates a fixed-date group type still offers one by one;
+    # nil until `Tymeslot.Meetings.PlannedSessions.put_lengths/1` has read them.
+    field(:planned_lengths, {:array, :integer}, virtual: true)
     field(:show_seat_availability, :boolean, default: true)
     field(:last_spots_threshold, :integer)
     # Guests one booking may bring; nil is the public page's default (`Guests.limit_for/1`).

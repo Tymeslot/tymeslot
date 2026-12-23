@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
   alias Phoenix.LiveView.JS
   alias Tymeslot.BookingPages
   alias Tymeslot.BookingPages.BookingPageSchema
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Utils.UrlBuilder
@@ -32,6 +33,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
   alias TymeslotWeb.Components.Dashboard.BookingPages.DeletePageModal
   alias TymeslotWeb.Dashboard.ThemeSettingsComponent
   alias TymeslotWeb.Live.Shared.Flash
+  alias TymeslotWeb.Themes.Shared.PackageParts
 
   # A meeting type's description is shown beside its switch up to this long;
   # a longer one would push the switches apart.
@@ -354,7 +356,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
       |> Enum.split_with(&BookingPages.listable?/1)
 
     assign(socket,
-      meeting_types: listable,
+      meeting_types: PackageDates.put_counts(listable),
       invitation_only_types?: invitation_only != [],
       memberships: BookingPages.memberships(profile.id)
     )
@@ -392,16 +394,22 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.PageSettingsComponent do
 
   defp set_listed(page, type, listed?), do: BookingPages.set_meeting_type(page, type.id, listed?)
 
-  # Its length, then its description when short, then why it is not offered.
+  # Its length (a package's number of dates), then its description when short,
+  # then why it is not offered.
   defp type_description(type) do
     [
-      dgettext("dashboard_booking_pages", "%{minutes} min", minutes: type.duration_minutes),
+      length_label(type),
       short_description(type.description),
       inactive_note(type)
     ]
     |> Enum.reject(&is_nil/1)
     |> Enum.join(" · ")
   end
+
+  defp length_label(%{series_mode: :package} = type), do: PackageParts.length_label(type)
+
+  defp length_label(type),
+    do: dgettext("dashboard_booking_pages", "%{minutes} min", minutes: type.duration_minutes)
 
   defp short_description(description) when is_binary(description) do
     trimmed = String.trim(description)

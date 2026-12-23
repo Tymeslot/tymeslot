@@ -25,8 +25,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Shared.OrganizerHeader do
   ## Attributes
   - organizer_profile: The organizer profile to display
   - meeting_type: Optional meeting type, named beside its duration
-  - selected_duration: Optional selected duration (fallback if no meeting_type)
-  - length_minutes: The length the booker chose, when the type offers several
+  - length_label: The length being booked (`BookingText.duration_label/1`)
   - host_currency: The currency a paid meeting type's price is shown in
   - show_price: Whether to show that price (a reschedule is never charged)
   - locale: The page's locale, for writing the price
@@ -35,8 +34,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Shared.OrganizerHeader do
   """
   attr :organizer_profile, :map, required: true
   attr :meeting_type, :map, default: nil
-  attr :selected_duration, :string, default: nil
-  attr :length_minutes, :integer, default: nil
+  attr :length_label, :string, required: true
   attr :host_currency, :string, default: nil
   attr :show_price, :boolean, default: true
   attr :locale, :string, required: true
@@ -72,11 +70,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Shared.OrganizerHeader do
         <div class="meeting-duration" data-testid="chosen-meeting-type">
           <span :if={@meeting_type} class="meeting-type-name">{@meeting_type.name}</span>
           <span class="meeting-type-length">
-            {BookingText.duration_label(%{
-              meeting_type: @meeting_type,
-              duration: @selected_duration,
-              chosen_length_minutes: @length_minutes
-            })}
+            {@length_label}
           </span>
         </div>
         <GroupSession.hint :if={@meeting_type} meeting_type={@meeting_type} />

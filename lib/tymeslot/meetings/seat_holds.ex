@@ -13,12 +13,23 @@ defmodule Tymeslot.Meetings.SeatHolds do
   option, under the same locks as a participant, so there is no public
   insert here.
 
+  A paid package holds a seat on each of its dates, one hold per date
+  sharing a `series_id`. They settle together: releasing any of them
+  releases them all and closes their series, and a payment converts them all
+  or none (`Tymeslot.Meetings.SeatHoldConversion`). The hold on the first
+  date is the package's lead: the checkout, its payment, the booker's payment
+  page and `topic/1` are the lead's, so whatever needs one of those asks for
+  the lead.
+
   `topic/1` and `broadcast/2` carry a hold's payment outcome to the page
   waiting on it: `{:paid, participant_id}` once it converted, `:expired` once
   it was released. Broadcast only after the change has committed.
   """
 
+  alias Tymeslot.BookingSeries.Cancel, as: CancelSeries
+  alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Clock
+  alias Tymeslot.Meetings.PackageHoldQueries
   alias Tymeslot.Meetings.SeatHoldQueries
   alias Tymeslot.Meetings.SeatHoldSchema
 
@@ -71,7 +82,7 @@ defmodule Tymeslot.Meetings.SeatHolds do
   @doc """
   Up to `limit` holds still `held` past `cutoff` (`overdue_cutoff/1`): holds whose payment
   outcome never reached them, those a sweep looked at least recently
-  (`mark_swept/1`) first.
+  (`mark_swept/1`) first. A package is listed once, by its lead.
   """
   @spec list_overdue(DateTime.t(), pos_integer()) :: [SeatHoldSchema.t()]
   defdelegate list_overdue(cutoff, limit), to: SeatHoldQueries
@@ -97,9 +108,21 @@ defmodule Tymeslot.Meetings.SeatHolds do
   writer takes the locks in one order: payment row, then the host's
   schedule lock (`MeetingConflictQueries.lock_organizer_schedule/1`), then
   the meeting row, then the hold.
+
+  A hold of a package releases every hold of it and closes its series, and
+  the lead is returned. Its series row is locked before its holds. The caller
+  must then be in a transaction, and need not lock any meeting: a package's
+  dates are planned sessions, which stand however many seats they lose.
   """
   @spec release(SeatHoldSchema.t(), SeatHoldSchema.release_reason()) ::
           {:ok, SeatHoldSchema.t()} | {:ok, :unchanged}
+  def release(%SeatHoldSchema{series_id: series_id}, reason) when is_binary(series_id) do
+    case release_package(series_id, reason) do
+      %SeatHoldSchema{} = lead -> {:ok, lead}
+      nil -> {:ok, :unchanged}
+    end
+  end
+
   def release(%SeatHoldSchema{id: id}, reason) do
     case SeatHoldQueries.release(id, reason) do
       %SeatHoldSchema{} = released -> {:ok, released}
@@ -107,18 +130,47 @@ defmodule Tymeslot.Meetings.SeatHolds do
     end
   end
 
+  # The series is locked first, so a release and a conversion of one package
+  # queue on it. Closing it finds no seat: a package has seats only once its
+  # holds have converted, and then none is left to release.
+  defp release_package(series_id, reason) do
+    _series = SeriesQueries.lock(series_id)
+
+    case PackageHoldQueries.release(series_id, reason) do
+      [] ->
+        nil
+
+      [lead | _companions] ->
+        :ok = CancelSeries.close_in_transaction(series_id)
+        lead
+    end
+  end
+
   @doc """
   Releases every hold still `held` on the meeting `meeting_id` for
-  `reason`, returning the holds it released. Inside the caller's
-  transaction, which must already hold the meeting's row lock (the lock
-  order of `release/2`). Broadcasts nothing; the caller announces each
-  release once committed.
+  `reason`, a package's with its holds on every other date, returning the
+  released holds that have a checkout and a booker's page of their own: a
+  package is among them once, as its lead, whichever date the meeting is.
+
+  Inside the caller's transaction, which must already hold the meeting's row
+  lock (the lock order of `release/2`) and, for a planned session, the host's
+  schedule lock before it: a payment converting the package takes that lock
+  before the meetings of all its dates. Broadcasts nothing; the caller
+  announces each release once committed.
   """
   @spec release_open_for_meeting(binary(), SeatHoldSchema.release_reason()) ::
           [SeatHoldSchema.t()]
-  defdelegate release_open_for_meeting(meeting_id, reason),
-    to: SeatHoldQueries,
-    as: :release_held_for_meeting
+  def release_open_for_meeting(meeting_id, reason) do
+    single = SeatHoldQueries.release_held_for_meeting(meeting_id, reason)
+
+    leads =
+      meeting_id
+      |> PackageHoldQueries.series_held_on()
+      |> Enum.map(&release_package(&1, reason))
+      |> Enum.reject(&is_nil/1)
+
+    single ++ leads
+  end
 
   @doc """
   Deletes the holds that settled (converted or released) more than `days`

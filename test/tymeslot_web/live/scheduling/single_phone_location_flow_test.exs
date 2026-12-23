@@ -110,6 +110,10 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
                  "Enter the number we should call you on."
                )
 
+        # The focus goes to the first field marked as refused.
+        assert has_element?(view, "[data-testid='location-phone'][aria-invalid='true']")
+        assert_push_event(view, "focus-first-error", %{})
+
         refute confirmed?(view)
         assert Repo.all_by(MeetingSchema, attendee_email: "nophone@example.com") == []
       end

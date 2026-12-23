@@ -34,6 +34,12 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
              %{reason: :unconfirmed, retry: :not_queued},
              false
            ) =~ "couldn't confirm whether this event still exists"
+
+    assert CalendarEditMessages.delete_failed_message(
+             %{reason: :package_booked, retry: :not_queued},
+             false
+           ) ==
+             "This date belongs to a package people have booked. Move it, or cancel each booking."
   end
 
   test "a move the write gates refuse says why, as the refusal does" do

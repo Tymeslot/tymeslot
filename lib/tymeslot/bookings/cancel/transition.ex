@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.EmailVerification
+  alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -40,25 +41,38 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   Returns `{:ok, meeting, settled}`, `settled` being `nil` without a
   callback, or `{:error, reason}`: `:already_cancelled` when a concurrent
   request cancelled the row first.
+
+  For a session its host planned, that transaction takes the organiser's
+  schedule lock before anything else. The session may be a date of a package,
+  whose payment books every date under that lock, and whose open holds
+  `on_cancelled` releases on the other dates too.
+
+  `guard`, for a cancellation with `on_cancelled`, runs next, before any row
+  is locked. Its `{:error, reason}` cancels nothing and is returned.
   """
   @spec cancel(
           Meeting.t(),
           String.t() | nil,
           (Meeting.t() -> {:ok, term()} | {:error, term()}) | nil,
-          Telemetry.cancelled_by()
+          Telemetry.cancelled_by(),
+          (-> :ok | {:error, term()})
         ) :: {:ok, Meeting.t(), term()} | {:error, term()}
-  def cancel(meeting, cancellation_reason, nil, by) do
+  def cancel(meeting, cancellation_reason, on_cancelled, by, guard \\ fn -> :ok end)
+
+  def cancel(meeting, cancellation_reason, nil, by, _guard) do
     with {:ok, updated_meeting, bookings} <- transition_to_cancelled(meeting, cancellation_reason) do
       committed(updated_meeting, bookings, by)
       {:ok, updated_meeting, nil}
     end
   end
 
-  def cancel(meeting, cancellation_reason, on_cancelled, by)
+  def cancel(meeting, cancellation_reason, on_cancelled, by, guard)
       when is_function(on_cancelled, 1) do
     result =
       Repo.transaction(fn ->
-        with {:ok, updated_meeting, bookings} <-
+        with :ok <- lock_schedule(meeting),
+             :ok <- guard.(),
+             {:ok, updated_meeting, bookings} <-
                transition_to_cancelled(meeting, cancellation_reason),
              {:ok, settled} <- on_cancelled.(updated_meeting) do
           {updated_meeting, bookings, settled}
@@ -77,6 +91,11 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
     end
   end
 
+  defp lock_schedule(%Meeting{planned: true, organizer_user_id: organizer_id}),
+    do: MeetingConflictQueries.lock_organizer_schedule(organizer_id)
+
+  defp lock_schedule(_meeting), do: :ok
+
   # Inside a caller's transaction (`Tymeslot.BookingSeries.Cancel`) nothing
   # has committed yet, and a rollback would leave the slot offered and the
   # bookings counted for a cancellation that never happened.
@@ -93,7 +112,7 @@ defmodule Tymeslot.Bookings.Cancel.Transition do
   # `meeting` may be a copy read before a concurrent cancellation committed,
   # and only the caller whose write actually cancelled the row goes on to
   # delete the calendar event and tell everyone. The loser gets
-  # `{:error, :already_cancelled}` and does nothing further. `cancel/4`
+  # `{:error, :already_cancelled}` and does nothing further. `cancel/5`
   # offers the slot again and counts the bookings ended once the flip has
   # committed (`committed/3`).
   #

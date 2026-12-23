@@ -724,3 +724,83 @@ msgstr "Hostitel mezitím na vaši žádost odpověděl, takže nic nebylo staž
 #, elixir-autogen, elixir-format
 msgid "Your payment is still open"
 msgstr "Vaše platba ještě není dokončená"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date, first on %{date}"
+msgid_plural "%{count} dates, first on %{date}"
+msgstr[0] "%{count} termín: %{date}"
+msgstr[1] "%{count} termíny, první: %{date}"
+msgstr[2] "%{count} termínů, první: %{date}"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "%{type}: a package of %{count} date with %{host}"
+msgid_plural "%{type}: a package of %{count} dates with %{host}"
+msgstr[0] "%{type}: balíček %{count} termínu, vede %{host}"
+msgstr[1] "%{type}: balíček %{count} termínů, vede %{host}"
+msgstr[2] "%{type}: balíček %{count} termínů, vede %{host}"
+
+#: lib/tymeslot_web/themes/shared/series_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Book %{count} date"
+msgid_plural "Book all %{count} dates"
+msgstr[0] "Zarezervovat %{count} termín"
+msgstr[1] "Zarezervovat všechny %{count} termíny"
+msgstr[2] "Zarezervovat všech %{count} termínů"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel all remaining dates"
+msgstr "Zrušit všechny zbývající termíny"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Cancel the %{count} upcoming date of your package? This can't be undone."
+msgid_plural "Cancel all %{count} upcoming dates of your package? This can't be undone."
+msgstr[0] "Zrušit %{count} nadcházející termín vašeho balíčku? Tuto akci nelze vrátit zpět."
+msgstr[1] "Zrušit všechny %{count} nadcházející termíny vašeho balíčku? Tuto akci nelze vrátit zpět."
+msgstr[2] "Zrušit všech %{count} nadcházejících termínů vašeho balíčku? Tuto akci nelze vrátit zpět."
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "Keep my package"
+msgstr "Ponechat balíček"
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Spravovat balíček"
+
+#: lib/tymeslot_web/themes/shared/components/series_page.ex
+#, elixir-autogen, elixir-format
+msgid "No date of this package is left to come."
+msgstr "V tomto balíčku už nezbývá žádný nadcházející termín."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "Nothing was left to cancel. The list shows where each date stands."
+msgstr "Už nebylo co zrušit. V seznamu vidíte, jak jsou na tom jednotlivé termíny."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The dates could not be cancelled. Please try again."
+msgstr "Termíny se nepodařilo zrušit. Zkuste to prosím znovu."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The host answered your request in the meantime, so nothing was withdrawn. The list shows where each date now stands."
+msgstr "Hostitel mezitím na vaši žádost odpověděl, takže nic nebylo staženo. V seznamu vidíte, jak jsou na tom teď jednotlivé termíny."
+
+#: lib/tymeslot_web/themes/core/series_management.ex
+#, elixir-autogen, elixir-format
+msgid "The remaining dates of your package are cancelled. We've emailed you."
+msgstr "Zbývající termíny vašeho balíčku jsou zrušené. Poslali jsme vám e-mail."
+
+#: lib/tymeslot_web/themes/shared/series_summary.ex
+#, elixir-autogen, elixir-format
+msgid "Your package of %{count} date is booked"
+msgid_plural "Your package of %{count} dates is booked"
+msgstr[0] "Váš balíček %{count} termínu je zarezervovaný"
+msgstr[1] "Váš balíček %{count} termínů je zarezervovaný"
+msgstr[2] "Váš balíček %{count} termínů je zarezervovaný"

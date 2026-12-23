@@ -11,6 +11,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   whose booker picks a length (`Facts.Length`) it needs that length too: the
   times are offered for it, and a moment collecting the slot entered before
   it is known gives way to the moment asking it.
+
+  A package (`PackageBooking`) has nothing to pick: its first date is the
+  slot from the start, and it is known while the package can be booked.
   """
 
   use TymeslotWeb.Themes.Shared.Journey.Fact
@@ -32,6 +35,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Length
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SlotGrouping
 
   @events [
@@ -68,40 +72,48 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   @impl Fact
   def events, do: @events
 
+  # A package's dates are booked together: there is no day or time to pick,
+  # so the calendar's events change nothing.
   @impl Fact
-  def handle(socket, :select_date, date), do: select_date(socket, date)
+  def handle(socket, event, data) do
+    if PackageBooking.package?(socket.assigns),
+      do: {:noreply, socket},
+      else: handle_pick(socket, event, data)
+  end
 
-  def handle(socket, :select_time, time) do
+  defp handle_pick(socket, :select_date, date), do: select_date(socket, date)
+
+  defp handle_pick(socket, :select_time, time) do
     new_time = if socket.assigns[:selected_time] == time, do: nil, else: time
     {:noreply, assign(socket, :selected_time, new_time)}
   end
 
-  def handle(socket, :toggle_hour, hour), do: toggle_hour(socket, hour)
+  defp handle_pick(socket, :toggle_hour, hour), do: toggle_hour(socket, hour)
 
-  def handle(socket, :prev_week, _data),
+  defp handle_pick(socket, :prev_week, _data),
     do: {:noreply, socket |> CalendarHelpers.handle_week_navigation(:prev) |> WeekSlots.refetch()}
 
-  def handle(socket, :next_week, _data),
+  defp handle_pick(socket, :next_week, _data),
     do: {:noreply, socket |> CalendarHelpers.handle_week_navigation(:next) |> WeekSlots.refetch()}
 
   # A week view asking for its week; see `WeekSlots.load/1`.
-  def handle(socket, :load_week, _data), do: {:noreply, WeekSlots.load(socket)}
+  defp handle_pick(socket, :load_week, _data), do: {:noreply, WeekSlots.load(socket)}
 
-  def handle(socket, :select_slot, {date, time}) when is_binary(date) and is_binary(time),
+  defp handle_pick(socket, :select_slot, {date, time}) when is_binary(date) and is_binary(time),
     do: select_slot(socket, date, time)
 
-  def handle(socket, :select_slot, _data), do: {:noreply, socket}
+  defp handle_pick(socket, :select_slot, _data), do: {:noreply, socket}
 
   # Back to the week the page landed the booker on; the week view follows.
-  def handle(socket, :first_available_week, _data),
+  defp handle_pick(socket, :first_available_week, _data),
     do: {:noreply, socket |> CalendarHelpers.return_to_landing() |> WeekSlots.follow_week()}
 
-  def handle(socket, :retry_availability, _data), do: {:noreply, retry_failed_reads(socket)}
+  defp handle_pick(socket, :retry_availability, _data), do: {:noreply, retry_failed_reads(socket)}
 
-  def handle(socket, :prev_month, _data),
+  defp handle_pick(socket, :prev_month, _data),
     do: {:noreply, CalendarHelpers.handle_month_navigation(socket, :prev)}
 
-  def handle(socket, :next_month, _data),
+  defp handle_pick(socket, :next_month, _data),
     do: {:noreply, CalendarHelpers.handle_month_navigation(socket, :next)}
 
   # Every arrival at the step fetches a week view's week again: the duration
@@ -112,12 +124,17 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
     socket = StepEntry.handle_schedule_entry(socket, params)
     length_moment = if is_nil(socket.redirected), do: Length.pending_moment(socket.assigns)
 
-    if length_moment do
-      Runtime.transition_to(socket, length_moment, %{})
-    else
-      socket
-      |> refresh_stale_slot_snapshot()
-      |> WeekSlots.refetch()
+    cond do
+      length_moment ->
+        Runtime.transition_to(socket, length_moment, %{})
+
+      PackageBooking.package?(socket.assigns) ->
+        socket
+
+      true ->
+        socket
+        |> refresh_stale_slot_snapshot()
+        |> WeekSlots.refetch()
     end
   end
 
@@ -130,12 +147,20 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
   end
 
   # The time goes; the day stays, with its times loaded, so the visitor picks
-  # again from where they were.
+  # again from where they were. A package's date and time are its own, not a
+  # pick to forget.
   @impl Fact
-  def clear(socket), do: assign(socket, :selected_time, nil)
+  def clear(socket) do
+    if PackageBooking.package?(socket.assigns),
+      do: PackageBooking.select_first(socket),
+      else: assign(socket, :selected_time, nil)
+  end
 
-  defp selection(assigns),
-    do: Calculate.validate_time_selection(assigns[:selected_date], assigns[:selected_time])
+  defp selection(assigns) do
+    if PackageBooking.package?(assigns) and not PackageBooking.open?(assigns),
+      do: {:error, :package_unavailable},
+      else: Calculate.validate_time_selection(assigns[:selected_date], assigns[:selected_time])
+  end
 
   # Defensive on the nil date: no theme's day button deselects any
   # more, so nothing reaches here with nil today. The guard stays because

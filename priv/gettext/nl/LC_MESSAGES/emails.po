@@ -604,3 +604,9 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Groepssessie: je hebt %{taken} van %{count} plek."
 msgstr[1] "Groepssessie: je hebt %{taken} van de %{count} plekken."
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package:"
+msgstr "Je pakket beheren:"

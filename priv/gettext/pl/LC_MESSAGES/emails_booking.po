@@ -755,3 +755,8 @@ msgstr "Link do spotkania wideo – %{date}, %{name}"
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Link do spotkania wideo jest gotowy."
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Zarządzaj pakietem"

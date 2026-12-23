@@ -43,6 +43,53 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
     end
   end
 
+  describe "build_message/4 for a series and for a package" do
+    @booked Map.merge(@meeting, %{
+              meeting_type: "Pottery course",
+              organizer_video_url: "https://meet.example.com/host"
+            })
+
+    test "a series counts its sessions" do
+      series = %{"mode" => "recurring", "count" => 4}
+      booked = MessageBuilder.build_message("meeting.series_created", @booked, @timezone, series)
+
+      assert booked =~ "<b>New Series Booked</b>"
+      assert booked =~ "<b>John Smith</b> booked 4 sessions of <i>Pottery course</i>, starting"
+      assert booked =~ "Join the first session"
+
+      cancelled =
+        MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, series)
+
+      assert cancelled =~ "<b>Series Cancelled</b>"
+      assert cancelled =~ "'s 4 remaining sessions of <i>Pottery course</i> were cancelled"
+    end
+
+    test "a package is its dates, never a series or sessions" do
+      package = %{"mode" => "package", "count" => 4}
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      booked = MessageBuilder.build_message("meeting.series_created", @booked, @timezone, package)
+
+      assert booked =~ "<b>New Package Booked</b>"
+
+      assert booked =~
+               "<b>John Smith</b> booked a package of 4 dates of <i>Pottery course</i>, starting"
+
+      assert booked =~ "Join the first date"
+
+      cancelled =
+        MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, package)
+
+      assert cancelled =~ "<b>Package Cancelled</b>"
+      assert cancelled =~ "'s 4 remaining dates of <i>Pottery course</i> were cancelled"
+
+      one = MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, last)
+      assert one =~ "'s last remaining date of <i>Pottery course</i> was cancelled"
+
+      refute Enum.join([booked, cancelled, one]) =~ ~r/series|session/i
+    end
+  end
+
   describe "build_message/3 for a meeting the host manages" do
     # Without a main participant, its first guest fills the attendee fields
     # under their address for a name. The host arranged, moved and cancelled

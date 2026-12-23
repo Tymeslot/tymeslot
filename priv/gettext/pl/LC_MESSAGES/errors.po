@@ -1093,3 +1093,23 @@ msgstr "zgłoszeń nadużyć"
 #, elixir-autogen, elixir-format
 msgid "must be a full web address starting with http:// or https://"
 msgstr "musi być pełnym adresem internetowym zaczynającym się od http:// lub https://"
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+msgstr "Typów spotkań, które proszą zaproszonych o potwierdzenie adresu e-mail, nie można rezerwować jako jednego pakietu."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "One-off and invitation-only meeting types cannot be booked as one package."
+msgstr "Typów spotkań jednorazowych i dostępnych tylko na zaproszenie nie można rezerwować jako jednego pakietu."
+
+#: lib/tymeslot/meeting_types/series_settings.ex
+#, elixir-autogen, elixir-format
+msgid "Only a group meeting type with fixed dates can be booked as one package."
+msgstr "Jako jeden pakiet można rezerwować tylko grupowy typ spotkania ze stałymi terminami."
+
+#: lib/tymeslot/meeting_types/fixed_dates.ex
+#, elixir-autogen, elixir-format
+msgid "People are booked on these dates, so how they are booked cannot be changed."
+msgstr "Te terminy mają już rezerwacje, więc nie można zmienić sposobu ich rezerwowania."

@@ -239,7 +239,10 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                     </button>
                   </div>
 
-                  <p :if={@follow_ups} class="confirmation-help-text mt-3 text-xs">
+                  <p
+                    :if={ConfirmationText.change_note?(assigns)}
+                    class="confirmation-help-text mt-3 text-xs"
+                  >
                     {if ApprovalDisplay.awaiting_approval?(assigns),
                       do:
                         dgettext(

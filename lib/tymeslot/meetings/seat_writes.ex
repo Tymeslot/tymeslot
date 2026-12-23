@@ -27,7 +27,10 @@ defmodule Tymeslot.Meetings.SeatWrites do
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Repo
 
-  @hold_snapshot_fields ~w(name email phone company message timezone locale custom_field_answers)a
+  @hold_snapshot_fields ~w(
+    name email phone company message timezone locale custom_field_answers
+    series_id series_position
+  )a
 
   @doc """
   Joins `live_meeting`, or creates the slot from `meeting_attrs` when there
@@ -87,7 +90,10 @@ defmodule Tymeslot.Meetings.SeatWrites do
   def registration_open?(%Meeting{planned: true} = session), do: PlannedSessions.open?(session)
   def registration_open?(%Meeting{}), do: true
 
-  @doc "The booker fields a seat hold snapshots from a participant, and gives back on conversion."
+  @doc """
+  The fields a seat hold snapshots from a participant, and gives back on
+  conversion: the booker's, and which date of which series the seat is.
+  """
   @spec hold_snapshot(map()) :: map()
   def hold_snapshot(source), do: Map.take(source, @hold_snapshot_fields)
 

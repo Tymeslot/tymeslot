@@ -29,8 +29,8 @@ defmodule Tymeslot.BookingSeries.Cancel do
       has `:nothing_to_cancel`.
 
   A host cancelling a paid series refunds its one payment once: by default
-  the remaining sessions' share (`unit_price_cents` for each session
-  cancelled, capped at what remains). The refund is recorded
+  the remaining sessions' share (`Price.remaining_share_cents/3`), so the
+  dashboard can say the amount before the host confirms. The refund is recorded
   (`MeetingPayments.request_refund/4`) in the transaction that cancels the
   sessions, under the payment's row lock, so it is recorded with them or
   not at all, and its Stripe call is made by its job, never inside that
@@ -60,6 +60,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.BookingSeries.Approval
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Notifications
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
@@ -408,7 +409,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
         {:ok, :none}
 
       current ->
-        share = remaining_share_cents(series, current, length(cancelled))
+        share = Price.remaining_share_cents(series, current, length(cancelled))
 
         if share > 0 and MeetingPayments.refund_outstanding?(current),
           do: insert_refund(series, current, share),
@@ -418,19 +419,6 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   defp schedule_refund(series, _cancelled, {:amount, payment, cents}),
     do: insert_refund(series, payment, cents)
-
-  @doc """
-  The host's default refund for cancelling `count` sessions of a paid
-  `series`: one session's price for each, never more than `payment` has
-  left to refund. What `cancel_remaining/2` refunds with `refund:
-  :remaining`, so the dashboard can say the amount before the host confirms.
-  """
-  @spec remaining_share_cents(SeriesSchema.t(), map(), non_neg_integer()) :: non_neg_integer()
-  def remaining_share_cents(%SeriesSchema{unit_price_cents: price}, payment, count)
-      when is_integer(price) and is_integer(count),
-      do: min(price * count, MeetingPayments.refundable_remaining_cents(payment))
-
-  def remaining_share_cents(%SeriesSchema{}, _payment, _count), do: 0
 
   @doc """
   The `:refund` option the host's choice in a cancellation form (the

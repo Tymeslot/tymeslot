@@ -12,6 +12,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   fixed dates, email confirmation, or a paid group type) renders disabled with the
   reason, and the switch does too when neither mode is possible.
 
+  The form leaves this section out while the type's fixed dates are booked as
+  one package (`PackageChoice`), which has none of these settings.
+
   The form state is the `:series` assign, and every control dispatches
   `update_series` to the parent `MeetingTypeForm`, which hands it to
   `SeriesHandlers`: clicks carry `series_action`, and the inputs post
@@ -38,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   alias Tymeslot.MeetingPayments.Money
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OptionCard
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers
   alias TymeslotWeb.Helpers.ContextErrors
   alias TymeslotWeb.Helpers.FeaturePlaceholders
@@ -329,45 +333,21 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection do
   attr :description, :string, required: true
 
   defp mode_card(assigns) do
-    assigns = assign(assigns, :disabled, assigns.read_only or assigns.conflict != nil)
-
     ~H"""
-    <div class="space-y-1">
-      <button
-        type="button"
-        id={"series-mode-#{@mode}-#{@form_id}"}
-        data-testid={"series-mode-#{@mode}"}
-        phx-click="update_series"
-        phx-value-series_action="mode"
-        phx-value-mode={@mode}
-        phx-target={@myself}
-        disabled={@disabled}
-        aria-pressed={to_string(@selected)}
-        aria-describedby={@conflict && "series-mode-#{@mode}-#{@form_id}-reason"}
-        class={[
-          "flex h-full w-full items-start gap-3 rounded-token-xl border-2 p-4 text-left transition-all",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-turquoise-400",
-          @selected && "border-turquoise-500 bg-turquoise-50",
-          not @selected && "border-tymeslot-100 bg-white",
-          (not @selected and not @disabled) && "hover:border-turquoise-300",
-          @disabled && "cursor-not-allowed opacity-60"
-        ]}
-      >
-        <.icon name={@icon} class="mt-0.5 h-5 w-5 shrink-0 text-turquoise-600" />
-        <span class="block min-w-0 space-y-1">
-          <span class="block text-token-sm font-semibold text-tymeslot-800">{@title}</span>
-          <span class="block text-token-sm text-tymeslot-600">{@description}</span>
-        </span>
-      </button>
-      <p
-        :if={@conflict}
-        id={"series-mode-#{@mode}-#{@form_id}-reason"}
-        class="text-token-sm font-medium text-tymeslot-700"
-        data-testid={"series-mode-#{@mode}-reason"}
-      >
-        {@conflict}
-      </p>
-    </div>
+    <OptionCard.option_card
+      id={"series-mode-#{@mode}-#{@form_id}"}
+      testid={"series-mode-#{@mode}"}
+      selected={@selected}
+      disabled={@read_only or @conflict != nil}
+      reason={@conflict}
+      icon={@icon}
+      title={@title}
+      description={@description}
+      phx-click="update_series"
+      phx-value-series_action="mode"
+      phx-value-mode={@mode}
+      phx-target={@myself}
+    />
     """
   end
 

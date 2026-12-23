@@ -27,6 +27,13 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     * A payment this handler settled already (paid, refunded, or disputed
       after it was paid): a no-op.
 
+  A package's payment belongs to its lead hold (`Tymeslot.Meetings.SeatHolds`)
+  and settles the holds of every date: all become seats, or none does, all
+  are released, its series is closed and the whole payment is refunded. Its
+  payment is linked to the seat on the first date, the one confirmation of
+  its series is scheduled in the same transaction, and it counts as one
+  series booked.
+
   A conversion that fails once it has written has rolled its transaction
   back (a confirmed meeting of the organiser's colliding at the slot has
   aborted it in Postgres), so its refund runs in a fresh one: for a slot
@@ -35,7 +42,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   retries.
 
   Locks: the payment row (`LockedPayment`), then the organiser's schedule
-  lock, the hold's meeting and the hold. The booker's page waits on the
+  lock, a package's series row, the meeting of each hold and the holds. The
+  booker's page waits on the
   hold's topic (`SeatHolds.topic/1`), never the meeting's, which belongs to
   the meeting's own payment.
   """
@@ -49,6 +57,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.Telemetry, as: BookingTelemetry
+  alias Tymeslot.BookingSeries.Notifications
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Provider.Checkout
@@ -127,7 +136,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
            SeatPaymentQueries.link_seat(paid, %{
              participant_id: booking.participant.id,
              meeting_id: booking.meeting.id
-           }) do
+           }),
+         {:ok, _job} <- confirm_series(booking) do
       {:ok, {:converted, linked, booking}}
     else
       {:refuse, :host_pending_deletion, _host} ->
@@ -143,6 +153,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
         error
     end
   end
+
+  # A package's seats confirm themselves to nobody; their series does, once.
+  defp confirm_series(%{series: series}), do: Notifications.schedule_series_confirmation(series)
+  defp confirm_series(_seat), do: {:ok, :none}
 
   defp refund_if_settleable(locked, event_id, checkout, cause) do
     if settleable?(locked),
@@ -242,7 +256,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
     GuestBudget.spend(booking.meeting, booking.participant)
     PaymentCompletion.backfill_charge_id(paid, checkout)
     PaymentCompletion.emit_payment_succeeded(paid, booking.meeting)
-    BookingTelemetry.booking_created(:group_seat, :payment)
+    count_booked(booking)
     :ok = Activation.after_commit(booking.on_booked_result)
     SeatEffects.broadcast_and_invalidate(booking.meeting)
     SeatHolds.broadcast(paid.seat_hold_id, {:paid, booking.participant.id})
@@ -278,6 +292,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
 
     error
   end
+
+  defp count_booked(%{series: series, bookings: seats}),
+    do: BookingTelemetry.series_booked(series, length(seats), :payment)
+
+  defp count_booked(_seat), do: BookingTelemetry.booking_created(:group_seat, :payment)
 
   defp log_meta(payment, event_id),
     do: [seat_hold_id: payment.seat_hold_id, payment_id: payment.id, event_id: event_id]

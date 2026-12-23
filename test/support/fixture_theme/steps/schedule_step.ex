@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Test.FixtureTheme.Scheduling.ScheduleStep do
   use TymeslotWeb, :live_component
 
   alias TymeslotWeb.Live.Scheduling.CalendarHelpers
+  alias TymeslotWeb.Themes.Shared.Components.SessionList
   alias TymeslotWeb.Themes.Shared.Components.WeekGrid
   alias TymeslotWeb.Themes.Shared.StepEvents
 
@@ -21,7 +22,14 @@ defmodule TymeslotWeb.Test.FixtureTheme.Scheduling.ScheduleStep do
   def render(assigns) do
     ~H"""
     <section class="booker-card" data-testid="fixture-schedule">
+      <SessionList.session_list
+        sessions={assigns[:planned_sessions]}
+        selected_date={@selected_date}
+        timezone={@user_timezone}
+        target={@myself}
+      />
       <WeekGrid.week_grid
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         week_start={@current_week_start}
         week_slots={@week_slots}
         loading={@week_slots_loading}

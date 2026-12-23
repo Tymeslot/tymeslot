@@ -90,6 +90,42 @@ defmodule Tymeslot.Meetings.SeatHoldSchemaTest do
     assert %{meeting_id: [_message]} = errors_on(changeset)
   end
 
+  describe "a hold for one date of a series" do
+    defp insert_series_hold(series_id, position) do
+      :group_meeting
+      |> insert()
+      |> hold_attrs("ann@example.com")
+      |> Map.merge(%{series_id: series_id, series_position: position})
+      |> SeatHoldSchema.create_changeset()
+      |> Repo.insert()
+    end
+
+    test "records its series and position, one hold per position" do
+      series = insert(:booking_series, mode: :package, frequency: nil, interval: nil)
+
+      assert {:ok, %{series_position: 1} = hold} = insert_series_hold(series.id, 1)
+      assert Repo.preload(hold, :series).series.mode == :package
+      assert {:ok, _second_date} = insert_series_hold(series.id, 2)
+
+      assert {:error, changeset} = insert_series_hold(series.id, 2)
+      assert %{series_position: [_message]} = errors_on(changeset)
+    end
+
+    test "an unknown series is a changeset error" do
+      assert {:error, changeset} = insert_series_hold(UUID.generate(), 1)
+      assert %{series_id: [_message]} = errors_on(changeset)
+    end
+
+    test "outlives its series" do
+      series = insert(:booking_series)
+      {:ok, hold} = insert_series_hold(series.id, 1)
+
+      Repo.delete!(series)
+
+      assert Repo.reload!(hold).series_id == nil
+    end
+  end
+
   test "deleting the meeting deletes its holds and keeps the payment" do
     meeting = insert(:group_meeting)
     hold = insert(:seat_hold, meeting: meeting)

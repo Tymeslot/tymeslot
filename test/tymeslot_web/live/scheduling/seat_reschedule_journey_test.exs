@@ -25,9 +25,11 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   import Ecto.Query, only: [from: 2]
   import Tymeslot.BookingTestHelpers
   import Tymeslot.Factory
+  import Tymeslot.PackageTestHelpers, only: [plan!: 2]
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.Bookings.Validation
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Repo
@@ -38,6 +40,8 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.ThemeTestMatrix
+
+  @package [fixed_dates: true, series_mode: :package]
 
   setup tags do
     context = RescheduleTestSetup.reschedule_journey(tags)
@@ -346,7 +350,12 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
     # the email link's own landing page does, rather than offering times the
     # move refuses, or (with the type's slug gone) turning the visitor away as
     # an invalid meeting type without their token, to book a second seat.
-    for {change, label} <- [delete: "deleted", solo: "no longer taking group bookings"] do
+    # Nor can one whose type has become a package, with no one date to pick.
+    for {change, label, reason} <- [
+          {:delete, "deleted", "This spot can no longer be moved"},
+          {:solo, "no longer taking group bookings", "This spot can no longer be moved"},
+          {:package, "now a package", "now booked together, as one package"}
+        ] do
       @tag :capture_log
       test "whose type is #{label} is refused on arrival, saying it cannot move", %{
         conn: conn,
@@ -357,6 +366,7 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
         case unquote(change) do
           :delete -> Repo.delete!(group_type)
           :solo -> group_type |> Changeset.change(%{max_participants: 1}) |> Repo.update!()
+          :package -> group_type |> Changeset.change(@package) |> Repo.update!()
         end
 
         assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
@@ -366,10 +376,67 @@ defmodule TymeslotWeb.Live.Scheduling.SeatRescheduleJourneyTest do
                  )
 
         assert to == "/#{profile.username}?timezone=UTC"
-        assert flash["error"] =~ "This spot can no longer be moved"
+        assert flash["error"] =~ unquote(reason)
         assert {:ok, %{cancelled_at: nil}} = ParticipantQueries.get(seat.id)
       end
     end
+  end
+
+  # Nothing else on the page can be chosen for it, so it stays on the form.
+  @tag :capture_log
+  test "a type made a package while the page is open takes no moved seat, saying why", %{
+    conn: conn,
+    profile: profile,
+    group_type: group_type,
+    seat: seat
+  } do
+    {:ok, view, _html} =
+      live(
+        conn,
+        "/#{profile.username}/group-session?reschedule_seat_token=#{seat.management_token}&timezone=UTC"
+      )
+
+    view = walk_from_schedule_to_booking_form(view, "UTC")
+
+    # The time the seat is moving to is one of the package's dates.
+    package =
+      group_type |> Changeset.change(@package) |> Repo.update!()
+
+    %{selected_date: date, selected_time: time} = :sys.get_state(view.pid).socket.assigns
+    {:ok, {starts_at, _ends_at}} = Validation.parse_meeting_times(date, time, 30, "UTC")
+    plan!(package, starts_at)
+
+    submit_booking(view, "Moving Participant", "mover@example.com")
+
+    wait_until(fn ->
+      render(view) =~ "The dates of this meeting type are now booked together, as one package."
+    end)
+
+    assert has_element?(view, "form[data-fact='attendee']")
+    assert [%{id: id}] = live_participants("mover@example.com")
+    assert id == seat.id
+  end
+
+  @tag :capture_log
+  test "one date of a package is refused on arrival, saying they belong together", %{
+    conn: conn,
+    user: user,
+    profile: profile,
+    seat: seat
+  } do
+    package =
+      insert(:booking_series, organizer_user: user, mode: :package, frequency: nil, interval: nil)
+
+    seat |> Changeset.change(series_id: package.id, series_position: 1) |> Repo.update!()
+
+    assert {:error, {:live_redirect, %{to: to, flash: flash}}} =
+             live(
+               conn,
+               "/#{profile.username}/group-session?timezone=UTC&reschedule_seat_token=#{seat.management_token}"
+             )
+
+    assert to == "/#{profile.username}?timezone=UTC"
+    assert flash["error"] =~ "You can cancel the whole package."
   end
 
   describe "the page a seat move opens on" do

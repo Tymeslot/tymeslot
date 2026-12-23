@@ -41,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
     LimitsSection,
     LocationEditorComponent,
     LocationsSection,
+    PackageHandlers,
     PaymentsSection,
     QuestionEditorComponent,
     RedirectSection,
@@ -89,6 +90,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
         tabs_id: @tabs_id,
         create_hint_id: "meeting-type-form-#{assigns.id}-create-hint",
         series_conflicts: SeriesHandlers.setting_conflicts(assigns),
+        package: PackageHandlers.package?(assigns),
+        package_conflict: SeriesHandlers.package_conflict(assigns),
         translation_status:
           if(assigns.is_edit,
             do:
@@ -203,6 +206,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             :if={@payments_feature_enabled}
             charges_enabled={@payments_charges_enabled}
             group_bookings_enabled={@group_bookings_enabled}
+            package={@package}
             requires_email_verification={@requires_email_verification}
             series_conflict={@series_conflicts.payment_required}
             payment_required={@payment_required}
@@ -246,9 +250,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             dates_planned={
               SessionHandlers.dates_planned?(%{
                 fixed_dates: @fixed_dates,
-                session_rows: @session_rows
+                session_rows: @session_rows,
+                series: @series,
+                dates_lock: @dates_lock
               })
             }
+            package_lock={if @package, do: @dates_lock}
             form_id={@id}
             current_user={@current_user}
             form_errors={@form_errors}
@@ -256,6 +263,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
           />
 
           <.series_section
+            :if={not @package}
             series={@series}
             allowed={@recurring_bookings_allowed}
             type={@type}
@@ -284,6 +292,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             fixed_dates={@fixed_dates}
             group={@group_bookings_enabled}
             series_conflict={@series_conflicts.fixed_dates}
+            package={@package}
+            package_conflict={@package_conflict}
+            dates_lock={@dates_lock}
+            default_length={@type && @type.duration_minutes}
+            errors={
+              for field <- if(@package, do: [:fixed_dates, :series_mode], else: [:fixed_dates]),
+                  error <- FormValidationHelpers.field_errors(@form_errors, field),
+                  do: Helpers.format_errors(error)
+            }
             is_edit={@is_edit}
             sessions={@session_rows}
             offered_times={@offered_time_rows}
@@ -306,6 +323,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             guest_mode={@guest_mode}
             guest_limit={@guest_limit}
             group_bookings_enabled={@group_bookings_enabled}
+            package={@package}
             form_errors={@form_errors}
             myself={@myself}
           />
@@ -353,13 +371,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             schedules={@schedules}
             selected_availability_schedule_id={@selected_availability_schedule_id}
             form_errors={@form_errors}
-            series={@recurring_bookings_allowed and @series.series_mode != nil}
+            series={@recurring_bookings_allowed and not @package and @series.series_mode != nil}
+            package={@package}
             myself={@myself}
           />
 
           <.limits_section
             booking_limits={@booking_limits}
             week_start={@week_start}
+            package={@package}
             series_notes={
               if @recurring_bookings_allowed,
                 do: SeriesHandlers.limit_notes(@series, @booking_limits),

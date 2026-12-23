@@ -4,11 +4,12 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   """
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [put_flash: 3]
   require Logger
 
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
@@ -28,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   @doc """
@@ -103,12 +105,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   cached slot data so the scheduling page reflects the latest calendar state.
   The chosen time is dropped only while the visitor has not moved past the
   moment collecting the slot (`Progress.at_or_before?/2`); once they have,
-  the booking they are completing keeps it.
+  the booking they are completing keeps it. A package's dates are read again
+  instead (`BookingFlow.refresh_package/1`).
   """
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_calendar_events_updated(socket) do
-    {:noreply, SlotReads.uncharged(socket, &refresh_availability/1)}
+    if PackageBooking.package?(socket.assigns),
+      do: {:noreply, BookingFlow.refresh_package(socket)},
+      else: {:noreply, SlotReads.uncharged(socket, &refresh_availability/1)}
   end
 
   defp refresh_availability(socket) do
@@ -297,7 +302,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   and updates them in place, never clearing the visitor's selection, unless
   the selected slot has filled up, in which case the visitor goes back to the
   moment collecting the slot with the same flash and recovery as a lost
-  submit race.
+  submit race. A package's dates are read again as a whole
+  (`BookingFlow.refresh_package/1`).
 
   Only while the booker is on the moment collecting the slot or a later one:
   on an outcome the "missing" slot is very likely the one this booker just
@@ -308,10 +314,22 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def handle_seat_update(socket, meeting_type_id) do
     with %{id: ^meeting_type_id} <- socket.assigns[:meeting_type],
          true <- slot_moment_reached?(socket.assigns),
-         date when is_binary(date) <- socket.assigns[:selected_date] do
-      debounce_or_refresh_seats(socket, meeting_type_id, date)
+         refresh when is_function(refresh) <- seat_refresh(socket.assigns) do
+      debounce_or_refresh_seats(socket, meeting_type_id, refresh)
     else
       _other -> {:noreply, socket}
+    end
+  end
+
+  # A package shows the seats of all its dates, whichever is selected; any
+  # other type those of the day on screen.
+  defp seat_refresh(assigns) do
+    date = assigns[:selected_date]
+
+    cond do
+      PackageBooking.package?(assigns) -> &BookingFlow.refresh_package/1
+      is_binary(date) -> &refresh_seats_for_date(&1, date)
+      true -> nil
     end
   end
 
@@ -323,7 +341,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp slot_moment_reached?(_assigns), do: false
 
-  defp debounce_or_refresh_seats(socket, meeting_type_id, date) do
+  defp debounce_or_refresh_seats(socket, meeting_type_id, refresh) do
     now = System.monotonic_time(:millisecond)
     last_refreshed_at = socket.assigns[:seat_update_refreshed_at]
 
@@ -335,7 +353,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         |> assign(:seat_update_refreshed_at, now)
         |> assign(:seat_update_timer_ref, nil)
 
-      {:noreply, SlotReads.uncharged(socket, &refresh_seats_for_date(&1, date))}
+      {:noreply, SlotReads.uncharged(socket, refresh)}
     end
   end
 
@@ -477,6 +495,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           |> assign(:name, hold.name)
           |> assign(:email, hold.email)
           |> assign(:paid_payment, BookingPayments.payment_for_participant(participant_id))
+          |> assign_paid_package(hold)
           |> Runtime.forget_payment_wait()
           |> BookingSuccess.prepare(booked_seat(seat), %{name: hold.name, email: hold.email})
 
@@ -490,6 +509,20 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp booked_seat({:ok, seat}), do: seat
   defp booked_seat({:error, :not_found}), do: nil
+
+  # The first date's hold stands for a whole package, whose confirmation
+  # lists every date.
+  defp assign_paid_package(socket, %{series_id: series_id}) when is_binary(series_id) do
+    case BookingSeries.get_booked(series_id) do
+      {:ok, %{series: series, meetings: meetings}} ->
+        assign(socket, series: series, series_meetings: meetings)
+
+      {:error, :not_found} ->
+        socket
+    end
+  end
+
+  defp assign_paid_package(socket, _single_seat), do: socket
 
   defp assign_paid_seat(socket, {:ok, seat}, _participant_id) do
     socket

@@ -44,13 +44,15 @@ defmodule Tymeslot.Meetings.ParticipantQueries do
 
   @doc """
   Lists the live (not cancelled) participants of a meeting, oldest first.
-  Visible: excludes seats awaiting email verification.
+  Visible: excludes seats awaiting email verification. Each with its series
+  preloaded, which decides the links its participant is sent.
   """
   @spec list_live_for_meeting(binary()) :: [Participant.t()]
   def list_live_for_meeting(meeting_id) do
     meeting_id
     |> live_for_meeting()
     |> where_visible()
+    |> preload(:series)
     |> Repo.all()
   end
 

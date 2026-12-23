@@ -81,6 +81,16 @@ defmodule Tymeslot.Scheduling.ThemeFlowSeatTokenTest do
                {:error, :seat_not_movable}
     end
 
+    test "cannot move a seat whose type has since become a package",
+         %{user: user, meeting_type: meeting_type, participant: participant} do
+      meeting_type
+      |> Changeset.change(%{fixed_dates: true, series_mode: :package})
+      |> Repo.update!()
+
+      assert ThemeFlow.seat_move_context(participant.management_token, user.id) ==
+               {:error, :package_only}
+    end
+
     test "is not found for an unknown or missing token", %{user: user} do
       assert ThemeFlow.seat_move_context("not-a-token", user.id) == {:error, :not_found}
       assert ThemeFlow.seat_move_context(nil, user.id) == {:error, :not_found}
