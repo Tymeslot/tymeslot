@@ -300,3 +300,8 @@ msgstr[1] "%{count} participantes pagaram e estão a contestar os pagamentos, pe
 #, elixir-autogen, elixir-format
 msgid "This date belongs to a package people have booked. Move it, or cancel each booking."
 msgstr "Esta data pertence a um pacote que já tem marcações. Mude a data ou cancele cada uma das marcações."
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking the package this date belongs to right now. Move it, or try again later."
+msgstr "Alguém está a marcar neste momento o pacote a que esta data pertence. Mude a data ou tente novamente mais tarde."

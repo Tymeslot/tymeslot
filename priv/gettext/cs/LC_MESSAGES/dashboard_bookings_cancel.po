@@ -305,3 +305,8 @@ msgstr[2] "%{count} účastníků zaplatilo a zahájilo spory o své platby, tak
 #, elixir-autogen, elixir-format
 msgid "This date belongs to a package people have booked. Move it, or cancel each booking."
 msgstr "Tento termín patří do balíčku, který už si někdo zarezervoval. Přesuňte ho, nebo zrušte jednotlivé rezervace."
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking the package this date belongs to right now. Move it, or try again later."
+msgstr "Tento termín patří do balíčku, který si právě někdo rezervuje. Přesuňte ho, nebo to zkuste později."

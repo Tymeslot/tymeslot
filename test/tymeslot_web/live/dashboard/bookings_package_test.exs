@@ -214,6 +214,33 @@ defmodule TymeslotWeb.Dashboard.BookingsPackageTest do
       refute has_element?(view, "#cancel-meeting-modal form")
       assert Repo.get!(MeetingSchema, first.id).status == :confirmed
     end
+
+    test "offers no Cancel", %{conn: conn} = ctx do
+      view = meetings_dashboard(conn, ctx.host.user)
+
+      for date <- ctx.dates do
+        assert has_element?(view, "#cancel-meeting-#{date.id}[aria-disabled='true']")
+        refute has_element?(view, "#cancel-meeting-#{date.id}[phx-click]")
+      end
+
+      assert render(view) =~ @refusal
+    end
+  end
+
+  test "Cancel is off only while someone is still paying", %{conn: conn} do
+    ctx = paid_package()
+    [first | _rest] = ctx.dates
+    lead = hold_package!(ctx.type)
+
+    view = meetings_dashboard(conn, ctx.host.user)
+    assert has_element?(view, "#cancel-meeting-#{first.id}[aria-disabled='true']")
+    assert render(view) =~ "Someone is booking the package this date belongs to right now."
+    refute render(view) =~ @refusal
+
+    :ok = lapse_package(lead)
+
+    view = meetings_dashboard(conn, ctx.host.user)
+    assert has_element?(view, "#cancel-meeting-#{first.id}[phx-click='show_cancel_modal']")
   end
 
   test "a cancel confirmed after someone booked the package is refused", %{conn: conn} do

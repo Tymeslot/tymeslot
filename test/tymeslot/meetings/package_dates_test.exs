@@ -167,6 +167,31 @@ defmodule Tymeslot.Meetings.PackageDatesTest do
     end
   end
 
+  describe "put_locks/2" do
+    test "marks the dates of each package with its own lock, and nothing else", ctx do
+      held = fixed_date_type(ctx.user, name: "Held", series_mode: :package)
+      held_date = plan!(held, at(8))
+      insert(:seat_hold, meeting: held_date)
+
+      singly = fixed_date_type(ctx.user, name: "One by one")
+      single_date = plan!(singly, at(9))
+      insert(:participant, meeting: single_date)
+
+      free = fixed_date_type(ctx.user, name: "Free", series_mode: :package)
+      free_date = plan!(free, at(10))
+      solo = insert(:meeting, organizer_user: ctx.user)
+
+      insert(:participant, meeting: ctx.second)
+
+      locks =
+        [ctx.first, ctx.second, held_date, single_date, free_date, solo]
+        |> PackageDates.put_locks()
+        |> Enum.map(& &1.package_lock)
+
+      assert locks == [:booked, :booked, :held, nil, nil, nil]
+    end
+  end
+
   describe "a package nobody is booked on" do
     test "stops taking dates once one has started, but its dates can be cancelled", ctx do
       times!(ctx.first, ago(30), DateTime.add(ago(30), 60, :minute))

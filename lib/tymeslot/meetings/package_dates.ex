@@ -28,6 +28,7 @@ defmodule Tymeslot.Meetings.PackageDates do
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.SeriesSettings
 
   @type lock :: :booked | :held | nil
@@ -120,6 +121,35 @@ defmodule Tymeslot.Meetings.PackageDates do
   @spec lock(map(), DateTime.t()) :: lock()
   def lock(meeting_type, now \\ Clock.utc_now()),
     do: Map.fetch!(locks(%{meeting_type.id => sessions(meeting_type)}, now), meeting_type.id)
+
+  @doc """
+  `meetings` with what keeps each from being cancelled on it
+  (`:package_lock`, as `lock/2`), for a list that shows it: only a date of a
+  package has one. A handful of queries, whatever the number of meetings, and
+  none without a planned one still to end.
+  """
+  @spec put_locks([Meeting.t()], DateTime.t()) :: [Meeting.t()]
+  def put_locks(meetings, now \\ Clock.utc_now()) do
+    type_ids =
+      for %{planned: true, meeting_type_id: id} = meeting <- meetings,
+          is_integer(id) and not ended?(meeting, now),
+          uniq: true,
+          do: id
+
+    case MeetingTypeQueries.package_ids(type_ids) do
+      [] ->
+        meetings
+
+      package_ids ->
+        locks =
+          package_ids |> Enum.map(&%{id: &1}) |> PlannedSessions.list_by_type() |> locks(now)
+
+        Enum.map(meetings, fn
+          %{planned: true} = date -> %{date | package_lock: locks[date.meeting_type_id]}
+          meeting -> meeting
+        end)
+    end
+  end
 
   defp locks(sessions_by_type, now) do
     ids_by_type =

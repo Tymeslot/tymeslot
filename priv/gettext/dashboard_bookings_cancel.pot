@@ -300,3 +300,8 @@ msgstr[1] ""
 #, elixir-autogen, elixir-format
 msgid "This date belongs to a package people have booked. Move it, or cancel each booking."
 msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
+#, elixir-autogen, elixir-format
+msgid "Someone is booking the package this date belongs to right now. Move it, or try again later."
+msgstr ""
