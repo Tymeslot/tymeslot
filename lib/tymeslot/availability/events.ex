@@ -26,7 +26,7 @@ defmodule Tymeslot.Availability.Events do
     the target timezone via `DateTime.shift_zone/2`.
 
   - **Events without an end** block thirty minutes when timed and their whole
-    day when date-only.
+    day when date-only, as does an all-day event ending on the date it starts.
 
   Events that cannot be converted (e.g. invalid timezone data) are dropped.
   """
@@ -101,9 +101,14 @@ defmodule Tymeslot.Availability.Events do
 
   # An event without an end still blocks: a timed one for thirty minutes, and
   # an all-day one for its day, as RFC 5545 reads a date-only DTSTART with no
-  # DTEND. Applied here so the booking page and the booking submit read such
+  # DTEND. So does an all-day one whose end date, which is exclusive, is not
+  # after its start: some feeds and CalDAV clients write the last day there, as
+  # the calendar grid draws it. Applied here so the booking page and the booking submit read such
   # an event the same way.
   defp with_default_end({%Date{} = start_date, nil}), do: {start_date, Date.add(start_date, 1)}
+
+  defp with_default_end({%Date{} = start_date, %Date{} = end_date}),
+    do: {start_date, Enum.max([end_date, Date.add(start_date, 1)], Date)}
 
   defp with_default_end({%DateTime{} = start_time, nil}),
     do: {start_time, DateTime.add(start_time, 30, :minute)}

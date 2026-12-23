@@ -177,6 +177,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FloatingTimesTest do
     assert %{all_day: true, start_date: ^date, end_date: ^next_day} = row(integration)
   end
 
+  test "a day off ending on the day it starts is cached with the day after as its end", %{
+    integration: integration,
+    date: date
+  } do
+    serve([
+      {@href,
+       document("""
+       DTSTART;VALUE=DATE:#{on(date)}
+       DTEND;VALUE=DATE:#{on(date)}
+       """)}
+    ])
+
+    assert :ok = sync(integration)
+
+    next_day = Date.add(date, 1)
+    assert %{all_day: true, start_date: ^date, end_date: ^next_day} = row(integration)
+  end
+
   describe "a series edited from the grid" do
     # Weekly at 13:00 from a summer Monday, so that every week read here is on
     # the other side of a change of the clocks, with one week moved to 15:00.

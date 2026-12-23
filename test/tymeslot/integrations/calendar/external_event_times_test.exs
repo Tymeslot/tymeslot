@@ -143,6 +143,37 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEventTimesTest do
   end
 
   for kind <- [:feed, :caldav] do
+    test "an all-day event ending on the day it starts takes that day (#{kind})" do
+      host = external_calendar_host(timezone: "Europe/Berlin")
+
+      connect_calendar(host, unquote(kind), """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:leave@example.com
+      DTSTART;VALUE=DATE:#{on(host.date)}
+      DTEND;VALUE=DATE:#{on(host.date)}
+      SUMMARY:Leave
+      END:VEVENT
+      BEGIN:VEVENT
+      UID:weekly-leave@example.com
+      DTSTART;VALUE=DATE:#{on(Date.add(host.date, 7))}
+      DTEND;VALUE=DATE:#{on(Date.add(host.date, 7))}
+      RRULE:FREQ=WEEKLY;COUNT=2
+      SUMMARY:Weekly leave
+      END:VEVENT
+      END:VCALENDAR
+      """)
+
+      assert offered_slots(host, host.date) == []
+      assert offered_slots(host, Date.add(host.date, 7)) == []
+      assert offered_slots(host, Date.add(host.date, 14)) == []
+      assert offered_slots(host, Date.add(host.date, 21)) != []
+
+      assert {:error, :slot_taken} = book_slot(host, host.date, "1:00 PM")
+      assert {:ok, _meeting} = book_slot(host, Date.add(host.date, 21), "1:00 PM")
+    end
+
     test "an event that names no zone follows a host who changes their timezone (#{kind})" do
       host = external_calendar_host(timezone: "Europe/Berlin")
 

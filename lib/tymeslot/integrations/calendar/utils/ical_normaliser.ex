@@ -24,6 +24,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.EventColour
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Format
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.ICalParser
@@ -245,8 +246,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     cond do
       is_struct(start_val, Date) ->
         # RFC 5545 §3.8.2.2: when DTEND is absent for a DATE-valued event,
-        # it defaults to DTSTART + P1D (one day later).
-        effective_end = end_date(end_val) || Date.add(start_val, 1)
+        # it defaults to DTSTART + P1D (one day later). One not after the
+        # start, which some producers write for a single day, is read the same.
+        effective_end = Timing.exclusive_end(end_date(end_val) || start_val, start_val)
         {true, start_val, effective_end, nil}
 
       radicale_all_day?(start_val, end_val) ->
