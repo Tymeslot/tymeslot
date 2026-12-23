@@ -20,8 +20,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedText do
   A byte order mark settles the encoding. Without one, a document that is valid
   UTF-8 is read as that whatever its publisher declares, since text in another
   encoding is almost never valid UTF-8 by accident. Anything else is UTF-8 with
-  broken characters where the publisher declares UTF-8, and otherwise
-  Windows-1252. That also covers ISO-8859-1, of which it is a superset in
+  broken characters where the publisher declares UTF-8, or where more of its
+  characters beyond ASCII are whole ones than not: servers name no encoding, or
+  a default that is wrong, and one character cut short must not garble all the
+  others. A document that is neither is Windows-1252. That also covers ISO-8859-1, of which it is a superset in
   practice, and is the usual encoding of a publisher that names none. An
   encoding it does not cover, such as ISO-8859-2, comes out with some letters
   wrong and every event's time right.
@@ -91,10 +93,31 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedText do
   defp repair(text, charset) do
     cond do
       String.valid?(text) -> text
-      charset in ["utf-8", "utf8"] -> String.replace_invalid(text)
+      charset in ["utf-8", "utf8"] or mostly_utf8?(text, 0, 0) -> String.replace_invalid(text)
       true -> from_windows_1252(text)
     end
   end
+
+  # An accented letter of an older encoding is a byte no other follows, and so
+  # a broken character here. Two that happen to make a whole one, such as a
+  # capital É before a closing guillemet, are rare beside those.
+  defp mostly_utf8?(<<byte, rest::binary>>, whole, broken) when byte < 0x80,
+    do: mostly_utf8?(rest, whole, broken)
+
+  defp mostly_utf8?(<<_character::utf8, rest::binary>>, whole, broken),
+    do: mostly_utf8?(rest, whole + 1, broken)
+
+  defp mostly_utf8?(<<_byte, rest::binary>>, whole, broken),
+    do: rest |> after_continuations() |> mostly_utf8?(whole, broken + 1)
+
+  defp mostly_utf8?(<<>>, whole, broken), do: whole > broken
+
+  # A character cut short is one broken character, however many of its bytes
+  # are left.
+  defp after_continuations(<<byte, rest::binary>>) when is_continuation(byte),
+    do: after_continuations(rest)
+
+  defp after_continuations(text), do: text
 
   defp from_windows_1252(text),
     do: for(<<byte <- text>>, into: <<>>, do: windows_1252_character(byte))
