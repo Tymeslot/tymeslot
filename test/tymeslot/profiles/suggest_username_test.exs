@@ -44,10 +44,17 @@ defmodule Tymeslot.Profiles.SuggestUsernameTest do
   end
 
   test "a reserved word is skipped" do
-    assert ReservedPaths.reserved?("admin")
-    refute ReservedPaths.reserved?("admin-2")
+    assert ReservedPaths.reserved?("dashboard")
+    refute ReservedPaths.reserved?("dashboard-2")
 
-    assert Profiles.suggest_username("Admin", @user_id) == "admin-2"
+    assert Profiles.suggest_username("Dashboard", @user_id) == "dashboard-2"
+  end
+
+  test "a name that reads as the service's own desk is not suggested with a number" do
+    expected = "user-#{@user_id}"
+
+    assert Profiles.suggest_username("Support", @user_id) == expected
+    assert Profiles.suggest_username(nil, @user_id, email: "support@example.com") == expected
   end
 
   test "a blank or one-letter name falls back to the user id" do

@@ -42,10 +42,25 @@ defmodule Tymeslot.Profiles.ServiceUsernameTest do
     assert not_reserved(profile, usernames) == []
   end
 
+  test "the names a help desk goes by are reserved", %{profile: profile} do
+    usernames =
+      ~w(support-desk supportdesk help-center helpcenter support-centre customer-care
+         customercare account-support login-support verify-support staff)
+
+    assert not_reserved(profile, usernames) == []
+  end
+
+  test "a number beside a service word frees none of them", %{profile: profile} do
+    usernames = ~w(support-2 support24 support-team-7 admin-support-2 2-support)
+
+    assert not_reserved(profile, usernames) == []
+  end
+
   test "ordinary names holding a service word are free", %{profile: profile} do
     usernames =
       ~w(anna-support-coach teamwork team-anna supportive helpful-hanna helen-hilfe-berlin
-         adminton-club contact-lens-shop security-guard-joe stanford rupport sopporter)
+         adminton-club contact-lens-shop security-guard-joe stanford rupport sopporter
+         anna-care home-care-berlin desk-yoga anna-2 studio-24 2024-tours carey stafford)
 
     assert Enum.reject(usernames, &(Profiles.username_status(profile, &1) == :ok)) == []
   end
