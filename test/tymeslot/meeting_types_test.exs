@@ -364,6 +364,30 @@ defmodule Tymeslot.MeetingTypesTest do
     end
   end
 
+  # An active type can move the fetch window; one that is off cannot.
+  describe "the host's cached calendar events" do
+    test "are dropped by a type created active and kept by one created off" do
+      %{key: key, meeting_type: %{user_id: user_id}} = cache_calendar_events()
+      attrs = %{user_id: user_id, duration_minutes: 30, advance_booking_days: 180}
+
+      assert {:ok, _off} =
+               attrs
+               |> Map.merge(%{name: "Off", is_active: false})
+               |> MeetingTypes.create_meeting_type()
+
+      assert {:ok, [:cached]} =
+               Cache.get_or_compute_events(key, fn -> {:ok, [:fresh]} end)
+
+      assert {:ok, _on} =
+               attrs
+               |> Map.merge(%{name: "On", is_active: true})
+               |> MeetingTypes.create_meeting_type()
+
+      assert {:ok, [:fresh]} =
+               Cache.get_or_compute_events(key, fn -> {:ok, [:fresh]} end)
+    end
+  end
+
   defp cache_calendar_events do
     user = insert(:user)
     meeting_type = insert(:meeting_type, user: user, advance_booking_days: nil)

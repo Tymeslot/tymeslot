@@ -4,7 +4,9 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
 
   The month view's days are cached per host, and neither the host's timezone
   nor their booking limits are part of the key. A change to either reaches
-  the next page view at once, rather than after the cache's lifetime.
+  the next page view at once, rather than after the cache's lifetime. So does
+  a meeting type that can be booked further ahead than the events cached so
+  far.
   """
 
   use Tymeslot.DataCase, async: true
@@ -15,8 +17,10 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Availability.Offer
   alias Tymeslot.CalendarMock
+  alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.TestMocks
 
@@ -30,10 +34,12 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
 
     # Open 11:00 to 17:00, Monday to Friday, on the host's clock.
-    %{user: user, profile: profile} = create_bookable_profile(timezone: "Etc/UTC")
+    %{user: user, profile: profile, schedule: schedule} =
+      create_bookable_profile(timezone: "Etc/UTC")
+
     monday = monday_after(next_bookable_weekday())
 
-    %{user: user, profile: profile, monday: monday}
+    %{user: user, profile: profile, schedule: schedule, monday: monday}
   end
 
   test "a host's new timezone reaches the booking page's month view at once", context do
@@ -68,10 +74,62 @@ defmodule Tymeslot.Availability.AvailabilityChangedTest do
     assert days(capped, monday, monday) == %{Date.to_iso8601(monday) => false}
   end
 
+  describe "a meeting type booked further ahead than the cached events reach" do
+    setup %{schedule: schedule, monday: monday} do
+      schedule |> Changeset.change(advance_booking_days: 30) |> Repo.update!()
+      busy_monday = Date.add(monday, 70)
+
+      # A provider answers with the events of the range it was asked for.
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _from, to ->
+        {:ok, if(Date.before?(busy_monday, to), do: [busy_day(busy_monday)], else: [])}
+      end)
+
+      %{busy_monday: busy_monday}
+    end
+
+    test "shows the host's busy days once it is created", context do
+      %{user: user, profile: profile, monday: monday, busy_monday: busy_monday} = context
+      assert days(profile, monday, monday) == %{Date.to_iso8601(monday) => true}
+
+      {:ok, type} =
+        MeetingTypes.create_meeting_type(%{
+          user_id: user.id,
+          name: "Next season",
+          duration_minutes: 30,
+          advance_booking_days: 180
+        })
+
+      assert days(profile, busy_monday, Date.add(busy_monday, 1), type) == %{
+               Date.to_iso8601(busy_monday) => false,
+               Date.to_iso8601(Date.add(busy_monday, 1)) => true
+             }
+    end
+
+    test "shows the host's busy days once it is switched on", context do
+      %{user: user, profile: profile, monday: monday, busy_monday: busy_monday} = context
+      type = insert(:meeting_type, user: user, advance_booking_days: 180, is_active: false)
+      assert days(profile, monday, monday) == %{Date.to_iso8601(monday) => true}
+
+      {:ok, type} = MeetingTypes.toggle_meeting_type_status(type, %{is_active: true})
+
+      assert days(profile, busy_monday, Date.add(busy_monday, 1), type) == %{
+               Date.to_iso8601(busy_monday) => false,
+               Date.to_iso8601(Date.add(busy_monday, 1)) => true
+             }
+    end
+  end
+
+  defp busy_day(date) do
+    TestMocks.mock_calendar_event(
+      start_time: DateTime.new!(date, ~T[00:00:00], "Etc/UTC"),
+      end_time: DateTime.new!(date, ~T[23:59:00], "Etc/UTC")
+    )
+  end
+
   # The month view as a fresh page view requests it, with the profile as the
   # page loads it.
-  defp days(profile, first, last) do
-    request = %{profile: profile, user_timezone: @booker_timezone}
+  defp days(profile, first, last, meeting_type \\ nil) do
+    request = %{profile: profile, user_timezone: @booker_timezone, meeting_type: meeting_type}
     {:ok, days} = Offer.days_in_range(request, first, last, 30)
     days
   end
