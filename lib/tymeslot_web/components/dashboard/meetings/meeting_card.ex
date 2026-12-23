@@ -269,9 +269,10 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingCard do
                   >
                     {people_label(participant)}
                   </Feedback.pill>
-                  <ParticipantPaymentPill.participant_payment_pill payment={
-                    participant.booking_payment
-                  } />
+                  <ParticipantPaymentPill.participant_payment_pill
+                    payment={participant.booking_payment}
+                    package={SeriesCopy.package?(participant.series)}
+                  />
                 </span>
                 <span class="flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0">
                   <a

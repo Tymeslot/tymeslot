@@ -225,6 +225,18 @@ defmodule TymeslotWeb.Dashboard.BookingsPackageTest do
 
       assert render(view) =~ @refusal
     end
+
+    test "says what was paid is for the package", %{conn: conn} = ctx do
+      pills =
+        conn
+        |> meetings_dashboard(ctx.host.user)
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("[data-testid='participant-payment']")
+        |> Enum.map(&String.trim(LazyHTML.text(&1)))
+
+      assert pills == List.duplicate("€100.01 paid for the package", 4)
+    end
   end
 
   test "Cancel is off only while someone is still paying", %{conn: conn} do
