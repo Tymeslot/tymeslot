@@ -67,9 +67,86 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
 
       assert :ok = sync(integration)
 
-      assert Repo.reload!(meeting).status == :confirmed
-      refute_enqueued(worker: EmailWorker)
+      assert_kept(meeting, path1())
       assert cached_href(integration, @booking) == "#{path1()}moved.ics"
+    end
+
+    # A copy of the event in a second calendar is no move.
+    test "leaves a booking where it is while its own calendar still has the event" do
+      integration = integration(3)
+      meeting = booking(integration, path2())
+
+      serve(%{
+        resources: %{path1() => [moved_to(path1())], path2() => [resource(path2(), @booking)]}
+      })
+
+      assert :ok = sync(integration)
+      assert_kept(meeting, path2())
+    end
+
+    test "leaves a booking where it is while its own calendar does not answer" do
+      integration = integration(3)
+      meeting = booking(integration, path2())
+      serve(%{resources: %{path1() => [moved_to(path1())]}, failing: %{path2() => 503}})
+
+      assert :ok = sync(integration)
+      assert_kept(meeting, path2())
+
+      serve(%{resources: %{path1() => [moved_to(path1())]}})
+      assert :ok = sync(integration)
+      assert_kept(meeting, path1())
+    end
+
+    test "cancels nothing when the event stands somewhere but cannot be read" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      {href, ical} = moved_to(@unselected)
+      unreadable = String.replace(ical, ~r/DTSTART:.*/, "DTSTART:garbage")
+      serve(%{resources: %{@unselected => [{href, unreadable}]}})
+
+      assert :ok = sync(integration)
+
+      assert_kept(meeting, path1())
+      assert @booking in cached_uids(integration)
+      assert tokens(integration)[path1()] == "old"
+    end
+
+    test "keeps a booking of which only another person's calendar has a copy, where it is" do
+      integration = integration(3, calendar_list: with_colleague())
+      meeting = booking(integration, path1())
+      serve(%{resources: %{@unselected => [moved_to(@unselected)]}})
+
+      assert :ok = sync(integration)
+
+      assert_kept(meeting, path1())
+      refute @booking in cached_uids(integration)
+    end
+
+    test "finds the host's own event before another person's copy" do
+      integration = integration(3, calendar_list: with_colleague(path2()))
+      meeting = booking(integration, path1())
+
+      serve(%{
+        resources: %{path2() => [moved_to(path2())], @unselected => [moved_to(@unselected)]}
+      })
+
+      assert :ok = sync(integration)
+      assert_kept(meeting, @unselected)
+    end
+
+    test "tells the host of a time changed along with a move to a calendar not synced" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      later = DateTime.add(meeting.start_time, 2, :hour)
+      serve(%{resources: %{@unselected => [moved_to(@unselected, later)]}})
+
+      assert :ok = sync(integration)
+
+      assert %{
+               status: :confirmed,
+               calendar_path: @unselected,
+               calendar_sync_status: :externally_modified
+             } = Repo.reload!(meeting)
     end
 
     test "keeps a booking moved to a listed calendar that is not synced, and follows it" do
@@ -253,6 +330,24 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert tokens(integration) == %{path1() => "new", path2() => "new"}
     end
 
+    test "follows a booking moved to a calendar whose delta is read first" do
+      integration = integration(1)
+      meeting = booking(integration, path2())
+
+      serve(%{
+        resources: %{path1() => [moved_to(path1())]},
+        deltas: %{
+          path1() => %{changed: [moved_to(path1())]},
+          path2() => %{deleted: ["#{path2()}#{@booking}.ics"]}
+        }
+      })
+
+      assert :ok = sync(integration)
+
+      assert_kept(meeting, path1())
+      assert tokens(integration) == %{path1() => "new", path2() => "new"}
+    end
+
     test "keeps a booking deleted and recreated in one delta, without a lookup" do
       integration = integration(1)
       meeting = booking(integration, path1())
@@ -368,6 +463,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
   defp listed(paths),
     do: for(path <- paths, do: %{id: path, path: path, selected: path != @unselected})
 
+  # The calendars listed, `path` among them a colleague's.
+  defp with_colleague(path \\ @unselected) do
+    for entry <- listed([path1(), path2(), @unselected]),
+        do: if(entry.id == path, do: Map.put(entry, :owner_name, "Grace"), else: entry)
+  end
+
   defp booking(integration, path, uid \\ @booking, days_ahead \\ 30) do
     insert_confirmed_events(integration, path, [uid])
     meeting(integration, path, uid, days_ahead)
@@ -416,6 +517,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
 
   # A client that moves an event need not keep the resource's name.
   defp moved_to(path), do: {"#{path}moved.ics", future_ical(@booking)}
+  defp moved_to(path, start_at), do: {"#{path}moved.ics", ical_at(@booking, start_at)}
 
   defp deleted, do: %{deleted: ["#{path1()}#{@booking}.ics"]}
 

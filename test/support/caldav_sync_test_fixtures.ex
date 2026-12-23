@@ -59,8 +59,11 @@ defmodule Tymeslot.CalDAVSyncTestFixtures do
   An iCalendar payload for one event 30 days ahead, inside the sync window.
   """
   @spec future_ical(String.t()) :: String.t()
-  def future_ical(uid) do
-    start_at = DateTime.add(DateTime.utc_now(), 30, :day)
+  def future_ical(uid), do: ical_at(uid, DateTime.add(DateTime.utc_now(), 30, :day))
+
+  @doc "A one-hour event starting at `start_at`, as a server holds it."
+  @spec ical_at(String.t(), DateTime.t()) :: String.t()
+  def ical_at(uid, start_at) do
     fmt = &Calendar.strftime(&1, "%Y%m%dT%H%M%SZ")
 
     """

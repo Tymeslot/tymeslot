@@ -18,6 +18,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     3. `settle/3`, after the commit, cancels the bookings whose events are
        gone and points the moved ones at their new calendar.
 
+  A moved event read in its new calendar first is never missing: its cached
+  row is the new calendar's by the time the old one is read. Its booking is
+  followed from the arrival instead (`follow_arrivals/2`).
+
+  ## Whose calendar
+
+  An event found in another person's calendar may be their own copy of it: an
+  imported invitation carries the same uid. It keeps the booking, as nothing
+  proves the host's event deleted, but the booking is not pointed at it, or
+  later changes would be written to that person's calendar.
+
   ## Always reaching an end
 
   A sync with checks outstanding holds its sync token back, so none may stay
@@ -37,6 +48,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
@@ -56,9 +69,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
   @typedoc """
   What the account said of a booking's event: `:gone` from every calendar,
-  `{:found, calendar_path}`, `:refused` for good, or `:unanswered` for now.
+  `{:found, events}` as they stand now, `:refused` for good, or `:unanswered`
+  for now.
   """
-  @type answer :: :gone | {:found, String.t() | nil} | :refused | :unanswered
+  @type answer :: :gone | {:found, [CalendarEvent.t()]} | :refused | :unanswered
 
   @typedoc "Answers by meeting id. A booking not asked about has none."
   @type answers :: %{optional(String.t()) => answer()}
@@ -80,7 +94,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
         Map.new(bookings, fn {meeting, refs} ->
           answer =
-            case find_event(client, calendars, meeting) do
+            case find_event(integration, client, calendars, meeting) do
               {:failed, reason} -> failed(integration, meeting, refs, reason)
               answer -> answer
             end
@@ -112,12 +126,54 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   def settle(integration, refs, answers) do
     bookings = linked_bookings(integration, refs)
 
-    for {meeting, _refs} <- bookings, {:found, path} <- [answers[meeting.id]] do
-      follow_move(integration, meeting, path)
+    for {meeting, _refs} <- bookings, {:found, events} <- [answers[meeting.id]] do
+      if follow_move(integration, meeting, found_in(events)) do
+        # Its calendar may not be synced, so a change of time made along with
+        # the move is reconciled here.
+        Sync.post_commit_reconciliation(integration, events)
+      end
     end
 
     gone = for {meeting, refs} <- bookings, answers[meeting.id] == :gone, ref <- refs, do: ref
     Sync.reconcile_deletions(integration, gone, delete_cache: false)
+  end
+
+  @doc """
+  Points the bookings linked to `arrived`, the events a sync has just read, at
+  the calendar they were read from, when it is not the one a booking names and
+  that one no longer has the event. The event may stand in both: a copy is no
+  move, so the calendar the booking names is asked first. Unless it answers
+  that the event is gone, the booking stays as it is until the event is next
+  read, at the daily full fetch at the latest.
+
+  Calls the server, so never to be called inside a transaction.
+  """
+  @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
+  def follow_arrivals(integration, arrived) do
+    case integration |> misplaced_bookings(arrived) |> Enum.take_random(@max_lookups) do
+      [] ->
+        :ok
+
+      moves ->
+        client = search_client(integration)
+
+        for {meeting, path} <- moves,
+            find_event(integration, client, {:ok, [meeting.calendar_path]}, meeting) == :gone,
+            do: follow_move(integration, meeting, path)
+
+        :ok
+    end
+  end
+
+  # The bookings whose event was read from another calendar than they name,
+  # with that calendar. A booking that names none is in the default one, which
+  # its writes find by themselves.
+  defp misplaced_bookings(integration, arrived) do
+    for {meeting, [%CalendarEvent{provider_calendar_id: path} | _occurrences]} <-
+          linked_bookings(integration, arrived),
+        is_binary(path) and is_binary(meeting.calendar_path),
+        not UriUtils.uri_safe_match?(path, meeting.calendar_path),
+        do: {meeting, path}
   end
 
   # The bookings a deletion would cancel, each with the refs that name its
@@ -147,21 +203,30 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   end
 
   # Discovered once for all the lookups. The integration's own calendars are
-  # asked too, in case the server's discovery does not list one of them.
+  # asked too, in case the server's discovery does not list one of them. The
+  # search stops at the first calendar with the event, so other people's, which
+  # may hold a copy of it, come last.
   defp calendars_to_ask(integration, client) do
     with {:ok, discovered} <- CaldavCommon.searchable_calendars(client) do
-      {:ok, Enum.uniq(discovered ++ ProviderCommon.caldav_writable_paths(integration))}
+      {:ok,
+       (discovered ++ ProviderCommon.caldav_writable_paths(integration))
+       |> Enum.uniq()
+       |> Enum.sort_by(&(owner_of(integration, &1) != nil))}
     end
   end
 
   # Failing to list the calendars, or finding none, says nothing about the
   # event.
-  defp find_event(_client, {:error, reason}, _meeting), do: {:failed, reason}
-  defp find_event(_client, {:ok, []}, _meeting), do: {:failed, :no_writable_calendars}
+  defp find_event(_integration, _client, {:error, reason}, _meeting), do: {:failed, reason}
 
-  defp find_event(client, {:ok, paths}, meeting) do
-    case CaldavCommon.find_event_in(client, paths, %{uid: meeting.calendar_uid}) do
-      {:ok, events} -> {:found, Enum.find_value(events, & &1.provider_calendar_id)}
+  defp find_event(_integration, _client, {:ok, []}, _meeting),
+    do: {:failed, :no_writable_calendars}
+
+  defp find_event(integration, client, {:ok, paths}, meeting) do
+    event_ref = %{uid: meeting.calendar_uid, calendar_integration_id: integration.id}
+
+    case CaldavCommon.find_event_in(client, paths, event_ref) do
+      {:ok, events} -> {:found, events}
       {:error, :not_found} -> :gone
       {:error, reason} -> {:failed, reason}
     end
@@ -207,21 +272,42 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     end
   end
 
-  # Later changes to the booking are written to its `calendar_path`, which
-  # resolves only to a calendar the integration lists. The search can find the
-  # event in one it does not list, and the path is then left as it is.
-  defp follow_move(integration, meeting, path) do
-    listed = Enum.find(integration.calendar_list || [], &UriUtils.uri_safe_match?(&1.id, path))
+  defp found_in(events), do: Enum.find_value(events, & &1.provider_calendar_id)
 
-    if listed && not UriUtils.uri_safe_match?(listed.id, meeting.calendar_path) do
-      ExternalCalendar.record_calendar_path(meeting, listed.id)
-    end
+  # Whether the event at `path` is taken for the booking's own, and the booking
+  # pointed there. Later changes to the booking are written to its
+  # `calendar_path`, which resolves only to a calendar the integration lists.
+  # The search can find the event in one it does not list, and the path is then
+  # left as it is, as for a calendar of another person's than the booking was
+  # in already.
+  defp follow_move(integration, meeting, path) do
+    listed = listed_calendar(integration, path)
+
+    followed? =
+      listed != nil and
+        owner_of(integration, path) in [nil, owner_of(integration, meeting.calendar_path)]
+
+    if followed? and not UriUtils.uri_safe_match?(listed.id, meeting.calendar_path),
+      do: ExternalCalendar.record_calendar_path(meeting, listed.id)
 
     Logger.info("A booking's CalDAV event is in another calendar; keeping the booking",
       calendar_integration_id: integration.id,
       meeting_id: meeting.id,
       calendar_path: path,
-      listed: listed != nil
+      followed: followed?
     )
+
+    followed?
+  end
+
+  defp listed_calendar(integration, path),
+    do: Enum.find(integration.calendar_list || [], &UriUtils.uri_safe_match?(&1.id, path))
+
+  # The person whose calendar `path` is, `nil` for the account's own.
+  defp owner_of(integration, path) do
+    case listed_calendar(integration, path) do
+      nil -> nil
+      listed -> CalendarEntry.owner_label(listed)
+    end
   end
 end
