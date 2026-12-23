@@ -4,7 +4,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncBanner do
   problem (`Tymeslot.CalendarGrid.SyncProblems`) and what it means for the
   organiser: events that may be out of date, or changes saved here and
   waiting to be sent. Retry asks for a sync; an account that needs signing
-  in again links to its connection instead. Always rendered, so the grid
+  in again, or that the system paused, links to its connection instead. Always rendered, so the grid
   below never jumps when a problem appears.
   """
 
@@ -27,14 +27,14 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncBanner do
         <.icon name="hero-exclamation-triangle-mini" class="h-4 w-4 shrink-0 text-amber-600" />
         <span class="min-w-0 flex-1">{message(problem)}</span>
         <.link
-          :if={problem.kind == :reauth}
+          :if={problem.kind in [:paused, :reauth]}
           navigate={~p"/dashboard/integrations?tab=calendars"}
           class="shrink-0 font-semibold underline underline-offset-2 hover:text-amber-700"
         >
-          {dgettext("dashboard_calendar", "Reconnect")}
+          {connection_link(problem.kind)}
         </.link>
         <.action_button
-          :if={problem.kind != :reauth}
+          :if={problem.kind not in [:paused, :reauth]}
           id={"calendar-sync-retry-#{problem.integration_id}"}
           variant={:secondary}
           size={:sm}
@@ -50,6 +50,19 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncBanner do
     </div>
     """
   end
+
+  # A paused account may only need switching off and on, and a subscription has
+  # no Reconnect button: its card says which.
+  defp connection_link(:paused), do: dgettext("dashboard_calendar", "How to resume it")
+  defp connection_link(:reauth), do: dgettext("dashboard_calendar", "Reconnect")
+
+  defp message(%{kind: :paused, account: account}),
+    do:
+      dgettext(
+        "dashboard_calendar",
+        "%{account} is paused after repeated failures. Its events may be out of date.",
+        account: account
+      )
 
   defp message(%{kind: :reauth, account: account}),
     do:
