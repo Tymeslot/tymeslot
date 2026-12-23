@@ -12,8 +12,8 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   the breaker they share with video calls, so one outage reads the same at
   every layer it passes. The lines a video provider writes itself do not:
   their reasons are often plain text, which says too little to be judged
-  here. A layer whose caller logs
-  the same failure stays silent instead (`quiet: true` in
+  here. A layer whose caller logs the same failure stays silent instead
+  (`quiet: true` in
   `Tymeslot.Integrations.Shared.ProviderBreakers.with_breaker/4`).
 
   Three groups are expected:

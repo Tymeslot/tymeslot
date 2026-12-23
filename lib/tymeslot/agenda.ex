@@ -197,9 +197,10 @@ defmodule Tymeslot.Agenda do
   # Who a booking is with. A group meeting has no attendee: one live
   # participant is named, with a "+3" for the guests they bring, and several
   # are counted with their guests (the list query loads only the live ones,
-  # `Seats.seats_taken/2` says who counts). A meeting the host manages (`HostManaged.managed?/1`) names no
-  # one, as on the calendar grid: its attendee is only the first of its
-  # guests, so naming them would read as if they had booked it.
+  # `Seats.seats_taken/2` says who counts). A meeting the host manages
+  # (`HostManaged.managed?/1`) names no one, as on the calendar grid: its
+  # attendee is only the first of its guests, so naming them would read as if
+  # they had booked it.
   defp who(meeting) do
     cond do
       HostManaged.managed?(meeting) -> nil

@@ -66,8 +66,9 @@ defmodule Tymeslot.Bookings.Create.Persist do
   @doc """
   Persists the guests the booker invites by email, as the meeting type takes
   them (`Tymeslot.Bookings.BookerGuests`): the client list is never trusted.
-  Guests brought without an address are a number on the meeting itself. Runs inside the
-  booking transaction so a guest failure rolls the whole booking back.
+  Guests brought without an address are a number on the meeting itself. Runs
+  inside the booking transaction so a guest failure rolls the whole booking
+  back.
   """
   @spec create_guests(MeetingSchema.t(), map()) :: {:ok, list()} | {:error, term()}
   def create_guests(meeting, booking_data) do
