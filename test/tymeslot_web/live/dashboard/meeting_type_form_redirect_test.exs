@@ -4,17 +4,21 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
   its booker to, and the switch passing the booking's details along. Both
   auto-save; an address that is not a full web address is refused beside
   the input, never saved, and never blocks the saving of other changes.
+  Without access to the redirect the section is locked, or read-only with a
+  way to remove the redirect when one is set.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :meeting_types
   @moduletag :live
 
   import Phoenix.LiveViewTest
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.DashboardTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.MeetingTypes
 
   setup :setup_dashboard_user
@@ -102,5 +106,93 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormRedirectTest do
     conn |> open_form(meeting_type) |> type_url("")
 
     assert saved(meeting_type).redirect_url == nil
+  end
+
+  test "says that a type asking for email confirmation does not redirect",
+       %{conn: conn, user: user, meeting_type: meeting_type} do
+    confirming =
+      insert(:meeting_type, user: user, name: "Confirmed", requires_email_verification: true)
+
+    assert has_element?(
+             open_form(conn, confirming),
+             "[data-testid='redirect-email-verification']",
+             "are not redirected"
+           )
+
+    refute has_element?(
+             open_form(conn, meeting_type),
+             "[data-testid='redirect-email-verification']"
+           )
+  end
+
+  describe "without the plan" do
+    defmodule DenyRedirectChecker do
+      @behaviour Tymeslot.Features.CheckerBehaviour
+      @impl Tymeslot.Features.CheckerBehaviour
+      def check_access(_user_id, :booking_redirect_allowed), do: {:error, :insufficient_plan}
+      def check_access(_user_id, _feature), do: :ok
+    end
+
+    setup do
+      assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
+
+      with_scoped_config(:tymeslot,
+        feature_access_checker: DenyRedirectChecker,
+        feature_assigns: Keyword.put(assigns, :booking_redirect_allowed, false),
+        feature_placeholder_components: nil
+      )
+    end
+
+    test "a type with no redirect shows it locked, and takes no forged change",
+         %{conn: conn, meeting_type: meeting_type} do
+      view = open_form(conn, meeting_type)
+
+      assert has_element?(
+               view,
+               "[data-testid='redirect-locked']",
+               "Redirecting after booking is not included in your current plan."
+             )
+
+      refute has_element?(view, "[data-testid='redirect-url']")
+
+      form =
+        with_target(view, "#meeting-type-form-wrapper-meeting-type-form-edit-#{meeting_type.id}")
+
+      render_click(form, "toggle_redirect_pass_details", %{})
+
+      render_change(form, "update_redirect_url", %{
+        "meeting_type" => %{"redirect_url" => "https://example.com/forged"}
+      })
+
+      assert %{redirect_url: nil, redirect_pass_details: false} = saved(meeting_type)
+    end
+
+    test "a type with a redirect keeps it, paused, until the host removes it",
+         %{conn: conn, user: user} do
+      meeting_type =
+        insert(:meeting_type,
+          user: user,
+          name: "Kept",
+          redirect_url: "https://example.com/ok",
+          redirect_pass_details: true
+        )
+
+      view = open_form(conn, meeting_type)
+
+      assert has_element?(view, "[data-testid='redirect-paused']")
+      assert has_element?(view, "[data-testid='redirect-url'][disabled]")
+
+      # Saving another setting keeps the stored redirect.
+      view
+      |> element("input[name='meeting_type[name]']")
+      |> render_change(%{"meeting_type" => %{"name" => "Renamed"}})
+
+      assert %{name: "Renamed", redirect_url: "https://example.com/ok"} = saved(meeting_type)
+
+      view |> element("[data-testid='redirect-remove']") |> render_click()
+
+      assert %{redirect_url: nil, redirect_pass_details: false} = saved(meeting_type)
+      assert has_element?(view, "[data-testid='redirect-locked']")
+    end
   end
 end

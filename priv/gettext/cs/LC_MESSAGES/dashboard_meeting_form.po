@@ -1008,3 +1008,23 @@ msgstr "Přesměrování po rezervaci"
 #, elixir-autogen, elixir-format
 msgid "Send invitees to this page after they book instead of showing the confirmation. Leave blank to show the confirmation."
 msgstr "Po rezervaci přesměrujte hosty na tuto stránku místo zobrazení potvrzení. Ponechte prázdné, aby se zobrazilo potvrzení."
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Redirecting after booking is not included in your current plan."
+msgstr "Přesměrování po rezervaci není součástí vašeho aktuálního tarifu."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove redirect"
+msgstr "Odebrat přesměrování"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "The redirect is paused: invitees see the confirmation until you upgrade."
+msgstr "Přesměrování je pozastaveno: hostům se zobrazuje potvrzení, dokud nepřejdete na vyšší tarif."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type asks invitees to confirm their email, so they are told to check their inbox and are not redirected."
+msgstr "Tento typ schůzky žádá hosty o potvrzení e-mailu, proto se jim zobrazí výzva ke kontrole e-mailové schránky a přesměrování neproběhne."

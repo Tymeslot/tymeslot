@@ -10,14 +10,15 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
   hook. Covered here: both modes, with and without details, the UTM tags of
   the landing URL (also with booking analytics off), custom answers, an
   approval type, a paid booking (embedded and back from Stripe Checkout),
-  and the bookings that must not redirect: a reschedule and an owner's
-  preview, which runs inside the dashboard.
+  a host whose plan leaves the redirect out, and the bookings that must not
+  redirect: a reschedule and an owner's preview, which runs inside the
+  dashboard. Both ways out are walked on every shipped theme.
 
   Every address is checked for the meeting's `uid`, the bearer secret behind
   the cancel and reschedule links.
   """
 
-  use TymeslotWeb.LiveCase, async: false
+  use TymeslotWeb.LiveCase, async: true
 
   @moduletag :integration
   @moduletag :scheduling
@@ -29,11 +30,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
   import Tymeslot.JourneyFixtureHelpers, only: [await: 2, seed_organiser: 3]
 
   alias Tymeslot.CalendarMock
-  alias Tymeslot.Availability.Cache, as: AvailabilityCache
   alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
-  alias Tymeslot.Security.RateLimiter
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
@@ -41,6 +40,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Live.Scheduling.PreviewToken
+  alias TymeslotWeb.ThemeTestMatrix
 
   @attendee_form "form[data-fact='attendee']:not([data-alternate])"
   @thanks "https://example.com/thanks"
@@ -49,17 +49,87 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
 
   setup tags do
     Mox.set_mox_from_context(tags)
-    RateLimiter.clear_all()
-    AvailabilityCache.clear_all()
-
-    old_cfg = Application.get_env(:tymeslot, :recaptcha, [])
-    Application.put_env(:tymeslot, :recaptcha, Keyword.put(old_cfg, :booking_enabled, false))
-    on_exit(fn -> Application.put_env(:tymeslot, :recaptcha, old_cfg) end)
-
     TestMocks.setup_all_mocks()
     stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
 
     :ok
+  end
+
+  test "the matrix is not empty" do
+    assert ThemeTestMatrix.all() != []
+  end
+
+  for theme <- ThemeTestMatrix.all() do
+    describe "on #{theme.name}" do
+      @tag :capture_log
+      test "a page on its own leaves for the address", %{conn: conn} do
+        %{profile: profile} =
+          seed("redir-own-#{unquote(theme.slug)}", [redirect_url: @thanks],
+            theme: unquote(theme.id)
+          )
+
+        view = open(conn, profile)
+        book(view)
+
+        assert_redirect(view, @thanks, 5_000)
+      end
+
+      @tag :capture_log
+      test "an embedded page tells the embedding page and shows the confirmation",
+           %{conn: conn} do
+        %{profile: profile} =
+          seed("redir-emb-#{unquote(theme.slug)}", [redirect_url: @thanks],
+            theme: unquote(theme.id),
+            embed: true
+          )
+
+        view = open_embedded(conn, profile)
+        book(view)
+
+        assert_push_event(view, "booking_success", %{redirect_url: @thanks}, 5_000)
+        assert has_element?(view, "[data-testid='confirmation-heading']")
+      end
+    end
+  end
+
+  describe "without access to the redirect" do
+    defmodule DenyRedirectChecker do
+      @behaviour Tymeslot.Features.CheckerBehaviour
+      @impl Tymeslot.Features.CheckerBehaviour
+      def check_access(_user_id, :booking_redirect_allowed), do: {:error, :insufficient_plan}
+      def check_access(_user_id, _feature), do: :ok
+    end
+
+    setup do
+      with_scoped_config(:tymeslot, feature_access_checker: DenyRedirectChecker)
+    end
+
+    @tag :capture_log
+    test "a saved address is not followed: the booker sees the confirmation", %{conn: conn} do
+      %{profile: profile} =
+        seed("redir-denied", redirect_url: @thanks, redirect_pass_details: true)
+
+      view = open(conn, profile)
+      book(view)
+
+      assert has_element?(view, "[data-testid='confirmation-heading']")
+      assert_no_redirect(view)
+    end
+
+    @tag :capture_log
+    test "an embedding page is told of the booking, but not who booked", %{conn: conn} do
+      %{profile: profile} =
+        seed("redir-denied-embed", [redirect_url: @thanks, redirect_pass_details: true],
+          embed: true
+        )
+
+      view = open_embedded(conn, profile)
+      book(view)
+
+      assert_push_event(view, "booking_success", %{redirect_url: nil, data: data}, 5_000)
+      assert data.eventTypeName == "Discovery Call"
+      refute Map.has_key?(data, :inviteeEmail)
+    end
   end
 
   describe "a booking page on its own" do
@@ -102,8 +172,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
 
     @tag :capture_log
     test "passes the landing URL's UTM tags with booking analytics off", %{conn: conn} do
-      Application.put_env(:tymeslot, :booking_analytics_enabled, false)
-      on_exit(fn -> Application.put_env(:tymeslot, :booking_analytics_enabled, true) end)
+      with_scoped_config(:tymeslot, booking_analytics_enabled: false)
 
       %{profile: profile, meeting_types: [type]} =
         seed("redir-utm", redirect_url: @thanks, redirect_pass_details: true)
@@ -321,7 +390,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
 
   describe "a paid booking" do
     setup do
-      setup_config(:tymeslot,
+      with_scoped_config(:tymeslot,
         feature_access_checker: Tymeslot.Features.DefaultAccessChecker,
         meeting_payments_enabled: true,
         payment_application_fee_bp: 50
@@ -455,13 +524,13 @@ defmodule TymeslotWeb.Live.Scheduling.BookingRedirectTest do
     end
   end
 
-  # An organiser on the Quill theme with one meeting type, "Discovery Call",
+  # An organiser on the Quill theme (or `:theme`) with one meeting type, "Discovery Call",
   # carrying `type_attrs` (plus `:custom_fields`, see `seed_organiser/3`).
   defp seed(username, type_attrs, opts \\ []) do
     profile_attrs =
       if opts[:embed], do: [allowed_embed_domains: ["embedder.test"]], else: []
 
-    seed_organiser("1", username,
+    seed_organiser(opts[:theme] || "1", username,
       profile: profile_attrs,
       types: [[name: "Discovery Call", duration_minutes: 30] ++ type_attrs]
     )

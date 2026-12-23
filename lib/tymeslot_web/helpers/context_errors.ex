@@ -111,6 +111,10 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
     %{series_mode: [recurring_bookings_not_allowed_message()]}
   end
 
+  def format_context_error(:booking_redirect_not_allowed) do
+    %{redirect_url: [booking_redirect_not_allowed_message()]}
+  end
+
   def format_context_error(:invalid_approval_window) do
     %{
       approval_window_hours: [
@@ -186,6 +190,17 @@ defmodule TymeslotWeb.Helpers.ContextErrors do
     dgettext(
       "dashboard_meeting_form",
       "Recurring bookings are not included in your current plan."
+    )
+  end
+
+  @doc """
+  Why a host may not send bookers to a page of their own after booking.
+  """
+  @spec booking_redirect_not_allowed_message() :: String.t()
+  def booking_redirect_not_allowed_message do
+    dgettext(
+      "dashboard_meeting_form",
+      "Redirecting after booking is not included in your current plan."
     )
   end
 

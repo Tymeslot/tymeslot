@@ -55,13 +55,12 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
       "availability_schedule_id" =>
         to_param(Map.get(assigns, :selected_availability_schedule_id)),
       "icon" => assigns.selected_icon,
-      "allow_guests" => to_string(Map.get(assigns, :allow_guests, false)),
-      "guest_mode" => to_string(Map.get(assigns, :guest_mode, :email)),
       "show_as_free" => to_string(Map.get(assigns, :show_as_free, false)),
       "show_seat_availability" => to_string(Map.get(assigns, :show_seat_availability, true)),
       "last_spots_threshold" => to_param(Map.get(assigns, :last_spots_threshold)),
       "reminder_config" => Enum.map(assigns.reminders, &reminder_param/1)
     }
+    |> Map.merge(guest_params(assigns))
     |> Map.merge(gate_params(assigns))
     |> Map.merge(redirect_params(assigns))
     |> Map.merge(booking_limit_params(assigns))
@@ -71,7 +70,15 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission do
     |> maybe_put_max_participants(assigns)
     |> put_fixed_dates(assigns)
     |> put_series(assigns)
-    |> Map.put("max_guests_per_booking", to_param(Map.get(assigns, :guest_limit)))
+  end
+
+  # Whether a booking may bring guests, how, and how many.
+  defp guest_params(assigns) do
+    %{
+      "allow_guests" => to_string(Map.get(assigns, :allow_guests, false)),
+      "guest_mode" => to_string(Map.get(assigns, :guest_mode, :email)),
+      "max_guests_per_booking" => to_param(Map.get(assigns, :guest_limit))
+    }
   end
 
   # The settings that decide whether a booking is confirmed on submission.

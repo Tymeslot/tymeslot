@@ -1003,3 +1003,23 @@ msgstr "Redirection après la réservation"
 #, elixir-autogen, elixir-format
 msgid "Send invitees to this page after they book instead of showing the confirmation. Leave blank to show the confirmation."
 msgstr "Envoyez les invités vers cette page après leur réservation au lieu d’afficher la confirmation. Laissez vide pour afficher la confirmation."
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Redirecting after booking is not included in your current plan."
+msgstr "La redirection après la réservation n’est pas incluse dans votre forfait actuel."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove redirect"
+msgstr "Supprimer la redirection"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "The redirect is paused: invitees see the confirmation until you upgrade."
+msgstr "La redirection est suspendue : les invités voient la confirmation tant que vous n’avez pas mis à niveau votre forfait."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type asks invitees to confirm their email, so they are told to check their inbox and are not redirected."
+msgstr "Ce type de réunion demande aux invités de confirmer leur adresse e-mail : un message leur indique de consulter leur boîte de réception, et ils ne sont pas redirigés."

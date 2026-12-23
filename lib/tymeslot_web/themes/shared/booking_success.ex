@@ -29,6 +29,10 @@ defmodule TymeslotWeb.Themes.Shared.BookingSuccess do
   meeting, and an owner preview runs inside the dashboard, which must never
   be navigated away), or a caught honeypot (no booking was made).
 
+  A host without access to the redirect (`Tymeslot.MeetingTypes.RedirectAccess`)
+  has neither the address nor the booker's details sent anywhere; the
+  embedding page is still told of the booking, with the event's facts alone.
+
   The UTM tags passed along are the ones the booker arrived with
   (`:redirect_utm`, `LiveHelpers.Tracking`), captured whether or not
   booking analytics is on.
@@ -40,6 +44,7 @@ defmodule TymeslotWeb.Themes.Shared.BookingSuccess do
   alias Tymeslot.Bookings.RedirectParams
   alias Tymeslot.Demo
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.MeetingTypes.RedirectAccess
   alias TymeslotWeb.Live.Scheduling.PreviewMode
 
   @event "booking_success"
@@ -93,6 +98,8 @@ defmodule TymeslotWeb.Themes.Shared.BookingSuccess do
       custom_field_answers: assigns[:custom_field_answers] || %{}
     }
 
-    RedirectParams.build(assigns[:meeting_type], meeting, Map.merge(defaults, booker))
+    assigns[:meeting_type]
+    |> RedirectAccess.effective()
+    |> RedirectParams.build(meeting, Map.merge(defaults, booker))
   end
 end

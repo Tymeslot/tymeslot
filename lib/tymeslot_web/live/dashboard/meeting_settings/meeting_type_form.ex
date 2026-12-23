@@ -14,7 +14,6 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.ApprovalWindow
-  alias Tymeslot.MeetingTypes.RedirectUrl
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.ReminderHandlers
 
@@ -27,13 +26,13 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
     Init,
     LengthsField,
     LengthsHandlers,
+    RedirectHandlers,
     SeriesHandlers,
     SessionHandlers,
     SlotIntervalField,
     Validation
   }
 
-  alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.CustomInputModeHelper
   alias TymeslotWeb.Live.Shared.Flash
 
@@ -96,6 +95,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        custom_questions_allowed: true,
        group_bookings_allowed: true,
        recurring_bookings_allowed: true,
+       booking_redirect_allowed: true,
        series: SeriesHandlers.initial(nil),
        payments_feature_enabled: false,
        payments_placeholder: nil,
@@ -439,37 +439,16 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   end
 
   @impl Phoenix.LiveComponent
-  def handle_event("update_redirect_url", params, socket) do
-    # The input sits inside the meeting-type form, so the event carries the
-    # whole form's params under "meeting_type". What was typed is kept, so
-    # the input keeps showing it; an address that is not valid is not saved
-    # (`Submission` posts the stored one meanwhile) and stays marked unsaved
-    # until it is fixed or cleared, as the approval window does.
-    raw = params |> Map.get("meeting_type", %{}) |> Map.get("redirect_url", "")
-    socket = assign(socket, :redirect_url, raw)
-
-    case RedirectUrl.check(raw) do
-      {:ok, _url} ->
-        {:noreply, socket |> Validation.clear_error(:redirect_url) |> Autosave.maybe_run()}
-
-      {:error, error} ->
-        {:noreply,
-         socket
-         |> assign(:save_status, :unsaved)
-         |> assign(
-           :form_errors,
-           Map.put(socket.assigns.form_errors, :redirect_url, Forms.translate_error(error))
-         )}
-    end
-  end
+  def handle_event("update_redirect_url", params, socket),
+    do: {:noreply, RedirectHandlers.update_url(params, socket)}
 
   @impl Phoenix.LiveComponent
-  def handle_event("toggle_redirect_pass_details", _params, socket) do
-    {:noreply,
-     socket
-     |> assign(:redirect_pass_details, !socket.assigns.redirect_pass_details)
-     |> Autosave.maybe_run()}
-  end
+  def handle_event("toggle_redirect_pass_details", _params, socket),
+    do: {:noreply, RedirectHandlers.toggle_pass_details(socket)}
+
+  @impl Phoenix.LiveComponent
+  def handle_event("remove_redirect", _params, socket),
+    do: {:noreply, RedirectHandlers.remove(socket)}
 
   @impl Phoenix.LiveComponent
   def handle_event("change_payment_price", %{"meeting_type" => %{"price_input" => price}}, socket) do

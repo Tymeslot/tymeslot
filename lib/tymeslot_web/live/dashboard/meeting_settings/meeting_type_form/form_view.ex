@@ -362,6 +362,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
           <.redirect_section
             redirect_url={@redirect_url}
             redirect_pass_details={@redirect_pass_details}
+            allowed={@booking_redirect_allowed}
+            requires_email_verification={@requires_email_verification}
+            form_id={@id}
+            current_user={@current_user}
             errors={
               @form_errors
               |> FormValidationHelpers.field_errors(:redirect_url)

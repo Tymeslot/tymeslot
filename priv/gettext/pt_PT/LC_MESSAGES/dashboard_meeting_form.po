@@ -982,24 +982,44 @@ msgstr "Os pagamentos em reuniões não estão incluídos no seu plano atual."
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
 #, elixir-autogen, elixir-format
 msgid "Include booking info like invitee name, email, and event time in the redirect URL"
-msgstr ""
+msgstr "Inclui no URL de redirecionamento detalhes da marcação, como o nome e o e-mail de quem a fez e a hora da reunião"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
 #, elixir-autogen, elixir-format
 msgid "Pass event details to your redirected page"
-msgstr ""
+msgstr "Transmitir os detalhes da reunião à página de redirecionamento"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
 #, elixir-autogen, elixir-format
 msgid "Redirect URL"
-msgstr ""
+msgstr "URL de redirecionamento"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
 #, elixir-autogen, elixir-format
 msgid "Redirect after booking"
-msgstr ""
+msgstr "Redirecionar após a marcação"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
 #, elixir-autogen, elixir-format
 msgid "Send invitees to this page after they book instead of showing the confirmation. Leave blank to show the confirmation."
-msgstr ""
+msgstr "Depois de marcar, a pessoa é encaminhada para esta página em vez de ver a confirmação. Deixe em branco para apresentar a confirmação."
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Redirecting after booking is not included in your current plan."
+msgstr "O redirecionamento após a marcação não está incluído no seu plano atual."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove redirect"
+msgstr "Remover redirecionamento"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "The redirect is paused: invitees see the confirmation until you upgrade."
+msgstr "O redirecionamento está em pausa: enquanto não mudar para um plano superior, quem faz a marcação vê a confirmação."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type asks invitees to confirm their email, so they are told to check their inbox and are not redirected."
+msgstr "Este tipo de reunião pede a quem faz a marcação que confirme o e-mail. Por isso, a pessoa recebe a indicação de consultar a caixa de entrada e não é redirecionada."

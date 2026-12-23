@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.RedirectAccess
 
   @utm_keys [:utm_source, :utm_medium, :utm_campaign, :utm_content, :utm_term]
 
@@ -58,6 +59,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect do
 
       meeting_type ->
         meeting_type
+        |> RedirectAccess.effective()
         |> RedirectParams.build(meeting, booker(meeting))
         |> Map.fetch!(:redirect_url)
     end

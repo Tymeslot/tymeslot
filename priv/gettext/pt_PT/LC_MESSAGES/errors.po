@@ -1067,4 +1067,4 @@ msgstr "denúncias de abuso"
 #: lib/tymeslot/meeting_types/redirect_url.ex
 #, elixir-autogen, elixir-format
 msgid "must be a full web address starting with http:// or https://"
-msgstr ""
+msgstr "tem de ser um endereço web completo que comece por http:// ou https://"
