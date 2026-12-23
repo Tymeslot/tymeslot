@@ -21,7 +21,8 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
     * without one, they sign in again with a provider linked to the account
       and come back to the page they were on (`TymeslotWeb.Plugs.ReturnTo`);
       what they had typed is not kept.
-    * with neither, the dialog says how to set a password.
+    * with neither, the dialog says that only the operator of the instance
+      can help (see `RecentAuth.confirmation_method/1`).
   """
 
   use TymeslotWeb, :live_component
@@ -257,7 +258,7 @@ defmodule TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent do
             <p>
               {dgettext(
                 "account",
-                "Your account has no password, and the service you signed up with is not available for signing in at the moment. Set a password with the \"Forgot password\" link on the sign-in page, then try again."
+                "Your account has no password, and the sign-in service you signed up with has been switched off. Only the operator of this Tymeslot instance can help, so please contact them."
               )}
             </p>
         <% end %>
