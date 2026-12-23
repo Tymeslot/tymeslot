@@ -34,6 +34,16 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRailTest do
     assert has_element?(lv, "#calendar-rail [data-calendar-id='family'][aria-checked='true']")
   end
 
+  # A role on the list would replace its own, leaving the rows in no list.
+  test "each account's calendars are a list named after the account", %{conn: conn} do
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+    assert has_element?(
+             lv,
+             "#calendar-rail ul[aria-labelledby]:not([role]) > li[data-calendar-row='work']"
+           )
+  end
+
   test "unticking a calendar hides its events, unticks it and remembers", %{
     conn: conn,
     user: user,
