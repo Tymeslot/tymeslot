@@ -10,5 +10,7 @@ defmodule TymeslotWeb.SecondGettextBackendForTest do
   rules). It reuses Core's own `priv/gettext` directory purely so the
   backend compiles; no domain here is ever looked up for real translations.
   """
-  use Gettext.Backend, otp_app: :tymeslot
+  # Split as `TymeslotWeb.Gettext` is: the whole catalogue in one module takes
+  # the compiler many minutes.
+  use Gettext.Backend, otp_app: :tymeslot, split_module_by: [:locale, :domain]
 end
