@@ -169,6 +169,35 @@ defmodule Tymeslot.Meetings.CancellationTest do
       assert [_job] = all_enqueued(worker: ExecuteRefund)
     end
 
+    test "stays held when the refund the host chose cannot be recorded", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+      regated = held(meeting, first_announced_at: DateTime.utc_now(:second))
+
+      assert catch_error(Meetings.cancel_meeting_with_refund(regated, host.id, {:refund, 2000}))
+
+      assert {:ok, %{status: :awaiting_approval}} = MeetingQueries.get_meeting(meeting.id)
+      assert RefundQueries.list_for_payment(payment.id) == []
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "is withdrawn all the same when the payment does not allow the refund", %{
+      host: host,
+      meeting: meeting,
+      payment: payment
+    } do
+      regated = held(meeting, first_announced_at: DateTime.utc_now(:second))
+
+      assert {:error, {:refund_failed, :invalid_amount}} =
+               Meetings.cancel_meeting_with_refund(regated, host.id, {:refund, 5001})
+
+      assert {:ok, %{status: :cancelled}} = MeetingQueries.get_meeting(meeting.id)
+      assert RefundQueries.list_for_payment(payment.id) == []
+    end
+
     # The release leaves a meeting confirmed once before to its host.
     test "is refunded what the host chose when it had been a confirmed meeting", %{
       host: host,

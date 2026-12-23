@@ -582,6 +582,29 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
       assert refunded == Paid.price_cents()
     end
 
+    # The rest of the series goes ahead, so its payment would not be listed as
+    # an outstanding refund either.
+    test "a paid session moved back into the gate stays held when its refund cannot be recorded",
+         %{host: host, series: series} do
+      pay(series)
+      payment = BookingPayments.payment_for_series(series.id)
+      assert {:ok, _approved} = SeriesApproval.approve(series, host.user)
+      [_first, second, _third] = meetings()
+      assert {:ok, _held} = Reschedule.execute(second.uid, move_to(15), host.user.id)
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExecuteRefund))
+
+      assert catch_error(
+               Meetings.cancel_meeting_with_refund(
+                 Repo.reload!(second),
+                 host.user.id,
+                 {:refund, Paid.price_cents()}
+               )
+             )
+
+      assert statuses() == [:confirmed, :awaiting_approval, :confirmed]
+      assert RefundQueries.list_for_payment(payment.id) == []
+    end
+
     defp expect_one_full_refund do
       StripeStub.expect(:create_refund, 1, fn request ->
         assert request.form["amount"] == to_string(3 * Paid.price_cents())

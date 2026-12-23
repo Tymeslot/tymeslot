@@ -405,6 +405,11 @@ defmodule Tymeslot.Meetings.Approval do
   @spec withdraw(Meeting.t(), keyword()) :: {:ok, Meeting.t()} | {:error, error()}
   defdelegate withdraw(meeting, extra_changes \\ []), to: ApprovalRelease
 
+  @doc "Withdraws a held request, settling with it. See `ApprovalRelease.withdraw_settling/3`."
+  @spec withdraw_settling(Meeting.t(), ApprovalRelease.settle() | nil, keyword()) ::
+          {:ok, Meeting.t(), term()} | {:error, error()}
+  defdelegate withdraw_settling(meeting, settle, extra_changes \\ []), to: ApprovalRelease
+
   @doc "Clears a committed release's jobs, calendar hold and video room. See `ApprovalRelease.clear_released_request/1`."
   @spec clear_released_request(Meeting.t()) :: :ok
   defdelegate clear_released_request(meeting), to: ApprovalRelease

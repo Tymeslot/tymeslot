@@ -241,17 +241,6 @@ defmodule Tymeslot.MeetingPayments.Refunds do
     end
   end
 
-  @doc """
-  The refund the release of a held request recorded for the payment
-  (`request_release_refund/1`), whatever its status, or `nil`.
-  """
-  @spec release_refund(Ecto.UUID.t()) :: RefundSchema.t() | nil
-  def release_refund(payment_id) do
-    payment_id
-    |> RefundQueries.list_for_payment()
-    |> Enum.find(&(&1.source == :approval_release))
-  end
-
   defp capped(cents, nil), do: cents
   defp capped(cents, at_most), do: min(cents, at_most)
 

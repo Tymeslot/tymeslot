@@ -24,14 +24,17 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Refunds
+  alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Meetings.ApprovalRelease
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
 
   @typedoc """
-  What a release did about its payment: `:ok` when the refund is recorded or
-  none is owed, or the context of a refund somebody has to make by hand.
+  What a release did about its payment: the refund it recorded, `:none` when
+  none is owed or it is left to the host, or the context of a refund
+  somebody has to make by hand.
   """
-  @type outcome :: :ok | {:refused, Refunds.refusal(), map()}
+  @type outcome ::
+          {:ok, RefundSchema.t() | :none} | {:refused, Refunds.refusal(), map()}
 
   @doc """
   Refunds in full a held request that ended without becoming a meeting —
@@ -71,9 +74,9 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
       # One payment paid for every session of a series, so releasing one
       # session must never refund it whole. A series is released whole, and
       # refunded once, by `refund_unapproved_series/2`.
-      %{series_id: series_id} when is_binary(series_id) -> :ok
+      %{series_id: series_id} when is_binary(series_id) -> {:ok, :none}
       %{paid_at: %DateTime{}} = payment -> refund_or_defer(payment, meeting)
-      _unpaid_or_missing -> :ok
+      _unpaid_or_missing -> {:ok, :none}
     end
   end
 
@@ -97,7 +100,7 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
         end
 
       _unpaid_or_missing ->
-        :ok
+        {:ok, :none}
     end
   end
 
@@ -111,7 +114,7 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
         payment_id: payment.id
       )
 
-      :ok
+      {:ok, :none}
     end
   end
 
@@ -119,8 +122,8 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   # which locks the payment before the meeting, can hold its lock.
   defp refund_remaining(payment, meeting) do
     case Refunds.request_release_refund(payment.id) do
-      {:ok, _refund_or_none} ->
-        :ok
+      {:ok, _refund_or_none} = recorded ->
+        recorded
 
       {:refused, reason, owed_cents} ->
         {:refused, reason,
@@ -128,7 +131,7 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
 
       # Deleted since it was read, with the host's account.
       {:error, :not_found} ->
-        :ok
+        {:ok, :none}
     end
   end
 
@@ -141,7 +144,7 @@ defmodule Tymeslot.Meetings.ApprovalRefunds do
   alert.
   """
   @spec report(outcome()) :: :ok
-  def report(:ok), do: :ok
+  def report({:ok, _refund_or_none}), do: :ok
 
   def report({:refused, reason, context}) do
     ErrorTracking.report_error(reason, nil, context)
