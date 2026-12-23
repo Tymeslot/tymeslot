@@ -143,6 +143,8 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
         button_text: dgettext("emails_booking", "Join Meeting"))
       end}
 
+      #{MeetingComponents.calendar_links_section(@intent, appointment_details, :moved, :guest)}
+
       #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Will you be there at the new time?"), TemplateHelper.guest_answer_actions(appointment_details), footer: dgettext("emails_booking", "Your earlier response applied to the previous time, so please let us know again."))}
       """
 
@@ -515,7 +517,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
     #{guest_moved_line(appointment_details)}
     #{previous_time_line(appointment_details, :attendee, locale)}
     #{dgettext("emails_booking", "NEW MEETING DETAILS:")}
-    #{meeting_details}#{video_section}#{TextBodyHelper.format_guest_answers(appointment_details, dgettext("emails_booking", "WILL YOU BE THERE AT THE NEW TIME?"), dgettext("emails_booking", "Your earlier response applied to the previous time, so please let us know again."))}
+    #{meeting_details}#{video_section}#{MeetingComponents.calendar_links_text(appointment_details, :moved, :guest)}#{TextBodyHelper.format_guest_answers(appointment_details, dgettext("emails_booking", "WILL YOU BE THERE AT THE NEW TIME?"), dgettext("emails_booking", "Your earlier response applied to the previous time, so please let us know again."))}
     """
   end
 

@@ -57,6 +57,8 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:cancel_url) => String.t() | nil,
           optional(:calendar_ics_url) => String.t() | nil,
           optional(:google_calendar_url) => String.t() | nil,
+          optional(:guest_calendar_ics_url) => String.t(),
+          optional(:guest_google_calendar_url) => String.t(),
           optional(:booking_url) => String.t(),
           optional(:meeting_url) => String.t(),
           optional(atom()) => term()

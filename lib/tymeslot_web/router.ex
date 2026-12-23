@@ -162,6 +162,21 @@ defmodule TymeslotWeb.Router do
     end
   end
 
+  # A guest's own calendar entry, under their RSVP token, as a file and in
+  # Google Calendar; the booker's and a seat's are further down. Declared
+  # before `/guest/:token/:response`, which would otherwise take both paths.
+  scope "/", TymeslotWeb do
+    pipe_through :public_feed
+
+    get "/guest/:token/calendar.ics", MeetingCalendarController, :guest
+  end
+
+  scope "/", TymeslotWeb do
+    pipe_through :public_redirect
+
+    get "/guest/:token/google-calendar", MeetingCalendarController, :guest_google
+  end
+
   # Confirming a booking from the link in the attendee's verification email.
   # As above, the signed token is the authorisation and loading the page
   # confirms nothing; see `TymeslotWeb.BookingVerificationLive`. The reader is

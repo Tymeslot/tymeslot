@@ -49,6 +49,7 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlug do
   defp exempt?(["free-busy", _token]), do: true
   defp exempt?([_username, "meeting", _meeting_uid, "calendar.ics"]), do: true
   defp exempt?(["seat", _token, "calendar.ics"]), do: true
+  defp exempt?(["guest", _token, "calendar.ics"]), do: true
   defp exempt?(path_info), do: Enum.any?(@exempt_prefixes, &List.starts_with?(path_info, &1))
 
   defp enforce(conn) do

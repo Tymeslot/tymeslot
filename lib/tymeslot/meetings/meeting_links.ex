@@ -281,6 +281,22 @@ defmodule Tymeslot.Meetings.MeetingLinks do
   end
 
   @doc """
+  A guest's links to add the meeting to their calendar, under their RSVP
+  token: the guest's counterpart of `calendar_urls/2`, whose links carry the
+  booker's uid.
+  """
+  @spec guest_calendar_urls(String.t()) :: %{
+          calendar_ics_url: String.t(),
+          google_calendar_url: String.t()
+        }
+  def guest_calendar_urls(token) when is_binary(token) do
+    %{
+      calendar_ics_url: UrlBuilder.base_url() <> "/guest/#{token}/calendar.ics",
+      google_calendar_url: UrlBuilder.base_url() <> "/guest/#{token}/google-calendar"
+    }
+  end
+
+  @doc """
   Where an attendee confirms their email address for a held booking.
 
   Opening the page never confirms anything: the attendee presses the button

@@ -114,7 +114,8 @@ defmodule TymeslotWeb.Plugs.RejectBannedSourcePlugTest do
     for path <- [
           "/free-busy/some-token",
           "/someone/meeting/some-uid/calendar.ics",
-          "/seat/some-token/calendar.ics"
+          "/seat/some-token/calendar.ics",
+          "/guest/some-token/calendar.ics"
         ] do
       assert request(@ip, path).status != 429, path
     end

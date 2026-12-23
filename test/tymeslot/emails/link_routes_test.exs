@@ -169,6 +169,17 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
       assert path_params(urls.accept_url)["response"] == "accept"
       assert path_params(urls.decline_url)["response"] == "decline"
     end
+
+    test "a guest's calendar links reach their entry, not the RSVP page beside it" do
+      urls = MeetingLinks.guest_calendar_urls("tok")
+
+      assert_routes([
+        {urls.calendar_ics_url,
+         {"/guest/:token/calendar.ics", MeetingCalendarController, :guest}},
+        {urls.google_calendar_url,
+         {"/guest/:token/google-calendar", MeetingCalendarController, :guest_google}}
+      ])
+    end
   end
 
   describe "a group participant's seat links" do
