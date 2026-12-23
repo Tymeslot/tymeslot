@@ -1,8 +1,12 @@
 defmodule Tymeslot.Auth.PasswordUpgrade do
   @moduledoc """
   Moves an account to the current password hash (`Tymeslot.Security.Password`)
-  the moment its password has been proved, the only time the plaintext is there
-  to hash again.
+  when its owner signs in or confirms their identity
+  (`Tymeslot.Auth.RecentAuth.confirm_password/4`). Both prove the password,
+  and only then is the plaintext there to hash again.
+
+  Requesting an email change or an account deletion proves the password too,
+  but leaves the hash alone: the next sign-in replaces it.
 
   The password itself does not change, so nothing a password change does
   happens: sessions, reset links and pending email changes stay valid, and
