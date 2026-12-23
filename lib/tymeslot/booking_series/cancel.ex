@@ -479,7 +479,8 @@ defmodule Tymeslot.BookingSeries.Cancel do
   @doc """
   Whether `cancel_remaining/2` cancels `occurrence` (a meeting, or a seat
   with its meeting preloaded) when the series is not an open request: it
-  is live and still to start, and not held for the series' checkout,
+  is still to come (`MeetingState.still_to_come?/2`, so one waiting for its
+  booker to pick a new time counts), and not held for the series' checkout,
   which releases it itself. A session held for approval on its own, after
   a reschedule, is cancelled with the rest.
   """
@@ -487,14 +488,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
   def cancellable?(occurrence, now),
     do: remaining?(occurrence, now) and not held_for_payment?(occurrence)
 
-  defp remaining?(%Meeting{} = meeting, now),
-    do: not MeetingState.terminal?(meeting) and upcoming?(meeting, now)
+  defp remaining?(%Meeting{} = meeting, now), do: MeetingState.still_to_come?(meeting, now)
 
   defp remaining?(%Participant{meeting: meeting} = seat, now),
     do: Participant.live?(seat) and remaining?(meeting, now)
-
-  defp upcoming?(%Meeting{start_time: start_time}, now),
-    do: DateTime.compare(start_time, now) == :gt
 
   defp held_for_payment?(%Meeting{} = meeting), do: MeetingState.awaiting_payment?(meeting)
   defp held_for_payment?(%Participant{}), do: false

@@ -24,6 +24,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.BookingSeries.Sessions
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
@@ -101,6 +102,49 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       # The past session is still there, so is the series' record of it,
       # but nothing of it is left to come.
       assert %DateTime{} = reload_series(series).cancelled_at
+    end
+
+    test "cancel all remaining takes a session awaiting a new time with it", %{series: series} do
+      [first | _rest] = meetings()
+      awaiting_new_time!(first)
+
+      # The series page shows it as still open, with its links.
+      assert %{
+               upcoming: 4,
+               sessions: [%{status: :upcoming, links: %{reschedule_url: url}} | _others]
+             } =
+               Sessions.for_attendee(series, nil)
+
+      assert url =~ "/reschedule"
+
+      assert {:ok, %{cancelled: cancelled}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert length(cancelled) == 4
+      assert statuses() == [:cancelled, :cancelled, :cancelled, :cancelled]
+    end
+
+    # Its cancellation would be refused, and undo the others with it.
+    test "a session whose reschedule request lapsed is over", %{series: series} do
+      [first | _rest] = meetings()
+      awaiting_new_time!(first, 8)
+
+      assert %{upcoming: 3, sessions: [%{status: :past, links: nil} | _others]} =
+               Sessions.for_attendee(series, nil)
+
+      assert {:ok, %{cancelled: [_second, _third, _fourth]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+    end
+
+    test "cancelling the other sessions leaves the series open for one awaiting a new time", %{
+      series: series
+    } do
+      [first | others] = meetings()
+      awaiting_new_time!(first)
+
+      Enum.each(others, &assert({:ok, _cancelled} = Cancel.execute(&1)))
+
+      assert reload_series(series).cancelled_at == nil
     end
 
     test "counts each session cancelled once the series' cancellation commits", %{
