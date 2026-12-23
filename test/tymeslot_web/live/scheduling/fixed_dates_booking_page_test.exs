@@ -3,8 +3,9 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   A fixed-date group type on its public booking page, on every shipped
   theme (`ThemeTestMatrix.all/0`; the session list is drawn by the shipped
   themes' schedule steps): the list of its planned sessions, a guest booked
-  onto one chosen through it, and a closed, full or past session that
-  cannot be booked.
+  onto one chosen through it, a closed, full or past session that cannot
+  be booked, and sessions the type's notice or booking window would put
+  out of reach, which stay bookable.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -24,6 +25,7 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
+  alias TymeslotWeb.BookingDriver.Page
   alias TymeslotWeb.ThemeTestMatrix
 
   # The session list is the shared `SessionList` component, the same markup
@@ -79,8 +81,32 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
   defp in_days(days, time),
     do: Date.utc_today() |> Date.add(days) |> DateTime.new!(time, "Etc/UTC")
 
-  defp open(profile),
-    do: live(build_conn(), "/#{profile.username}/introduction-to-x?timezone=Etc/UTC")
+  defp open(profile, params \\ %{}) do
+    query = URI.encode_query(Map.merge(%{"timezone" => "Etc/UTC"}, params))
+    live(build_conn(), "/#{profile.username}/introduction-to-x?#{query}")
+  end
+
+  defp plan(meeting_type, days) do
+    {:ok, _session} =
+      PlannedSessions.add(meeting_type, meeting_type.user_id, in_days(days, ~T[18:00:00]))
+
+    days |> in_days(~T[18:00:00]) |> DateTime.to_date()
+  end
+
+  # What the calendar shows once its month has loaded: the day selected, and
+  # whether that day's month is the one on screen.
+  defp assert_opened_on(view, date) do
+    iso = Date.to_iso8601(date)
+
+    wait_until(fn ->
+      assigns = Page.assigns(view)
+      assigns.availability_status == :loaded and assigns.selected_date == iso
+    end)
+
+    assigns = Page.assigns(view)
+    assert {assigns.current_year, assigns.current_month} == {date.year, date.month}
+    assert has_element?(view, "#{@date}[data-value='#{iso}']")
+  end
 
   defp age(session, field, value) do
     Repo.update_all(
@@ -210,6 +236,89 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
       end
 
       @tag :capture_log
+      test "a link to a session inside the type's notice opens it, and books it", %{user: user} do
+        {profile, meeting_type} =
+          setup_page(user, unquote(theme), min_advance_hours: 336)
+
+        soon = plan(meeting_type, 3)
+        plan(meeting_type, 40)
+
+        {:ok, view, _html} =
+          open(profile, %{"date" => Date.to_iso8601(soon), "time" => "6:00 PM"})
+
+        assert_opened_on(view, soon)
+        assert Page.assigns(view).selected_time == "6:00 PM"
+
+        unless has_element?(view, "form[data-fact='attendee']"), do: BookingDriver.continue(view)
+        BookingDriver.submit(view, @attendee)
+        wait_until(fn -> has_element?(view, "[data-intent='restart']") end)
+
+        assert [%{start_time: first} = session, _later] = PlannedSessions.list(meeting_type)
+        assert DateTime.to_date(first) == soon
+        assert [%{email: "ada@example.com"}] = live_participants(session)
+      end
+
+      @tag :capture_log
+      test "the plain page opens on the first session inside the notice", %{user: user} do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+
+        # The notice of the schedule the type inherits it from.
+        insert(:availability_schedule, profile: profile, is_default: true, min_advance_hours: 336)
+
+        soon = plan(meeting_type, 3)
+        plan(meeting_type, 40)
+
+        {:ok, view, _html} = open(profile)
+        assert_opened_on(view, soon)
+
+        # Another time zone keeps it, as no notice rules it out there either.
+        send(view.pid, {:step_event, step(view), :change_timezone, "America/New_York"})
+        wait_until(fn -> Page.assigns(view).user_timezone == "America/New_York" end)
+        assert_opened_on(view, soon)
+      end
+
+      @tag :capture_log
+      test "sessions past a short booking window are linked to and picked", %{user: user} do
+        {profile, meeting_type} =
+          setup_page(user, unquote(theme), advance_booking_days: 7)
+
+        soon = plan(meeting_type, 3)
+        later = plan(meeting_type, 40)
+
+        {:ok, view, _html} = open(profile, %{"date" => Date.to_iso8601(later)})
+        assert_opened_on(view, later)
+
+        {:ok, view, _html} = open(profile)
+        assert_opened_on(view, soon)
+
+        view
+        |> element("#{@entry}[phx-value-date='#{later}']")
+        |> render_click()
+
+        assert_opened_on(view, later)
+        BookingDriver.pick_time(view, "6:00 PM")
+      end
+
+      @tag :capture_log
+      test "opens on the only session, however far ahead it is", %{user: user} do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+        far = plan(meeting_type, 200)
+
+        {:ok, view, _html} = open(profile)
+        assert_opened_on(view, far)
+      end
+
+      @tag :capture_log
+      test "a link to a day already past opens the first session instead", %{user: user} do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+        soon = plan(meeting_type, 3)
+        yesterday = Date.add(Date.utc_today(), -1)
+
+        {:ok, view, _html} = open(profile, %{"date" => Date.to_iso8601(yesterday)})
+        assert_opened_on(view, soon)
+      end
+
+      @tag :capture_log
       test "says the event has ended once its sessions are over", %{user: user} do
         {profile, meeting_type} = setup_page(user, unquote(theme))
 
@@ -228,6 +337,8 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
       end
     end
   end
+
+  defp step(view), do: Page.assigns(view).current_state
 
   defp live_participants(session) do
     Repo.all(

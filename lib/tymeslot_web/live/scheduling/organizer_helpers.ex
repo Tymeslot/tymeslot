@@ -19,6 +19,8 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Demo
   alias Tymeslot.MeetingPayments
+  alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.OrganizerContext
   alias Tymeslot.Profiles.ProfileSchema
@@ -192,7 +194,8 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
 
   The given meeting type's own window when it overrides one, else the window of
   the schedule it resolves to, falling back to the organiser's default schedule
-  before a meeting type is chosen. It cannot be read from the default alone:
+  before a meeting type is chosen. A fixed-date type's planned sessions
+  widen it to the last of them. It cannot be read from the default alone:
   this figure both advertises the window and disables the calendar's forward
   navigation, and a meeting type (or its schedule) may open a *longer* window
   than the default, whose dates would then be unreachable.
@@ -218,10 +221,35 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
       schedule = Schedules.resolve_for(meeting_type, profile)
       rule = &Schedules.effective_policy(schedule, meeting_type, &1)
 
+      reach_sessions(
+        %{
+          booking_window_days: rule.(:advance_booking_days),
+          min_notice_hours: rule.(:min_advance_hours)
+        },
+        meeting_type
+      )
+    end
+  end
+
+  # A planned session is booked by its own registration close, whatever the
+  # type's notice and window say (`Bookings.Create`), so for a fixed-date
+  # type the calendar opens on today and reaches at least its last session.
+  defp reach_sessions(bounds, meeting_type) do
+    if FixedDates.sessions?(meeting_type) do
       %{
-        booking_window_days: rule.(:advance_booking_days),
-        min_notice_hours: rule.(:min_advance_hours)
+        booking_window_days:
+          BookingSeries.reach_days(bounds.booking_window_days, last_session_date(meeting_type)),
+        min_notice_hours: 0
       }
+    else
+      bounds
+    end
+  end
+
+  defp last_session_date(meeting_type) do
+    case meeting_type |> PlannedSessions.upcoming() |> List.last() do
+      nil -> nil
+      session -> DateTime.to_date(session.start_time)
     end
   end
 
