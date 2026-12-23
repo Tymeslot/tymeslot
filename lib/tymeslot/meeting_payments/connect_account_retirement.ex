@@ -174,9 +174,12 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   Payments known to be settling can no longer be refunded from here, so the
   host is emailed which they are, for them to refund.
 
+  A revocation still pending from an earlier disconnect is dropped, as the
+  access it was to end is gone.
+
   When no live row exists (a replay, or an account the host had disconnected
-  already), only that email is left to send, for payments the revocation was
-  waiting for; it is sent once. A no-op when the row was connected after
+  already), only the email and the pending revocation are left to settle; the
+  email is sent once. A no-op when the account was last connected after
   `event_at` (an event from before a reconnect). An event in the same
   second as the connection counts as applying. Both are checked again on the
   row locked inside the transaction, so a host who disconnects and reconnects
@@ -190,7 +193,8 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
   def handle_deauthorized(provider, account_id, %DateTime{} = event_at) do
     case ConnectAccountQueries.by_provider_account(provider, account_id) do
       nil ->
-        tell_hosts_of_cut_off(provider, account_id)
+        last = ConnectAccountQueries.last_by_provider_account(provider, account_id)
+        if connected_after?(last, event_at), do: :ok, else: access_ended(provider, account_id)
 
       %ConnectAccountSchema{user_id: user_id} = account ->
         if connected_after?(account, event_at) do
@@ -202,7 +206,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
           |> retire(Enum.map(pending, &{&1, false}), fn locked ->
             still_deauthorized!(locked, account_id, event_at)
 
-            with {:error, reason} <- tell_hosts_of_cut_off(provider, account_id),
+            with {:error, reason} <- access_ended(provider, account_id),
                  do: Repo.rollback(reason)
           end)
           |> announce_after_commit()
@@ -226,6 +230,13 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountRetirement do
       _replaced_or_gone ->
         Repo.rollback(:superseded)
     end
+  end
+
+  # Without the access no payment can be refunded from here any more, so
+  # there is nothing left for a pending revocation to wait for or to revoke.
+  defp access_ended(provider, account_id) do
+    with :ok <- tell_hosts_of_cut_off(provider, account_id),
+         do: Providers.module_for(provider).cancel_revocation(account_id)
   end
 
   # One email per host: an account can have been connected by one host and

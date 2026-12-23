@@ -268,6 +268,12 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   def delete_user_jobs(worker_module, user_id) when is_integer(user_id),
     do: delete_pending_jobs(worker_module, %{"user_id" => user_id})
 
+  @doc "Deletes `worker_module`'s pending jobs whose args carry `stripe_account_id`."
+  @spec delete_connect_account_jobs(module(), String.t()) :: {non_neg_integer(), nil}
+  def delete_connect_account_jobs(worker_module, stripe_account_id)
+      when is_binary(stripe_account_id),
+      do: delete_pending_jobs(worker_module, %{"stripe_account_id" => stripe_account_id})
+
   defp delete_pending_jobs(worker_module, args_match) do
     worker_module
     |> pending_jobs_query(args_match)

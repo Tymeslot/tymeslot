@@ -171,8 +171,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.Messages do
     account = Map.get(metadata, :stripe_account_id, "unknown")
     ids = Map.get(metadata, :booking_payment_ids, [])
 
-    "Tymeslot's access to Stripe account #{account}, which its host disconnected, was " <>
-      "revoked after two weeks of waiting with #{length(ids)} payment(s) of cancelled " <>
+    "Tymeslot no longer has access to Stripe account #{account}, which its host " <>
+      "disconnected, and waited two weeks for #{length(ids)} payment(s) of cancelled " <>
       "bookings still to be refunded: booking payments #{Enum.join(ids, ", ")}. Tymeslot " <>
       "can no longer refund them; ask the host to check each one in their Stripe dashboard " <>
       "and refund any that has arrived"

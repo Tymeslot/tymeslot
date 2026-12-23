@@ -35,6 +35,20 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountQueries do
     )
   end
 
+  @doc """
+  The row the account `account_id` with `provider` was last connected by,
+  live or removed since, or `nil`.
+  """
+  @spec last_by_provider_account(ProviderKey.t(), String.t()) :: ConnectAccountSchema.t() | nil
+  def last_by_provider_account(provider, account_id) do
+    Repo.one(
+      from c in ConnectAccountSchema,
+        where: c.provider == ^provider and c.provider_account_id == ^account_id,
+        order_by: [desc_nulls_last: c.oauth_connected_at, desc: c.inserted_at],
+        limit: 1
+    )
+  end
+
   @doc "The live row of the account `account_id` with `provider`, or `nil`."
   @spec by_provider_account(ProviderKey.t(), String.t()) :: ConnectAccountSchema.t() | nil
   def by_provider_account(provider, account_id) do

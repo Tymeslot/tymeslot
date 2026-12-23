@@ -17,7 +17,10 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   its event was lost. The wait ends two weeks after the last of them was
   marked, by when a bank debit has long settled: the account is revoked all
   the same, and an admin alert names the payments nobody can refund from
-  Tymeslot any more. Snoozing does not count as an attempt.
+  Tymeslot any more. Snoozing does not count as an attempt. Stripe reporting
+  the access gone ends the wait early (`cancel_waiting/1`): the host is told
+  then which payments are theirs to refund
+  (`ConnectAccountRetirement.handle_deauthorized/3`).
 
   A failed attempt is retried with Oban's default backoff, which over twenty
   attempts spans days. When the last one fails, an admin alert names the
@@ -45,6 +48,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Stripe.ConnectOAuth, as: StripeOAuthClient
+  alias Tymeslot.Jobs
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
   alias Tymeslot.MeetingPayments.ConnectAccountQueries
   alias Tymeslot.MeetingPayments.ConnectAccountSchema
@@ -76,6 +80,18 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
       replace: [scheduled: [:scheduled_at], retryable: [:scheduled_at]]
     )
     |> Oban.insert()
+  end
+
+  @doc """
+  Drops the pending revocation of `stripe_account_id`, if any, once the
+  account's owner has ended the access at Stripe: nothing is left to revoke,
+  and no payment can be refunded by waiting. A job already running is left
+  alone.
+  """
+  @spec cancel_waiting(String.t()) :: :ok
+  def cancel_waiting(stripe_account_id) when is_binary(stripe_account_id) do
+    {_deleted, _rows} = Jobs.delete_connect_account_jobs(__MODULE__, stripe_account_id)
+    :ok
   end
 
   @impl Oban.Worker
@@ -149,7 +165,7 @@ defmodule Tymeslot.MeetingPayments.Workers.DeauthorizeConnectAccount do
 
   defp alert_cut_off(stripe_account_id, payments) do
     AdminAlerts.report(:connect_revoked_while_settling,
-      summary: "A Stripe account was revoked with payments on it still to be refunded",
+      summary: "Access to a Stripe account ended with payments on it still to be refunded",
       context: %{
         stripe_account_id: stripe_account_id,
         booking_payment_ids: Enum.map(payments, & &1.id)

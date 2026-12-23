@@ -158,6 +158,12 @@ defmodule Tymeslot.MeetingPayments.Provider do
               {:ok, term()} | {:error, term()}
 
   @doc """
+  Drops the end of access `schedule_revocation/2` scheduled, if any: the
+  host has ended the access at the provider.
+  """
+  @callback cancel_revocation(account_id :: String.t()) :: :ok
+
+  @doc """
   Schedules a background read of the host's account, recorded with
   `ConnectAccounts.resync/2`. Repeating it within a minute does nothing
   while the first read has not finished.

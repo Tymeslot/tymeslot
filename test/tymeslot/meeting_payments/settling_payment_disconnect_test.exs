@@ -542,6 +542,38 @@ defmodule Tymeslot.MeetingPayments.SettlingPaymentDisconnectTest do
       assert id == context.payment.id
     end
 
+    test "ends the wait an earlier disconnect left, with no alert two weeks on", context do
+      disconnect_while_settling(context.host)
+      assert [_waiting] = all_enqueued(worker: DeauthorizeConnectAccount)
+
+      assert :ok = AccountDeauthorized.handle(deauthorized())
+
+      refute_enqueued(worker: DeauthorizeConnectAccount)
+    end
+
+    test "ends that wait when the account had been connected again too", context do
+      disconnect_while_settling(context.host)
+      insert(:connect_account, user: context.host, provider_account_id: @account)
+
+      assert :ok = AccountDeauthorized.handle(deauthorized())
+
+      refute ConnectAccountQueries.live_for_user(context.host.id)
+      refute_enqueued(worker: DeauthorizeConnectAccount)
+      assert [_job] = all_enqueued(worker: SendSettlingPaymentsCutOff)
+    end
+
+    # Removed at Stripe, then connected and disconnected again here before the
+    # event arrived: the access it reports gone has been given back since.
+    test "from before the last connection ends nothing and tells nobody", context do
+      disconnect_while_settling(context.host)
+      before_connecting = DateTime.to_unix(~U[2026-10-31 10:00:00Z])
+
+      assert :ok = AccountDeauthorized.handle(%{deauthorized() | "created" => before_connecting})
+
+      assert [_waiting] = all_enqueued(worker: DeauthorizeConnectAccount)
+      refute_enqueued(worker: SendSettlingPaymentsCutOff)
+    end
+
     # An account one host disconnected and another connected.
     test "never reads of another host's attendees on the same account", context do
       disconnect_while_settling(context.host)
