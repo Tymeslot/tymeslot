@@ -147,9 +147,11 @@ defmodule Tymeslot.Emails.Templates.SettlingPaymentsCutOff do
 
   # One payment as label and value: who paid, then how much and what for.
   defp fact(payment) do
-    attendee =
-      payment.attendee_name || payment.attendee_email ||
-        dgettext("emails_payments", "the attendee")
+    label =
+      case payment.attendee_name || payment.attendee_email do
+        nil -> dgettext("emails_payments", "Attendee:")
+        attendee -> "#{attendee}:"
+      end
 
     details =
       Enum.reject(
@@ -161,6 +163,6 @@ defmodule Tymeslot.Emails.Templates.SettlingPaymentsCutOff do
         &(&1 in [nil, ""])
       )
 
-    {"#{attendee}:", Enum.join(details, ", ")}
+    {label, Enum.join(details, ", ")}
   end
 end

@@ -81,6 +81,15 @@ defmodule Tymeslot.Workers.SendSettlingPaymentsCutOffTest do
     assert email.text_body =~ "Hallo Grace Host,"
   end
 
+  test "labels a payment whose attendee is not known" do
+    host = insert(:user, locale: "de")
+
+    assert :ok = run([in_flight(host, nil, attendee_email: nil)])
+
+    assert_received {:email, email}
+    assert email.text_body =~ ~r/^Teilnehmer: /m
+  end
+
   test "sends nothing once every payment has settled, or for a deleted host", %{payment: payment} do
     payment
     |> Changeset.change(host_deleted_at: DateTime.utc_now(:second))
