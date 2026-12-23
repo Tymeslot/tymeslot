@@ -10,6 +10,7 @@ defmodule Tymeslot.MeetingTypes.RedirectUrlTest do
   @moduletag :meeting_types
 
   alias Ecto.Changeset
+  alias Phoenix.LiveView
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.RedirectUrl
 
@@ -23,7 +24,23 @@ defmodule Tymeslot.MeetingTypes.RedirectUrlTest do
                {:ok, "https://example.com/thanks?a=1"}
 
       assert RedirectUrl.check("http://example.com") == {:ok, "http://example.com"}
-      assert RedirectUrl.check("HTTPS://Example.com/") == {:ok, "HTTPS://Example.com/"}
+    end
+
+    test "the scheme is stored in lower case, which the booking page's redirect needs" do
+      for typed <- ["HTTPS://example.com/Thanks", "Https://example.com/Thanks"] do
+        assert {:ok, "https://example.com/Thanks" = url} = RedirectUrl.check(typed)
+
+        assert %{redirected: {:redirect, %{external: ^url}}} =
+                 LiveView.redirect(%LiveView.Socket{}, external: url)
+      end
+    end
+
+    test "non-ASCII characters are stored as a browser sends them" do
+      assert RedirectUrl.check("https://münchen.de:8443/für?q=ł#ü") ==
+               {:ok, "https://xn--mnchen-3ya.de:8443/f%C3%BCr?q=%C5%82#%C3%BC"}
+
+      assert RedirectUrl.check("https://example.com/f%C3%BCr") ==
+               {:ok, "https://example.com/f%C3%BCr"}
     end
 
     test "anything a browser should not be sent to is refused" do
@@ -36,6 +53,8 @@ defmodule Tymeslot.MeetingTypes.RedirectUrlTest do
             "https:///path",
             "https://",
             "https://exa mple.com",
+            "https://exa＠mple.com",
+            "https://ü@example.com",
             123
           ] do
         assert {:error, {_message, _opts}} = RedirectUrl.check(bad), "accepted #{inspect(bad)}"
@@ -72,6 +91,12 @@ defmodule Tymeslot.MeetingTypes.RedirectUrlTest do
       refute Keyword.has_key?(changeset.errors, :redirect_url)
       assert Changeset.get_change(changeset, :redirect_url) == "https://example.com/t"
       assert Changeset.get_change(changeset, :redirect_pass_details) == true
+    end
+
+    test "stores the address in the form a browser sends" do
+      changeset = changeset(%{redirect_url: "HTTPS://münchen.de/danke"})
+
+      assert Changeset.get_change(changeset, :redirect_url) == "https://xn--mnchen-3ya.de/danke"
     end
 
     test "refuses an invalid address" do

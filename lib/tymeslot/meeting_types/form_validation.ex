@@ -38,6 +38,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   alias Tymeslot.MeetingTypes.LocationKind
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.RedirectAccess
+  alias Tymeslot.MeetingTypes.RedirectUrl
   alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
@@ -287,9 +288,9 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
     end
   end
 
-  # The address arrives as typed: the changeset trims it later.
+  # The address arrives as typed, so it is compared in its stored form.
   defp new_redirect_url?(%{redirect_url: url}, current) when is_binary(url),
-    do: String.trim(url) not in ["", current.redirect_url]
+    do: RedirectUrl.check(url) not in [{:ok, nil}, {:ok, current.redirect_url}]
 
   defp new_redirect_url?(_attrs, _current), do: false
 

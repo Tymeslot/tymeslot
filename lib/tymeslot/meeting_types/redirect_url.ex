@@ -16,6 +16,10 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
   longest address every browser still navigates to reliably, and leaves
   room for the booking details `Tymeslot.Bookings.RedirectParams` appends.
 
+  An address is stored in the form a browser sends: trimmed, its scheme in
+  lower case, an internationalised host in punycode and any other non-ASCII
+  character percent-encoded, so `https://münchen.de/für` works as typed.
+
   `check/1` is the one rule, so the form's instant feedback and the
   changeset cannot disagree. Its errors are `{msgid, opts}` pairs of the
   `errors` domain, the shape `Ecto.Changeset.add_error/4` stores and
@@ -24,7 +28,9 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Ecto.Changeset, only: [add_error: 4, get_change: 2, update_change: 3]
+  import Ecto.Changeset, only: [add_error: 4, fetch_change: 2, put_change: 3]
+
+  alias Tymeslot.Utils.UriUtils
 
   @max_length 2048
   @schemes ~w(http https)
@@ -38,8 +44,8 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
 
   @doc """
   The address to store for `value`: `{:ok, nil}` for a blank one (nothing to
-  redirect to), `{:ok, url}` trimmed for a valid one, `{:error, error}`
-  otherwise.
+  redirect to), `{:ok, url}` in its stored form for a valid one, `{:error,
+  error}` otherwise. Checking a stored address returns it unchanged.
   """
   @spec check(term()) :: {:ok, String.t() | nil} | {:error, error()}
   def check(nil), do: {:ok, nil}
@@ -47,33 +53,57 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
   def check(value) when is_binary(value) do
     case String.trim(value) do
       "" -> {:ok, nil}
-      url -> check_url(url)
+      url -> url |> normalise() |> check_url()
     end
   end
 
   def check(_value), do: {:error, invalid()}
 
   @doc """
-  Normalises and validates a changed `redirect_url`: blank becomes NULL, an
-  address is trimmed, and an invalid one is refused with the `check/1`
-  error. Only a change is checked, so a changeset that does not touch the
+  Checks a changed `redirect_url` and stores what `check/1` returns, or adds
+  its error. Only a change is checked, so a changeset that does not touch the
   field (toggling `is_active`, say) never fails on it.
   """
   @spec validate_changeset(Ecto.Changeset.t()) :: Ecto.Changeset.t()
   def validate_changeset(changeset) do
-    changeset = update_change(changeset, :redirect_url, &trim_to_nil/1)
-
-    case get_change(changeset, :redirect_url) do
-      nil ->
-        changeset
-
-      url ->
-        case check_url(url) do
-          {:ok, _url} -> changeset
-          {:error, {message, opts}} -> add_error(changeset, :redirect_url, message, opts)
-        end
+    with {:ok, value} <- fetch_change(changeset, :redirect_url),
+         {:ok, url} <- check(value) do
+      put_change(changeset, :redirect_url, url)
+    else
+      :error -> changeset
+      {:error, {message, opts}} -> add_error(changeset, :redirect_url, message, opts)
     end
   end
+
+  # What a browser does to an address typed into it. The scheme matters most:
+  # `Phoenix.LiveView.redirect/2` raises on one that is not lower-case.
+  # Anything that is not an http(s) address is left for `check_url/1`.
+  defp normalise(url) do
+    case Regex.run(~r{\A(https?)://([^/?#]*)(.*)\z}is, url, capture: :all_but_first) do
+      [scheme, authority, rest] ->
+        String.downcase(scheme) <>
+          "://" <> ascii_authority(authority) <> URI.encode(rest, &ascii?/1)
+
+      nil ->
+        url
+    end
+  end
+
+  # A host with no ASCII form is left as typed, which `URI.new/1` refuses.
+  defp ascii_authority(authority) do
+    [host | port] = String.split(authority, ":", parts: 2)
+
+    with false <- ascii_only?(host),
+         {:ok, ascii} <- UriUtils.punycode(host) do
+      Enum.join([ascii | port], ":")
+    else
+      _ascii_or_refused -> authority
+    end
+  end
+
+  defp ascii_only?(string), do: string |> :binary.bin_to_list() |> Enum.all?(&ascii?/1)
+
+  defp ascii?(byte), do: byte < 128
 
   defp check_url(url) do
     cond do
@@ -91,7 +121,7 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
   end
 
   # `URI.new/1` refuses whitespace and other characters a browser would have
-  # to guess about, and lowercases the scheme, so "HTTPS://" passes as well.
+  # to guess about.
   defp absolute_web_address?(url) do
     case URI.new(url) do
       {:ok, %URI{scheme: scheme, host: host}} when scheme in @schemes and is_binary(host) ->
@@ -106,13 +136,4 @@ defmodule Tymeslot.MeetingTypes.RedirectUrl do
     do:
       {dgettext_noop("errors", "must be a full web address starting with http:// or https://"),
        validation: :format}
-
-  defp trim_to_nil(value) when is_binary(value) do
-    case String.trim(value) do
-      "" -> nil
-      trimmed -> trimmed
-    end
-  end
-
-  defp trim_to_nil(value), do: value
 end

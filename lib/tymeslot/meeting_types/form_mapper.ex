@@ -97,8 +97,8 @@ defmodule Tymeslot.MeetingTypes.FormMapper do
   # render these controls cannot reset them by omission. The threshold and
   # the guest limit are posted blank when their option is off; the changeset
   # validates their range. The redirect address is passed through as typed:
-  # the changeset trims it, stores a blank one as nil and refuses an invalid
-  # one (`Tymeslot.MeetingTypes.RedirectUrl`).
+  # the changeset normalises it, stores a blank one as nil and refuses an
+  # invalid one (`Tymeslot.MeetingTypes.RedirectUrl`).
   @posted_settings ~w(show_seat_availability last_spots_threshold guest_mode max_guests_per_booking
                       redirect_url redirect_pass_details)
 

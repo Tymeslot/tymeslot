@@ -28,6 +28,8 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
   unknown, which is the safe answer for a link someone else will click.
   """
 
+  alias Tymeslot.Utils.UriUtils
+
   # Each service with the domains its meeting links are served from. A domain
   # here vouches for every subdomain of it, so only list one whose subdomains
   # are all the service's own (a customer's vanity subdomain is fine; a
@@ -47,9 +49,6 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
   ]
 
   @plain_authority ~r/\A(?<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)\.?(?::\d*)?\z/
-
-  # What an encoded name may contain to be shown as it is.
-  @ascii_host ~r/\A[a-z0-9._-]+\z/
 
   @doc """
   The host `url` opens in a browser, lower-cased, in ASCII (punycode for an
@@ -115,14 +114,12 @@ defmodule Tymeslot.Integrations.Video.JoinHosts do
     if host =~ ~r/[^\x00-\x7F]/, do: punycode(host), else: host
   end
 
-  # `:idna` exits on a label it refuses, and without STD3 rules lets through
-  # ASCII a browser would not accept in a host, such as a full-width `@` it
-  # maps to `@`; neither is shown as though it were a name.
+  # A host with no punycode form is not shown as though it were a name.
   defp punycode(host) do
-    ascii = host |> String.to_charlist() |> :idna.encode([:uts46]) |> List.to_string()
-    if ascii =~ @ascii_host, do: ascii, else: URI.encode(host)
-  catch
-    kind, _reason when kind in [:exit, :error] -> URI.encode(host)
+    case UriUtils.punycode(host) do
+      {:ok, ascii} -> ascii
+      :error -> URI.encode(host)
+    end
   end
 
   defp nil_if_empty(""), do: nil
