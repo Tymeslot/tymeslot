@@ -6,9 +6,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
 
   ## The window is read in slices
 
-  One request cannot carry the sync window: the Availability service refuses a
-  `TimeWindow` longer than its limit (`@availability_chunk_days` below has
-  which, and why it is set where it is). The requested range is therefore
+  One request cannot carry the range a sync reads: the Availability service
+  refuses a `TimeWindow` longer than its limit (`@availability_chunk_days`
+  below has which, and why it is set where it is). The requested range is therefore
   sliced into consecutive requests that tile it exactly, from the caller's
   start to the caller's end, and their intervals are concatenated in order.
   The window a caller asks for is still the window read, so a caller pairing
@@ -17,7 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
   The first slice that fails ends the read with its own error term, exactly as
   the single request it replaced did. A partial answer is never returned: half
   a mailbox's busy time is a diary that reads as free for the rest of the
-  year, which is the failure the provider is built around.
+  range, which is the failure the provider is built around.
 
   Intervals are handed back as the server sent them, with no merging across
   slice boundaries. A busy period spanning one is clipped by the server to
@@ -33,11 +33,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
   alias Tymeslot.Integrations.Calendar.Exchange.Client
   alias Tymeslot.Integrations.Calendar.Exchange.FreeBusy
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
+  alias Tymeslot.Integrations.Calendar.Exchange.RequestWindows
 
   # The Availability service caps a `GetUserAvailability` `TimeWindow` at its
   # `MaximumQueryIntervalDays` setting and answers anything longer with an
   # error response code rather than truncating it, so one request cannot
-  # cover the sync window (`ProviderConfig`, 365 days each way). The default
+  # cover the range a sync reads (`Sync.booking_window/1`). The default
   # is 42 days; Exchange 2010 and later default to 62 and an operator may set
   # either higher. 42 is the conservative floor every supported version
   # accepts, and asking for the lower bound costs only a few more round trips
@@ -59,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
     # never answered as an unusually quiet one, and the slices past it are not
     # even requested.
     from
-    |> slices(to)
+    |> RequestWindows.tile(to, @availability_chunk_days)
     |> Enum.reduce_while({:ok, []}, fn {from, to}, {:ok, acc} ->
       case fetch_slice(config, address, from, to) do
         {:ok, intervals} -> {:cont, {:ok, acc ++ intervals}}
@@ -72,27 +73,5 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BusyIntervals do
     with {:ok, doc} <- Client.call(config, Requests.get_user_availability(address, from, to)) do
       FreeBusy.parse_intervals(doc)
     end
-  end
-
-  # Half-open slices: each one ends where the next begins, so the set tiles
-  # the caller's range exactly, and no stretch of it is asked for twice.
-  #
-  # A range that is empty or inverted is handed on as the single request it
-  # has always been rather than silently answered `{:ok, []}`. Nothing here
-  # asks for one, and a success carrying no intervals is the answer this
-  # provider must never invent; let the server say what it makes of it.
-  defp slices(from, to) do
-    if DateTime.compare(from, to) == :lt do
-      from
-      |> Stream.iterate(&DateTime.add(&1, @availability_chunk_days, :day))
-      |> Stream.take_while(&(DateTime.compare(&1, to) == :lt))
-      |> Enum.map(&{&1, slice_end(&1, to)})
-    else
-      [{from, to}]
-    end
-  end
-
-  defp slice_end(from, to) do
-    Enum.min([DateTime.add(from, @availability_chunk_days, :day), to], DateTime)
   end
 end

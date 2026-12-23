@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
 
   The Availability service refuses a `GetUserAvailability` `TimeWindow` longer
   than its `MaximumQueryIntervalDays` (42 by default) with an error response
-  code, and the sync window is 730 days, so the read is sliced. That refusal
+  code, and a sync reads about three years, so the read is sliced. That refusal
   is not a cosmetic one: the sync worker runs the busy read first and writes
   nothing when it fails, so a mailbox whose availability read is refused keeps
   an empty cache and its owner's diary reads as free while the dashboard shows
@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
 
   alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.Exchange.Provider
+  alias Tymeslot.Integrations.Calendar.Sync
 
   # Microsoft's conservative floor, restated here rather than read from the
   # provider: a test that took the cap from the code under test would follow
@@ -86,9 +87,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
              ]
     end
 
-    test "reads the whole sync window in slices the service will accept" do
-      # The window the sync worker actually asks for: 365 days each way.
-      # Nothing here may exceed the cap, and the slices must still meet.
+    test "reads the whole range of a sync in slices the service will accept" do
+      # The range the sync actually asks for. Nothing here may exceed the cap,
+      # and the slices must still meet.
       {:ok, recorder} = Agent.start_link(fn -> [] end)
 
       ReqTest.stub(:tymeslot_http, fn conn ->
@@ -97,8 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.AvailabilityWindowTest do
         respond(conn, ExchangeFixtures.availability_response())
       end)
 
-      from = DateTime.add(~U[2026-09-01 00:00:00Z], -365, :day)
-      to = DateTime.add(~U[2026-09-01 00:00:00Z], 365, :day)
+      {from, to} = Sync.booking_window(~U[2026-09-01 00:00:00Z])
 
       assert {:ok, _intervals} =
                Provider.list_busy_intervals(config(), start_time: from, end_time: to)

@@ -108,7 +108,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerTest do
     test "keeps every free/busy request inside the window the service will accept", %{
       integration: integration
     } do
-      # The sync window is 365 days each way; the Availability service refuses
+      # A sync reads about three years; the Availability service refuses
       # a `TimeWindow` longer than its `MaximumQueryIntervalDays`, 42 by
       # default, with an error response code. Asking for the whole window in
       # one request therefore fails the busy read, and the worker writes

@@ -59,31 +59,44 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
              fetch(ctx, "ical-1")
   end
 
+  test "finds an event moved to another calendar and to a time over a year ahead", ctx do
+    moved = ExchangeMailbox.move(ctx.mailbox, ctx.id, "second-folder")
+    start = DateTime.add(review_start(), 400, :day)
+
+    ExchangeMailbox.change(ctx.mailbox, moved, %{
+      "Start" => DateTime.to_iso8601(start),
+      "End" => start |> DateTime.add(1, :hour) |> DateTime.to_iso8601()
+    })
+
+    assert {:ok, [%{provider_event_id: ^moved}]} = fetch(ctx, "ical-1", start: review_start())
+  end
+
   test "is not found only once every calendar of the mailbox has been read", ctx do
     ExchangeMailbox.add_folder(ctx.mailbox, "archive-folder")
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1") == {:error, :not_found}
-    assert read_folders(ctx) == ["archive-folder", "main-folder", "second-folder"]
+    assert read_folders(ctx) == in_each_view(~w(archive-folder main-folder second-folder))
   end
 
   # The runtime asks each of the integration's two clients, and both reach
   # the whole mailbox.
-  test "reads each calendar once in all", ctx do
+  test "reads each calendar once in each view", ctx do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1") == {:error, :not_found}
-    assert read_folders(ctx) == ["main-folder", "second-folder"]
+    assert read_folders(ctx) == in_each_view(~w(main-folder second-folder))
   end
 
-  # Around the start, then over the whole sync window: each window reads
+  # Around the start, then over the whole range a sync reads: each view reads
   # every calendar, but the mailbox's calendars are listed once.
   test "lists the calendars once when it reads around a start and then in full", ctx do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1", start: review_start()) == {:error, :not_found}
 
-    assert read_folders(ctx) == ["main-folder", "main-folder", "second-folder", "second-folder"]
+    folders = ~w(main-folder second-folder)
+    assert read_folders(ctx) == Enum.sort(folders ++ in_each_view(folders))
     assert length(ExchangeMailbox.requests(ctx.mailbox, "FindFolder")) == 1
     assert length(ExchangeMailbox.requests(ctx.mailbox, "GetItem")) == 2
   end
@@ -93,7 +106,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     ExchangeMailbox.remove(ctx.mailbox, ctx.id)
 
     assert fetch(ctx, "ical-1") == {:error, :not_found}
-    assert read_folders(ctx) == ["main-folder", "second-folder"]
+    assert read_folders(ctx) == in_each_view(~w(main-folder second-folder))
     refute Enum.any?(ExchangeMailbox.requests(ctx.mailbox, "FindItem"), &(&1 =~ "Distinguished"))
   end
 
@@ -194,6 +207,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.EventLookupTest do
     ExchangeMailbox.limit_find(mailbox, 3)
     ExchangeMailbox.crowd(mailbox, folder, review_start(), 4)
   end
+
+  # The range a sync reads is over two years long, the most the server accepts
+  # in one `CalendarView`, so it takes two.
+  defp in_each_view(folders), do: Enum.sort(folders ++ folders)
 
   # The folder of every `FindItem` read, a folder read twice listed twice.
   defp read_folders(ctx) do
