@@ -73,7 +73,7 @@ defmodule Tymeslot.Integrations.Stripe.ClientTest do
     assert_received {:stripe_request, request}
     assert request.method == "POST"
     assert request.path == "/v1/refunds"
-    assert request.body == "amount=500&charge=ch_1"
+    assert URI.decode_query(request.body) == %{"amount" => "500", "charge" => "ch_1"}
     assert header(request, "authorization") == "Bearer sk_test_x"
     assert header(request, "stripe-version") == "2025-11-17.clover"
     assert header(request, "content-type") == "application/x-www-form-urlencoded"
