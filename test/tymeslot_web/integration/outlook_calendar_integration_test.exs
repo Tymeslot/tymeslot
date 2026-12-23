@@ -186,8 +186,8 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
       assert length(integrations) == 1
       assert hd(integrations).provider == "outlook"
 
-      # Toggle integration
-      {:ok, toggled} = Calendar.toggle_integration(user.id, integration.id)
+      # Switch it off
+      {:ok, toggled} = Calendar.set_integration_active(user.id, integration.id, false)
       assert toggled.is_active == false
 
       # Delete integration
@@ -212,8 +212,9 @@ defmodule TymeslotWeb.Integration.OutlookCalendarIntegrationTest do
           is_active: true
         })
 
-      # Other user cannot toggle
-      assert {:error, :not_found} = Calendar.toggle_integration(other_user.id, integration.id)
+      # Another user cannot switch it off
+      assert {:error, :not_found} =
+               Calendar.set_integration_active(other_user.id, integration.id, false)
     end
   end
 

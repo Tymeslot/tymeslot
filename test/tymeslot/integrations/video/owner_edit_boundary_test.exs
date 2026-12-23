@@ -83,7 +83,7 @@ defmodule Tymeslot.Integrations.Video.OwnerEditBoundaryTest do
                  recent_auth(user.id)
                )
 
-      assert {:error, :not_found} = Video.toggle_integration(user.id, integration.id)
+      assert {:error, :not_found} = Video.set_integration_active(user.id, integration.id, true)
       assert {:error, :not_found} = Video.test_connection(user.id, integration.id)
     end
 

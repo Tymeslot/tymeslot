@@ -101,12 +101,12 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
   end
 
   @doc """
-  Toggles webhook active status.
+  Switches a webhook on or off.
   """
-  @spec toggle_webhook(WebhookSchema.t()) ::
+  @spec set_active(WebhookSchema.t(), boolean()) ::
           {:ok, WebhookSchema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_webhook(%WebhookSchema{} = webhook),
-    do: IntegrationQueries.toggle_active(WebhookSchema, webhook)
+  def set_active(%WebhookSchema{} = webhook, active?),
+    do: IntegrationQueries.set_active(WebhookSchema, webhook, active?)
 
   @doc """
   Records a successful webhook delivery.

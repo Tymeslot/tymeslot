@@ -136,10 +136,10 @@ defmodule Tymeslot.Slack.SlackQueries do
   def delete_integration(%SlackIntegrationSchema{} = integration),
     do: IntegrationQueries.delete(integration)
 
-  @spec toggle_integration(SlackIntegrationSchema.t()) ::
+  @spec set_active(SlackIntegrationSchema.t(), boolean()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_integration(%SlackIntegrationSchema{} = integration),
-    do: IntegrationQueries.toggle_active(SlackIntegrationSchema, integration)
+  def set_active(%SlackIntegrationSchema{} = integration, active?),
+    do: IntegrationQueries.set_active(SlackIntegrationSchema, integration, active?)
 
   @spec record_success(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}

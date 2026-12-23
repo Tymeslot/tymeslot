@@ -320,24 +320,27 @@ defmodule Tymeslot.MeetingTypes do
     do: Meetings.broadcast_seat_change(updated.id)
 
   @doc """
-  Toggles the active status of a meeting type without validating video integration.
+  Switches a meeting type on or off without validating video integration. One
+  already in the state asked for is returned as it is, with nothing written,
+  published or reported.
   """
   @spec toggle_meeting_type_status(Ecto.Schema.t(), map()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
+  def toggle_meeting_type_status(%{is_active: same} = meeting_type, %{is_active: same}),
+    do: {:ok, meeting_type}
+
   def toggle_meeting_type_status(meeting_type, attrs) do
     with {:ok, updated} <- MeetingTypeQueries.toggle_meeting_type_status(meeting_type, attrs) do
       Publication.maybe_publish(updated.user_id)
-      report_status_change(meeting_type, updated)
+      report_status_change(updated)
       {:ok, updated}
     end
   end
 
-  defp report_status_change(%{is_active: same}, %{is_active: same}), do: :ok
-
-  defp report_status_change(_before, %{is_active: true} = updated),
+  defp report_status_change(%{is_active: true} = updated),
     do: Telemetry.changed(:activated, updated)
 
-  defp report_status_change(_before, updated), do: Telemetry.changed(:deactivated, updated)
+  defp report_status_change(updated), do: Telemetry.changed(:deactivated, updated)
 
   @doc """
   Deletes a meeting type.

@@ -585,35 +585,31 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   end
 
   @doc """
-  Toggles the active status of an integration.
+  Switches an integration on or off.
 
-  When reactivating, checks that no other active integration exists for the same
+  When switching one on, checks that no other active integration exists for the same
   `(user_id, provider, provider_account_id)` to prevent a unique-constraint violation.
   """
-  @spec toggle_active(VideoIntegrationSchema.t()) ::
+  @spec set_active(VideoIntegrationSchema.t(), boolean()) ::
           {:ok, VideoIntegrationSchema.t()}
           | {:error, Ecto.Changeset.t() | :duplicate_account | :not_found}
   # A soft-deleted row is on its way out and its rooms may already be gone;
   # reactivating it from a stale dashboard render would resurrect an integration
   # the user has disconnected.
-  def toggle_active(%VideoIntegrationSchema{deleted_at: %DateTime{}}),
+  def set_active(%VideoIntegrationSchema{deleted_at: %DateTime{}}, _active?),
     do: {:error, :not_found}
 
-  def toggle_active(%VideoIntegrationSchema{} = integration) do
-    if integration.is_active do
-      integration
-      |> VideoIntegrationSchema.activation_changeset(false)
-      |> Repo.update()
-    else
-      case check_reactivation_conflict(integration) do
-        :ok ->
-          integration
-          |> VideoIntegrationSchema.activation_changeset(true)
-          |> Repo.update()
+  def set_active(%VideoIntegrationSchema{} = integration, false) do
+    integration
+    |> VideoIntegrationSchema.activation_changeset(false)
+    |> Repo.update()
+  end
 
-        {:error, :duplicate_account} = err ->
-          err
-      end
+  def set_active(%VideoIntegrationSchema{} = integration, true) do
+    with :ok <- check_reactivation_conflict(integration) do
+      integration
+      |> VideoIntegrationSchema.activation_changeset(true)
+      |> Repo.update()
     end
   end
 

@@ -52,21 +52,29 @@ defmodule Tymeslot.TelegramChannelTelemetryTest do
   test "the owner pausing and resuming is disabled, then connected", %{ref: ref} do
     integration = insert(:telegram_integration, is_active: true)
 
-    assert {:ok, paused} = Telegram.toggle_integration(integration)
+    assert {:ok, paused} = Telegram.set_integration_active(integration, false)
 
     assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                      %{channel: :telegram, change: :disabled, reason: :none}}
 
-    assert {:ok, _resumed} = Telegram.toggle_integration(paused)
+    assert {:ok, _resumed} = Telegram.set_integration_active(paused, true)
 
     assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                      %{channel: :telegram, change: :connected, reason: :none}}
   end
 
-  test "a toggle that is refused reports nothing", %{ref: ref} do
+  test "asking for the state it is in already reports nothing", %{ref: ref} do
+    integration = insert(:telegram_integration, is_active: true)
+
+    assert {:ok, %{is_active: true}} = Telegram.set_integration_active(integration, true)
+
+    refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
+  end
+
+  test "a switch that is refused reports nothing", %{ref: ref} do
     integration = insert(:telegram_integration, chat_id: nil)
 
-    assert {:error, :invalid_state} = Telegram.toggle_integration(integration)
+    assert {:error, :invalid_state} = Telegram.set_integration_active(integration, false)
 
     refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
   end

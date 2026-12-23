@@ -21,10 +21,11 @@ defmodule TymeslotWeb.Dashboard.Automation.Telegram.StateHandlers do
 
   @spec handle_toggle(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_toggle(%{"id" => id}, socket) do
+  def handle_toggle(%{"id" => id, "active" => active}, socket)
+      when active in ["true", "false"] do
     case AutomationHelpers.get_telegram_for_user(socket, id) do
       {:ok, integration} ->
-        case Telegram.toggle_integration(integration) do
+        case Telegram.set_integration_active(integration, active == "true") do
           {:ok, _updated} ->
             Flash.info(dgettext("dashboard_automation_chat", "Integration status updated"))
             {:noreply, AutomationHelpers.maybe_load_telegram(socket)}

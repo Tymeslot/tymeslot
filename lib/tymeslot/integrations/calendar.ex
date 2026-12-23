@@ -195,9 +195,10 @@ defmodule Tymeslot.Integrations.Calendar do
           {:ok, integration()} | {:error, term()}
   defdelegate set_integration_colour(user_id, integration_id, colour), to: OwnerActions
 
-  @doc "See `Tymeslot.Integrations.Calendar.OwnerActions.toggle_integration/2`."
-  @spec toggle_integration(user_id(), integration_id()) :: {:ok, integration()} | {:error, any()}
-  defdelegate toggle_integration(user_id, integration_id), to: OwnerActions
+  @doc "See `Tymeslot.Integrations.Calendar.OwnerActions.set_integration_active/3`."
+  @spec set_integration_active(user_id(), integration_id(), boolean()) ::
+          {:ok, integration()} | {:error, any()}
+  defdelegate set_integration_active(user_id, integration_id, active?), to: OwnerActions
 
   @doc """
   The changes of the user's CalDAV calendars the server kept refusing, which

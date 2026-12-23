@@ -198,13 +198,13 @@ defmodule Tymeslot.Slack.SlackQueriesTest do
     end
   end
 
-  describe "toggle_integration/1 and record_success/1" do
-    test "toggle_integration/1 flips is_active" do
+  describe "set_active/2 and record_success/1" do
+    test "set_active/2 stores the state asked for" do
       integration = insert(:slack_integration, is_active: true)
-      assert {:ok, paused} = SlackQueries.toggle_integration(integration)
+      assert {:ok, paused} = SlackQueries.set_active(integration, false)
       refute paused.is_active
 
-      assert {:ok, resumed} = SlackQueries.toggle_integration(paused)
+      assert {:ok, resumed} = SlackQueries.set_active(paused, true)
       assert resumed.is_active
     end
 

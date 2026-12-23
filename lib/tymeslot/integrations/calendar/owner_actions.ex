@@ -12,9 +12,11 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
   Every function takes the acting user's id and the integration's id. It
   charges the user's budget first, then loads the integration scoped to that
   user, so an id forged in the browser reaches `{:error, :not_found}` rather
-  than another organiser's calendar, and no caller can skip the budget. A
-  refused budget is `{:error, {:rate_limited, message}}`, the message ready to
-  show, as for creating a calendar.
+  than another organiser's calendar, and no caller can skip the budget. Only
+  `set_integration_active/3` loads first, as asking for the state already
+  stored writes nothing and costs nothing. A refused budget is
+  `{:error, {:rate_limited, message}}`, the message ready to show, as for
+  creating a calendar.
 
   Each kind of change has its own budget, so that setting one kind up cannot
   lock the owner out of another: the integration write budget, shared with
@@ -88,6 +90,21 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActions do
       :write,
       &Management.toggle_with_primary_rebalance/1
     )
+  end
+
+  @doc """
+  Switches an integration on or off as asked, through `toggle_integration/2`.
+  One already in that state is returned as it is: nothing changes, and no
+  budget is charged.
+  """
+  @spec set_integration_active(pos_integer(), pos_integer(), boolean()) ::
+          {:ok, integration()} | {:error, refusal() | :duplicate_account | term()}
+  def set_integration_active(user_id, integration_id, active?) when is_boolean(active?) do
+    case Management.get_calendar_integration(integration_id, user_id) do
+      {:ok, %{is_active: ^active?} = integration} -> {:ok, integration}
+      {:ok, _other_state} -> toggle_integration(user_id, integration_id)
+      error -> error
+    end
   end
 
   @doc """

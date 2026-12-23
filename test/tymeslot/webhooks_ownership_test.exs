@@ -30,7 +30,7 @@ defmodule Tymeslot.WebhooksOwnershipTest do
       user_id = intruder.id
 
       assert {:error, :not_found} = Webhooks.update_webhook(user_id, id, %{name: "Mine now"})
-      assert {:error, :not_found} = Webhooks.toggle_webhook(user_id, id)
+      assert {:error, :not_found} = Webhooks.set_webhook_active(user_id, id, false)
       assert {:error, :not_found} = Webhooks.regenerate_token(user_id, id)
       assert {:error, :not_found} = Webhooks.delivery_log(user_id, id)
       assert {:error, :not_found} = Webhooks.delete_webhook(user_id, id)

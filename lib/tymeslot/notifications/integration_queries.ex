@@ -115,13 +115,13 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
   end
 
   @doc """
-  Toggles the integration's `is_active` flag via `schema.state_transition_changeset/2`.
+  Sets the integration's `is_active` flag via `schema.state_transition_changeset/2`.
   """
-  @spec toggle_active(module(), Ecto.Schema.t()) ::
+  @spec set_active(module(), Ecto.Schema.t(), boolean()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t()}
-  def toggle_active(schema, integration) do
+  def set_active(schema, integration, active?) do
     integration
-    |> schema.state_transition_changeset(%{is_active: !integration.is_active})
+    |> schema.state_transition_changeset(%{is_active: active?})
     |> Repo.update()
   end
 

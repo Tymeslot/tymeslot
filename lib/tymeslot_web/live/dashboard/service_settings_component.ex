@@ -27,8 +27,8 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   alias TymeslotWeb.Live.Shared.RateLimit
   require Logger
 
-  # The two values a visibility switch sends as `listed`.
-  @listed_values ~w(true false)
+  # The two values a switch sends for the state it asks for.
+  @switch_values ~w(true false)
 
   @impl Phoenix.LiveComponent
   def mount(socket) do
@@ -210,7 +210,12 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
     {:noreply, close_form(socket)}
   end
 
-  def handle_event("toggle_type", %{"id" => id}, socket) do
+  # The switches send the state they ask for (`active`, `listed`,
+  # `invitation_only`), as the host saw it, rather than flipping whatever is
+  # stored: another tab may have changed it since this one rendered. Sent by
+  # hand without a state or a page it can read, any of them is ignored.
+  def handle_event("toggle_type", %{"id" => id, "active" => active}, socket)
+      when active in @switch_values do
     user_id = socket.assigns.current_user.id
 
     with_type_id(id, socket, fn
@@ -221,17 +226,13 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
         RateLimit.with_rate_limit(RateLimiter.check(:meeting_type_write, user_id), socket, fn ->
           socket
           |> assign(:toggling_type_id, type_id)
-          |> do_toggle_type(type_id, user_id)
+          |> do_toggle_type(type_id, active == "true", user_id)
         end)
     end)
   end
 
-  # Both visibility switches send the state they ask for (`listed`), as the
-  # host saw it, rather than flipping whatever is stored: another tab may
-  # have changed it since this one rendered. Sent by hand without a
-  # `listed` or a page it can read, either is ignored.
   def handle_event("toggle_private", %{"id" => id, "listed" => listed}, socket)
-      when listed in @listed_values do
+      when listed in @switch_values do
     user_id = socket.assigns.current_user.id
 
     with_type_id(id, socket, fn type_id ->
@@ -246,7 +247,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
         %{"id" => id, "page" => page_id, "listed" => listed},
         socket
       )
-      when is_binary(page_id) and listed in @listed_values do
+      when is_binary(page_id) and listed in @switch_values do
     user_id = socket.assigns.current_user.id
 
     with_type_id(id, socket, fn type_id ->
@@ -257,7 +258,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   end
 
   def handle_event("toggle_invitation_only", %{"id" => id, "invitation_only" => on}, socket)
-      when on in @listed_values do
+      when on in @switch_values do
     user_id = socket.assigns.current_user.id
 
     with_type_id(id, socket, fn type_id ->
@@ -268,7 +269,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
   end
 
   def handle_event(event, _params, socket)
-      when event in ~w(toggle_private toggle_page_membership toggle_invitation_only),
+      when event in ~w(toggle_type toggle_private toggle_page_membership toggle_invitation_only),
       do: {:noreply, socket}
 
   def handle_event("open_slug_modal", _params, socket) do
@@ -398,14 +399,14 @@ defmodule TymeslotWeb.Dashboard.ServiceSettingsComponent do
 
   defp with_type_id(_id, socket, _fun), do: {:noreply, socket}
 
-  defp do_toggle_type(socket, type_id, user_id) do
+  defp do_toggle_type(socket, type_id, active?, user_id) do
     case MeetingTypes.get_meeting_type(type_id, user_id) do
       nil ->
         Flash.error(dgettext("dashboard_integrations", "Meeting type not found"))
         {:noreply, assign(socket, :toggling_type_id, nil)}
 
       type ->
-        case MeetingTypes.toggle_meeting_type_status(type, %{is_active: !type.is_active}) do
+        case MeetingTypes.toggle_meeting_type_status(type, %{is_active: active?}) do
           {:ok, updated_type} ->
             send(self(), {:meeting_type_changed})
             Flash.info(dgettext("dashboard_integrations", "Meeting type status updated"))

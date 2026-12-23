@@ -215,15 +215,15 @@ defmodule Tymeslot.Integrations.VideoTest do
     end
   end
 
-  describe "toggle_integration/2" do
-    test "toggles active status" do
+  describe "set_integration_active/3" do
+    test "switches off and on again" do
       user = insert(:user)
       integration = insert(:video_integration, user: user, is_active: true)
 
-      {:ok, updated} = Video.toggle_integration(user.id, integration.id)
+      {:ok, updated} = Video.set_integration_active(user.id, integration.id, false)
       refute updated.is_active
 
-      {:ok, updated2} = Video.toggle_integration(user.id, integration.id)
+      {:ok, updated2} = Video.set_integration_active(user.id, integration.id, true)
       assert updated2.is_active
     end
 
@@ -231,7 +231,7 @@ defmodule Tymeslot.Integrations.VideoTest do
       user = insert(:user)
       integration = insert(:video_integration, user: user, is_active: false)
 
-      assert {:ok, updated} = Video.toggle_integration(user.id, integration.id)
+      assert {:ok, updated} = Video.set_integration_active(user.id, integration.id, true)
       assert updated.is_active
 
       assert_enqueued(
@@ -240,11 +240,36 @@ defmodule Tymeslot.Integrations.VideoTest do
       )
     end
 
+    test "changes and probes nothing when it is on already" do
+      user = insert(:user)
+      integration = insert(:video_integration, user: user, is_active: true)
+      stored = Repo.reload!(integration)
+
+      assert {:ok, %{is_active: true}} =
+               Video.set_integration_active(user.id, integration.id, true)
+
+      assert Repo.reload!(integration) == stored
+      refute_enqueued(worker: IntegrationHealthWorker)
+    end
+
+    test "is refused while another active integration uses the account" do
+      user = insert(:user)
+      account = [user: user, provider: "zoom", provider_account_id: "acc-1"]
+      insert(:video_integration, account ++ [is_active: true])
+      dormant = insert(:video_integration, account ++ [is_active: false])
+
+      assert {:error, :duplicate_account} =
+               Video.set_integration_active(user.id, dormant.id, true)
+
+      refute Repo.reload!(dormant).is_active
+      refute_enqueued(worker: IntegrationHealthWorker)
+    end
+
     test "does NOT enqueue a probe when deactivating (active → inactive)" do
       user = insert(:user)
       integration = insert(:video_integration, user: user, is_active: true)
 
-      assert {:ok, updated} = Video.toggle_integration(user.id, integration.id)
+      assert {:ok, updated} = Video.set_integration_active(user.id, integration.id, false)
       refute updated.is_active
 
       refute_enqueued(

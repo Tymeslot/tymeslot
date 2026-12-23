@@ -123,7 +123,7 @@ defmodule TymeslotWeb.Live.JsHookEventTest do
       assert {:noreply, _socket} =
                ServiceSettingsComponent.handle_event(
                  "toggle_type",
-                 %{"id" => to_string(mt.id)},
+                 %{"id" => to_string(mt.id), "active" => "false"},
                  socket
                )
 
