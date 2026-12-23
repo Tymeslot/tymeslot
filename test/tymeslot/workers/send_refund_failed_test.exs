@@ -95,6 +95,26 @@ defmodule Tymeslot.Workers.SendRefundFailedTest do
     refute email.html_body =~ ~r/of a series|sessions/
   end
 
+  # The host deleted the meeting type, or one date's event in their calendar.
+  test "a refund for a package that lost its dates another way names the package", %{
+    payment: payment,
+    refund: refund
+  } do
+    series = insert(:booking_series)
+    seat = insert(:participant, series_id: series.id)
+
+    payment
+    |> Changeset.change(seat_payment: true, participant_id: seat.id, meeting_id: seat.meeting_id)
+    |> Repo.update!()
+
+    assert :ok = run(refund)
+
+    assert_received {:email, email}
+
+    assert email.text_body =~
+             "Stripe declined or could not complete the refund of €100.00 to Ada Lovelace for their package."
+  end
+
   # Refunded from the payments page, nothing was cancelled with it.
   test "a refund the host made of a series payment says nothing was cancelled", %{
     payment: payment,

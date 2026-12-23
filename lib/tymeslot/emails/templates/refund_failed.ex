@@ -38,8 +38,9 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
     @moduledoc """
     Normalised data for the failed refund email. `host_user_id` picks the
     language it is written in; `cancelled` what the refund went with
-    cancelling: `:sessions` of a series, the dates of a `:package`, or nil
-    for neither.
+    cancelling: `:sessions` of a series, the dates of a `:package`,
+    `:package_part` when a package lost dates some other way (its type
+    deleted, one date gone from the calendar), or nil for a single booking.
     """
 
     @enforce_keys [:host_email, :amount_cents, :currency]
@@ -64,7 +65,7 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
             attendee_name: String.t() | nil,
             attendee_email: String.t() | nil,
             meeting_title: String.t() | nil,
-            cancelled: :sessions | :package | nil
+            cancelled: :sessions | :package | :package_part | nil
           }
   end
 
@@ -154,6 +155,15 @@ defmodule Tymeslot.Emails.Templates.RefundFailed do
       dgettext(
         "emails_payments",
         "You cancelled the remaining dates of a package, but Stripe declined or could not complete the refund of %{amount} to %{attendee}. The dates stay cancelled.",
+        amount: amount,
+        attendee: attendee
+      )
+
+  defp intro(:package_part, amount, attendee),
+    do:
+      dgettext(
+        "emails_payments",
+        "Stripe declined or could not complete the refund of %{amount} to %{attendee} for their package.",
         amount: amount,
         attendee: attendee
       )

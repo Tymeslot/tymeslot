@@ -33,6 +33,7 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Notifications.Telemetry
+  alias Tymeslot.Repo
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -112,6 +113,12 @@ defmodule Tymeslot.Workers.SendRefundFailed do
   # A package is paid for as a seat, any other series by a payment of its own.
   defp cancelled(%{source: :series_host}, %{seat_payment: true}), do: :package
   defp cancelled(%{source: :series_host}, _payment), do: :sessions
+
+  defp cancelled(%{source: :cancellation}, payment) do
+    if payment |> Repo.preload([:participant, :seat_hold]) |> BookingPaymentSchema.package?(),
+      do: :package_part
+  end
+
   defp cancelled(_refund, _payment), do: nil
 
   defp meeting_title(%{title: title}, _payment) when is_binary(title) and title != "", do: title
