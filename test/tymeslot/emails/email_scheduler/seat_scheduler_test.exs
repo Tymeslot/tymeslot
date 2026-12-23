@@ -6,6 +6,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatSchedulerTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Emails.EmailScheduler.SeatScheduler
   alias Tymeslot.Workers.EmailWorker
@@ -55,5 +56,44 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatSchedulerTest do
       end
 
     assert Enum.reject(queued, fn {expected, actual} -> expected == actual end) == []
+  end
+
+  # A meeting's dispatcher runs again after waiting for the organiser's own
+  # email, by which time the seats' jobs may have completed hours ago.
+  test "a seat whose email went out hours ago is not sent it again by a late re-run" do
+    start = ~U[2030-01-01 09:00:00Z]
+    seat = {UUID.generate(), UUID.generate()}
+
+    assert :ok = remind(seat, start)
+    assert [job] = Repo.all(Oban.Job)
+    ten_hours_ago = DateTime.add(DateTime.utc_now(), -10, :hour)
+
+    job
+    |> Changeset.change(
+      state: "completed",
+      inserted_at: ten_hours_ago,
+      scheduled_at: ten_hours_ago,
+      completed_at: ten_hours_ago
+    )
+    |> Repo.update!()
+
+    assert :ok = remind(seat, start)
+    assert [%{state: "completed"}] = Repo.all(Oban.Job)
+  end
+
+  test "a session moved after its reminder is reminded of again" do
+    seat = {UUID.generate(), UUID.generate()}
+
+    assert :ok = remind(seat, ~U[2030-01-01 09:00:00Z])
+    assert :ok = remind(seat, ~U[2030-01-01 17:00:00Z])
+
+    assert [worker: EmailWorker]
+           |> all_enqueued()
+           |> Enum.map(& &1.args["relevant_until"])
+           |> Enum.sort() == ["2030-01-01T09:00:00Z", "2030-01-01T17:00:00Z"]
+  end
+
+  defp remind({meeting_id, participant_id}, start) do
+    SeatScheduler.schedule_seat_reminder_email(meeting_id, participant_id, 1, "hours", start)
   end
 end

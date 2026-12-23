@@ -39,7 +39,11 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   @type result ::
           :ok
-          | {:error, {:guest_emails_failed, pos_integer()} | :circuit_open | :rate_limited}
+          | {:error,
+             {:guest_emails_failed, pos_integer()}
+             | :circuit_open
+             | :rate_limited
+             | :no_free_slot}
 
   require Logger
 
@@ -312,6 +316,9 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   defp ever_confirmed?(%MeetingSchema{} = meeting), do: MeetingSchema.group?(meeting)
   defp ever_confirmed?(_meeting), do: false
 
+  # The refusals a job waits out by snoozing.
+  @come_back_later [:circuit_open, :rate_limited, :no_free_slot]
+
   # Every guest is tried, whatever became of the others. Returns
   # `{:error, {:guest_emails_failed, count}}` for ordinary failures, preserving
   # circuit and capacity refusals so a job snoozes without spending attempts.
@@ -328,7 +335,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
             failures
 
           other ->
-            Logger.error("Guest email failed",
+            Logger.log(DeliveryOutcome.log_level(other), "Guest email failed",
               email_kind: kind,
               meeting_id: meeting_id,
               result: LogFormat.reason(other)
@@ -340,7 +347,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
     case {failures, DeliveryOutcome.first_actionable(failures)} do
       {[], _reason} -> :ok
-      {_failures, reason} when reason in [:circuit_open, :rate_limited] -> {:error, reason}
+      {_failures, reason} when reason in @come_back_later -> {:error, reason}
       {failures, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
     end
   end

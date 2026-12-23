@@ -394,7 +394,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         {:discard, reason}
 
       {:error, reason} ->
-        Logger.error("Failed to send calendar invitation",
+        Logger.log(DeliveryOutcome.log_level(reason), "Failed to send calendar invitation",
           attendee_email: args["attendee_email"],
           error: LogFormat.reason(reason)
         )

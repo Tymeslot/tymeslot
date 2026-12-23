@@ -13,7 +13,7 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     assert Connections.limit() == 10
     holders = for _slot <- 1..Connections.limit(), do: hold(owner_id)
 
-    assert {:error, :rate_limited} =
+    assert {:error, :no_free_slot} =
              Connections.with_owner(owner_id, fn -> send(self(), :unexpected_work) end)
 
     refute_received :unexpected_work
@@ -31,7 +31,7 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     owner_id = System.unique_integer([:positive])
     for _slot <- 1..4, do: hold(owner_id, :microsoft)
 
-    assert {:error, :rate_limited} =
+    assert {:error, :no_free_slot} =
              Connections.with_owner(
                owner_id,
                fn -> send(self(), :unexpected_work) end,
@@ -45,7 +45,7 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     owner_id = System.unique_integer([:positive])
     for _slot <- 1..2, do: hold(owner_id, :google)
 
-    assert {:error, :rate_limited} =
+    assert {:error, :no_free_slot} =
              Connections.with_owner(
                owner_id,
                fn -> send(self(), :unexpected_work) end,

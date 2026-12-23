@@ -211,7 +211,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
             {:ok, :sent}
           else
             {:error, reason} ->
-              Logger.error("Organizer confirmation step failed",
+              Logger.log(DeliveryOutcome.log_level(reason), "Organizer confirmation step failed",
                 meeting_id: meeting.id,
                 error: LogFormat.reason(reason)
               )
@@ -233,7 +233,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
             {:ok, :sent}
           else
             {:error, reason} ->
-              Logger.error("Attendee confirmation step failed",
+              Logger.log(DeliveryOutcome.log_level(reason), "Attendee confirmation step failed",
                 meeting_id: meeting.id,
                 error: LogFormat.reason(reason)
               )

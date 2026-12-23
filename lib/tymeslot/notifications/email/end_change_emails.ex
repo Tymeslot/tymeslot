@@ -255,7 +255,7 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
 
       {:rejected, who}
     else
-      Logger.error("End change notice failed",
+      Logger.log(DeliveryOutcome.log_level(reason), "End change notice failed",
         meeting_id: meeting.id,
         recipient_kind: elem(who, 0),
         reason: LogFormat.reason(reason)

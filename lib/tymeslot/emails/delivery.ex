@@ -3,8 +3,9 @@ defmodule Tymeslot.Emails.Delivery do
   Email delivery infrastructure — sender selection, circuit breakers, and validation.
 
   `Tymeslot.Emails.EmailService` builds a `Swoosh.Email` and delegates to
-  `deliver/2`. A resolved scheduling sender selects the owner's SMTP account;
-  other messages use the configured platform mailer.
+  `deliver/2`. A resolved scheduling sender selects the owner's own transport,
+  their SMTP server or their connected account; other messages use the
+  configured platform mailer.
 
   Only an email job sends: `deliver/2` refuses an email sent anywhere but
   inside `within_job/2`, which each email worker wraps its work in (see
@@ -79,7 +80,9 @@ defmodule Tymeslot.Emails.Delivery do
   `sender:` selects a resolved scheduling identity. A custom sender uses its own
   configuration-revision breaker and rechecks credentials before connecting.
   Scheduling and test sends share a per-owner connection cap on each node;
-  contention returns `{:error, :rate_limited}` without changing breaker state.
+  contention returns `{:error, :no_free_slot}` before the breaker is reached,
+  while `{:error, :rate_limited}` is a refusal by the provider, which the
+  breaker ignores.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
   """

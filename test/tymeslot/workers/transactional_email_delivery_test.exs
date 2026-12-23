@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Test.FailingMailerAdapter
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @suppressed_recipient {422,
@@ -72,18 +73,26 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
   # ever stopped a job whose provider never recovers from snoozing forever — no
   # dead-letter, no admin alert, invisible to every queue monitor. `SnoozePolicy`
   # bounds it against the job's own execution count instead.
-  describe "handle_failure/3 — bounded circuit-open snoozing" do
+  describe "handle_failure/4: bounded circuit-open snoozing" do
     test "keeps snoozing while under the bound" do
       assert {:snooze, _seconds} =
-               TransactionalEmailDelivery.handle_failure(:circuit_open, "", executions: 1)
+               TransactionalEmailDelivery.handle_failure(:circuit_open, "", job())
 
       assert {:snooze, _seconds} =
-               TransactionalEmailDelivery.handle_failure(:circuit_open, "", executions: 11)
+               TransactionalEmailDelivery.handle_failure(
+                 :circuit_open,
+                 "",
+                 job(%{"snoozed" => 10})
+               )
     end
 
     test "fails the job instead of snoozing once the bound is reached" do
       assert {:error, reason} =
-               TransactionalEmailDelivery.handle_failure(:circuit_open, "", executions: 12)
+               TransactionalEmailDelivery.handle_failure(
+                 :circuit_open,
+                 "",
+                 job(%{"snoozed" => 11})
+               )
 
       assert reason =~ "circuit breaker"
     end
@@ -165,24 +174,95 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
              )
   end
 
-  # `handle_failure/3` is also what `EmailWorker` calls for these three
-  # reasons, so a rate limit means the same thing — a snooze, not a burned
+  # `handle_failure/4` is also what `EmailWorker` calls for these reasons, so
+  # a rate limit means the same thing — a snooze, not a burned
   # attempt — everywhere in the email pipeline rather than only where the
   # job happens to carry an execution count.
-  describe "handle_failure/3 for :rate_limited" do
+  describe "handle_failure/4 for :rate_limited" do
     test "snoozes rather than retrying with an ordinary backoff" do
       assert {:snooze, seconds} =
-               TransactionalEmailDelivery.handle_failure(:rate_limited, "", executions: 1)
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", job())
 
       assert seconds > 0
     end
 
-    test "scales the snooze with :executions" do
-      assert {:snooze, 60} =
-               TransactionalEmailDelivery.handle_failure(:rate_limited, "", executions: 1)
+    test "scales the snooze with how often the job has run, and ends" do
+      assert {:snooze, 60} = TransactionalEmailDelivery.handle_failure(:rate_limited, "", job())
 
       assert {:snooze, 300} =
-               TransactionalEmailDelivery.handle_failure(:rate_limited, "", executions: 5)
+               TransactionalEmailDelivery.handle_failure(
+                 :rate_limited,
+                 "",
+                 job(%{"snoozed" => 4})
+               )
+
+      assert {:error, reason} =
+               TransactionalEmailDelivery.handle_failure(
+                 :rate_limited,
+                 "",
+                 job(%{"snoozed" => 9})
+               )
+
+      assert reason =~ "rate limited"
     end
+  end
+
+  describe "handle_failure/4 for :no_free_slot" do
+    test "comes back within seconds, then less often, never all at once" do
+      assert {:snooze, first} = wait_for_slot(%{})
+      assert first in 6..10
+
+      assert {:snooze, later} = wait_for_slot(%{"slot_waits" => 100, "snoozed" => 100})
+      assert later in 61..120
+
+      spread = for _job <- 1..50, do: wait_for_slot(%{"slot_waits" => 100})
+      assert spread |> Enum.uniq() |> length() > 10
+    end
+
+    test "waits longer than the largest group takes to go out, then fails the job" do
+      waits =
+        0..999
+        |> Stream.map(&wait_for_slot(%{"slot_waits" => &1, "snoozed" => &1}))
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      # A thousand sends through two slots, each taking its whole deadline.
+      waited = Enum.sum_by(waits, &elem(&1, 1))
+      assert waited > 1_000 * 20 / 2
+      assert waited < 10 * 60 * 60
+
+      spent = %{"slot_waits" => length(waits)}
+      assert {:error, reason} = wait_for_slot(spent)
+      assert reason =~ "No free sending slot"
+    end
+
+    test "uses up none of the patience meant for the provider, nor the other way round" do
+      waited = %{"slot_waits" => 100, "snoozed" => 100}
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", job(waited))
+
+      assert {:snooze, _seconds} =
+               TransactionalEmailDelivery.handle_failure(:circuit_open, "", job(waited))
+
+      assert {:snooze, seconds} = wait_for_slot(%{"snoozed" => 9})
+      assert seconds in 6..10
+    end
+
+    test "a wait that cannot be recorded costs an attempt, as it could not be bounded" do
+      deleted = %{job() | id: 9_000_000_000}
+
+      assert {:error, "No free sending slot"} =
+               TransactionalEmailDelivery.handle_failure(:no_free_slot, "", deleted)
+    end
+  end
+
+  # The outcome for a stored job carrying `meta`.
+  defp wait_for_slot(meta) do
+    job =
+      %{"action" => "send_no_password_to_reset", "user_id" => 1}
+      |> EmailWorker.new(meta: meta)
+      |> Oban.insert!()
+
+    TransactionalEmailDelivery.handle_failure(:no_free_slot, "", %{job | attempt: 1})
   end
 end
