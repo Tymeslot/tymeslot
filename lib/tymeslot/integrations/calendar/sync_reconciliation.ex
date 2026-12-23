@@ -261,9 +261,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
 
   defp reconcile_deleted_meetings(integration, refs) do
     # A `deletion_ref()` carries the same two identifiers a meeting does, so it
-    # feeds the shared identity rule directly: no conversion, and the uid
-    # fallback a CalDAV deletion depends on comes with it. See
-    # `Tymeslot.Meetings.CalendarEventLink`.
+    # feeds the shared identity rule (`Tymeslot.Meetings.CalendarEventLink`)
+    # directly. A CalDAV booking stores no href, so a ref reaches it only by
+    # its `:uid`: a caller told of a deletion by href alone has to supply the
+    # uid, as `CalDAV.SyncReconciler` does from the cached rows.
     identifiers = refs |> ExternalCalendar.calendar_identifier_set() |> MapSet.to_list()
 
     meetings_by_identifier =

@@ -269,6 +269,19 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Returns `{uid, provider_event_id}` of every cached event of the integration
+  that has a `provider_event_id`, whatever its dates.
+  """
+  @spec list_refs(integer()) :: [{String.t(), String.t()}]
+  def list_refs(calendar_integration_id) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], not is_nil(e.provider_event_id))
+    |> select([e], {e.uid, e.provider_event_id})
+    |> Repo.all()
+  end
+
+  @doc """
   Returns the most recent `synced_at` among the given UIDs, or `nil` when no
   row matches.
 

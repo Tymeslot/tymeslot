@@ -166,6 +166,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # indefinite outage.
   defp handle_sync_result(:ok, _integration), do: :ok
 
+  # The server was read and everything it returned is cached; only whether a
+  # missing booking was deleted or moved is still open, and the sync token
+  # held back makes the next cycle ask again. The connection works, so this is
+  # no failure to count towards the unhealthy badge and the pause behind it.
+  defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
+
   # The server rejected the stored credentials. The cycle is discarded either
   # way; the streak of rejected cycles decides whether the rejection is
   # believed yet (see "Auth errors" in the moduledoc). Below the threshold no
@@ -336,16 +342,18 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The failures that flag the integration for reconnection record their own
   # reason with the flag, and the deletion breaker's refusal resolves itself
-  # without the owner, as does an open host breaker, which sent nothing to
-  # learn from. Every other failure is stored as the owner-facing
-  # sentence, which the integration card shows while the sync is unhealthy.
-  # A successful cycle clears it in `SyncHealth.record_outcome/2`.
+  # without the owner, as do an outstanding booking check and an open host
+  # breaker, which sent nothing to learn from. Every other failure is stored
+  # as the owner-facing sentence, which the integration card shows while the
+  # sync is unhealthy. A successful cycle clears it in
+  # `SyncHealth.record_outcome/2`.
   @recorded_elsewhere [
     :unauthorized,
     :forbidden,
     :booking_calendar_missing,
     :no_calendar_paths,
     :suspicious_bulk_deletion,
+    :booking_checks_outstanding,
     :circuit_open
   ]
 

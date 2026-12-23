@@ -33,6 +33,23 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Sets the meeting's `calendar_path`, while its event is still the one
+  `meeting` names: a meeting Tymeslot has since written to another calendar
+  or integration keeps what that write recorded.
+  """
+  @spec put_calendar_path(Meeting.t(), String.t()) :: :ok
+  def put_calendar_path(%Meeting{} = meeting, calendar_path) do
+    Meeting
+    |> where([m], m.id == ^meeting.id)
+    |> where([m], m.calendar_integration_id == ^meeting.calendar_integration_id)
+    |> where([m], m.calendar_uid == ^meeting.calendar_uid)
+    |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_path, ^meeting.calendar_path))
+    |> Repo.update_all(set: [calendar_path: calendar_path, updated_at: DateTime.utc_now(:second)])
+
+    :ok
+  end
+
+  @doc """
   Finds a meeting by its external provider event ID and calendar integration.
 
   Returns `{:ok, meeting}` if found, `{:error, :not_found}` otherwise.

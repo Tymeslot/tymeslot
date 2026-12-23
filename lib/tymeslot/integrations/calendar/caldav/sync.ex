@@ -70,7 +70,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   @typedoc """
   `:unauthorized`, `:forbidden`, `:booking_calendar_missing` and
   `:circuit_open` are the reasons the caller is expected to interpret, and to
-  log; anything else is a transport or server failure worth retrying.
+  log. `:booking_checks_outstanding` is a sync that applied everything it read
+  but has yet to learn whether a missing booking was deleted or moved
+  (`CalDAV.MissingBookings`): no sync token went past it, so the next sync
+  asks again. Anything else is a transport or server failure worth retrying.
   """
   @type result :: :ok | {:error, term()}
 
@@ -119,6 +122,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   end
 
   defp first_failure(:ok, free_busy_result), do: free_busy_result
+
+  defp first_failure(
+         {:error, :booking_checks_outstanding},
+         {:error, _reason} = free_busy_failure
+       ),
+       do: free_busy_failure
+
   defp first_failure(events_failure, _free_busy_result), do: events_failure
 
   # A calendar shared as busy times only has no events to mirror: its busy
@@ -220,6 +230,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp broadcast_on_success(integration, :ok) do
     SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
     :ok
+  end
+
+  defp broadcast_on_success(integration, {:error, :booking_checks_outstanding} = outstanding) do
+    SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
+    outstanding
   end
 
   defp broadcast_on_success(_integration, other), do: other
@@ -482,6 +497,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       :ok ->
         State.put(integration, sync_token: {path, new_sync_token})
         :ok
+
+      # A delta reports a deletion once, so the token waits for the check.
+      {:error, :booking_checks_outstanding} = outstanding ->
+        State.put(integration, [])
+        outstanding
 
       {:error, reason} ->
         Logger.error("CalDAV Tier 1 event processing failed; sync token NOT updated",

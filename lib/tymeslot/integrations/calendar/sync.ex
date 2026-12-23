@@ -316,7 +316,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   Ownership is flagged here rather than in `persist_normalised_events/2`,
   because every sync path writes through this function, including the CalDAV
   reconciler, which writes under a transaction and so skips that wrapper
-  (`SyncReconciler.run_atomic_full_fetch/7` and `run_atomic_tier1/3`).
+  (`CalDAV.SyncReconciler`).
 
   The cost is one meeting lookup per batch; `flag_tymeslot_owned/2` reads
   only, so it is safe inside the caller's transaction.
