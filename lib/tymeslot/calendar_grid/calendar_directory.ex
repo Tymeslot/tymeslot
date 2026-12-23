@@ -22,6 +22,7 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectory do
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.SystemPause
 
   @type calendar :: %{
           id: String.t(),
@@ -37,6 +38,7 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectory do
           name: String.t(),
           colour: String.t(),
           read_only: boolean(),
+          awaiting_owner: boolean(),
           hidden: boolean(),
           calendars: [calendar()]
         }
@@ -77,6 +79,7 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectory do
         name: integration.name,
         colour: colour,
         read_only: provider_read_only,
+        awaiting_owner: SystemPause.awaiting_owner?(integration),
         hidden: integration.id in hidden_ids,
         calendars: calendars
       }
@@ -144,11 +147,13 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectory do
 
   @doc """
   The calendars of `integration` a new event can be written to: synced, not
-  read-only, on a provider that takes writes.
+  read-only, on a provider that takes writes. None while the account waits for
+  its owner (`SystemPause.awaiting_owner?/1`): a write meant for it would land
+  in another account, or nowhere.
   """
   @spec writable_calendars(map()) :: [CalendarEntry.t()]
   def writable_calendars(%{provider: provider} = integration) do
-    if ProviderConfig.read_only?(provider),
+    if ProviderConfig.read_only?(provider) or SystemPause.awaiting_owner?(integration),
       do: [],
       else: integration |> synced_entries() |> Enum.reject(& &1.read_only)
   end
@@ -162,7 +167,7 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectory do
           %{key: String.t(), name: String.t(), account: String.t(), colour: String.t()}
         ]
   def choices(accounts) do
-    for %{read_only: false} = account <- accounts,
+    for %{read_only: false, awaiting_owner: false} = account <- accounts,
         %{read_only: false} = calendar <- account.calendars do
       %{
         key: key(account.id, calendar.id),

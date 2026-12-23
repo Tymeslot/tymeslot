@@ -85,6 +85,27 @@ defmodule Tymeslot.CalendarGrid.BlockTimeTest do
       assert periods(host) == []
     end
 
+    test "passes over a paused calendar listed first, and files the event where it wrote it",
+         host do
+      insert(:calendar_integration,
+        user: host.user,
+        name: "A paused mailbox",
+        provider: "exchange",
+        is_active: true,
+        paused_by_system_at: DateTime.utc_now(:second),
+        calendar_list: [%{"id" => "mailbox", "name" => "Mailbox", "selected" => true}]
+      )
+
+      working = google(host, [%{"id" => "work", "name" => "Work", "selected" => true}])
+      expect_create()
+
+      assert {:ok, %{kind: :event, event: event}} =
+               Changes.block_time(host.user.id, host.start_at, host.end_at, "Focus")
+
+      assert event.calendar_integration_id == working.id
+      assert event.provider_calendar_id == "work"
+    end
+
     test "undo deletes the event", host do
       integration = google(host, [%{"id" => "work", "name" => "Work", "selected" => true}])
       expect_create()
@@ -196,6 +217,21 @@ defmodule Tymeslot.CalendarGrid.BlockTimeTest do
 
       assert {:ok, %{kind: :time_off}} =
                Changes.block_time(host.user.id, host.start_at, host.end_at, "Focus")
+    end
+
+    for {what, waiting} <- [
+          paused: [paused_by_system_at: ~U[2026-12-23 02:00:00Z]],
+          "to be reconnected": [needs_reauth: true]
+        ] do
+      test "a calendar #{what} counts as none", host do
+        integration = google(host, [%{"id" => "work", "name" => "Work", "selected" => true}])
+        integration |> Changeset.change(unquote(Macro.escape(waiting))) |> Repo.update!()
+
+        assert {:ok, %{kind: :time_off}} =
+                 Changes.block_time(host.user.id, host.start_at, host.end_at, "Focus")
+
+        assert [_period] = periods(host)
+      end
     end
 
     test "reads the block on the organiser's clock, and to midnight as the end of the day" do
