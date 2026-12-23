@@ -596,7 +596,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   name of the resource that holds it: a calendar client that moves or writes
   an event need not name it after its UID. Answers as
   `fetch_calendar_event/4` does, `{:error, :not_found}` when no resource of
-  the calendar holds the event or the calendar itself is gone.
+  the calendar holds the event or the calendar itself is gone. A resource the
+  server lists whose data cannot be read may hold it, so without the event
+  among the others the answer is `{:error, :unreadable_calendar_data}`.
   """
   @spec find_calendar_event(Base.client(), String.t(), String.t()) ::
           {:ok, [map()]} | {:error, :not_found} | {:error, term()}
@@ -615,7 +617,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
             EventListing.read(client, calendar_path, body, deadline)
 
           {:error, reason} when reason in [:not_found, :gone] ->
-            {:ok, %{events: []}}
+            {:ok, %{events: [], unreadable_hrefs: []}}
 
           {:error, reason} ->
             {:error, reason}
@@ -623,9 +625,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
       end)
 
     case result do
-      {:ok, %{events: events}} ->
+      {:ok, %{events: events, unreadable_hrefs: unreadable}} ->
         case Enum.filter(events, &(&1.uid == uid)) do
-          [] -> {:error, :not_found}
+          [] when unreadable == [] -> {:error, :not_found}
+          [] -> {:error, :unreadable_calendar_data}
           found -> {:ok, found}
         end
 

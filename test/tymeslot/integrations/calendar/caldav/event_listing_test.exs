@@ -270,6 +270,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListingTest do
     refute_received {:multiget, _path, _depth, _hrefs}
   end
 
+  test "an event looked up by its UID is not absent while one listed cannot be read" do
+    serve([{href("a"), ""}, {href("bad"), ""}], with_data([href("bad")]))
+
+    assert {:ok, [%{uid: "a"}]} = Events.find_calendar_event(@client, @path, "a")
+
+    assert Events.find_calendar_event(@client, @path, "b") ==
+             {:error, :unreadable_calendar_data}
+  end
+
   test "an event looked up by its UID is read by href too" do
     serve([{href("a"), ""}], with_data())
 
