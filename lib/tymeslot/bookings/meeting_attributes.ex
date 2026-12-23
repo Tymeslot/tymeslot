@@ -362,15 +362,14 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     end)
   end
 
-  # Resolves the meeting type record if available and active
+  # The organiser's meeting type, switched on or not; `nil` without one.
+  # Whether a type takes bookings is an admission rule
+  # (`Tymeslot.Bookings.Create.Prepare`), settled before the attributes are
+  # built. A host plans the dates of a type that is still switched off, and a
+  # booked seat moves on one since switched off, and both belong to it.
   defp resolve_meeting_type_record(meeting_type_id, organizer_user_id) do
     if meeting_type_id && organizer_user_id do
-      case MeetingTypes.get_meeting_type(meeting_type_id, organizer_user_id) do
-        %{is_active: true} = type -> type
-        _other -> nil
-      end
-    else
-      nil
+      MeetingTypes.get_meeting_type(meeting_type_id, organizer_user_id)
     end
   end
 

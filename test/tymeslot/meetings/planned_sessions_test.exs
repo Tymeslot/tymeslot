@@ -175,6 +175,41 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
     end
   end
 
+  # Duplicating a type switches the copy off, for its host to add its dates
+  # and then switch it on.
+  describe "a date added to a type that is switched off" do
+    setup ctx do
+      {:ok, copy} = MeetingTypes.duplicate_meeting_type(ctx.meeting_type)
+      assert %{is_active: false, fixed_dates: true} = copy
+      %{meeting_type: copy}
+    end
+
+    test "belongs to the type, and is offered once it is switched on", ctx do
+      starts_at = at(5, ~T[18:00:00])
+      session = plan!(ctx.meeting_type, starts_at)
+
+      assert session.meeting_type_id == ctx.meeting_type.id
+      assert session.meeting_type == ctx.meeting_type.name
+      assert Enum.map(PlannedSessions.list(ctx.meeting_type), & &1.id) == [session.id]
+
+      {:ok, switched_on} =
+        MeetingTypes.toggle_meeting_type_status(ctx.meeting_type, %{is_active: true})
+
+      ctx = %{ctx | meeting_type: switched_on}
+      assert [%{time: "6:00 PM", seats_left: 2}] = offered(ctx, starts_at)
+      assert {:ok, %{id: id}} = book(ctx, starts_at, "one@example.com")
+      assert id == session.id
+    end
+
+    test "takes no booking while the type is off", ctx do
+      starts_at = at(5, ~T[18:00:00])
+      session = plan!(ctx.meeting_type, starts_at)
+
+      assert {:error, :meeting_type_inactive} = book(ctx, starts_at, "one@example.com")
+      assert ParticipantQueries.list_live_for_meeting(session.id) == []
+    end
+  end
+
   describe "what the booking page offers" do
     test "only the planned sessions, with their seats", ctx do
       first = at(5, ~T[18:00:00])
@@ -349,6 +384,35 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
 
       assert moved_to.id == second_session.id
       assert Repo.get!(MeetingSchema, first_session.id).status == :confirmed
+    end
+
+    test "a seat on a type since switched off still moves to another session", ctx do
+      first = at(5, ~T[18:00:00])
+      second = at(9, ~T[18:00:00])
+      first_session = plan!(ctx.meeting_type, first)
+      second_session = plan!(ctx.meeting_type, second)
+      {:ok, _seat} = book(ctx, first, "one@example.com")
+      [participant] = ParticipantQueries.list_live_for_meeting(first_session.id)
+
+      {:ok, _off} =
+        MeetingTypes.toggle_meeting_type_status(ctx.meeting_type, %{is_active: false})
+
+      assert {:ok, %{meeting: moved_to}} =
+               RescheduleSeat.execute(
+                 participant.management_token,
+                 %{
+                   date: Date.to_iso8601(DateTime.to_date(second)),
+                   time: "18:00",
+                   duration: "90min",
+                   user_timezone: "Etc/UTC"
+                 },
+                 ctx.user.id
+               )
+
+      assert moved_to.id == second_session.id
+
+      assert [%{email: "one@example.com"}] =
+               ParticipantQueries.list_live_for_meeting(second_session.id)
     end
 
     test "a seat cannot move to a time that is not a session", ctx do
