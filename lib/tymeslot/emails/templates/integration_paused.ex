@@ -84,7 +84,7 @@ defmodule Tymeslot.Emails.Templates.IntegrationPaused do
     do:
       dgettext(
         "emails_integrations",
-        "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, switch it off or remove it, because Tymeslot will not offer a time it cannot check against this calendar. Nothing has been deleted, and your existing bookings are not affected.",
+        "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected.",
         integration: name
       )
 

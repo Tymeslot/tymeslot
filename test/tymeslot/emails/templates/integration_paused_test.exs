@@ -78,6 +78,7 @@ defmodule Tymeslot.Emails.Templates.IntegrationPausedTest do
 
       for body <- [email.html_body, email.text_body] do
         assert body =~ "Your booking page offers no times until you reconnect it"
+        assert body =~ "If you have another calendar connected, you can switch this one off"
         refute body =~ "Your booking page stays open"
       end
 
