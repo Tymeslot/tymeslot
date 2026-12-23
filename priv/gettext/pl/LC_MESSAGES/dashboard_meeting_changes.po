@@ -25,3 +25,8 @@ msgstr "Pozwól zaproszonym samodzielnie odwoływać rezerwacje i zmieniać ich 
 #, elixir-autogen, elixir-format
 msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
 msgstr "Gdy ta opcja jest wyłączona, ich e-maile nie zawierają linków do odwołania i zmiany terminu, a te strony proszą o kontakt z Tobą. Nadal możesz odwołać rezerwację lub poprosić o wybranie nowego terminu w panelu."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "This applies to single bookings only. Invitees who book a series can still cancel and reschedule its sessions on their own."
+msgstr "Dotyczy to tylko pojedynczych rezerwacji. Zaproszeni, którzy rezerwują serię, nadal mogą samodzielnie odwoływać jej sesje i zmieniać ich termin."

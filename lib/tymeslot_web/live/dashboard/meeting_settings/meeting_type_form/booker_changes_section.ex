@@ -10,6 +10,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.BookerChangesSec
   the parent `MeetingTypeForm` (`@myself`), which owns the socket state and
   auto-save.
 
+  While the type offers a series (`series`), a note says that turning it off
+  leaves series bookings as they are: their sessions keep their own links.
+
   A group type does not render it: each participant manages their own spot
   from the links in their emails, which the setting leaves as they are.
   """
@@ -17,7 +20,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.BookerChangesSec
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesSection
+
   attr :allow_booker_changes, :boolean, required: true
+
+  attr :series, :boolean,
+    default: false,
+    doc: "Whether the type offers a series (one paused by the plan does not)"
+
   attr :myself, :any, required: true
 
   @spec booker_changes_section(map()) :: Phoenix.LiveView.Rendered.t()
@@ -45,6 +55,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.BookerChangesSec
         target={@myself}
         data-testid="allow-booker-changes-toggle"
       />
+
+      <SeriesSection.note
+        :if={@series and not @allow_booker_changes}
+        variant={:info}
+        testid="booker-changes-series-note"
+      >
+        {dgettext(
+          "dashboard_meeting_changes",
+          "This applies to single bookings only. Invitees who book a series can still cancel and reschedule its sessions on their own."
+        )}
+      </SeriesSection.note>
     </section>
     """
   end

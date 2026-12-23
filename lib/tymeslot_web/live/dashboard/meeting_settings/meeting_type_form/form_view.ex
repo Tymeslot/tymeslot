@@ -337,6 +337,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
           <.booker_changes_section
             :if={not @group_bookings_enabled}
             allow_booker_changes={@allow_booker_changes}
+            series={@recurring_bookings_allowed and @series.series_mode != nil}
             myself={@myself}
           />
 

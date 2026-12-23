@@ -25,3 +25,8 @@ msgstr "Consenti agli invitati di annullare e riprogrammare da soli"
 #, elixir-autogen, elixir-format
 msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
 msgstr "Se è disattivato, le loro email non contengono i link per annullare e riprogrammare, e quelle pagine chiedono loro di contattarti. Puoi comunque annullare, o chiedere loro di scegliere un nuovo orario, dalla tua dashboard."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "This applies to single bookings only. Invitees who book a series can still cancel and reschedule its sessions on their own."
+msgstr "Questo vale solo per le prenotazioni singole. Gli invitati che prenotano una serie possono comunque annullarne e riprogrammarne le sessioni da soli."

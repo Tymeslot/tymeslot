@@ -54,6 +54,27 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormBookerChangesTest do
     refute has_element?(view, "#{@toggle}[checked]")
   end
 
+  test "a type offering a series says that series bookings keep their links", ctx do
+    note = "[data-testid='booker-changes-series-note']"
+
+    series =
+      insert(:meeting_type,
+        user: ctx.user,
+        series_mode: :flexible,
+        series_min_occurrences: 2,
+        series_max_occurrences: 12
+      )
+
+    view = open_form(ctx.conn, series)
+    refute has_element?(view, note)
+
+    view |> element(@toggle) |> render_click()
+    assert has_element?(view, note, "Invitees who book a series can still cancel")
+
+    single = insert(:meeting_type, user: ctx.user, allow_booker_changes: false)
+    refute ctx.conn |> open_form(single) |> has_element?(note)
+  end
+
   test "a group type does not show it", %{conn: conn, user: user} do
     view = open_form(conn, insert(:meeting_type, user: user, max_participants: 10))
 
