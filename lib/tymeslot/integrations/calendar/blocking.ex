@@ -274,6 +274,22 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   end
 
   @doc """
+  How many calendars of `integration` block the booking page (`blocks?/2`).
+  An Exchange mailbox that lists no main calendar blocks as one, however many
+  folders it lists, beside any other person's mailbox that blocks, so the
+  count can exceed the calendars listed.
+  """
+  @spec blocking_count(%{:provider => String.t() | atom(), optional(atom()) => any()}) ::
+          non_neg_integer()
+  def blocking_count(integration) do
+    blocking = Enum.filter(Map.get(integration, :calendar_list) || [], &blocks?(integration, &1))
+
+    if mailbox_without_main?(integration),
+      do: 1 + Enum.count(blocking, &(not CalendarEntry.own?(&1))),
+      else: length(blocking)
+  end
+
+  @doc """
   The `t:state/0` an entry is in.
   """
   @spec state(CalendarEntry.t()) :: state()
