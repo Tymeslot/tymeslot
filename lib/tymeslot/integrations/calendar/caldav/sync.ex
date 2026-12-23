@@ -508,7 +508,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         outstanding
 
       {:error, reason} ->
-        Logger.error("CalDAV Tier 1 event processing failed; sync token NOT updated",
+        Logger.log(
+          FailureLevel.of(reason),
+          "CalDAV Tier 1 event processing failed; sync token NOT updated",
           calendar_integration_id: integration.id,
           calendar_path: path,
           error: LogFormat.reason(reason)

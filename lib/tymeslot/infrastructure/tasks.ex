@@ -59,6 +59,46 @@ defmodule Tymeslot.Infrastructure.Tasks do
   def async_nolink(supervisor, fun) when is_function(fun, 0),
     do: Task.Supervisor.async_nolink(supervisor, with_caller_context(fun))
 
+  @doc """
+  Runs `fun` in a task under `supervisor` whose heap may grow to `max_bytes`,
+  and waits for it: `{:ok, result}`, or `{:error, :out_of_memory}` when `fun`
+  went past that and was killed. What `fun` raises, exits with or throws, the
+  caller does. For work on content from outside, whose cost is not known until
+  it is done.
+
+  The limit is checked at each garbage collection and counts the copy the
+  collection makes, so `fun` can hold about half of it for good. Binaries over
+  64 bytes live outside the heap and are not counted.
+  """
+  @spec run_within_heap(Supervisor.supervisor(), pos_integer(), (-> result)) ::
+          {:ok, result} | {:error, :out_of_memory}
+        when result: term()
+  def run_within_heap(supervisor, max_bytes, fun) when is_function(fun, 0) do
+    limit = %{
+      size: div(max_bytes, :erlang.system_info(:wordsize)),
+      kill: true,
+      error_logger: false
+    }
+
+    task =
+      async_nolink(supervisor, fn ->
+        Process.flag(:max_heap_size, limit)
+
+        try do
+          {:returned, fun.()}
+        catch
+          kind, reason -> {:raised, kind, reason, __STACKTRACE__}
+        end
+      end)
+
+    case Task.yield(task, :infinity) do
+      {:ok, {:returned, result}} -> {:ok, result}
+      {:ok, {:raised, kind, reason, stacktrace}} -> :erlang.raise(kind, reason, stacktrace)
+      {:exit, :killed} -> {:error, :out_of_memory}
+      {:exit, reason} -> exit(reason)
+    end
+  end
+
   @doc "`Task.Supervisor.start_child/2`, carrying the caller's context."
   @spec start_child(Supervisor.supervisor(), (-> any())) :: DynamicSupervisor.on_start_child()
   def start_child(supervisor, fun) when is_function(fun, 0),

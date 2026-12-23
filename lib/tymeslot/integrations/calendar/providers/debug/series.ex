@@ -195,12 +195,10 @@ defmodule Tymeslot.Integrations.Calendar.DebugCalendarProvider.Series do
   """
   @spec occurrences([map()], DateTime.t(), DateTime.t()) :: [map()]
   def occurrences(raw, range_start, range_end) do
-    raw
-    |> ICalNormaliser.expand_occurrences(
-      DateTime.add(range_start, -@reach_seconds, :second),
-      range_end
-    )
-    |> Enum.filter(&overlaps?(&1, range_start, range_end))
+    reached_from = DateTime.add(range_start, -@reach_seconds, :second)
+    {:ok, occurrences} = ICalNormaliser.expand_occurrences(raw, reached_from, range_end)
+
+    Enum.filter(occurrences, &overlaps?(&1, range_start, range_end))
   end
 
   defp overlaps?(%{start_time: start} = occurrence, range_start, range_end) do

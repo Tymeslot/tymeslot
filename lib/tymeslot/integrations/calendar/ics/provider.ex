@@ -267,9 +267,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def convert_events(events), do: events
 
+  # Too many occurrences to read at once is, to the feed's owner, the same as a
+  # feed too large to read (`Feed.sync_error_message/1`).
   @impl Tymeslot.Integrations.Calendar.Provider
   def normalise_events(raw_events, context) do
-    ICalNormaliser.normalise_events(raw_events, context, :ics_url)
+    case ICalNormaliser.normalise_events(raw_events, context, :ics_url) do
+      {:error, :response_too_large} -> {:error, :too_large}
+      result -> result
+    end
   end
 
   # --- Private helpers ---

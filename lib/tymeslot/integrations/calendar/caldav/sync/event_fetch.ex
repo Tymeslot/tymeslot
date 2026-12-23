@@ -185,7 +185,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
         outstanding
 
       {:error, reason} ->
-        Logger.error("CalDAV full fetch event processing failed; sync token NOT updated",
+        Logger.log(
+          FailureLevel.of(reason),
+          "CalDAV full fetch event processing failed; sync token NOT updated",
           calendar_integration_id: integration.id,
           calendar_path: calendar_path,
           error: LogFormat.reason(reason)

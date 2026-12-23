@@ -560,10 +560,8 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderEdgeCasesTest do
         rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR"
       }
 
-      starts =
-        [raw]
-        |> ICalNormaliser.expand_occurrences(@week_start, @week_end)
-        |> Enum.map(& &1.start_time)
+      {:ok, occurrences} = ICalNormaliser.expand_occurrences([raw], @week_start, @week_end)
+      starts = Enum.map(occurrences, & &1.start_time)
 
       # 09:00 CEST is 07:00 UTC.
       assert ~U[2026-10-07 07:00:00Z] in starts
@@ -592,11 +590,14 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpanderEdgeCasesTest do
         END:VCALENDAR
         """)
 
-      last =
-        raw_events
-        |> ICalNormaliser.expand_occurrences(~U[2026-04-01 00:00:00Z], ~U[2026-04-30 00:00:00Z])
-        |> Enum.map(& &1.start_time)
-        |> Enum.max(DateTime)
+      {:ok, occurrences} =
+        ICalNormaliser.expand_occurrences(
+          raw_events,
+          ~U[2026-04-01 00:00:00Z],
+          ~U[2026-04-30 00:00:00Z]
+        )
+
+      last = occurrences |> Enum.map(& &1.start_time) |> Enum.max(DateTime)
 
       assert DateTime.to_naive(DateTime.shift_zone!(last, "Pacific/Auckland")) ==
                ~N[2026-04-14 07:30:00]

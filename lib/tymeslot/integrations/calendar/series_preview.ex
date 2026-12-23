@@ -135,8 +135,10 @@ defmodule Tymeslot.Integrations.Calendar.SeriesPreview do
       exdates: row.recurrence_exceptions || []
     }
 
-    [raw]
-    |> Expansion.expand_all(range_start, range_end)
+    # One series, and little more than its times: never over the budget.
+    {:ok, expanded} = Expansion.expand_all([raw], range_start, range_end)
+
+    expanded
     |> Enum.filter(&Map.get(&1, :_recurring))
     |> Enum.reject(&own_slot?(&1, row))
     |> Enum.map(&occurrence(&1, row))

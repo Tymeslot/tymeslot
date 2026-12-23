@@ -26,10 +26,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
   def fetch_events_with_fallback(client, start_utc, end_utc) do
     case ProviderAdapter.get_events(client, start_utc, end_utc) do
       {:ok, events} ->
+        # A read refused as too large stands: the fallback reads more still.
         normalized = normalize_events(client, events)
         expanded = expand_recurring_events(normalized, start_utc, end_utc)
 
-        wrap_events_result(client, {:ok, expanded})
+        wrap_events_result(client, expanded)
 
       {:error, %Outcome{failed: failed}} = error when failed != [] ->
         # This is a retry-skip optimisation, not the aggregation policy that
@@ -85,30 +86,27 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventsRead do
     fallback_read(client, start_utc, end_utc, window)
   end
 
+  # Normalised before filtering, exactly as the primary path does. Google and
+  # Outlook return raw string-keyed API maps here, on which every
+  # `event[:start_time]` below is nil: without this the fallback filters every
+  # event out and reports `{:ok, []}`, which the availability path cannot
+  # distinguish from a genuinely empty calendar and so offers slots straight
+  # over the host's real conflicts. Recurring events are expanded first too, so
+  # their occurrences can be range-filtered.
   defp fallback_read(client, start_utc, end_utc, {window_start, window_end}) do
-    case ProviderAdapter.get_events(client, window_start, window_end) do
-      {:ok, all_events} ->
-        # Normalise before filtering, exactly as the primary path does. Google
-        # and Outlook return raw string-keyed API maps here, on which every
-        # `event[:start_time]` below is nil: without this the fallback filters
-        # every event out and reports `{:ok, []}`, which the availability path
-        # cannot distinguish from a genuinely empty calendar and so offers
-        # slots straight over the host's real conflicts.
-        normalized = normalize_events(client, all_events)
+    with {:ok, all_events} <- ProviderAdapter.get_events(client, window_start, window_end),
+         normalized = normalize_events(client, all_events),
+         {:ok, expanded} <- expand_recurring_events(normalized, start_utc, end_utc) do
+      filtered = Enum.filter(expanded, &overlaps_range?(&1, start_utc, end_utc))
 
-        # Expand recurring events first so their occurrences can be range-filtered
-        expanded = expand_recurring_events(normalized, start_utc, end_utc)
+      Logger.info("Fallback filtering applied",
+        calendar_path: get_calendar_path(client),
+        filtered_count: length(filtered),
+        total_count: length(expanded)
+      )
 
-        filtered = Enum.filter(expanded, &overlaps_range?(&1, start_utc, end_utc))
-
-        Logger.info("Fallback filtering applied",
-          calendar_path: get_calendar_path(client),
-          filtered_count: length(filtered),
-          total_count: length(expanded)
-        )
-
-        {:ok, filtered}
-
+      {:ok, filtered}
+    else
       error ->
         Logger.log(FailureLevel.of(error), "Fallback also failed for calendar",
           calendar_path: get_calendar_path(client),

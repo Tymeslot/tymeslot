@@ -93,10 +93,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         calendar_path,
         opts \\ []
       ) do
-    {calendar_events, invalid_hrefs} =
-      EventProcessor.normalise_listing(events, normalisation_context(integration))
+    with {:ok, calendar_events, invalid_hrefs} <-
+           EventProcessor.normalise_listing(events, normalisation_context(integration)) do
+      reconcile_listing(
+        integration,
+        calendar_events,
+        comparable_hrefs(invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, [])),
+        {start_time, end_time, sync_started_at},
+        calendar_path
+      )
+    end
+  end
 
-    unreadable = comparable_hrefs(invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, []))
+  defp reconcile_listing(integration, calendar_events, unreadable, read, calendar_path) do
+    {start_time, end_time, sync_started_at} = read
 
     # An unreadable resource has no UID, so its rows are found by href, every
     # occurrence of a series sharing the one. A listing speaks for the UIDs

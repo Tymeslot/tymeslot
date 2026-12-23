@@ -31,8 +31,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.LogLevel
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
@@ -42,12 +44,19 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Profiles
 
   @calendar_id "subscription"
+
+  # What reading one feed may hold in memory, a backstop for whatever the limits
+  # on a feed's size, lines, dates and occurrences let through. An ordinary feed
+  # at the 10 MB limit needs about 250 MB, and one of the shortest events there
+  # are, or with as many occurrences as it may have, about half of this.
+  @max_heap_bytes 2_147_483_648
 
   # The last moment an iCalendar date can name.
   @end_of_time ~U[9999-12-31 23:59:59Z]
@@ -60,11 +69,32 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   Returns `:ok`, or `{:error, reason}`: `:unauthorised` for a feed URL the
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
-  populated cache, or a fetch or write failure. Nothing is recorded against
-  the integration on a failure: what a failure means is the caller's.
+  populated cache, `:too_large` for one that would take more memory or make
+  more events than a feed may, or a fetch or write failure. Nothing is recorded
+  against the integration on a failure: what a failure means is the caller's.
   """
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
+    # Events skipped as invalid are collected by process, so by the task's.
+    refresh = fn -> InvalidEventReport.collect(fn -> refresh(integration, opts) end) end
+
+    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh) do
+      {:ok, result} ->
+        result
+
+      {:error, :out_of_memory} ->
+        Logger.warning("Calendar feed refresh stopped at its memory limit",
+          calendar_integration_id: integration.id
+        )
+
+        {:error, :too_large}
+    end
+  end
+
+  defp max_heap_bytes,
+    do: AppEnv.get_env(:tymeslot, :ics_feed_max_heap_bytes, @max_heap_bytes)
+
+  defp refresh(integration, opts) do
     url = feed_url(integration)
     zone = Profiles.get_user_timezone(integration.user_id)
     range = cached_range()
@@ -112,16 +142,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
       expansion_range: Sync.booking_window()
     }
 
-    {:ok, events} = Provider.normalise_events(raw_events, context)
-
     # Every row a feed writes is `both`: a feed has no busy-only read and,
     # being read-only, no locally deleted rows, so the guard counts exactly
     # the rows this refresh would replace. It judges the whole feed, before the
     # range is applied: a feed left with only old events is not an empty one.
-    case Sync.refuse_empty_over_populated(integration, EventRole.both(), events, range) do
-      :ok -> write_cache(integration, Enum.filter(events, &CalendarEvent.overlaps?(&1, range)))
-      {:error, _reason} = error -> error
-    end
+    with {:ok, events} <- Provider.normalise_events(raw_events, context),
+         :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), events, range),
+         do: write_cache(integration, Enum.filter(events, &CalendarEvent.overlaps?(&1, range)))
   end
 
   defp write_cache(integration, events) do

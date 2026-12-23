@@ -52,11 +52,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   sync run raises one operator alert for all of them. An event whose DURATION
   could not be read is kept with the parser's default length, and logged and
   recorded the same way.
+
+  A batch whose series come to more occurrences than are read at once
+  (`ICalNormaliser.Expansion`) is refused whole as `:response_too_large`.
   """
-  @spec normalise_events([map()], map(), atom()) :: {:ok, [CalendarEvent.t()]}
+  @spec normalise_events([map()], map(), atom()) ::
+          {:ok, [CalendarEvent.t()]} | {:error, :response_too_large}
   def normalise_events(raw_events, context, provider) do
-    {events, _skipped} = normalise_with_skipped(raw_events, context, provider)
-    {:ok, events}
+    with {:ok, events, _skipped} <- normalise_with_skipped(raw_events, context, provider),
+         do: {:ok, events}
   end
 
   @doc """
@@ -64,16 +68,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   ones it built, for a caller to which a skipped event must not look like one
   that is gone.
   """
-  @spec normalise_with_skipped([map()], map(), atom()) :: {[CalendarEvent.t()], [map()]}
+  @spec normalise_with_skipped([map()], map(), atom()) ::
+          {:ok, [CalendarEvent.t()], [map()]} | {:error, :response_too_large}
   def normalise_with_skipped(raw_events, context, provider) do
     {range_start, range_end} = Map.get_lazy(context, :expansion_range, &Sync.window/0)
 
+    with {:ok, expanded} <-
+           raw_events
+           |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
+           |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
+           |> Expansion.expand_all(range_start, range_end),
+         do: build_calendar_events(expanded, context, provider)
+  end
+
+  defp build_calendar_events(expanded, context, provider) do
     {events, skipped, defaulted} =
-      raw_events
-      |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
-      |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
-      |> Expansion.expand_all(range_start, range_end)
-      |> Enum.reduce({[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
+      Enum.reduce(expanded, {[], [], %{}}, fn raw, {acc, skipped, defaulted} ->
         case build_calendar_event(raw, context, provider) do
           {:ok, event} ->
             {[event | acc], skipped, note_default(defaulted, raw)}
@@ -86,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     defaulted |> Map.values() |> Enum.each(&record_default(&1, context, provider))
 
-    {Enum.reverse(events), Enum.reverse(skipped)}
+    {:ok, Enum.reverse(events), Enum.reverse(skipped)}
   end
 
   # A VEVENT kept with a default duration is reported once, however many

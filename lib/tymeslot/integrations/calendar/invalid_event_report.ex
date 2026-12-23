@@ -23,7 +23,8 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   deliver data only the sync workers act on. Recording into the calling
   process keeps the contract, and every normaliser runs in the process of the
   worker that called it (the CalDAV fetch tasks only fetch; normalising happens
-  back in the caller).
+  back in the caller). A subscribed feed is refreshed in a task of its own, for
+  its memory limit, and collects there (`Ics.SyncCycle.run/2`).
 
   A `record/4` outside `collect/1` is a no-op: the normaliser's own warning
   log still carries the skip. That is deliberate for the non-sync callers

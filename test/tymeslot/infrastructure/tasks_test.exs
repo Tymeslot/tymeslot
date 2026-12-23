@@ -165,6 +165,36 @@ defmodule Tymeslot.Infrastructure.TasksTest do
     end
   end
 
+  describe "run_within_heap/3" do
+    @max_bytes 8_000_000
+
+    defp within_heap(fun), do: Tasks.run_within_heap(Tymeslot.TaskSupervisor, @max_bytes, fun)
+
+    test "answers what the function returns, run with its caller's context" do
+      test_pid = self()
+
+      assert {:ok, {context, callers}} =
+               within_heap(fn -> {observed_context(), Process.get(:"$callers")} end)
+
+      assert sorted(context) == sorted(@expected)
+      assert callers == [test_pid]
+    end
+
+    test "stops a function that outgrows the limit, and only that" do
+      assert within_heap(fn -> length(Enum.to_list(1..5_000_000)) end) == {:error, :out_of_memory}
+      assert within_heap(fn -> length(Enum.to_list(1..50_000)) end) == {:ok, 50_000}
+    end
+
+    test "fails as the function does" do
+      assert_raise ArgumentError, "feed boom", fn ->
+        within_heap(fn -> raise ArgumentError, "feed boom" end)
+      end
+
+      assert catch_exit(within_heap(fn -> exit(:gone) end)) == :gone
+      assert catch_throw(within_heap(fn -> throw(:ball) end)) == :ball
+    end
+  end
+
   describe "a crash inside a task" do
     setup do
       with_config(:error_tracker, enabled: true)

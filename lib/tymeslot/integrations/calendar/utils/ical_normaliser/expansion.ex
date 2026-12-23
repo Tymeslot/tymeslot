@@ -1,4 +1,9 @@
 defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
+  # Room for 130 daily or 900 weekly series without an end in a subscribed
+  # feed, whose series are expanded furthest ahead (`Sync.booking_window/1`).
+  @max_batch_units 150_000
+  @unit_bytes 4_096
+
   @moduledoc """
   Recurrence expansion for `Tymeslot.Integrations.Calendar.ICalNormaliser`:
   turns a batch as `Tymeslot.Integrations.Calendar.ICalParser` emits it into
@@ -21,6 +26,17 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   The markers are internal: `marker_keys/0` lists them so a consumer can drop
   them before anything is stored or handed on.
+
+  ## Budget
+
+  A series is a few lines however often it repeats, and every occurrence of it
+  is an event of its own to hold and to store, carrying all its series says. A
+  small calendar can so be written to grow to any size. One batch may therefore
+  come to at most #{@max_batch_units} units: one for each occurrence, and for
+  every event, an occurrence or not, one more for each #{div(@unit_bytes, 1024)} KB it says. A
+  batch past that is refused whole as `:response_too_large`, at the series that
+  crosses it, before the rest are expanded: a shortened one would leave busy
+  hours open for booking.
   """
 
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
@@ -41,13 +57,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   so the live check and the cache agree on when a recurring event takes place.
   Each occurrence keeps the master's fields with `start_time` and `end_time`
   set to its own times (in UTC when timed); overrides and one-off events pass
-  through as they are.
+  through as they are. A batch over the budget is refused as by
+  `expand_all/3`.
   """
-  @spec expand_occurrences([map()], DateTime.t(), DateTime.t()) :: [map()]
+  @spec expand_occurrences([map()], DateTime.t(), DateTime.t()) ::
+          {:ok, [map()]} | {:error, :response_too_large}
   def expand_occurrences(raw_events, range_start, range_end) do
-    raw_events
-    |> expand_all(range_start, range_end)
-    |> Enum.map(&with_occurrence_times/1)
+    with {:ok, events} <- expand_all(raw_events, range_start, range_end),
+         do: {:ok, Enum.map(events, &with_occurrence_times/1)}
   end
 
   defp with_occurrence_times(%{_recurring: true} = raw) do
@@ -70,14 +87,47 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   generated occurrence of a series carries `_recurring`, `_occ_start`,
   `_occ_end` and `_uid_suffix`; an override carries `_uid_suffix` only; a
   one-off event passes through unmarked.
+
+  Answers `{:error, :response_too_large}` for a batch over the budget (see the
+  moduledoc).
   """
-  @spec expand_all([map()], DateTime.t(), DateTime.t()) :: [map()]
+  @spec expand_all([map()], DateTime.t(), DateTime.t()) ::
+          {:ok, [map()]} | {:error, :response_too_large}
   def expand_all(raw_events, range_start, range_end) do
     series_zones = index_series_zones(raw_events)
     overrides = index_overrides(raw_events, series_zones)
 
-    Enum.flat_map(raw_events, &expand_event(&1, range_start, range_end, overrides, series_zones))
+    within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series_zones))
   end
+
+  defp within_budget(raw_events, expand) do
+    expanded =
+      Enum.reduce_while(raw_events, {[], @max_batch_units}, fn raw, {expanded, units_left} ->
+        events = expand.(raw)
+
+        case units_left - units(raw, events) do
+          units_left when units_left < 0 -> {:halt, :over_budget}
+          units_left -> {:cont, {[events | expanded], units_left}}
+        end
+      end)
+
+    case expanded do
+      :over_budget -> {:error, :response_too_large}
+      {events, _units_left} -> {:ok, events |> Enum.reverse() |> Enum.concat()}
+    end
+  end
+
+  # What `raw`, expanded into `events`, takes from the budget. One series is
+  # never more than one occurrence per date of the range, so weighing it once
+  # it is expanded goes past the budget by no more than that.
+  defp units(_raw, []), do: 0
+
+  defp units(raw, [%{_recurring: true} | _rest] = events),
+    do: length(events) * (1 + size_units(raw))
+
+  defp units(raw, _itself), do: size_units(raw)
+
+  defp size_units(raw), do: div(:erlang.external_size(raw), @unit_bytes)
 
   # A recurring event's CalDAV resource holds the master VEVENT plus one VEVENT
   # per occurrence that has been edited on its own, each carrying a
