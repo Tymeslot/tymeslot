@@ -96,6 +96,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   # while to answer a CalendarView.
   @default_timeout 30_000
 
+  # The receive timeout starts afresh with every chunk, so the whole answer has
+  # a limit of its own: after half a minute of preparing it, a server can still
+  # send the largest answer accepted (`@max_response_bytes`) at under 1 Mbit/s.
+  # A sync holds a slot of the queue that also writes bookings to calendars, so
+  # it cannot wait for a server that only trickles.
+  @default_answer_timeout 120_000
+
   # Every EWS response is parsed whole, so it gets a budget well under the
   # HTTP client's general default. The largest responses are batched
   # `GetItem`s (100 items, `BaseShape=Default`, bodies included): 8 MB
@@ -254,12 +261,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   end
 
   defp options(config) do
+    # An explicit fallback below rather than a default here: the field is
+    # declared on `ClientConfig` and defaults to nil there, so a three-argument
+    # `Map.get/3` would answer nil and never reach this module's own defaults.
+    configured = Map.get(config, :request_timeout)
+
     [
-      # `Map.get/2` with an explicit fallback rather than a default: the field
-      # is declared on `ClientConfig` and defaults to nil there, so a
-      # three-argument `Map.get/3` would answer nil and never reach this
-      # module's own default.
-      receive_timeout: Map.get(config, :request_timeout) || @default_timeout,
+      receive_timeout: configured || @default_timeout,
+      request_timeout: configured || @default_answer_timeout,
       max_response_bytes: @max_response_bytes,
       # The EWS endpoint is a URL the user typed, so it gets the same
       # request-time SSRF validation and redirect refusal the CalDAV family
