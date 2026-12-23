@@ -69,6 +69,16 @@ defmodule Tymeslot.EmailSending.Access do
       OAuthConfig.configured?(method)
   end
 
+  @doc """
+  Whether the instance and the owner's plan let email leave through the
+  owner's switched-on identity of `method`. Without them it leaves from the
+  platform. False too when the feature checker cannot answer, as the email
+  then waits.
+  """
+  @spec sending_as?(pos_integer(), SendingIdentitySchema.method()) :: boolean()
+  def sending_as?(owner_id, method),
+    do: method_available?(method) and check(owner_id) == :ok
+
   @doc "See `Tymeslot.EmailSending.offered_accounts/0`."
   @spec offered_accounts() :: [AccountProvider.method()]
   def offered_accounts,

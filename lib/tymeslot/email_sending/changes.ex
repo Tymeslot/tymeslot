@@ -82,13 +82,27 @@ defmodule Tymeslot.EmailSending.Changes do
 
   defp account(settings), do: {settings.method, settings.provider_account_id}
 
-  @doc "Switches `settings` on or off, carrying its test evidence along."
+  @doc """
+  Switches `settings` on or off, carrying its test evidence along.
+
+  An account is switched on only once its access has been loaded, so a
+  `reconnect_required` recorded while it was off is out of date by then. It is
+  cleared: it would keep the account out of the keep-alive sweep, and a later
+  loss of access from being news to its owner.
+  """
   @spec set_enabled(SendingIdentitySchema.t(), boolean()) :: written()
   def set_enabled(settings, enabled) do
     with_change_notice(settings.user_id, lifecycle_change(settings, enabled), fn ->
-      settings |> Changeset.change(enabled: enabled) |> update_lifecycle()
+      settings
+      |> Changeset.change([enabled: enabled] ++ outdated_failure(settings, enabled))
+      |> update_lifecycle()
     end)
   end
+
+  defp outdated_failure(%{enabled: false, last_error: "reconnect_required"}, true),
+    do: [last_error: nil, last_failed_at: nil, failing_notice_owed: false]
+
+  defp outdated_failure(_settings, _enabled), do: []
 
   @doc "Deletes the owner's identity at exactly `revision`, and releases its account."
   @spec delete(pos_integer(), pos_integer(), pos_integer()) :: :ok | {:error, term()}

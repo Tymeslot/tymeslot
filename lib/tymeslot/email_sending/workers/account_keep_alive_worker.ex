@@ -15,10 +15,12 @@ defmodule Tymeslot.EmailSending.Workers.AccountKeepAliveWorker do
   a provider's OAuth client there is nothing to refresh its accounts with, and
   the sweep leaves them out.
 
-  A grant found to be dead is recorded like a failed send, which tells the
-  owner (`DeliveryStatus`) while there is still time before the next booking,
-  and takes the account out of the sweep. Nobody hears of an outage: the job
-  retries, and the next days' sweeps come back to it.
+  A grant found to be dead is recorded, which takes the account out of the
+  sweep. For an account in use it is recorded like a failed send, which tells
+  the owner (`DeliveryStatus`) while there is still time before the next
+  booking. The owner of one that is switched off is not written to: switching it
+  on asks them to connect it again. Nobody hears of an outage: the job retries,
+  and the next days' sweeps come back to it.
   """
 
   use Oban.Worker,
@@ -79,7 +81,7 @@ defmodule Tymeslot.EmailSending.Workers.AccountKeepAliveWorker do
         :ok
 
       {:error, :reconnect_required} = dead ->
-        identity |> Sender.from_settings() |> EmailSending.record_delivery_outcome(dead)
+        record_dead_grant(identity, dead)
 
       # Logged by `Tokens`; only the operator can add the key back.
       {:error, :credentials_unavailable} ->
@@ -92,4 +94,10 @@ defmodule Tymeslot.EmailSending.Workers.AccountKeepAliveWorker do
         error
     end
   end
+
+  defp record_dead_grant(%{enabled: true} = identity, dead),
+    do: identity |> Sender.from_settings() |> EmailSending.record_delivery_outcome(dead)
+
+  defp record_dead_grant(%{enabled: false} = identity, _dead),
+    do: SendingIdentityQueries.record_dead_grant_while_off(identity, Clock.utc_now())
 end

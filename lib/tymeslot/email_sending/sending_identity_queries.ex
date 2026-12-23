@@ -257,6 +257,23 @@ defmodule Tymeslot.EmailSending.SendingIdentityQueries do
   end
 
   @doc """
+  Records that the account of `identity`, switched off at the revision given,
+  has to be connected again. It owes its owner no notice, as nothing is sent
+  through it. Switched on or changed meanwhile, the identity is left as it is.
+  """
+  @spec record_dead_grant_while_off(SendingIdentitySchema.t(), DateTime.t()) :: :ok
+  def record_dead_grant_while_off(%SendingIdentitySchema{id: id, revision: revision}, now) do
+    Repo.update_all(
+      from(s in SendingIdentitySchema,
+        where: s.id == ^id and s.revision == ^revision and not s.enabled
+      ),
+      set: [last_error: "reconnect_required", last_failed_at: now]
+    )
+
+    :ok
+  end
+
+  @doc """
   Claims the owner's owed failing-sender notice: true, with the debt settled
   and the claim stamped at `now`, when a notice is owed and none was claimed
   after `cutoff`. Run inside `with_status_write/1` with the notice's insert.
