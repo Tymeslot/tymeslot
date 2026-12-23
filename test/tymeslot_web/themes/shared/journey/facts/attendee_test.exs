@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.AttendeeTest do
 
     assert Attendee.events() == [
              :validate,
+             :recover,
              :field_blur,
              :select_location,
              :select_video_provider,

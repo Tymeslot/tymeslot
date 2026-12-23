@@ -25,7 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   `series_retry`, `series_picker_open`, `series_picker_close`,
   `series_picker_week`, `series_picker_day`, `series_picker_retry`,
   `next_step`, `back_step`
-  (series); `validate`, `field_blur`, `submit`, `back_step`,
+  (series); `validate`, `recover`, `field_blur`, `submit`, `back_step`,
   `select_location`, `select_video_provider`, `select_venue`,
   `location_phone_change`, `toggle_guests`, `close_guests`, `guest_input_change`, `add_guest`,
   `remove_guest`, `change_guest_count` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
@@ -161,6 +161,10 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("first_available_week", _params), do: {:first_available_week, nil}
   defp message("retry_availability", _params), do: {:retry_availability, nil}
   defp message("validate", %{"booking" => booking_params}), do: {:validate, booking_params}
+
+  defp message("recover", %{"booking" => booking_params} = params),
+    do: {:recover, {booking_params, params["guest_count"]}}
+
   defp message("field_blur", %{"field" => field}), do: {:field_blur, field}
   defp message("select_location", %{"id" => id}), do: {:select_location, id}
   defp message("select_video_provider", %{"id" => id}), do: {:select_video_provider, id}

@@ -2,7 +2,8 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
   @moduledoc """
   The booking form of a meeting type that asks how many people are coming
   instead of the guests' addresses, walked on every theme in
-  `TymeslotWeb.ThemeTestMatrix` through the picker's own buttons.
+  `TymeslotWeb.ThemeTestMatrix` through the picker's own buttons, and kept
+  when the page loses its connection and mounts again.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -96,6 +97,32 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
     view
   end
 
+  # What a browser does when the socket drops: the page is mounted again from
+  # the address bar, and the form the old page held is sent back under the
+  # event the new page's form names for it. `sent` overrides what the old
+  # page's number field held.
+  defp reconnect(view, typed, sent \\ nil) do
+    [held] =
+      view
+      |> render()
+      |> Floki.parse_document!()
+      |> Floki.attribute("input[name='guest_count'][form='booking-form']", "value")
+
+    {:ok, view, _html} = live(build_conn(), last_patched_url(view))
+    assert people(view) == "1"
+
+    form = view |> element("#booking-form") |> render() |> Floki.parse_fragment!()
+    [event] = Floki.attribute(form, "phx-auto-recover")
+    [target] = Floki.attribute(form, "phx-target")
+
+    view
+    |> with_target("[data-phx-component='#{target}']")
+    |> render_change(event, %{"booking" => typed, "guest_count" => sent || held})
+
+    _drained = :sys.get_state(view.pid)
+    view
+  end
+
   for theme <- ThemeTestMatrix.all() do
     describe "#{theme.name}: a type that asks for a number" do
       @describetag theme_id: theme.id
@@ -139,6 +166,51 @@ defmodule TymeslotWeb.Live.Scheduling.GuestCountFlowTest do
                  Repo.all_by(MeetingSchema, attendee_email: "family@example.com")
 
         assert Guests.list_for_meeting(meeting.id) == []
+      end
+
+      @tag :capture_log
+      test "keeps the number picked when the page reconnects", %{conn: conn, profile: profile} do
+        view = navigate_to_booking_form(conn, profile, nil)
+        view |> press("more") |> press("more")
+
+        view = reconnect(view, %{"name" => "Family Booker"})
+
+        assert people(view) == "3"
+        assert has_element?(view, "#booking-form input[value='Family Booker']")
+
+        submit(view, "family@example.com")
+
+        assert [%{unnamed_guests: 2}] =
+                 Repo.all_by(MeetingSchema, attendee_email: "family@example.com")
+      end
+
+      @tag :capture_log
+      @tag type_attrs: [max_guests_per_booking: 2]
+      test "cuts a tampered number to the type's limit on reconnecting", %{
+        conn: conn,
+        profile: profile
+      } do
+        view =
+          conn |> navigate_to_booking_form(profile, nil) |> reconnect(%{"name" => "A"}, "500")
+
+        assert people(view) == "3"
+      end
+
+      # A change of the form can carry a number older than the last press.
+      @tag :capture_log
+      test "an ordinary change of the form leaves the number alone", %{
+        conn: conn,
+        profile: profile
+      } do
+        view = navigate_to_booking_form(conn, profile, nil)
+        view |> press("more") |> press("more")
+
+        view
+        |> element("#booking-form")
+        |> render_change(%{"booking" => %{"name" => "Ada"}, "guest_count" => "1"})
+
+        _drained = :sys.get_state(view.pid)
+        assert people(view) == "3"
       end
 
       @tag :capture_log
