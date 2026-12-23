@@ -569,7 +569,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       invitation_id: invitation_id(socket.assigns[:invitation]),
       # A paid booking made in an embed waits for its payment in the iframe,
       # which tells the embedding page (`BookingSuccess`); its Stripe tab
-      # must not redirect as well (`PaymentReturn.redirect_when_booked/1`).
+      # must not redirect as well (`PaymentReturn.HostRedirect`).
       checkout_from_embed: socket.assigns[:embedded] == true
     }
 

@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   Call sites should pass a freshly created `MeetingSchema` (status
   `awaiting_payment`), a paid series whose sessions all are
   (`create_session_for_series/1`), or a seat hold on a paid group meeting
-  (`create_session_for_seat_hold/1`); on success they receive the
+  (`create_session_for_seat_hold/2`); on success they receive the
   URL of the provider-hosted checkout to redirect the attendee to.
   """
 
@@ -113,14 +113,15 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
   created, and the hold a little after it (`hold_expiry_seconds/0`), so the
   seats are never released while the checkout can still be paid. A hold
   that is no longer held, or would lapse before the session, is refused as
-  `:hold_expired` before anything is written.
+  `:hold_expired` before anything is written. `embedded: true` as for
+  `create_session_for_booking/2`.
   """
-  @spec create_session_for_seat_hold(SeatHoldSchema.t()) ::
+  @spec create_session_for_seat_hold(SeatHoldSchema.t(), keyword()) ::
           {:ok, create_result()} | {:error, term()}
-  def create_session_for_seat_hold(%SeatHoldSchema{} = hold) do
+  def create_session_for_seat_hold(%SeatHoldSchema{} = hold, opts \\ []) do
     with :ok <- check_hold_open(hold),
          {:ok, meeting} <- MeetingQueries.get_meeting(hold.meeting_id) do
-      create_session(for_seat_hold(hold, meeting))
+      hold |> for_seat_hold(meeting) |> from_embed(opts) |> create_session()
     end
   end
 

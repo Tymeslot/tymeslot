@@ -57,11 +57,11 @@ defmodule Tymeslot.MeetingPayments.Checkout do
 
   @doc """
   Opens a checkout for a held group seat. See
-  `CheckoutSessions.create_session_for_seat_hold/1`.
+  `CheckoutSessions.create_session_for_seat_hold/2`.
   """
-  @spec create_seat_checkout_session(SeatHoldSchema.t()) ::
+  @spec create_seat_checkout_session(SeatHoldSchema.t(), keyword()) ::
           {:ok, CheckoutSessions.create_result()} | {:error, term()}
-  defdelegate create_seat_checkout_session(hold),
+  defdelegate create_seat_checkout_session(hold, opts \\ []),
     to: CheckoutSessions,
     as: :create_session_for_seat_hold
 

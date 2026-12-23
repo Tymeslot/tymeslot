@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Themes.Shared.PaymentReturn
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
 
   @type ctx :: %{
           hold: SeatHoldSchema.t(),
@@ -79,18 +80,21 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   (`SeatHolds.topic/1`) once its id is a UUID, before reading anything, so
   a `{:paid, _}` or `:expired` landing between the two is not missed, then
   authorises the visitor (`authorize/3`) and assigns the page's state
-  (`assign_state/2`), the organiser's customisation and profile. A visitor who fails any check
-  is sent home with a generic flash (`PaymentReturn.reject/1`). The dead
-  render reads only the page's language.
+  (`assign_state/2`), the organiser's customisation and profile. A visitor
+  who fails any check is sent home with a generic flash
+  (`PaymentReturn.reject/1`), and one whose seat is already booked goes on to
+  the host's page, if the type has one (`PaymentReturn.HostRedirect`). The
+  dead render reads only the page's language.
   """
   @spec mount_processing(map(), LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
   def mount_processing(%{"seat_hold_id" => hold_id} = params, socket, theme_slug) do
     socket =
-      PaymentReturn.assign_language_switcher(
-        socket,
+      socket
+      |> PaymentReturn.assign_language_switcher(
         PaymentReturn.page_path(theme_slug, "payment-processing", ["seat", hold_id]),
-        Map.take(params, ["session_id"])
+        Map.take(params, ["session_id", "from_embed"])
       )
+      |> Component.assign(:from_embed, params["from_embed"] == "1")
 
     if LiveView.connected?(socket) do
       with {:ok, hold_id} <- UUID.cast(hold_id),
@@ -107,30 +111,30 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
           )
           |> assign_state(hold, payment)
 
-        {:ok, socket}
+        {:ok, HostRedirect.redirect_when_booked(socket, socket.assigns.outcome)}
       else
         _invalid_or_refused -> {:ok, PaymentReturn.reject(socket)}
       end
     else
-      socket =
-        socket
-        |> assign_dead_render_language(hold_id, theme_slug)
-        |> PaymentReturn.no_customization()
-        |> PaymentReturn.no_organizer()
-        |> Component.assign(
-          loading: true,
-          seat_hold: nil,
-          meeting: nil,
-          payment: nil,
-          outcome: :loading,
-          series_count: nil,
-          rebook_path: nil,
-          invitation_held: false,
-          invitation_withheld: false
-        )
-
-      {:ok, socket}
+      {:ok, socket |> assign_dead_render_language(hold_id, theme_slug) |> assign_loading()}
     end
+  end
+
+  defp assign_loading(socket) do
+    socket
+    |> PaymentReturn.no_customization()
+    |> PaymentReturn.no_organizer()
+    |> Component.assign(
+      loading: true,
+      seat_hold: nil,
+      meeting: nil,
+      payment: nil,
+      outcome: :loading,
+      series_count: nil,
+      rebook_path: nil,
+      invitation_held: false,
+      invitation_withheld: false
+    )
   end
 
   @doc """
