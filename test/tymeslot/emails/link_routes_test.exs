@@ -19,6 +19,7 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
   import Tymeslot.Factory
 
   alias Phoenix.Router
+  alias Tymeslot.BookingPages
   alias Tymeslot.Emails.Shared.IntegrationLabels
   alias Tymeslot.MeetingPayments.Providers.Stripe.OAuth
   alias Tymeslot.Meetings.MeetingLinks
@@ -141,18 +142,28 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
       ])
     end
 
-    test "the booking page link is the organiser's page, or the root without a username" do
-      with_username =
-        insert(:profile, username: "linkroutes-#{System.unique_integer([:positive])}")
+    test "the link to book again reaches the page the meeting can be booked from" do
+      user = insert(:user)
+      username = "linkroutes-#{System.unique_integer([:positive])}"
+      profile = insert(:profile, user: user, username: username)
+      page = insert(:booking_page, profile: profile, slug: "audits")
+      listed = insert(:meeting_type, user: user, name: "ISO audit")
+      :ok = BookingPages.set_meeting_type(page, listed.id, true)
+      private = insert(:meeting_type, user: user, name: "Quiet chat", is_private: true)
 
-      without_username = insert(:profile, username: nil)
+      booked = &struct(%MeetingSchema{organizer_user_id: user.id}, &1)
 
-      assert_routes([
-        {MeetingLinks.booking_page_url(%{organizer_user_id: with_username.user_id}),
-         {"/:username", Dispatcher, :overview}},
-        {MeetingLinks.booking_page_url(%{organizer_user_id: without_username.user_id}),
+      rows = [
+        {rebooking_url(booked.([]), profile), {"/:username", Dispatcher, :overview}},
+        {rebooking_url(booked.(booking_page_id: page.id), profile),
+         {"/:username/:slug", Dispatcher, :schedule}},
+        {rebooking_url(booked.(meeting_type_id: private.id), profile),
+         {"/:username/:slug", Dispatcher, :schedule}},
+        {rebooking_url(booked.([]), %{profile | username: nil}),
          {"/", RootRedirectController, :index}}
-      ])
+      ]
+
+      assert_routes(rows)
     end
 
     test "a guest's RSVP links answer the invitation" do
@@ -197,6 +208,9 @@ defmodule Tymeslot.Emails.LinkRoutesTest do
       ])
     end
   end
+
+  defp rebooking_url(meeting, profile),
+    do: meeting |> BookingPages.rebooking_address(profile) |> UrlBuilder.booking_url()
 
   # Compares the whole table at once, so a failure lists every wrong link
   # with the page it reached instead.

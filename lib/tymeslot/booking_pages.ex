@@ -196,6 +196,10 @@ defmodule Tymeslot.BookingPages do
   @spec address_for_meeting(map(), String.t() | nil) :: String.t() | nil
   defdelegate address_for_meeting(meeting, username), to: Addresses
 
+  @doc "Where `meeting`'s type can be booked afresh (`Addresses.rebooking_address/2`)."
+  @spec rebooking_address(map(), map() | nil) :: String.t() | nil
+  defdelegate rebooking_address(meeting, profile), to: Addresses
+
   @doc "The meeting types `page` alone lists (`Listing.only_listed_on/1`)."
   @spec only_listed_on(page()) :: [MeetingTypeSchema.t()]
   defdelegate only_listed_on(page), to: Listing
