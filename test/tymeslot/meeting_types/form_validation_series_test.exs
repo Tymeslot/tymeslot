@@ -49,6 +49,19 @@ defmodule Tymeslot.MeetingTypes.FormValidationSeriesTest do
              })
   end
 
+  test "choosing a package needs no recurring bookings access", %{user: user} do
+    assert :ok = FormValidation.check(user.id, %{series_mode: :package}, 5, nil)
+    assert :ok = FormValidation.check(user.id, %{series_mode: :package}, 5, :flexible)
+    assert :ok = FormValidation.check(user.id, %{series_mode: nil}, 5, :package)
+  end
+
+  test "turning a package into another series is refused without access", %{user: user} do
+    for mode <- [:flexible, :recurring] do
+      assert {:error, :recurring_bookings_not_allowed} =
+               FormValidation.check(user.id, %{series_mode: mode}, 5, :package)
+    end
+  end
+
   test "a write that does not touch the series is allowed", %{user: user} do
     assert :ok = FormValidation.check(user.id, %{name: "Intro"})
   end

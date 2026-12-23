@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
   alias TymeslotWeb.Themes.Shared.Components.MeetingPrice
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PaymentReturn
+  alias TymeslotWeb.Themes.Shared.SeriesParts
 
   attr :loading, :boolean, required: true
   attr :payment, :any, required: true
@@ -28,6 +29,10 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
   attr :series_count, :integer,
     default: nil,
     doc: "how many sessions the meeting's series has, nil for a meeting of its own"
+
+  attr :package_dates, :list,
+    default: nil,
+    doc: "the meetings of a paid package, in order, nil for any other booking"
 
   attr :outcome, :atom,
     default: nil,
@@ -155,7 +160,12 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
           <h1 class="payment-page-heading">
             {dgettext("booking_payments", "Booking confirmed")}
           </h1>
-          <p class="payment-page-body">
+          <.package_confirmed
+            :if={@package_dates}
+            dates={@package_dates}
+            timezone={@meeting.attendee_timezone}
+          />
+          <p :if={!@package_dates} class="payment-page-body">
             <.with_date
               date={
                 LocalizationHelpers.format_meeting_datetime(
@@ -169,6 +179,31 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
           </p>
           <.paid_line payment={@payment} />
       <% end %>
+    </div>
+    """
+  end
+
+  attr :dates, :list, required: true
+  attr :timezone, :string, required: true
+
+  # A package is paid and confirmed whole, so every date is listed.
+  defp package_confirmed(assigns) do
+    ~H"""
+    <p class="payment-page-body">
+      {dngettext(
+        "booking_payments",
+        "Thank you, your package of %{count} date is confirmed.",
+        "Thank you, your package of %{count} dates is confirmed.",
+        length(@dates)
+      )}
+    </p>
+    <div class="payment-package-dates" data-testid="payment-package-dates">
+      <p class="payment-page-body">
+        {dgettext("booking_payments", "Times in %{zone}",
+          zone: LocalizationHelpers.format_zone_label(nil, nil, @timezone)
+        )}
+      </p>
+      <SeriesParts.booked_list meetings={@dates} timezone={@timezone} package />
     </div>
     """
   end
@@ -200,6 +235,33 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
         )}
       <% end %>
     </p>
+    """
+  end
+
+  # A package's holds are released together, with the lead's.
+  defp expired(%{seat_hold: %{series_id: series_id}} = assigns) when is_binary(series_id) do
+    ~H"""
+    <h1 class="payment-page-heading">
+      {dgettext("booking_payments", "Your package is no longer reserved")}
+    </h1>
+    <%= if match?(%{paid_at: %DateTime{}}, @payment) do %>
+      <p class="payment-page-body">
+        {dgettext(
+          "booking_payments",
+          "Your payment arrived after the dates held for you were released, and the package could no longer be booked. Your payment is being refunded."
+        )}
+      </p>
+    <% else %>
+      <p class="payment-page-body">
+        {dgettext(
+          "booking_payments",
+          "The payment wasn't completed in time, so the dates held for you were released. You can return and book again."
+        )}
+      </p>
+      <a :if={@rebook_path} href={@rebook_path} class="payment-page-link">
+        {dgettext("booking_payments", "Return to booking")}
+      </a>
+    <% end %>
     """
   end
 
@@ -244,6 +306,30 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturnComponents do
 
   # A seat hold released because its host moved the session to another
   # time before the booker paid; a payment that came anyway is refunded.
+  defp moved(%{seat_hold: %{series_id: series_id}} = assigns) when is_binary(series_id) do
+    ~H"""
+    <h1 class="payment-page-heading">
+      {dgettext("booking_payments", "Your package is no longer reserved")}
+    </h1>
+    <p class="payment-page-body">
+      <%= if match?(%{paid_at: %DateTime{}}, @payment) do %>
+        {dgettext(
+          "booking_payments",
+          "A date of this package was moved before your payment arrived, so the dates held for you were released. Your payment is being refunded."
+        )}
+      <% else %>
+        {dgettext(
+          "booking_payments",
+          "A date of this package was moved, so the dates held for you were released. You can return and book again."
+        )}
+      <% end %>
+    </p>
+    <a :if={@rebook_path} href={@rebook_path} class="payment-page-link">
+      {dgettext("booking_payments", "Return to booking")}
+    </a>
+    """
+  end
+
   defp moved(assigns) do
     ~H"""
     <h1 class="payment-page-heading">

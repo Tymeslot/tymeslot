@@ -7,8 +7,8 @@ defmodule TymeslotWeb.Themes.Shared.ChoicesInUrl do
   (a network blip, a laptop waking, a deploy draining the node) mounts the
   LiveView again from the URL in the address bar. After every choice the
   page patches its own URL to carry them (`PathHandlers.choices_query/1`):
-  the meeting type, length, day, time and timezone, and on a paged journey
-  the moment on screen. The patch replaces the history entry rather than
+  the meeting type, length, day, time and timezone, a mark of a package's
+  dates, and on a paged journey the moment on screen. The patch replaces the history entry rather than
   adding one, so Back still leaves the page, and inside an embed it changes
   the iframe's URL alone, never the parent page's.
 

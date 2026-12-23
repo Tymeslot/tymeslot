@@ -67,14 +67,14 @@ defmodule Tymeslot.Notifications.EventOptions do
     do:
       dgettext(
         "dashboard_automation",
-        "Triggers once when someone books a series of sessions, instead of Meeting Created for each session"
+        "Triggers once when someone books a series of sessions or a package of dates, instead of Meeting Created for each one"
       )
 
   defp event_description("meeting.series_cancelled"),
     do:
       dgettext(
         "dashboard_automation",
-        "Triggers once when the remaining sessions of a series are cancelled together, instead of Meeting Cancelled for each session"
+        "Triggers once when the remaining sessions of a series or dates of a package are cancelled together, instead of Meeting Cancelled for each one"
       )
 
   defp event_description("meeting.series_requested"),

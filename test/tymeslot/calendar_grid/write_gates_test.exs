@@ -20,8 +20,10 @@ defmodule Tymeslot.CalendarGrid.WriteGatesTest do
 
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Repo
   alias Tymeslot.Workers.CalendarEventDeleteWorker
 
   setup :verify_on_exit!
@@ -255,6 +257,66 @@ defmodule Tymeslot.CalendarGrid.WriteGatesTest do
 
       assert {:error, :not_found} =
                ProviderCalendarEventQueries.get_by_uid(integration.id, event.uid)
+    end
+  end
+
+  # A provider that gives its events a uid of its own leaves only the event
+  # id to tell the copy by, which the seat lock does not look at.
+  describe "deleting the calendar copy of a planned date, linked by its event id" do
+    setup %{user: user, integration: integration} do
+      insert(:profile, user: user)
+
+      type =
+        insert(:meeting_type,
+          user: user,
+          max_participants: 3,
+          fixed_dates: true,
+          series_mode: :package
+        )
+
+      [empty, booked] =
+        for days <- [5, 12] do
+          start_time = DateTime.add(DateTime.utc_now(:second), days, :day)
+
+          insert(:group_meeting,
+            organizer_user: user,
+            meeting_type_ref: type,
+            planned: true,
+            start_time: start_time,
+            end_time: DateTime.add(start_time, 1, :hour),
+            calendar_integration_id: integration.id,
+            provider_event_id: "date-#{days}"
+          )
+        end
+
+      insert(:participant, meeting: booked)
+
+      %{
+        type: type,
+        date: empty,
+        copy: event(integration, %{uid: "provider-own-uid", provider_event_id: "date-5"})
+      }
+    end
+
+    test "is refused while someone is booked on the package, before the event goes", ctx do
+      assert Changes.delete_event(ctx.user.id, ctx.copy) == gate_refused(:package_booked)
+
+      assert Changes.schedule_delete(ctx.user.id, ctx.copy, :occurrence, []) ==
+               {:error, :package_booked}
+
+      assert cached_summary(ctx.copy) == "Planning"
+      assert Repo.reload!(ctx.date).status == :confirmed
+      refute_enqueued(worker: CalendarEventDeleteWorker)
+    end
+
+    test "still changes what does not touch the date", ctx do
+      assert EditGuard.write_gates(ctx.user.id, ctx.copy, :change) == :ok
+    end
+
+    test "goes ahead when the dates are booked one by one", ctx do
+      ctx.type |> Changeset.change(series_mode: nil) |> Repo.update!()
+
+      assert {:ok, _token} = Changes.schedule_delete(ctx.user.id, ctx.copy, :occurrence, [])
     end
   end
 

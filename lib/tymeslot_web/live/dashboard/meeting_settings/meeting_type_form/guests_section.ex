@@ -10,7 +10,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GuestsSection do
 
   With guests on, the host can also limit how many one booking may bring
   (`MeetingTypeForm.GuestLimit`). On a group type the section says that
-  each guest takes one of the time's seats.
+  each guest takes one of the time's seats. Fixed dates booked as one package
+  (`package`) take no guests, so a line saying so stands in for the controls,
+  and the settings are kept for when the dates are booked one by one again.
   """
 
   use TymeslotWeb, :html
@@ -26,10 +28,32 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GuestsSection do
   attr :guest_mode, :atom, default: :email, values: [:email, :number]
   attr :guest_limit, :integer, default: nil, doc: "the type's own limit, nil while off"
   attr :group_bookings_enabled, :boolean, default: false
+
+  attr :package, :boolean,
+    default: false,
+    doc: "whether its fixed dates are booked as one package"
+
   attr :form_errors, :map, default: %{}
   attr :myself, :any, required: true
 
   @spec guests_section(map()) :: Phoenix.LiveView.Rendered.t()
+  def guests_section(%{package: true} = assigns) do
+    ~H"""
+    <section class="space-y-4">
+      <.subsection_header
+        icon="hero-user-group"
+        title={dgettext("dashboard_meeting_guests", "Guests")}
+      />
+      <p class="text-token-sm text-tymeslot-600" data-testid="package-guests">
+        {dgettext(
+          "dashboard_meeting_guests",
+          "Each person books the package for themselves, so guests can't be added."
+        )}
+      </p>
+    </section>
+    """
+  end
+
   def guests_section(assigns) do
     assigns = assign(assigns, :max_guests, GuestLimit.effective(assigns.guest_limit))
 

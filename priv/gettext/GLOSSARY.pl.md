@@ -229,6 +229,14 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **seria** (`Nowa seria`) |
 | recurring bookings (the Pro feature that lets a booker book a series in one go; plan, pricing and marketing copy) | **rezerwacje cykliczne** (`Rezerwacje cykliczne: seria sesji za jednym razem`, `Rezerwacje grupowe i cykliczne`); never "powtarzające się rezerwacje" or "rezerwacje seryjne". A recurring calendar event is **wydarzenie cykliczne**: same adjective, so the noun carries the difference (rezerwacja for this feature, wydarzenie for an entry in a calendar) |
 
+### Packages (fixed dates booked together)
+
+| English | pl |
+|---|---|
+| package (all the fixed dates of a group meeting type, booked and paid for together) | **pakiet** (`Zarządzaj pakietem`, `pakiet %{count} terminów`): the word studios and course providers use for several classes sold at one price ("pakiet zajęć"); never "karnet" (a pass for classes of one's choice) or "paczka" (a parcel) |
+| date (one meeting of a package, with its day and time) | **termin** (`Termin %{position} z %{count}`): what courses call their dates, and already the word for fixed dates; never "data" (a bare calendar day), nor "sesja", which belongs to a series |
+| remaining dates / dates still to come | **pozostałe terminy** / **nadchodzące terminy** |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

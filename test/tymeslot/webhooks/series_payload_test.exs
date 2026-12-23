@@ -20,6 +20,7 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.PackageTestHelpers
 
   alias Oban.Job
   alias Tymeslot.Bookings.Cancel
@@ -167,6 +168,30 @@ defmodule Tymeslot.Webhooks.SeriesPayloadTest do
     assert :ok = perform_job(WebhookWorker, args)
     assert_received {:posted, body}
     Jason.decode!(body)
+  end
+
+  test "a package is posted as one, with no rhythm and each of its dates" do
+    host = host()
+    subscribe(host)
+    type = package_type(host)
+    dates = [plan!(type, at(5)), plan!(type, at(12), duration_minutes: 90)]
+
+    assert {:ok, %{series: series}} = book_package(type, [at(5), at(12)])
+    announce(series)
+
+    assert [delivery] = deliveries("meeting.series_created")
+
+    assert %{"mode" => "package", "count" => 2, "sessions" => posted} =
+             posted_series = posted_body(delivery)["data"]["series"]
+
+    assert Map.fetch!(posted_series, "rule") == nil
+    assert positions(posted) == [1, 2]
+
+    assert Enum.map(posted, &{&1["start"], &1["end"]}) ==
+             Enum.map(
+               dates,
+               &{DateTime.to_iso8601(&1.start_time), DateTime.to_iso8601(&1.end_time)}
+             )
   end
 
   test "booking a series fires one series_created and no booking created" do

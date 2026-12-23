@@ -164,6 +164,16 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **série** (`Nová série`) |
 | recurring bookings (the Pro feature that lets a booker book a series) | **opakované rezervace** **[DECIDED]** (f. pl., gen. *opakovaných rezervací*): *Recurring bookings* → **Opakované rezervace**, *Group and recurring bookings* → **Skupinové a opakované rezervace**, *Recurring bookings: a series of sessions in one go* → **Opakované rezervace: série termínů najednou**. Always *opakovaný* for the feature, never *opakující se rezervace*; *opakující se* stays with recurring calendar events (*opakující se událost*, see *recurring* above), so the two never share a word |
 
+### Fixed-date packages
+
+A **package** is all the fixed dates of one group meeting type (a pottery course on four evenings), sold together at one price and booked and cancelled only as a whole.
+
+| English | cs |
+|---|---|
+| package (several fixed dates sold together at one price) | **balíček** **[DECIDED]** (m.i., gen. balíčku, pl. balíčky): the word Czech studios and course providers use for lessons sold together (*balíček lekcí*), and it fits any subject, where *kurz* would not. With a count the dates go in the genitive: **balíček 1 termínu**, **balíček 4 termínů**. Never *blok* (blocked time), *série* (a series the booker puts together) or *permanentka* (entries used on dates of the holder's choice) |
+| date (one meeting of a package or of a fixed-date type, with its day and time) | **termín**, as in *pevné termíny*: the usual Czech word for a course date. It coincides with *session* of a series, where **balíček** or **série** beside it tells the two apart; never *datum* (a bare calendar day) |
+| remaining dates / dates still to come | **zbývající termíny** (*remaining*) / **nadcházející termíny** (*still to come, upcoming*) |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

@@ -27,11 +27,13 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   }
 
   alias TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent
+  alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.ChoicesInUrl
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.ReportLink
   alias TymeslotWeb.Themes.Shared.ReschedulePin
@@ -166,7 +168,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
 
   A URL naming a moment of a paged journey (`step`, which `ChoicesInUrl`
   writes) resumes on it, when the choices the URL carries reach it
-  (`Runtime.resume/2`).
+  (`Runtime.resume/2`). A package that changed since that URL was written is
+  shown again, with the reason (`BookingFlow.resume_package/2`).
   """
   @spec handle_scheduling_params(Phoenix.LiveView.Socket.t(), map()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -199,6 +202,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
         |> resume_overview_entry(params)
         |> Runtime.transition_to(initial_state, params)
         |> Runtime.resume(params)
+        |> BookingFlow.resume_package(params)
 
       if socket.redirected do
         {:noreply, socket}
@@ -386,8 +390,14 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   defp resolve_named_meeting_type(socket, %{"slug" => slug}) when is_binary(slug),
     do: StepEntry.maybe_assign_meeting_type(socket, socket.assigns[:selected_duration])
 
-  defp resolve_named_meeting_type(socket, _params),
-    do: StepEntry.resolve_duration_link(socket, socket.assigns[:selected_duration])
+  # A package's dates are read with it: they are its slot, whatever day and
+  # time the URL names, and a page resumes past them only once they are known
+  # (`Runtime.resume/2`).
+  defp resolve_named_meeting_type(socket, _params) do
+    socket = StepEntry.resolve_duration_link(socket, socket.assigns[:selected_duration])
+
+    if PackageBooking.package?(socket.assigns), do: PackageBooking.load(socket), else: socket
+  end
 
   defp handle_confirmation_params(socket, params) do
     if socket.assigns[:live_action] == :confirmation do

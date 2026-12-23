@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.When do
   use TymeslotWeb, :live_component
 
   alias TymeslotWeb.Themes.Shared.Blocks.MonthCalendar
+  alias TymeslotWeb.Themes.Shared.Components.SessionList
   alias TymeslotWeb.Themes.Shared.Components.SlotList
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.StepEvents
@@ -32,7 +33,14 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.When do
       >
         When suits you?
       </JourneyComponents.moment_heading>
+      <SessionList.session_list
+        sessions={assigns[:planned_sessions]}
+        selected_date={@selected_date}
+        timezone={@user_timezone}
+        target={@myself}
+      />
       <MonthCalendar.month_calendar
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         current_year={@current_year}
         current_month={@current_month}
         user_timezone={@user_timezone}
@@ -46,6 +54,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.When do
         target={@myself}
       />
       <SlotList.slot_list
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         selected_date={@selected_date}
         selected_time={@selected_time}
         available_slots={@available_slots}

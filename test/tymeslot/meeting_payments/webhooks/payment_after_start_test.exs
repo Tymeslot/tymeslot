@@ -1,9 +1,9 @@
 defmodule Tymeslot.MeetingPayments.Webhooks.PaymentAfterStartTest do
   @moduledoc """
   A payment that arrives once what it pays for has started: a bank debit
-  settling days after its checkout, for one meeting, a series or a held group
-  seat, still waiting or expired meanwhile. Nothing is booked and all of the
-  money goes back.
+  settling days after its checkout, for one meeting, a series, a held group
+  seat or a held package, still waiting or expired meanwhile. Nothing is
+  booked and all of the money goes back.
   """
 
   use Tymeslot.DataCase, async: true
@@ -29,6 +29,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentAfterStartTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
+  alias Tymeslot.PaidPackageTestHelpers, as: PaidPackage
   alias Tymeslot.PaidSeriesTestHelpers, as: PaidSeries
   alias Tymeslot.Repo
   alias Tymeslot.SeatCheckoutTestHelpers, as: Seats
@@ -222,6 +223,28 @@ defmodule Tymeslot.MeetingPayments.Webhooks.PaymentAfterStartTest do
                ParticipantQueries.list_live_for_meeting(meeting.id)
 
       assert Seats.refunds_for(payment) == []
+    end
+  end
+
+  describe "a held package" do
+    test "whose first date has started is refused whole, later dates included" do
+      %{type: type} = ctx = PaidPackage.paid_package()
+      lead = PaidPackage.hold_package!(type)
+      [payment] = PaidPackage.host_payments(ctx)
+      late = DateTime.add(hd(PaidPackage.package_starts()), 6, :minute)
+      freeze_clock(%{late | microsecond: {0, 6}})
+
+      assert :ok = PaidPackage.pay_package(lead)
+
+      assert PaidPackage.package_seats(lead.series_id) == []
+
+      assert Enum.map(PaidPackage.package_holds(lead.series_id), & &1.status) ==
+               List.duplicate(:released, 4)
+
+      assert PaidPackage.closed?(lead.series_id)
+
+      assert PaidPackage.refunds_of(payment) ==
+               [{:late_payment, PaidPackage.package_price_cents()}]
     end
   end
 

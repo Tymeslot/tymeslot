@@ -108,6 +108,9 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
     assert has_element?(view, "#{@date}[data-value='#{iso}']")
   end
 
+  # The type is 90 minutes long, which a date of another length must not say.
+  defp refute_type_length(view), do: refute(render(view) =~ ~r/1 hour 30 minutes|90 min/)
+
   defp age(session, field, value) do
     Repo.update_all(
       from(m in MeetingSchema, where: m.id == ^session.id),
@@ -173,6 +176,32 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
         {:ok, view, _html} = open(profile)
         wait_until(fn -> has_element?(view, @entry) end)
         assert has_element?(view, @entry, "2 spots left")
+      end
+
+      @tag :capture_log
+      test "shows a date's own length wherever the booker reads one", %{user: user} do
+        {profile, meeting_type} = setup_page(user, unquote(theme))
+
+        {:ok, _session} =
+          PlannedSessions.add(meeting_type, meeting_type.user_id, in_days(3, ~T[21:00:00]),
+            duration_minutes: 240
+          )
+
+        {:ok, view, _html} = open(profile)
+        wait_until(fn -> has_element?(view, @entry) end)
+        assert has_element?(view, @entry, "01:00 AM")
+        refute_type_length(view)
+
+        view |> element(@entry) |> render_click()
+        BookingDriver.pick_time(view, "9:00 PM")
+        unless has_element?(view, "form[data-fact='attendee']"), do: BookingDriver.continue(view)
+        assert has_element?(view, "[data-testid='booking-next-day-end']", "Ends 01:00 AM")
+        refute_type_length(view)
+
+        BookingDriver.submit(view, @attendee)
+        wait_until(fn -> has_element?(view, "[data-intent='restart']") end)
+        assert render(view) =~ ~r/4 hours|240 min/
+        refute_type_length(view)
       end
 
       @tag :capture_log
@@ -371,6 +400,24 @@ defmodule TymeslotWeb.Live.Scheduling.FixedDatesBookingPageTest do
 
       {:ok, _view, html} = live(build_conn(), "/#{profile.username}?timezone=Etc/UTC")
       assert html =~ "Introduction to X"
+    end
+
+    @tag :capture_log
+    test "lists a fixed-date type with the lengths of its dates", %{user: user} do
+      {profile, meeting_type} = setup_page(user, "2")
+      insert(:meeting_type, user: user, name: "Solo Call", duration_minutes: 45, is_active: true)
+
+      for {days, minutes} <- [{3, 30}, {4, 240}] do
+        {:ok, _session} =
+          PlannedSessions.add(meeting_type, meeting_type.user_id, in_days(days, ~T[18:00:00]),
+            duration_minutes: minutes
+          )
+      end
+
+      {:ok, _view, html} = live(build_conn(), "/#{profile.username}?timezone=Etc/UTC")
+      assert html =~ "30–240 min"
+      assert html =~ "45 minutes"
+      refute html =~ "1 hour 30 minutes"
     end
   end
 end

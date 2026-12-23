@@ -68,6 +68,48 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
     end
   end
 
+  describe "build_blocks/4 for a series and for a package" do
+    @booked Map.put(@meeting, :meeting_type, "Pottery course")
+
+    test "a series counts its sessions" do
+      series = %{"mode" => "recurring", "count" => 4}
+
+      assert {"New series booked",
+              "*John Smith* booked 4 sessions of *Pottery course*, starting " <> _when} =
+               headline("meeting.series_created", series)
+
+      assert headline("meeting.series_cancelled", series) ==
+               {"Series cancelled",
+                "*John Smith*'s 4 remaining sessions of *Pottery course* were cancelled"}
+    end
+
+    test "a package is its dates, never a series or sessions" do
+      package = %{"mode" => "package", "count" => 4}
+
+      assert {"New package booked",
+              "*John Smith* booked a package of 4 dates of *Pottery course*, starting " <> _when} =
+               headline("meeting.series_created", package)
+
+      assert headline("meeting.series_cancelled", package) ==
+               {"Package cancelled",
+                "*John Smith*'s 4 remaining dates of *Pottery course* were cancelled"}
+
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      assert headline("meeting.series_cancelled", last) ==
+               {"Package cancelled",
+                "*John Smith*'s last remaining date of *Pottery course* was cancelled"}
+    end
+  end
+
+  # The header and the first line of an event's message.
+  defp headline(event, series) do
+    [%{"text" => %{"text" => header}}, %{"text" => %{"text" => line}} | _rest] =
+      MessageBuilder.build_blocks(event, @booked, @timezone, series)
+
+    {header, line}
+  end
+
   describe "build_blocks/3 — a meeting the host manages" do
     # Without a main participant, its first guest fills the attendee fields
     # under their address for a name; the host arranged it, nobody booked it.

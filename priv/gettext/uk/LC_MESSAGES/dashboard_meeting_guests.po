@@ -68,3 +68,8 @@ msgid_plural "Without a number of your own, each booking may bring up to %{count
 msgstr[0] "Без власного числа кожне бронювання може привести до %{count} гостя. Встановіть менше або до %{max}."
 msgstr[1] "Без власного числа кожне бронювання може привести до %{count} гостей. Встановіть менше або до %{max}."
 msgstr[2] "Без власного числа кожне бронювання може привести до %{count} гостей. Встановіть менше або до %{max}."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
+#, elixir-autogen, elixir-format
+msgid "Each person books the package for themselves, so guests can't be added."
+msgstr "Кожен бронює пакет лише для себе, тому додавати гостей не можна."

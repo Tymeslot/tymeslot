@@ -42,7 +42,8 @@ Tymeslot, Google, Google Meet, Zoom, Microsoft Teams, Outlook, MiroTalk, Stripe,
 | video meeting, call (when joining) | videogesprek, gesprek | *Deelnemen aan het gesprek*; *Join Meeting* → *Deelnemen*. |
 | group session | groepssessie | *sessie* for one date of a series or group event: *Sessie %{position} van %{count}*. |
 | registration (group sessions) | inschrijving, inschrijven | *Inschrijving gesloten*, *Inschrijven kan tot %{datetime}*. |
-| dates (a list of dates) | datums | Not *data*. |
+| dates (a list of dates; the dates of a package) | datum, datums | Not *data*. One meeting of a package with its day and time is a *datum*, as a course provider lists its *datums*: *Datum %{position} van %{count}*, *Deze datum is geannuleerd*; *remaining dates* → *resterende datums*. Keep *sessie* for a series. |
+| package (fixed dates sold together at one price) | pakket | *Je pakket van %{count} datums is geboekt*, *Nieuwe pakketboeking*, *als één pakket boeken*. The everyday word of studios and course providers for several dates at one price; *arrangement* suggests a hotel stay, *cursus* does not fit every group event, and *reeks* is already the series. Where *pakket* could read as a parcel, avoid *vrijgegeven*: *Your package is no longer reserved* → *Je pakket is niet meer gereserveerd*. |
 | event (group, multi-date) | bijeenkomst | Not *event* or *evenement*. |
 | host, organiser | organisator | Prefer the name. Never *host*, *gastheer/gastvrouw*. Fallbacks for a missing name: *The host* → *de organisator* (lowercase where it lands mid-sentence), *your host* → *je organisator*. |
 | guest (someone added to a booking) | gast | *Gasten toevoegen*. |

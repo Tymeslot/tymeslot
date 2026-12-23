@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.Clock
+  alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
   alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.PendingDeletes
   alias TymeslotWeb.Dashboard.Calendar.SurfaceData
@@ -120,8 +121,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
           key: {:delete, token}
         )
 
-      {:error, _reason} ->
-        not_scheduled(socket)
+      {:error, reason} ->
+        not_scheduled(socket, reason)
     end
   end
 
@@ -354,8 +355,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
         |> hide(token, event, PendingDeletes.entry(event, scope, false))
         |> offer_undo(token, title)
 
-      {:error, _reason} ->
-        not_scheduled(socket)
+      {:error, reason} ->
+        not_scheduled(socket, reason)
     end
   end
 
@@ -376,8 +377,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
       {:error, :sending_limit, _message} = refusal ->
         flash(socket, CalendarEditMessages.refusal(refusal))
 
-      {:error, _reason} ->
-        not_scheduled(socket)
+      {:error, reason} ->
+        not_scheduled(socket, reason)
     end
   end
 
@@ -460,7 +461,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   defp notify?(%{notify: notify?}), do: notify?
   defp notify?(_unknown), do: false
 
-  defp not_scheduled(socket),
+  defp not_scheduled(socket, :package_booked),
+    do: flash(socket, {:error, ModalMeeting.refusal_message(:package_booked)})
+
+  defp not_scheduled(socket, _reason),
     do:
       flash(
         socket,

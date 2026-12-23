@@ -292,3 +292,106 @@ msgstr[2] "Нагадування: запит від %{attendee} на %{count} �
 #, elixir-autogen, elixir-format
 msgid "Still waiting"
 msgstr "Досі без відповіді"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} booked a package of %{count} date"
+msgid_plural "%{attendee} booked a package of %{count} dates"
+msgstr[0] "%{attendee} забронював(-ла) пакет із %{count} дати"
+msgstr[1] "%{attendee} забронював(-ла) пакет із %{count} дат"
+msgstr[2] "%{attendee} забронював(-ла) пакет із %{count} дат"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} cancelled %{count} date of their package"
+msgid_plural "%{attendee} cancelled %{count} dates of their package"
+msgstr[0] "%{attendee} скасував(-ла) %{count} дату свого пакета"
+msgstr[1] "%{attendee} скасував(-ла) %{count} дати свого пакета"
+msgstr[2] "%{attendee} скасував(-ла) %{count} дат свого пакета"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{attendee} cancelled their booking of the dates below. The dates themselves stay in your calendar."
+msgstr "%{attendee} скасував(-ла) своє бронювання на наведені нижче дати. Самі дати залишаються у вашому календарі."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date of your package cancelled"
+msgid_plural "%{count} dates of your package cancelled"
+msgstr[0] "Скасовано %{count} дату вашого пакета"
+msgstr[1] "Скасовано %{count} дати вашого пакета"
+msgstr[2] "Скасовано %{count} дат вашого пакета"
+
+#: lib/tymeslot/emails/shared/series_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "Date %{position} of %{count}"
+msgstr "Дата %{position} з %{count}"
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, I'm sorry, but I've had to cancel your package. These are the dates that won't take place for you."
+msgstr "Вітаю, %{name}! На жаль, мені довелося скасувати ваш пакет. Нижче наведено дати, які для вас скасовано."
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, your package is booked. All its dates are below. They belong together, so the package can only be cancelled as a whole."
+msgstr "Вітаю, %{name}! Ваш пакет заброньовано. Нижче наведено всі його дати. Вони нероздільні, тому пакет можна скасувати лише повністю."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name}, your package is cancelled with the dates below, as you asked. There is nothing more you need to do."
+msgstr "Вітаю, %{name}! Як ви й просили, ваш пакет скасовано разом із наведеними нижче датами. Більше нічого робити не потрібно."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "If you added these dates to your calendar, the attached file removes them there."
+msgstr "Якщо ви додали ці дати до свого календаря, вкладений файл видалить їх звідти."
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Керувати пакетом"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "New package booking"
+msgstr "Нове бронювання пакета"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Package of %{count} date booked"
+msgid_plural "Package of %{count} dates booked"
+msgstr[0] "Заброньовано пакет із %{count} дати"
+msgstr[1] "Заброньовано пакет із %{count} дат"
+msgstr[2] "Заброньовано пакет із %{count} дат"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "The attached calendar file adds every date to your calendar."
+msgstr "Вкладений файл календаря додасть усі дати до вашого календаря."
+
+#: lib/tymeslot/emails/shared/series_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "This date has been cancelled."
+msgstr "Цю дату скасовано."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled %{attendee}'s booking of the dates below. %{attendee} has been told. The dates themselves stay in your calendar."
+msgstr "Ви скасували бронювання учасника %{attendee} на наведені нижче дати. %{attendee} отримав(-ла) сповіщення. Самі дати залишаються у вашому календарі."
+
+#: lib/tymeslot/emails/templates/series_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "You cancelled %{count} date of the package %{attendee} booked"
+msgid_plural "You cancelled %{count} dates of the package %{attendee} booked"
+msgstr[0] "Ви скасували %{count} дату пакета, який забронював(-ла) %{attendee}"
+msgstr[1] "Ви скасували %{count} дати пакета, який забронював(-ла) %{attendee}"
+msgstr[2] "Ви скасували %{count} дат пакета, який забронював(-ла) %{attendee}"
+
+#: lib/tymeslot/emails/templates/series_confirmation.ex
+#, elixir-autogen, elixir-format
+msgid "Your package of %{count} date with %{host} is booked"
+msgid_plural "Your package of %{count} dates with %{host} is booked"
+msgstr[0] "Заброньовано ваш пакет із %{count} дати, веде %{host}"
+msgstr[1] "Заброньовано ваш пакет із %{count} дат, веде %{host}"
+msgstr[2] "Заброньовано ваш пакет із %{count} дат, веде %{host}"

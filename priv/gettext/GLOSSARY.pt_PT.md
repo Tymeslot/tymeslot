@@ -123,6 +123,8 @@ These settle terms that earlier drafts translated more than one way. Use exactly
 | time slot | **hora** (*Escolha uma hora*), or **horário disponível** where *hora* could be read as a duration | vaga |
 | group booking | **marcação de grupo** | marcação em grupo |
 | recurring bookings (the Pro feature: a booker books a series of sessions of one meeting type in one go) | **marcações recorrentes** (sing. **marcação recorrente**); combined with group bookings, **marcações de grupo e recorrentes**. What is booked is a **série** (*série de sessões*, *Série marcada*, *pedido de série*), each meeting in it a **sessão** | marcações periódicas, marcações repetidas |
+| package (all the fixed dates of a group event, booked and paid for together) | **pacote** (pl. **pacotes**): *o seu pacote de 4 datas*, *marcar o pacote*. The word studios and course providers in Portugal use for several classes sold at one price (*pacote de aulas*) | conjunto as the noun for it, série (reserved for a booked series), curso |
+| date (one meeting of a package or of a fixed-date type, with its day and time) | **data** (pl. **datas**), as in *datas fixas*. Upcoming **futuras**, remaining **restantes**, still to come **que ainda faltam**; to move one is **mudar** in the dashboard, **remarcar** for the guest | sessão (reserved for a booked series) |
 | recurring event (a calendar event with a repeat rule, not the booking feature) | **evento recorrente**; its instances are **ocorrências** | sessões (reserved for a booked series) |
 | video call | **videochamada** | chamada de vídeo |
 | street address / web address | **morada** / **endereço** | endereço (for a street address) |

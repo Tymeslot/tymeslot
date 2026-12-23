@@ -181,3 +181,49 @@ msgid_plural "This session was moved to another time, so the seats held for you 
 msgstr[0] "Ta sesja została przeniesiona na inny termin, więc zarezerwowane dla ciebie miejsce zostało zwolnione. Możesz wrócić i zarezerwować termin ponownie."
 msgstr[1] "Ta sesja została przeniesiona na inny termin, więc zarezerwowane dla ciebie miejsca zostały zwolnione. Możesz wrócić i zarezerwować termin ponownie."
 msgstr[2] "Ta sesja została przeniesiona na inny termin, więc zarezerwowane dla ciebie miejsca zostały zwolnione. Możesz wrócić i zarezerwować termin ponownie."
+
+#: lib/tymeslot/meeting_payments/checkout_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "%{name}, %{count} date"
+msgid_plural "%{name}, %{count} dates"
+msgstr[0] "%{name}, %{count} termin"
+msgstr[1] "%{name}, %{count} terminy"
+msgstr[2] "%{name}, %{count} terminów"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved before your payment arrived, so the dates held for you were released. Your payment is being refunded."
+msgstr "Jeden z terminów tego pakietu został przesunięty, zanim dotarła twoja płatność, więc zarezerwowane dla ciebie terminy zostały zwolnione. Zwrot płatności jest w toku."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved, so the dates held for you were released. You can return and book again."
+msgstr "Jeden z terminów tego pakietu został przesunięty, więc zarezerwowane dla ciebie terminy zostały zwolnione. Możesz wrócić i zarezerwować pakiet ponownie."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Thank you, your package of %{count} date is confirmed."
+msgid_plural "Thank you, your package of %{count} dates is confirmed."
+msgstr[0] "Dziękujemy, pakiet %{count} terminu został potwierdzony."
+msgstr[1] "Dziękujemy, pakiet %{count} terminów został potwierdzony."
+msgstr[2] "Dziękujemy, pakiet %{count} terminów został potwierdzony."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "The payment wasn't completed in time, so the dates held for you were released. You can return and book again."
+msgstr "Płatność nie została zrealizowana na czas, więc zarezerwowane dla ciebie terminy zostały zwolnione. Możesz wrócić i zarezerwować pakiet ponownie."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Times in %{zone}"
+msgstr "Godziny w strefie czasowej %{zone}"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your package is no longer reserved"
+msgstr "Pakiet nie jest już dla ciebie zarezerwowany"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your payment arrived after the dates held for you were released, and the package could no longer be booked. Your payment is being refunded."
+msgstr "Płatność dotarła po zwolnieniu zarezerwowanych dla ciebie terminów, a pakietu nie można było już zarezerwować. Zwrot płatności jest w toku."

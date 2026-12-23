@@ -4,8 +4,13 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   decided before any write, and the seat taken through
   `Tymeslot.Meetings.SeatWrites`. Called through
   `Tymeslot.Meetings.GroupScheduling.convert_hold/2`.
+
+  A hold of a paid package converts with its holds on every other date, or
+  not at all (`convert_package/2`).
   """
 
+  alias Tymeslot.BookingSeries.SeriesQueries
+  alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.MeetingPayments.PaymentTiming
   alias Tymeslot.Meetings.GroupMeetingQueries
@@ -13,13 +18,30 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.PackageDates
+  alias Tymeslot.Meetings.PackageHoldQueries
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHoldQueries
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.Meetings.Seats
   alias Tymeslot.Meetings.SeatWrites
+  alias Tymeslot.MeetingTypes
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Repo
+
+  @typedoc """
+  The seat a hold became. For a package, its first date's, with the
+  `:series` and the `:bookings` of every date.
+  """
+  @type converted :: %{
+          required(:meeting) => Meeting.t(),
+          required(:participant) => ParticipantSchema.t(),
+          required(:created_meeting?) => boolean(),
+          required(:on_booked_result) => term(),
+          optional(:series) => SeriesSchema.t(),
+          optional(:bookings) => [map()]
+        }
 
   @doc """
   Converts the seat hold `hold_id` into a participant once its payment has
@@ -48,8 +70,11 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       longer has, so it never falls back to another meeting at that slot. A
       meeting cancelled because its last participant left is no host's decision:
       the hold converts onto its slot as a hold whose meeting lapsed does.
+    * A hold of one date whose type has since become a package
+      (`PackageDates.check_single_seat/1`) is refused as
+      `:hold_not_convertible`.
     * A hold whose meeting has started (`PaymentTiming.too_late?/1`), live or
-      lapsed, is refused as `:already_started`.
+      lapsed, is refused as `:already_started`; for a package, any date's.
     * No room for the hold's seats, a closed registration it did not
       reserve against, or no meeting to join on a type that takes no new
       one, is refused as `:slot_full`.
@@ -67,9 +92,20 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   slot it alone fills still takes it. Joining an `:awaiting_payment` meeting
   confirms it and reports `created_meeting?: true`, as for a free seat.
 
+  A hold of a package, whichever date it is for, converts them all under the
+  schedule lock, the series row, then every date's meeting and every hold in
+  date order. Each hold is judged as above before any is written, so one
+  refused leaves nothing converted. A package whose holds had lapsed must
+  also still be the one that was paid for, its dates neither moved, added to
+  nor taken away, or it is refused as `:hold_not_convertible`; its series,
+  closed when they lapsed, is open again once they convert. The booking
+  returned is the first date's, with the `:series` and the `:bookings` of
+  every date. A hold whose series is gone cannot be told from one date of a
+  package sold on its own, so it is refused as `:hold_not_convertible` too.
+
   Options:
     * `:on_booked`: as for `book_seat/3`, run with the booking once the
-      participant exists.
+      participant exists; for a package, once per date.
     * `:new_slot` (required): `(hold, meeting -> {:ok, (-> meeting_attrs),
       max_participants} | :none)`, asked only when the hold's own meeting no
       longer holds its slot: the capacity of a meeting the conversion would
@@ -78,13 +114,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       fixed-date type, whose sessions only its host plans).
   """
   @spec convert_hold(Ecto.UUID.t(), keyword()) ::
-          {:ok,
-           %{
-             meeting: Meeting.t(),
-             participant: ParticipantSchema.t(),
-             created_meeting?: boolean(),
-             on_booked_result: term()
-           }}
+          {:ok, converted()}
           | {:refused, :slot_full | :already_started | :hold_not_convertible}
           | {:error, term()}
   def convert_hold(hold_id, opts) when is_binary(hold_id) do
@@ -97,7 +127,7 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
       exclude_from_conflicts: fn -> nil end
     }
 
-    case Repo.transaction(fn -> convert_locked(hold_id, hooks) end) do
+    case Repo.transaction(fn -> hold_id |> SeatHoldQueries.get() |> convert(hooks) end) do
       {:ok, {:refused, _reason} = refused} -> refused
       {:ok, booking} -> {:ok, booking}
       {:error, _reason} = error -> error
@@ -105,22 +135,119 @@ defmodule Tymeslot.Meetings.SeatHoldConversion do
   end
 
   # The hold is read unlocked first only to find the organiser whose
-  # schedule lock comes before its meeting's row lock.
-  defp convert_locked(hold_id, hooks) do
-    with %SeatHoldSchema{} = unlocked <- SeatHoldQueries.get(hold_id),
-         {:ok, %Meeting{organizer_user_id: organizer_id}} when is_integer(organizer_id) <-
-           MeetingQueries.get_meeting(unlocked.meeting_id) do
-      :ok = MeetingConflictQueries.lock_organizer_schedule(organizer_id)
-      own = GroupMeetingQueries.lock_for_update(unlocked.meeting_id)
-      hold = SeatHoldQueries.get_for_update(hold_id)
+  # schedule lock comes before its meeting's row lock, and whether it is one
+  # of a package's.
+  defp convert(%SeatHoldSchema{series_position: nil} = unlocked, hooks),
+    do: convert_single(unlocked, hooks)
 
-      with :ok <- convertible(hold, own),
-           {:ok, target} <- conversion_target(hold, own, hooks) do
-        convert_into(target, hold, own, hooks)
+  defp convert(%SeatHoldSchema{series_id: series_id}, hooks) when is_binary(series_id),
+    do: convert_package(series_id, hooks)
+
+  defp convert(_gone_or_without_its_series, _hooks), do: {:refused, :hold_not_convertible}
+
+  defp convert_package(series_id, hooks) do
+    with {:ok, %SeriesSchema{organizer_user_id: organizer_id}} when is_integer(organizer_id) <-
+           SeriesQueries.get(series_id),
+         :ok = MeetingConflictQueries.lock_organizer_schedule(organizer_id),
+         %SeriesSchema{} = series <- SeriesQueries.lock(series_id) do
+      # Its dates are planned sessions, so a date gone is never made again.
+      hooks = %{hooks | new_slot: fn _hold, _date -> :none end}
+
+      dates =
+        for hold <- PackageHoldQueries.list(series_id),
+            do: GroupMeetingQueries.lock_for_update(hold.meeting_id)
+
+      holds = PackageHoldQueries.lock(series_id)
+
+      with :ok <- complete(series, holds),
+           {:ok, seats} <- package_targets(holds, dates, hooks),
+           :ok <- as_paid_for(series, holds) do
+        convert_all(series, seats, hooks)
       end
     else
       _gone -> {:refused, :hold_not_convertible}
     end
+  end
+
+  defp complete(%SeriesSchema{occurrences_count: count}, holds) do
+    if Enum.map(holds, & &1.series_position) == Enum.to_list(1..count),
+      do: :ok,
+      else: {:refused, :hold_not_convertible}
+  end
+
+  # Every date is on a meeting of its own, so converting one never changes
+  # what was decided for another.
+  defp package_targets(holds, dates, hooks) do
+    result =
+      holds
+      |> Enum.zip(dates)
+      |> Enum.reduce_while([], fn {hold, own}, seats ->
+        with :ok <- convertible(hold, own),
+             {:ok, target} <- conversion_target(hold, own, hooks) do
+          {:cont, [{target, hold, own} | seats]}
+        else
+          {:refused, _reason} = refused -> {:halt, refused}
+        end
+      end)
+
+    if is_list(result), do: {:ok, Enum.reverse(result)}, else: result
+  end
+
+  # Holds still held keep the host from changing the dates
+  # (`PackageDates.booked?/2`), and a move releases them. Lapsed ones keep
+  # nothing, so the dates paid for must be the package's still.
+  defp as_paid_for(series, holds) do
+    if Enum.all?(holds, &(&1.status == :held)) or same_dates?(series, holds),
+      do: :ok,
+      else: {:refused, :hold_not_convertible}
+  end
+
+  defp same_dates?(%SeriesSchema{meeting_type_id: nil}, _holds), do: false
+
+  defp same_dates?(series, holds) do
+    type = MeetingTypes.get_meeting_type(series.meeting_type_id, series.organizer_user_id)
+
+    SeriesSettings.package?(type) and
+      Enum.map(PackageDates.sessions(type), &{&1.id, &1.start_time}) ==
+        Enum.map(holds, &{&1.meeting_id, &1.start_time})
+  end
+
+  defp convert_all(series, seats, hooks) do
+    {:ok, series} = SeriesQueries.reopen(series)
+
+    [first | _rest] =
+      bookings =
+      Enum.map(seats, fn {target, hold, own} -> convert_into(target, hold, own, hooks) end)
+
+    Map.merge(first, %{
+      series: series,
+      bookings: bookings,
+      on_booked_result: Enum.flat_map(bookings, &List.wrap(&1.on_booked_result))
+    })
+  end
+
+  defp convert_single(%SeatHoldSchema{id: hold_id} = unlocked, hooks) do
+    case MeetingQueries.get_meeting(unlocked.meeting_id) do
+      {:ok, %Meeting{organizer_user_id: organizer_id}} when is_integer(organizer_id) ->
+        :ok = MeetingConflictQueries.lock_organizer_schedule(organizer_id)
+        own = GroupMeetingQueries.lock_for_update(unlocked.meeting_id)
+        hold = SeatHoldQueries.get_for_update(hold_id)
+
+        with :ok <- convertible(hold, own),
+             :ok <- sold_singly(own),
+             {:ok, target} <- conversion_target(hold, own, hooks) do
+          convert_into(target, hold, own, hooks)
+        end
+
+      _gone ->
+        {:refused, :hold_not_convertible}
+    end
+  end
+
+  # The type may have become a package once the hold had lapsed.
+  defp sold_singly(own) do
+    with {:error, :package_only} <- PackageDates.check_single_seat(own),
+         do: {:refused, :hold_not_convertible}
   end
 
   defp convertible(%SeatHoldSchema{status: :converted}, _own),

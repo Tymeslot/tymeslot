@@ -469,3 +469,8 @@ msgid_plural "%{amount} from %{count} participants can't be refunded automatical
 msgstr[0] "%{amount} від %{count} учасника не вдасться повернути автоматично, оскільки 60-денний строк повернення вже минув. Поверніть кошти в панелі керування Stripe."
 msgstr[1] "%{amount} від %{count} учасників не вдасться повернути автоматично, оскільки 60-денний строк повернення вже минув. Поверніть їм кошти в панелі керування Stripe."
 msgstr[2] "%{amount} від %{count} учасників не вдасться повернути автоматично, оскільки 60-денний строк повернення вже минув. Поверніть їм кошти в панелі керування Stripe."
+
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "This was one date of your package. The package's page shows the dates that still go ahead."
+msgstr "Це була одна з дат вашого пакета. На сторінці пакета показано дати, які залишаються в силі."

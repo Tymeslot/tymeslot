@@ -650,3 +650,8 @@ msgstr "Opravdu chcete odpojit svůj účet Stripe od služby Tymeslot? Vaše pl
 #, elixir-autogen, elixir-format
 msgid "You can still disconnect Stripe."
 msgstr "I nadále můžete odpojit Stripe."
+
+#: lib/tymeslot_web/live/dashboard/payments_settings/payments_table.ex
+#, elixir-autogen, elixir-format
+msgid "%{type} · package, first date %{date}"
+msgstr "%{type} · balíček, první termín %{date}"

@@ -10,6 +10,9 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
   Guests get their own variant: it only states that the meeting they were
   invited to will not take place, without the booker's invitation to book
   again, and its ICS attachment marks the entry in their calendar cancelled.
+
+  The booker of a package that lost one of its dates is led to the package's
+  page instead of being invited to book again.
   """
 
   import Swoosh.Email
@@ -112,10 +115,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
 
       #{MeetingComponents.custom_answers_section(appointment_details)}
 
-      #{Text.centered_text(dgettext("emails_booking_changes", "Would you like to schedule a new appointment?"), padding: "24px 0 10px 0")}
-      #{Buttons.action_button(:confirmed, dgettext("emails_booking_changes", "Schedule New Appointment"), booking_url(appointment_details), full_width: true)}
-
-      #{Text.system_footer_note(dgettext("emails_booking_changes", "This time slot is now available for booking again."))}
+      #{attendee_next_step(appointment_details)}
       #{Text.system_footer_note(dgettext("emails_booking_changes", "If you have any questions, please don't hesitate to reach out."))}
       """
 
@@ -267,12 +267,25 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     #{dgettext("emails_booking_changes", "Meeting with:")} #{appointment_details.organizer_name}
     #{meeting_details}#{custom_answers}
 
+    #{attendee_next_step_text(appointment_details)}
+
+    #{dgettext("emails_booking_changes", "If you have any questions, please don't hesitate to reach out.")}
+    """
+  end
+
+  defp attendee_next_step_text(%{package_url: url}) when is_binary(url) do
+    """
+    #{package_note()}
+    #{dgettext("emails", "Manage your package:")} #{url}\
+    """
+  end
+
+  defp attendee_next_step_text(appointment_details) do
+    """
     #{dgettext("emails_booking_changes", "This time slot is now available for booking again.")}
 
     #{dgettext("emails_booking_changes", "Would you like to schedule a new appointment?")}
-    #{dgettext("emails_booking_changes", "Visit:")} #{booking_url(appointment_details)}
-
-    #{dgettext("emails_booking_changes", "If you have any questions, please don't hesitate to reach out.")}
+    #{dgettext("emails_booking_changes", "Visit:")} #{booking_url(appointment_details)}\
     """
   end
 
@@ -374,6 +387,32 @@ defmodule Tymeslot.Emails.Templates.AppointmentCancellation do
     #{dgettext("emails_booking_changes", "You don't need to do anything. If you added the meeting to your calendar, the attached file marks it as cancelled there.")}
     """
   end
+
+  # One date of a package lost: the booker still has the others, so they are
+  # led to those and not asked to book again. The page is what says which are
+  # left, since the whole package may be going, a date at a time.
+  defp attendee_next_step(%{package_url: url} = appointment_details) when is_binary(url) do
+    """
+    #{Text.centered_text(package_note(), padding: "24px 0 10px 0")}
+    #{Buttons.action_button(:confirmed, TemplateHelper.package_action(appointment_details).text, url, full_width: true)}
+    """
+  end
+
+  defp attendee_next_step(appointment_details) do
+    """
+    #{Text.centered_text(dgettext("emails_booking_changes", "Would you like to schedule a new appointment?"), padding: "24px 0 10px 0")}
+    #{Buttons.action_button(:confirmed, dgettext("emails_booking_changes", "Schedule New Appointment"), booking_url(appointment_details), full_width: true)}
+
+    #{Text.system_footer_note(dgettext("emails_booking_changes", "This time slot is now available for booking again."))}
+    """
+  end
+
+  defp package_note,
+    do:
+      dgettext(
+        "emails_booking_changes",
+        "This was one date of your package. The package's page shows the dates that still go ahead."
+      )
 
   # Detail maps built by hand rather than by `AppointmentBuilder` may carry no
   # booking URL; fall back to the app root so the CTA is never empty.

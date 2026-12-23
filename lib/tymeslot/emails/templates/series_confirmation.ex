@@ -14,6 +14,9 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
   links each session in their dashboard and carries no calendar file, for
   the reason `AppointmentConfirmation` gives.
 
+  A package is worded as one, its sessions being its dates, and says that it
+  can only be cancelled whole.
+
   The payload is `Tymeslot.Emails.SeriesBuilder`'s.
   """
 
@@ -58,9 +61,9 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
 
       #{if total, do: Text.centered_text(total, font_size: "15px", padding: "16px 0 0 0")}
 
-      #{Buttons.action_button(@intent, dgettext("emails_booking_series", "Manage all sessions"), details.series_url, full_width: true)}
+      #{Buttons.action_button(@intent, manage_label(details), details.series_url, full_width: true)}
 
-      #{Text.system_footer_note(dgettext("emails_booking_series", "The attached calendar file adds every session to your calendar."))}
+      #{Text.system_footer_note(calendar_note(details))}
       """
 
       organizer_details =
@@ -68,7 +71,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
           report_url: report_url,
           intent: @intent,
           eyebrow: dgettext("emails_booking_series", "Confirmed"),
-          stage_title: sessions_booked(details.count),
+          stage_title: sessions_booked(details),
           stage_subtitle:
             dgettext("emails_booking_series", "%{meeting_type} with %{name}",
               meeting_type: details.meeting_type,
@@ -79,15 +82,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
       MjmlEmail.base_email(sender: Map.get(details, :email_sender))
       |> to({details.attendee_name, attendee_email})
       |> MjmlEmail.put_reply_to(details.organizer_name, details.organizer_email)
-      |> subject(
-        dngettext(
-          "emails_booking_series",
-          "Your %{count} session with %{host} is booked",
-          "Your %{count} sessions with %{host} are booked",
-          details.count,
-          host: details.organizer_name
-        )
-      )
+      |> subject(attendee_subject(details))
       |> html_body(TemplateHelper.compile_template(mjml_content, organizer_details))
       |> text_body(attendee_text(details, rule, total, locale))
       |> ReportLine.put_text(report_url)
@@ -121,7 +116,7 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
       organizer_details =
         TemplateHelper.build_organizer_details(details,
           intent: @intent,
-          eyebrow: dgettext("emails_booking_series", "New series"),
+          eyebrow: organizer_eyebrow(details),
           stage_title: organizer_headline(details),
           stage_subtitle: details.meeting_type
         )
@@ -137,6 +132,60 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
     end)
   end
 
+  defguardp is_package(details) when details.series.mode == :package
+
+  defp attendee_subject(details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "Your package of %{count} date with %{host} is booked",
+      "Your package of %{count} dates with %{host} is booked",
+      details.count,
+      host: details.organizer_name
+    )
+  end
+
+  defp attendee_subject(details) do
+    dngettext(
+      "emails_booking_series",
+      "Your %{count} session with %{host} is booked",
+      "Your %{count} sessions with %{host} are booked",
+      details.count,
+      host: details.organizer_name
+    )
+  end
+
+  defp organizer_eyebrow(details) when is_package(details),
+    do: dgettext("emails_booking_series", "New package booking")
+
+  defp organizer_eyebrow(_details), do: dgettext("emails_booking_series", "New series")
+
+  defp manage_label(details) when is_package(details),
+    do: dgettext("emails_booking_series", "Manage your package")
+
+  defp manage_label(_details), do: dgettext("emails_booking_series", "Manage all sessions")
+
+  defp calendar_note(details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "The attached calendar file adds every date to your calendar."
+    )
+  end
+
+  defp calendar_note(_details) do
+    dgettext(
+      "emails_booking_series",
+      "The attached calendar file adds every session to your calendar."
+    )
+  end
+
+  defp attendee_intro(details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "Hi %{name}, your package is booked. All its dates are below. They belong together, so the package can only be cancelled as a whole.",
+      name: details.attendee_name
+    )
+  end
+
   defp attendee_intro(details) do
     dgettext(
       "emails_booking_series",
@@ -145,12 +194,31 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
     )
   end
 
-  defp sessions_booked(count) do
+  defp sessions_booked(details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "Package of %{count} date booked",
+      "Package of %{count} dates booked",
+      details.count
+    )
+  end
+
+  defp sessions_booked(details) do
     dngettext(
       "emails_booking_series",
       "%{count} session booked",
       "%{count} sessions booked",
-      count
+      details.count
+    )
+  end
+
+  defp organizer_headline(details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "%{attendee} booked a package of %{count} date",
+      "%{attendee} booked a package of %{count} dates",
+      details.count,
+      attendee: details.attendee_name
     )
   end
 
@@ -187,24 +255,24 @@ defmodule Tymeslot.Emails.Templates.SeriesConfirmation do
 
   defp attendee_text(details, rule, total, locale) do
     """
-    #{sessions_booked(details.count)}
+    #{sessions_booked(details)}
 
     #{attendee_intro(details)}
 
     #{details.meeting_type}#{if rule, do: "\n#{rule}"}
 
     #{SeriesSessions.text(details.sessions, :attendee, locale)}
-    #{if total, do: "\n#{total}\n"}#{manage_line(details.series_url)}
-    #{dgettext("emails_booking_series", "The attached calendar file adds every session to your calendar.")}
+    #{if total, do: "\n#{total}\n"}#{manage_line(details)}
+    #{calendar_note(details)}
 
     #{details.organizer_name}
     """
   end
 
-  defp manage_line(url) when is_binary(url),
-    do: "\n#{dgettext("emails_booking_series", "Manage all sessions")}: #{url}\n"
+  defp manage_line(%{series_url: url} = details) when is_binary(url),
+    do: "\n#{manage_label(details)}: #{url}\n"
 
-  defp manage_line(_url), do: ""
+  defp manage_line(_details), do: ""
 
   defp organizer_text(details, rule, total, locale) do
     """

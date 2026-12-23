@@ -282,8 +282,12 @@ defmodule Tymeslot.MeetingTypes do
   defp do_update_meeting_type(meeting_type, attrs, opts) do
     changeset = MeetingTypeSchema.changeset(meeting_type, attrs, opts)
 
-    with :ok <- FixedDates.check_sessions_kept(meeting_type, changeset),
-         :ok <- FixedDates.check_offered_times_kept(meeting_type, changeset),
+    stored = FixedDates.lock_stored(meeting_type, changeset)
+
+    with :ok <- FixedDates.check_sessions_kept(stored, changeset),
+         :ok <- FixedDates.check_package_kept(stored, changeset),
+         :ok <- FixedDates.check_offered_times_kept(stored, changeset),
+         :ok <- FixedDates.check_series_settings(stored, changeset),
          {:ok, changeset} <- Slugs.claim_address(changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
          {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
@@ -297,8 +301,9 @@ defmodule Tymeslot.MeetingTypes do
   # Capacity follows the type: a new seat limit above one applies to the
   # type's future group meetings, in the same transaction as the type itself.
   # A limit below the seats already taken on a meeting leaves that meeting
-  # exactly full rather than over capacity, and nobody is cancelled. Solo bookings are never touched, so a
-  # one-to-one booking stays private when its type becomes a group type.
+  # exactly full rather than over capacity, and nobody is cancelled. Solo
+  # bookings are never touched, so a one-to-one booking stays private when its
+  # type becomes a group type.
   # Turning group bookings off (a limit of one) leaves existing group
   # meetings' capacity alone; they keep their seats but take no new joins,
   # because joins and availability check the type as well.
@@ -338,10 +343,11 @@ defmodule Tymeslot.MeetingTypes do
   Deletes a meeting type.
 
   A fixed-date type's upcoming dates are cancelled first, through the host's own
-  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/2`):
+  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/3`):
   deleted with the type, they would stay on the calendar with nothing left to
-  manage them from. Should a cancellation fail, the type is kept, so the host can
-  try again. `upcoming_sign_ups/1` is what the confirmation shows.
+  manage them from. The dates of a package go too, whoever is booked on it.
+  Should a cancellation fail, the type is kept, so the host can try again.
+  `upcoming_sign_ups/1` is what the confirmation shows.
   """
   @spec delete_meeting_type(Ecto.Schema.t()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}
@@ -361,12 +367,13 @@ defmodule Tymeslot.MeetingTypes do
   @spec upcoming_sign_ups(map()) :: {non_neg_integer(), non_neg_integer()}
   def upcoming_sign_ups(meeting_type) do
     sessions = PlannedSessions.upcoming(meeting_type)
-    {length(sessions), sessions |> Enum.map(&PlannedSessions.participant_count/1) |> Enum.sum()}
+    {length(sessions), PlannedSessions.booker_count(meeting_type, sessions)}
   end
 
   @doc """
-  The paid seats on the upcoming planned dates of `meeting_type` that
-  deleting the type refunds in full (`PlannedSessions.seat_refunds/1`).
+  What deleting `meeting_type` refunds of the paid seats on its upcoming
+  planned dates, each in full, and a package for its dates still to come
+  (`PlannedSessions.seat_refunds/1`).
   """
   @spec upcoming_seat_refunds(map()) :: BookingPayments.outstanding_refunds_summary()
   def upcoming_seat_refunds(meeting_type),
@@ -376,7 +383,7 @@ defmodule Tymeslot.MeetingTypes do
     meeting_type
     |> PlannedSessions.upcoming()
     |> Enum.reduce_while(:ok, fn session, :ok ->
-      case PlannedSessions.cancel(session, meeting_type.user_id) do
+      case PlannedSessions.cancel(session, meeting_type.user_id, withdraw: true) do
         {:ok, _cancelled} -> {:cont, :ok}
         {:error, reason} -> {:halt, {:error, reason}}
       end

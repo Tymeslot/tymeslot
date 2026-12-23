@@ -84,7 +84,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentRescheduled do
 
       #{MeetingComponents.calendar_links_section(@intent, appointment_details, :moved)}
 
-      #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Does the new time not work?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel Appointment"), url: Map.get(appointment_details, :cancel_url), style: :danger}])}
+      #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Does the new time not work?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel Appointment"), url: Map.get(appointment_details, :cancel_url), style: :danger}, TemplateHelper.package_action(appointment_details)])}
 
       #{reminders_callout(appointment_details)}
       """

@@ -250,6 +250,14 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **serie** (`Nueva serie`) |
 | recurring bookings (the Pro feature: booking a series in one go) | **reservas recurrentes** (`Reservas recurrentes`, `Reservas de grupo y recurrentes`). Never `reservas periódicas`: **periódico** is kept for a recurring calendar event (`evento periódico`), a different thing |
 
+### Packages (fixed dates sold together)
+
+| English | es |
+|---|---|
+| package (every fixed date of a group meeting type, booked and paid as one) | **paquete** (`Paquete reservado por…`, `Gestionar tu paquete`): what studios and course providers call several classes sold at one price, in Spain and Latin America alike. Never `bono`, which reads as Spain and means a card of classes to use when you like, nor `serie`, which is the booking series above |
+| date (one meeting of a package, with its day and time) | **fecha** (`Fecha %{position} de %{count}`), as in *fechas fijas*; never `sesión`, which belongs to a booking series |
+| remaining dates / dates still to come | **fechas restantes** / **fechas por venir** |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

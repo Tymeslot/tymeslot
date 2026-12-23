@@ -242,6 +242,16 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentSchema do
 
   def subject(%__MODULE__{meeting_id: meeting_id}), do: {:meeting, meeting_id}
 
+  @doc """
+  Whether the payment is for a whole package: its seat, booked or still held,
+  is one of a series. Needs `:participant` and `:seat_hold` loaded; settled
+  holds are deleted, so the seat booked is what an older payment has left.
+  """
+  @spec package?(t()) :: boolean()
+  def package?(%{seat_payment: true, participant: %{series_id: id}}) when is_binary(id), do: true
+  def package?(%{seat_payment: true, seat_hold: %{series_id: id}}) when is_binary(id), do: true
+  def package?(_payment), do: false
+
   # A participant is the seat one payment bought: a second seat payment
   # naming them is refused by the partial unique index.
   defp unique_participant(changeset),

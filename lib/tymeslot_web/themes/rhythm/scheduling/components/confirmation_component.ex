@@ -6,12 +6,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.BookingText
-  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.ApprovalNotice
   alias TymeslotWeb.Themes.Shared.Components.CustomAnswers
   alias TymeslotWeb.Themes.Shared.Components.GroupSession
@@ -100,14 +98,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                     {dgettext("booking_confirmation", "Meeting Details")}
                   </span>
                   <span class="ticket-badge">
-                    {dgettext("booking_confirmation", "%{minutes} min",
-                      minutes:
-                        Offer.duration_minutes(
-                          @meeting_type,
-                          @duration,
-                          ChosenLength.minutes(assigns)
-                        )
-                    )}
+                    {BookingText.length_badge(assigns)}
                   </span>
                 </div>
 
@@ -265,7 +256,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   {dgettext("booking_confirmation", "Schedule Another Meeting")}
                 </button>
 
-                <p :if={@follow_ups} class="help-text">
+                <p :if={ConfirmationText.change_note?(assigns)} class="help-text">
                   {if ApprovalDisplay.awaiting_approval?(assigns),
                     do:
                       dgettext(

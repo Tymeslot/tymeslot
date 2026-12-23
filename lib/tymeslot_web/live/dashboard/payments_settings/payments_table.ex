@@ -6,16 +6,16 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
   the host's payments with amount and status, and shows a Refund button for
   each refundable payment while the connect account is not soft-deleted. A
   seat payment of a group session names the session, and how many seats it
-  paid for when more than one. The
-  button dispatches `open_refund_modal` back to the parent component
-  (`@myself`). Owns the status-label formatting and the refund-visibility
-  predicates.
+  paid for when more than one, or the package it paid for. The button
+  dispatches `open_refund_modal` back to the parent component (`@myself`).
+  Owns the status-label formatting and the refund-visibility predicates.
   """
 
   use TymeslotWeb, :html
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.MeetingPayments
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Utils.LocaleFormat
   alias TymeslotWeb.Dashboard.DashboardFormat
@@ -85,16 +85,26 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettings.PaymentsTable do
 
   # A seat payment is one of several for a group session, so its row names
   # the session too: its meeting type and when it starts, in the host's zone
-  # and clock. A session since deleted leaves the type alone.
+  # and clock. A session since deleted leaves the type alone. A package's
+  # price is for all its dates, so the first alone would read as what it bought.
   defp meeting_type_cell(
          %{seat_payment: true, meeting: %MeetingSchema{start_time: start_time}} = payment,
          timezone,
          time_format
        ) do
-    dgettext("dashboard_payments", "%{type} · %{date}",
-      type: payment.meeting_type_name,
-      date: session_start(start_time, timezone, time_format)
-    )
+    date = session_start(start_time, timezone, time_format)
+
+    if BookingPaymentSchema.package?(payment),
+      do:
+        dgettext("dashboard_payments", "%{type} · package, first date %{date}",
+          type: payment.meeting_type_name,
+          date: date
+        ),
+      else:
+        dgettext("dashboard_payments", "%{type} · %{date}",
+          type: payment.meeting_type_name,
+          date: date
+        )
   end
 
   defp meeting_type_cell(payment, _timezone, _time_format), do: payment.meeting_type_name

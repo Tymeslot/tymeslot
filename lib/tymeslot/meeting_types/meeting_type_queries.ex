@@ -185,6 +185,22 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  Which of the meeting types `ids` are packages. Unscoped: for ids read from
+  meetings already scoped to their host.
+  """
+  @spec package_ids([integer()]) :: [integer()]
+  def package_ids([]), do: []
+
+  def package_ids(ids) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where: mt.id in ^ids and mt.series_mode == :package,
+        select: mt.id
+      )
+    )
+  end
+
+  @doc """
   Tagged-tuple variant of get_meeting_type/2.
   Returns {:ok, meeting_type} or {:error, :not_found}.
   """

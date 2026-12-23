@@ -18,7 +18,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   parent guards the event server-side and the changeset enforces the rules.
   Turning group bookings off is blocked only while a fixed-date type has
   upcoming planned dates (`dates_planned`), which would otherwise be left
-  on the calendar with nothing to manage them from.
+  on the calendar with nothing to manage them from, or has a package people
+  are booked on (`package_lock`), whose dates cannot be cancelled either.
 
   Group bookings can be a paid feature. Without access (`allowed: false`) a
   one-to-one type shows the upgrade placeholder registered under
@@ -40,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   alias Tymeslot.Validation.Constraints
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupRules
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageChoice
   alias TymeslotWeb.Helpers.ContextErrors
   alias TymeslotWeb.Helpers.FeaturePlaceholders
   alias TymeslotWeb.Live.Shared.FormValidationHelpers
@@ -54,6 +56,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
   attr :dates_planned, :boolean,
     default: false,
     doc: "`SessionHandlers.dates_planned?/1`'s answer"
+
+  attr :package_lock, :atom,
+    default: nil,
+    doc: "`PackageDates.lock/2`'s answer, when the dates it plans are a package"
 
   attr :form_id, :string, required: true
   attr :current_user, :any, default: nil
@@ -118,13 +124,22 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupBookingsSec
         target={@myself}
       >
         <:disabled_reason>
-          {if @group_bookings_enabled,
-            do:
-              dgettext(
+          <%= cond do %>
+            <% not @group_bookings_enabled -> %>
+              {blocker_message(@blocker)}
+            <% @package_lock == :held -> %>
+              {PackageChoice.held_reason()}
+            <% @package_lock == :booked -> %>
+              {dgettext(
+                "dashboard_meeting_fixed_dates",
+                "People have booked the package, so group bookings can't be turned off."
+              )}
+            <% true -> %>
+              {dgettext(
                 "dashboard_meeting_form",
                 "Cancel the planned dates to turn group bookings off."
-              ),
-            else: blocker_message(@blocker)}
+              )}
+          <% end %>
         </:disabled_reason>
       </.setting_row>
 

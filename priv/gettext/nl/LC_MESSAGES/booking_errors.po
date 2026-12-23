@@ -350,3 +350,38 @@ msgstr "Je gasten kunnen nu niet worden uitgenodigd. Verwijder ze om te boeken, 
 #, elixir-autogen, elixir-format
 msgid "To change this booking, please contact the host. You can reply to your confirmation email."
 msgstr "Neem contact op met de organisator om deze boeking te wijzigen. Je kunt op je bevestigingsmail reageren."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
+msgstr "Er staat voor dit e-mailadres al een betaling open voor dit pakket. Rond die betaling af, of probeer het over ongeveer een halfuur opnieuw."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
+msgstr "De datums van een pakket horen bij elkaar, dus je kunt er niet één verplaatsen of annuleren. Je kunt wel het hele pakket annuleren."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this package have changed. Please check them before you book."
+msgstr "De datums van dit pakket zijn gewijzigd. Controleer ze voordat je boekt."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This package can no longer be booked: at least one of its dates is full or closed."
+msgstr "Dit pakket kan niet meer worden geboekt: minstens één van de datums is vol of gesloten."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "You have already booked this package. Check your email for your booking confirmation."
+msgstr "Je hebt dit pakket al geboekt. Kijk in je e-mail voor de bevestiging van je boeking."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this meeting type are now booked together, as one package."
+msgstr "De datums van deze soort afspraak boek je nu samen, als één pakket."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type is no longer booked as a package. Please choose a date and time."
+msgstr "Deze soort afspraak boek je niet meer als pakket. Kies een datum en tijd."

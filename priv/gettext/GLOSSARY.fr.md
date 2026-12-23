@@ -200,6 +200,16 @@ A **series** is several sessions of one meeting type that a booker books with a 
 | series (a booking series) | **série** (`Nouvelle série`) |
 | recurring bookings (the Pro feature that lets a booker book a series) | **réservations récurrentes** (`Réservations récurrentes`, `Réservations de groupe et récurrentes`); always with the noun *réservation*, never *événement*. A recurring calendar event is another notion: **événement récurrent** |
 
+### Packages of fixed dates
+
+A **package** is all the fixed dates of one group meeting type, sold together at one price: the booker picks nothing, pays once and is booked on every date.
+
+| English | fr |
+|---|---|
+| package (all the fixed dates of a group event, booked and paid as one) | **pack** (m., pl. **packs**; `un pack de %{count} dates`, `le pack entier`). Studios and course providers sell several dates at one price as a *pack*; never *forfait*, which is the pricing plan and appears on the same dashboard screens, nor *cycle*, which misreads in `Gérer votre cycle` |
+| date (one meeting of a package, or of any fixed-dates type, with its day and time) | **date** (f.; `Date %{position} sur %{count}`), the word the fixed-dates strings already use; never *séance*, which is a *session* of a series |
+| remaining dates / dates still to come | **dates restantes** / **dates à venir** |
+
 ### Booking pages (a host's extra pages)
 
 A host has one **main page** at `/<username>` and may add extra **booking pages**, each at `/<username>/<page>` with its own theme and meeting types. An extra page is still a booking page, so it uses the same noun as the generic entry; the main page is told apart by its name, never by a different noun.

@@ -29,6 +29,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.SeatHoldConversion
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
@@ -135,8 +136,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
           | {:error, Errors.classified_error()}
   def create(meeting_attrs, booking_data, opts \\ []) do
     if Prepare.paid?(booking_data) do
-      # A paid seat hold schedules nothing, so takes no options; a paid group
-      # series is out of scope (Decision 9) and never books through here.
+      # A paid seat hold schedules nothing, so takes no options.
       create_paid(meeting_attrs, booking_data)
     else
       meeting_attrs
@@ -146,8 +146,11 @@ defmodule Tymeslot.Bookings.CreateGroup do
   end
 
   defp create_paid(meeting_attrs, booking_data) do
-    with {:ok, %{meeting: meeting, seat_hold: hold}} <- hold_seats(meeting_attrs, booking_data),
-         {:ok, url} <- checkout_or_release(meeting, hold, booking_data) do
+    opts = [embedded: Map.get(booking_data, :checkout_from_embed) == true]
+
+    with {:ok, %{meeting: meeting, seat_hold: hold}} <-
+           hold_seats(meeting_attrs, booking_data, hold_expiry()),
+         {:ok, url} <- open_checkout(meeting, hold, opts) do
       SeatEffects.broadcast_and_invalidate(meeting)
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}}
     else
@@ -155,26 +158,56 @@ defmodule Tymeslot.Bookings.CreateGroup do
     end
   end
 
-  # The hold outlives the checkout opened for it once it commits.
-  defp hold_seats(meeting_attrs, %{meeting_type: meeting_type} = booking_data) do
-    expires_at =
-      Clock.utc_now()
-      |> DateTime.truncate(:second)
-      |> DateTime.add(Checkout.hold_expiry_seconds())
+  @doc """
+  When a seat hold taken now lapses: a little after the checkout opened for
+  it once it commits.
+  """
+  @spec hold_expiry() :: DateTime.t()
+  def hold_expiry do
+    Clock.utc_now()
+    |> DateTime.truncate(:second)
+    |> DateTime.add(Checkout.hold_expiry_seconds())
+  end
 
+  @doc """
+  Holds the seats `create/3` holds on a paid type, until `expires_at`,
+  opening no checkout, and returns `GroupScheduling.book_seat/3`'s result
+  unmapped. For a caller holding one booker's seat on several dates in one
+  transaction of its own (a package, `Tymeslot.BookingSeries.Create`), whose
+  holds carry the `:series_id` and `:series_position` of `meeting_attrs`
+  and share one expiry.
+
+  Options: `:in_outer_transaction`, passed on to `book_seat/3`.
+  """
+  @spec hold_seats(map(), map(), DateTime.t(), keyword()) ::
+          {:ok, GroupScheduling.hold_booking()} | {:error, term()}
+  def hold_seats(
+        meeting_attrs,
+        %{meeting_type: meeting_type} = booking_data,
+        expires_at,
+        opts \\ []
+      ) do
     meeting_attrs
     |> SeatEffects.slot_attrs(meeting_type.name)
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, nil),
       hold: %{expires_at: expires_at},
-      join_only: FixedDates.sessions?(meeting_type)
+      join_only: FixedDates.sessions?(meeting_type),
+      in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end
 
-  # A seat booked inside an embed returns from the checkout marked as such
-  # (`Checkout.create_seat_checkout_session/2`).
-  defp checkout_or_release(meeting, hold, booking_data) do
-    opts = [embedded: Map.get(booking_data, :checkout_from_embed) == true]
+  @doc """
+  Opens the checkout of the committed seat hold `hold` on `meeting` (for a
+  package, its lead). One that cannot be opened releases the hold at once, a
+  package's with all its others, and returns
+  `{:error, {:checkout_failed, reason}}`.
 
+  `embedded: true` for seats booked inside an embed, which return from the
+  checkout marked as such (`Checkout.create_seat_checkout_session/2`).
+  """
+  @spec open_checkout(MeetingSchema.t(), SeatHoldSchema.t(), keyword()) ::
+          {:ok, String.t()} | {:error, {:checkout_failed, term()}}
+  def open_checkout(meeting, hold, opts) do
     case Checkout.create_seat_checkout_session(hold, opts) do
       {:ok, %{checkout_url: url}} ->
         {:ok, url}
@@ -255,17 +288,21 @@ defmodule Tymeslot.Bookings.CreateGroup do
   on a fixed-date type, whose sessions only its host plans. A slot that has
   started takes no seat, on its own meeting or a new one.
 
+  A hold of a package turns all of its holds into seats, or none. Those
+  seats send no confirmation of their own, as any series' seats do not: the
+  caller schedules the series' one (`:series` in the result).
+
   Returns `GroupScheduling.convert_hold/2`'s result: a `{:refused, reason}`
   leaves the webhook's transaction usable, an `{:error, reason}` has rolled
   it back.
   """
   @spec complete_paid_hold(Ecto.UUID.t()) ::
-          {:ok, GroupScheduling.seat_booking()}
+          {:ok, SeatHoldConversion.converted()}
           | {:refused, :slot_full | :already_started | :hold_not_convertible}
           | {:error, term()}
   def complete_paid_hold(hold_id) do
     GroupScheduling.convert_hold(hold_id,
-      on_booked: &schedule_seat_jobs(&1, nil, []),
+      on_booked: &schedule_seat_jobs(&1, nil, emails: is_nil(&1.participant.series_id)),
       new_slot: &late_slot/2
     )
   end

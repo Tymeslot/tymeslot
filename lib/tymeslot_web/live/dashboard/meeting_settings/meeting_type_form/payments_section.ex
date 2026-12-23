@@ -13,6 +13,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
   states, so the stored amount is stated in words, in the account's currency,
   where the price input cannot be rendered. A group type charges the price
   per seat: each booker pays it for every seat they take, guests included.
+  For fixed dates booked as one package (`package`) it is the price of all
+  the dates together, paid once by each booker.
 
   The toggle and price input dispatch `toggle_payment_required` and
   `change_payment_price` events back to the parent form component
@@ -29,6 +31,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
 
   attr :charges_enabled, :boolean, required: true
   attr :group_bookings_enabled, :boolean, required: true
+
+  attr :package, :boolean,
+    default: false,
+    doc: "whether its fixed dates are booked as one package"
+
   attr :requires_email_verification, :boolean, default: false
 
   attr :series_conflict, :string,
@@ -125,7 +132,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
         <.input
           type="number"
           name="meeting_type[price_input]"
-          label={price_label(@group_bookings_enabled, @currency)}
+          label={price_label(@package, @group_bookings_enabled, @currency)}
           value={@payment_price}
           min="0"
           step="0.01"
@@ -163,10 +170,17 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
         :if={@group_bookings_enabled and @payment_required}
         class="mt-1 text-token-sm text-tymeslot-600"
       >
-        {dgettext(
-          "dashboard_meeting_form",
-          "Each booker pays this for every seat they take, guests included."
-        )}
+        {if @package,
+          do:
+            dgettext(
+              "dashboard_meeting_fixed_dates",
+              "Each booker pays this once, for all dates together."
+            ),
+          else:
+            dgettext(
+              "dashboard_meeting_form",
+              "Each booker pays this for every seat they take, guests included."
+            )}
       </p>
 
       <%= for error <- FormValidationHelpers.field_errors(@form_errors, :payment_required) do %>
@@ -176,13 +190,19 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PaymentsSection 
     """
   end
 
-  defp price_label(true = _group, currency) do
+  defp price_label(true = _package, _group, currency) do
+    dgettext("dashboard_meeting_fixed_dates", "Price for the whole package (%{currency})",
+      currency: String.upcase(currency)
+    )
+  end
+
+  defp price_label(false = _package, true = _group, currency) do
     dgettext("dashboard_meeting_form", "Price per seat (%{currency})",
       currency: String.upcase(currency)
     )
   end
 
-  defp price_label(false = _group, currency) do
+  defp price_label(false = _package, false = _group, currency) do
     dgettext("dashboard_meeting_form", "Price (%{currency})", currency: String.upcase(currency))
   end
 

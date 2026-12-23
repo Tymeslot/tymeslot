@@ -21,6 +21,7 @@ defmodule Tymeslot.BookingSeries do
     Create,
     Occurrence,
     Plan,
+    Price,
     Rule,
     SeriesQueries,
     SeriesSchema,
@@ -40,7 +41,8 @@ defmodule Tymeslot.BookingSeries do
   Given a `DateTime`, the series is recurring from that first start and
   `opts[:count]` sets how many sessions it has, and the type must be a
   recurring series type; given a list of starts, it is the flexible series
-  of those sessions.
+  of those sessions or, on a package, all its dates, which the list must
+  name exactly (`Plan.package/3`).
 
   Options: `:count` (recurring only), `:booker_tz` and `:duration_minutes`
   (see `Plan.recurring/4`), and `:now`, `:booker_email` and `:guests` (see
@@ -48,7 +50,11 @@ defmodule Tymeslot.BookingSeries do
   """
   @spec preview(MeetingTypeSchema.t(), DateTime.t() | [DateTime.t()], keyword()) ::
           {:ok, [Occurrence.t()]}
-          | {:error, :invalid_count | :overlapping_starts | :availability_unverifiable}
+          | {:error,
+             :invalid_count
+             | :overlapping_starts
+             | :package_changed
+             | :availability_unverifiable}
   def preview(meeting_type, first_or_starts, opts \\ []) do
     opts =
       Keyword.put_new_lazy(opts, :config, fn ->
@@ -123,6 +129,22 @@ defmodule Tymeslot.BookingSeries do
           {:ok, Cancel.refund_choice()}
           | {:error, :acknowledgement_required | :exceeds_remaining | :invalid_amount}
   defdelegate resolve_refund_choice(payment, params), to: Cancel
+
+  @doc """
+  A series by id with its sessions in order, as `book/3` returns them, for a
+  page that learns of the booking only once its payment lands.
+  """
+  @spec get_booked(String.t()) ::
+          {:ok, %{series: SeriesSchema.t(), meetings: [MeetingSchema.t()]}}
+          | {:error, :not_found}
+  def get_booked(series_id) when is_binary(series_id) do
+    with {:ok, series} <- SeriesQueries.get(series_id),
+         do:
+           {:ok, %{series: series, meetings: series |> occurrences() |> Enum.map(&meeting_of/1)}}
+  end
+
+  defp meeting_of(%ParticipantSchema{meeting: meeting}), do: meeting
+  defp meeting_of(%MeetingSchema{} = meeting), do: meeting
 
   @doc """
   Where a listed meeting sits in its series, `{position, count}`, read from
@@ -316,20 +338,26 @@ defmodule Tymeslot.BookingSeries do
   def reach_days(days, %Date{} = until), do: max(days, Date.diff(until, Clock.utc_today()) + 1)
 
   @doc """
-  What a series of `count` sessions of `meeting_type` costs, in cents: the
-  type's price for each session, as its checkout bills it (one line at the
-  unit price, the session count as its quantity). Nil for a type that takes
-  no payment.
+  What `count` sessions of a meeting type or a booked series cost in all, in
+  cents, nil when nothing is charged. See
+  `Tymeslot.BookingSeries.Price.total_cents/2`.
   """
-  @spec total_cents(map(), pos_integer()) :: pos_integer() | nil
-  def total_cents(%{payment_required: true, price_cents: cents}, count)
-      when is_integer(cents) and cents > 0 and is_integer(count) and count > 0,
-      do: cents * count
+  @spec total_cents(SeriesSchema.t() | map(), pos_integer()) :: pos_integer() | nil
+  defdelegate total_cents(type_or_series, count), to: Price
 
-  def total_cents(_meeting_type, _count), do: nil
+  @doc """
+  The host's default refund for cancelling the `remaining` sessions of a paid
+  series, never more than `payment` has left to refund. See
+  `Tymeslot.BookingSeries.Price.remaining_share_cents/3`.
+  """
+  @spec remaining_share_cents(SeriesSchema.t(), map(), non_neg_integer()) :: non_neg_integer()
+  defdelegate remaining_share_cents(series, payment, remaining), to: Price
 
   defp plan(meeting_type, %DateTime{} = first_start, opts),
     do: Plan.recurring(meeting_type, first_start, Keyword.get(opts, :count), opts)
+
+  defp plan(%{series_mode: :package} = meeting_type, starts, opts) when is_list(starts),
+    do: Plan.package(meeting_type, starts, opts)
 
   defp plan(meeting_type, starts, opts) when is_list(starts),
     do: Plan.flexible(meeting_type, starts, opts)

@@ -23,6 +23,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   """
 
   alias Ecto.Changeset
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Money
@@ -163,15 +164,18 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   refunds are read afresh.
 
   `host_user_id:`, when given, is recorded as who asked, as
-  `request_refund/4` records it.
+  `request_refund/4` records it. `at_most:` caps the refund, in cents, for an
+  attendee owed a share of the payment rather than all of it; `nil` is no cap.
   """
   @spec request_remaining_refund(BookingPaymentSchema.t(), refund_source(), keyword()) ::
           {:ok, RefundSchema.t() | :none} | {:error, refusal()}
   def request_remaining_refund(%BookingPaymentSchema{} = payment, source, opts \\ [])
       when source in @requestable_sources do
-    opts = Keyword.validate!(opts, [:host_user_id])
+    {at_most, opts} =
+      opts |> Keyword.validate!([:host_user_id, :at_most]) |> Keyword.pop(:at_most)
+
     remaining = RefundedTotal.refundable_cents(payment, RefundQueries.pending_cents(payment.id))
-    request_remaining(payment, remaining, source, refusal(payment), opts)
+    request_remaining(payment, capped(remaining, at_most), source, refusal(payment), opts)
   end
 
   @doc """
@@ -182,14 +186,26 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   since the caller last read the payment is accounted for rather than
   refused. Another host's payment, or one that does not exist, is
   `{:error, :not_found}`.
+
+  `at_most:` is a function of the locked payment giving the cap
+  `request_remaining_refund/3` takes.
   """
-  @spec request_remaining_refund_locked(Ecto.UUID.t(), integer(), refund_source()) ::
+  @spec request_remaining_refund_locked(Ecto.UUID.t(), integer(), refund_source(), keyword()) ::
           {:ok, RefundSchema.t() | :none} | {:error, refusal()}
-  def request_remaining_refund_locked(payment_id, host_user_id, source)
+  def request_remaining_refund_locked(payment_id, host_user_id, source, opts \\ [])
       when is_integer(host_user_id) do
-    with {:ok, payment} <- lock(payment_id, host_user_id),
-         do: request_remaining_refund(payment, source, host_user_id: host_user_id)
+    at_most = Keyword.get(opts, :at_most, fn _payment -> nil end)
+
+    with {:ok, payment} <- lock(payment_id, host_user_id) do
+      request_remaining_refund(payment, source,
+        host_user_id: host_user_id,
+        at_most: at_most.(payment)
+      )
+    end
   end
+
+  defp capped(cents, nil), do: cents
+  defp capped(cents, at_most), do: min(cents, at_most)
 
   defp request_remaining(_payment, remaining, _source, _refusal, _opts) when remaining <= 0,
     do: {:ok, :none}
@@ -326,18 +342,18 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   @doc """
   What a host's cancellation of one booking refunds by default: the
   remaining balance, or, when the payment paid for a whole series, one
-  session's price (`unit_price_cents` snapshotted on the series), capped at
-  what remains. A series payment whose series is gone falls back to the
-  remaining balance.
+  session's share of it (`Price.remaining_share_cents/3`). A series payment
+  whose series is gone falls back to the remaining balance.
   """
   @spec default_cancellation_refund_cents(BookingPaymentSchema.t()) :: non_neg_integer()
   def default_cancellation_refund_cents(%BookingPaymentSchema{series_id: id} = payment)
       when is_binary(id) do
-    remaining = refundable_remaining_cents(payment)
-
     case Repo.preload(payment, :series).series do
-      %{unit_price_cents: unit} when is_integer(unit) and unit > 0 -> min(unit, remaining)
-      _gone -> remaining
+      %{unit_price_cents: unit} = series when is_integer(unit) and unit > 0 ->
+        Price.remaining_share_cents(series, payment, 1)
+
+      _gone ->
+        refundable_remaining_cents(payment)
     end
   end
 

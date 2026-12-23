@@ -10,7 +10,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
   links (`Tymeslot.Emails.Shared.SeriesSessions`). The booker's copy carries
   one calendar file cancelling each of them on its own UID, one revision
   above its invitation, as `AppointmentCancellation` does for one meeting;
-  the organiser's carries none.
+  the organiser's carries none. The dates of a package are worded as such.
   """
 
   import Swoosh.Email
@@ -48,7 +48,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
       #{Text.centered_text(dgettext("emails_booking_series", "Would you like to book another time?"), padding: "24px 0 10px 0")}
       #{Buttons.action_button(:confirmed, dgettext("emails_booking_series", "Book another time"), booking_url(details), full_width: true)}
 
-      #{Text.system_footer_note(calendar_note())}
+      #{Text.system_footer_note(calendar_note(details))}
       """
 
       organizer_details =
@@ -108,12 +108,43 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
     end)
   end
 
+  defguardp is_package(details) when details.series.mode == :package
+
+  defp attendee_subject(details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "%{count} date of your package cancelled",
+      "%{count} dates of your package cancelled",
+      details.count
+    )
+  end
+
   defp attendee_subject(details) do
     dngettext(
       "emails_booking_series",
       "%{count} session cancelled",
       "%{count} sessions cancelled",
       details.count
+    )
+  end
+
+  defp organizer_subject(%{cancelled_by: :organizer} = details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "You cancelled %{count} date of the package %{attendee} booked",
+      "You cancelled %{count} dates of the package %{attendee} booked",
+      details.count,
+      attendee: details.attendee_name
+    )
+  end
+
+  defp organizer_subject(details) when is_package(details) do
+    dngettext(
+      "emails_booking_series",
+      "%{attendee} cancelled %{count} date of their package",
+      "%{attendee} cancelled %{count} dates of their package",
+      details.count,
+      attendee: details.attendee_name
     )
   end
 
@@ -137,6 +168,22 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
     )
   end
 
+  defp attendee_intro(%{cancelled_by: :organizer} = details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "Hi %{name}, I'm sorry, but I've had to cancel your package. These are the dates that won't take place for you.",
+      name: details.attendee_name
+    )
+  end
+
+  defp attendee_intro(details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "Hi %{name}, your package is cancelled with the dates below, as you asked. There is nothing more you need to do.",
+      name: details.attendee_name
+    )
+  end
+
   defp attendee_intro(%{cancelled_by: :organizer} = details) do
     dgettext(
       "emails_booking_series",
@@ -150,6 +197,22 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
       "emails_booking_series",
       "Hi %{name}, the sessions below are cancelled, as you asked. There is nothing more you need to do.",
       name: details.attendee_name
+    )
+  end
+
+  defp organizer_intro(%{cancelled_by: :organizer} = details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "You cancelled %{attendee}'s booking of the dates below. %{attendee} has been told. The dates themselves stay in your calendar.",
+      attendee: details.attendee_name
+    )
+  end
+
+  defp organizer_intro(details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "%{attendee} cancelled their booking of the dates below. The dates themselves stay in your calendar.",
+      attendee: details.attendee_name
     )
   end
 
@@ -169,7 +232,14 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
     )
   end
 
-  defp calendar_note do
+  defp calendar_note(details) when is_package(details) do
+    dgettext(
+      "emails_booking_series",
+      "If you added these dates to your calendar, the attached file removes them there."
+    )
+  end
+
+  defp calendar_note(_details) do
     dgettext(
       "emails_booking_series",
       "If you added these sessions to your calendar, the attached file removes them there."
@@ -195,7 +265,7 @@ defmodule Tymeslot.Emails.Templates.SeriesCancellation do
     #{dgettext("emails_booking_series", "Would you like to book another time?")}
     #{booking_url(details)}
 
-    #{calendar_note()}
+    #{calendar_note(details)}
 
     #{details.organizer_name}
     """
