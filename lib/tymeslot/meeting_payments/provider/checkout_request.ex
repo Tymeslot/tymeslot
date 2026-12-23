@@ -8,7 +8,9 @@ defmodule Tymeslot.MeetingPayments.Provider.CheckoutRequest do
   be traced to its booking before the checkout's own event has arrived.
   `intent` is the kind and id of what is paid for, which the provider
   derives its idempotency key from. `locale` is the attendee's, in
-  Tymeslot's own codes.
+  Tymeslot's own codes. `slow_methods?` is false when the start is too near
+  for a payment that takes days to settle (`PaymentTiming`): the provider
+  then leaves out its bank debits, vouchers and the like.
   """
 
   @enforce_keys [
@@ -22,6 +24,7 @@ defmodule Tymeslot.MeetingPayments.Provider.CheckoutRequest do
     :currency,
     :application_fee_cents,
     :customer_email,
+    :slow_methods?,
     :expires_at,
     :success_url,
     :cancel_url
@@ -39,6 +42,7 @@ defmodule Tymeslot.MeetingPayments.Provider.CheckoutRequest do
           currency: String.t(),
           application_fee_cents: non_neg_integer(),
           customer_email: String.t() | nil,
+          slow_methods?: boolean(),
           expires_at: DateTime.t(),
           success_url: String.t(),
           cancel_url: String.t(),

@@ -18,8 +18,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
       its slot still has room for all its seats and is open to bookings,
       on a new meeting if nobody holds the slot any more.
     * No room for the seats, a closed registration a lapsed hold meets, a
-      hold whose meeting the host cancelled, or a host whose account is
-      pending deletion: the payment is recorded paid, the hold released as
+      hold whose meeting the host cancelled, one whose meeting has started
+      (`PaymentTiming.too_late?/1`), or a host whose account is pending
+      deletion: the payment is recorded paid, the hold released as
       failed, its meeting settled (`SeatRelease.settle_after_hold/1`), and
       a refund of all of it recorded in the same transaction
       (`Refunds.request_remaining_refund/2`). A disputed payment's refund is
@@ -133,8 +134,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted do
       {:refuse, :host_pending_deletion, _host} ->
         refund(locked, event_id, checkout, :host_pending_deletion)
 
-      {:refused, :slot_full} ->
-        refund(locked, event_id, checkout, :slot_full)
+      {:refused, cause} when cause in [:slot_full, :already_started] ->
+        refund(locked, event_id, checkout, cause)
 
       {:refused, :hold_not_convertible} ->
         refund_unless_converted(locked, event_id, checkout)

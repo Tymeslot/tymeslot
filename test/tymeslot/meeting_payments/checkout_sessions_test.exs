@@ -8,6 +8,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Stripe.Error, as: StripeError
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
@@ -18,6 +19,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Themes.Catalog
   alias TymeslotWeb.Endpoint
 
@@ -359,6 +361,40 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
     end
   end
 
+  describe "payment methods that take days to settle" do
+    @slow_methods ~w(acss_debit au_becs_debit bacs_debit nz_bank_account sepa_debit
+                     us_bank_account boleto konbini multibanco oxxo pay_by_bank)
+
+    setup do
+      now = ~U[2027-03-01 09:00:00Z]
+      ClockHelpers.freeze_clock(now)
+      two_weeks = DateTime.add(now, 14, :day)
+
+      %{two_weeks: two_weeks, later: DateTime.add(two_weeks, 1, :minute)}
+    end
+
+    test "are left out of the checkout of a meeting within 14 days", ctx do
+      assert excluded_for_booking(ctx, ctx.two_weeks) == @slow_methods
+    end
+
+    test "are offered for a meeting more than 14 days away", ctx do
+      assert excluded_for_booking(ctx, ctx.later) == nil
+    end
+
+    test "are left out for a series whose first session alone is within 14 days", ctx do
+      assert excluded_for_series(ctx, ctx.two_weeks) == @slow_methods
+    end
+
+    test "are offered for a series starting more than 14 days away", ctx do
+      assert excluded_for_series(ctx, ctx.later) == nil
+    end
+
+    test "are left out for a group seat within 14 days, and offered for a later one", ctx do
+      assert excluded_for_seat(ctx, ctx.two_weeks) == @slow_methods
+      assert excluded_for_seat(ctx, ctx.later) == nil
+    end
+  end
+
   describe "Stripe return URLs" do
     # Stripe keeps these URLs on every Checkout Session it creates, so a
     # session opened before a deploy still returns to them after it. Their
@@ -507,5 +543,80 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       # No Stripe stub: any request fails the test.
       assert :ok = CheckoutSessions.abandon_checkout(meeting.id)
     end
+  end
+
+  defp excluded_for_booking(ctx, start_time) do
+    meeting = held_meeting(ctx, start_time)
+    excluded(fn -> CheckoutSessions.create_session_for_booking(meeting) end)
+  end
+
+  defp excluded_for_series(ctx, start_time) do
+    series =
+      insert(:booking_series,
+        organizer_user: nil,
+        organizer_user_id: ctx.user.id,
+        unit_price_cents: 5000
+      )
+
+    for position <- 1..2 do
+      held_meeting(ctx, DateTime.add(start_time, 7 * (position - 1), :day),
+        series_id: series.id,
+        series_position: position
+      )
+    end
+
+    excluded(fn -> CheckoutSessions.create_session_for_series(series) end)
+  end
+
+  defp excluded_for_seat(ctx, start_time) do
+    meeting =
+      insert(:group_meeting,
+        organizer_user_id: ctx.user.id,
+        meeting_type_ref: ctx.meeting_type,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 30, :minute),
+        capacity: 4,
+        status: :awaiting_payment
+      )
+
+    hold =
+      insert(:seat_hold,
+        meeting: meeting,
+        email: "seat@example.com",
+        expires_at: DateTime.add(Clock.utc_now(), 35, :minute)
+      )
+
+    excluded(fn -> CheckoutSessions.create_session_for_seat_hold(hold) end)
+  end
+
+  defp held_meeting(ctx, start_time, attrs \\ []) do
+    insert(
+      :meeting,
+      [
+        organizer_user_id: ctx.user.id,
+        meeting_type_ref: ctx.meeting_type,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 30, :minute),
+        status: :awaiting_payment
+      ] ++ attrs
+    )
+  end
+
+  # The methods the checkout `open` sends asks Stripe to leave out, nil when
+  # it asks for none.
+  defp excluded(open) do
+    session_id = "cs_EXCLUDED_#{System.unique_integer([:positive])}"
+
+    StripeStub.expect(
+      :create_checkout_session,
+      StripeFixtures.object("checkout_session_payment", %{
+        "id" => session_id,
+        "url" => "https://checkout.stripe.com/#{session_id}"
+      })
+    )
+
+    assert {:ok, _result} = open.()
+    %{form: form} = :create_checkout_session |> StripeStub.requests() |> List.last()
+    form["excluded_payment_method_types"]
   end
 end

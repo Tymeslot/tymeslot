@@ -22,8 +22,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
       schedule lock (`Scheduling.reinstate_with_conflict_check/2`). One slot
       taken reinstates none, and a refund of the whole payment is recorded
       (`Refunds.request_remaining_refund/2`).
-    * A host whose account is pending deletion takes no booking: every
-      session is left expired and the payment refunded in full.
+    * A series whose first session has started (`PaymentTiming.too_late?/1`)
+      is refused whole, later sessions included: every session is left
+      expired and the payment refunded in full.
+    * A host whose account is pending deletion takes no booking: refused the
+      same way.
     * Some sessions released while the rest were held: the series cannot
       go ahead whole, so the held sessions are expired and the payment
       refunded in full, as for a refused booking.
@@ -90,10 +93,10 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
     :ok
   end
 
-  defp settle_outcome({:ok, {:refused, paid, first}}, checkout, meta) do
+  defp settle_outcome({:ok, {:refused, reason, paid, first}}, checkout, meta) do
     Logger.warning(
-      "checkout.session.completed: series refused (host pending deletion, sessions released or series gone), refund scheduled",
-      meta
+      "checkout.session.completed: series refused, refund scheduled",
+      [reason: reason] ++ meta
     )
 
     PaymentCompletion.backfill_charge_id(paid, checkout)
@@ -182,6 +185,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
 
   defp settle(series, [first | _rest] = meetings, payment, {event_id, checkout, slot}) do
     with {:proceed, transition} <- check_transition(meetings, payment),
+         :ok <- PaymentCompletion.start_ahead(first),
          :ok <- PaymentCompletion.host_accepting(first),
          :ok <- slot_checked(transition, slot),
          {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
@@ -190,8 +194,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
       {:ok, {transition, paid, {series, confirmed}, pending}}
     else
       :no_op -> {:ok, :no_op}
-      {:refuse, :sessions_released} -> refuse(payment, meetings, event_id, checkout)
-      {:refuse, :host_pending_deletion, _meeting} -> refuse(payment, meetings, event_id, checkout)
+      {:refuse, reason, _first} -> refuse(payment, meetings, event_id, checkout, reason)
       {:error, _reason} = error -> error
     end
   end
@@ -256,7 +259,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
         {:proceed, :recovered}
 
       held != [] and Enum.all?(others, &MeetingState.released_status?(&1.status)) ->
-        {:refuse, :sessions_released}
+        {:refuse, :sessions_released, hd(meetings)}
 
       true ->
         :no_op
@@ -269,11 +272,11 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
   # Recorded paid, as it truly was, every session still held expired (one
   # already released keeps its status), and a refund of the whole payment
   # recorded in this transaction.
-  defp refuse(payment, meetings, event_id, checkout) do
+  defp refuse(payment, meetings, event_id, checkout, reason) do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, [first | _rest]} <- expire_all(meetings),
          {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
-      {:ok, {:refused, paid, first}}
+      {:ok, {:refused, reason, paid, first}}
     end
   end
 
@@ -283,7 +286,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeriesCheckoutCompleted do
        when status in [:pending, :failed] do
     with {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),
          {:ok, _refund} <- Refunds.request_remaining_refund(paid, :late_payment) do
-      {:ok, {:refused, paid, nil}}
+      {:ok, {:refused, :series_missing, paid, nil}}
     end
   end
 

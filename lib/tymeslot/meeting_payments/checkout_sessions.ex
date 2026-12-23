@@ -32,6 +32,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
     BookingPaymentSchema,
     ConnectAccountQueries,
     Currency,
+    PaymentTiming,
     Providers,
     SeatPaymentQueries
   }
@@ -400,6 +401,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessions do
       currency: account.default_currency,
       application_fee_cents: context.fee_cents,
       customer_email: attendee.email,
+      slow_methods?: PaymentTiming.slow_methods_fit?(checkout.meeting),
       locale: attendee.locale,
       expires_at: session_expires_at(),
       success_url: success_url(slug, checkout.return) <> embed_marker(checkout),

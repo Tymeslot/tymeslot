@@ -211,7 +211,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
         set: [start_time: past, end_time: DateTime.add(past, 30, :minute)]
       )
 
-      assert_refused(ctx.hold)
+      assert_refused(ctx.hold, :already_started)
     end
 
     defp assert_booked(hold) do
@@ -223,8 +223,8 @@ defmodule Tymeslot.Meetings.GroupSchedulingConvertHoldTest do
       assert Repo.get!(MeetingSchema, booking.meeting.id).status == :confirmed
     end
 
-    defp assert_refused(hold) do
-      assert {:ok, {:refused, :slot_full}} =
+    defp assert_refused(hold, reason \\ :slot_full) do
+      assert {:ok, {:refused, ^reason}} =
                Repo.transaction(fn -> CreateGroup.complete_paid_hold(hold.id) end)
 
       assert %{status: :released, participant_id: nil} = SeatHolds.get(hold.id)

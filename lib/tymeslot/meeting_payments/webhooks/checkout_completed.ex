@@ -27,11 +27,14 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
 
   A host whose account is pending deletion takes no booking: a checkout
   completed for one leaves the meeting expired and its payment refunded in
-  full the same way. So is a payment whose meeting no longer exists,
-  because its host's account has been deleted since the checkout opened,
-  and one whose booking was released before its payment was recorded (the
-  host cancelled it while its checkout was open, say): that booking stays
-  as it is, and is never reinstated the way an expired one can be.
+  full the same way. So does one completed once the meeting has started
+  (`PaymentTiming.too_late?/1`), as a bank debit settling days later can be,
+  whether the meeting was still held or had expired. So is a payment whose
+  meeting no longer exists, because its host's account has been deleted since
+  the checkout opened, and one whose booking was released before its payment
+  was recorded (the host cancelled it while its checkout was open, say): that
+  booking stays as it is, and is never reinstated the way an expired one can
+  be.
 
   The booking is resolved through `PaymentLookup.find_for_checkout/1`, which
   ignores events from any account other than the one the booking was charged
@@ -242,9 +245,9 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
     PaymentCompletion.backfill_charge_id(paid, checkout)
   end
 
-  # `reason` is `:host_pending_deletion`, or `:released` for a booking
-  # released before its payment was recorded. The waiting attendee is told
-  # the booking will not go ahead.
+  # `reason` is `:host_pending_deletion`, `:already_started`, or `:released`
+  # for a booking released before its payment was recorded. The waiting
+  # attendee is told the booking will not go ahead.
   defp after_refusal(reason, paid, meeting, event_id, checkout) do
     Logger.warning(
       "checkout.session.completed: booking refused and refund scheduled",
@@ -308,6 +311,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted do
   defp run_in_transaction(payment, event_id, checkout, slot) do
     with {:ok, meeting} <- lock_meeting(payment.meeting_id),
          {:proceed, transition} <- check_transition(meeting, payment),
+         :ok <- PaymentCompletion.start_ahead(meeting),
          :ok <- PaymentCompletion.host_accepting(meeting),
          :ok <- slot_checked(transition, slot),
          {:ok, paid} <- PaymentCompletion.mark_paid(payment, event_id, checkout),

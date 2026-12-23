@@ -252,7 +252,8 @@ defmodule Tymeslot.Bookings.CreateGroup do
   A hold whose meeting lapsed before the payment landed takes the slot
   again where it still has room, on a new meeting when nobody holds it while
   its type would take the booking now and the slot has not started; never
-  on a fixed-date type, whose sessions only its host plans.
+  on a fixed-date type, whose sessions only its host plans. A slot that has
+  started takes no seat, on its own meeting or a new one.
 
   Returns `GroupScheduling.convert_hold/2`'s result: a `{:refused, reason}`
   leaves the webhook's transaction usable, an `{:error, reason}` has rolled
@@ -260,7 +261,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   """
   @spec complete_paid_hold(Ecto.UUID.t()) ::
           {:ok, GroupScheduling.seat_booking()}
-          | {:refused, :slot_full | :hold_not_convertible}
+          | {:refused, :slot_full | :already_started | :hold_not_convertible}
           | {:error, term()}
   def complete_paid_hold(hold_id) do
     GroupScheduling.convert_hold(hold_id,
