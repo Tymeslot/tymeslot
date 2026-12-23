@@ -10,7 +10,9 @@ defmodule TymeslotWeb.Themes.Shared.ChoicesInUrl do
   the meeting type, length, day, time and timezone, a mark of a package's
   dates, and on a paged journey the moment on screen. The patch replaces the history entry rather than
   adding one, so Back still leaves the page, and inside an embed it changes
-  the iframe's URL alone, never the parent page's.
+  the iframe's URL alone, never the parent page's. A page waiting for its
+  payment carries a reference to the wait too, which a reconnect resumes
+  (`PaymentWait`), until the wait ends.
 
   A patch runs `handle_params/3` again, which would apply the URL from the
   start: the route's entry moment again, its facts entered again (a fresh

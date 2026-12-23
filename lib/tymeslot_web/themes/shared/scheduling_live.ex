@@ -112,8 +112,10 @@ defmodule TymeslotWeb.Themes.Shared.SchedulingLive do
         socket =
           socket
           |> assign(:journey, __journey__())
-          |> TymeslotWeb.Themes.Shared.LiveHelpers.Mount.mount_scheduling_view(params)
           |> TymeslotWeb.Themes.Shared.LiveHelpers.Tracking.assign_tracking(params)
+          # After the URL's tags: a payment wait it resumes puts back the
+          # ones its booking stored.
+          |> TymeslotWeb.Themes.Shared.LiveHelpers.Mount.mount_scheduling_view(params)
 
         {:ok, socket}
       end

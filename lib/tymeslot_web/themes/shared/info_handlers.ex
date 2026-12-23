@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.LiveHelpers.Mount
   alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -623,12 +624,17 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   can try again, and stop listening for that meeting's payment broadcasts.
   A held group seat's `:expired` comes on its hold's topic, and ends its
   wait the same way (`Runtime.forget_payment_wait/1` forgets the hold too).
+  A page that found the wait again after a reconnect (`PaymentWait`) has not
+  been through the steps before it, so it arrives on the choices its URL kept
+  (`LiveHelpers.Mount.arrive/2`).
   """
   @spec handle_payment_expired(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_payment_expired(socket) do
     case socket.assigns do
       %{current_state: :awaiting_payment, awaiting_payment_meeting: %{}} ->
+        resumed_params = socket.assigns[:resumed_payment_params]
+
         socket =
           socket
           |> Runtime.forget_payment_wait()
@@ -638,12 +644,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
             dgettext("booking", "Payment was cancelled. Please try booking again.")
           )
 
-        {:noreply,
-         Runtime.transition_to(
-           socket,
-           Progress.moment_for(socket.assigns.journey, :attendee),
-           %{}
-         )}
+        {:noreply, return_to_attendee(socket, resumed_params)}
 
       # As with `:paid`, only the wait ends on an expiry: a broadcast repeated
       # once the page has moved on (a later booking, its confirmation) moves
@@ -652,6 +653,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         {:noreply, socket}
     end
   end
+
+  defp return_to_attendee(socket, nil) do
+    Runtime.transition_to(
+      socket,
+      Progress.moment_for(socket.assigns.journey, :attendee),
+      %{}
+    )
+  end
+
+  defp return_to_attendee(socket, resumed_params), do: Mount.arrive(socket, resumed_params)
 
   @doc """
   Ignores a message the scheduling LiveView has no clause for.

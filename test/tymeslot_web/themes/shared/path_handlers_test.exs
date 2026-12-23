@@ -332,6 +332,30 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlersTest do
       end
     end
 
+    # A reconnect finds the payment by the reference, and lands on the choices
+    # when it has lapsed; the confirmation keeps neither.
+    test "keeps the choices beside a payment wait's reference, only while it waits" do
+      held = %{"embed" => "1", "date" => "2027-03-12", "step" => "booking"}
+
+      socket = fn state, query ->
+        %Phoenix.LiveView.Socket{
+          assigns: %{
+            live_action: :schedule,
+            journey: classic_journey(),
+            current_state: state,
+            payment_token: "wait-tok",
+            page_query_params: query
+          }
+        }
+      end
+
+      waiting = Map.put(held, "payment_token", "wait-tok")
+
+      assert PathHandlers.choices_query(socket.(:awaiting_payment, held)) == waiting
+      assert PathHandlers.choices_query(socket.(:awaiting_payment, waiting)) == waiting
+      assert PathHandlers.choices_query(socket.(:confirmation, waiting)) == %{"embed" => "1"}
+    end
+
     # The booking spent the invitation; the address bar is copied and kept
     # in history.
     test "keeps the invitation token before the confirmation and drops it there" do

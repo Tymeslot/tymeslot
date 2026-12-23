@@ -31,7 +31,8 @@ defmodule Tymeslot.SignedTokenTest do
     booking_preview: "booking owner preview",
     cursor_page: "cursor-page:v1",
     slack_oauth_state: "slack_oauth_state",
-    stripe_connect_state: "stripe_connect_state"
+    stripe_connect_state: "stripe_connect_state",
+    payment_wait: "embedded payment wait"
   }
 
   @lifetimes %{
@@ -41,7 +42,8 @@ defmodule Tymeslot.SignedTokenTest do
     booking_preview: 3600,
     cursor_page: :infinity,
     slack_oauth_state: 600,
-    stripe_connect_state: 86_400
+    stripe_connect_state: 86_400,
+    payment_wait: 3600
   }
 
   describe "purposes" do
