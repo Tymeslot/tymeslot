@@ -12,15 +12,17 @@ import { fileURLToPath } from 'url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-// Load and execute embed.js once. The IIFE sets window.TymeslotBooking.
-beforeAll(() => {
+function loadEmbedScript() {
   const src = readFileSync(
     resolve(__dirname, '../embed.js'),
     'utf-8'
   )
   // eslint-disable-next-line no-eval
   eval(src)
-})
+}
+
+// Load and execute embed.js once. The IIFE sets window.TymeslotBooking.
+beforeAll(loadEmbedScript)
 
 beforeEach(() => {
   document.body.innerHTML = ''
@@ -1806,6 +1808,24 @@ describe('booking success message', () => {
     expect(ackSpy).not.toHaveBeenCalled()
     expect(onSuccess).not.toHaveBeenCalled()
     expect(assignSpy).not.toHaveBeenCalled()
+  })
+
+  test('calls onSuccess once when a second snippet loaded the script again', async () => {
+    const firstCopy = window.TymeslotBooking
+    try {
+      loadEmbedScript()
+      const onSuccess = vi.fn()
+      window.tymeslotSettings = { onSuccess }
+
+      postSuccess({ data: {}, redirectUrl: 'https://host.example/' })
+      await flush()
+
+      expect(onSuccess).toHaveBeenCalledTimes(1)
+      expect(ackSpy).toHaveBeenCalledTimes(1)
+      expect(assignSpy).toHaveBeenCalledTimes(1)
+    } finally {
+      window.TymeslotBooking = firstCopy
+    }
   })
 
   test('waits for a Promise from onSuccess before redirecting', async () => {

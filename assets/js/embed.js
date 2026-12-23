@@ -441,7 +441,9 @@
    *
    * Once a booking is confirmed, the embedded page (the BookingSuccess hook)
    * posts {type: 'tymeslot-booking-success', data, redirectUrl}. Accepted only
-   * from Tymeslot's origin and from an iframe this script created. The page
+   * from Tymeslot's origin and from an iframe this copy of the script created:
+   * every snippet brings its own script tag, so a page with two embeds runs the
+   * script twice, and one booking must reach onSuccess once. The page
    * is answered with an ack, so it does not redirect the top window itself;
    * then the host's `window.tymeslotSettings.onSuccess(data)` runs (a Promise
    * it returns is awaited for up to SUCCESS_CALLBACK_TIMEOUT_MS, so analytics
@@ -450,10 +452,12 @@
    */
   var SUCCESS_CALLBACK_TIMEOUT_MS = 2000;
 
+  const createdIframes = new WeakSet();
+
   function isOwnIframe(source) {
     var iframes = document.querySelectorAll('iframe[title="Booking Widget"]');
     for (var i = 0; i < iframes.length; i++) {
-      if (iframes[i].contentWindow === source) return true;
+      if (iframes[i].contentWindow === source) return createdIframes.has(iframes[i]);
     }
     return false;
   }
@@ -505,6 +509,7 @@
    */
   function createBookingIframe(username, options = {}) {
     const iframe = document.createElement('iframe');
+    createdIframes.add(iframe);
     const base = BASE_URL.replace(/\/$/, '');
     const url = new URL(`${base}/${bookingPath(username, options.meetingType)}`);
     
