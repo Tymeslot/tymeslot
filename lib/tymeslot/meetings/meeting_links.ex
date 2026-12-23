@@ -31,6 +31,7 @@ defmodule Tymeslot.Meetings.MeetingLinks do
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.MeetingTypes.BookerChanges
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Utils.UrlBuilder
@@ -99,18 +100,19 @@ defmodule Tymeslot.Meetings.MeetingLinks do
 
   @doc """
   `links`, a map or the meeting itself, as offered to `meeting`'s booker for
-  changing it: unchanged, or with `reschedule_url` and `cancel_url` nil when
-  its meeting type leaves changes to the host
-  (`Tymeslot.MeetingTypes.BookerChanges`), since the pages they open would
-  refuse. The emails that offer them as a way to change the booking apply
-  this; a host's request for a new time (`Tymeslot.Bookings.RescheduleRequest`)
-  does not, as its link is how the booker answers.
+  changing it: unchanged, or without those whose page would refuse because its
+  meeting type leaves changes to the host
+  (`Tymeslot.MeetingTypes.BookerChanges`). `cancel_url` is then nil, and so is
+  `reschedule_url` unless the host asked for a new time
+  (`MeetingState.awaiting_new_time?/1`), which the booker answers through it.
   """
   @spec offered_to_booker(map(), map()) :: map()
   def offered_to_booker(links, meeting) when is_map(links) do
-    if BookerChanges.allowed?(meeting),
-      do: links,
-      else: Map.merge(links, %{reschedule_url: nil, cancel_url: nil})
+    cond do
+      BookerChanges.allowed?(meeting) -> links
+      MeetingState.awaiting_new_time?(meeting) -> Map.merge(links, %{cancel_url: nil})
+      true -> Map.merge(links, %{reschedule_url: nil, cancel_url: nil})
+    end
   end
 
   @doc """
