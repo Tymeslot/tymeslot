@@ -11,6 +11,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   - persistence of the resulting calendar UID / provider event-id mapping back
     onto the meeting, and deletion of an event whose mapping cannot be kept
     (both in `Tymeslot.Meetings.CalendarEventMapping`),
+  - replacing a video room that went with a missing event
+    (`Tymeslot.Meetings.MissingEventRoom`),
   - sending an error notification to the calendar owner on persistent create
     failures. A change to an existing event that is given up on is reported by
     the worker (`Tymeslot.Meetings.CalendarChangeFailure`).
@@ -39,6 +41,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.MissingEventRoom
   require Logger
 
   @doc """
@@ -265,8 +268,10 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     # Created as a first create would be, with the room its calendar carries
     # and in the booking's own calendar, since this may be the booking's first
     # event: an update that ran before the create finds nothing to update.
+    # A room that was the missing event is gone too (`MissingEventRoom`).
     create_data =
-      event_data
+      meeting
+      |> MissingEventRoom.event_data(event_data)
       |> Map.merge(MeetingProvisioning.booking_event_video_fields(meeting))
       |> CalendarEventMapping.with_creation_key(meeting)
 
@@ -378,7 +383,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # take, and one that ran first found no event. It is asked for again here, now
   # that the meeting carries the event it is to delete.
   defp keep_created_event(meeting, created) do
-    with :ok <- CalendarEventMapping.persist_or_compensate(meeting, created),
+    with :ok <- MissingEventRoom.record(meeting, created),
          {:ok, current} <- MeetingQueries.get_meeting(meeting.id) do
       unless MeetingState.expects_calendar_event?(current) do
         Logger.info("Meeting no longer expects the calendar event just created, deleting it",

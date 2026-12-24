@@ -93,22 +93,46 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
     cond do
       not standing?(meeting) -> :unchanged
       just_made?(meeting) -> Repo.rollback(:meeting_not_found)
-      true -> let_go(meeting)
+      true -> replace_room(meeting)
     end
+  end
+
+  defp replace_room(meeting) do
+    case let_go(meeting) do
+      {:ok, cleared} -> {:replaced, cleared}
+      {:error, reason} -> Repo.rollback(reason)
+    end
+  end
+
+  @doc """
+  Clears a room that is gone off `meeting`, and queues the making of another,
+  whose link is then sent to whoever was told of the meeting. A booking that
+  is over or was called off, or whose integration was disconnected, gets no
+  other room.
+
+  For a caller holding the meeting's row lock, in a transaction it rolls back
+  on an error.
+  """
+  @spec let_go(MeetingSchema.t()) ::
+          {:ok, MeetingSchema.t()} | {:error, :replacement_not_queued}
+  def let_go(%MeetingSchema{} = meeting) do
+    if not is_nil(meeting.video_integration_id) and standing?(meeting),
+      do: clear_and_requeue(meeting),
+      else: written(MeetingQueries.clear_video_room(meeting))
   end
 
   # `video_room_created_at` stays, which tells the attachment that the link it
   # sends replaces an earlier one. The mark set here is what makes it send it.
-  defp let_go(meeting) do
+  defp clear_and_requeue(meeting) do
     changes = %{announced_without_link_at: DateTime.truncate(Clock.utc_now(), :second)}
 
-    with {:ok, cleared} <- MeetingQueries.clear_video_room(meeting, changes),
-         :ok <- VideoRoomWorker.schedule_video_room_creation(meeting.id) do
-      {:replaced, cleared}
-    else
-      {:error, _not_written} -> Repo.rollback(:replacement_not_queued)
-    end
+    with {:ok, cleared} <- written(MeetingQueries.clear_video_room(meeting, changes)),
+         :ok <- written(VideoRoomWorker.schedule_video_room_creation(meeting.id)),
+         do: {:ok, cleared}
   end
+
+  defp written({:error, _not_written}), do: {:error, :replacement_not_queued}
+  defp written(written), do: written
 
   defp settle({:ok, {:replaced, meeting}}, _meeting_id) do
     Logger.warning("Booking's video room was deleted at its provider, making a new one",
