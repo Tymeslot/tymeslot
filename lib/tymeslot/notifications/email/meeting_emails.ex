@@ -302,7 +302,9 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   # `process_email_results/4`. `reminders_sent` is instead marked as soon as
   # dispatch succeeds — actual per-recipient delivery is now Oban's job to
   # retry, not this job's. The live participants' guests are reminded inline,
-  # as on a solo meeting, each stamped per offset so a retry skips them.
+  # as on a solo meeting, each stamped per offset so a retry skips them, and
+  # only after that mark: a run that stops among them must not remind the
+  # organiser again.
   defp send_reminder_emails(meeting, reminder_value, reminder_unit) do
     Logger.info("Sending reminder emails", meeting_id: meeting.id)
 
@@ -316,8 +318,6 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
              reminder_unit
            ) do
         :ok ->
-          guests = remind_guests(meeting, reminder_value, reminder_unit)
-
           with :ok <-
                  update_email_sent_flags(
                    meeting,
@@ -332,7 +332,7 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
               participant_count: length(participants)
             )
 
-            guests
+            remind_guests(meeting, reminder_value, reminder_unit)
           end
 
         {:error, reason} ->
@@ -384,6 +384,16 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
         {:ok, :skipped}
       end
 
+    # Recorded before the guests are written to, so a run that stops among them
+    # does not remind the participants a second time.
+    participants =
+      process_email_results(
+        meeting,
+        organizer_result,
+        attendee_result,
+        {:reminder, reminder_value, reminder_unit}
+      )
+
     # Guests are reminded from inside this function, so they inherit its
     # guards: a reminder for a meeting that has already started, or whose slot
     # was voided, never reaches a guest either. Each guest is stamped for this
@@ -392,14 +402,6 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
     # persisted whatever becomes of the guests.
     guests =
       GuestEmails.send_reminders(meeting, appointment_details, reminder_value, reminder_unit)
-
-    participants =
-      process_email_results(
-        meeting,
-        organizer_result,
-        attendee_result,
-        {:reminder, reminder_value, reminder_unit}
-      )
 
     DeliveryOutcome.combine("reminder", [meeting_id: meeting.id], [participants, guests])
   end
