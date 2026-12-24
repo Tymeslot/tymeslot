@@ -6,7 +6,8 @@ defmodule Tymeslot.Workers.TelegramWorker do
   Handles Telegram API error codes per REQ-006.
 
   A delivery failure is counted against the integration once per job, on
-  its final attempt, and a plan that no longer covers automations switches
+  its final attempt, about 42 minutes after the first
+  (`Tymeslot.Workers.ChatMessageJob`), and a plan that no longer covers automations switches
   the integration off.
 
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
@@ -43,6 +44,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Telegram
   alias Tymeslot.Telegram.{API, MessageBuilder, TelegramIntegrationSchema, TelegramQueries}
+  alias Tymeslot.Workers.ChatMessageJob
   alias Tymeslot.Workers.MeetingNotificationJob
   alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SnoozePolicy
@@ -54,6 +56,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   # missing shared token and endless rate limiting are recorded.
   @gone "Integration or meeting not found"
   @disabled "Integration is disabled"
+  @overtaken "Overtaken by a later change"
   @insufficient_plan "Insufficient plan"
   @feature_disabled "Automations are switched off"
   @token_missing "Bot token missing"
@@ -68,6 +71,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
       reason in [
         @gone,
         @disabled,
+        @overtaken,
         @insufficient_plan,
         @feature_disabled,
         @token_missing,
@@ -100,6 +104,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
          :ok <- MeetingNotificationJob.feature_gate(integration.user_id),
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
+         :ok <- ChatMessageJob.still_owed(args, meeting),
          {:ok, token} <- Telegram.resolve_bot_token(integration) do
       send_once(job, integration, token, meeting)
     else
@@ -120,6 +125,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
   # Why a job did not reach the API, as Oban's answer for it.
   defp refuse({:error, :not_found}, _integration_id), do: {:discard, @gone}
   defp refuse({:error, :disabled}, _integration_id), do: {:discard, @disabled}
+  defp refuse({:error, :overtaken}, _integration_id), do: {:discard, @overtaken}
   defp refuse({:revoked, _reason}, _integration_id), do: {:discard, @insufficient_plan}
   defp refuse({:discard, :feature_disabled}, _integration_id), do: {:discard, @feature_disabled}
   defp refuse({:error, :feature_access_checker_failed} = error, _integration_id), do: error
@@ -132,57 +138,32 @@ defmodule Tymeslot.Workers.TelegramWorker do
   @doc """
   Schedules a message for a meeting event.
 
-  `participant_id` names the seat of a group meeting the event is about (see
-  `Tymeslot.Meetings.SeatView`), or is `nil` for a solo meeting; the seat is
-  part of the uniqueness key (see
-  `Tymeslot.Workers.MeetingNotificationJob.schedule/5`).
-
-  `series` is the event's `series` object
-  (`Tymeslot.BookingSeries.Automation`), stored with the job for the
-  message of a series event.
-
-  `acted_by` is who cancelled or moved the meeting, for the message to say
-  so. It is part of the uniqueness key: a move by the host is not absorbed
-  by one of the attendee's still waiting to be sent.
+  See `Tymeslot.Workers.ChatMessageJob.schedule/5` for `participant_id` and
+  `opts`.
   """
   @spec schedule_delivery(
           integer(),
           String.t(),
           binary(),
           binary() | nil,
-          map() | nil,
-          Actor.t() | nil
+          ChatMessageJob.opts()
         ) :: :ok | {:error, term()}
-  def schedule_delivery(
-        integration_id,
-        event_type,
-        meeting_id,
-        participant_id \\ nil,
-        series \\ nil,
-        acted_by \\ nil
-      ) do
-    MeetingNotificationJob.schedule(
+  def schedule_delivery(integration_id, event_type, meeting_id, participant_id \\ nil, opts \\ []) do
+    ChatMessageJob.schedule(
       __MODULE__,
+      :telegram_messages,
       %{
         "integration_id" => integration_id,
         "event_type" => event_type,
         "meeting_id" => meeting_id
-      }
-      |> put_series(series)
-      |> Actor.put_arg(acted_by),
+      },
       participant_id,
-      [:integration_id, :event_type, :meeting_id, :acted_by],
-      queue: :telegram_messages
+      opts
     )
   end
 
   @impl Oban.Worker
-  defdelegate backoff(job), to: MeetingNotificationJob, as: :chat_backoff
-
-  # The event's `series` object (`Tymeslot.BookingSeries.Automation`), which
-  # a series event's message counts its sessions from.
-  defp put_series(args, nil), do: args
-  defp put_series(args, series) when is_map(series), do: Map.put(args, "series", series)
+  defdelegate backoff(job), to: ChatMessageJob
 
   # Private functions
 

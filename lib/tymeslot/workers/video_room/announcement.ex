@@ -39,11 +39,15 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
+  alias Tymeslot.Notifications.EventTypes
+  alias Tymeslot.Notifications.Relevance
 
   require Logger
+
+  @created EventTypes.to_event_type(:meeting_created)
+  @rescheduled EventTypes.to_event_type(:meeting_rescheduled)
 
   @typedoc "Where the meeting was before a reschedule, as its email reads it."
   @type previous_times :: %{start_time: DateTime.t(), end_time: DateTime.t()}
@@ -138,12 +142,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   was on the way, by the rule its confirmation email is dropped by as it is
   sent (`Tymeslot.Notifications.Email.MeetingEmails`,
   `Tymeslot.Notifications.Email.RescheduleEmails`), so that webhooks, Slack and
-  Telegram do not hear of it either. A booking is announced only while it is
-  confirmed: a cancelled one has had its cancellation, and one a move sent back
-  to the host is announced by the approval. It still is while its attendee is to
-  pick a new time, since what follows is about a booking its subscribers must
-  know of. A reschedule is not announced of a meeting that is over or whose time
-  no longer holds.
+  Telegram do not hear of it either
+  (`Tymeslot.Notifications.Relevance.stands?/2`).
 
   A reschedule is not announced either when the meeting no longer starts when
   this reschedule put it: a later reschedule has moved it since, and has told
@@ -167,10 +167,10 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
     end
   end
 
-  defp stands?(:created, meeting), do: MeetingState.confirmed?(meeting)
+  defp stands?(:created, meeting), do: Relevance.stands?(@created, meeting)
 
   defp stands?({:rescheduled, _previous, _rescheduled_to, _opts}, meeting),
-    do: not (MeetingState.terminal?(meeting) or MeetingState.slot_void?(meeting))
+    do: Relevance.stands?(@rescheduled, meeting)
 
   defp announce(:created, meeting, _fallback_attempted?) do
     Logger.info("Announcing the meeting now its room exists", meeting_id: meeting.id)

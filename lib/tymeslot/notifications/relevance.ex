@@ -13,13 +13,14 @@ defmodule Tymeslot.Notifications.Relevance do
   The moment travels with the job as `"relevant_until"`: email jobs are
   checked by `Tymeslot.Notifications.EmailActions.relevant?/2` when they run. A
   moment that can move while the job waits is read from the meeting as the
-  email's handler runs instead. Slack
-  and Telegram messages are checked as they are fanned out
-  (`Tymeslot.Notifications.ChannelFanout`): their deliveries retry for
-  seconds, not days, so the lateness that matters is upstream, a sweep or a
-  delayed automation job reaching the fan-out late. Webhooks are never
-  checked: they keep an integration in step with the meeting's state, and a
-  late one is still the truth. `nil` means owed however late.
+  email's handler runs instead. Slack and Telegram messages are checked twice:
+  as they are fanned out (`Tymeslot.Notifications.ChannelFanout`), for a sweep
+  or a delayed automation job reaching the fan-out late, and before each send
+  (`Tymeslot.Workers.ChatMessageJob`), for a message that waited out an outage.
+  The second check also asks whether the news still holds (`stands?/2`).
+  Webhooks are never checked: they keep an integration in step with the
+  meeting's state, and a late one is still the truth. `nil` means owed however
+  late.
   """
 
   alias Tymeslot.Clock
@@ -32,7 +33,10 @@ defmodule Tymeslot.Notifications.Relevance do
   # queue.
   @late_news_grace_seconds 7 * 86_400
 
+  @created EventTypes.to_event_type(:meeting_created)
+  @rescheduled EventTypes.to_event_type(:meeting_rescheduled)
   @requested EventTypes.to_event_type(:meeting_requested)
+  @series_requested EventTypes.to_event_type(:meeting_series_requested)
   @request_expired EventTypes.to_event_type(:meeting_request_expired)
 
   @doc "Whether a notification relevant until `moment` is still worth sending at `now`."
@@ -42,14 +46,42 @@ defmodule Tymeslot.Notifications.Relevance do
   def relevant?(%DateTime{} = moment, %DateTime{} = now), do: DateTime.compare(now, moment) != :gt
 
   @doc """
-  A Slack or Telegram message about a single booking's `event_type` (its wire
-  name): the request the host must answer, until its approval deadline, and
-  word that it expired, as for its email. Every other event is owed.
+  A Slack or Telegram message about `event_type` (its wire name): the request
+  the host must answer, for a booking or a whole series, until its approval
+  deadline, and word that a booking's request expired, as for its email. Every
+  other event is owed. `meeting` is a series event's first session.
   """
   @spec channel_event(String.t(), map()) :: DateTime.t() | nil
-  def channel_event(@requested, meeting), do: approval_request(meeting)
+  def channel_event(event_type, meeting) when event_type in [@requested, @series_requested],
+    do: approval_request(meeting)
+
   def channel_event(@request_expired, meeting), do: request_expiry(meeting)
   def channel_event(_event_type, _meeting), do: nil
+
+  @doc """
+  Whether the news of `event_type` (its wire name) still holds of `meeting` as
+  it now stands, for an announcement that had to wait:
+
+    * a booking, while it is confirmed: a cancelled one has had its
+      cancellation, and one a move sent back to the host is announced by the
+      approval. It still holds while its attendee is to pick a new time, since
+      what follows is about a booking its readers must know of;
+    * a reschedule, until the meeting is over or its time no longer holds;
+    * a request, for a booking or a whole series, while the host is still to
+      answer it.
+
+  Any other event says how something ended, which stays true.
+  """
+  @spec stands?(String.t(), map()) :: boolean()
+  def stands?(@created, meeting), do: MeetingState.confirmed?(meeting)
+
+  def stands?(@rescheduled, meeting),
+    do: not (MeetingState.terminal?(meeting) or MeetingState.slot_void?(meeting))
+
+  def stands?(event_type, meeting) when event_type in [@requested, @series_requested],
+    do: MeetingState.awaiting_approval?(meeting)
+
+  def stands?(_event_type, _meeting), do: true
 
   @doc "A reminder, or anything else about the meeting itself: its start."
   @spec meeting_start(map()) :: DateTime.t() | nil
