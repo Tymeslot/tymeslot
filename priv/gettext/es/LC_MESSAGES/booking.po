@@ -1031,3 +1031,13 @@ msgid "Group session: you have %{taken} of %{count} spot."
 msgid_plural "Group session: you have %{taken} of %{count} spots."
 msgstr[0] "Sesión de grupo: tienes %{taken} de %{count} lugar."
 msgstr[1] "Sesión de grupo: tienes %{taken} de %{count} lugares."
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr "Ver qué hacer"
+
+#: lib/tymeslot_web/themes/shared/components/calendar_refused_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Visitors see no times here, because the calendar server refuses access to %{names}."
+msgstr "Los visitantes no ven ningún horario aquí porque el servidor de calendario deniega el acceso a %{names}."

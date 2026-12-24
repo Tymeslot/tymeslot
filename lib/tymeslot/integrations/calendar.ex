@@ -53,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
@@ -117,21 +118,30 @@ defmodule Tymeslot.Integrations.Calendar do
       One flagged only for refusing a booking (`WriteRefusal.only_problem?/1`)
       is still read, and a paused calendar that blocks with its last known
       events closes nothing: neither is named.
+    * `{:calendars_refused, names}`: the credentials work, but a server will
+      not let these calendars, which block times, be read
+      (`ReadRefusal`), so the page offers no times. Reconnecting does not
+      help: the calendar is shared again, or its host stops it blocking.
+      Given only when no credentials are refused, which is fixed first.
     * `:no_calendar`: nothing a booking can be written to is connected.
 
   Poll creation gates on `has_bookable_integration?/1` instead, on purpose.
   """
   @spec booking_page_health(user_id()) ::
-          :taking_bookings | :no_calendar | {:credentials_refused, [String.t()]}
+          :taking_bookings
+          | :no_calendar
+          | {:credentials_refused, [String.t()]}
+          | {:calendars_refused, [String.t()]}
   def booking_page_health(user_id) when is_integer(user_id) do
-    closing =
-      for integration <- CalendarIntegrationQueries.list_active_awaiting_owner(user_id),
-          closes_booking_page?(integration),
-          do: integration.name
+    awaiting = CalendarIntegrationQueries.list_active_awaiting_owner(user_id)
+    disconnected = for one <- awaiting, closes_booking_page?(one), do: one.name
+    unreadable = for one <- awaiting, name = ReadRefusal.closing_calendar(one), do: name
 
-    case closing do
-      [] -> if has_bookable_integration?(user_id), do: :taking_bookings, else: :no_calendar
-      names -> {:credentials_refused, names}
+    cond do
+      disconnected != [] -> {:credentials_refused, disconnected}
+      unreadable != [] -> {:calendars_refused, unreadable}
+      has_bookable_integration?(user_id) -> :taking_bookings
+      true -> :no_calendar
     end
   end
 

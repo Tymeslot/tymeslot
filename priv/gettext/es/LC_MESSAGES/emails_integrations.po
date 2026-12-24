@@ -106,6 +106,7 @@ msgstr "Datos del error"
 msgid "I was unable to add this meeting to your calendar. The appointment has been successfully confirmed in Tymeslot and both you and the attendee have received confirmation emails. However, you'll need to manually add it to your calendar."
 msgstr "No se pudo agregar esta reunión a tu calendario. La cita quedó confirmada en Tymeslot y tanto tú como el asistente recibieron el correo de confirmación. Aun así, tendrás que agregarla a mano a tu calendario."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
@@ -175,6 +176,7 @@ msgstr "Hora:"
 msgid "Video rooms not created"
 msgstr "No se crearon las salas de video"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
@@ -183,6 +185,7 @@ msgstr "No se crearon las salas de video"
 msgid "What should I do?"
 msgstr "¿Qué debo hacer?"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
@@ -213,6 +216,7 @@ msgid_plural "If you removed them on purpose, there is nothing to do. If not, re
 msgstr[0] "Si lo quitaste a propósito, no tienes que hacer nada. Si no, restáuralo en tu servidor de calendario y después vuelve a seleccionarlo en la configuración de tu calendario."
 msgstr[1] "Si los quitaste a propósito, no tienes que hacer nada. Si no, restáuralos en tu servidor de calendario y después vuelve a seleccionarlos en la configuración de tu calendario."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #, elixir-autogen, elixir-format
@@ -600,3 +604,33 @@ msgstr "Tymeslot no pudo leer tu integración %{integration}, así que dejó de 
 #, elixir-autogen, elixir-format
 msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
 msgstr "Tu servidor de calendario rechazó el inicio de sesión de Tymeslot, incluso después de varios intentos. Si cambiaste allí tu contraseña, vuelve a conectar el calendario en Tymeslot."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
+msgstr "Pide al propietario del calendario que vuelva a compartirlo contigo. Para ofrecer horarios sin ese calendario, ponlo en «Solo mostrar» o desmárcalo en la configuración de tu calendario; sus eventos dejarán entonces de bloquear horarios."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
+msgstr "El servidor de calendario de %{integration} deniega a Tymeslot el acceso al calendario «%{calendar}»."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar blocks times on your booking page. While Tymeslot cannot read it, it cannot tell when you are busy, so it offers no times rather than risk a double booking. This usually means that the calendar is no longer shared with you."
+msgstr "Este calendario bloquea horarios en tu página de reservas. Mientras Tymeslot no pueda leerlo, no puede saber qué horas tienes ocupadas, así que no ofrece horarios para no arriesgarse a que haya dos reservas a la misma hora. Normalmente, esto significa que el calendario ya no se comparte contigo."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "You get this email once each time access to a calendar is refused. The notice in your calendar settings stays until it is resolved."
+msgstr "Cada vez que se deniega el acceso a un calendario, este correo se envía una sola vez. El aviso en la configuración de tu calendario se mantiene hasta que se resuelva el problema."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times"
+msgstr "Tu página de reservas no ofrece horarios"
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times: “%{calendar}” cannot be read"
+msgstr "Tu página de reservas no ofrece horarios: no se puede leer «%{calendar}»"

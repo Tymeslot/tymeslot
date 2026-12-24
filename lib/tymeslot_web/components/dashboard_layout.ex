@@ -93,6 +93,10 @@ defmodule TymeslotWeb.Components.DashboardLayout do
             names={Map.get(@integration_status, :refused_calendars, [])}
             current_action={@current_action}
           />
+          <.unreadable_calendar_notice
+            names={Map.get(@integration_status, :unreadable_calendars, [])}
+            current_action={@current_action}
+          />
           <%!-- Off the integrations page, which is where it sends the host:
                 its calendars tab shows the empty or paused state itself. --%>
           <PublicPageNotice.notice
@@ -140,6 +144,35 @@ defmodule TymeslotWeb.Components.DashboardLayout do
           {LiveNavigation.link_attrs(~p"/dashboard/integrations?tab=calendars")}
         >
           {dgettext("dashboard_common", "Reconnect")}
+        </.link>
+      </.info_box>
+    </div>
+    """
+  end
+
+  # The same, while a server will not let a calendar that blocks times be
+  # read. Reconnecting does not help; the calendar's card says what does.
+  attr :names, :list, required: true
+  attr :current_action, :atom, required: true
+
+  defp unreadable_calendar_notice(assigns) do
+    ~H"""
+    <div
+      :if={@names != [] and @current_action != :integrations}
+      id="unreadable-calendar-notice"
+      class="max-w-7xl mx-auto px-4 lg:px-8 pt-4"
+    >
+      <.info_box variant={:error}>
+        {dgettext(
+          "dashboard_common",
+          "Your booking page offers no times, because the calendar server refuses access to %{names}.",
+          names: Enum.join(@names, ", ")
+        )}
+        <.link
+          class="font-semibold underline hover:no-underline"
+          {LiveNavigation.link_attrs(~p"/dashboard/integrations?tab=calendars")}
+        >
+          {dgettext("dashboard_common", "See what to do")}
         </.link>
       </.info_box>
     </div>

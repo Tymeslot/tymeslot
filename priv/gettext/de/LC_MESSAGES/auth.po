@@ -891,3 +891,8 @@ msgstr "Dieser Name ist zu lang. Bitte verwenden Sie höchstens %{max} Zeichen."
 #, elixir-autogen, elixir-format
 msgid "Wrong address? Start again"
 msgstr "Falsche Adresse? Von vorne beginnen"
+
+#: lib/tymeslot_web/controllers/auth/account_restore_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Welcome back. Your account has been restored, but your booking page offers no times, because the calendar server refuses access to %{names}."
+msgstr "Willkommen zurück. Ihr Konto wurde wiederhergestellt, aber Ihre Buchungsseite bietet keine Zeiten an, weil der Kalenderserver den Zugriff auf %{names} verweigert."

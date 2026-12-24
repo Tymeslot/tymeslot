@@ -61,6 +61,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     |> StoredReason.with_bindings(calendar: calendar)
   end
 
+  # The same, for a calendar that blocks times: the booking page offers none
+  # while it cannot be read (`Calendar.ReadRefusal`).
+  def describe_error({:blocking_calendar_refused, calendar}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+    )
+    |> StoredReason.with_bindings(calendar: calendar)
+  end
+
   # The same, for a calendar the meeting types named here book into: it cannot
   # be deselected while they name it (`Calendar.Blocking`), and the connection
   # stays flagged until a sync has run.
@@ -187,7 +197,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   """
   @spec refused_calendar_notice?(String.t() | nil) :: boolean()
   def refused_calendar_notice?(sync_error) when is_binary(sync_error) do
-    StoredReason.msgid(sync_error) == StoredReason.msgid(describe_error({:calendar_refused, ""}))
+    StoredReason.msgid(sync_error) in Enum.map(
+      [:calendar_refused, :blocking_calendar_refused],
+      &StoredReason.msgid(describe_error({&1, ""}))
+    )
   end
 
   def refused_calendar_notice?(_sync_error), do: false

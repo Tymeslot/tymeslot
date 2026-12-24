@@ -677,3 +677,18 @@ msgstr "© %{year} Tymeslot. Tous droits réservés."
 #, elixir-autogen, elixir-format
 msgid "%{calendar} (%{owner})"
 msgstr "%{calendar} (%{owner})"
+
+#: lib/tymeslot_web/components/dashboard_sidebar.ex
+#, elixir-autogen, elixir-format
+msgid "Access to %{names} is refused, so your booking page offers no times"
+msgstr "L’accès à %{names} est refusé ; votre page de réservation ne propose donc aucun créneau"
+
+#: lib/tymeslot_web/components/dashboard_layout.ex
+#, elixir-autogen, elixir-format
+msgid "See what to do"
+msgstr "Voir la marche à suivre"
+
+#: lib/tymeslot_web/components/dashboard_layout.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times, because the calendar server refuses access to %{names}."
+msgstr "Votre page de réservation ne propose aucun créneau, car le serveur de calendrier refuse l’accès à %{names}."

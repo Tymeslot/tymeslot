@@ -361,6 +361,28 @@ defmodule TymeslotWeb.AccountDeletion.AccountDeletionJourneyTest do
     assert html =~ "Family iCloud needs reconnecting. Until you reconnect it"
   end
 
+  test "restoring with a calendar its server will not let be read lands on settling it",
+       %{conn: conn} do
+    with_config(:tymeslot, :account_deletion_grace_days, 14)
+    user = host("unshared-meanwhile")
+
+    insert(:calendar_integration,
+      user: user,
+      calendar_list: [%{id: "/team/", name: "Team rota", selected: true}],
+      reads_refused_calendar_id: "/team/"
+    )
+
+    assert {:error, {:redirect, %{to: "/auth/login"}}} = request_deletion(conn, user)
+
+    page = user |> sign_in() |> recycle() |> get(~p"/auth/restore")
+    restored = page |> recycle() |> post(~p"/auth/restore")
+
+    assert redirected_to(restored) == "/dashboard/integrations?tab=calendars"
+
+    assert Flash.get(restored.assigns.flash, :error) =~
+             "your booking page offers no times, because the calendar server refuses access to Team rota."
+  end
+
   test "the only admin who can sign in is told to promote another first", %{conn: conn} do
     with_config(:tymeslot, :account_deletion_grace_days, 14)
     admin = host("sole-admin") |> Changeset.change(is_admin: true) |> Repo.update!()

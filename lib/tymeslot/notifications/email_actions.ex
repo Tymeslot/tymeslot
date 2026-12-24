@@ -221,6 +221,9 @@ defmodule Tymeslot.Notifications.EmailActions do
     "send_calendars_removed_notification" =>
       {["user_id", "integration_id", "calendar_names"],
        {IntegrationEmails, :handle_calendars_removed_notification}},
+    "send_calendar_unreadable_notification" =>
+      {["user_id", "integration_id", "calendar_id"],
+       {IntegrationEmails, :handle_calendar_unreadable_notification}},
     "send_calendar_invitation" =>
       {[
          "user_id",

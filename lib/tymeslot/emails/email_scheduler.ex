@@ -246,6 +246,9 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_calendars_removed_notification(user_id, integration_id, calendar_names),
     to: IntegrationScheduler
 
+  defdelegate schedule_calendar_unreadable_notification(user_id, integration_id, calendar_id),
+    to: IntegrationScheduler
+
   defdelegate schedule_admin_alert(recipient, category, severity, message, metadata, opts \\ []),
     to: IntegrationScheduler
 

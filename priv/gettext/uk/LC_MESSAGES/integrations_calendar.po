@@ -912,3 +912,8 @@ msgstr "Сервер календаря відмовив у доступі до 
 #, elixir-autogen, elixir-format
 msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
 msgstr "Не вдалося прочитати календар, наданий вам лише як інформацію про зайнятість. Ваша сторінка бронювання не пропонуватиме часу, доки його не вдасться прочитати знову або доки ви не знімете з нього позначку."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+msgstr "Сервер календаря відмовив у доступі до календаря «%{calendar}», тому ваша сторінка бронювання не пропонує слотів. Попросіть його власника знову надати вам доступ. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або зніміть з нього позначку."

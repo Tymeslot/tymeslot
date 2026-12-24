@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     assert :ok = sync_caldav(integration)
 
     assert notices(conn) == [
-             "The calendar server refused access to the calendar “Anna's shifts”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+             "The calendar server refused access to the calendar “Anna's shifts”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
            ]
 
     ReqTest.stub(:tymeslot_http, &respond_to_dual_paths/1)

@@ -13,6 +13,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Emails.BookingDelivery
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Shared.ReauthHandling
@@ -35,6 +36,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   @user_gone "User not found"
   @event_gone "Event or user not found"
   @no_timing "Cached event has no timing"
+  @calendar_no_longer_closing "Calendar can be read again or no longer blocks times"
 
   @impl Handler
   def expected_discard?(reason),
@@ -47,7 +49,8 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         @room_error_cleared,
         @user_gone,
         @event_gone,
-        @no_timing
+        @no_timing,
+        @calendar_no_longer_closing
       ]
 
   @spec handle_integration_unhealthy_notification(%{String.t() => term()}) ::
@@ -365,6 +368,48 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
           end
       end
     )
+  end
+
+  # The refusal is checked again as the email goes out: a sync since may have
+  # read the calendar, or its owner stopped it blocking.
+  @spec handle_calendar_unreadable_notification(%{String.t() => term()}) ::
+          :ok | {:error, term()} | {:discard, String.t()}
+  def handle_calendar_unreadable_notification(%{
+        "user_id" => user_id,
+        "integration_id" => integration_id,
+        "calendar_id" => calendar_id
+      }) do
+    with_user_and_integration(
+      {user_id, :calendar, integration_id},
+      "unreadable calendar notification",
+      fn user, integration, _kind ->
+        if ReadRefusal.closes_page?(integration, calendar_id),
+          do: send_calendar_unreadable(user, integration, calendar_id),
+          else: {:discard, @calendar_no_longer_closing}
+      end
+    )
+  end
+
+  defp send_calendar_unreadable(user, integration, calendar_id) do
+    name = ReadRefusal.calendar_name(integration, calendar_id)
+
+    case Config.email_service_module().send_calendar_unreadable_notification(
+           user,
+           integration,
+           name
+         ) do
+      {:ok, _result} ->
+        :ok
+
+      {:error, reason} ->
+        Logger.error("Failed to send unreadable calendar notification",
+          user_id: user.id,
+          integration_id: integration.id,
+          error: LogFormat.reason(reason)
+        )
+
+        DeliveryOutcome.from_error(reason, "Failed to send notification")
+    end
   end
 
   @doc "Delivers a trusted calendar invitation snapshot only while its organizer remains active."

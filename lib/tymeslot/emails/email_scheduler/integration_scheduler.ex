@@ -8,6 +8,9 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   # The reminder's copy, and the first email's, say "a week".
   @reauth_reminder_days 7
 
+  # Two syncs, a quarter of an hour apart, and a margin for them to run.
+  @unreadable_calendar_wait_seconds 35 * 60
+
   @type entity_with_id :: %{required(:id) => pos_integer(), optional(atom()) => term()}
 
   @doc """
@@ -158,6 +161,38 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
       integration_id: integration_id,
       count: length(calendar_names)
     )
+    |> Helpers.ok()
+  end
+
+  @doc """
+  Schedules the email telling an owner that their calendar server will not let
+  Tymeslot read `calendar_id`, so their booking page offers no times.
+
+  It waits for two more of the syncs that run every quarter of an hour, and
+  the handler drops it when one of them ended the refusal. The caller
+  schedules it once per refusal (`Calendar.ReadRefusal`); the day's uniqueness
+  bounds a server that refuses and allows the same calendar by turns.
+  """
+  @spec schedule_calendar_unreadable_notification(pos_integer(), pos_integer(), String.t()) ::
+          :ok | {:error, term()}
+  def schedule_calendar_unreadable_notification(user_id, integration_id, calendar_id) do
+    %{
+      "action" => "send_calendar_unreadable_notification",
+      "user_id" => user_id,
+      "integration_id" => integration_id,
+      "calendar_id" => calendar_id
+    }
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 2,
+      schedule_in: @unreadable_calendar_wait_seconds,
+      unique: [
+        period: 24 * 60 * 60,
+        fields: [:args, :queue],
+        keys: [:action, :integration_id, :calendar_id]
+      ]
+    )
+    |> Helpers.insert(user_id: user_id, integration_id: integration_id)
     |> Helpers.ok()
   end
 

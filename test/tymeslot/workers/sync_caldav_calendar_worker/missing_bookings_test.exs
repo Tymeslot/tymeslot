@@ -115,6 +115,19 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept(meeting, path1())
     end
 
+    # Every calendar was read, whatever became of the missing booking.
+    test "ends the record of a refused calendar with its check left outstanding" do
+      integration = integration(3)
+      booking(integration, path1())
+      integration |> Changeset.change(reads_refused_calendar_id: path2()) |> Repo.update!()
+      serve(%{failing: %{@unselected => 503}})
+
+      args = %{"calendar_integration_id" => integration.id}
+      assert :ok = perform_job(SyncCalDavCalendarWorker, args, meta: %{"snoozed" => 1})
+
+      assert Repo.reload!(integration).reads_refused_calendar_id == nil
+    end
+
     test "is not repeated in full by the next sweep for a check left outstanding" do
       integration = integration(2)
       meeting = booking(integration, path1())

@@ -66,6 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           reauth_cause: Telemetry.reauth_cause() | nil,
           writes_refused_at: DateTime.t() | nil,
           writes_refused_calendar_id: String.t() | nil,
+          reads_refused_calendar_id: String.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -176,6 +177,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # The calendar that refused it, among those the integration lists; nil
     # while none has, and for a refusal recorded without one.
     field(:writes_refused_calendar_id, :string)
+    # The calendar whose CalDAV server refused to let the last completed sync
+    # read it, while it blocks times (`ReadRefusal`, which alone writes it);
+    # nil while there is none.
+    field(:reads_refused_calendar_id, :string)
 
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)

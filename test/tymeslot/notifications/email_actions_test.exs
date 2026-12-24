@@ -12,7 +12,8 @@ defmodule Tymeslot.Notifications.EmailActionsTest do
   @names ~w(
     send_account_deletion_notice send_account_invitation send_admin_alert send_admin_alert_digest
     send_booking_approval_nudge send_booking_email_verification send_booking_request_emails send_booking_request_outcome
-    send_calendar_invitation send_calendars_removed_notification send_cancellation_emails
+    send_calendar_invitation send_calendar_unreadable_notification
+    send_calendars_removed_notification send_cancellation_emails
     send_confirmation_emails send_email_change_confirmations send_email_change_notification
     send_email_change_verification send_email_verification send_end_change_emails
     send_event_update_notification send_guest_invitations send_integration_paused_notification

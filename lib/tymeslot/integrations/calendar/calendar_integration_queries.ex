@@ -50,15 +50,20 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
-  The user's active integrations out of use until their owner acts, by name:
-  those flagged `needs_reauth` and those paused by the system
-  (`SystemPause`). Credentials are left encrypted.
+  The user's active integrations that need their owner to act, by name:
+  those flagged `needs_reauth`, those paused by the system (`SystemPause`)
+  and those with a calendar their server will not let be read
+  (`ReadRefusal`). Credentials are left encrypted.
   """
   @spec list_active_awaiting_owner(integer()) :: [CalendarIntegrationSchema.t()]
   def list_active_awaiting_owner(user_id) do
     CalendarIntegrationSchema
     |> where([c], c.user_id == ^user_id and c.is_active == true)
-    |> where([c], c.needs_reauth == true or not is_nil(c.paused_by_system_at))
+    |> where(
+      [c],
+      c.needs_reauth == true or not is_nil(c.paused_by_system_at) or
+        not is_nil(c.reads_refused_calendar_id)
+    )
     |> order_by([c], asc: c.name)
     |> Repo.all()
   end

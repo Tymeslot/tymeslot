@@ -106,6 +106,7 @@ msgstr "Деталі помилки"
 msgid "I was unable to add this meeting to your calendar. The appointment has been successfully confirmed in Tymeslot and both you and the attendee have received confirmation emails. However, you'll need to manually add it to your calendar."
 msgstr "Не вдалося додати цю зустріч до вашого календаря. Її успішно підтверджено в Tymeslot, і ви та інший учасник отримали листи з підтвердженням. Однак вам потрібно буде додати її до свого календаря вручну."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
@@ -175,6 +176,7 @@ msgstr "Час:"
 msgid "Video rooms not created"
 msgstr "Відеокімнати не створено"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
@@ -183,6 +185,7 @@ msgstr "Відеокімнати не створено"
 msgid "What should I do?"
 msgstr "Що мені робити?"
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_paused.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
@@ -216,6 +219,7 @@ msgstr[0] "Якщо ви видалили його навмисно, нічог�
 msgstr[1] "Якщо ви видалили їх навмисно, нічого робити не потрібно. Якщо ні, відновіть їх на сервері календаря, а потім знову виберіть у налаштуваннях календаря."
 msgstr[2] "Якщо ви видалили їх навмисно, нічого робити не потрібно. Якщо ні, відновіть їх на сервері календаря, а потім знову виберіть у налаштуваннях календаря."
 
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #: lib/tymeslot/emails/templates/calendars_removed.ex
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #, elixir-autogen, elixir-format
@@ -608,3 +612,33 @@ msgstr "Tymeslot не міг отримати дані з вашої інтег�
 #, elixir-autogen, elixir-format
 msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
 msgstr "Ваш сервер календаря відхилив вхід Tymeslot навіть після кількох спроб. Якщо ви змінили там пароль, перепідключіть календар у Tymeslot."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
+msgstr "Попросіть власника календаря знову надати вам доступ. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або зніміть з нього позначку в налаштуваннях календаря. Після цього його події більше не блокуватимуть час."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
+msgstr "Сервер календаря, підключений через інтеграцію %{integration}, відмовляє Tymeslot у доступі до календаря «%{calendar}»."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "This calendar blocks times on your booking page. While Tymeslot cannot read it, it cannot tell when you are busy, so it offers no times rather than risk a double booking. This usually means that the calendar is no longer shared with you."
+msgstr "Цей календар блокує час на вашій сторінці бронювання. Доки Tymeslot не може його прочитати, він не знає, коли ви зайняті, тому не пропонує слотів, щоб не допустити накладок у розкладі. Зазвичай це означає, що вам більше не надано доступу до цього календаря."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "You get this email once each time access to a calendar is refused. The notice in your calendar settings stays until it is resolved."
+msgstr "Щоразу, коли сервер відмовляє в доступі до календаря, ви отримуєте про це лише один лист. Повідомлення в налаштуваннях календаря залишається, доки проблему не буде вирішено."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times"
+msgstr "Ваша сторінка бронювання не пропонує слотів"
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Your booking page offers no times: “%{calendar}” cannot be read"
+msgstr "Ваша сторінка бронювання не пропонує слотів: не вдається прочитати календар «%{calendar}»"

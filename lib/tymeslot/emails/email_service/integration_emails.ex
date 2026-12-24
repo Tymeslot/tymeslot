@@ -13,6 +13,7 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
     AdminAlert,
     AdminAlertDigest,
     CalendarsRemoved,
+    CalendarUnreadable,
     IntegrationPaused,
     IntegrationReauthRequired,
     IntegrationUnhealthy,
@@ -152,6 +153,26 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
     user
     |> CalendarsRemoved.render(integration, calendar_names)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells the owner of a calendar integration that its server will not let
+  Tymeslot read `calendar_name`, so their booking page offers no times.
+  """
+  @spec send_calendar_unreadable_notification(
+          Tymeslot.Emails.EmailService.user_map(),
+          map(),
+          String.t()
+        ) :: {:ok, any()} | {:error, any()}
+  def send_calendar_unreadable_notification(user, integration, calendar_name) do
+    Logger.info("Sending unreadable calendar notification",
+      user_id: user.id,
+      integration_id: integration.id
+    )
+
+    user
+    |> CalendarUnreadable.render(integration, calendar_name)
     |> Delivery.deliver()
   end
 

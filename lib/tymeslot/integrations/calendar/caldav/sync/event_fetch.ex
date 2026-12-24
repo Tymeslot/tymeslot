@@ -26,7 +26,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   A 403 is ambiguous too: some servers answer it for bad credentials, others
   for one calendar whose share was withdrawn or narrowed. A path read in the
   same walk settles it, since the credentials were accepted there. The refusal
-  is then that calendar's own, reported as `{:calendar_refused, path}`, unless
+  is then that calendar's own, reported as `{:calendar_refused, path}` (one
+  that blocks times before one that does not), unless
   bookings are written to it (`Calendar.Blocking.booking_calendar?/2`), when
   the owner has to choose another: `:booking_calendar_refused` for the one
   the integration resolves bookings to, and
@@ -37,7 +38,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   cached events stay on the host's calendar grid until then. They block
   nothing on the booking page, which reads CalDAV live: while a calendar that
   blocks refuses to be read, the page offers no times at all
-  (`Runtime.EventFetcher`).
+  (`Calendar.ReadRefusal`).
   """
 
   require Logger
@@ -48,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
+  alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
@@ -148,8 +150,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       meeting_type_path ->
         {:error, {:meeting_type_calendar_refused, meeting_type_path}}
 
+      # One that blocks closes the booking page, so it is the one to report.
       status in [:ok, {:error, :booking_checks_outstanding}] ->
-        {:error, {:calendar_refused, first}}
+        blocking = Enum.find(refused, first, &ReadRefusal.blocks?(integration, &1))
+        {:error, {:calendar_refused, blocking}}
 
       true ->
         status

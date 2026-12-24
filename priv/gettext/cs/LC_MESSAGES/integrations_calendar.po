@@ -912,3 +912,8 @@ msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}“
 #, elixir-autogen, elixir-format
 msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
 msgstr "Kalendář sdílený s vámi jen jako obsazené časy se nepodařilo načíst. Dokud ho nebude možné znovu načíst nebo dokud jeho výběr nezrušíte, nenabízí vaše rezervační stránka žádné časy."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}“, a vaše rezervační stránka proto nenabízí žádné termíny. Požádejte vlastníka kalendáře, aby ho s vámi znovu sdílel. Pokud chcete nabízet termíny i bez něj, zvolte u něj „Jen zobrazit“ nebo zrušte jeho výběr."

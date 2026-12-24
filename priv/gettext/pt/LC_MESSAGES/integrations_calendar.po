@@ -911,3 +911,8 @@ msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}
 #, elixir-autogen, elixir-format
 msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
 msgstr "Não foi possível ler um calendário compartilhado com você apenas como horários ocupados. Sua página de agendamento não oferece nenhum horário até que ele possa ser lido novamente ou você o desmarque."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}”, então sua página de agendamento não oferece nenhum horário. Peça à pessoa responsável que o compartilhe com você novamente ou, para oferecer horários sem ele, defina-o como “Só mostrar” ou desmarque-o."

@@ -3,7 +3,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
   A server that answers 403 for one calendar while it lets others be read has
   withdrawn that calendar's share, not rejected the account's password. The
   others go on syncing, the account stays connected and healthy, and its owner
-  is told which calendar it is. Only when no calendar can be read is a 403
+  is told which calendar it is, by email too when it blocks times and so
+  closes the booking page. Only when no calendar can be read is a 403
   taken for rejected credentials, and only a refused calendar that bookings
   are written to asks the host to choose another.
   """
@@ -24,6 +25,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Integrations.HealthCheck
@@ -63,7 +65,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert sync_failures(integration) == 0
 
       assert StoredReason.translate(reloaded.sync_error) ==
-               "The calendar server refused access to the calendar “Team”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+               "The calendar server refused access to the calendar “Team”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
     end
   end
 
@@ -158,6 +160,115 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     refute Repo.reload!(integration).needs_reauth
   end
 
+  # The booking page reads its calendars live, and offers no times while one
+  # that blocks them cannot be read.
+  describe "a refused calendar that blocks times" do
+    test "is emailed about once, however long the refusal lasts" do
+      integration = integration()
+      serve(%{@team => 403})
+
+      for _cycle <- 1..2, do: assert(:ok = sync(integration))
+      assert [email] = unreadable_emails(integration)
+
+      # It leaves two more syncs time to find the refusal over.
+      assert DateTime.diff(email.scheduled_at, DateTime.utc_now(), :minute) in 30..60
+
+      # A day after it went out, the record alone keeps it from being repeated.
+      sent_a_day_ago(email)
+      for _cycle <- 1..2, do: assert(:ok = sync(integration))
+
+      assert [email] = unreadable_emails(integration)
+      assert email.args["calendar_id"] == @team
+      assert email.args["user_id"] == integration.user_id
+      assert Repo.reload!(integration).reads_refused_calendar_id == @team
+
+      assert Calendar.booking_page_health(integration.user_id) == {:calendars_refused, ["Team"]}
+    end
+
+    test "is emailed about again when it is refused anew" do
+      integration = integration()
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+      [first] = unreadable_emails(integration)
+
+      serve(%{})
+      assert :ok = sync(integration)
+      assert Repo.reload!(integration).reads_refused_calendar_id == nil
+      assert Calendar.booking_page_health(integration.user_id) == :taking_bookings
+
+      sent_a_day_ago(first)
+
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+      assert length(unreadable_emails(integration)) == 2
+    end
+
+    test "a server that keeps changing its answer sends one email a day" do
+      integration = integration()
+
+      for _turn <- 1..3 do
+        serve(%{@team => 403})
+        assert :ok = sync(integration)
+        serve(%{})
+        assert :ok = sync(integration)
+      end
+
+      assert length(unreadable_emails(integration)) == 1
+    end
+
+    test "is not emailed about once it is set to show only" do
+      integration = integration(calendar_list: calendar_list(%{blocks_availability: false}))
+      serve(%{@team => 403})
+
+      assert :ok = sync(integration)
+
+      assert unreadable_emails(integration) == []
+      assert Calendar.booking_page_health(integration.user_id) == :taking_bookings
+
+      assert StoredReason.translate(Repo.reload!(integration).sync_error) ==
+               "The calendar server refused access to the calendar “Team”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+    end
+
+    test "opens the page as soon as its host sets it to show only" do
+      integration = integration()
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+
+      assert {:ok, _shown} =
+               Calendar.set_calendar_state(integration.user_id, integration.id, @team, :show)
+
+      assert Calendar.booking_page_health(integration.user_id) == :taking_bookings
+
+      assert :ok = sync(integration)
+      assert Repo.reload!(integration).reads_refused_calendar_id == nil
+    end
+
+    test "is the one reported beside a refused calendar shown only" do
+      integration =
+        integration(
+          calendar_paths: [@team, @own, @club],
+          calendar_list: calendar_list(%{blocks_availability: false})
+        )
+
+      serve(%{@team => 403, @club => 403})
+      assert :ok = sync(integration)
+
+      assert [%{args: %{"calendar_id" => @club}}] = unreadable_emails(integration)
+      assert StoredReason.translate(Repo.reload!(integration).sync_error) =~ "“Club”"
+    end
+
+    test "stays recorded over a sync that failed" do
+      integration = integration()
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+
+      serve(Map.new([@own, @team, @club], &{&1, 503}))
+      assert {:discard, _reason} = sync(integration)
+
+      assert Repo.reload!(integration).reads_refused_calendar_id == @team
+    end
+  end
+
   describe "a refused calendar only a meeting type books into" do
     setup do
       integration = integration()
@@ -220,7 +331,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
       reloaded = Repo.reload!(integration)
       refute reloaded.needs_reauth
-      assert StoredReason.translate(reloaded.sync_error) =~ "“Team”. Ask its owner"
+      assert StoredReason.translate(reloaded.sync_error) =~ "“Team”, so your booking page"
     end
 
     test "stays flagged while refused, and recovers once the meeting type books elsewhere", %{
@@ -393,14 +504,46 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       caldav_sync_tier: 3,
       calendar_paths: [@own, @team, @club],
       default_booking_calendar_id: @own,
-      calendar_list: [
-        %{id: @own, path: @own, name: "Own", selected: true},
-        %{id: @team, path: @team, name: "Team", selected: true, read_only: true},
-        %{id: @club, path: @club, name: "Club", selected: true}
-      ]
+      calendar_list: calendar_list()
     ]
 
     insert(:calendar_integration, Keyword.merge(defaults, attrs))
+  end
+
+  defp calendar_list(team_attrs \\ %{}) do
+    team = %{id: @team, path: @team, name: "Team", selected: true, read_only: true}
+
+    [
+      %{id: @own, path: @own, name: "Own", selected: true},
+      Map.merge(team, team_attrs),
+      %{id: @club, path: @club, name: "Club", selected: true}
+    ]
+  end
+
+  defp unreadable_emails(integration) do
+    args = %{
+      "action" => "send_calendar_unreadable_notification",
+      "integration_id" => integration.id
+    }
+
+    [worker: EmailWorker, args: args]
+    |> all_enqueued()
+    |> Enum.concat(completed_emails(args))
+  end
+
+  defp sent_a_day_ago(email) do
+    email
+    |> Changeset.change(
+      state: "completed",
+      inserted_at: DateTime.add(DateTime.utc_now(), -25, :hour)
+    )
+    |> Repo.update!()
+  end
+
+  defp completed_emails(args) do
+    Repo.all(
+      from(j in Oban.Job, where: j.state == "completed" and fragment("? @> ?", j.args, ^args))
+    )
   end
 
   # Each sync is a cycle of the 15-minute sweep.
