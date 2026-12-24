@@ -317,6 +317,30 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   end
 
   @doc """
+  Whether new bookings on `integration` can still go to `calendar_id`, which
+  a booking went to before: it is the integration's default as its booking
+  client addresses it (`Defaults.booking_calendar_id/1`), or a booking
+  calendar (`booking_calendar?/2`). `nil`, a booking that recorded no
+  calendar, went to the default. True as well for the provider's name for the
+  account's main calendar when the list does not say which one that is.
+  """
+  @spec takes_new_bookings?(integration(), String.t() | nil) :: boolean()
+  def takes_new_bookings?(_integration, nil), do: true
+
+  def takes_new_bookings?(integration, calendar_id) do
+    listed_id = listed_id(integration, calendar_id)
+
+    is_nil(listed_id) or calendar_id == Defaults.booking_calendar_id(integration) or
+      booking_calendar?(integration, listed_id)
+  end
+
+  # Google and Outlook answer to these names for the account's main calendar.
+  defp listed_id(integration, name) when name in ["primary", "default"],
+    do: Defaults.primary_id(integration.calendar_list || [])
+
+  defp listed_id(_integration, calendar_id), do: calendar_id
+
+  @doc """
   Writes a whole new `calendar_list`, from a reconnect or a fresh discovery,
   with the credentials, default booking calendar and any other `attrs` that
   go with it, to the row as stored and under its lock

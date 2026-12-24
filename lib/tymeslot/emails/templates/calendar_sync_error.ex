@@ -40,6 +40,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   # the email is sent from a job, whose JSON args turn an atom into a string.
   @described [
     :refused,
+    :former_calendar_refused,
     :calendar_event_not_updatable,
     :booking_calendar_unavailable,
     :login_refused,
@@ -171,7 +172,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
   # The error categories the calendar write path hands this email, in the
   # owner's words. Anything else (a provider's own message, an unforeseen
   # term) is shown as it came.
-  defp describe_error(:refused),
+  defp describe_error(reason) when reason in [:refused, :former_calendar_refused],
     do:
       dgettext(
         "emails_integrations",

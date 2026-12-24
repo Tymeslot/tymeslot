@@ -8,6 +8,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
   alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Availability
+  alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -30,6 +31,9 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   @type user_id :: integer()
   @type integration_id :: integer()
   @type integration_attrs :: map()
+
+  @typedoc "Why a booking write was refused as unauthorised; see `settle_refused_write/2`."
+  @type write_refusal :: :unauthorized | :login_refused | :former_calendar_refused
 
   @doc """
   Lists all calendar integrations for a user.
@@ -264,6 +268,12 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   go to another working calendar when there is one. Best-effort: a flag that
   could not be recorded is logged.
 
+  `:former_calendar_refused` when Google or Outlook refused it for a calendar
+  no new booking goes to (`Blocking.takes_new_bookings?/2`): one a booking
+  was made in before the owner chose another. The calendars bookings do go to
+  refused nothing, so the integration is not flagged and goes on taking them.
+  Retrying cannot help here either; this one event is left as it was.
+
   `:login_refused` when the calendar signs in with a password
   (`Families.password_login?/1`). Its server may accept the same login
   minutes later, so the write is worth retrying, and it neither flags the
@@ -278,7 +288,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   another one, which refused nothing.
   """
   @spec settle_refused_write(MeetingSchema.t(), WriteRefusal.sent_to()) ::
-          :unauthorized | :login_refused
+          write_refusal()
   def settle_refused_write(%MeetingSchema{organizer_user_id: user_id}, %{
         integration_id: integration_id,
         calendar_id: calendar_id
@@ -286,9 +296,16 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     with true <- is_integer(integration_id) and is_integer(user_id),
          {:ok, integration} <-
            IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
-      if integration.provider |> ProviderConfig.family_of() |> Families.password_login?(),
-        do: login_refused(integration),
-        else: integration |> writing_to(calendar_id) |> flag_write_unauthorized()
+      cond do
+        integration.provider |> ProviderConfig.family_of() |> Families.password_login?() ->
+          login_refused(integration)
+
+        Blocking.takes_new_bookings?(integration, calendar_id) ->
+          integration |> writing_to(calendar_id) |> flag_write_unauthorized()
+
+        true ->
+          former_calendar_refused(integration)
+      end
     else
       _gone -> :unauthorized
     end
@@ -298,7 +315,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   Settles a refused update or delete of the meeting's event, sent to the
   calendar it recorded; see `settle_refused_write/2`.
   """
-  @spec settle_refused_write(MeetingSchema.t()) :: :unauthorized | :login_refused
+  @spec settle_refused_write(MeetingSchema.t()) :: write_refusal()
   def settle_refused_write(%MeetingSchema{} = meeting) do
     settle_refused_write(meeting, %{
       integration_id: meeting.calendar_integration_id,
@@ -318,6 +335,16 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
 
     :login_refused
+  end
+
+  defp former_calendar_refused(integration) do
+    Logger.warning(
+      "A calendar no longer booked into refused a booking write; event left as it was",
+      calendar_integration_id: integration.id,
+      provider: integration.provider
+    )
+
+    :former_calendar_refused
   end
 
   defp flag_write_unauthorized(integration) do

@@ -85,7 +85,13 @@ defmodule Tymeslot.Integrations.Calendar.WriteUnauthorizedFlagTest do
   test "flags the integration a create names, not the one its meeting recorded" do
     user = insert(:user)
     recorded = insert(:calendar_integration, user: user, provider: "google")
-    sent_to = insert(:calendar_integration, user: user, provider: "outlook")
+
+    sent_to =
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        default_booking_calendar_id: "team"
+      )
 
     meeting =
       insert(:meeting, organizer_user_id: user.id, calendar_integration_id: recorded.id)

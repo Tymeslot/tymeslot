@@ -35,6 +35,9 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
     google =
       insert(:calendar_integration, user: user, provider: "google", calendar_list: calendars)
 
+    # Bookings go to both of its calendars.
+    insert(:meeting_type, user: user, calendar_integration: google, target_calendar_id: "team")
+
     outlook =
       insert(:calendar_integration,
         user: user,

@@ -36,8 +36,10 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   # A repeat rule the provider has no pattern for, or one it would move onto
   # days the organiser never chose, is refused the same way every time, as is
   # a request the provider declined outright. `:unauthorized` here is a grant
-  # that does not cover the write; a password server's refused login is
-  # `:login_refused`, which the next sync may find accepted again.
+  # that does not cover the write, and `:former_calendar_refused` a calendar
+  # that takes no write any more, nor new bookings; a password server's
+  # refused login is `:login_refused`, which the next sync may find accepted
+  # again (`Management.settle_refused_write/2`).
   @non_queueable_errors [
                           :unauthorized,
                           :not_found,
@@ -46,6 +48,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
                           :refused,
                           :conference_refused,
                           :booking_calendar_unavailable,
+                          :former_calendar_refused,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++

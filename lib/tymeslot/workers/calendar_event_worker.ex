@@ -66,11 +66,18 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   @queued_for_replay "Conflicting server-side change; queued for offline replay"
   @no_calendar "No calendar to write the event to"
   @booking_calendar_unavailable "The calendar the meeting was booked into is no longer listed"
+  @former_calendar_refused "A calendar new bookings no longer go to refused the write"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@meeting_gone, @queued_for_replay, @no_calendar, @booking_calendar_unavailable] or
+      reason in [
+        @meeting_gone,
+        @queued_for_replay,
+        @no_calendar,
+        @booking_calendar_unavailable,
+        @former_calendar_refused
+      ] or
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
@@ -353,6 +360,11 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     Logger.error("Calendar authentication failed, discarding job")
     {:discard, "Authentication failed"}
   end
+
+  # Logged where it was settled (`Calendar.Management.settle_refused_write/2`),
+  # with nothing flagged: only this event is affected.
+  defp handle_error_result(:former_calendar_refused, _job),
+    do: {:discard, @former_calendar_refused}
 
   # The provider understood the write and declined it (a 400, 409 or 422, see
   # `ApiResponse`): the same request is declined on every attempt, so retrying

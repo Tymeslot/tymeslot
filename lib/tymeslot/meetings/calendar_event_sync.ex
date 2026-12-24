@@ -155,14 +155,15 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   # An update or delete can be refused as unauthorised as a create can
-  # (`handle_sync_failure/4`): a lost grant only a reconnect recovers, or a
-  # login the server may accept again, whose own reason is worth a retry. The
-  # create that recreates a missing event names where it was sent.
+  # (`handle_sync_failure/4`): a lost grant only a reconnect recovers, a
+  # login the server may accept again, whose own reason is worth a retry, or
+  # a calendar new bookings no longer go to, whose reason says that this one
+  # event alone was not changed. The create that recreates a missing event names where it was sent.
   # Public for `Tymeslot.Meetings.CalendarEventReplacement`, whose writes can
   # meet it too.
   @doc false
   @spec settle_if_unauthorized(result, MeetingSchema.t()) ::
-          result | {:error, :unauthorized | :login_refused}
+          result | {:error, CalendarManagement.write_refusal()}
         when result: term()
   def settle_if_unauthorized({:error, :unauthorized}, meeting),
     do: {:error, CalendarManagement.settle_refused_write(meeting)}
@@ -452,11 +453,20 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
       # The connection may not write events (a read-only Google grant, say):
       # discarded by the worker, so the owner is asked to reconnect now. A
-      # password calendar's refused login is retried like any other failure.
+      # password calendar's refused login is retried like any other failure. A
+      # calendar no later booking goes to flags nothing, so the owner is told
+      # about this event here.
       {:unauthorized, sent_to} ->
         case CalendarManagement.settle_refused_write(meeting, sent_to) do
-          :unauthorized -> {:error, :unauthorized}
-          reason -> retry_or_notify(reason, meeting, meeting_id, attempt)
+          :unauthorized ->
+            {:error, :unauthorized}
+
+          :former_calendar_refused = reason ->
+            CalendarSyncFailure.notify_owner(meeting, reason)
+            {:error, reason}
+
+          reason ->
+            retry_or_notify(reason, meeting, meeting_id, attempt)
         end
 
       {:connection_failed, _details} ->
