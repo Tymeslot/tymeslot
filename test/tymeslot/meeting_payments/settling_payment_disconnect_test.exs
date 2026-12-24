@@ -215,8 +215,8 @@ defmodule Tymeslot.MeetingPayments.SettlingPaymentDisconnectTest do
       assert [%{form: %{"amount" => "5000"}, headers: %{"stripe-account" => @account}}] =
                StripeStub.requests(:create_refund)
 
-      assert :ok =
-               perform_job(SendBookingPaymentRefunded, %{booking_payment_id: context.payment.id})
+      assert [email_job] = all_enqueued(worker: SendBookingPaymentRefunded)
+      assert :ok = SendBookingPaymentRefunded.perform(%{email_job | attempt: 1})
 
       assert_received {:email, %{to: [{"Ada Lovelace", "ada@example.com"}]}}
 
