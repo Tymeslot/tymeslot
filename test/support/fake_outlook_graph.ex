@@ -16,6 +16,7 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
   import Mox
   import Tymeslot.ConfigTestHelpers
 
+  alias Ecto.UUID
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.TymeslotFingerprint
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
@@ -131,15 +132,16 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
 
   defp answer(state, method, path, sent) do
     calendar = calendar(path)
+    id = List.last(path)
 
-    case state.events[List.last(path)] do
+    case state.events[id] do
       %{"calendar" => in_calendar} = event when calendar in [nil, in_calendar] ->
         if event["deleted"],
           do: {not_found(), state},
           else: answer_event(state, method, event, sent)
 
       _none_there ->
-        {not_found(), state}
+        {if(match?({:ok, _uuid}, UUID.cast(id)), do: malformed_id(), else: not_found()), state}
     end
   end
 
@@ -192,6 +194,10 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
     do: put_in(state.events[event["id"]], Map.put(event, "deleted", true))
 
   defp standing(state), do: state.events |> Map.values() |> Enum.reject(& &1["deleted"])
+
+  # What Graph is taken to answer to an id it never minted. It does not document
+  # it, so nothing may depend on it: Tymeslot must not send one.
+  defp malformed_id, do: json(400, %{"error" => %{"code" => "ErrorInvalidIdMalformed"}})
 
   defp not_found, do: json(404, %{"error" => %{"code" => "ErrorItemNotFound"}})
 

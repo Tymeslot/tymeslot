@@ -152,6 +152,20 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
     assert %{"location" => %{"displayName" => ^room_url}} = event
   end
 
+  test "a booking whose create was given up is written by its next change", ctx do
+    ctx.meeting |> Changeset.change(title: "Renamed") |> Repo.update!()
+
+    assert :ok =
+             perform_job(CalendarEventWorker, %{
+               "meeting_id" => ctx.meeting.id,
+               "action" => "update"
+             })
+
+    assert [%{"id" => id}] = FakeOutlookGraph.live_events(ctx.graph)
+    assert Repo.reload!(ctx.meeting).provider_event_id == id
+    assert [{:post, _path}] = FakeOutlookGraph.written(ctx.graph)
+  end
+
   describe "a booking cancelled after its create lost its answer" do
     setup %{meeting: meeting, graph: graph} do
       FakeOutlookGraph.put(graph, %{"id" => "AAMk-own", "subject" => "The host's own"})

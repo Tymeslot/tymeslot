@@ -261,10 +261,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
     # Prefer the provider-native event ID when available (avoids iCalUID→ID conversion)
     effective_id = event_attrs[:provider_event_id] || event_id
 
-    if calendar_id do
-      api_module().update_event(integration, calendar_id, effective_id, event_attrs)
-    else
-      api_module().update_event(integration, effective_id, event_attrs)
+    cond do
+      # The booking's create has not been answered: it has no event to update,
+      # and the caller creates one.
+      EventAddress.own_uid?(effective_id) ->
+        {:error, :not_found, "No Outlook event has a booking's own UID for its id"}
+
+      calendar_id ->
+        api_module().update_event(integration, calendar_id, effective_id, event_attrs)
+
+      true ->
+        api_module().update_event(integration, effective_id, event_attrs)
     end
   end
 

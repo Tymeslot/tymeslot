@@ -18,7 +18,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
   retry.
   """
 
-  alias Ecto.UUID
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
@@ -43,7 +42,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
     ref = %{provider_event_id: event_id, ical_uid: opts[:ical_uid], calendar_id: calendar_id}
 
     if opts[:missing] == :error do
-      api_module().delete_event(integration, calendar_id, event_id)
+      delete_at(integration, calendar_id, event_id)
     else
       with :gone <- delete_by_id(integration, ref),
            :gone <- delete_moved(integration, ref),
@@ -52,21 +51,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
     end
   end
 
-  # A booking that was given no event id goes by a UID of its own, which Graph
-  # never heard of: no event is at it, and Graph is not asked.
   defp delete_by_id(integration, %{provider_event_id: event_id, calendar_id: calendar_id}) do
-    if own_uid?(event_id) do
-      :gone
-    else
-      with {:error, :not_found, _message} <-
-             api_module().delete_event(integration, calendar_id, event_id),
-           do: :gone
-    end
+    with {:error, :not_found, _message} <- delete_at(integration, calendar_id, event_id),
+         do: :gone
   end
 
-  # As text only: `UUID.cast/1` also takes any 16 bytes for a raw UUID.
-  defp own_uid?(event_id),
-    do: byte_size(event_id) == 36 and match?({:ok, _uid}, UUID.cast(event_id))
+  defp delete_at(integration, calendar_id, event_id) do
+    if EventAddress.own_uid?(event_id),
+      do: {:error, :not_found, "No Outlook event has a booking's own UID for its id"},
+      else: api_module().delete_event(integration, calendar_id, event_id)
+  end
 
   defp delete_moved(integration, %{ical_uid: uid} = ref) when is_binary(uid) and uid != "" do
     case BookedEvent.locate(integration, ref) do
