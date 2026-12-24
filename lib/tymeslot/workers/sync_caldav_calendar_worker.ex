@@ -76,6 +76,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.PasswordRejection
@@ -254,16 +255,24 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     )
   end
 
-  # The same, for a calendar only a meeting type books into.
+  # The same, for a calendar only meeting types book into. With none left by
+  # now, it is refused like any other calendar.
   defp handle_sync_result({:error, {:meeting_type_calendar_refused, path}}, integration) do
-    reason = {:meeting_type_calendar_refused, calendar_name(integration, path)}
+    case BookingCalendar.meeting_types_booking_into(integration, path) do
+      [] ->
+        handle_sync_result({:error, {:calendar_refused, path}}, integration)
 
-    PasswordRejection.settle(integration,
-      message: CalDAVErrors.describe_error(reason),
-      confirmed: @booking_calendar_refused,
-      unconfirmed: @booking_calendar_refused_unconfirmed,
-      cause: :calendar_refused
-    )
+      meeting_types ->
+        reason =
+          {:meeting_type_calendar_refused, calendar_name(integration, path), meeting_types}
+
+        PasswordRejection.settle(integration,
+          message: CalDAVErrors.describe_error(reason),
+          confirmed: @booking_calendar_refused,
+          unconfirmed: @booking_calendar_refused_unconfirmed,
+          cause: :calendar_refused
+        )
+    end
   end
 
   # Another calendar's share was withdrawn or narrowed. Every calendar the

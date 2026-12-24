@@ -910,5 +910,5 @@ msgstr "Připojení vašeho kalendáře neumožňuje Tymeslotu přidávat do ně
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
-msgid "The calendar server refused access to the calendar “%{calendar}”, which a meeting type books into. Ask its owner to share it with you again, or choose another calendar for that meeting type, then refresh your calendars."
-msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}“, do kterého rezervuje některý typ schůzky. Požádejte jeho vlastníka, aby ho s vámi znovu sdílel, nebo pro tento typ schůzky zvolte jiný kalendář. Potom své kalendáře obnovte."
+msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
+msgstr "Kalendářový server odmítl přístup ke kalendáři „%{calendar}“, do kterého se ukládají rezervace typů schůzek „%{meeting_types}“. Požádejte jeho vlastníka, aby ho s vámi znovu sdílel, nebo pro tyto rezervace zvolte jiný kalendář. Potom své kalendáře obnovte."

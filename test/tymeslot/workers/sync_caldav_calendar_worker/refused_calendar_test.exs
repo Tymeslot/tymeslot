@@ -166,7 +166,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
         insert(:meeting_type,
           user: integration.user,
           calendar_integration: integration,
-          target_calendar_id: @team
+          target_calendar_id: @team,
+          name: "Team call"
         )
 
       serve(%{@team => 403})
@@ -187,9 +188,39 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert %{needs_reauth: true, reauth_cause: :calendar_refused} = flagged
 
       assert StoredReason.translate(flagged.sync_error) ==
-               "The calendar server refused access to the calendar “Team”, which a meeting type books into. Ask its owner to share it with you again, or choose another calendar for that meeting type, then refresh your calendars."
+               "The calendar server refused access to the calendar “Team”, used for bookings by “Team call”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
 
       assert cached_calendars(integration) == [@club, @own]
+    end
+
+    test "names the first three of its meeting types", %{integration: integration} do
+      for name <- ["Workshop", "Coaching", "Demo"] do
+        insert(:meeting_type,
+          user: integration.user,
+          calendar_integration: integration,
+          target_calendar_id: @team,
+          name: name
+        )
+      end
+
+      for _cycle <- 1..3, do: sync(integration)
+
+      assert StoredReason.translate(Repo.reload!(integration).sync_error) =~
+               "bookings by “Coaching, Demo, Team call, …”. Ask"
+    end
+
+    # A finished one-off event, which takes no bookings.
+    test "is one like any other once that meeting type is archived", %{
+      integration: integration,
+      meeting_type: meeting_type
+    } do
+      meeting_type |> Changeset.change(is_archived: true) |> Repo.update!()
+
+      for _cycle <- 1..4, do: assert(:ok = sync(integration))
+
+      reloaded = Repo.reload!(integration)
+      refute reloaded.needs_reauth
+      assert StoredReason.translate(reloaded.sync_error) =~ "“Team”. Ask its owner"
     end
 
     test "stays flagged while refused, and recovers once the meeting type books elsewhere", %{

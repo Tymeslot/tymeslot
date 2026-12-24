@@ -89,6 +89,25 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingMovedTest do
     assert %{needs_reauth: false} = move_from_team_to_rota(ctx)
   end
 
+  # A finished one-off event, which books into nothing.
+  test "a meeting type puts it back into use when only an archived one names the calendar that refused",
+       ctx do
+    insert(
+      :meeting_type,
+      [user: ctx.user, is_archived: true] ++ Keyword.new(targeting(ctx.integration, "rota"))
+    )
+
+    refused_by(ctx.integration, "rota")
+
+    meeting_type =
+      insert(:meeting_type, [user: ctx.user] ++ Keyword.new(targeting(ctx.integration, "team")))
+
+    assert {:ok, _updated} =
+             MeetingTypes.update_meeting_type(meeting_type, %{target_calendar_id: "work"})
+
+    refute Repo.reload!(ctx.integration).needs_reauth
+  end
+
   test "a meeting type puts it back into use with any move when the calendar that refused is unknown",
        ctx do
     ctx.integration

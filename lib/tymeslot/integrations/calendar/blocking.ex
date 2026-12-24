@@ -7,12 +7,12 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   A calendar bookings are written to must block, or the host's own events in
   it would be ignored when slots are offered. A booking calendar is the one
   `Defaults.booking_target/1` names for an integration (its stored default,
-  else the provider's primary) and any calendar a meeting type names as its
-  `target_calendar_id`. So `set/3` refuses to make one show only, and choosing
+  else the provider's primary) and any calendar an unarchived meeting type
+  names as its `target_calendar_id`. So `set/3` refuses to make one show only, and choosing
   a calendar as a booking target (`promote_booking_target/4`,
   `set_default_booking_calendar/2`) makes it block in the same write. Nothing
   demotes it again: a calendar stays blocking when a meeting type stops
-  naming it, or is deleted.
+  naming it, or is archived or deleted.
 
   ## Lock order
 
@@ -301,7 +301,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   @doc """
   Whether `calendar_id` is a booking calendar of `integration`: the calendar
-  bookings on it go to, or one a meeting type of its owner names.
+  bookings on it go to, or one an unarchived meeting type of its owner names.
 
   On an Exchange login only the main calendar and the calendars of other
   people's mailboxes are held to the rule: busy time is read for a mailbox
@@ -430,7 +430,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   @doc """
   Makes `calendar_id` of the user's integration `integration_id` block, as a
-  meeting type is about to name it as its booking calendar. Call it inside
+  meeting type is about to name it as its booking calendar, or to come back
+  from the archive naming it. One the host has deselected is selected again,
+  since a deselected calendar never blocks. Call it inside
   the transaction that writes the meeting type, before that write (see the
   lock order in the moduledoc).
 
@@ -483,19 +485,28 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   # requested in the caller's transaction, so it is queued only if the
   # meeting type is written.
   defp promote(fresh, calendar_id) do
-    case find(fresh.calendar_list, calendar_id) do
-      %CalendarEntry{blocks_availability: false} = entry ->
-        with {:ok, updated} <-
-               Selection.persist_calendar_list(fresh, put(fresh.calendar_list, calendar_id, true)),
-             {:ok, _updated} <-
-               request_needed_sync(
-                 {:ok, {updated, starts_reading?(fresh, entry, {:blocks, true})}}
-               ),
-             do: {:ok, :promoted}
-
-      _blocking_or_unlisted ->
-        {:ok, :unchanged}
+    with %CalendarEntry{} = entry <- find(fresh.calendar_list, calendar_id),
+         change = booking_change(fresh, entry),
+         true <- changed(entry, change) != entry do
+      with {:ok, updated} <-
+             Selection.persist_calendar_list(
+               fresh,
+               apply_change(fresh.calendar_list, entry.id, change)
+             ),
+           {:ok, _updated} <-
+             request_needed_sync({:ok, {updated, starts_reading?(fresh, entry, change)}}),
+           do: {:ok, :promoted}
+    else
+      _blocking_or_unlisted -> {:ok, :unchanged}
     end
+  end
+
+  # What makes `entry` block. A folder of an Exchange login's own mailbox
+  # blocks, or cannot, whether or not it is shown, so that is left alone.
+  defp booking_change(integration, entry) do
+    if kind(integration, entry) in [:exchange_main, :exchange_folder],
+      do: {:blocks, true},
+      else: {:state, :block}
   end
 
   @doc """

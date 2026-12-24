@@ -40,7 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     :timeout,
     {:unexpected_status, 418},
     {:calendar_refused, "Team"},
-    {:meeting_type_calendar_refused, "Team"},
+    {:meeting_type_calendar_refused, "Team", ["Team call"]},
     "Failed to parse calendar query response",
     "No calendars configured",
     %RuntimeError{message: "boom"}

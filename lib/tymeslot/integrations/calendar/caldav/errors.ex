@@ -61,15 +61,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     |> StoredReason.with_bindings(calendar: calendar)
   end
 
-  # The same, for a calendar a meeting type books into: it cannot be
-  # deselected while the meeting type names it (`Calendar.Blocking`), and the
-  # connection stays flagged until a sync has run.
-  def describe_error({:meeting_type_calendar_refused, calendar}) do
+  # The same, for a calendar the meeting types named here book into: it cannot
+  # be deselected while they name it (`Calendar.Blocking`), and the connection
+  # stays flagged until a sync has run.
+  def describe_error({:meeting_type_calendar_refused, calendar, meeting_types}) do
     "integrations_calendar"
     |> dgettext_noop(
-      "The calendar server refused access to the calendar “%{calendar}”, which a meeting type books into. Ask its owner to share it with you again, or choose another calendar for that meeting type, then refresh your calendars."
+      "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
     )
-    |> StoredReason.with_bindings(calendar: calendar)
+    |> StoredReason.with_bindings(calendar: calendar, meeting_types: listed(meeting_types))
   end
 
   def describe_error({:unexpected_status, _status}),
@@ -164,6 +164,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
       )
 
   def describe_error(_other), do: unknown_error_description()
+
+  defp listed(names) do
+    case Enum.split(names, 3) do
+      {names, []} -> Enum.join(names, ", ")
+      {names, _more} -> Enum.join(names ++ ["…"], ", ")
+    end
+  end
 
   defp unknown_error_description do
     dgettext_noop(

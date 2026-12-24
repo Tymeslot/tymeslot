@@ -30,7 +30,8 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs, Telemetry}
+  alias Tymeslot.MeetingTypes.{BookingCalendar, FormValidation, MeetingTypeQueries}
+  alias Tymeslot.MeetingTypes.{MeetingTypeSchema, SlugRules, Slugs, Telemetry}
   alias Tymeslot.Repo
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
@@ -135,11 +136,22 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
     do: MeetingTypeQueries.archive_finished_one_offs(now)
 
   @doc """
-  Brings the event `meeting_type` back from the archive, for a session just
-  planned on it; a type that is no archived event is left as it is.
+  Brings the event `meeting_type` back from the archive, for a session being
+  planned on it; a type that is no archived event is left as it is. Call it
+  inside the transaction that plans the session.
+
+  The calendar the event books into may have been deselected or set to show
+  only while it was archived, so it is made to block again first. The caller
+  drops the host's cached availability once it has committed, as planning a
+  session does anyway.
   """
-  @spec reopen(%{:id => pos_integer(), optional(atom()) => any()}) :: :ok
-  def reopen(%{id: meeting_type_id}), do: MeetingTypeQueries.unarchive_one_off(meeting_type_id)
+  @spec reopen(MeetingTypeSchema.t()) :: :ok | {:error, term()}
+  def reopen(%{one_off: true} = meeting_type) do
+    with {:ok, _promotion} <- BookingCalendar.hold(meeting_type),
+         do: MeetingTypeQueries.unarchive_one_off(meeting_type.id)
+  end
+
+  def reopen(_regular), do: :ok
 
   @doc "Whether `meeting_type` was created as a one-off event."
   @spec one_off?(map() | nil) :: boolean()
