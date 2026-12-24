@@ -24,7 +24,10 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   has already been failing (see `Exchange.Client`). No request was sent, so
   there is no failure to record against the integration and no new sentence to
   show its owner; the job snoozes past the breaker's recovery window instead,
-  as the Google and Outlook sync workers do.
+  as the Google and Outlook sync workers do. A server that says it is busy
+  (`:rate_limited`, with the wait it asked for when it named one) or that
+  something it depends on is offline (`:server_unresponsive`) is waited for in
+  the same way: it answered, and asked to be asked later.
 
   A delegated mailbox (another person's the login lists) that could not be
   read ends a cycle that has otherwise completed (`SyncCycle`), so it is
@@ -76,6 +79,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.PasswordRejection
   alias Tymeslot.Workers.ReauthOutcome
+  alias Tymeslot.Workers.RetryHelpers
   alias Tymeslot.Workers.SyncRequest
 
   # Long enough to clear the Exchange breaker's `recovery_timeout` (two
@@ -83,6 +87,12 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   # job wakes to a breaker that will at least let it probe rather than to a
   # second refusal.
   @circuit_open_snooze_seconds 130
+
+  # The wait for a server that is busy, within these bounds when it names its
+  # own, and for one whose mailbox store or directory is offline.
+  @busy_snooze_seconds 300
+  @busy_snooze_range 30..900
+  @unresponsive_snooze_seconds 600
 
   @behaviour ExpectedJobOutcome
 
@@ -184,6 +194,20 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     {:snooze, @circuit_open_snooze_seconds}
   end
 
+  defp handle_result({:error, :rate_limited}, integration),
+    do: wait_while_busy(integration, nil)
+
+  defp handle_result({:error, {:rate_limited, seconds}}, integration),
+    do: wait_while_busy(integration, seconds)
+
+  defp handle_result({:error, :server_unresponsive}, integration) do
+    Logger.warning("Exchange server temporarily unavailable; snoozing sync",
+      calendar_integration_id: integration.id
+    )
+
+    {:snooze, @unresponsive_snooze_seconds}
+  end
+
   # A 5xx is the remote failing, not the request being wrong, but the retry
   # that matters is the next cycle: three attempts span under a minute, far
   # too short for a broken server to recover, and exhausting them raises a
@@ -232,6 +256,22 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     else
       result
     end
+  end
+
+  defp wait_while_busy(integration, asked_for) do
+    seconds =
+      RetryHelpers.clamp_retry_after(asked_for,
+        min: @busy_snooze_range.first,
+        max: @busy_snooze_range.last,
+        default: @busy_snooze_seconds
+      )
+
+    Logger.warning("Exchange server is busy; snoozing sync",
+      calendar_integration_id: integration.id,
+      snooze_seconds: seconds
+    )
+
+    {:snooze, seconds}
   end
 
   # The failure streak is not recorded here: `perform/1` feeds the whole

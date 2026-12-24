@@ -160,6 +160,27 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
                Client.call(config(), "<m:FindFolder/>")
     end
 
+    test "reads a busy server's fault as a wait, with the seconds it asked for" do
+      respond_with(
+        500,
+        fault_envelope("The server cannot service this request right now.",
+          code: "ErrorServerBusy",
+          values: [{"BackOffMilliseconds", 297_749}]
+        )
+      )
+
+      assert {:error, {:rate_limited, 298}} = Client.call(config(), "<m:FindFolder/>")
+
+      respond_with(500, fault_envelope("Busy.", code: "ErrorServerBusy"))
+      assert {:error, :rate_limited} = Client.call(config(), "<m:FindFolder/>")
+    end
+
+    test "reads a mailbox store that is offline as an unresponsive server" do
+      respond_with(500, fault_envelope("Offline.", code: "ErrorMailboxStoreUnavailable"))
+
+      assert {:error, :server_unresponsive} = Client.call(config(), "<m:FindFolder/>")
+    end
+
     test "treats a 500 whose body is not a fault as a server error" do
       respond_with(500, "<html><body>Proxy Error</body></html>")
 

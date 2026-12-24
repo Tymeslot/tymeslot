@@ -127,6 +127,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
         "The calendar server is rate-limiting Tymeslot. Tymeslot will retry automatically."
       )
 
+  def describe_error({:rate_limited, seconds}) when is_integer(seconds),
+    do: describe_error(:rate_limited)
+
   def describe_error(:network_error),
     do:
       dgettext_noop(

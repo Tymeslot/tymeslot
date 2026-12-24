@@ -26,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Meetings.CalendarEventSync
@@ -135,6 +136,29 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     assert sent_body() =~ "<m:CreateItem"
     {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
     assert reloaded.provider_event_id == @item_id
+  end
+
+  # Exchange answers a throttled request in two forms, both naming the wait.
+  test "a booking written while the server is busy waits for as long as it asked", %{
+    meeting: meeting
+  } do
+    hint = [{"BackOffMilliseconds", 90_000}]
+    job = %{"action" => "create", "meeting_id" => meeting.id}
+
+    ExchangeCase.respond_with(
+      500,
+      ExchangeCase.fault_envelope("Busy.", code: "ErrorServerBusy", values: hint)
+    )
+
+    assert {:snooze, 90} = perform_job(CalendarEventWorker, job)
+
+    ExchangeCase.respond_with(
+      200,
+      ExchangeFixtures.failed_response("CreateItem", "ErrorServerBusy", hint)
+    )
+
+    assert {:snooze, 90} = perform_job(CalendarEventWorker, job)
+    refute_enqueued(worker: EmailWorker)
   end
 
   test "a reschedule updates the item the create returned", %{meeting: meeting} do

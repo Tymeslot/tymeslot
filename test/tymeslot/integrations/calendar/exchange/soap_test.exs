@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SoapTest do
 
   @moduletag :integrations
 
+  alias Tymeslot.ExchangeFixtures
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Utils.SafeXml
   alias Tymeslot.Test.LogCapture
@@ -256,6 +257,33 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SoapTest do
       assert Soap.require_success(doc, "GetItemResponseMessage") == {:error, {:response_code, ""}}
     end
 
+    test "reads a throttled request as a wait, for as long as the server asked" do
+      hint = [{"BackOffMilliseconds", 297_749}]
+
+      assert failure("ErrorServerBusy", hint) == {:rate_limited, 298}
+      assert failure("ErrorServerBusy") == :rate_limited
+      assert failure("ErrorExceededConnectionCount") == :rate_limited
+    end
+
+    # Exchange also reports throttling as an internal error naming it inside.
+    test "reads the inner code of a throttled request" do
+      assert failure("ErrorInternalServerError", [
+               {"InnerErrorResponseCode", "ErrorServerBusy"},
+               {"BackOffMilliseconds", 1_000}
+             ]) == {:rate_limited, 1}
+    end
+
+    test "reads a passing fault of the mailbox's own as an unresponsive server" do
+      for code <- ~w(ErrorMailboxStoreUnavailable ErrorInternalServerTransientError) do
+        assert failure(code) == :server_unresponsive
+      end
+    end
+
+    test "leaves an internal error that says nothing more as the code it is" do
+      assert failure("ErrorInternalServerError", [{"InnerErrorResponseCode", "ErrorOther"}]) ==
+               {:response_code, "ErrorInternalServerError"}
+    end
+
     test "reports a document carrying no such response message at all" do
       {:ok, doc} = Soap.parse(messages(["NoError"]))
 
@@ -284,6 +312,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SoapTest do
       assert [message] = Soap.response_messages(doc, "GetItemResponseMessage")
       assert Soap.response_code(message) == ""
     end
+  end
+
+  defp failure(code, values \\ []) do
+    {:ok, doc} = Soap.parse(ExchangeFixtures.failed_response("GetItem", code, values))
+    {:error, reason} = Soap.require_success(doc, "GetItemResponseMessage")
+    reason
   end
 
   describe "bind/1" do

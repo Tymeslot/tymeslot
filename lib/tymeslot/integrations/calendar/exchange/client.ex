@@ -39,7 +39,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   `:unauthorized`, `:forbidden`, `:not_found`, `:tls_error`, a
   `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one
   integration's credentials, endpoint or request and leave breaker state
-  untouched. Tripping a shared breaker on those would let one organiser's
+  untouched. So does a fault asking the caller to wait: a
+  `{:rate_limited, seconds}` is one mailbox over its own throttling budget,
+  and `:server_unresponsive` is one mailbox's store or directory. Tripping a shared breaker on those would let one organiser's
   wrong password stop the syncs of everyone else on the same server.
   """
 
@@ -69,7 +71,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
           | :forbidden
           | :not_found
           | :timeout
-          | :rate_limited
+          | Soap.wait()
           | :server_error
           | :network_error
           | :tls_error
@@ -176,8 +178,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
     # is not XML is the expected shape of a proxy error page rather than an
     # anomaly, and a parse warning would describe a status failure.
     case Soap.parse(body, log: false) do
-      {:error, {:soap_fault, _message}} = fault -> fault
-      _no_fault -> {:error, :server_error}
+      {:ok, _no_fault} -> {:error, :server_error}
+      {:error, :malformed_xml} -> {:error, :server_error}
+      {:error, _reason} = fault -> fault
     end
   end
 

@@ -29,8 +29,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
 
   ## Errors keep the server's own words otherwise
 
-  Every other stated failure travels as `{:response_code, code}`, the shape
-  `Exchange.Soap` produces and the sync worker already words for the account
+  Every other stated failure travels as `Exchange.Soap` reads it: a wait for a
+  server that is throttling or briefly unwell, and otherwise
+  `{:response_code, code}`, which the sync worker already words for the account
   owner. Nothing here invents a second vocabulary for a refusal EWS already
   named.
   """

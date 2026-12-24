@@ -107,6 +107,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
   def categorize_error({:calendar_home_not_found, _url}), do: :config
   def categorize_error({:calendar_listing_too_large, _url}), do: :config
   def categorize_error(:rate_limited), do: :rate_limit
+  def categorize_error({:rate_limited, seconds}) when is_integer(seconds), do: :rate_limit
   def categorize_error(:timeout), do: :timeout
 
   def categorize_error(reason)

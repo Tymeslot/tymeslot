@@ -83,6 +83,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
     :network_error,
     :server_error,
     :service_unavailable,
+    :server_unresponsive,
     :token_refresh_refused
   ]
 

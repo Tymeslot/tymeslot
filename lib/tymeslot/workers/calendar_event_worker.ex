@@ -434,17 +434,14 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   end
 
   defp handle_error_result(:server_unresponsive, _job) do
-    # The CalDAV server accepted the TCP connection but did not respond
-    # within the write deadline. Retrying immediately is actively harmful:
-    # each mid-flight interruption can leave the server holding a stale
-    # file lock, worsening the condition that's slowing it down in the
-    # first place. Back off for 10 minutes so the server has a real chance
-    # to recover (whatever was slowing it — backup, GC pause, lock
-    # contention from another client) before we touch it again. A snooze
-    # costs no attempt, so it is `run/4`'s bound that ends the wait.
-    Logger.warning(
-      "CalDAV server unresponsive on write, snoozing 10 minutes to avoid worsening wedge"
-    )
+    # A CalDAV server accepted the TCP connection but did not respond within
+    # the write deadline, or an Exchange server said that something it depends
+    # on is offline. Retrying a wedged CalDAV server is actively harmful: each
+    # mid-flight interruption can leave the server holding a stale file lock,
+    # worsening whatever is slowing it down (a backup, a GC pause, another
+    # client's lock). A snooze costs no attempt, so it is `run/4`'s bound that
+    # ends the wait.
+    Logger.warning("Calendar server unresponsive on write, snoozing 10 minutes")
 
     {:snooze, 600}
   end
