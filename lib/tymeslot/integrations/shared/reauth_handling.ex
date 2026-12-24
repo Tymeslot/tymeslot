@@ -240,7 +240,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     if cause_key == :credentials_undecryptable,
       do: report_undecryptable(integration, log_name)
 
-    with {:ok, _updated, flag} <- write_flag(kind, integration, message, cause_key) do
+    with {:ok, _updated, flag} <- raise_flag(kind, integration, message, cause_key) do
       if flag == :new_flag do
         Logger.warning(log,
           integration_type: log_name,
@@ -283,11 +283,19 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
         ) ::
           {:ok, struct()} | {:error, :not_found | :notification_failed}
   def flag_and_notify(kind, integration, message, cause \\ :other) do
-    with {:ok, updated, _flag} <- write_flag(kind, integration, message, cause),
+    with {:ok, updated, _flag} <- raise_flag(kind, integration, message, cause),
          do: {:ok, updated}
   end
 
-  defp write_flag(kind, integration, message, cause) do
+  @doc """
+  `flag_and_notify/4` for a caller that has to know whether the owner was told:
+  `:new_flag` when this raised the flag and queued the email,
+  `:already_flagged` when the flag stood before and no email goes out.
+  """
+  @spec raise_flag(IntegrationTypes.kind(), struct(), String.t(), Telemetry.reauth_cause()) ::
+          {:ok, struct(), :new_flag | :already_flagged}
+          | {:error, :not_found | :notification_failed}
+  def raise_flag(kind, integration, message, cause) do
     result =
       Repo.transaction(fn ->
         case IntegrationTypes.queries(kind).flag_needs_reauth(integration, message, cause) do

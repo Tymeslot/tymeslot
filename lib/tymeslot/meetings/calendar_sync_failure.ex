@@ -23,9 +23,15 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   # calendar keeps it listed, so that alone never reaches this reason.
   # `:login_refused` is a password calendar's server refusing the stored login
   # through every attempt: changed there, or its sign-in is down.
-  # `:former_calendar_refused` is a calendar the owner no longer books into
-  # refusing a write for want of access.
-  @owner_only [:booking_calendar_unavailable, :login_refused, :former_calendar_refused]
+  # `:access_refused` is a connection that lost its access and still waits to be
+  # reconnected, and `:former_calendar_refused` a calendar the owner no longer
+  # books into refusing a write for want of access.
+  @owner_only [
+    :booking_calendar_unavailable,
+    :login_refused,
+    :access_refused,
+    :former_calendar_refused
+  ]
 
   @doc """
   Schedules the owner's email for `meeting`, saying why in `error_reason`

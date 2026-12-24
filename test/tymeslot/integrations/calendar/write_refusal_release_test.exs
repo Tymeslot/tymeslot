@@ -62,7 +62,7 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusalReleaseTest do
   end
 
   defp refused_by(integration, calendar_id) do
-    {:ok, _flagged} =
+    {:ok, _flagged, _news} =
       integration |> BookingIntegrationResolver.booking_into(calendar_id) |> WriteRefusal.flag()
   end
 

@@ -73,7 +73,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
   describe "perform/1 - an integration waiting to be reconnected" do
     test "is synced when all that is wrong is that its provider refused a booking" do
       refused = insert(:calendar_integration, provider: "google")
-      {:ok, _flagged} = WriteRefusal.flag(refused)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(refused)
 
       assert :ok = perform_job(FallbackSyncSweepWorker, %{})
 
@@ -85,7 +85,7 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
 
     test "is left out for any other reason, whether or not it refused a booking too" do
       refused = insert(:calendar_integration, provider: "google")
-      {:ok, _flagged} = WriteRefusal.flag(refused)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(refused)
 
       for integration <- [refused, insert(:calendar_integration, provider: "google")] do
         {:ok, _flagged} =

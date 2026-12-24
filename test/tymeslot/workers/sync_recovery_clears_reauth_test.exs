@@ -176,7 +176,7 @@ defmodule Tymeslot.Workers.SyncRecoveryClearsReauthTest do
           caldav_sync_tier: 3
         )
 
-      {:ok, _flagged} = WriteRefusal.flag(integration)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
       assert is_nil(resolves_to(integration))
 
       ReqTest.stub(:tymeslot_http, fn conn ->
@@ -281,7 +281,7 @@ defmodule Tymeslot.Workers.SyncRecoveryClearsReauthTest do
   describe "an Outlook integration that refused a booking and goes on syncing" do
     test "stays out of booking" do
       integration = insert(:calendar_integration, outlook_attrs())
-      {:ok, _flagged} = WriteRefusal.flag(integration)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
       message = Repo.reload!(integration).sync_error
 
       assert :ok = sync_outlook(integration)

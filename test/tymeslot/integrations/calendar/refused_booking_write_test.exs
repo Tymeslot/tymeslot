@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -67,6 +68,19 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
 
     assert_refused_by(ctx.google, "team")
     assert_untouched(ctx.outlook)
+
+    # The host is asked to reconnect once, for the booking refused first, so
+    # the other one is reported by itself.
+    assert ["send_calendar_sync_error", "send_integration_reauth_notification"] =
+             [worker: EmailWorker]
+             |> all_enqueued()
+             |> Enum.map(& &1.args["action"])
+             |> Enum.sort()
+
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{"meeting_id" => first.id, "error_reason" => "access_refused"}
+    )
   end
 
   test "a reschedule and a cancellation refused later flag no other connection", ctx do
@@ -75,7 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
     cancelled =
       booked_into(ctx.google, "team", provider_event_id: "event-2", status: :cancelled)
 
-    {:ok, _flagged} = WriteRefusal.flag(ctx.google)
+    {:ok, _flagged, :new_flag} = WriteRefusal.flag(ctx.google)
 
     expect(GoogleCalendarAPIMock, :update_event, fn _integration, "team", "event-1", _event ->
       refused()
@@ -93,7 +107,7 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
   end
 
   test "a booking sent to another connection than its own flags the one that refused it", ctx do
-    {:ok, _flagged} = WriteRefusal.flag(ctx.google)
+    {:ok, _flagged, :new_flag} = WriteRefusal.flag(ctx.google)
 
     ctx.google
     |> Changeset.change(writes_refused_calendar_id: "work")

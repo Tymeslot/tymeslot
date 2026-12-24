@@ -29,7 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingMovedTest do
         %{id: "rota", name: "Rota", selected: true, blocks_availability: false}
       ])
 
-    {:ok, _flagged} = WriteRefusal.flag(integration)
+    {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
 
     %{user: user, integration: integration}
   end
@@ -47,7 +47,7 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingMovedTest do
     do: %{calendar_integration_id: integration.id, target_calendar_id: calendar_id}
 
   defp refused_by(integration, calendar_id) do
-    {:ok, _flagged} =
+    {:ok, _flagged, _news} =
       integration |> BookingIntegrationResolver.booking_into(calendar_id) |> WriteRefusal.flag()
   end
 

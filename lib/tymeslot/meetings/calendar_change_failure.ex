@@ -23,8 +23,9 @@ defmodule Tymeslot.Meetings.CalendarChangeFailure do
   """
   @type change :: :update | :delete
 
-  # A connection whose access was refused is flagged, and its reconnection
-  # email is the owner's notice (`Calendar.Management.settle_refused_write/2`).
+  # A connection newly flagged for a refused write sends its owner an email of
+  # its own; one flagged before does not, and its refusal is `:access_refused`
+  # (`Calendar.Management.settle_refused_write/2`).
   @told_otherwise [:unauthorized, :meeting_not_found]
 
   @doc """

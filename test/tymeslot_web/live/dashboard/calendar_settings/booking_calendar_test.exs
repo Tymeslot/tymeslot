@@ -181,7 +181,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.BookingCalendarTest do
 
     test "puts a connection that refused a booking back into use", %{conn: conn, user: user} do
       integration = google(user)
-      {:ok, _flagged} = WriteRefusal.flag(integration)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
 
       view = open_manage_modal(conn, integration)
 

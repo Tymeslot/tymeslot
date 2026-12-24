@@ -54,15 +54,16 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
 
   @doc """
   Flags `integration` for a booking its provider refused as unauthorised, and
-  tells its owner (`ReauthHandling.flag_and_notify/4`). The calendar recorded
-  as refusing is the one its booking client writes to, so an `integration`
-  that wrote to another than its default is passed as
+  tells its owner when this is a `:new_flag` (`ReauthHandling.raise_flag/4`).
+  The calendar recorded as refusing is the one its booking client writes to, so
+  an `integration` that wrote to another than its default is passed as
   `BookingIntegrationResolver.booking_into/2` answers it.
   """
   @spec flag(CalendarIntegrationSchema.t()) ::
-          {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found | :notification_failed}
+          {:ok, CalendarIntegrationSchema.t(), :new_flag | :already_flagged}
+          | {:error, :not_found | :notification_failed}
   def flag(integration) do
-    ReauthHandling.flag_and_notify(
+    ReauthHandling.raise_flag(
       :calendar,
       %{integration | writes_refused_calendar_id: booking_calendar_id(integration)},
       @message,

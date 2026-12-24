@@ -33,7 +33,8 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   @type integration_attrs :: map()
 
   @typedoc "Why a booking write was refused as unauthorised; see `settle_refused_write/2`."
-  @type write_refusal :: :unauthorized | :login_refused | :former_calendar_refused
+  @type write_refusal ::
+          :unauthorized | :access_refused | :login_refused | :former_calendar_refused
 
   @doc """
   Lists all calendar integrations for a user.
@@ -262,11 +263,14 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   for a grant that does not cover writing events (a connection granted only
   read access, say). Retrying cannot help, and the owner would otherwise never
   hear that bookings are missing from their calendar, so the integration the
-  write went to is flagged (`WriteRefusal.flag/1`). The owner is emailed once
-  per flag, so every booking refused while the flag stands adds no further
-  mail. Flagging also takes the integration out of booking, so later bookings
-  go to another working calendar when there is one. Best-effort: a flag that
-  could not be recorded is logged.
+  write went to is flagged (`WriteRefusal.flag/1`) and the owner emailed to
+  reconnect it. Flagging also takes the integration out of booking, so later
+  bookings go to another working calendar when there is one.
+
+  `:access_refused` when it was refused for the same reason but no such email
+  went out, because the flag stood already or could not be recorded, which is
+  logged. The owner is asked to reconnect once per flag, so they do not hear
+  of this event unless the caller tells them.
 
   `:former_calendar_refused` when Google or Outlook refused it for a calendar
   no new booking goes to (`Blocking.takes_new_bookings?/2`): one a booking
@@ -348,27 +352,36 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   defp flag_write_unauthorized(integration) do
-    integration
-    |> WriteRefusal.flag()
-    |> log_write_unauthorized_flag(integration)
+    case WriteRefusal.flag(integration) do
+      {:ok, _flagged, :new_flag} ->
+        Logger.warning(
+          "Calendar refused a booking write as unauthorised; flagged for reconnection",
+          calendar_integration_id: integration.id
+        )
 
-    :unauthorized
-  end
+        :unauthorized
 
-  defp log_write_unauthorized_flag({:ok, _flagged}, integration) do
-    Logger.warning("Calendar refused a booking write as unauthorised; flagged for reconnection",
-      calendar_integration_id: integration.id
-    )
-  end
+      {:ok, _flagged, :already_flagged} ->
+        Logger.warning(
+          "Calendar refused a booking write as unauthorised; still waiting for reconnection",
+          calendar_integration_id: integration.id
+        )
 
-  # `ReauthHandling.flag_and_notify/4` has already logged the missing row.
-  defp log_write_unauthorized_flag({:error, :not_found}, _integration), do: :ok
+        :access_refused
 
-  defp log_write_unauthorized_flag({:error, reason}, integration) do
-    Logger.error("Failed to flag calendar integration after an unauthorised write",
-      calendar_integration_id: integration.id,
-      error: reason
-    )
+      # The missing row is already logged (`ReauthHandling.raise_flag/4`), and
+      # nobody has the calendar connected any more.
+      {:error, :not_found} ->
+        :unauthorized
+
+      {:error, reason} ->
+        Logger.error("Failed to flag calendar integration after an unauthorised write",
+          calendar_integration_id: integration.id,
+          error: reason
+        )
+
+        :access_refused
+    end
   end
 
   defp maybe_rebalance_primary(%{is_active: false, id: id, user_id: uid}, current_primary_id)

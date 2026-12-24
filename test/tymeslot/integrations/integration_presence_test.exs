@@ -97,7 +97,7 @@ defmodule Tymeslot.Integrations.IntegrationPresenceTest do
       user = insert(:user)
       insert(:calendar_integration, user: user, provider: "caldav")
       refusing = insert(:calendar_integration, user: user, provider: "google", name: "Google")
-      {:ok, flagged} = WriteRefusal.flag(refusing)
+      {:ok, flagged, :new_flag} = WriteRefusal.flag(refusing)
 
       assert Calendar.booking_page_health(user.id) == :taking_bookings
 

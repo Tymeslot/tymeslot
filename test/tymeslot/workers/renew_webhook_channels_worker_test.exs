@@ -120,7 +120,7 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
             [provider: unquote(provider)] ++ unquote(Macro.escape(channel))
           )
 
-        {:ok, _flagged} = WriteRefusal.flag(integration)
+        {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
 
         assert :ok = perform_job(RenewWebhookChannelsWorker, %{})
 

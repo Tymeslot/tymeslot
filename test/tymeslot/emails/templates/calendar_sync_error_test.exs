@@ -142,6 +142,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncErrorTest do
         {:calendar_event_not_updatable, "could not be updated"},
         {:booking_calendar_unavailable, "no longer in your calendar list"},
         {:login_refused, "Your calendar server refused"},
+        {:access_refused, "no longer has permission to change this calendar"},
         {:not_found, "could not be found"},
         {:network_error, "could not be reached"},
         {:server_error, "could not be reached"},

@@ -194,7 +194,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
     test "counts an organiser whose calendar only refuses bookings", %{user: user, hour: hour} do
       freeze_clock(at(hour, 0))
 
-      {:ok, _flagged} =
+      {:ok, _flagged, _news} =
         :calendar_integration |> insert(user: user, provider: "google") |> WriteRefusal.flag()
 
       unfreeze_clock()

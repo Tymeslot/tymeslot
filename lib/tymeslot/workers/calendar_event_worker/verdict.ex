@@ -73,7 +73,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
     end
   end
 
-  defp settle(:unauthorized, _job) do
+  defp settle(refused, _job) when refused in [:unauthorized, :access_refused] do
     Logger.error("Calendar authentication failed, discarding job")
     {:discard, "Authentication failed"}
   end

@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
       calendars = [%{id: "work", primary: true, selected: true}, %{id: "team", selected: true}]
       integration = google(user, calendars, default_booking_calendar_id: "work")
       insert(:profile, user: user, primary_calendar_integration_id: integration.id)
-      {:ok, _flagged} = WriteRefusal.flag(integration)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
 
       %{user: user, integration: Repo.reload!(integration)}
     end
@@ -115,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
         target_calendar_id: "team"
       )
 
-      {:ok, _flagged} =
+      {:ok, _flagged, _news} =
         ctx.integration |> BookingIntegrationResolver.booking_into("team") |> WriteRefusal.flag()
 
       insert_calendar(ctx.integration, %{id: "rota", selected: true})

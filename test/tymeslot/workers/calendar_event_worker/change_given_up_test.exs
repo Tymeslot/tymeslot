@@ -17,6 +17,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
   import Tymeslot.WorkerTestHelpers, only: [setup_calendar_scenario_with_paths: 0]
 
   alias Ecto.Changeset
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -93,6 +95,21 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
         assert {:discard, "Authentication failed"} = run(ctx.action, ctx.meeting)
         assert notices(ctx.meeting) == []
         assert [_reconnect] = all_enqueued(worker: EmailWorker)
+      end
+
+      # No second reconnection email goes out, and the first one was about an
+      # earlier booking.
+      test "is told when the connection was waiting to be reconnected already", ctx do
+        integration = Repo.get!(CalendarIntegrationSchema, ctx.meeting.calendar_integration_id)
+        {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
+        assert [_reconnect] = all_enqueued(worker: EmailWorker)
+
+        fail_writes(:unauthorized)
+
+        assert {:discard, "Authentication failed"} = run(ctx.action, ctx.meeting)
+
+        assert [%{"change" => unquote(action), "error_reason" => "access_refused"}] =
+                 notices(ctx.meeting)
       end
 
       test "hears nothing about a meeting that is over" do
@@ -213,6 +230,20 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
         assert body =~ "Your calendar declined the change."
         refute body =~ "add this meeting to your calendar"
       end
+    end
+
+    test "says to reconnect a calendar that lost its access" do
+      meeting = booked([])
+      integration = Repo.get!(CalendarIntegrationSchema, meeting.calendar_integration_id)
+      {:ok, _flagged, :new_flag} = WriteRefusal.flag(integration)
+      fail_writes(:unauthorized)
+
+      assert {:discard, _reason} = run("update", meeting)
+      assert [args] = notices(meeting)
+      email = delivered(args)
+
+      for body <- [email.html_body, email.text_body],
+          do: assert(body =~ "Reconnect the calendar in Tymeslot")
     end
 
     test "for a cancelled booking asks to remove the event" do

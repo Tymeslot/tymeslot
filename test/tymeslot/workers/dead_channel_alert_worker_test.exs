@@ -98,7 +98,7 @@ defmodule Tymeslot.Workers.DeadChannelAlertWorkerTest do
 
   test "counts one of a calendar that only refuses bookings, which goes on syncing" do
     refusing = outlook()
-    {:ok, _flagged} = WriteRefusal.flag(refusing)
+    {:ok, _flagged, :new_flag} = WriteRefusal.flag(refusing)
 
     assert run() == [refusing.id]
   end

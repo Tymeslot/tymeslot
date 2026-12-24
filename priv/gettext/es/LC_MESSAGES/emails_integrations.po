@@ -699,3 +699,8 @@ msgstr "Tu calendario no aceptó el cambio. Puede que Tymeslot solo tenga permis
 #, elixir-autogen, elixir-format
 msgid "Your calendar is out of date"
 msgstr "Tu calendario está desactualizado"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
+msgstr "Tymeslot ya no tiene permiso para cambiar este calendario. Vuelve a conectar el calendario en Tymeslot y permítele crear y editar eventos."

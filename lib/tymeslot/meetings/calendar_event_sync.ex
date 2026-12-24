@@ -438,14 +438,14 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       # The connection may not write events (a read-only Google grant, say):
       # discarded by the worker, so the owner is asked to reconnect now. A
       # password calendar's refused login is retried like any other failure. A
-      # calendar no later booking goes to flags nothing, so the owner is told
-      # about this event here.
+      # connection flagged before and a calendar no later booking goes to send
+      # no such email, so the owner is told about this event here.
       {:unauthorized, sent_to} ->
         case CalendarManagement.settle_refused_write(meeting, sent_to) do
           :unauthorized ->
             {:error, :unauthorized}
 
-          :former_calendar_refused = reason ->
+          reason when reason in [:access_refused, :former_calendar_refused] ->
             CalendarSyncFailure.notify_owner(meeting, reason)
             {:error, reason}
 
