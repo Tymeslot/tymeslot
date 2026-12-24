@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.Test.ClockHelpers
   import Tymeslot.MeetingTestHelpers
 
   alias Tymeslot.Bookings.Reschedule
@@ -74,6 +75,20 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
       worker: EmailWorker,
       args: %{"action" => "send_reminder_emails", "meeting_id" => meeting.id}
     )
+  end
+
+  # Nobody has heard of the booking at all, so it is still worth saying while
+  # it goes on, as its confirmation would have been.
+  for {minutes_in, told} <- [{10, [move: :attendee, move: :guest, move: :organizer]}, {61, []}] do
+    test "a move whose notice gets out #{minutes_in} minutes into the meeting tells #{length(told)}" do
+      meeting = unconfirmed_booking(requires_approval: false)
+      assert {:ok, moved} = move(meeting)
+
+      freeze_clock(DateTime.add(moved.start_time, unquote(minutes_in), :minute))
+      run_in_order(["send_confirmation_emails", "send_reschedule_emails"])
+
+      assert sent() == unquote(told)
+    end
   end
 
   # The room's job announces the approved booking, after the notice was queued.

@@ -15,7 +15,10 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   A notice also stands in for a confirmation that had not gone out when the
   booking moved: it says all the confirmation would, so scheduling it deletes
   one still waiting (`EmailScheduler.schedule_reschedule_emails/3`), and
-  sending it records the booking as confirmed, so that none follows.
+  sending it records the booking as confirmed, so that none follows. It is then
+  worth sending until the meeting ends, as a confirmation is: whoever has not
+  heard of the booking at all can still join late. Any other notice is not
+  sent once the meeting has started.
 
   Each copy is claimed on the job (`DeliveryClaims`), as for a cancellation:
   the organiser's and the attendee's (`ParticipantLegs`) and each guest's,
@@ -31,6 +34,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingState
@@ -39,6 +43,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.Email.ParticipantLegs
   alias Tymeslot.Notifications.GuestNotifications
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
@@ -68,8 +73,9 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   Sends the notices for the move the job announces, unless the booking has
   moved on since: cancelled, expired or completed, sent back for a new time,
   moved again (the later move's own job tells everyone the time it now has),
-  approved or declined into another status, or already started. Each of those discards the job
-  rather than sending times nobody should act on.
+  approved or declined into another status, or already started (over, for a
+  booking never confirmed). Each of those discards the job rather than sending
+  times nobody should act on.
   """
   @spec handle_reschedule_emails(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -97,10 +103,27 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
       MeetingState.slot_void?(meeting) -> @slot_void
       moved_again?(meeting, args["rescheduled_to"]) -> @moved_again
       status_changed?(meeting, args["status"]) -> @status_changed
-      DateTime.compare(meeting.start_time, Clock.utc_now()) != :gt -> @meeting_started
+      not DateTime.after?(useful_until(meeting), Clock.utc_now()) -> @meeting_started
       true -> nil
     end
   end
+
+  defp useful_until(meeting) do
+    if confirmed_to_all?(meeting),
+      do: Relevance.meeting_start(meeting),
+      else: Relevance.meeting_end(meeting)
+  end
+
+  # The guests count too: a retry for a guest this job could not reach finds
+  # the others told by its first run. A session of a series is confirmed by the
+  # series' own email, which stamps nothing on the session.
+  defp confirmed_to_all?(%{series_id: nil} = meeting) do
+    meeting.organizer_email_sent and
+      (meeting.attendee_email_sent or HostManaged.managed?(meeting)) and
+      GuestQueries.list_unsent_for_meeting(meeting.id) == []
+  end
+
+  defp confirmed_to_all?(_series_session), do: true
 
   # Jobs enqueued before the move's time and status were carried have
   # neither, and are judged on the rest.

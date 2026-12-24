@@ -14,6 +14,7 @@ defmodule Tymeslot.Notifications.Email.OvertakenWhileWaitingTest do
   import Tymeslot.Factory
 
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.Meetings.GuestQueries
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.EmailHandlers
@@ -29,6 +30,9 @@ defmodule Tymeslot.Notifications.Email.OvertakenWhileWaitingTest do
           send_appointment_confirmation_to_attendee: :attendee,
           send_cancellation_email_to_organizer: :organizer,
           send_cancellation_email_to_attendee: :attendee,
+          send_reschedule_email_to_organizer: :organizer,
+          send_reschedule_email_to_attendee: :attendee,
+          send_guest_reschedule: :guest,
           send_guest_confirmation: :guest,
           send_guest_cancellation: :guest
         ] do
@@ -107,6 +111,46 @@ defmodule Tymeslot.Notifications.Email.OvertakenWhileWaitingTest do
     end
   end
 
+  describe "the notice of a move" do
+    test "is sent while the meeting is under way to people never told of the booking" do
+      assert :ok = run_move(booking(under_way()))
+      assert sent() == [:attendee, :guest, :organizer]
+    end
+
+    test "is sent then when the attendee alone was never told" do
+      assert :ok = run_move(booking(under_way(), organizer_email_sent: true))
+      assert :attendee in sent()
+    end
+
+    test "is sent then when a guest alone was never told" do
+      told = [organizer_email_sent: true, attendee_email_sent: true]
+
+      assert :ok = run_move(booking(under_way(), told))
+      assert :guest in sent()
+    end
+
+    test "is dropped once the meeting has started when all were told of the booking" do
+      told = [organizer_email_sent: true, attendee_email_sent: true]
+      assert_discarded(under_way() |> booking(told) |> guests_told() |> run_move())
+    end
+
+    # The booker of a poll's meeting is one of its guests.
+    test "is dropped then for a meeting whose host alone is confirmed to" do
+      told = [organizer_email_sent: true, managed_by_host: true]
+      assert_discarded(under_way() |> booking(told) |> guests_told() |> run_move())
+    end
+
+    # The series' own email confirmed it, and stamps nothing on the session.
+    test "is dropped then for a session of a series" do
+      series = insert(:booking_series)
+      assert_discarded(run_move(booking(under_way(), series_id: series.id)))
+    end
+
+    test "is dropped once the meeting is over" do
+      assert_discarded(run_move(booking(over())))
+    end
+  end
+
   describe "a group seat" do
     test "is confirmed while the meeting is ahead, and not once it is over" do
       assert :ok = run_seat("send_seat_confirmation_emails", seat(ahead()))
@@ -156,6 +200,13 @@ defmodule Tymeslot.Notifications.Email.OvertakenWhileWaitingTest do
     meeting
   end
 
+  defp guests_told(meeting) do
+    for guest <- GuestQueries.list_unsent_for_meeting(meeting.id),
+        do: GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+
+    meeting
+  end
+
   defp seat(times, meeting_attrs \\ [], seat_attrs \\ []) do
     meeting = insert(:group_meeting, Keyword.merge(times, meeting_attrs))
     insert(:participant, Keyword.put(seat_attrs, :meeting, meeting))
@@ -163,6 +214,18 @@ defmodule Tymeslot.Notifications.Email.OvertakenWhileWaitingTest do
 
   defp run(action, meeting),
     do: EmailHandlers.execute_email_action(action, %{"meeting_id" => meeting.id})
+
+  defp run_move(meeting) do
+    EmailHandlers.execute_email_action("send_reschedule_emails", %{
+      "meeting_id" => meeting.id,
+      "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
+      "status" => "confirmed",
+      "original" => %{
+        "start_time" => DateTime.to_iso8601(DateTime.add(meeting.start_time, 1, :day)),
+        "end_time" => DateTime.to_iso8601(DateTime.add(meeting.end_time, 1, :day))
+      }
+    })
+  end
 
   defp run_seat(action, seat) do
     EmailHandlers.execute_email_action(action, %{
