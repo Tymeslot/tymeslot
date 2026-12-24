@@ -7,6 +7,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
 
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.Logging.Redactor
+  alias Tymeslot.Integrations.Calendar.CalDAV
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
@@ -381,6 +382,28 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
       end
 
       assert %{status: :open} = ProviderBreakers.status(:video, :zoom)
+    end
+
+    # One booking page reading a hanging server gets a failure every 40 seconds
+    # at most, so a shorter window would never see a threshold's worth.
+    test "a customer's own calendar server is given time to fail often enough" do
+      for provider <- [:caldav, :nextcloud, :radicale, :exchange] do
+        config = ProviderBreakers.config(:calendar, provider)
+
+        assert config.time_window >= config.failure_threshold * CalDAV.Base.read_budget_ms(),
+               "#{provider}"
+
+        assert config.success_clears_failures, "#{provider}"
+      end
+    end
+
+    test "a provider with one address for everybody keeps the short window" do
+      for provider <- [:google, :outlook, :icloud] do
+        config = ProviderBreakers.config(:calendar, provider)
+
+        assert config.time_window == :timer.minutes(1), "#{provider}"
+        refute config.success_clears_failures, "#{provider}"
+      end
     end
 
     test "the supervisor starts each provider breaker with its configuration" do
