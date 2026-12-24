@@ -12,7 +12,9 @@ defmodule Tymeslot.Workers.TelegramWorker do
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   made, so a job the Oban lifeline rescues after the message reached Telegram
   does not send it to the chat a second time. Only a successful send keeps
-  the claim; every retry, snooze and discard path releases it.
+  the claim; every retry, snooze and discard path releases it. The claim covers
+  the send alone: the delivery log is written once it has settled, so a log
+  write that fails cannot have the message sent again.
   """
 
   use Oban.Worker,
@@ -85,7 +87,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
            args:
              %{
                "integration_id" => integration_id,
-               "event_type" => event_type,
+               "event_type" => _event_type,
                "meeting_id" => meeting_id
              } = args,
            attempt: attempt
@@ -99,21 +101,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
          {:ok, token} <- Telegram.resolve_bot_token(integration) do
-      timezone = Recipients.get_organizer_timezone(meeting)
-
-      message =
-        MessageBuilder.build_message(
-          event_type,
-          meeting,
-          timezone,
-          args["series"],
-          Actor.from_args(args)
-        )
-
-      DeliveryClaims.once(job, "telegram_message", fn ->
-        result = send_message(token, integration.chat_id, message)
-        handle_result(integration, event_type, meeting_id, message, job, result)
-      end)
+      send_once(job, integration, token, meeting)
     else
       refusal -> refuse(refusal, integration_id)
     end
@@ -204,20 +192,44 @@ defmodule Tymeslot.Workers.TelegramWorker do
       else: {:error, :disabled}
   end
 
-  defp send_message(bot_token, chat_id, text) do
-    API.send_message(bot_token, chat_id, text)
+  defp send_once(%Oban.Job{args: args} = job, integration, token, meeting) do
+    message =
+      MessageBuilder.build_message(
+        args["event_type"],
+        meeting,
+        Recipients.get_organizer_timezone(meeting),
+        args["series"],
+        Actor.from_args(args)
+      )
+
+    # A bare `:ok` is a message an earlier run of the job sent.
+    case DeliveryClaims.once(job, "telegram_message", fn ->
+           send_message(token, integration.chat_id, message)
+         end) do
+      :ok -> :ok
+      {_sent_or_not, result} -> handle_result(integration, message, job, result)
+    end
   end
 
-  defp handle_result(integration, event_type, meeting_id, message, %Oban.Job{} = job, result) do
-    log_delivery(integration, event_type, meeting_id, message, job.attempt, result)
+  # Tagged for the claim, which keeps an `{:ok, _}` alone: a refusal is an
+  # answer from Telegram too, and leaves the message to be sent.
+  defp send_message(bot_token, chat_id, text) do
+    case API.send_message(bot_token, chat_id, text) do
+      {:ok, status, _body} = sent when status in 200..299 -> {:ok, sent}
+      refused_or_failed -> {:not_sent, refused_or_failed}
+    end
+  end
+
+  defp handle_result(integration, message, %Oban.Job{} = job, result) do
+    log_delivery(integration, message, job, result)
     handle_api_result(integration, job, result)
   end
 
-  defp log_delivery(integration, event_type, meeting_id, message, attempt, result) do
+  defp log_delivery(integration, message, %Oban.Job{args: args, attempt: attempt}, result) do
     delivery_attrs = %{
       integration_id: integration.id,
-      event_type: event_type,
-      meeting_id: meeting_id,
+      event_type: args["event_type"],
+      meeting_id: args["meeting_id"],
       message_text: truncate(message, 4096),
       attempt_count: attempt
     }

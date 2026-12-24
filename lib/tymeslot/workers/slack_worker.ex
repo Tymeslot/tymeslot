@@ -20,7 +20,9 @@ defmodule Tymeslot.Workers.SlackWorker do
   The post is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   sent, so a job the Oban lifeline rescues after the message reached Slack
   does not post it to the channel a second time. Only a successful post keeps
-  the claim; every retry, snooze and discard path above releases it.
+  the claim; every retry, snooze and discard path above releases it. The claim
+  covers the post alone: the delivery log is written once it has settled, so a
+  log write that fails cannot have the message posted again.
   """
 
   use Oban.Worker,
@@ -57,8 +59,13 @@ defmodule Tymeslot.Workers.SlackWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@gone, @disabled, @insufficient_plan, @feature_disabled, @webhook_revoked] or
-        reason in @auto_disable_errors
+      reason in [
+        @gone,
+        @disabled,
+        @insufficient_plan,
+        @feature_disabled,
+        @webhook_revoked
+      ] or reason in @auto_disable_errors
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: args} = job) do
@@ -70,7 +77,7 @@ defmodule Tymeslot.Workers.SlackWorker do
            args:
              %{
                "integration_id" => integration_id,
-               "event_type" => event_type,
+               "event_type" => _event_type,
                "meeting_id" => meeting_id
              } = args,
            attempt: attempt
@@ -83,21 +90,7 @@ defmodule Tymeslot.Workers.SlackWorker do
          :ok <- MeetingNotificationJob.feature_gate(integration.user_id),
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]) do
-      timezone = Recipients.get_organizer_timezone(meeting)
-
-      blocks =
-        MessageBuilder.build_blocks(
-          event_type,
-          meeting,
-          timezone,
-          args["series"],
-          Actor.from_args(args)
-        )
-
-      DeliveryClaims.once(job, "slack_message", fn ->
-        result = deliver(integration, blocks)
-        handle_result(integration, event_type, meeting_id, blocks, job, result)
-      end)
+      post_once(job, integration, meeting)
     else
       {:error, :not_found} -> {:discard, @gone}
       {:error, :disabled} -> {:discard, @disabled}
@@ -182,6 +175,23 @@ defmodule Tymeslot.Workers.SlackWorker do
       else: {:error, :disabled}
   end
 
+  defp post_once(%Oban.Job{args: args} = job, integration, meeting) do
+    blocks =
+      MessageBuilder.build_blocks(
+        args["event_type"],
+        meeting,
+        Recipients.get_organizer_timezone(meeting),
+        args["series"],
+        Actor.from_args(args)
+      )
+
+    # A bare `:ok` is a post an earlier run of the job made.
+    case DeliveryClaims.once(job, "slack_message", fn -> deliver(integration, blocks) end) do
+      :ok -> :ok
+      result -> handle_result(integration, blocks, job, result)
+    end
+  end
+
   defp deliver(%SlackIntegrationSchema{app_mode: :oauth} = integration, blocks) do
     case Slack.resolve_bot_token(integration) do
       {:ok, token} -> API.post_message_via_token(token, integration.channel_id, blocks)
@@ -196,11 +206,11 @@ defmodule Tymeslot.Workers.SlackWorker do
     end
   end
 
-  defp handle_result(integration, event_type, meeting_id, blocks, %Oban.Job{} = job, result) do
+  defp handle_result(integration, blocks, %Oban.Job{args: args} = job, result) do
     delivery_attrs = %{
       integration_id: integration.id,
-      event_type: event_type,
-      meeting_id: to_string(meeting_id),
+      event_type: args["event_type"],
+      meeting_id: to_string(args["meeting_id"]),
       message_blocks: %{"blocks" => blocks},
       attempt_count: job.attempt
     }
