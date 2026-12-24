@@ -135,6 +135,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalItemQueries
   alias Tymeslot.Integrations.Calendar.Exchange.IntervalNormaliser
   alias Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery
+  alias Tymeslot.Integrations.Calendar.Exchange.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Exchange.MailboxNames
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
@@ -503,7 +504,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
         BookingFolder.resolve(client)
 
     with {:ok, item_id} <-
-           Writes.create_item(config, Writes.from_event_data(event_data), folder) do
+           KeyedCreate.create_item(config, Writes.from_event_data(event_data), folder) do
       {:ok, CreatedEvent.provider_minted(item_id, calendar_id: to_string(folder))}
     end
   end

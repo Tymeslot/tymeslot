@@ -25,5 +25,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.WriteRequestsTest do
       assert Soap.xpath(doc, ~x"//t:CalendarItem/t:Body/text()"s) == "Agendasee notes"
       assert Soap.xpath(doc, ~x"//t:CalendarItem/t:Location/text()"s) == "Room 4"
     end
+
+    # EWS validates the order: `t:Item`'s elements come before `t:Start`.
+    test "marks the item with the creation key, where the schema has it" do
+      spec = %{
+        start_time: ~U[2026-09-03 09:00:00Z],
+        end_time: ~U[2026-09-03 10:00:00Z],
+        reminder_minutes: 10,
+        creation_key: "key-1"
+      }
+
+      assert {:ok, doc} =
+               spec |> WriteRequests.create_item(:calendar) |> Soap.envelope() |> Soap.parse()
+
+      assert Soap.text(doc, ~x"//t:CalendarItem/t:ExtendedProperty/t:Value/text()") == "key-1"
+
+      names = for %{name: name} <- Soap.xpath(doc, ~x"//t:CalendarItem"e).children, do: name
+
+      assert Enum.take(names, 4) ==
+               ~w(ReminderIsSet ReminderMinutesBeforeStart ExtendedProperty Start)
+    end
   end
 end

@@ -256,16 +256,22 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     """)
   end
 
+  # Every request's body but a create's search for an item an earlier attempt
+  # wrote, which finds none.
   defp capture_bodies(response) do
     test_pid = self()
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
-      send(test_pid, {:request_body, body})
+      search? = body =~ "<m:FindItem"
+      unless search?, do: send(test_pid, {:request_body, body})
 
       conn
       |> Conn.put_resp_content_type("text/xml")
-      |> Conn.resp(200, response)
+      |> Conn.resp(
+        200,
+        if(search?, do: ExchangeFixtures.empty_find_item_response(), else: response)
+      )
     end)
   end
 

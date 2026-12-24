@@ -2,8 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   @moduledoc """
   The EWS write operations: `CreateItem`, `UpdateItem` and `DeleteItem`.
 
-  `Exchange.Provider`'s three write callbacks are thin wrappers around these,
-  and `Calendar.Diagnostics` reaches them directly to plant and remove the
+  `Exchange.Provider`'s three write callbacks are thin wrappers around these
+  (its create through `Exchange.KeyedCreate`, so that a retry writes no second
+  item), and `Calendar.Diagnostics` reaches them directly to plant and remove the
   fixtures `mix calendar_audit` reads back. Both callers want the same three
   operations against the same transport, so they share one implementation
   rather than the audit keeping a private copy of it.
@@ -148,10 +149,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
   rather than leave last week's location on a rescheduled booking; see
   `Exchange.WriteRequests.item_spec/0`. A blank text is such a `nil`: the dashboard
   calendar writes a missing one as `""`.
+
+  `creation_key` is the exception, present only for a create that carries one.
+  It becomes a digest, since the key names the booking by its internal id and
+  anyone who can read the mailbox can read the property.
   """
   @spec from_event_data(map()) :: spec()
   def from_event_data(event_data) when is_map(event_data) do
-    %{
+    spec = %{
       summary: presence(event_data[:summary]),
       description: presence(event_data[:description]),
       start_time: event_data[:start_time],
@@ -160,7 +165,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
       transparency: transparency(event_data[:transparency]),
       reminder_minutes: reminder_minutes(event_data[:reminders])
     }
+
+    put_creation_key(spec, event_data)
   end
+
+  defp put_creation_key(spec, %{creation_key: key}) when is_binary(key),
+    do: Map.put(spec, :creation_key, :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower))
+
+  defp put_creation_key(spec, _event_data), do: spec
 
   @doc """
   The part of `event_data` an update writes: the fields `:changed_fields`
