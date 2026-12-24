@@ -84,6 +84,44 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     :ok
   end
 
+  @doc """
+  Files entries of the series `from` under other addresses and UIDs, each
+  given as its new address and its attrs. An entry not recorded under `from`
+  is recorded at its new address.
+  """
+  @spec refile_all(integer(), String.t(), [{String.t(), map()}]) :: :ok
+  def refile_all(integration_id, from, moves) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        moves
+        |> Enum.sort_by(fn {_to, attrs} -> attrs.entry_uid end)
+        |> Enum.each(fn {to, attrs} ->
+          {count, _rows} =
+            integration_id
+            |> series(from)
+            |> where([e], e.entry_uid == ^attrs.entry_uid)
+            |> Repo.update_all(set: [series_address: to, filed_uid: attrs.filed_uid])
+
+          if count == 0, do: put_all(integration_id, to, fn _recorded -> [attrs] end)
+        end)
+      end)
+
+    :ok
+  end
+
+  @doc "The address the integration's entry `uid` was last recorded under, nil when none is."
+  @spec address_of(integer(), String.t()) :: String.t() | nil
+  def address_of(integration_id, uid) do
+    Repo.one(
+      from(e in SeriesEntrySchema,
+        where: e.calendar_integration_id == ^integration_id and e.entry_uid == ^uid,
+        order_by: [desc: e.id],
+        limit: 1,
+        select: e.series_address
+      )
+    )
+  end
+
   @doc "Forgets the entry `uid` of the series `address`."
   @spec delete(integer(), String.t(), String.t()) :: :ok
   def delete(integration_id, address, uid) do

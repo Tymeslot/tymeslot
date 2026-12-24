@@ -1,0 +1,277 @@
+defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
+  @moduledoc """
+  An edit of every occurrence of a series, or of one and every following one,
+  files occurrences under new uids, while their guests keep the calendar
+  entries they were emailed. What the organiser does afterwards is carried to
+  the delivered attachment, which must name those entries, each with a SEQUENCE
+  above the last one the guest was sent.
+  """
+
+  use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
+
+  @moduletag :calendar
+  @moduletag :notifications
+  @moduletag :emails
+  @moduletag :integration
+
+  import Mox
+  import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.AttendeeEmailDelivery
+
+  alias Ecto.Changeset
+  alias Tymeslot.CalendarGrid
+  alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
+  alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
+
+  @first ~U[2026-11-03 09:30:00.000000Z]
+  @second ~U[2026-11-10 09:30:00.000000Z]
+  @third ~U[2026-11-17 09:30:00.000000Z]
+  @rule "FREQ=WEEKLY;BYDAY=TU"
+
+  @series %{uid: "series", id: "/cal/series.ics", start: @first}
+
+  setup :verify_on_exit!
+
+  setup do
+    with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
+    %{user: insert(:user)}
+  end
+
+  for provider <- ["google", "outlook", "caldav"] do
+    describe "a #{provider} series edited from one occurrence on" do
+      setup %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        second = occurrence(integration, @series, @second)
+        third = occurrence(integration, @series, @third)
+        tail = %{uid: "tail", id: "/cal/tail.ics", start: later(@second)}
+
+        %{integration: integration, second: second, third: third, tail: tail}
+      end
+
+      test "keeps the entries of the dates emailed about on their own", ctx do
+        [held_second] = retitle(ctx.second, ctx.user)
+        [held_third] = retitle(ctx.third, ctx.user)
+
+        [told] = split(ctx)
+
+        [second] = ctx.integration |> occurrence(ctx.tail, later(@second)) |> retitle(ctx.user)
+        [third] = ctx.integration |> occurrence(ctx.tail, later(@third)) |> retitle(ctx.user)
+
+        assert rising?([held_second, told, second])
+        assert rising?([held_third, third])
+      end
+
+      test "cancels each date's entry with the half it went to", ctx do
+        [{second, _sequence}] = retitle(ctx.second, ctx.user)
+        [{third, _sequence}] = retitle(ctx.third, ctx.user)
+        split(ctx)
+
+        head = occurrence(ctx.integration, @series, @first)
+        tail = occurrence(ctx.integration, ctx.tail, later(@third))
+
+        assert ["series"] = head |> cancel_series(ctx.user) |> uids()
+        assert Enum.sort([second, third]) == tail |> cancel_series(ctx.user) |> uids()
+      end
+
+      test "changes the entry the edit was told about when no email had gone out before", ctx do
+        [told] = split(ctx)
+        [updated] = ctx.integration |> occurrence(ctx.tail, later(@second)) |> retitle(ctx.user)
+
+        assert rising?([told, updated])
+      end
+    end
+
+    describe "a #{provider} series edited as a whole" do
+      test "keeps the entries of its dates when the edit moves them", %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        second = occurrence(integration, @series, @second)
+        [held_third] = integration |> occurrence(@series, @third) |> retitle(user)
+
+        told = Map.new(edit(second, user, :all, whole_series_answer(integration)))
+
+        moved = %{@series | start: later(@first)}
+        cache_rule(integration, moved)
+        [updated_second] = integration |> occurrence(moved, later(@second)) |> retitle(user)
+        [updated_third] = integration |> occurrence(moved, later(@third)) |> retitle(user)
+
+        assert rising?([{second.uid, told[second.uid]}, updated_second])
+
+        {third_uid, _sequence} = held_third
+        assert rising?([held_third, {third_uid, told[third_uid]}, updated_third])
+      end
+
+      test "keeps the entry of a date whose update was still held when it moved", %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        second = occurrence(integration, @series, @second)
+        integration |> occurrence(@series, @third) |> tell_retitled(user)
+
+        write(second, user, :all, whole_series_answer(integration))
+        [held_third] = delivered("send_event_update_notification")
+
+        moved = %{@series | start: later(@first)}
+        cache_rule(integration, moved)
+        [updated_third] = integration |> occurrence(moved, later(@third)) |> retitle(user)
+
+        assert rising?([held_third, updated_third])
+      end
+    end
+  end
+
+  defp calendar(user, provider),
+    do: insert(:calendar_integration, user: user, provider: provider, calendar_paths: ["/cal/"])
+
+  defp later(start), do: DateTime.add(start, 1, :hour)
+
+  defp uids(entries), do: entries |> Enum.map(&elem(&1, 0)) |> Enum.sort()
+
+  # The emails changed one entry, each above the one before it.
+  defp rising?(entries) do
+    sequences = Enum.map(entries, &elem(&1, 1))
+    assert [_one] = entries |> uids() |> Enum.uniq()
+    sequences == sequences |> Enum.uniq() |> Enum.sort()
+  end
+
+  defp cache_rule(%{provider: "caldav"}, _series), do: :ok
+
+  defp cache_rule(integration, series) do
+    {:ok, _row} =
+      SeriesRuleQueries.put(integration.id, series.id, %{
+        rule: @rule,
+        master_start: series.start,
+        ical_uid: series.uid,
+        fetched_at: DateTime.utc_now()
+      })
+  end
+
+  # An occurrence as a sync caches it, filed under its slot in the series: in
+  # UTC by Google, on the series' wall clock by a CalDAV server, and under a uid
+  # of its own by Outlook.
+  defp occurrence(%{provider: provider} = integration, series, start) do
+    stamp = Calendar.strftime(start, "%Y%m%dT%H%M%S")
+
+    insert_timed_event(
+      integration,
+      [
+        provider: provider,
+        recurrence_rule: @rule,
+        start_at: start,
+        end_at: later(start),
+        timezone: "Etc/UTC",
+        # An address of the test's own: how often one is emailed is limited.
+        attendees: [%{"email" => "guest-#{integration.id}@example.com"}],
+        sync_state: "synced"
+      ] ++ filed(provider, series, stamp, start)
+    )
+  end
+
+  defp filed("google", series, stamp, _start) do
+    [
+      uid: "#{series.uid}_#{stamp}Z",
+      provider_event_id: "#{series.id}_#{stamp}Z",
+      recurring_event_id: series.id,
+      provider_metadata: %{"iCalUID" => series.uid}
+    ]
+  end
+
+  defp filed("outlook", series, stamp, start) do
+    uid = "outlook-#{series.uid}-#{stamp}"
+
+    [
+      uid: uid,
+      provider_event_id: "#{uid}-id",
+      recurring_event_id: series.id,
+      provider_metadata: %{"type" => "occurrence", "originalStart" => DateTime.to_iso8601(start)}
+    ]
+  end
+
+  defp filed("caldav", series, stamp, _start) do
+    [
+      uid: "#{series.uid}_#{stamp}",
+      provider_event_id: series.id,
+      provider_metadata: %{"uid" => series.uid},
+      raw_ical: """
+      BEGIN:VCALENDAR
+      VERSION:2.0
+      BEGIN:VEVENT
+      UID:#{series.uid}
+      DTSTAMP:20261101T090000Z
+      DTSTART:#{Calendar.strftime(series.start, "%Y%m%dT%H%M%SZ")}
+      DURATION:PT1H
+      RRULE:#{@rule}
+      SUMMARY:Review
+      END:VEVENT
+      END:VCALENDAR
+      """
+    ]
+  end
+
+  # Splits the series at its second occurrence, the rest an hour later.
+  defp split(ctx) do
+    entries = edit(ctx.second, ctx.user, :following, {:ok, %{tail: split_off(ctx)}})
+    # The sync the split asks for reads both halves' rules.
+    cache_rule(ctx.integration, @series)
+    cache_rule(ctx.integration, ctx.tail)
+    entries
+  end
+
+  defp split_off(%{integration: %{provider: "caldav"}, tail: tail}),
+    do: %{uid: tail.uid, href: tail.id}
+
+  defp split_off(%{tail: tail}), do: %{uid: tail.uid, id: tail.id}
+
+  defp whole_series_answer(%{provider: "caldav"}), do: {:ok, %{document: "DOCUMENT"}}
+  defp whole_series_answer(_integration), do: :ok
+
+  # Moves the occurrence an hour later in `scope` and tells its guests.
+  defp edit(event, user, scope, answer) do
+    updated = write(event, user, scope, answer)
+    integrations = CalendarGrid.list_active_integrations(user.id)
+    assert {:ok, :sent} = Changes.tell_guests(user.id, integrations, event, updated, scope)
+    delivered("send_event_update_notification")
+  end
+
+  defp write(event, user, scope, answer) do
+    expect(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context -> answer end)
+    changes = %{start_at: later(event.start_at), end_at: later(event.end_at)}
+    assert {:ok, updated} = Changes.update_event(user.id, event, changes, recurrence_scope: scope)
+    updated
+  end
+
+  # Retitles the occurrence on its own and has its guests told.
+  defp retitle(event, user) do
+    tell_retitled(event, user)
+
+    assert :ok =
+             perform_job(Worker, %{
+               "event_id" => event.id,
+               "kind" => "provider_calendar_event",
+               "action" => "update"
+             })
+
+    delivered("send_event_update_notification")
+  end
+
+  # What waits out the debounce, in which further changes join it.
+  defp tell_retitled(event, user) do
+    retitled = event |> Changeset.change(summary: "Review (room 4)") |> Repo.update!()
+    integrations = CalendarGrid.list_active_integrations(user.id)
+    assert {:ok, :sent} = Changes.tell_guests(user.id, integrations, event, retitled, :this_only)
+  end
+
+  defp cancel_series(event, user) do
+    assert {:ok, :sent} = AttendeeNotifications.event_deleted_confirm(event, user.id, :series)
+    delivered("send_calendar_invitation")
+  end
+
+  defp delivered(action) do
+    [email] = deliver_all(action)
+    Repo.delete_all(Oban.Job)
+    entry_sequences(email)
+  end
+end

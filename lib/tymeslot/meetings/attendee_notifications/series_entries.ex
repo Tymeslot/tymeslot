@@ -14,9 +14,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), which the write
   leaves as it was.
 
-  The record keeps the UID the guest holds, never one looked up again: a
-  Google edit of every occurrence that moves them gives each a new original
-  start, and so a new uid, once synced.
+  The record keeps the UID the guest holds, never one looked up again: an
+  edit of every occurrence that moves them gives each a new original start,
+  and so a new uid, once synced, and an edit of one occurrence and every
+  following one makes those a series of their own. Either files the entries
+  under the UIDs their occurrences will have (`refile/2`,
+  `Tymeslot.CalendarGrid.SeriesCarry`).
 
   An event moved to another calendar gets a new uid there, while its guests
   keep the entry they have. Its record moves with it (`move/3`) and says
@@ -63,17 +66,34 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   """
   @spec record(map(), [SeriesIdentity.entry()], told()) :: :ok
   def record(event, entries, told \\ :holders) do
-    with {:ok, integration_id, address} <- address(event) do
-      SeriesEntryQueries.put_all(integration_id, address, fn rows ->
-        recorded = Map.new(rows, &{&1.entry_uid, &1})
-
-        entries
-        |> Enum.map(&Map.put(&1, :held_by, held_by(told, Map.get(recorded, &1[:uid]), event)))
-        |> Enum.flat_map(&attrs/1)
-      end)
-    end
+    with {:ok, integration_id, address} <- address(event),
+         do: put(integration_id, address, event, entries, told)
 
     :ok
+  end
+
+  @doc """
+  Records `entry`, sent for `event` as it was before a write split it off its
+  series, where the split filed it (`refile/2`). Nothing when it is not
+  recorded there.
+  """
+  @spec record_where_filed(map(), SeriesIdentity.entry(), told()) :: :ok
+  def record_where_filed(%{calendar_integration_id: integration_id} = event, entry, told) do
+    with address when is_binary(address) <-
+           SeriesEntryQueries.address_of(integration_id, entry.uid),
+         do: put(integration_id, address, event, [entry], told)
+
+    :ok
+  end
+
+  defp put(integration_id, address, event, entries, told) do
+    SeriesEntryQueries.put_all(integration_id, address, fn rows ->
+      recorded = Map.new(rows, &{&1.entry_uid, &1})
+
+      entries
+      |> Enum.map(&Map.put(&1, :held_by, held_by(told, Map.get(recorded, &1[:uid]), event)))
+      |> Enum.flat_map(&attrs/1)
+    end)
   end
 
   defp held_by(:holders, recorded, _event), do: recorded && recorded.held_by
@@ -160,6 +180,21 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
         {to_id, to_address},
         Enum.flat_map(entries, &attrs/1)
       )
+    end
+
+    :ok
+  end
+
+  @doc """
+  Files entries of the series `event` belongs to elsewhere in its
+  integration, each given with the address of the series it belongs to now and
+  the `:filed_uid` it has there. One that is not recorded yet is recorded.
+  """
+  @spec refile(map(), [{Occurrence.series_address(), SeriesIdentity.entry()}]) :: :ok
+  def refile(event, moves) do
+    with {:ok, integration_id, from} <- address(event) do
+      moves = for {to, entry} <- moves, attrs <- attrs(entry), do: {address_key(to), attrs}
+      SeriesEntryQueries.refile_all(integration_id, from, moves)
     end
 
     :ok

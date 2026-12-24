@@ -238,8 +238,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # guest holds besides the edited occurrence's own: the one the series'
   # invitation made, and each recorded for an occurrence emailed about on
   # its own (`SeriesIdentity.moved_entries/2`), for the guests who hold it.
-  # One about this occurrence and the following ones leaves them: the series' first is never among
-  # them, and the occurrences it moves are a series of their own once split.
+  # One about this occurrence and the following ones leaves them: the series'
+  # first is never among them, and the occurrences it moves are a series of
+  # their own once split.
   defp other_entries(:all, original, updated, sequence),
     do: original |> SeriesIdentity.moved_entries(updated) |> sequenced(:event_updated, sequence)
 
@@ -247,19 +248,23 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   # What an email about every occurrence sent is recorded, so a later one,
   # or a cancellation, finds it once the series' rows are gone. A split
-  # leaves the edited occurrence in a series of its own, addressed apart
-  # from the one recorded, so nothing is recorded for it.
-  defp record_series_update(:all, original, updated, {ical_uid, sequence, recipients}, others) do
+  # leaves the edited occurrence in a series of its own, and its entry is
+  # recorded there.
+  defp record_series_update(scope, original, updated, {ical_uid, sequence, recipients}, others) do
     own =
       original
       |> SeriesIdentity.sent_entry(ical_uid, sequence)
       |> Map.merge(SeriesIdentity.timing(updated))
 
-    SeriesEntries.record(original, [own], {:sent, recipients})
-    SeriesEntries.record(original, others, :holders)
-  end
+    case scope do
+      :all ->
+        SeriesEntries.record(original, [own], {:sent, recipients})
+        SeriesEntries.record(original, others, :holders)
 
-  defp record_series_update(:following, _original, _updated, _own, _others), do: :ok
+      :following ->
+        SeriesEntries.record_where_filed(original, own, {:sent, recipients})
+    end
+  end
 
   # A cancellation of every occurrence removes every entry of the series the
   # guest holds; one of a single occurrence, that occurrence's own.

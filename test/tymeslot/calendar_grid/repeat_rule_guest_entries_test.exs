@@ -26,7 +26,6 @@ defmodule Tymeslot.CalendarGrid.RepeatRuleGuestEntriesTest do
 
   @start ~U[2026-11-03 09:30:00.000000Z]
   @rule "FREQ=WEEKLY;BYDAY=TU"
-  @ada %{"email" => "ada@example.com"}
 
   setup :verify_on_exit!
 
@@ -113,7 +112,8 @@ defmodule Tymeslot.CalendarGrid.RepeatRuleGuestEntriesTest do
           provider_event_id: "#{uid}-id",
           start_at: @start,
           end_at: DateTime.add(@start, 1, :hour),
-          attendees: [@ada],
+          # An address of the test's own: how often one is emailed is limited.
+          attendees: [%{"email" => "guest-#{integration.user_id}@example.com"}],
           sync_state: "synced"
         ],
         Enum.to_list(attrs)

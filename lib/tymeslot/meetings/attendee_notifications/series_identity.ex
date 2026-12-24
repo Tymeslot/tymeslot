@@ -411,8 +411,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       not LastNotifiedState.empty?(Map.get(row, :last_notified_state) || %{}) or
         (Map.get(row, :ical_sequence) || 0) > 0
 
-  # Nothing for a row without a timing.
-  defp own_entry(row, recorded) do
+  @doc """
+  The entry of the cached row `row` itself, in a list, among the entries
+  `recorded` for its series; none for a row without a timing.
+  """
+  @spec own_entry(map(), [entry()]) :: [entry()]
+  def own_entry(row, recorded) do
     case timing(row) do
       %{start: _start, end: _end} = timing ->
         [

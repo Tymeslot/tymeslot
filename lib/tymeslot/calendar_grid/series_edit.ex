@@ -503,9 +503,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # colours, is read before the rows go and carried to the series as the
   # write left it (`SeriesCarry`), for the sync to find.
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
-    carried = SeriesCarry.plan(user_id, stored, write)
-
+    # Sent first: what it tells the guests is part of what is carried.
     GuestUpdate.send_held_in_series(stored)
+    carried = SeriesCarry.plan(user_id, stored, write)
 
     with {:ok, address} <- Occurrence.series_address(stored),
          do: EventDeletion.delete_series_rows(integration_id, address)

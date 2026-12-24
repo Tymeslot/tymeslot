@@ -12,6 +12,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
 
   `held/2` reads the entries while the original's rows are still cached, and
   `carry_event/2` or `carry_series/3` moves them once the original is gone.
+  An edit of a whole series, or of one occurrence and every following one,
+  files occurrences under new UIDs without leaving the calendar; there
+  `rewritten/3` reads what `refile/1` then writes.
   The caller carries nothing for an original left behind on its calendar,
   which still has its guests' entry, and `held/2` finds none for an event
   someone else organises, whose guests Tymeslot never emails. Outlook does
@@ -27,6 +30,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
 
   @typedoc "The event the entries were read for, as it was cached, and the entries."
   @opaque t :: %{event: map(), entries: [SeriesIdentity.entry()]}
+
+  @typedoc "The entries a write to a whole series files elsewhere, each with its address there."
+  @opaque rewrite :: %{
+            event: map(),
+            moves: [{Occurrence.series_address(), SeriesIdentity.entry()}]
+          }
 
   @typedoc "The event on its new calendar, as its cached row there identifies it."
   @type moved_event :: %{
@@ -53,6 +62,50 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
     Recipients.organised_by?(row, user_id) and
       (row.attendees not in [nil, []] or SeriesEntries.recorded(row) != [])
   end
+
+  @doc """
+  The entries a write to the whole series of `event`, made by the user
+  `user_id`, files elsewhere: `refile` answers, for the UID an entry is filed
+  under, the series' address and the UID it has once written. `event`'s own
+  entry is among them, held by nobody when no email about it went out on its
+  own, for the email about the write that may follow
+  (`SeriesEntries.record_where_filed/3`).
+  """
+  @spec rewritten(map(), pos_integer(), (String.t() -> {Occurrence.series_address(), String.t()})) ::
+          rewrite()
+  def rewritten(event, user_id, refile) do
+    row = Occurrence.cached_row(event)
+
+    with true <- carried?(row, user_id),
+         {:ok, address} <- Occurrence.series_address(row) do
+      moves =
+        for entry <- with_own(SeriesIdentity.held_entries(row), row),
+            {to, filed_uid} = refile.(entry.filed_uid),
+            {to, filed_uid} != {address, entry.filed_uid} do
+          {to, Map.merge(entry, %{filed_uid: filed_uid, sequence: entry.sent_sequence})}
+        end
+
+      %{event: row, moves: moves}
+    else
+      _nothing_held -> %{event: row, moves: []}
+    end
+  end
+
+  defp with_own(entries, row) do
+    case SeriesIdentity.own_entry(row, SeriesEntries.recorded(row)) do
+      [%{uid: uid} = own] ->
+        if Enum.any?(entries, &(&1.uid == uid)),
+          do: entries,
+          else: [Map.put(own, :held_by, []) | entries]
+
+      [] ->
+        entries
+    end
+  end
+
+  @doc "Files the entries `rewritten/3` read where the write to their series left them."
+  @spec refile(rewrite()) :: :ok
+  def refile(%{event: event, moves: moves}), do: SeriesEntries.refile(event, moves)
 
   @doc "Files the entry `held` read for a single event under `moved`."
   @spec carry_event(t(), moved_event()) :: :ok
@@ -89,7 +142,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
       SeriesEntries.move(
         event,
         {integration_id, {kind, written.id}},
-        Enum.map(entries, &refile(&1, series_uid, written.uid))
+        Enum.map(entries, &rename(&1, series_uid, written.uid))
       )
     end
   end
@@ -99,9 +152,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
     SeriesIdentity.series_uid(event) || if(master_id in [nil, ""], do: event.uid)
   end
 
-  defp refile(entry, nil, _new_uid), do: entry
+  defp rename(entry, nil, _new_uid), do: entry
 
-  defp refile(%{filed_uid: filed} = entry, series_uid, new_uid) do
+  defp rename(%{filed_uid: filed} = entry, series_uid, new_uid) do
     if filed == series_uid or String.starts_with?(filed, series_uid <> "_"),
       do: %{entry | filed_uid: String.replace_prefix(filed, series_uid, new_uid)},
       else: entry
