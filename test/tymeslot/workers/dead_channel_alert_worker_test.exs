@@ -9,6 +9,7 @@ defmodule Tymeslot.Workers.DeadChannelAlertWorkerTest do
   import Tymeslot.Factory
 
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.DeadChannelAlertWorker
 
@@ -93,6 +94,13 @@ defmodule Tymeslot.Workers.DeadChannelAlertWorkerTest do
 
     assert run() == []
     refute_received {:send_alert, _type, _payload}
+  end
+
+  test "counts one of a calendar that only refuses bookings, which goes on syncing" do
+    refusing = outlook()
+    {:ok, _flagged} = WriteRefusal.flag(refusing)
+
+    assert run() == [refusing.id]
   end
 
   test "a channel still silent stays in the alert, but is logged only once" do

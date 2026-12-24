@@ -129,6 +129,22 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def not_paused_by_system(query), do: where(query, [c], is_nil(c.paused_by_system_at))
 
   @doc """
+  Leaves out of `query` the integrations not synced until they are
+  reconnected. One flagged only because its provider refused a booking
+  (`WriteRefusal.only_problem?/1`) stays: it still reads, and its events still
+  block its owner's time.
+  """
+  @spec still_reading(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def still_reading(query) do
+    where(
+      query,
+      [c],
+      not c.needs_reauth or
+        (c.reauth_cause == :write_unauthorized and not is_nil(c.writes_refused_at))
+    )
+  end
+
+  @doc """
   Leaves out of `query` the Google integrations awaiting reconnection because
   Google said their grant has expired or was revoked. Google never accepts such
   a grant again, so asking it brings the same refusal every time until the
@@ -149,13 +165,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
-  The next page of active integrations neither waiting to be reconnected nor
-  paused by the system (`SystemPause`), in id order: at most `limit` of them
-  with an id above `after_id` (`0` for the first page). Credentials are left
-  encrypted, as for `list_all_active/0`.
-
-  One flagged only because its provider refused a booking (`WriteRefusal`) is
-  included: it still reads, and its events still block its owner's time.
+  The next page of active integrations that still read (`still_reading/1`)
+  and are not paused by the system (`SystemPause`), in id order: at most
+  `limit` of them with an id above `after_id` (`0` for the first page).
+  Credentials are left encrypted, as for `list_all_active/0`.
 
   An account waiting to be deleted is left out until restored, so nothing
   flags its calendars or emails its owner meanwhile.
@@ -168,13 +181,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def list_active_page(after_id, limit) do
     CalendarIntegrationSchema
     |> not_paused_by_system()
+    |> still_reading()
     |> join(:inner, [c], u in UserSchema, on: u.id == c.user_id)
     |> where([c], c.is_active == true and c.id > ^after_id)
-    |> where(
-      [c],
-      not c.needs_reauth or
-        (c.reauth_cause == :write_unauthorized and not is_nil(c.writes_refused_at))
-    )
     |> where([_c, u], is_nil(u.deletion_scheduled_at))
     |> order_by([c], asc: c.id)
     |> limit(^limit)
@@ -567,7 +576,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   explains no refusal; deactivating keeps the flag, and counting it would
   hide its organiser for as long as it stays paused. A flag raised at or
   after `since` explains the refusals made while it was still read, and
-  stops counting once `since` passes it.
+  stops counting once `since` passes it. One flagged only because its
+  provider refused a booking (`WriteRefusal.only_problem?/1`) still reads, so
+  it explains none.
   """
   @spec user_ids_flagged_for_reauth([pos_integer()], DateTime.t()) :: MapSet.t(pos_integer())
   def user_ids_flagged_for_reauth([], _since), do: MapSet.new()
@@ -577,7 +588,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> where([c], c.user_id in ^user_ids)
     |> where(
       [c],
-      (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since or
+      (((c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since) and
+         (is_nil(c.writes_refused_at) or is_nil(c.reauth_cause) or
+            c.reauth_cause != :write_unauthorized)) or
         (c.is_active and not is_nil(c.paused_by_system_at) and
            c.provider not in ^ProviderConfig.cached_availability_provider_strings())
     )

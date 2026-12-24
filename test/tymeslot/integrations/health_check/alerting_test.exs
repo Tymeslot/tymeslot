@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
   alias Tymeslot.Infrastructure.AdminAlerts.AlertTypes
   alias Tymeslot.Infrastructure.AdminAlerts.PIIScrubber
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Integrations.HealthCheck.AvailabilityRefusalSchema
   alias Tymeslot.Profiles
@@ -187,6 +188,21 @@ defmodule Tymeslot.Integrations.HealthCheck.AlertingTest do
 
       assert :ok = Alerting.check_signal(:availability_refusals, at(hour, 1))
       refute_received {:send_alert, _type, _payload}
+    end
+
+    # It still reads, so its flag does not explain why no times were offered.
+    test "counts an organiser whose calendar only refuses bookings", %{user: user, hour: hour} do
+      freeze_clock(at(hour, 0))
+
+      {:ok, _flagged} =
+        :calendar_integration |> insert(user: user, provider: "google") |> WriteRefusal.flag()
+
+      unfreeze_clock()
+      insert_refusals(user, hour, 6)
+
+      assert :alerted = Alerting.check_signal(:availability_refusals, at(hour, 1))
+      assert_received {:send_alert, :integration_health_failure, %{affected_user_ids: [user_id]}}
+      assert user_id == user.id
     end
 
     # Deactivating keeps the flag, but an inactive calendar is never read.

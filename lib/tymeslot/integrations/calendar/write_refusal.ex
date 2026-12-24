@@ -20,9 +20,9 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
       (`ended_by_move?/3`), since the refusal may have been that calendar's
       alone. If it was not, the next booking flags it again.
 
-  A connection with no other problem stays in the scheduled sync
-  (`CalendarIntegrationQueries.list_active_page/2`), so the events it blocks
-  time with stay current meanwhile.
+  A connection with no other problem stays in the scheduled sync and keeps its
+  push channel (`CalendarIntegrationQueries.still_reading/1`), so the events it
+  blocks time with stay current meanwhile.
 
   A calendar that signs in with a password reads and writes with the same
   login, so a completed sync does disprove a refused write there and nothing
