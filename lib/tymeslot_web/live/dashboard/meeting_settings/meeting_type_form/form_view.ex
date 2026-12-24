@@ -297,7 +297,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.FormView do
             dates_lock={@dates_lock}
             default_length={@type && @type.duration_minutes}
             errors={
-              for field <- if(@package, do: [:fixed_dates, :series_mode], else: [:fixed_dates]),
+              for field <- [:fixed_dates, :dates_booked],
                   error <- FormValidationHelpers.field_errors(@form_errors, field),
                   do: Helpers.format_errors(error)
             }

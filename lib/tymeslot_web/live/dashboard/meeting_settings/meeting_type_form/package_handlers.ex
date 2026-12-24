@@ -9,10 +9,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
   every other setting. It is refused while anyone is booked on the dates:
   the bookings are read again at the click, and
   `Tymeslot.MeetingTypes.FixedDates.check_package_kept/2` decides once more
-  as the type is saved.
+  as the type is saved. A choice the save refuses is taken back
+  (`follow_refusal/2`).
   """
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
 
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Meetings.PackageDates
@@ -20,8 +21,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
 
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.{
     Autosave,
+    Init,
     SeriesHandlers,
-    SessionHandlers
+    SessionHandlers,
+    Validation
   }
 
   @typedoc """
@@ -68,14 +71,62 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers 
       else: socket |> put_mode(:package) |> save()
   end
 
-  # Someone may book between the check and the save, which then refuses the
-  # change: the form goes back to what is stored, beside the reason.
-  defp save(socket) do
-    saved = Autosave.maybe_run(socket)
+  defp save(socket),
+    do: socket |> Validation.clear_error(:dates_booked) |> Autosave.maybe_run()
 
-    if Map.has_key?(saved.assigns.form_errors, :series_mode),
-      do: saved |> put_mode(saved.assigns.type.series_mode) |> SessionHandlers.assign_sessions(),
-      else: saved
+  @doc """
+  The form after a save refused with `errors`, a map by field, which it then
+  shows. A refusal of how the dates are offered or booked puts fixed dates,
+  group bookings and the series mode back as stored: they depend on each
+  other, the page may have offered the change for want of a date or a booking
+  made since, and a refused one left in the form would be refused, or half
+  applied, with every later save.
+
+  A refusal about a package goes under `:dates_booked`, which is shown beside
+  the choice rather than in the section for series.
+  """
+  @spec follow_refusal(Socket.t(), map()) :: Socket.t()
+  def follow_refusal(%{assigns: assigns} = socket, errors) do
+    errors =
+      if package?(assigns) or SeriesSettings.package?(assigns.type),
+        do: rename_key(errors, :series_mode, :dates_booked),
+        else: errors
+
+    socket = assign(socket, :form_errors, errors)
+
+    if Enum.any?([:dates_booked, :series_mode, :fixed_dates], &is_map_key(errors, &1)),
+      do: socket |> put_stored() |> SessionHandlers.assign_sessions(),
+      else: socket
+  end
+
+  defp rename_key(errors, from, to) do
+    case Map.pop(errors, from) do
+      {nil, errors} -> errors
+      {messages, errors} -> Map.put(errors, to, messages)
+    end
+  end
+
+  defp put_stored(%{assigns: %{type: type}} = socket) do
+    socket
+    |> assign(
+      fixed_dates: type.fixed_dates,
+      group_bookings_enabled: Init.get_max_participants(type) > 1
+    )
+    |> put_mode(type.series_mode)
+  end
+
+  @doc """
+  Shows whether the dates are one package as stored while someone is booked on
+  them, as it cannot change then: a choice the form could not save yet is
+  given up.
+  """
+  @spec follow_lock(Socket.t()) :: Socket.t()
+  def follow_lock(%{assigns: %{dates_lock: nil}} = socket), do: socket
+
+  def follow_lock(%{assigns: %{type: type} = assigns} = socket) do
+    if package?(assigns) == SeriesSettings.package?(type),
+      do: socket,
+      else: put_mode(socket, type.series_mode)
   end
 
   @doc """

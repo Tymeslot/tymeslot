@@ -36,6 +36,8 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
 
   @locked "People have booked this package, so dates can't be added or removed. You can still move a date."
 
+  @unconfirmable "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+
   setup :setup_dashboard_user
 
   setup %{profile: profile} do
@@ -59,6 +61,26 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
     view
     |> with_target("[id^='meeting-type-form-wrapper-']")
     |> render_change("update_session_input", %{"session" => fields})
+  end
+
+  defp rename(view, name) do
+    view
+    |> element("input[name='meeting_type[name]']")
+    |> render_change(%{"meeting_type" => %{"name" => name}})
+  end
+
+  # As another tab of the same host would.
+  defp confirm_emails!(type),
+    do: type |> Changeset.change(requires_email_verification: true) |> Repo.update!()
+
+  defp deny_recurring_bookings do
+    assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
+
+    with_scoped_config(:tymeslot,
+      feature_access_checker: DenyRecurringChecker,
+      feature_assigns: Keyword.put(assigns, :recurring_bookings_allowed, false),
+      feature_placeholder_components: nil
+    )
   end
 
   defp booked_package(user) do
@@ -132,15 +154,7 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
 
     test "needs no access to recurring bookings", %{conn: conn, user: user} do
       type = package_type(%{user: user}, series_mode: nil)
-
-      assigns = AppEnv.get_env(:tymeslot, :feature_assigns, [])
-
-      with_scoped_config(:tymeslot,
-        feature_access_checker: DenyRecurringChecker,
-        feature_assigns: Keyword.put(assigns, :recurring_bookings_allowed, false),
-        feature_placeholder_components: nil
-      )
-
+      deny_recurring_bookings()
       view = edit_meeting_type(conn, type)
       assert has_element?(view, "[data-testid='series-locked']")
 
@@ -234,6 +248,138 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormPackageTest do
         assert has_element?(view, "[aria-live='polite']", "All changes saved")
         refute has_element?(view, "[data-testid='dates-booked-package']")
       end
+    end
+  end
+
+  # Refused although the page on screen offered it: another tab, or a booking,
+  # changed what the change depends on.
+  describe "a change refused as it is saved" do
+    for {setting, event} <- [
+          {"fixed dates", "toggle_fixed_dates"},
+          {"group bookings", "toggle_group_bookings"}
+        ] do
+      test "turning #{setting} off leaves the package as it is stored",
+           %{conn: conn, user: user} do
+        type = package_type(%{user: user})
+        view = edit_meeting_type(conn, type)
+        Enum.each([at(5), at(12)], &plan!(type, &1))
+
+        view |> element("input[phx-click='#{unquote(event)}']") |> render_click()
+
+        assert chosen?(view, "package")
+        assert has_element?(view, "input[phx-click='#{unquote(event)}'][checked][disabled]")
+
+        assert has_element?(
+                 view,
+                 "[data-testid='fixed-dates-section'] .form-error",
+                 "cancel the planned dates before turning fixed dates off"
+               )
+
+        rename(view, "Wheel throwing")
+
+        assert %{
+                 name: "Wheel throwing",
+                 series_mode: :package,
+                 fixed_dates: true,
+                 max_participants: 3
+               } = reload(type)
+      end
+    end
+
+    test "a package chosen while the form could not save does not block the later saves",
+         %{conn: conn, user: user} do
+      type = package_type(%{user: user}, series_mode: nil)
+      [first, _second] = Enum.map([at(5), at(12)], &plan!(type, &1))
+      view = edit_meeting_type(conn, type)
+
+      rename(view, "x")
+      choose(view, "package")
+      assert chosen?(view, "package")
+      assert reload(type).series_mode == nil
+
+      insert(:participant, meeting: first)
+      rename(view, "Wheel throwing")
+
+      assert chosen?(view, "each")
+
+      assert has_element?(
+               view,
+               "[data-testid='fixed-dates-section'] [role='alert']",
+               "People are booked on these dates"
+             )
+
+      rename(view, "Wheel throwing, evenings")
+      assert %{name: "Wheel throwing, evenings", series_mode: nil} = reload(type)
+    end
+
+    test "each date on its own can be chosen again when it is what is stored",
+         %{conn: conn, user: user} do
+      type = package_type(%{user: user}, series_mode: nil)
+      [first, _second] = Enum.map([at(5), at(12)], &plan!(type, &1))
+      view = edit_meeting_type(conn, type)
+
+      rename(view, "x")
+      choose(view, "package")
+      insert(:participant, meeting: first)
+      choose(view, "each")
+
+      assert chosen?(view, "each")
+      rename(view, "Wheel throwing")
+      assert %{name: "Wheel throwing", series_mode: nil} = reload(type)
+    end
+
+    test "a series not saved yet is kept when someone books a date",
+         %{conn: conn, user: user} do
+      type = package_type(%{user: user}, series_mode: nil)
+      first = plan!(type, at(5))
+      view = edit_meeting_type(conn, type)
+
+      rename(view, "x")
+      forge(view, "update_series", %{"series_action" => "toggle"})
+      insert(:participant, meeting: first)
+      forge(view, "remove_session", %{"id" => first.id})
+      rename(view, "Wheel throwing")
+
+      assert %{name: "Wheel throwing", series_mode: :flexible} = reload(type)
+    end
+
+    test "says why a package was refused beside the choice, not among the series",
+         %{conn: conn, user: user} do
+      type = package_type(%{user: user}, series_mode: nil)
+      view = edit_meeting_type(conn, type)
+      confirm_emails!(type)
+
+      choose(view, "package")
+
+      assert chosen?(view, "each")
+      assert has_element?(view, "[data-testid='dates-booked'] [role='alert']", @unconfirmable)
+      refute has_element?(view, "[data-testid='series-section']", @unconfirmable)
+    end
+
+    test "says why to a host without recurring bookings too", %{conn: conn, user: user} do
+      deny_recurring_bookings()
+      type = package_type(%{user: user}, series_mode: nil)
+      view = edit_meeting_type(conn, type)
+      assert has_element?(view, "[data-testid='series-locked']")
+      confirm_emails!(type)
+
+      choose(view, "package")
+
+      assert has_element?(view, "[data-testid='dates-booked'] [role='alert']", @unconfirmable)
+    end
+
+    test "a refused series is still explained in the series section", %{conn: conn, user: user} do
+      type = package_type(%{user: user}, series_mode: nil)
+      view = edit_meeting_type(conn, type)
+      confirm_emails!(type)
+
+      forge(view, "update_series", %{"series_action" => "toggle"})
+
+      refused =
+        "Meeting types that ask invitees to confirm their email cannot be booked as a series."
+
+      assert has_element?(view, "[data-testid='series-section'] .form-error", refused)
+      refute has_element?(view, "[data-testid='dates-booked'] [role='alert']")
     end
   end
 

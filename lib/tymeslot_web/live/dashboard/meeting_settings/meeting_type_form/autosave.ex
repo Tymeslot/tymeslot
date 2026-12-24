@@ -41,6 +41,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Venues
   alias TymeslotWeb.Dashboard.MeetingSettings.Helpers
+  alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.PackageHandlers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Submission
   alias TymeslotWeb.Helpers.ContextErrors
   alias TymeslotWeb.Helpers.FormErrors
@@ -154,11 +155,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
 
     cond do
       Map.keys(errors) != [:price_cents] ->
-        log_changeset_failure(socket)
-
-        socket
-        |> assign(:form_errors, errors)
-        |> assign(:save_status, :error)
+        refuse(socket, errors)
 
       price_blank?(socket.assigns.payment_price) ->
         assign(socket, :save_status, :incomplete)
@@ -171,13 +168,8 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
     end
   end
 
-  defp apply_result({:error, %Ecto.Changeset{} = changeset}, socket) do
-    log_changeset_failure(socket)
-
-    socket
-    |> assign(:form_errors, FormErrors.to_map(changeset))
-    |> assign(:save_status, :error)
-  end
+  defp apply_result({:error, %Ecto.Changeset{} = changeset}, socket),
+    do: refuse(socket, FormErrors.to_map(changeset))
 
   defp apply_result({:error, reason}, socket) do
     Logger.warning("Autosave context error",
@@ -188,6 +180,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Autosave do
 
     socket
     |> assign(:form_errors, ContextErrors.format_context_error(reason))
+    |> assign(:save_status, :error)
+  end
+
+  defp refuse(socket, errors) do
+    log_changeset_failure(socket)
+
+    socket
+    |> PackageHandlers.follow_refusal(errors)
     |> assign(:save_status, :error)
   end
 

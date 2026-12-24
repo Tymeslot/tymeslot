@@ -49,6 +49,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> Component.assign(:host_timezone, timezone)
     |> Component.assign(:session_rows, rows(socket.assigns[:type]))
     |> Component.assign(:dates_lock, dates_lock(socket.assigns[:type]))
+    |> PackageHandlers.follow_lock()
     |> Component.assign_new(:new_session, fn -> %{} end)
     |> Component.assign_new(:session_error, fn -> nil end)
     |> Component.assign_new(:session_notice, fn -> nil end)
