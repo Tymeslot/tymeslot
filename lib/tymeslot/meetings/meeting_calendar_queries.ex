@@ -50,6 +50,24 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Sets the identifier of the event Tymeslot deleted for the meeting, nil for
+  none, while the meeting still carries the event it was read with.
+  """
+  @spec put_deleted_event(Meeting.t(), String.t() | nil) :: :ok
+  def put_deleted_event(%Meeting{} = meeting, identifier) do
+    Meeting
+    |> where([m], m.id == ^meeting.id)
+    |> where(
+      [m],
+      fragment("? IS NOT DISTINCT FROM ?", m.provider_event_id, ^meeting.provider_event_id)
+    )
+    |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_uid, ^meeting.calendar_uid))
+    |> Repo.update_all(set: [deleted_calendar_event_id: identifier])
+
+    :ok
+  end
+
+  @doc """
   Points the meeting at `event_id` in the calendar `calendar_path`, the event
   the provider gave a new id when the host moved it there, while the meeting
   still names the event it was read with. A room that is the booking's own

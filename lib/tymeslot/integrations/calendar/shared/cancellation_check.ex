@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
 
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.BreakerOutcome
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
 
@@ -32,11 +33,13 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
 
   @doc """
   Whether the deletion of `meeting`'s event would cancel it: one that is over,
-  or whose event is not expected, stays as it is, so no lookup is needed.
+  whose event is not expected, or was deleted by Tymeslot itself and not
+  written again yet, stays as it is, so no lookup is needed.
   """
   @spec cancellable?(MeetingSchema.t()) :: boolean()
   def cancellable?(meeting) do
     MeetingState.expects_calendar_event?(meeting) and
+      not CalendarEventMapping.deleted?(meeting) and
       DateTime.after?(meeting.end_time, Clock.utc_now())
   end
 

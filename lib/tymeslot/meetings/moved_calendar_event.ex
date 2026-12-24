@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
 
   alias Tymeslot.Integrations.Calendar.MovedEvent
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
@@ -24,7 +25,8 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   Looks for the event of `meeting`, reported missing.
 
     * `{:ok, meeting}`: it is there, and the meeting returned names it;
-    * `:gone`: it was deleted;
+    * `:gone`: it was deleted, by the host or by Tymeslot itself, whose own
+      deletion needs no search;
     * `:left`: nothing can tell, so the booking keeps what it has and its host
       is asked to look;
     * `{:error, reason}`: the search failed, or the booking changed meanwhile,
@@ -32,6 +34,10 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   """
   @spec follow(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | :gone | :left | {:error, term()}
   def follow(%MeetingSchema{} = meeting) do
+    if CalendarEventMapping.deleted?(meeting), do: :gone, else: look_for(meeting)
+  end
+
+  defp look_for(meeting) do
     case MovedEvent.locate(meeting) do
       {:moved, event_id, calendar_id} -> record(meeting, event_id, calendar_id)
       :in_place -> {:ok, meeting}

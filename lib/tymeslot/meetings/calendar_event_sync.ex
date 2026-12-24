@@ -272,6 +272,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   defp record_successful_update(meeting, event_data) do
     Logger.info("Calendar event updated successfully", meeting_id: meeting.id)
+    :ok = CalendarEventMapping.record_standing(meeting)
     CalendarEventCache.write_through_update(meeting, event_data)
     :ok
   end
@@ -343,7 +344,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       {:error, :not_found} ->
         # A missing event is already the state a delete asks for.
         Logger.info("Calendar event already deleted", meeting_id: meeting_id)
-        CalendarEventCache.free_old_time(meeting)
+        forget_deleted_event(meeting)
 
       {:error, _reason} = error ->
         error
@@ -351,8 +352,15 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       # `:ok`; the `{:ok, _}` form only answers a single-occurrence delete.
       _deleted ->
         Logger.info("Calendar event deleted successfully", meeting_id: meeting_id)
-        CalendarEventCache.free_old_time(meeting)
+        forget_deleted_event(meeting)
     end
+  end
+
+  # The booking may come back, when its guest picks the new time the host has
+  # asked for, and its event is then written anew without being looked for.
+  defp forget_deleted_event(meeting) do
+    :ok = CalendarEventMapping.record_deleted(meeting)
+    CalendarEventCache.free_old_time(meeting)
   end
 
   defp create_event_for_meeting(meeting, meeting_id, attempt) do

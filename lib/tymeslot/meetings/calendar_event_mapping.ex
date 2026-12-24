@@ -15,6 +15,7 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   require Logger
@@ -42,6 +43,26 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def recorded?(%{provider_event_id: id}) when is_binary(id) and byte_size(id) > 0, do: true
   def recorded?(%{calendar_uid: nil}), do: false
   def recorded?(%{calendar_uid: uid}), do: UUID.cast(uid) == :error
+
+  @doc """
+  Whether Tymeslot itself deleted the event the meeting carries, as it does
+  when the host asks for a new time. The id is kept, since the key of the next
+  create derives from it (`with_creation_key/2`), and says nothing of an event
+  the host may have moved or deleted.
+  """
+  @spec deleted?(MeetingSchema.t()) :: boolean()
+  def deleted?(%{deleted_calendar_event_id: nil}), do: false
+  def deleted?(%{deleted_calendar_event_id: id} = meeting), do: event_identifier(meeting) == id
+
+  @doc "Records that Tymeslot has deleted the event `meeting` carries (`deleted?/1`)."
+  @spec record_deleted(MeetingSchema.t()) :: :ok
+  def record_deleted(meeting),
+    do: MeetingCalendarQueries.put_deleted_event(meeting, event_identifier(meeting))
+
+  @doc "Takes that back for a meeting whose event has been written to after all."
+  @spec record_standing(MeetingSchema.t()) :: :ok
+  def record_standing(%{deleted_calendar_event_id: nil}), do: :ok
+  def record_standing(meeting), do: MeetingCalendarQueries.put_deleted_event(meeting, nil)
 
   @doc """
   Puts the key naming this create of the meeting's event into `event_data`,
@@ -198,11 +219,21 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   # The iCalendar UID of an event with an id of its own always goes with that
   # id: one left from an earlier event would find the wrong event.
   defp put_provider_mapping(attrs, %CreatedEvent{uid: uid}) when is_binary(uid),
-    do: Map.merge(attrs, %{calendar_uid: uid, provider_event_ical_uid: nil})
+    do:
+      Map.merge(attrs, %{
+        calendar_uid: uid,
+        provider_event_ical_uid: nil,
+        deleted_calendar_event_id: nil
+      })
 
   defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id} = created)
        when is_binary(id),
-       do: Map.merge(attrs, %{provider_event_id: id, provider_event_ical_uid: created.ical_uid})
+       do:
+         Map.merge(attrs, %{
+           provider_event_id: id,
+           provider_event_ical_uid: created.ical_uid,
+           deleted_calendar_event_id: nil
+         })
 
   defp put_provider_mapping(attrs, %CreatedEvent{}), do: attrs
 end

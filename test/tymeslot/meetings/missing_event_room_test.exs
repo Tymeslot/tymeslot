@@ -309,6 +309,32 @@ defmodule Tymeslot.Meetings.MissingEventRoomTest do
              Repo.reload!(ctx.meeting)
   end
 
+  test "a link that went with the event Tymeslot deleted is replaced without a UID", ctx do
+    ctx.meeting
+    |> Changeset.change(provider_event_ical_uid: nil, deleted_calendar_event_id: @old_event)
+    |> Repo.update!()
+
+    expect_new_event()
+    assert :ok = CalendarEventSync.update(ctx.meeting.id, 1)
+
+    assert %{
+             provider_event_id: @new_event,
+             video_room_id: nil,
+             meeting_url: nil,
+             deleted_calendar_event_id: nil
+           } = Repo.reload!(ctx.meeting)
+
+    assert [_job] = all_enqueued(worker: VideoRoomWorker)
+  end
+
+  test "an event that answers after all is no longer taken for deleted", ctx do
+    ctx.meeting |> Changeset.change(deleted_calendar_event_id: @old_event) |> Repo.update!()
+    stub(Tymeslot.CalendarMock, :update_event, fn @old_event, _data, _meeting -> :ok end)
+
+    assert :ok = CalendarEventSync.update(ctx.meeting.id, 1)
+    assert %{deleted_calendar_event_id: nil} = Repo.reload!(ctx.meeting)
+  end
+
   defp expect_moved_event_updated do
     test_pid = self()
 

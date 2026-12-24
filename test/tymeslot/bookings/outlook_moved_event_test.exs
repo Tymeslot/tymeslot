@@ -20,6 +20,9 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.RescheduleRequest
+  alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
@@ -57,19 +60,14 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
         ]
       )
 
-    meeting =
-      insert_meeting_for_user(user, %{
-        calendar_integration_id: integration.id,
-        calendar_path: booking_calendar
-      })
-
-    assert :ok = run(meeting, "create")
-    %{provider_event_id: event_id} = Repo.reload!(meeting)
+    meeting = book(user, integration)
 
     %{
-      meeting: Repo.reload!(meeting),
+      user: user,
+      integration: integration,
+      meeting: meeting,
       graph: graph,
-      moved_id: FakeOutlookGraph.move(graph, event_id),
+      moved_id: FakeOutlookGraph.move(graph, meeting.provider_event_id),
       other_calendar: other_calendar
     }
   end
@@ -149,6 +147,66 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
     end
   end
 
+  # The request deletes the event, and the new time writes it again. The booking
+  # carries the id of the deleted one until then.
+  describe "a booking whose host asked for a new time" do
+    setup ctx do
+      FakeOutlookGraph.delete(ctx.graph, ctx.moved_id)
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+      %{meeting: book(ctx.user, ctx.integration)}
+    end
+
+    test "is written to the calendar again when its guest picks one", ctx do
+      request_new_time(ctx.meeting)
+      assert FakeOutlookGraph.live_events(ctx.graph) == []
+
+      # Nothing is searched for: Tymeslot deleted the event itself, and its UID
+      # need not be known, nor every calendar answer.
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(provider_event_ical_uid: nil)
+      |> Repo.update!()
+
+      FakeOutlookGraph.fail_searches(ctx.graph, true)
+
+      pick_new_time(ctx.meeting)
+      assert :ok = run(ctx.meeting, "update")
+      assert_only_event(ctx)
+      refute Repo.reload!(ctx.meeting).provider_event_id == ctx.meeting.provider_event_id
+    end
+
+    test "is not cancelled when the calendar then reports the old event deleted", ctx do
+      request_new_time(ctx.meeting)
+      pick_new_time(ctx.meeting)
+
+      %{provider_event_id: event_id} = brought_back = Repo.reload!(ctx.meeting)
+      refute CancellationCheck.cancellable?(brought_back)
+
+      assert :ok =
+               ExternalCalendar.apply_external_calendar_change(
+                 ctx.integration.id,
+                 event_id,
+                 nil,
+                 :deleted
+               )
+
+      assert Repo.reload!(ctx.meeting).status == :confirmed
+    end
+  end
+
+  defp request_new_time(meeting) do
+    assert :ok = RescheduleRequest.send_reschedule_request(meeting)
+    assert :ok = run(meeting, "delete")
+  end
+
+  defp pick_new_time(meeting) do
+    meeting
+    |> Repo.reload!()
+    |> Changeset.change(reschedule_requested_at: nil)
+    |> Repo.update!()
+    |> reschedule()
+  end
+
   # What takes a Teams meeting off a booking that moves to another location.
   describe "an event to be replaced" do
     test "is deleted where it is once the new one is written", ctx do
@@ -195,6 +253,17 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
       assert :ok = replace(%{ctx.meeting | provider_event_ical_uid: nil})
       assert_only_event(ctx)
     end
+  end
+
+  defp book(user, integration) do
+    meeting =
+      insert_meeting_for_user(user, %{
+        calendar_integration_id: integration.id,
+        calendar_path: integration.default_booking_calendar_id
+      })
+
+    assert :ok = run(meeting, "create")
+    Repo.reload!(meeting)
   end
 
   defp assert_only_event(ctx) do

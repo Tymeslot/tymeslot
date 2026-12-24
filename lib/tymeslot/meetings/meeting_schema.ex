@@ -101,6 +101,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           calendar_sync_status_dismissed_at: DateTime.t() | nil,
           provider_event_id: String.t() | nil,
           provider_event_ical_uid: String.t() | nil,
+          deleted_calendar_event_id: String.t() | nil,
           ical_sequence: integer(),
           last_notified_state: map(),
           notified_end_time: DateTime.t() | nil,
@@ -346,6 +347,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # gives it another id (Outlook does when it moves to another calendar).
     # nil where the provider reported none, and for one written before it was kept.
     field(:provider_event_ical_uid, :string)
+    # The identifier of the event Tymeslot itself deleted, while the meeting
+    # still carries it (`CalendarEventMapping.deleted?/1`).
+    field(:deleted_calendar_event_id, :string)
     # When the job creating the calendar event was last set off, its video
     # job with it; written by `Bookings.CalendarJobs.schedule_job/2`. nil on a
     # meeting whose event is not created by a job.
@@ -501,6 +505,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :calendar_sync_status_dismissed_at,
     :provider_event_id,
     :provider_event_ical_uid,
+    :deleted_calendar_event_id,
     :ical_sequence,
     :last_notified_state,
     :custom_fields_snapshot,

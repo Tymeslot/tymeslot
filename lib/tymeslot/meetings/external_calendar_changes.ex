@@ -23,6 +23,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Jobs
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -341,7 +342,12 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
       slot_elapsed?(meeting) ->
         ignore(meeting, signal, "meeting slot has already elapsed")
 
-      # Deletions stay unguarded: a removed event is gone whatever is queued.
+      # A booking brought back whose new event is still to be written: what the
+      # calendar reports gone is the event Tymeslot deleted when it lapsed.
+      signal == :deleted and CalendarEventMapping.deleted?(meeting) ->
+        ignore(meeting, signal, "Tymeslot deleted the event itself")
+
+      # Other deletions stay unguarded: a removed event is gone whatever is queued.
       signal == :modified and own_write_unseen?(meeting, snapshot_at) ->
         ignore(meeting, signal, "the event read may predate a Tymeslot calendar write")
 
