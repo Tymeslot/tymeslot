@@ -282,13 +282,15 @@ defmodule Tymeslot.MeetingTypes do
   defp do_update_meeting_type(meeting_type, attrs, opts) do
     changeset = MeetingTypeSchema.changeset(meeting_type, attrs, opts)
 
-    stored = FixedDates.lock_stored(meeting_type, changeset)
-
-    with :ok <- FixedDates.check_sessions_kept(stored, changeset),
+    # The address lock before the schedule lock, the order in which
+    # `OneOffEvents.create/1` takes the two: the other way round, a type saved
+    # while a one-off event is created could deadlock with it.
+    with {:ok, changeset} <- Slugs.claim_address(changeset),
+         stored = FixedDates.lock_stored(meeting_type, changeset),
+         :ok <- FixedDates.check_sessions_kept(stored, changeset),
          :ok <- FixedDates.check_package_kept(stored, changeset),
          :ok <- FixedDates.check_offered_times_kept(stored, changeset),
          :ok <- FixedDates.check_series_settings(stored, changeset),
-         {:ok, changeset} <- Slugs.claim_address(changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
          {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
       sync_group_capacity(meeting_type, updated)

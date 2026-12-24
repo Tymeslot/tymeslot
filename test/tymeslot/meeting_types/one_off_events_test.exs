@@ -19,6 +19,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.OneOffEvents
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   setup do
@@ -261,5 +262,47 @@ defmodule Tymeslot.MeetingTypes.OneOffEventsTest do
     listed = ctx.user.id |> MeetingTypes.get_public_meeting_types() |> Enum.map(& &1.id)
 
     assert Enum.take(listed, -3) == [regular.id, sooner.id, later.id]
+  end
+
+  # In opposite orders, a type saved while an event is created could deadlock.
+  test "locks addresses before the schedule, as saving a meeting type does", ctx do
+    address = 715_003
+    schedule = 715_001
+
+    {{:ok, _event}, creating} = with_locks(fn -> OneOffEvents.create(params(ctx)) end)
+    assert creating == [address, schedule]
+
+    type =
+      insert(:meeting_type,
+        user: ctx.user,
+        name: "Yoga",
+        max_participants: 5,
+        locations: [in_person_location([ctx.venue])]
+      )
+
+    changes = %{name: "Pilates", max_participants: 6}
+
+    {{:ok, _type}, saving} = with_locks(fn -> MeetingTypes.update_meeting_type(type, changes) end)
+    assert saving == creating
+  end
+
+  # The classes of the advisory locks `fun` takes, in order, each once.
+  defp with_locks(fun) do
+    ref = TelemetryCapture.attach([[:tymeslot, :repo, :query]])
+    result = fun.()
+    {result, ref |> lock_classes() |> Enum.uniq()}
+  end
+
+  defp lock_classes(ref) do
+    receive do
+      {[:tymeslot, :repo, :query], ^ref, _measurements,
+       %{query: "SELECT pg_advisory_xact_lock($1, $2)", params: [class, _key]}} ->
+        [class | lock_classes(ref)]
+
+      {[:tymeslot, :repo, :query], ^ref, _measurements, _metadata} ->
+        lock_classes(ref)
+    after
+      0 -> []
+    end
   end
 end
