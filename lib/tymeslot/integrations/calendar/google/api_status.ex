@@ -59,10 +59,17 @@ defmodule Tymeslot.Integrations.Calendar.Google.ApiStatus do
       |> Enum.map(&String.downcase/1)
 
     cond do
-      "notacalendaruser" in reason_strings -> {:error, :not_a_calendar_user, error_msg}
-      rate_limited?(error_msg, reason_strings) -> {:error, :rate_limited, error_msg}
-      unauthorized_forbidden?(error_msg, reason_strings) -> {:error, :unauthorized, error_msg}
-      true -> {:error, :refused, error_msg}
+      "notacalendaruser" in reason_strings ->
+        {:error, :not_a_calendar_user, error_msg}
+
+      rate_limited?(error_msg, reason_strings) ->
+        {:error, :rate_limited, with_codes(error_msg, reasons)}
+
+      unauthorized_forbidden?(error_msg, reason_strings) ->
+        {:error, :unauthorized, error_msg}
+
+      true ->
+        {:error, :refused, error_msg}
     end
   end
 
@@ -70,6 +77,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.ApiStatus do
   # `userRateLimitExceeded`, `quotaExceeded`, `dailyLimitExceeded`) and the
   # messages it sends with them ("Calendar usage limits exceeded.", "Daily
   # Limit Exceeded") all clear once the window passes, so they are retried.
+  #
+  # The answer keeps Google's reason code in its message:
+  # `BreakerOutcome.classify_per_account_limits/1` tells a limit on the whole
+  # project from a user's own by it.
   @rate_limit_reason_fragments ["ratelimit", "quotaexceeded", "limitexceeded", "usagelimits"]
   @rate_limit_message_fragments ["quota", "rate limit", "usage limits", "limit exceeded"]
 
@@ -78,6 +89,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.ApiStatus do
 
     Enum.any?(reason_strings, &String.contains?(&1, @rate_limit_reason_fragments)) or
       String.contains?(msg, @rate_limit_message_fragments)
+  end
+
+  defp with_codes(error_msg, reasons) do
+    case for(%{"reason" => code} when is_binary(code) <- reasons, do: code) do
+      [] -> error_msg
+      codes -> "#{error_msg} (#{Enum.join(codes, ", ")})"
+    end
   end
 
   defp unauthorized_forbidden?(error_msg, reason_strings) do

@@ -155,9 +155,19 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
             {:error, {:http_error, 429}},
             {:error, :rate_limited, "Rate limited"},
             {:error, {:rate_limited, 30}},
-            {:provider_error, {:http_error, 429, "Too many requests"}}
+            {:provider_error, {:http_error, 429, "Too many requests"}},
+            {:error, :rate_limited, "User Rate Limit Exceeded (userRateLimitExceeded)"},
+            {:error, :rate_limited, "Rate Limit Exceeded (rateLimitExceeded)"},
+            {:error, :rate_limited, "Calendar usage limits exceeded. (quotaExceeded)"}
           ] do
         assert BreakerOutcome.classify_per_account_limits(result) == :ignore, inspect(result)
+      end
+    end
+
+    test "a limit on the whole app counts, since it stops every account" do
+      for code <- ~w(dailyLimitExceeded dailyLimitExceededUnreg servingLimitExceeded) do
+        result = {:error, :rate_limited, "Limit Exceeded (#{code})"}
+        assert BreakerOutcome.classify_per_account_limits(result) == :failure, code
       end
     end
 

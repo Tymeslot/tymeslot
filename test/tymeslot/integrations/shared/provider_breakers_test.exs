@@ -359,28 +359,52 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
       end
     end
 
-    test "one Zoom account's rate limits leave the breaker every account shares closed" do
-      for _attempt <- 1..(ProviderBreakers.config(:video, :zoom).failure_threshold + 1) do
-        ProviderBreakers.call(:video, :zoom, fn -> {:error, {:http_error, 429, "Too many"}} end)
+    # Each with the shapes its client answers a rate limit and an outage in.
+    for {kind, provider, limited, down} <- [
+          {:calendar, :google, {:error, :rate_limited, "Too many requests"},
+           {:error, :server_error, "HTTP 503"}},
+          {:calendar, :outlook, {:error, :rate_limited, "retry_after:30"},
+           {:error, :server_error, "HTTP 503"}},
+          {:video, :google_meet, {:error, {:http_error, 429, "Too many"}},
+           {:error, {:http_error, 503, "Down"}}},
+          {:video, :teams, {:error, {:http_error, 429, "Too many"}},
+           {:error, {:http_error, 503, "Down"}}},
+          {:video, :zoom, {:error, {:http_error, 429, "Too many"}},
+           {:error, {:http_error, 503, "Down"}}}
+        ] do
+      @kind kind
+      @provider provider
+      @limited limited
+      @down down
+
+      test "one account's #{provider} rate limits leave the #{kind} breaker all share closed" do
+        for _attempt <- 1..(ProviderBreakers.config(@kind, @provider).failure_threshold + 1) do
+          assert ProviderBreakers.call(@kind, @provider, fn -> @limited end) == @limited
+        end
+
+        assert %{status: :closed} = ProviderBreakers.status(@kind, @provider)
       end
 
-      assert %{status: :closed} = ProviderBreakers.status(:video, :zoom)
+      test "a #{provider} outage opens its #{kind} breaker" do
+        for _attempt <- 1..ProviderBreakers.config(@kind, @provider).failure_threshold do
+          ProviderBreakers.call(@kind, @provider, fn -> @down end)
+        end
+
+        assert %{status: :open} = ProviderBreakers.status(@kind, @provider)
+      end
     end
 
-    test "rate limits still count against a provider whose limits are shared" do
-      for _attempt <- 1..ProviderBreakers.config(:video, :teams).failure_threshold do
-        ProviderBreakers.call(:video, :teams, fn -> {:error, {:http_error, 429, "Too many"}} end)
+    # A self-hosted server's breaker is its own, and it asks for a pause.
+    test "rate limits count against a self-hosted server" do
+      host = unique_host()
+
+      for _attempt <- 1..ProviderBreakers.config(:calendar, :caldav).failure_threshold do
+        ProviderBreakers.call_with_host(:calendar, :caldav, host, fn ->
+          {:error, :rate_limited}
+        end)
       end
 
-      assert %{status: :open} = ProviderBreakers.status(:video, :teams)
-    end
-
-    test "a Zoom outage still opens its breaker" do
-      for _attempt <- 1..ProviderBreakers.config(:video, :zoom).failure_threshold do
-        ProviderBreakers.call(:video, :zoom, fn -> {:error, {:http_error, 503, "Down"}} end)
-      end
-
-      assert %{status: :open} = ProviderBreakers.status(:video, :zoom)
+      assert %{status: :open} = ProviderBreakers.status(:calendar, :caldav, host)
     end
 
     test "the supervisor starts each provider breaker with its configuration" do

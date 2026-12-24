@@ -185,16 +185,30 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # still untagged here came from a caller reporting its own result.
   def classify(_other), do: :success
 
+  # Google's codes for a limit on this deployment's whole project rather than
+  # on one of its users, lowercased as `error_tokens/1` returns them.
+  # https://developers.google.com/workspace/drive/api/guides/handle-errors
+  # https://developers.google.com/webmaster-tools/v1/errors
+  @app_limit_codes ~w(dailylimitexceeded dailylimitexceededunreg servinglimitexceeded)
+
   @doc """
-  `classify/1` for a provider whose rate limits are each account's own, as
-  Zoom's are. A rate limit answers `:ignore`: one account reaching its limit
-  says nothing about the provider's health, and counting it would let that
-  account open the breaker every other account shares.
+  `classify/1` for a provider whose rate limits are each account's own. A rate
+  limit answers `:ignore`: one account reaching its limit says nothing about
+  the provider's health, and counting it would let that account open the
+  breaker every other account shares.
+
+  A limit whose message names a code for the whole app
+  (`dailyLimitExceeded`) stops every account alike, so it still counts.
   """
   @spec classify_per_account_limits(term()) :: outcome()
   def classify_per_account_limits(result) do
-    if rate_limit?(result), do: :ignore, else: classify(result)
+    if rate_limit?(result) and not app_limit?(result), do: :ignore, else: classify(result)
   end
+
+  defp app_limit?({:error, _reason, message}) when is_binary(message),
+    do: names_code?(message, @app_limit_codes)
+
+  defp app_limit?(_result), do: false
 
   defp rate_limit?({:provider_error, reason}), do: rate_limit_reason?(reason)
   defp rate_limit?({:error, reason, _message}), do: rate_limit_reason?(reason)
