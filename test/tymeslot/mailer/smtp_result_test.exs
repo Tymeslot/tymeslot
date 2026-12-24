@@ -39,6 +39,11 @@ defmodule Tymeslot.Mailer.SMTPResultTest do
     end
   end
 
+  test "a recipient the relay puts off for now is waited for, without the reply's text" do
+    reason = {:send, {:temporary_failure, ~c"relay", "452 4.2.2 Mailbox full secret"}}
+    assert SMTPResult.classify(reason) == :rate_limited
+  end
+
   test "authentication and TLS requirements have safe operational categories" do
     assert SMTPResult.classify({:retries_exceeded, {:missing_requirement, ~c"relay", :auth}}) ==
              :authentication_failed

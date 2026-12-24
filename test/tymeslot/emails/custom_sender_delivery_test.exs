@@ -117,6 +117,21 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
   end
 
+  test "a recipient the owner's server puts off for now is waited for, not held against the account",
+       context do
+    use_relay(context.certificates, rcpt_reply: "452 4.2.2 Mailbox full smtp-password-secret")
+
+    log =
+      capture_log(fn ->
+        assert {:error, :rate_limited} =
+                 Delivery.deliver(email(context.sender), sender: context.sender)
+      end)
+
+    refute log =~ "smtp-password-secret"
+    assert CircuitBreaker.status(Breakers.name(context.sender)).failure_count == 0
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+  end
+
   test "a generic sender or relaying rejection remains a retryable configuration failure",
        context do
     use_relay(context.certificates, rcpt_reply: "553 5.7.1 Sender not authorized")

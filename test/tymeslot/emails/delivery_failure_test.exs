@@ -58,6 +58,70 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
     end
   end
 
+  describe "recipient_refusal?/1" do
+    test "recognises an answer about the recipient, in each provider's shape" do
+      for reason <- [
+            sendgrid(["personalizations.0.to.0.email"]),
+            sendgrid(["personalizations.0.to.0.email", "personalizations.0.cc.0.email"]),
+            {400,
+             %{"message" => "'to' parameter is not a valid address. please check documentation"}},
+            {400,
+             %{"message" => "guest@example.com: the message could not be rendered: unknown"}},
+            {:send, {:permanent_failure, "host", "552 5.2.2 Mailbox full\r\n"}},
+            {:send, {:permanent_failure, "host", "550-5.1.6 Mailbox has moved\r\n"}}
+          ] do
+        assert DeliveryFailure.recipient_refusal?(reason), inspect(reason)
+      end
+    end
+
+    test "leaves an answer about the sender, the account or the provider to the breaker" do
+      for reason <- [
+            sendgrid(["from.email"]),
+            sendgrid(["personalizations.0.to.0.email", "from.email"]),
+            sendgrid([nil]),
+            {400, %{"errors" => []}},
+            {400,
+             %{"message" => "'from' parameter is not a valid address. please check documentation"}},
+            {400, %{"message" => "invalid request body"}},
+            {401, %{"errors" => [%{"field" => nil, "message" => "Unauthorized"}]}},
+            {403, %{"message" => "Sending from domain 'example.com' is paused."}},
+            {500, %{"message" => "failed to queue messages"}},
+            {422, %{"ErrorCode" => 412}},
+            {:send, {:permanent_failure, "host", "550 5.1.0 Sender rejected\r\n"}},
+            {:send, {:permanent_failure, "host", "553 5.1.8 Sender domain not found\r\n"}},
+            {:send, {:permanent_failure, "host", "554 5.2.0 SendAsDenied\r\n"}},
+            {:send, {:permanent_failure, "host", "554 5.2.252 SendAsDenied\r\n"}},
+            {:send, {:permanent_failure, "host", "554 5.7.1 Relay access denied\r\n"}}
+          ] do
+        refute DeliveryFailure.recipient_refusal?(reason), inspect(reason)
+      end
+    end
+  end
+
+  describe "classify/1" do
+    test "a recipient put off for now is deferred" do
+      for reply <- ["452 4.2.2 Mailbox full\r\n", "450-4.2.1 Receiving too fast\r\n450 4.2.1 x"] do
+        assert DeliveryFailure.classify({:send, {:temporary_failure, "host", reply}}) == :deferred
+      end
+    end
+
+    # Each could be met by every email, so an outage would pass unnoticed.
+    test "any other temporary reply is the relay's own" do
+      for reply <- [
+            "421 4.2.1 Closing connection\r\n",
+            "450 4.1.0 Sender address deferred\r\n",
+            "451 4.1.8 Sender domain not found\r\n",
+            "451 4.3.0 Local problem, see 4.2.2\r\n",
+            "451 4.7.1 Greylisted\r\n",
+            "450 Mailbox busy\r\n"
+          ] do
+        assert DeliveryFailure.classify({:send, {:temporary_failure, "host", reply}}) ==
+                 :transient,
+               reply
+      end
+    end
+  end
+
   describe "timeout_error?/1" do
     test "recognises a bare :timeout atom" do
       assert DeliveryFailure.timeout_error?(:timeout)
@@ -122,4 +186,7 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
       refute DeliveryFailure.timeout_error?({:permanent_failure, ~c"host", ~c"rejected"})
     end
   end
+
+  defp sendgrid(fields),
+    do: {400, %{"errors" => Enum.map(fields, &%{"field" => &1, "message" => "Not valid."})}}
 end

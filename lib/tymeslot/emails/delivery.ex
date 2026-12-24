@@ -253,8 +253,8 @@ defmodule Tymeslot.Emails.Delivery do
   # (Postmark, SendGrid, Mailgun, AhaSend, SMTP) whose error reasons don't
   # share one shape (Postmark's is a bare `{status, body}`, not the
   # `{:http_error, status, body}` tuple the default classifier looks for).
-  # `handle_delivery_error/2` already sorts every failure into permanent/timeout/transient
-  # via `DeliveryFailure.classify/1` before it gets here, so that triage is reused directly
+  # `handle_delivery_error/2` has already sorted every failure with
+  # `DeliveryFailure.classify/1` before it gets here, so that triage is reused
   # instead of guessing again from the raw reason.
   defp classify_outcome({:error, {:recipient_rejected, _reason}}), do: :ignore
   # An answer from a working provider: one mailbox sending too fast, or a token
@@ -262,7 +262,10 @@ defmodule Tymeslot.Emails.Delivery do
   # minutes, email that a retry can deliver in seconds.
   defp classify_outcome({:error, :rate_limited}), do: :ignore
   defp classify_outcome({:error, :access_token_rejected}), do: :ignore
-  defp classify_outcome({:error, _reason}), do: :failure
+
+  defp classify_outcome({:error, reason}),
+    do: if(DeliveryFailure.recipient_refusal?(reason), do: :ignore, else: :failure)
+
   # An ambiguous timeout is reported to the caller as `:assumed_delivered` or,
   # under `with_ambiguous_timeouts(:retry_once, _)`, as `{:error, {:ambiguous, _}}`
   # (see `handle_delivery_error/3` below), but either way it is evidence the
@@ -340,6 +343,18 @@ defmodule Tymeslot.Emails.Delivery do
 
     {:error,
      {:recipient_rejected, %{reason: reason, recipients_masked: masked_recipients(email)}}}
+  end
+
+  # The relay put this recipient off for now and takes everybody else's email.
+  # To the job it is one more rate limit: waited out, for longer than its
+  # attempts would last, and nothing the breaker should hear of.
+  defp handle_delivery_error(:deferred, email, reason) do
+    Logger.warning("Email put off by the recipient's mailbox for now",
+      recipient_domains: recipient_domains(email),
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, :rate_limited}
   end
 
   # A timeout after the message may have been handed over is ambiguous: the

@@ -1,7 +1,8 @@
 defmodule Tymeslot.Emails.DeliveryFailure do
   @moduledoc """
-  What a failed send means: whether the address is dead, whether the email may
-  have gone out after all, or whether it is simply to be tried again.
+  What a failed send means: whether the address is dead or put off for now,
+  whether the email may have gone out after all, or whether it is simply to be
+  tried again, and whether it says anything about the provider's health.
 
   The mail adapters (Postmark, SendGrid, Mailgun, AhaSend, SMTP) share no error
   shape, so each one's is matched here, once, for `Tymeslot.Emails.Delivery`.
@@ -16,16 +17,24 @@ defmodule Tymeslot.Emails.DeliveryFailure do
   # operational problems still surface as retryable failures.
   @permanent_rejection_codes [300, 406]
 
-  @type kind :: :permanent | :timeout | :transient
+  # Mailgun names the parameter at fault, and `from` is one of them.
+  @mailgun_recipient ~r/\b(?:to|cc|bcc)\b['"]? parameter is not a valid address/i
+
+  # AhaSend opens with the recipient whose copy of the message it could not make.
+  @ahasend_recipient ~r/\A[^\s:@]+@[^\s:@]+: /
+
+  @type kind :: :permanent | :deferred | :timeout | :transient
 
   @doc """
   Sorts a failed send's reason: `:permanent` as `permanent_rejection?/1`
-  says, `:timeout` as `timeout_error?/1` says, `:transient` otherwise.
+  says, `:deferred` for a recipient an SMTP relay put off for now, `:timeout`
+  as `timeout_error?/1` says, `:transient` otherwise.
   """
   @spec classify(term()) :: kind()
   def classify(reason) do
     cond do
       permanent_rejection?(reason) -> :permanent
+      SMTPResult.recipient_deferred?(reason) -> :deferred
       timeout_error?(reason) -> :timeout
       true -> :transient
     end
@@ -50,6 +59,40 @@ defmodule Tymeslot.Emails.DeliveryFailure do
   def permanent_rejection?({:recipient_rejected, _reason}), do: true
 
   def permanent_rejection?(reason), do: SMTPResult.permanent_rejection?(reason)
+
+  @doc """
+  Whether the provider, working normally, refused this one message over its
+  recipient. Such a refusal must not count towards the breaker that every other
+  email shares. It is still retried: only `permanent_rejection?/1` is final.
+
+  Matched on what each provider documents:
+
+    * SendGrid: a 400 whose every error names a `field` under
+      `personalizations`, the part of the request that lists the recipients
+      (https://www.twilio.com/docs/sendgrid/api-reference/mail-send/errors);
+    * Mailgun: a 400 for a recipient parameter that "is not a valid address"
+      (https://documentation.mailgun.com/docs/mailgun/user-manual/sending-messages/send-http);
+    * AhaSend: a 400 that opens with the recipient's address, for content that
+      cannot be filled in for them
+      (https://ahasend.com/docs/api-reference/messages/create-message). An
+      address it will not send to is a 500 no different from an outage's, so
+      that one counts as an outage;
+    * SMTP: `Tymeslot.Mailer.SMTPResult.recipient_refused?/1`.
+
+  An answer that fits none of these counts as the provider's failure.
+  """
+  @spec recipient_refusal?(term()) :: boolean()
+  def recipient_refusal?({400, %{"errors" => [_error | _rest] = errors}}) do
+    Enum.all?(errors, fn
+      %{"field" => "personalizations" <> _path} -> true
+      _other -> false
+    end)
+  end
+
+  def recipient_refusal?({400, %{"message" => message}}) when is_binary(message),
+    do: message =~ @mailgun_recipient or message =~ @ahasend_recipient
+
+  def recipient_refusal?(reason), do: SMTPResult.recipient_refused?(reason)
 
   @doc """
   Returns true when a delivery error reason is a timeout that may have come
