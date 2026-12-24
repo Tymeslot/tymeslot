@@ -116,6 +116,15 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     end
   end
 
+  test "an unknown user an SMTP relay names without a status does not hold up other email",
+       context do
+    use_relay("550 No such user here")
+
+    for attempt <- 1..4, do: assert({:error, _reason} = run(context.job, attempt))
+
+    assert :ok = run(context.other_job, 1)
+  end
+
   test "a mailbox an SMTP relay puts off is waited for while other email goes out", context do
     use_relay("452 4.2.2 Mailbox full")
 

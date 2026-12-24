@@ -5,6 +5,8 @@ defmodule Tymeslot.Mailer.SMTPResult do
   Enhanced status codes identify permanent destination failures. A generic
   550/553 can instead reject the sender or relay permission, so it must remain
   retryable rather than suppressing every recipient of a misconfigured account.
+  One without a status code that says in words that there is no such user is
+  taken as a refusal of this recipient, never as a permanent one.
   """
 
   @permanent_recipient ~r/\b5\.1\.(1|2|3|10)\b|\b5\.2\.1\b/
@@ -16,6 +18,15 @@ defmodule Tymeslot.Mailer.SMTPResult do
   # "5.2.252 SendAsDenied". A 421 closes the session whatever status it carries.
   @deferred_recipient ~r/\A4(?!21)\d\d[ -]4\.(?:1\.(?:[1-6]|10)|2\.[1-4])\b/
   @refused_recipient ~r/\A5\d\d[ -]5\.(?:1\.(?:[1-6]|10)|2\.[1-4])\b/
+
+  # The wordings of relays that send no status, for a mailbox that is not there.
+  # A reply carrying a status is judged by it alone.
+  @unknown_user ~r/\A55[03][ -](?!\d\.\d+\.\d+\b).*(?:\bno such (?:user|recipient|mailbox|address)\b|\bunknown (?:user|recipient|mailbox)\b|\b(?:user|recipient|mailbox)(?: is)? (?:unknown|not found|does(?: not|n't) exist)\b|\bno mailbox (?:here )?by that name\b)/is
+
+  # The same words refuse a sender or a client, and then every message meets
+  # them: "Sender address rejected: User unknown", a failed sender callout, an
+  # unknown user trying to relay.
+  @about_sender ~r/\b(?:sender|from|relay\w*|verif\w*|callout|authenti\w*|log ?in|denied|policy|blocked)\b/i
 
   @type failure ::
           :recipient_rejected
@@ -54,12 +65,15 @@ defmodule Tymeslot.Mailer.SMTPResult do
   @doc """
   Whether the relay refused this recipient alone. Wider than
   `permanent_rejection?/1`: a mailbox that is full or takes no message of this
-  size may still take another.
+  size may still take another, and a relay that only says in words that there
+  is no such user is not taken at its word for good.
   """
   @spec recipient_refused?(term()) :: boolean()
   def recipient_refused?({:send, {:permanent_failure, _host, message}})
       when is_binary(message),
-      do: message =~ @refused_recipient
+      do:
+        message =~ @refused_recipient or
+          (message =~ @unknown_user and not (message =~ @about_sender))
 
   def recipient_refused?(_reason), do: false
 

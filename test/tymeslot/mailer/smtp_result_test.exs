@@ -53,6 +53,40 @@ defmodule Tymeslot.Mailer.SMTPResultTest do
     end
   end
 
+  test "an unknown user a relay names without a status is a refusal of the recipient" do
+    for reply <- [
+          "550 No such user here",
+          "550 <guest@example.com>: User unknown",
+          "550-Requested action not taken\r\n550 mailbox not found",
+          "550 Unknown recipient guest@example.com",
+          "553 sorry, no mailbox here by that name",
+          "550 guest@example.com... Recipient does not exist"
+        ] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+
+      refute SMTPResult.permanent_rejection?(reason), reply
+      assert SMTPResult.classify(reason) == :recipient_refused, reply
+    end
+  end
+
+  test "a refusal without a status that every message could meet stays the relay's" do
+    for reply <- [
+          "550 Requested action not taken: mailbox unavailable",
+          "550 Sender address rejected: User unknown in virtual mailbox table",
+          "550 Sender verify failed: no such user",
+          "550 Verification failed for <noreply@example.com>: unknown user",
+          "550 relay not permitted for unknown user",
+          "553 Authentication required, unknown user",
+          "550 Access denied, no such user",
+          "550 5.7.1 No such user",
+          "554 No such user here",
+          "450 User unknown"
+        ] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+      assert SMTPResult.classify(reason) == :delivery_failed, reply
+    end
+  end
+
   test "authentication and TLS requirements have safe operational categories" do
     assert SMTPResult.classify({:retries_exceeded, {:missing_requirement, ~c"relay", :auth}}) ==
              :authentication_failed
