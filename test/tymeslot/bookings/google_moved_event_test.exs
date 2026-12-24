@@ -155,6 +155,95 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     end
   end
 
+  describe "a change made before a sync has heard of the move" do
+    setup ctx do
+      FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+      :ok
+    end
+
+    test "moves the event in the calendar it is in now, and writes no second one", ctx do
+      reschedule(ctx.meeting)
+
+      assert :ok = run(ctx.meeting, "update")
+
+      assert [{calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert calendar == ctx.other_calendar
+      meeting = Repo.reload!(ctx.meeting)
+      assert starts_at(event) == meeting.start_time
+      assert meeting.calendar_path == ctx.other_calendar
+
+      # The sync then finds the booking where its event is.
+      assert :ok = sync(ctx.integration)
+      assert Repo.reload!(meeting).status == ctx.meeting.status
+    end
+
+    test "is made again, and writes no second event, when a calendar gives no answer", ctx do
+      reschedule(ctx.meeting)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+
+      refute run(ctx.meeting, "update") == :ok
+      assert [{calendar, _event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert calendar == ctx.other_calendar
+
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+
+      assert :ok = run(ctx.meeting, "update")
+      assert [{^calendar, _event}] = FakeGoogleCalendar.live_events(ctx.google)
+    end
+
+    test "writes the event anew when it was deleted after the move", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, ctx.meeting.provider_event_id)
+      reschedule(ctx.meeting)
+
+      assert :ok = run(ctx.meeting, "update")
+
+      assert [{calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert calendar == ctx.booking_calendar
+      assert Repo.reload!(ctx.meeting).provider_event_id == event["id"]
+    end
+
+    test "deletes the event of a cancelled booking where it is", ctx do
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert :ok = run(ctx.meeting, "delete")
+      assert FakeGoogleCalendar.live_events(ctx.google) == []
+    end
+
+    test "deletes no guest's copy of the event of a cancelled booking", ctx do
+      [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      shared = FakeGoogleCalendar.share_calendar(ctx.google)
+      FakeGoogleCalendar.put_copy(ctx.google, shared, event)
+      FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, event["id"])
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert :ok = run(ctx.meeting, "delete")
+      assert [{^shared, _event}] = FakeGoogleCalendar.live_events(ctx.google)
+    end
+  end
+
+  describe "the event of a cancelled booking its host deleted" do
+    setup ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+      :ok
+    end
+
+    # Nobody is to be told that an event already gone could not be deleted.
+    test "is done with though another calendar refuses to say", ctx do
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
+
+      assert :ok = run(ctx.meeting, "delete")
+    end
+
+    test "is asked about again when another calendar gives no answer", ctx do
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+      refute run(ctx.meeting, "delete") == :ok
+
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+      assert :ok = run(ctx.meeting, "delete")
+    end
+  end
+
   defp sync(integration), do: integration |> reload() |> SyncCycle.run()
 
   defp reload(integration) do

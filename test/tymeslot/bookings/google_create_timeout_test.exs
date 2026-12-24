@@ -289,6 +289,12 @@ defmodule Tymeslot.Bookings.GoogleCreateTimeoutTest do
     end
   end
 
+  # The calendar bookings are written to is the account's only one.
+  defp answer(state, :get, "calendarList", _sent) do
+    calendar = %{"id" => "organiser@example.com", "primary" => true, "accessRole" => "owner"}
+    {ok(%{"items" => [calendar]}), state}
+  end
+
   # A deleted event can still be read. Whether a write brings it back is not
   # documented, so a test says which.
   defp answer(state, :get, id, _sent) do

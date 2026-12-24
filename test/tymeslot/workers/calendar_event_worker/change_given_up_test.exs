@@ -149,6 +149,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
 
   test "an event the calendar has but cannot update is reported" do
     meeting = booked([])
+    stub(GoogleCalendarAPIMock, :list_calendars, fn _integration -> {:ok, []} end)
 
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, :not_found} end)
 

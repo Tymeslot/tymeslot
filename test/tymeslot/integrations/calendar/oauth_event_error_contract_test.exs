@@ -95,14 +95,27 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
           provider_event_id: "google-event-gone"
         )
 
+      # No other calendar of the account has the event either.
+      stub(GoogleCalendarAPIMock, :list_calendars, fn _int ->
+        {:ok,
+         [
+           %{"id" => "host@example.com", "primary" => true, "accessRole" => "owner"},
+           %{"id" => "projects", "accessRole" => "writer"}
+         ]}
+      end)
+
+      stub(GoogleCalendarAPIMock, :get_event, fn
+        _int, "primary", "google-event-gone" ->
+          {:ok, %{"id" => "google-event-gone", "status" => "cancelled"}}
+
+        _int, "projects", "google-event-gone" ->
+          {:error, :not_found, "Event not found"}
+      end)
+
       %{meeting: meeting}
     end
 
     test "updating recreates the event Google no longer has", %{meeting: meeting} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "google-event-gone", _a ->
-        {:error, :not_found, "Event not found"}
-      end)
-
       expect(GoogleCalendarAPIMock, :create_event, fn _int, "primary", _attrs ->
         {:ok, %{"id" => "google-event-recreated"}}
       end)

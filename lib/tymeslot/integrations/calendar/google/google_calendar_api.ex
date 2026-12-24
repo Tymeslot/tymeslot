@@ -389,7 +389,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   end
 
   @doc """
-  Deletes an event from the specified calendar.
+  Deletes an event from the specified calendar. One Google says is deleted
+  already (410) is `:not_found`, like one it does not know (404).
   """
   @impl CalendarAPIBehaviour
   @spec delete_event(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
@@ -402,7 +403,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
              "sendUpdates" => "none"
            }) do
         {:ok, _response} -> :ok
-        {:error, :gone, _message} -> :ok
+        {:error, :gone, message} -> {:error, :not_found, message}
         error -> error
       end
     end)

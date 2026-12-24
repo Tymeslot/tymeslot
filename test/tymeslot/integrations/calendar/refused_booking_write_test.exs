@@ -91,6 +91,10 @@ defmodule Tymeslot.Integrations.Calendar.RefusedBookingWriteTest do
 
     {:ok, _flagged, :new_flag} = WriteRefusal.flag(ctx.google)
 
+    expect(GoogleCalendarAPIMock, :get_event, fn _integration, "team", "event-1" ->
+      {:ok, %{"id" => "event-1", "status" => "confirmed"}}
+    end)
+
     expect(GoogleCalendarAPIMock, :update_event, fn _integration, "team", "event-1", _event ->
       refused()
     end)

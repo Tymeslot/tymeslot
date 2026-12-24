@@ -310,7 +310,6 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     assert :ok = CalendarEventSync.update(meeting.id, 1)
 
     assert [
-             {:put, _missing, _update},
              {:post, _refused, %{"conferenceData" => _asked}},
              {:post, _created, created}
            ] =

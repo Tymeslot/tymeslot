@@ -288,6 +288,8 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   # calendar, exactly as it would have without a cache, and its own
   # `:not_found` is what lets `CalendarEventSync` recreate a deleted event.
   defp write_update(client, uid, event_data, context) do
+    event_data = as_booking(event_data, context)
+
     case BookingDocument.for_update(client, uid, event_data, context) do
       {:ok, patched} ->
         case ProviderAdapter.update_event(client, uid, patched) do
@@ -299,6 +301,12 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
         ProviderAdapter.update_event(client, uid, event_data)
     end
   end
+
+  # The calendar grid changes the event it has just shown. A booking's may have
+  # been moved or deleted long since, which Google's answer to the write does
+  # not tell (`Google.Provider.call_update_event/3`).
+  defp as_booking(event_data, %MeetingSchema{}), do: Map.put(event_data, :only_standing, true)
+  defp as_booking(event_data, _context), do: event_data
 
   # A whole event is written with `:ok`; one CalDAV occurrence of a series
   # with the document the series now lives in; a Google/Outlook split (the

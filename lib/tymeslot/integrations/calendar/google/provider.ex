@@ -17,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.BookedEvent
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Google.KeyedCreate
@@ -177,6 +178,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   `{:ok, %{tail: %{uid: uid, id: id}}}`, the new series' `iCalUID` and id;
   an edit of the first occurrence is written as one of every occurrence. A
   refusal of the edit is answered before anything is written.
+
+  With `only_standing: true`, as for a booking, the event is read first, and
+  is `:not_found` when it is cancelled. Google keeps a deleted event, and leaves
+  one behind in a calendar it was moved out of, as a cancelled event that can
+  be restored: the write could bring that one back while the booking's stands
+  in another calendar.
   """
   @impl OAuthProvider
   @spec call_update_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
@@ -206,8 +213,20 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
 
     # Prefer the provider-native event ID when available (avoids iCalUID→ID conversion)
     effective_id = event_attrs[:provider_event_id] || event_id
-    api_module().update_event(integration, calendar_id, effective_id, event_attrs)
+
+    with :ok <- confirm_standing(integration, calendar_id, effective_id, event_attrs),
+         do: api_module().update_event(integration, calendar_id, effective_id, event_attrs)
   end
+
+  defp confirm_standing(integration, calendar_id, event_id, %{only_standing: true}) do
+    case BookedEvent.in_calendar(integration, calendar_id, event_id) do
+      {:ok, _event} -> :ok
+      {:error, :not_found} -> {:error, :not_found, "No such event stands in the calendar"}
+      failure -> failure
+    end
+  end
+
+  defp confirm_standing(_integration, _calendar_id, _event_id, _event_attrs), do: :ok
 
   defp patch_series(integration, calendar_id, master, edit) do
     with {:ok, body} <- SeriesPatch.build(master, edit) do

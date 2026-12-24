@@ -1,13 +1,14 @@
 defmodule Tymeslot.Meetings.MovedCalendarEvent do
   @moduledoc """
   Keeps a booking on its calendar event when the host has moved that event to
-  another calendar and the calendar no longer knows it by the id the booking
-  has (`Tymeslot.Integrations.Calendar.MovedEvent`).
+  another calendar and it is no longer where the booking has it
+  (`Tymeslot.Integrations.Calendar.MovedEvent`).
 
   Asked by `Tymeslot.Meetings.CalendarEventSync` before it writes an event
   anew: a second one would leave the first at the old time, and where the
   event is the booking's video room, a link that still works would be replaced
-  and everybody sent another.
+  and everybody sent another. Asked, too, before an event that is not there
+  counts as deleted, or a cancelled booking's would stay in the other calendar.
   """
 
   import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
@@ -35,6 +36,40 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   @spec follow(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | :gone | :left | {:error, term()}
   def follow(%MeetingSchema{} = meeting) do
     if CalendarEventMapping.deleted?(meeting), do: :gone, else: look_for(meeting)
+  end
+
+  @doc """
+  `meeting` as it would name its event where that is now, for the event of a
+  booking that expects none to be deleted there, or `:gone` when there is none
+  to delete: it was deleted, or nothing can tell where it is.
+
+  `{:error, reason}` when the search has to be made again. A calendar that
+  refuses for good to be searched does not hold a deletion up: the host mostly
+  deleted the event themselves, and is not to be told that it could not be.
+  """
+  @spec to_delete(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | :gone | {:error, term()}
+  def to_delete(%MeetingSchema{} = meeting) do
+    if CalendarEventMapping.deleted?(meeting), do: :gone, else: find_to_delete(meeting)
+  end
+
+  defp find_to_delete(meeting) do
+    case MovedEvent.locate(meeting) do
+      {:moved, event_id, calendar_id} ->
+        {:ok, %{meeting | provider_event_id: event_id, calendar_path: calendar_id}}
+
+      {:error, :event_search_refused} ->
+        Logger.warning("A calendar refused the search for a cancelled booking's event",
+          meeting_id: meeting.id
+        )
+
+        :gone
+
+      {:error, _reason} = error ->
+        error
+
+      _gone_or_unknown ->
+        :gone
+    end
   end
 
   defp look_for(meeting) do

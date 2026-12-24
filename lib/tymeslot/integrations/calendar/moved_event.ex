@@ -3,13 +3,17 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   Where a booking's event is once its calendar has none at the id the booking
   was given.
 
-  Outlook gives an event another id when it moves to another calendar, so
-  there such an answer does not say that the event was deleted: it is looked
-  for by its iCalendar UID (`Outlook.BookedEvent`). Any other provider's
-  answer is taken as it is.
+  Such an answer does not say that the event was deleted: the host may have
+  moved it to another of their calendars. Outlook gives it another id there, so
+  it is looked for by its iCalendar UID (`Outlook.BookedEvent`). Google keeps
+  its id, by which the other calendars are asked (`Google.BookedEvent`). Any
+  other provider's answer is taken as it is.
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.BookedEvent, as: GoogleBookedEvent
+  alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
   alias Tymeslot.Meetings.MeetingSchema
 
@@ -18,23 +22,21 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   told is not there.
 
     * `{:moved, event_id, calendar_id}`: it is in another calendar, under
-      another id;
+      `event_id` there;
     * `:in_place`: it is where the booking has it after all;
     * `:gone`: it was deleted;
     * `:unknown`: its id is gone, and nothing can tell whether the event is,
       since its UID was never learnt or only a guest's copy of it was found;
     * `{:error, reason}`: the search failed, which says nothing of the event.
+      `:event_search_refused` is a calendar's lasting refusal to be searched.
 
   May call the provider, so never to be called inside a transaction.
   """
   @spec locate(MeetingSchema.t()) ::
           {:moved, String.t(), String.t()} | :in_place | :gone | :unknown | {:error, term()}
   def locate(%MeetingSchema{provider_event_id: event_id} = meeting) do
-    case outlook_integration(meeting) do
-      nil ->
-        :gone
-
-      integration ->
+    case integration(meeting) do
+      %{provider: "outlook"} = integration ->
         ref = %{
           provider_event_id: event_id,
           ical_uid: known_uid(integration, meeting, event_id),
@@ -42,6 +44,12 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
         }
 
         integration |> BookedEvent.locate(ref) |> answer(ref)
+
+      %{provider: "google"} = integration ->
+        locate_in_google(integration, meeting)
+
+      _another_provider_or_none ->
+        :gone
     end
   end
 
@@ -52,6 +60,24 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   defp answer({:error, :unconfirmed}, %{ical_uid: nil}), do: :unknown
   defp answer(failure, _ref), do: BookedEvent.search_error(failure)
 
+  defp locate_in_google(integration, %{provider_event_id: event_id} = meeting) do
+    asked = [meeting.calendar_path || Defaults.booking_calendar_id(integration)]
+
+    with {:ok, calendars} <- WritableCalendars.list(integration),
+         {:ok, {event, calendar_id}} <-
+           GoogleBookedEvent.elsewhere(integration, calendars, event_id, asked) do
+      {:moved, event["id"], calendar_id}
+    else
+      {:error, :not_found} ->
+        :gone
+
+      failure ->
+        if GoogleBookedEvent.passing?(failure),
+          do: BookedEvent.search_error(failure),
+          else: {:error, :event_search_refused}
+    end
+  end
+
   @doc """
   The iCalendar UID by which `event_id`, an event `meeting` has or had, is
   found once it has moved. nil when it is not known, or its provider does not
@@ -59,22 +85,22 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   """
   @spec ical_uid(MeetingSchema.t(), String.t() | nil) :: String.t() | nil
   def ical_uid(%MeetingSchema{} = meeting, event_id) do
-    case outlook_integration(%{meeting | provider_event_id: event_id}) do
-      nil -> nil
-      integration -> known_uid(integration, meeting, event_id)
+    case integration(%{meeting | provider_event_id: event_id}) do
+      %{provider: "outlook"} = integration -> known_uid(integration, meeting, event_id)
+      _keeps_its_id_or_none -> nil
     end
   end
 
   # An event Tymeslot has no id for was never known to be written.
-  defp outlook_integration(%{provider_event_id: event_id, calendar_integration_id: id})
+  defp integration(%{provider_event_id: event_id, calendar_integration_id: id})
        when is_binary(event_id) and event_id != "" and is_integer(id) do
     case CalendarIntegrationQueries.get(id) do
-      {:ok, %{provider: "outlook"} = integration} -> integration
-      _other_provider_or_gone -> nil
+      {:ok, integration} -> integration
+      {:error, _reason} -> nil
     end
   end
 
-  defp outlook_integration(_meeting), do: nil
+  defp integration(_meeting), do: nil
 
   # A booking made before its event's UID was kept has it from the last sync.
   defp known_uid(

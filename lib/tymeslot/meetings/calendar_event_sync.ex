@@ -340,7 +340,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       ical_uid: MovedEvent.ical_uid(meeting, meeting.provider_event_id)
     ]
 
-    case CalendarEvents.delete_event(calendar_event_identifier(meeting), meeting, opts) do
+    case delete_or_follow(meeting, opts) do
       {:error, :not_found} ->
         # A missing event is already the state a delete asks for.
         Logger.info("Calendar event already deleted", meeting_id: meeting_id)
@@ -355,6 +355,19 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         forget_deleted_event(meeting)
     end
   end
+
+  defp delete_or_follow(meeting, opts) do
+    with {:error, :not_found} <- delete_event(meeting, opts) do
+      case MovedCalendarEvent.to_delete(meeting) do
+        {:ok, moved} -> delete_event(moved, opts)
+        :gone -> {:error, :not_found}
+        {:error, _reason} = error -> error
+      end
+    end
+  end
+
+  defp delete_event(meeting, opts),
+    do: CalendarEvents.delete_event(calendar_event_identifier(meeting), meeting, opts)
 
   # The booking may come back, when its guest picks the new time the host has
   # asked for, and its event is then written anew without being looked for.
