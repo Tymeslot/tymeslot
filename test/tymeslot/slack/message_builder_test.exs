@@ -81,6 +81,12 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
       assert headline("meeting.series_cancelled", series) ==
                {"Series cancelled",
                 "*John Smith*'s 4 remaining sessions of *Pottery course* were cancelled"}
+
+      last = Map.put(series, "sessions", [%{"position" => 4}])
+
+      assert headline("meeting.series_cancelled", last) ==
+               {"Series cancelled",
+                "*John Smith*'s last remaining session of *Pottery course* was cancelled"}
     end
 
     test "a package is its dates, never a series or sessions" do

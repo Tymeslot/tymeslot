@@ -62,6 +62,10 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
 
       assert cancelled =~ "<b>Series Cancelled</b>"
       assert cancelled =~ "'s 4 remaining sessions of <i>Pottery course</i> were cancelled"
+
+      last = Map.put(series, "sessions", [%{"position" => 4}])
+      one = MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, last)
+      assert one =~ "'s last remaining session of <i>Pottery course</i> was cancelled"
     end
 
     test "a package is its dates, never a series or sessions" do

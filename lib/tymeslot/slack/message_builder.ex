@@ -442,8 +442,12 @@ defmodule Tymeslot.Slack.MessageBuilder do
     end
   end
 
-  defp cancelled_wording(series),
-    do: {"Series cancelled", "#{session_count(series)} remaining sessions", "were"}
+  defp cancelled_wording(series) do
+    case session_count(series) do
+      1 -> {"Series cancelled", "last remaining session", "was"}
+      count -> {"Series cancelled", "#{count} remaining sessions", "were"}
+    end
+  end
 
   # The sessions a series event is about: those it lists, else the count
   # the series has.
