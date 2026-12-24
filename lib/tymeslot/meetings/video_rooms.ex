@@ -207,8 +207,28 @@ defmodule Tymeslot.Meetings.VideoRooms do
       [
         integration_id: meeting.video_integration_id,
         meeting_id: meeting.id,
-        event_details: EventDetails.from_meeting(meeting)
+        event_details: EventDetails.from_meeting(meeting),
+        creation_key: creation_key(meeting)
       ] ++ placement_opts
+    )
+  end
+
+  # The same on every retry of one creation, whichever job makes it, and
+  # different once the booking let go of a room: a provider that replays the
+  # creation would answer with the room deleted since. A reschedule, which can
+  # move the booking off its video location and back, advances
+  # `ical_sequence`, a seat held again takes a new `calendar_uid`, and a room
+  # cleared on its own leaves its `video_room_created_at` behind.
+  defp creation_key(meeting) do
+    Enum.map_join(
+      [
+        meeting.id,
+        meeting.calendar_uid,
+        meeting.ical_sequence,
+        meeting.video_room_created_at
+      ],
+      ":",
+      &to_string/1
     )
   end
 

@@ -177,15 +177,16 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # at the HTTP client's default timeouts), reads and patches a booking's
   # event in a calendar shared with the account, is refused there, and then
   # gives the booking an event of its own (`Tymeslot.Meetings.VideoRooms`),
-  # which, when it came back without a Teams link, is deleted again.
+  # which, when it came back without a Teams link, is deleted again. When that
+  # event turns out to have been deleted before, both are asked for once more.
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def room_creation_budget_ms,
     do:
       HTTPClient.request_budget_ms(:post) +
         HTTPClient.request_budget_ms(:get, @create_request_options) +
         HTTPClient.request_budget_ms(:patch, @create_request_options) +
-        HTTPClient.request_budget_ms(:post, @create_request_options) +
-        HTTPClient.request_budget_ms(:delete, @create_request_options)
+        2 * HTTPClient.request_budget_ms(:post, @create_request_options) +
+        2 * HTTPClient.request_budget_ms(:delete, @create_request_options)
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def create_join_url(%{meeting_url: base_url}, participant_name, _email, _role, _meeting_time)
@@ -332,12 +333,25 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   # A room of its own: a new event in the Teams account's default calendar
   # that carries the meeting, titled and timed as the booking is.
+  #
+  # A retried create is answered with the event an earlier one wrote. When that
+  # is a linkless event Tymeslot has removed since, it says nothing about what
+  # the account can host now, so the event is asked for anew.
   defp create_scheduled_meeting(token, config) do
     with {:ok, window} <- Payload.event_window(config) do
-      :post
-      |> graph_request(token, "/me/events", Payload.new_event(window, config))
-      |> handle_room_event(token, config, :own_event)
+      event = Payload.new_event(window, config)
+
+      with {:error, :linkless_event_gone} <- post_own_event(token, event, config),
+           {:error, :linkless_event_gone} <-
+             post_own_event(token, Map.delete(event, :transactionId), config),
+           do: {:error, :video_meeting_not_enabled}
     end
+  end
+
+  defp post_own_event(token, event, config) do
+    :post
+    |> graph_request(token, "/me/events", event)
+    |> handle_room_event(token, config, :own_event)
   end
 
   # The booking's own calendar event, made into the Teams meeting, so the
@@ -465,11 +479,12 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp extract_join_info(token, event, owner) do
     case Payload.join_url(event) do
       nil ->
-        discard_linkless_event(token, event["id"], owner)
-
-        # A tagged reason rather than a sentence: the caller's error policy
-        # has to recognise this as terminal, and it cannot match on prose.
-        {:error, :video_meeting_not_enabled}
+        case discard_linkless_event(token, event["id"], owner) do
+          :already_gone -> {:error, :linkless_event_gone}
+          # A tagged reason rather than a sentence: the caller's error policy
+          # has to recognise this as terminal, and it cannot match on prose.
+          :ok -> {:error, :video_meeting_not_enabled}
+        end
 
       join_url ->
         {:ok,
@@ -506,14 +521,18 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
          ) do
       {:ok, _body} ->
         Logger.info("Deleted Teams calendar event left without a join link")
+        :ok
+
+      {:error, {:http_error, 404, _message}} ->
+        :already_gone
 
       {:error, reason} ->
         Logger.warning("Could not delete Teams calendar event left without a join link",
           result: LogFormat.reason(reason)
         )
-    end
 
-    :ok
+        :ok
+    end
   end
 
   defp graph_request(method, token, path, body) do

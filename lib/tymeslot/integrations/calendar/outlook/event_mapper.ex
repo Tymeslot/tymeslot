@@ -4,12 +4,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   Microsoft Graph API format for Outlook Calendar operations.
   """
 
-  alias Ecto.UUID
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.EventTimeFormatter
   alias Tymeslot.Integrations.Calendar.Outlook.RecurrenceConverter
   alias Tymeslot.Integrations.Calendar.Outlook.TymeslotFingerprint
   alias Tymeslot.Integrations.Calendar.Reminder
+  alias Tymeslot.Integrations.Shared.GraphTransactionId
   alias Tymeslot.Timezones.WindowsZones
 
   # Graph's `showAs` states that block time, besides plain `busy`.
@@ -77,10 +77,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   def put_provenance(body, _event_data), do: add_tymeslot_fingerprint(body)
 
   @doc """
-  Adds Graph's `transactionId` to the body of an event create whose
-  `event_data` names it with a `:creation_key`, so that a POST retried after
-  its answer was lost (a timeout after Graph wrote the event) is answered
-  with that event instead of writing a second one.
+  Adds Graph's `transactionId` (`GraphTransactionId`) to the body of an event
+  create whose `event_data` names it with a `:creation_key`.
 
   The id is derived from the key, `scope` (the integration and calendar
   written to) and the event's time. A retry of the same create sends the same
@@ -98,12 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   @spec put_transaction_id(map(), term(), map()) :: map()
   def put_transaction_id(body, scope, %{creation_key: key}) when is_binary(key) do
     timing = Map.take(body, ["start", "end", "recurrence"])
-    digest = :crypto.hash(:sha256, :erlang.term_to_binary({scope, key, timing}, [:deterministic]))
-    # The digest's first 128 bits as a version 5 UUID, the form Graph's own
-    # examples give the id in.
-    <<a::48, _version::4, b::12, _variant::2, c::62, _rest::binary>> = digest
-    {:ok, transaction_id} = UUID.load(<<a::48, 5::4, b::12, 2::2, c::62>>)
-    Map.put(body, "transactionId", transaction_id)
+    Map.put(body, "transactionId", GraphTransactionId.derive({scope, key, timing}))
   end
 
   def put_transaction_id(body, _scope, _event_data), do: body

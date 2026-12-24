@@ -43,6 +43,9 @@ defmodule Tymeslot.Integrations.Video.Rooms do
       read it and never write, answering `{:error, :no_online_meeting}` when
       the event has no meeting (for a caller that cannot tell whether an
       earlier write was applied)
+    - `:creation_key`: names this creation of the room, the same on every
+      retry of it, for a provider that can answer a retry with the room an
+      earlier attempt made but never heard back about (Teams)
   """
   # The outcome is kept on the integration: a refusal its server will repeat
   # for every booking is recorded for the owner, and a created room clears one.
@@ -58,6 +61,7 @@ defmodule Tymeslot.Integrations.Video.Rooms do
         |> maybe_put(:calendar_event_id, Keyword.get(opts, :calendar_event_id))
         |> maybe_put(:calendar_event_calendar_id, Keyword.get(opts, :calendar_event_calendar_id))
         |> maybe_put(:adopt_calendar_meeting, Keyword.get(opts, :adopt_calendar_meeting))
+        |> maybe_put(:creation_key, Keyword.get(opts, :creation_key))
 
       result = create_room_with_provider(provider_type, config)
       RoomCreationError.track(integration, result)
