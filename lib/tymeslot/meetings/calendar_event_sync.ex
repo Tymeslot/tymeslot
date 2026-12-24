@@ -65,6 +65,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   If the meeting already carries a provider event mapping (or an external UID
   from a legacy flow), this switches to an update so all fields stay in sync.
+  Does nothing for a meeting that no longer expects an event, and has the event
+  deleted again if that happened while it was being created.
 
   The `attempt` count is used only to decide whether a persistent failure should
   trigger an owner notification.
@@ -79,11 +81,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         # persist that mapping in provider_event_id; legacy flows may still
         # carry an external identifier in calendar_uid (copied from uid when
         # the column was added). A group slot held for verification again
-        # since this was scheduled has no event until a seat counts on it,
+        # since this was scheduled expects no event until a seat counts on it,
         # and that seat schedules its own create.
         cond do
-          MeetingState.awaiting_verification?(meeting) ->
-            skip_stale_update(meeting_id)
+          not MeetingState.expects_calendar_event?(meeting) ->
+            skip_stale_write(meeting_id)
 
           CalendarEventMapping.recorded?(meeting) ->
             Logger.info("Meeting already has a calendar mapping, switching to update",
@@ -119,7 +121,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
         if MeetingState.expects_calendar_event?(meeting),
           do: update_event_for_meeting(meeting, meeting_id),
-          else: skip_stale_update(meeting_id)
+          else: skip_stale_write(meeting_id)
 
       {:error, :not_found} ->
         {:error, :meeting_not_found}
@@ -127,9 +129,10 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   # The meeting was cancelled, or its slot voided or held again, after this
-  # write was scheduled. Its event was deleted then, and an update recreates
-  # an event it cannot find, which would put the meeting back on the calendar.
-  defp skip_stale_update(meeting_id) do
+  # write was scheduled. Its event was deleted then, and a create, or an update
+  # recreating the event it cannot find, would put the meeting back on the
+  # calendar.
+  defp skip_stale_write(meeting_id) do
     Logger.info("Meeting no longer expects a calendar event, skipping stale write",
       meeting_id: meeting_id
     )
@@ -271,7 +274,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
     case create_booking_event(create_data, meeting) do
       {:ok, created} ->
-        CalendarEventMapping.persist_or_compensate(meeting, created)
+        keep_created_event(meeting, created)
 
       # The create's `If-None-Match: *` found an event at this UID after all:
       # between the update reporting it missing and this create, a concurrent
@@ -348,8 +351,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     case create_booking_event(event_data, meeting) do
       {:ok, created} ->
         Logger.info("Calendar event created successfully", meeting_id: meeting_id)
-
-        CalendarEventMapping.persist_or_compensate(meeting, created)
+        keep_created_event(meeting, created)
 
       # `If-None-Match: *` found an event already at this meeting's own UID, so
       # it is this booking's event, written by a concurrent update job (see
@@ -366,6 +368,28 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
       {:error, error_type} ->
         handle_create_event_error(error_type, meeting, meeting_id, attempt)
+    end
+  end
+
+  # The meeting can be cancelled while its event is being created. Its deletion
+  # waits for a write in flight, but not for as long as a slow provider may
+  # take, and one that ran first found no event. It is asked for again here, now
+  # that the meeting carries the event it is to delete.
+  defp keep_created_event(meeting, created) do
+    with :ok <- CalendarEventMapping.persist_or_compensate(meeting, created),
+         {:ok, current} <- MeetingQueries.get_meeting(meeting.id) do
+      unless MeetingState.expects_calendar_event?(current) do
+        Logger.info("Meeting no longer expects the calendar event just created, deleting it",
+          meeting_id: meeting.id
+        )
+
+        Meetings.cancel_calendar_event(current)
+      end
+
+      :ok
+    else
+      {:error, :not_found} -> :ok
+      {:error, _reason} = error -> error
     end
   end
 

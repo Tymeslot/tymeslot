@@ -1,11 +1,11 @@
 defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
   @moduledoc """
-  A booking cancelled, or changed, while its video room is still on its way:
-  nobody hears of it as a new booking after its cancellation, and the room does
-  not outlive it.
+  A booking cancelled, or changed, while its video room or its calendar event
+  is still on its way: nobody hears of it as a new booking after its
+  cancellation, and neither the room nor the event outlives it.
 
-  The room is Whereby's, with only its HTTP API played; the booking, its
-  cancellation and the jobs are real.
+  The room is Whereby's, with only its HTTP API played, and the calendar is the
+  provider mock; the booking, its cancellation and the jobs are real.
   """
 
   use Tymeslot.DataCase, async: true
@@ -13,6 +13,7 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
 
   @moduletag :bookings
   @moduletag :video
+  @moduletag :calendar
   @moduletag :notifications
   @moduletag :integration
 
@@ -23,9 +24,12 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Bookings.Orchestrator
+  alias Tymeslot.CalendarMock
   alias Tymeslot.HTTPClientMock
+  alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SlackWorker
   alias Tymeslot.Workers.TelegramWorker
@@ -65,7 +69,7 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
     insert(:telegram_integration, user: user, events: events, is_active: true)
     insert(:webhook, user: user, events: events, is_active: true)
 
-    %{booked: book(user, meeting_type)}
+    %{user: user, booked: book(user, meeting_type)}
   end
 
   describe "a booking cancelled while its room job waits" do
@@ -181,6 +185,45 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
     end
   end
 
+  describe "a booking cancelled before its calendar event is written" do
+    test "is not written to the calendar", %{booked: booked} do
+      expect(CalendarMock, :create_event, 0, fn _data, _ctx -> {:error, :unexpected} end)
+      cancel(booked)
+
+      assert :ok = run_calendar_job("create", booked)
+    end
+
+    test "has the event deleted that was created meanwhile", %{user: user, booked: booked} do
+      integration = insert(:calendar_integration, user: user)
+
+      stub(CalendarMock, :get_booking_integration_info, fn _ctx ->
+        {:ok, %{integration_id: integration.id, calendar_path: "primary"}}
+      end)
+
+      test_pid = self()
+
+      stub(CalendarMock, :delete_event, fn "late-event", _ctx, _opts ->
+        send(test_pid, :event_deleted)
+        :ok
+      end)
+
+      # The deletion the cancellation asks for runs before the provider has
+      # answered, so it knows of no event to delete.
+      expect(CalendarMock, :create_event, fn _data, _ctx ->
+        cancel(booked)
+        assert %{failure: 0} = Oban.drain_queue(queue: :calendar_events)
+        refute_enqueued(worker: CalendarEventWorker)
+        {:ok, %CreatedEvent{provider_event_id: "late-event"}}
+      end)
+
+      assert :ok = run_calendar_job("create", booked)
+      refute_received :event_deleted
+
+      assert %{success: 1, failure: 0} = Oban.drain_queue(queue: :calendar_events)
+      assert_received :event_deleted
+    end
+  end
+
   # ----- What people and integrations were told -----
 
   defp assert_only_its_cancellation_is_told do
@@ -230,6 +273,9 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
 
   defp run_room_job(booked, opts \\ []),
     do: perform_job(VideoRoomWorker, %{"meeting_id" => booked.id, "announce" => true}, opts)
+
+  defp run_calendar_job(action, booked),
+    do: perform_job(CalendarEventWorker, %{"action" => action, "meeting_id" => booked.id})
 
   defp cancel(booked),
     do: assert({:ok, _cancelled} = Cancel.execute(Repo.get!(MeetingSchema, booked.id)))
