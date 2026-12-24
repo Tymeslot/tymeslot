@@ -413,6 +413,28 @@ defmodule Tymeslot.Workers.RenewWebhookChannelsWorkerTest do
                "Microsoft rejected the stored credentials. Please reconnect the integration."
     end
 
+    test "retries without flagging when Microsoft refuses the OAuth app" do
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          graph_subscription_id: "expiring-sub",
+          graph_subscription_expires_at: DateTime.add(DateTime.utc_now(), 12, :hour),
+          needs_reauth: false
+        )
+
+      expect(OutlookCalendarAPIMock, :register_graph_subscription, fn _integration ->
+        {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, :oauth_client_rejected} =
+               perform_job(RenewWebhookChannelsWorker, %{
+                 "calendar_integration_id" => integration.id,
+                 "provider" => "outlook"
+               })
+
+      refute Repo.reload!(integration).needs_reauth
+    end
+
     # Google answers 401 for an unverified webhook domain too, which no owner
     # can fix by reconnecting.
     test "retries without flagging when Google answers unauthorised" do

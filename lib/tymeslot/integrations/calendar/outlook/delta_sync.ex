@@ -60,8 +60,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   `graph_delta_link`. Returns `:ok` on success, or `{:error, class}` on
   any failure (already logged with context).
 
-  `{:error, :unauthorized}` means Graph refused the stored credentials. Any
-  other class distinguishes a remote that is briefly unwell (`:transient` — a
+  `{:error, :unauthorized}` means Graph refused the stored credentials, and
+  `{:error, :oauth_client_rejected}` that Microsoft refused this deployment's
+  own OAuth app, which says nothing about them. Any other class distinguishes a remote that is briefly unwell (`:transient` — a
   Graph 5xx, a timeout, an open circuit) from one that needs somebody to act
   (`:hard` — bad credentials, a failed local write). The caller decides what to
   do with a job that runs out of retries; only `:transient` is safe to abandon
@@ -74,8 +75,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   """
   @spec fetch_and_apply(map(), CalendarFeed.t()) ::
           :ok
-          | {:error, ErrorAnalysis.error_class() | :unauthorized}
-          | {:error, ErrorAnalysis.error_class() | :unauthorized, term()}
+          | {:error, ErrorAnalysis.error_class() | :unauthorized | :oauth_client_rejected}
+          | {:error, ErrorAnalysis.error_class() | :unauthorized | :oauth_client_rejected, term()}
   def fetch_and_apply(integration, feed \\ :default) do
     delta_link = CalendarFeed.link(integration, feed)
 
@@ -183,6 +184,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     )
 
     failed(feed, :unauthorized, refused)
+  end
+
+  defp handle_fetch_result(
+         {:error, :oauth_client_rejected, _message} = refused,
+         {integration, feed},
+         _read_at
+       ) do
+    warn(feed, "Microsoft refused the OAuth app during delta sync",
+      calendar_integration_id: integration.id
+    )
+
+    failed(feed, :oauth_client_rejected, refused)
   end
 
   defp handle_fetch_result({:error, reason} = fetch_error, {integration, feed}, _read_at) do

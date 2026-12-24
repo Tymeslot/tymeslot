@@ -330,9 +330,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
     body = Jason.encode!(Payload.build_meeting_payload(start_time, duration, config))
 
     case meeting_request(:patch, room_id, body, token) do
-      # Token may have been server-side revoked. Attempt one forced refresh
-      # and retry the already-built body. If refresh fails or the retry also
-      # returns 401, flag the integration for reauthentication.
+      # Token may have been server-side revoked: `retry_after_401/5` attempts
+      # one forced refresh and retries the already-built body.
       {:ok, %Req.Response{status: 401}} ->
         retry_after_401(:patch, room_id, config, body, token)
 
@@ -344,8 +343,9 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   # Shared retry-after-token-refresh path for the PATCH (reschedule) and DELETE
   # (cancel) requests. Both attempt one forced refresh, replay the request with
   # the fresh token, and flag the integration for reauthentication if the retry
-  # still returns 401 (server-side revocation) or the refresh itself fails. The
-  # verb drives the request body and which statuses count as success.
+  # still returns 401 (server-side revocation) or the refresh itself fails,
+  # unless what Zoom refused is this deployment's own app. The verb drives the
+  # request body and which statuses count as success.
   defp retry_after_401(verb, room_id, config, body, refused_token) do
     # Force an actual OAuth refresh: the access token was rejected server-side,
     # so the DB validity buffer can't be trusted to short-circuit the refresh.
@@ -357,6 +357,10 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
         |> meeting_request(room_id, body, fresh_token)
         |> then(&handle_verb_response(verb, room_id, config, &1))
         |> flag_on_unauthorized(config)
+
+      # Zoom refused this deployment's own app, not the grant.
+      {:error, :oauth_client_rejected} = refused ->
+        refused
 
       {:error, _reason} ->
         # Refresh itself failed — credentials are no longer usable.

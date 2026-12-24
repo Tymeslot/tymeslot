@@ -123,6 +123,33 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
                })
     end
 
+    # The provider refuses this deployment's own OAuth app until the operator
+    # fixes it, after which the event is written by itself.
+    test "waits out a refusal of the OAuth app without telling the owner" do
+      meeting = insert(:meeting)
+
+      stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, :oauth_client_rejected}
+      end)
+
+      waits =
+        for attempt <- [1, 5] do
+          assert {:snooze, seconds} =
+                   perform_job(
+                     CalendarEventWorker,
+                     %{"action" => "create", "meeting_id" => meeting.id},
+                     attempt: attempt
+                   )
+
+          seconds
+        end
+
+      assert [first, fifth] = waits
+      assert first in 300..360
+      assert fifth in 4800..4860
+      refute_enqueued(worker: EmailWorker)
+    end
+
     test "discards on unauthorized" do
       meeting = insert(:meeting)
 

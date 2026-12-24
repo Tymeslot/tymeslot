@@ -422,6 +422,15 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     {:snooze, 600}
   end
 
+  # Every write to this provider is refused until the operator fixes the OAuth
+  # app. `run/4` bounds the wait like any other.
+  defp handle_error_result(:oauth_client_rejected = reason, job) do
+    case SnoozePolicy.wait_for_operator(SnoozePolicy.executions(job)) do
+      {:snooze, _seconds} = snooze -> snooze
+      :exhausted -> {:error, reason}
+    end
+  end
+
   defp handle_error_result(:connection_failed, _job) do
     # Network issues - use longer backoff
     # Retry in 1 minute

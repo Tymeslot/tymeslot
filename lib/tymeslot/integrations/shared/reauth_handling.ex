@@ -39,7 +39,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
     under the current encryption key.
   * `:expired_grant` — the OAuth grant has expired or the user revoked it.
   * `:rejected_credentials` — the provider rejected the credentials for some
-    other permanent reason (`invalid_client`, `access_denied`, a bare 401).
+    other permanent reason (`access_denied`, a bare 401).
   * `:refused_api_key`: the provider's server refused the API key the
     integration was saved with (`{:invalid_api_key, _}`), which a new key
     fixes, not a reconnection.

@@ -96,6 +96,33 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderMeetingLifecycleTest
       assert String.contains?(message, "Invalid access token")
     end
 
+    test "does not flag the host when Zoom refuses the OAuth app after a 401" do
+      user = insert(:user)
+      integration = insert(:zoom_video_integration, user: user)
+
+      # The stored tokens, so the refused one is refreshed rather than reread.
+      config =
+        Map.merge(valid_config(), %{
+          integration_id: integration.id,
+          user_id: user.id,
+          access_token: "access-token",
+          refresh_token: "refresh-token"
+        })
+
+      expect(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, fn :patch, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 401, body: ~s({"code":124,"message":"Invalid access token"})}}
+      end)
+
+      expect(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, _scope, _opts ->
+        {:error, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, :oauth_client_rejected} = ZoomProvider.update_meeting_room("123", config)
+      refute Repo.reload!(integration).needs_reauth
+    end
+
     test "forces a real refresh on 401 even when the DB token is within the buffer, then retries" do
       # Regression: previously the post-401 refresh went through the validity
       # double-check, which — seeing the DB token still inside the 300s buffer —

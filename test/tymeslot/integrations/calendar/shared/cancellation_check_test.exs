@@ -14,7 +14,8 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheckTest do
       :server_error,
       :service_unavailable,
       :circuit_open,
-      :lock_timeout
+      :lock_timeout,
+      :oauth_client_rejected
     ]
 
     refused = [:forbidden, :not_found, :method_not_allowed, {:unexpected_status, 400}, :unknown]

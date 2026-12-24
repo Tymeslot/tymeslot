@@ -484,6 +484,47 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
     end
   end
 
+  describe "perform/1, OAuth app refused" do
+    test "waits for the operator, asking no host to reconnect" do
+      %{user: user} = create_user_with_profile()
+      integration = insert(:zoom_video_integration, user: user)
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_room_id: "777"
+        })
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :needs_refresh} end)
+
+      stub(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, _scope, _opts ->
+        {:error, "Token refresh failed: invalid_client"}
+      end)
+
+      # The stored token counts as expired, so the change needs a refresh.
+      integration
+      |> Changeset.change(token_expires_at: DateTime.add(DateTime.utc_now(:second), -60))
+      |> Repo.update!()
+
+      for action <- ["update", "delete"] do
+        assert {:snooze, seconds} =
+                 perform_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => action})
+
+        assert seconds in 300..360
+      end
+
+      assert {:error, :oauth_client_rejected} =
+               perform_job(
+                 VideoSyncWorker,
+                 %{"meeting_id" => meeting.id, "action" => "update"},
+                 attempt: 12,
+                 max_attempts: 20
+               )
+
+      refute Repo.reload!(integration).needs_reauth
+    end
+  end
+
   describe "perform/1, circuit open" do
     test "discards once the snooze budget for an open breaker is spent" do
       host = "breaker.example.com"

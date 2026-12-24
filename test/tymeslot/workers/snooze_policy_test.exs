@@ -57,6 +57,21 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
+  describe "wait_for_operator/1" do
+    test "waits longer each time, for over a day in all, then gives up" do
+      waits =
+        for executions <- 1..11 do
+          assert {:snooze, seconds} = SnoozePolicy.wait_for_operator(executions)
+          seconds
+        end
+
+      assert hd(waits) in 300..360
+      assert List.last(waits) in 21_600..21_660
+      assert Enum.sum(waits) > 24 * 60 * 60
+      assert SnoozePolicy.wait_for_operator(12) == :exhausted
+    end
+  end
+
   describe "bound/3" do
     @opts [max_snoozes: 12, reason: "gave up"]
 

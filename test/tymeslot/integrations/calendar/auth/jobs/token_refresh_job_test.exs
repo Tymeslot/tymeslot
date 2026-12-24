@@ -238,8 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       assert {:discard, discard_reason} =
                TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
 
-      # The job record is where an operator reads the cause; the flag alone
-      # cannot tell a revoked grant from a broken client registration.
+      # The job record is where an operator reads the cause.
       assert discard_reason =~ "invalid_grant"
 
       updated = Repo.get!(CalendarIntegrationSchema, integration.id)
@@ -266,17 +265,31 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       integration = insert_expired_google_integration(insert(:user))
 
       expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :unauthorized, "Token refresh failed: invalid_client"}
+        {:error, :unauthorized, "Token refresh failed: access_denied"}
       end)
 
       assert {:discard, discard_reason} =
                TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
 
-      assert discard_reason =~ "invalid_client"
+      assert discard_reason =~ "access_denied"
 
       updated = Repo.get!(CalendarIntegrationSchema, integration.id)
       assert updated.needs_reauth
       assert updated.sync_error == ReauthHandling.reauth_error_message(:rejected_credentials)
+    end
+
+    test "retries a refusal of this deployment's own app instead of flagging the owner" do
+      integration = insert_expired_google_integration(insert(:user))
+
+      expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
+        {:error, :oauth_client_rejected, "Token refresh failed: invalid_client"}
+      end)
+
+      assert {:error, _reason} =
+               TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
+
+      refute Repo.reload!(integration).needs_reauth
+      refute_enqueued(worker: EmailWorker)
     end
 
     test "retries a 400 whose body carries no OAuth error code instead of flagging the owner" do

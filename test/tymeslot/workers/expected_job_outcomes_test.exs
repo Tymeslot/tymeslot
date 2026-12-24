@@ -228,7 +228,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
        "Credentials require reauthentication: invalid_grant: Token has been expired",
        "Another refresh held the integration's lock through every wait"
      ],
-     recorded: ["Credentials require reauthentication: invalid_client"]}
+     recorded: ["Credentials require reauthentication: access_denied"]}
   ]
 
   for {worker, expected: expected, recorded: recorded} <- @cases do

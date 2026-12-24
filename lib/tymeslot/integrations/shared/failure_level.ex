@@ -16,13 +16,15 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   (`quiet: true` in
   `Tymeslot.Integrations.Shared.ProviderBreakers.with_breaker/4`).
 
-  Three groups are expected:
+  Four groups are expected:
 
     * whatever `BreakerOutcome.transient?/1` calls an outage (timeouts,
       transport failures, 5xx, 408, 429), and an open breaker's refusal;
     * an answer that the thing asked for is not there, a sync cursor included;
     * a refusal of what the owner entered: the credentials, or an address
-      where no calendar server answers.
+      where no calendar server answers;
+    * a refusal of this deployment's OAuth app, which the token endpoint's
+      client has already reported (`Shared.OAuth.ClientRefusal`).
 
   A Google or Microsoft 400 (`:refused`) is not among them. Their address and
   API are fixed, so a request they decline is Tymeslot's own mistake, while a
@@ -68,5 +70,7 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   defp expected?({:unexpected_status, status}) when status in 300..499, do: true
 
   defp expected?(reason),
-    do: BreakerOutcome.transient?(reason) or BreakerOutcome.permanent_credential_error?(reason)
+    do:
+      BreakerOutcome.transient?(reason) or BreakerOutcome.permanent_credential_error?(reason) or
+        BreakerOutcome.client_rejected?(reason)
 end

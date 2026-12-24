@@ -55,17 +55,26 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   """
   @type failure :: {:delta_sync_failed | :bootstrap_failed, ErrorAnalysis.error_class()}
 
+  @typedoc """
+  A sign-in Microsoft refused: the account's (`:unauthorized`), or this
+  deployment's own OAuth app (`:oauth_client_rejected`). Either way every
+  other read of the integration would be refused alike, so a refusal of the
+  default feed ends the cycle.
+  """
+  @type refusal :: :unauthorized | :oauth_client_rejected
+
+  defguardp is_refusal(reason) when reason in [:unauthorized, :oauth_client_rejected]
+
   @doc """
   Refreshes the Outlook integration `integration`.
 
-  Returns `:ok`, `{:error, :unauthorized}` when Microsoft refused the
-  credentials, or `{:error, t:failure/0}`: the outcome of the default
-  calendar's feed.
+  Returns `:ok`, `{:error, t:refusal/0}` when Microsoft refused the sign-in,
+  or `{:error, t:failure/0}`: the outcome of the default calendar's feed.
   """
-  @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, :unauthorized | failure()}
+  @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, refusal() | failure()}
   def run(%CalendarIntegrationSchema{} = integration) do
     case refresh(integration, :default) do
-      {:error, :unauthorized} = refused ->
+      {:error, reason} = refused when is_refusal(reason) ->
         refused
 
       outcome ->
@@ -109,19 +118,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
     end
   end
 
-  # A refused credential is the one bootstrap failure that still decides the
+  # A refused sign-in is the one bootstrap failure that still decides the
   # outcome after the old link was followed.
   defp delta_then_bootstrap(integration, feed) do
     case DeltaSync.fetch_and_apply(integration, feed) do
-      {:error, :unauthorized} ->
-        {:error, :unauthorized}
+      {:error, reason} = refused when is_refusal(reason) ->
+        refused
 
-      {:error, :unauthorized, _answer} = refused ->
+      {:error, reason, _answer} = refused when is_refusal(reason) ->
         refused
 
       delta_result ->
         case run_bootstrap(reload(integration), feed) do
-          {:error, :unauthorized, _message} = refused ->
+          {:error, reason, _message} = refused when is_refusal(reason) ->
             bootstrap_outcome(refused, integration, feed)
 
           failure when delta_result == :ok and failure != :ok ->
@@ -147,10 +156,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
       :ok ->
         :ok
 
-      {:error, :unauthorized} ->
-        {:error, :unauthorized}
+      {:error, reason} = refused when is_refusal(reason) ->
+        refused
 
-      {:error, :unauthorized, _answer} = refused ->
+      {:error, reason, _answer} = refused when is_refusal(reason) ->
         refused
 
       failure ->
@@ -198,11 +207,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
 
   defp bootstrap_outcome(:ok, _integration, _feed), do: :ok
 
-  defp bootstrap_outcome({:error, :unauthorized, _message}, _integration, :default),
-    do: {:error, :unauthorized}
+  defp bootstrap_outcome({:error, reason, _message}, _integration, :default)
+       when is_refusal(reason),
+       do: {:error, reason}
 
-  defp bootstrap_outcome({:error, :unauthorized, _message} = refused, _integration, _feed),
-    do: {:error, :unauthorized, refused}
+  defp bootstrap_outcome({:error, reason, _message} = refused, _integration, _feed)
+       when is_refusal(reason),
+       do: {:error, reason, refused}
 
   defp bootstrap_outcome(error, integration, :default) do
     log_bootstrap_failure(integration, :default, error)

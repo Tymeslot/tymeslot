@@ -105,13 +105,44 @@ defmodule Tymeslot.Infrastructure.ErrorTracking.ObanOutcomesTest do
       assert reason =~ "Email sending timed out"
     end
 
-    test "keep an expired refresh grant out, and record a rejected OAuth client" do
+    test "keep an expired refresh grant out, and record one refused for another reason" do
       worker = "Tymeslot.Integrations.Calendar.TokenRefreshJob"
 
       stop_event(worker, {:discard, "Credentials require reauthentication: invalid_grant"})
       assert errors() == []
 
-      stop_event(worker, {:discard, "Credentials require reauthentication: invalid_client"})
+      stop_event(worker, {:discard, "Credentials require reauthentication: access_denied"})
+      assert [%Error{}] = errors()
+    end
+  end
+
+  # A provider that refuses this deployment's own OAuth app fails every job
+  # that calls it, and the refusal is reported once where it is met.
+  describe "a refused OAuth app" do
+    test "is left out of a worker's discards and retries, as an atom or in text" do
+      worker = inspect(OutcomeWorker)
+      text = "oauth_client_rejected: Token refresh failed: invalid_client"
+
+      for reason <- [:oauth_client_rejected, text] do
+        stop_event(worker, {:discard, reason})
+
+        for state <- [:failure, :discard] do
+          ObanOutcomes.report_exception(%{
+            job: %Oban.Job{worker: worker},
+            state: state,
+            kind: :error,
+            reason: %Oban.PerformError{message: "failed", reason: {:error, reason}},
+            result: {:error, reason}
+          })
+        end
+      end
+
+      assert errors() == []
+    end
+
+    # The code may come from a call nothing has reported.
+    test "is recorded when only its OAuth error code says so" do
+      stop_event(inspect(OutcomeWorker), {:discard, "Token refresh failed: invalid_client"})
       assert [%Error{}] = errors()
     end
   end

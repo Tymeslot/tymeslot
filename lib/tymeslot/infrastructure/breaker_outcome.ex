@@ -29,14 +29,25 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   @type outcome :: :success | :failure | :ignore
 
-  # OAuth error markers that mean the credential itself is gone — a rejected
-  # or expired grant, not the provider being unwell. Shared by every OAuth
-  # video provider (Zoom, Teams, Google Meet) and by
-  # `HealthCheck.ResponseHandler`'s reauth fast-path. A bare atom reason
-  # (`:unauthorized`, `:invalid_credentials`, `:token_expired`) must match
-  # here too, or it would fall through to `{:provider_error, _}` and trip the
-  # shared breaker instead of being recognised as the tenant's problem.
+  # What an OAuth token endpoint's error code says, by who can put it right.
   #
+  # The grant: expired or revoked. Only the owner reconnecting fixes it.
+  @oauth_grant_codes ~w(invalid_grant access_denied)
+
+  # The deployment's own app registration: its client secret is wrong or has
+  # expired, or the app was deleted, disabled or never allowed this grant.
+  # Every account of the provider is refused alike until the operator fixes
+  # it, and all of them work again once they have; reconnecting is refused the
+  # same way. `oauth_client_rejected` is the reason atom callers carry this
+  # as, listed so a message that embeds the atom is recognised too.
+  @oauth_client_codes ~w(invalid_client unauthorized_client deleted_client disabled_client
+                         oauth_client_rejected)
+
+  # A bare atom reason (`:unauthorized`, `:invalid_credentials`,
+  # `:token_expired`) must be recognised as a rejected credential too, or it
+  # would fall through to `{:provider_error, _}` and trip the shared breaker.
+  @permanent_credential_error_atoms [:unauthorized, :invalid_credentials, :token_expired]
+
   # String markers are matched against whole-word tokens extracted from the
   # lowercased error reason (split on non-alphanumeric/underscore
   # boundaries), which prevents `"invalid_grant"` from matching extended
@@ -45,8 +56,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # origin"` produced by CalDAV servers and Google JS-API errors — which is
   # also why the string list omits `"unauthorized"`: the atom form already
   # covers it without that risk.
-  @permanent_credential_error_strings ~w(invalid_grant invalid_client access_denied)
-  @permanent_credential_error_atoms [:unauthorized, :invalid_credentials, :token_expired]
+  defp names_code?(reason, codes), do: Enum.any?(error_tokens(reason), &(&1 in codes))
 
   @doc """
   Whether `reason` describes a permanently rejected credential (an expired or
@@ -61,7 +71,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
     do: reason in @permanent_credential_error_atoms
 
   def permanent_credential_error?(reason) when is_binary(reason),
-    do: Enum.any?(@permanent_credential_error_strings, &(&1 in error_tokens(reason)))
+    do: names_code?(reason, @oauth_grant_codes)
 
   def permanent_credential_error?({:exception, message}) when is_binary(message),
     do: permanent_credential_error?(message)
@@ -72,10 +82,33 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   def permanent_credential_error?(_reason), do: false
 
   @doc """
+  Whether `reason` says the provider refused this deployment's own OAuth app
+  (a wrong or expired client secret, a deleted or disabled app) rather than
+  the account being used.
+
+  The operator's to fix, never the owner's: a caller that gets `true` back
+  must not ask the owner to reconnect, nor count the failure against their
+  integration or the provider's breaker, and may retry, since everything works
+  again once the app is fixed. `:oauth_client_rejected` is the reason atom to
+  carry it as. `Tymeslot.Integrations.Shared.OAuth.ClientRefusal` has already
+  told the operator by the time a caller sees it.
+  """
+  @spec client_rejected?(term()) :: boolean()
+  def client_rejected?(:oauth_client_rejected), do: true
+
+  def client_rejected?(reason) when is_binary(reason),
+    do: names_code?(reason, @oauth_client_codes)
+
+  def client_rejected?({:exception, message}) when is_binary(message),
+    do: client_rejected?(message)
+
+  def client_rejected?(_reason), do: false
+
+  @doc """
   Splits an error reason into whole-word, lowercased tokens for marker
-  matching (used by `permanent_credential_error?/1`). Exposed so other
-  modules doing the same kind of matching (e.g. `HealthCheck.ResponseHandler`)
-  can share this rather than carrying their own copy. Non-UTF-8 reasons (some
+  matching (used by `permanent_credential_error?/1` and
+  `client_rejected?/1`). Exposed so other modules doing the same kind of
+  matching (e.g. `HealthCheck.ResponseHandler`) can share this rather than carrying their own copy. Non-UTF-8 reasons (some
   providers hand back raw bytes) tokenise to nothing rather than blowing up
   `String.downcase/1`.
   """

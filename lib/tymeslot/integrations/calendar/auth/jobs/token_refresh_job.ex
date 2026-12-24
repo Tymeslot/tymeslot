@@ -74,8 +74,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   @behaviour ExpectedJobOutcome
 
   # The integration is gone, or its grant expired and only the owner can
-  # reconnect it. Any other refusal, such as `invalid_client`, points at the
-  # OAuth client registration and is recorded.
+  # reconnect it. Any other refusal is recorded.
   @integration_gone "Integration not found"
   # Another refresh of the integration held its lock through every wait. That
   # refresh is the one renewing the token, and the next sweep enqueues a new
@@ -221,9 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
         # could otherwise correct the verdict.
         #
         # The discard reason is what an operator sees on the job record, so it
-        # carries the OAuth error code: `invalid_grant` and `invalid_client`
-        # point at different things (the owner's account, our client
-        # registration) and the flag alone cannot tell them apart.
+        # carries the OAuth error code, which the flag alone does not.
         with {:discard, message} <-
                ReauthOutcome.handle_reauth_required(integration,
                  cause: ReauthHandling.rejection_cause(reason)
@@ -319,7 +316,10 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   #
   # A refreshed token that failed to persist, or our own provider
   # misconfiguration, is a failure on our side: retrying it is cheap and
-  # telling the owner their credentials were rejected would be wrong.
+  # telling the owner their credentials were rejected would be wrong. So is a
+  # refusal of our own OAuth app (`BreakerOutcome.client_rejected?/1`), which
+  # the operator has been told of: the attempts and the next hourly sweeps go
+  # on refreshing, and succeed once the app is fixed.
   defp categorize_error(:missing_credentials), do: :permanent
   defp categorize_error(reason) when is_atom(reason), do: categorize_error(Atom.to_string(reason))
 

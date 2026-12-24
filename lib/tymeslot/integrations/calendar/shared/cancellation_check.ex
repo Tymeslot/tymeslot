@@ -39,5 +39,8 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
   later, rather than being refused every time.
   """
   @spec passing_failure?(term()) :: boolean()
-  def passing_failure?(reason), do: reason in @unsent or BreakerOutcome.transient?(reason)
+  def passing_failure?(reason) do
+    reason in @unsent or BreakerOutcome.transient?(reason) or
+      BreakerOutcome.client_rejected?(reason)
+  end
 end

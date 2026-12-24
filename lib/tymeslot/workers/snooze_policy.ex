@@ -19,6 +19,8 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   may call it to bound its own snooze loop the same way.
   """
 
+  @max_operator_waits 12
+
   @typedoc "What a caller should do with an execution: keep waiting, or stop."
   @type outcome :: {:snooze, pos_integer()} | :exhausted
 
@@ -71,6 +73,24 @@ defmodule Tymeslot.Workers.SnoozePolicy do
       jitter_seconds = Keyword.get(opts, :jitter_seconds, 0)
       {:snooze, base_seconds + jitter(jitter_seconds)}
     end
+  end
+
+  @doc """
+  `snooze_or_exhaust/2` for a wait on the operator rather than on a server: the
+  provider refuses this deployment's own OAuth app
+  (`BreakerOutcome.client_rejected?/1`) until somebody replaces its secret.
+
+  The waits double from five minutes to six hours and add up to about a day
+  and a half, so work queued meanwhile is done by itself once the app is
+  fixed, without asking the provider every few minutes until then.
+  """
+  @spec wait_for_operator(pos_integer()) :: outcome()
+  def wait_for_operator(executions) do
+    snooze_or_exhaust(executions,
+      max_snoozes: @max_operator_waits,
+      base_seconds: min(300 * 2 ** (executions - 1), 21_600),
+      jitter_seconds: 60
+    )
   end
 
   @doc """

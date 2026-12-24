@@ -185,7 +185,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
     test "recognises string markers as whole-word tokens" do
       assert BreakerOutcome.permanent_credential_error?("invalid_grant")
-      assert BreakerOutcome.permanent_credential_error?("OAuth error: invalid_client detected")
+      assert BreakerOutcome.permanent_credential_error?("OAuth error: invalid_grant detected")
       assert BreakerOutcome.permanent_credential_error?("access_denied by the provider")
     end
 
@@ -215,6 +215,37 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
       refute BreakerOutcome.permanent_credential_error?(:some_other_atom)
       refute BreakerOutcome.permanent_credential_error?(%{})
       refute BreakerOutcome.permanent_credential_error?(nil)
+    end
+  end
+
+  describe "client_rejected?/1" do
+    @client_refusals ~w(invalid_client unauthorized_client deleted_client disabled_client)
+
+    test "recognises a refusal of the app itself, which is no account owner's to fix" do
+      reasons =
+        [:oauth_client_rejected, {:exception, "invalid_client"}] ++
+          Enum.map(@client_refusals, &"Token refresh failed: #{&1}")
+
+      assert Enum.reject(reasons, &BreakerOutcome.client_rejected?/1) == []
+      assert Enum.filter(reasons, &BreakerOutcome.permanent_credential_error?/1) == []
+    end
+
+    test "does not take a refused grant, an outage or another term for one" do
+      reasons = [
+        "Token refresh failed: invalid_grant",
+        "Token refresh failed: HTTP 503 (see logs for details)",
+        "invalid_client_id",
+        :unauthorized,
+        nil,
+        %{},
+        <<0xFF, 0xFE>>
+      ]
+
+      assert Enum.filter(reasons, &BreakerOutcome.client_rejected?/1) == []
+    end
+
+    test "is no failure of the provider's" do
+      assert BreakerOutcome.classify({:error, :oauth_client_rejected}) == :ignore
     end
   end
 

@@ -89,6 +89,12 @@ defmodule Tymeslot.Workers.SyncHealth do
   # where they happened.
   def record_outcome(_integration, {:snooze, _seconds}), do: :ok
 
+  # The provider refused this deployment's own OAuth app, which says nothing
+  # about the integration and is not its owner's to fix. Counted, it would
+  # mark every account of the provider unhealthy, email their owners and in
+  # the end pause them; uncounted, they sync again once the app is fixed.
+  def record_outcome(_integration, {:error, :oauth_client_rejected}), do: :ok
+
   # Everything else is a cycle that did not sync: `{:error, _}` on its way to
   # an Oban retry, and the deliberate `{:discard, _}` for failures no retry
   # could help. The discards matter most — they emit `job:stop`, which

@@ -40,6 +40,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Shared.ReauthHandling
@@ -268,7 +269,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
             :ok
 
           _other ->
-            update_health_state(type, id, integration, check_result)
+            settle_probe(type, id, integration, check_result)
         end
 
       {:error, :not_found} ->
@@ -280,9 +281,29 @@ defmodule Tymeslot.Integrations.HealthCheck do
     end
   end
 
+  # The provider refused this deployment's own OAuth app, so the probe learnt
+  # nothing about the integration, whose grant may be fine. Counted, it would
+  # email every owner that their integration is unhealthy and in the end pause
+  # it; left alone, the integration is as it was once the app is fixed.
+  defp settle_probe(type, id, integration, {:error, reason} = check_result) do
+    if BreakerOutcome.client_rejected?(reason) do
+      Logger.info("Skipping health state update for a probe the OAuth app was refused for",
+        type: type,
+        integration_id: id
+      )
+
+      :ok
+    else
+      update_health_state(type, id, integration, check_result)
+    end
+  end
+
+  defp settle_probe(type, id, integration, check_result),
+    do: update_health_state(type, id, integration, check_result)
+
   # Steps 1, 3-8 of the orchestration flow described in the moduledoc, run
-  # for every check result except a probe that was never sent (see
-  # `orchestrate_health_check/2`).
+  # for every check result that says something about the integration (see
+  # `orchestrate_health_check/2` and `settle_probe/4`).
   @spec update_health_state(integration_type(), integer(), map(), {:ok, any()} | {:error, any()}) ::
           :ok | {:error, any()}
   defp update_health_state(type, id, integration, check_result) do

@@ -8,6 +8,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour do
   @type api_error ::
           {:error,
            :unauthorized
+           # The token endpoint refused this deployment's own OAuth app.
+           | :oauth_client_rejected
            | :not_found
            | :rate_limited
            | :network_error

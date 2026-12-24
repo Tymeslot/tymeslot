@@ -34,6 +34,9 @@ defmodule Tymeslot.Integrations.Shared.FailureLevelTest do
     {:unexpected_status, 418},
     {:invalid_api_key, "Invalid API key"},
     "Token refresh failed: invalid_grant",
+    # This deployment's own OAuth app refused, reported once by the refresh.
+    :oauth_client_rejected,
+    "Token refresh failed: invalid_client",
     # Answers that cannot be used.
     :response_too_large,
     :unreadable_calendar_data,

@@ -437,7 +437,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     case error_type do
       # Waited out by the worker, which tells the owner itself if the wait
       # runs out on the last attempt (`notify_create_abandoned/2`).
-      waiting when waiting in [:rate_limited, :circuit_open, :server_unresponsive] ->
+      waiting
+      when waiting in [:rate_limited, :circuit_open, :server_unresponsive, :oauth_client_rejected] ->
         {:error, waiting}
 
       # A rate limit that named its wait (`OAuthBase`), waited out the same way.

@@ -420,6 +420,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
       {:error, :unauthorized, message} ->
         {:error, ProviderCommon.unauthorized_reason(message)}
 
+      # A reason the health check acts on, so it stays a reason.
+      {:error, :oauth_client_rejected, _message} ->
+        {:error, :oauth_client_rejected}
+
       {:error, :rate_limited, _message} ->
         {:error, dgettext("integrations_calendar", "Rate limited - please try again later")}
 

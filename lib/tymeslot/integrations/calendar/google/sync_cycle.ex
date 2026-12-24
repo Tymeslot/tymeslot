@@ -44,15 +44,22 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Shared.FailureLevel
 
-  @failures [:unauthorized, :booking_calendar_missing, :not_a_calendar_user, :circuit_open]
+  @failures [
+    :unauthorized,
+    :oauth_client_rejected,
+    :booking_calendar_missing,
+    :not_a_calendar_user,
+    :circuit_open
+  ]
 
   @typedoc """
   The failures a caller is expected to interpret: Google rejected the
-  credentials, the booking calendar is gone, the account has no Google
+  credentials, or this deployment's OAuth app rather than them, the booking calendar is gone, the account has no Google
   Calendar, the breaker is open, or a listing ran past the page limit.
   """
   @type failure ::
           :unauthorized
+          | :oauth_client_rejected
           | :booking_calendar_missing
           | :not_a_calendar_user
           | :circuit_open
@@ -177,6 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   end
 
   defp classify({:error, :unauthorized, _message}), do: {:error, :unauthorized}
+  defp classify({:error, :oauth_client_rejected, _message}), do: {:error, :oauth_client_rejected}
   defp classify({:error, :not_found, _message}), do: {:error, :booking_calendar_missing}
   defp classify({:error, :not_a_calendar_user, _message}), do: {:error, :not_a_calendar_user}
   defp classify({:error, :circuit_open}), do: {:error, :circuit_open}
@@ -436,6 +444,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         )
 
         :skipped
+
+      {:error, :oauth_client_rejected, _message} ->
+        Logger.warning("Google refused the OAuth app during secondary sync",
+          calendar_integration_id: integration.id
+        )
+
+        {:halt, {:error, :oauth_client_rejected}}
 
       {:error, type, reason} ->
         Logger.log(FailureLevel.of(type), "Google Calendar secondary sync failed",

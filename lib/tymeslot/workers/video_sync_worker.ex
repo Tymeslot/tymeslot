@@ -545,6 +545,23 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     ErrorPolicy.to_result(:circuit_open, executions, target.provider)
   end
 
+  # The provider refuses this deployment's own OAuth app, which the operator
+  # has been told of. The room's grant still stands, so the change waits.
+  defp handle_result({:error, :oauth_client_rejected = reason}, action, target, executions) do
+    case SnoozePolicy.wait_for_operator(executions) do
+      {:snooze, seconds} = snooze ->
+        Logger.warning(
+          "Video provider refused the OAuth app, snoozing",
+          target.log ++ [action: action, snooze_seconds: seconds]
+        )
+
+        snooze
+
+      :exhausted ->
+        {:error, reason}
+    end
+  end
+
   defp handle_result({:error, reason}, action, target, executions) do
     case ErrorPolicy.categorize(reason) do
       # The provider is throttling Tymeslot. Retrying at once would only extend

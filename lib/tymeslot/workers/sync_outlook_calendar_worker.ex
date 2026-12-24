@@ -54,6 +54,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.Tokens
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Shared.RetryAfterMessage
   alias Tymeslot.Workers.CalendarSyncJob
@@ -160,6 +161,16 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         )
 
         {:snooze, 120}
+
+      # The token refresh `Tokens.with_access_token/4` runs first failed for
+      # a reason that is not the owner's, `:oauth_client_rejected` included.
+      {:error, type, message} ->
+        Logger.log(FailureLevel.of(type), "Outlook token refresh failed during sync",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason({type, message})
+        )
+
+        {:error, type}
 
       {:error, {:rate_limited, message}} ->
         Logger.warning("Outlook Calendar sync rate limited; snoozing",

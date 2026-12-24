@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   @moduledoc """
   What the OAuth video providers (Zoom, Microsoft Teams, Google Meet) share:
   creating a room in its two circuit-breaker phases, telling a refused grant
-  from an outage, and keeping the integration's access token valid.
+  or app from an outage, and keeping the integration's access token valid.
 
   A provider describes itself with a `t:spec/0` and keeps only what is its
   own: its API calls, its scope rules and which of its refresh failures are
@@ -81,10 +81,11 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
 
   @doc """
   Sorts a token result for the circuit breaker. A refused grant
-  (`invalid_grant`, `invalid_client`, `access_denied`) is the tenant's
-  credential, not the provider's availability, and stays `{:error, _}`, out
-  of the breaker's reach (`BreakerOutcome.permanent_credential_error?/1`
-  shares the rule with the health check's reauth fast-path). Anything else, a
+  (`invalid_grant`, `access_denied`) is the tenant's credential, not the
+  provider's availability, and stays `{:error, _}`, out of the breaker's
+  reach (`BreakerOutcome.permanent_credential_error?/1` shares the rule with
+  the health check's reauth fast-path). So does a refusal of this
+  deployment's own app, as `{:error, :oauth_client_rejected}`. Anything else, a
   network error or an unrecognised status, is `{:provider_error, _}` for the
   breaker to witness.
   """
@@ -93,9 +94,10 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   def classify_token_result({:ok, _token} = ok), do: ok
 
   def classify_token_result({:error, reason} = error) do
-    if BreakerOutcome.permanent_credential_error?(reason),
-      do: error,
-      else: {:provider_error, reason}
+    if BreakerOutcome.permanent_credential_error?(reason) or
+         BreakerOutcome.client_rejected?(reason),
+       do: error,
+       else: {:provider_error, reason}
   end
 
   @doc """
@@ -212,7 +214,11 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
         )
 
         # The helper words the reason ("Token refresh failed: invalid_grant").
-        {:error, reason}
+        # A refusal of this deployment's own app becomes the reason every
+        # caller recognises it by.
+        if BreakerOutcome.client_rejected?(reason),
+          do: {:error, :oauth_client_rejected},
+          else: {:error, reason}
     end
   end
 
