@@ -36,6 +36,21 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusalQueries do
   end
 
   @doc """
+  The `{user_id, integration_id}` of every integration whose refused write
+  still stands.
+  """
+  @spec list_standing() :: [{pos_integer(), pos_integer()}]
+  def list_standing do
+    Repo.all(
+      from(c in CalendarIntegrationSchema,
+        where: not is_nil(c.writes_refused_at),
+        order_by: c.id,
+        select: {c.user_id, c.id}
+      )
+    )
+  end
+
+  @doc """
   Forgets the refused write of `integration`, and clears the flag when that
   is what it was raised for; a flag raised for anything else since stays.
 

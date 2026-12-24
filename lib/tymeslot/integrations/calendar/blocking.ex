@@ -26,6 +26,10 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     2. the calendar integration's row, `FOR UPDATE`;
     3. the meeting type's row, by writing it.
 
+  A meeting type moved from one integration to another writes to both, so
+  both rows are locked at step 2, in ascending order
+  (`CalendarIntegrationLockQueries.lock_owner_and_integrations/2`).
+
   Deleting an integration locks its row before it clears the meeting types
   that name it, and deleting an account locks the user's row before its
   cascade reaches either, so neither can hold a meeting type this waits for.

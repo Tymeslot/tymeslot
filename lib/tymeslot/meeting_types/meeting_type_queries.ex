@@ -324,6 +324,25 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  What the user's unarchived meeting types that book into
+  `calendar_integration_id` name as their calendar there, each once: `nil`
+  for one that leaves it to the integration's default. The type
+  `leaving_id`, about to stop booking there, is left out.
+  """
+  @spec targets_without(integer(), integer(), integer() | nil) :: [String.t() | nil]
+  def targets_without(user_id, calendar_integration_id, leaving_id) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where:
+          mt.user_id == ^user_id and mt.calendar_integration_id == ^calendar_integration_id and
+            not mt.is_archived and mt.id != ^(leaving_id || 0),
+        distinct: true,
+        select: mt.target_calendar_id
+      )
+    )
+  end
+
+  @doc """
   The names of the user's unarchived meeting types that book into one of
   `calendar_ids` of `calendar_integration_id`, alphabetically.
   """

@@ -33,6 +33,32 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationLockQueries do
   end
 
   @doc """
+  `lock_owner/1`, then those of `integration_ids` that are the user's
+  `FOR UPDATE`, in ascending order, the order
+  `lock_user_profile_and_integrations/1` takes them in. For a write that
+  touches two integrations at once, which locking them one by one could
+  deadlock with another going the other way. `false` when the user is gone.
+
+  Must be called from inside a `Repo.transaction/1`.
+  """
+  @spec lock_owner_and_integrations(integer(), [integer()]) :: boolean()
+  def lock_owner_and_integrations(user_id, integration_ids) do
+    owner? = lock_owner(user_id)
+
+    _locked_ids =
+      Repo.all(
+        from(ci in CalendarIntegrationSchema,
+          where: ci.user_id == ^user_id and ci.id in ^integration_ids,
+          order_by: ci.id,
+          select: ci.id,
+          lock: "FOR UPDATE"
+        )
+      )
+
+    owner?
+  end
+
+  @doc """
   Locks the user's profile row, then every calendar integration row of theirs,
   for the rest of the transaction. Every change that can move the user's
   primary calendar takes it first (create, toggle, pause, delete, reconnect),

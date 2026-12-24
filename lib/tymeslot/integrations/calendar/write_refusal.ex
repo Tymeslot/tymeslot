@@ -18,7 +18,10 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
     * moving bookings off the calendar that refused one, recorded in
       `writes_refused_calendar_id`, to another of its calendars
       (`ended_by_move?/3`), since the refusal may have been that calendar's
-      alone. If it was not, the next booking flags it again.
+      alone. If it was not, the next booking flags it again;
+    * taking the last meeting type that books into that calendar away from the
+      integration, by moving, deleting or archiving it
+      (`Tymeslot.Integrations.Calendar.WriteRefusalRelease`).
 
   A connection with no other problem stays in the scheduled sync and keeps its
   push channel (`CalendarIntegrationQueries.still_reading/1`), so the events it
