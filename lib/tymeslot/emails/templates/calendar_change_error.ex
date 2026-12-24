@@ -114,7 +114,7 @@ defmodule Tymeslot.Emails.Templates.CalendarChangeError do
       to_do:
         dgettext(
           "emails_integrations",
-          "Open your calendar and delete the event if it is still there. Until then it may keep this time blocked on your booking page."
+          "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
         )
     }
   end

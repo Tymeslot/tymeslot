@@ -670,11 +670,6 @@ msgstr "Událost k odebrání z vašeho kalendáře"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
-msgid "Open your calendar and delete the event if it is still there. Until then it may keep this time blocked on your booking page."
-msgstr "Otevřete svůj kalendář, a pokud v něm událost stále je, smažte ji. Do té doby může tento čas na vaší rezervační stránce zůstat blokovaný."
-
-#: lib/tymeslot/emails/templates/calendar_change_error.ex
-#, elixir-autogen, elixir-format
 msgid "Open your calendar and set the event to the details above. If there is no event for this booking, add one."
 msgstr "Otevřete svůj kalendář a upravte událost podle výše uvedených údajů. Pokud v něm pro tuto rezervaci žádná událost není, přidejte ji."
 
@@ -732,3 +727,8 @@ msgstr "Otevřete svůj kalendář. Pokud v něm jsou pro tuto rezervaci dvě ud
 #, elixir-autogen, elixir-format
 msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
 msgstr "Rezervace „%{title}“ má ve vašem kalendáři novou událost, ale Tymeslot nemohl odebrat tu starou, takže se rezervace může zobrazovat dvakrát."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
+msgstr "Otevřete svůj kalendář, a pokud v něm událost stále je, smažte ji. Pokud byla rezervace přesunuta, událost může být stále zapsaná v předchozím čase. Dokud ji nesmažete, může tento čas na vaší rezervační stránce zůstat blokovaný."

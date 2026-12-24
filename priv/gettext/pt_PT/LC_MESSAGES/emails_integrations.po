@@ -662,11 +662,6 @@ msgstr "Um evento a remover do seu calendário"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
-msgid "Open your calendar and delete the event if it is still there. Until then it may keep this time blocked on your booking page."
-msgstr "Abra o seu calendário e elimine o evento, se ainda lá estiver. Até lá, o evento pode continuar a bloquear esta hora na sua página de marcação."
-
-#: lib/tymeslot/emails/templates/calendar_change_error.ex
-#, elixir-autogen, elixir-format
 msgid "Open your calendar and set the event to the details above. If there is no event for this booking, add one."
 msgstr "Abra o seu calendário e altere o evento de acordo com os detalhes indicados acima. Se não existir um evento para esta marcação, adicione um."
 
@@ -724,3 +719,8 @@ msgstr "Abra o seu calendário. Se este mostrar dois eventos para esta marcaçã
 #, elixir-autogen, elixir-format
 msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
 msgstr "A marcação «%{title}» tem um novo evento no seu calendário, mas o Tymeslot não conseguiu remover o antigo, pelo que a marcação pode aparecer duas vezes."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
+msgstr "Abra o seu calendário e elimine o evento, se ainda lá estiver. Se a marcação tiver sido remarcada, o evento pode ainda estar na hora anterior. Até o eliminar, essa hora pode continuar bloqueada na sua página de marcação."

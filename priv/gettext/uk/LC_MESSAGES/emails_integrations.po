@@ -670,11 +670,6 @@ msgstr "Подія, яку потрібно видалити з вашого к�
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
-msgid "Open your calendar and delete the event if it is still there. Until then it may keep this time blocked on your booking page."
-msgstr "Відкрийте свій календар і видаліть подію, якщо вона досі там є. Доти вона може блокувати цей час на вашій сторінці бронювання."
-
-#: lib/tymeslot/emails/templates/calendar_change_error.ex
-#, elixir-autogen, elixir-format
 msgid "Open your calendar and set the event to the details above. If there is no event for this booking, add one."
 msgstr "Відкрийте свій календар і змініть подію відповідно до наведених вище даних. Якщо події для цього бронювання немає, додайте її."
 
@@ -732,3 +727,8 @@ msgstr "Відкрийте свій календар. Якщо в ньому є 
 #, elixir-autogen, elixir-format
 msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
 msgstr "Для бронювання «%{title}» у вашому календарі створено нову подію, але Tymeslot не зміг видалити стару, тому бронювання може відображатися двічі."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
+msgstr "Відкрийте свій календар і видаліть подію, якщо вона досі там є. Якщо бронювання раніше переносили, подія може й далі бути на попередньому часі. Доки ви її не видалите, цей час може залишатися заблокованим на вашій сторінці бронювання."

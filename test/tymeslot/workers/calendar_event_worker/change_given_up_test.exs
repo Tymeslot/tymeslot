@@ -262,6 +262,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
       for body <- [email.html_body, email.text_body] do
         assert body =~ "no longer takes place"
         assert body =~ "delete the event if it is still there"
+        assert body =~ "may still be at its previous time"
         refute body =~ "set the event to the details"
       end
     end
