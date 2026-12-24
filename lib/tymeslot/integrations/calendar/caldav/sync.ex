@@ -39,8 +39,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   ## Reporting rather than deciding
 
   Outcomes that need an operator- or owner-facing decision are *reported*, not
-  acted on here: `{:error, :unauthorized}`, `{:error, :forbidden}` and
-  `{:error, :booking_calendar_missing}` all travel back to the caller. Whether
+  acted on here: `{:error, :unauthorized}`, `{:error, :forbidden}` and a
+  booking calendar missing or refused all travel back to the caller. Whether
   those mean "flag the integration and stop retrying" or something else is a
   job-scheduling policy question, and lives with the Oban worker that asked for
   the sync.
@@ -69,9 +69,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Profiles
 
   @typedoc """
-  `:unauthorized`, `:forbidden`, `:booking_calendar_missing` and
-  `:circuit_open` are the reasons the caller is expected to interpret, and to
-  log. `:booking_checks_outstanding` is a sync that applied everything it read
+  `:unauthorized`, `:forbidden`, `:booking_calendar_missing`,
+  `:booking_calendar_refused`, `{:calendar_refused, path}` and `:circuit_open`
+  are the reasons the caller is expected to interpret, and to log. A refused
+  calendar (`Sync.EventFetch`) is the only one that was not synced: the others
+  were read and applied. `:booking_checks_outstanding` is a sync that applied everything it read
   but has yet to learn whether a missing booking was deleted or moved
   (`CalDAV.MissingBookings`): no sync token went past it, so the next sync
   asks again. Anything else is a transport or server failure worth retrying.
@@ -79,7 +81,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   @type result :: :ok | {:error, term()}
 
   # A tier, token or CTag probe that fails with one of these ends the sync it
-  # was for: the full fetch it would fall back to would be refused alike.
+  # was for (of one path, or of all): the full fetch it would fall back to
+  # would be refused alike.
   @final_probe_failures [:unauthorized, :forbidden, :circuit_open]
 
   @doc """
@@ -232,17 +235,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     end
   end
 
-  defp broadcast_on_success(integration, :ok) do
-    SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
-    :ok
+  defp broadcast_on_success(integration, result) do
+    if applied?(result),
+      do: SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
+
+    result
   end
 
-  defp broadcast_on_success(integration, {:error, :booking_checks_outstanding} = outstanding) do
-    SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
-    outstanding
-  end
-
-  defp broadcast_on_success(_integration, other), do: other
+  # Whether everything the server let the sync read was applied.
+  defp applied?(:ok), do: true
+  defp applied?({:error, :booking_checks_outstanding}), do: true
+  defp applied?({:error, :booking_calendar_refused}), do: true
+  defp applied?({:error, {:calendar_refused, _path}}), do: true
+  defp applied?({:error, _reason}), do: false
 
   # ---------------------------------------------------------------------------
   # Forced full fetch
@@ -265,29 +270,31 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # since a stored one may already be past the deletion, and only a full
   # listing is sure to show the event missing again. A calendar without a
   # token is read in full until its checks are settled.
+  #
+  # Nor is a calendar that refuses access: every other one was read, and the
+  # refusal may last for as long as its owner withholds the share.
   @spec forced_full_fetch(struct(), map()) :: result()
   defp forced_full_fetch(integration, client) do
-    case EventFetch.fetch_paths(integration, client) do
-      result when result in [:ok, {:error, :booking_checks_outstanding}] ->
-        # EventFetch has already stamped per-path state; this final write
-        # takes precedence and carries the force-specific columns.
-        State.put(integration,
-          clear_sync_tokens: true,
-          last_full_sync_at: DateTime.utc_now(:second),
-          sync_tier: nil
-        )
+    result = EventFetch.fetch_paths(integration, client)
 
-        Logger.info("CalDAV forced full fetch completed",
-          calendar_integration_id: integration.id,
-          paths: length(client.calendar_paths)
-        )
+    # Any other failure is logged where it happened, or by the caller that
+    # acts on it.
+    if applied?(result) do
+      # EventFetch has already stamped per-path state; this final write
+      # takes precedence and carries the force-specific columns.
+      State.put(integration,
+        clear_sync_tokens: true,
+        last_full_sync_at: DateTime.utc_now(:second),
+        sync_tier: nil
+      )
 
-        result
-
-      # Logged where it happened, or by the caller that acts on it.
-      {:error, _reason} = error ->
-        error
+      Logger.info("CalDAV forced full fetch completed",
+        calendar_integration_id: integration.id,
+        paths: length(client.calendar_paths)
+      )
     end
+
+    result
   end
 
   # ---------------------------------------------------------------------------

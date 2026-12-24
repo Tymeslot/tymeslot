@@ -896,3 +896,13 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Tymeslot is busy reading other large calendars. Please try again in a moment."
 msgstr ""
+
+#: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
+msgstr ""
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+msgstr ""

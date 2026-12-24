@@ -2,7 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
   # The rule every writer of a calendar integration's `sync_error` follows:
   # it stores a msgid exactly, so the integration card can translate it, and
   # never text built from the failure (a status, an exception's message, a
-  # URL); a value the sentence names (a mailbox's address) is stored beside
+  # URL); a value the sentence names (a mailbox's address, a calendar's
+  # name) is stored beside
   # the msgid as a binding. Each writer's wording function is run over the
   # reasons that reach it, including the ones it does not recognise.
   #
@@ -38,6 +39,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     :server_unresponsive,
     :timeout,
     {:unexpected_status, 418},
+    {:calendar_refused, "Team"},
     "Failed to parse calendar query response",
     "No calendars configured",
     %RuntimeError{message: "boom"}

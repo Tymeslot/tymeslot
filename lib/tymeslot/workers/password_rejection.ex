@@ -22,6 +22,10 @@ defmodule Tymeslot.Workers.PasswordRejection do
   badge like any other failure, and the next scheduled sync tries again; a
   credential that really was revoked is flagged a few cycles later.
 
+  A booking calendar the server refuses while it reads others is held to the
+  same count, with its own message and cause: a 403 on it alone may be as
+  brief, and flagging is as final.
+
   Only sync cycles are counted. A write of a booking is retried within
   minutes, so a few refused writes would fit into one short outage; what such
   a write does instead is `Calendar.Management.settle_refused_write/1`'s.
@@ -35,13 +39,15 @@ defmodule Tymeslot.Workers.PasswordRejection do
   alias Tymeslot.Workers.ReauthOutcome
 
   @rejections [:unauthorized, :forbidden]
+  @counted [:booking_calendar_refused | @rejections]
 
   @doc "Whether `reason` is a server rejecting the stored credentials."
   defguard is_rejection(reason) when reason in @rejections
 
   @doc """
-  Settles a cycle the server rejected the credentials of: counts it, and
-  flags the integration for reconnection once the rejection has lasted.
+  Settles a cycle the server rejected the credentials of, or refused the
+  booking calendar in: counts it, and flags the integration for reconnection
+  once the rejection has lasted.
 
   ## Options
 
@@ -50,18 +56,22 @@ defmodule Tymeslot.Workers.PasswordRejection do
     * `:confirmed`: the discard reason of the cycle that flags;
     * `:unconfirmed`: the discard reason of one that does not yet. No
       `sync_error` is recorded with it: the sentence for a rejection asks the
-      owner to reconnect, which one 401 does not justify.
+      owner to reconnect, which one 401 does not justify;
+    * `:cause`: why the integration is flagged, `:rejected_credentials` unless
+      given.
   """
   @spec settle(CalendarIntegrationSchema.t(), keyword()) ::
           {:discard, String.t()} | {:error, String.t()}
   def settle(%CalendarIntegrationSchema{} = integration, opts) do
     rejected_cycles = HealthCheck.record_credential_rejection(:calendar, integration)
     threshold = ReauthHandling.password_rejection_threshold()
+    cause = Keyword.get(opts, :cause, :rejected_credentials)
 
     if rejected_cycles >= threshold do
-      Logger.warning("Calendar sync unauthorised; flagging for reauth",
+      Logger.warning("Calendar sync refused; flagging for reauth",
         calendar_integration_id: integration.id,
         provider: integration.provider,
+        cause: cause,
         rejected_cycles: rejected_cycles
       )
 
@@ -69,12 +79,13 @@ defmodule Tymeslot.Workers.PasswordRejection do
         integration,
         Keyword.fetch!(opts, :message),
         Keyword.fetch!(opts, :confirmed),
-        :rejected_credentials
+        cause
       )
     else
-      Logger.warning("Calendar sync unauthorised; not flagging for reauth yet",
+      Logger.warning("Calendar sync refused; not flagging for reauth yet",
         calendar_integration_id: integration.id,
         provider: integration.provider,
+        cause: cause,
         rejected_cycles: rejected_cycles,
         threshold: threshold
       )
@@ -85,12 +96,12 @@ defmodule Tymeslot.Workers.PasswordRejection do
 
   @doc """
   Ends the run of rejections the threshold counts, for a cycle whose `result`
-  is anything but a rejection or an open breaker: a 401 after it starts a new
-  run rather than confirming the old one.
+  is anything but one `settle/2` counts or an open breaker: a 401 after it
+  starts a new run rather than confirming the old one.
   """
   @spec break_streak(CalendarIntegrationSchema.t(), term()) :: :ok
   def break_streak(_integration, {:error, reason})
-      when is_rejection(reason) or reason == :circuit_open,
+      when reason in @counted or reason == :circuit_open,
       do: :ok
 
   def break_streak(integration, _result),

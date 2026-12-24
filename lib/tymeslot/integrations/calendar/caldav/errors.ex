@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Base
+  alias Tymeslot.Integrations.Shared.StoredReason
 
   @doc """
   Turns an `t:Base.error_reason/0` into a sentence safe to show the account owner.
@@ -27,7 +28,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   English and translated where it is shown, by looking it up as a msgid, so
   an interpolated or passed-through string could never be translated, and a
   string reason is internal English rather than anything written for the
-  owner. String reasons and unrecognised terms therefore collapse to a
+  owner. A calendar the sentence names is stored beside the msgid
+  (`StoredReason.with_bindings/2`). String reasons and unrecognised terms therefore collapse to a
   generic sentence rather than being shown or inspected.
 
   The answer is the untranslated msgid (`dgettext_noop/2`), whatever the
@@ -49,6 +51,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
         "integrations_calendar",
         "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
       )
+
+  # One calendar of several, by the name the owner knows it by.
+  def describe_error({:calendar_refused, calendar}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+    )
+    |> StoredReason.with_bindings(calendar: calendar)
+  end
 
   def describe_error({:unexpected_status, _status}),
     do: dgettext_noop("integrations_calendar", "The calendar server refused the request.")

@@ -157,6 +157,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :refused_api_key,
         :rejected_subscription_url,
         :calendar_gone,
+        :calendar_refused,
         :calendar_disabled,
         :no_calendar,
         :no_mailbox,

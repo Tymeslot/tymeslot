@@ -31,6 +31,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   `needs_reauth` field only once the rejection has lasted a few cycles
   (`Tymeslot.Workers.PasswordRejection`).
 
+  A 403 for one calendar while the server lets others be read is not about the
+  credentials. The owner is told which calendar it is, and the rest go on
+  syncing. When it is the booking calendar the owner is asked to choose
+  another, under the same count of cycles, since bookings cannot be written to
+  it and none is chosen in its place.
+
   Once flagged, the owner has to reconnect. If writing the flag fails the
   worker returns `{:error, …}` so Oban retries and takes another shot at
   recording it. The `is_active` flag is left unchanged so the integration
@@ -63,6 +69,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.PasswordRejection
   alias Tymeslot.Workers.ReauthOutcome
@@ -103,6 +110,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @credentials_rejected "CalDAV server rejected credentials — reauthentication required"
   @credentials_rejected_unconfirmed "CalDAV server rejected credentials; retrying next sync before reauth"
   @calendar_gone "CalDAV booking calendar not found — user action required"
+  @booking_calendar_refused "CalDAV server refuses access to the booking calendar — user action required"
+  @booking_calendar_refused_unconfirmed "CalDAV server refused access to the booking calendar; retrying next sync before reauth"
+  @calendar_refused "CalDAV server refused access to a calendar; the others were synced and the next scheduled sync will retry it"
   @no_calendar "CalDAV integration has no calendar selected — user action required"
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"
   @server_unreachable "CalDAV server did not respond; the next scheduled sync will retry"
@@ -130,6 +140,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @credentials_rejected,
         @credentials_rejected_unconfirmed,
         @calendar_gone,
+        @booking_calendar_refused,
+        @booking_calendar_refused_unconfirmed,
+        @calendar_refused,
         @no_calendar,
         @server_error,
         @server_unreachable,
@@ -218,6 +231,34 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       @calendar_gone,
       :calendar_gone
     )
+  end
+
+  # The server reads other calendars with these credentials but refuses the one
+  # bookings are written to. Its owner has to choose another: bookings are
+  # never moved to a calendar nobody picked for them.
+  defp handle_sync_result({:error, :booking_calendar_refused}, integration) do
+    PasswordRejection.settle(integration,
+      message:
+        dgettext_noop(
+          "integrations_calendar",
+          "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
+        ),
+      confirmed: @booking_calendar_refused,
+      unconfirmed: @booking_calendar_refused_unconfirmed,
+      cause: :calendar_refused
+    )
+  end
+
+  # Another calendar's share was withdrawn or narrowed. Every calendar the
+  # server lets this account read was synced, so there is nothing to
+  # reconnect, and an immediate retry would be refused again.
+  defp handle_sync_result({:error, {:calendar_refused, path}}, integration) do
+    Logger.warning("CalDAV server refused access to one calendar",
+      calendar_integration_id: integration.id,
+      calendar_path: path
+    )
+
+    {:discard, @calendar_refused}
   end
 
   # No calendar is selected, so there is nothing to sync into. Returning :ok
@@ -341,10 +382,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   # The failures that flag the integration for reconnection record their own
-  # reason with the flag (a rejection of the credentials once it is believed),
-  # and the deletion breaker's refusal resolves itself without the owner, as do
-  # an outstanding booking check, an open host breaker, which sent nothing to
-  # learn from, and a node busy with other calendars. Every other failure is
+  # reason with the flag (a rejection or a refused booking calendar once it is
+  # believed), and the deletion breaker's refusal resolves itself without the
+  # owner, as do an outstanding booking check, an open host breaker, which sent
+  # nothing to learn from, and a node busy with other calendars. Every other failure is
   # stored as the owner-facing sentence, which the integration card shows while
   # the sync is unhealthy. A successful cycle clears it in
   # `SyncHealth.record_outcome/2`.
@@ -352,6 +393,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :unauthorized,
     :forbidden,
     :booking_calendar_missing,
+    :booking_calendar_refused,
     :no_calendar_paths,
     :suspicious_bulk_deletion,
     :booking_checks_outstanding,
@@ -359,11 +401,22 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :busy
   ]
 
+  defp record_failure(integration, {:error, {:calendar_refused, path}}) do
+    reason = {:calendar_refused, calendar_name(integration, path)}
+    CalendarIntegrationQueries.mark_sync_error(integration, CalDAVErrors.describe_error(reason))
+  end
+
   defp record_failure(integration, {:error, reason}) when reason not in @recorded_elsewhere do
     CalendarIntegrationQueries.mark_sync_error(integration, CalDAVErrors.describe_error(reason))
   end
 
   defp record_failure(_integration, _result), do: :ok
+
+  defp calendar_name(integration, path) do
+    Enum.find_value(integration.calendar_list || [], path, fn calendar ->
+      if UriUtils.uri_safe_match?(calendar.path || calendar.id, path), do: calendar.name
+    end)
+  end
 
   # Long enough to clear the longest `recovery_timeout` any CalDAV-based
   # breaker has (see `ProviderBreakers`), so the snoozed job wakes to a breaker

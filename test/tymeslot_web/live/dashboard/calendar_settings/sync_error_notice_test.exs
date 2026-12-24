@@ -78,6 +78,42 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
     assert notices(conn) == []
   end
 
+  # Reconnecting would not help: the host has to know which calendar it is.
+  test "a CalDAV connection names the shared calendar that refuses it, until it is shared again",
+       %{conn: conn, user: user} do
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "caldav",
+        name: "Team CalDAV",
+        is_active: true,
+        calendar_paths: [path1(), path2()],
+        default_booking_calendar_id: path1(),
+        calendar_list: [
+          %CalendarEntry{id: path1(), path: path1(), name: "Work", selected: true},
+          %CalendarEntry{id: path2(), path: path2(), name: "Anna's shifts", selected: true}
+        ],
+        caldav_sync_tier: 3
+      )
+
+    ReqTest.stub(:tymeslot_http, fn conn ->
+      if conn.request_path == path2(),
+        do: Conn.send_resp(conn, 403, ""),
+        else: respond_to_dual_paths(conn)
+    end)
+
+    assert {:discard, _reason} = sync_caldav(integration)
+
+    assert notices(conn) == [
+             "The calendar server refused access to the calendar “Anna's shifts”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+           ]
+
+    ReqTest.stub(:tymeslot_http, &respond_to_dual_paths/1)
+    assert :ok = sync_caldav(integration)
+
+    assert notices(conn) == []
+  end
+
   test "an Exchange calendar whose server fails says so until a sync succeeds", %{
     conn: conn,
     user: user

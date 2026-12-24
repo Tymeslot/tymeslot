@@ -896,3 +896,13 @@ msgstr "El feed de calendario redirige a un puerto al que Tymeslot no se conecta
 #, elixir-autogen, elixir-format
 msgid "Tymeslot is busy reading other large calendars. Please try again in a moment."
 msgstr "Tymeslot está ocupado leyendo otros calendarios grandes. Inténtalo de nuevo en un momento."
+
+#: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
+#, elixir-autogen, elixir-format
+msgid "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
+msgstr "El servidor CalDAV deniega el acceso al calendario de reservas. Vuelve a conectar la integración y selecciona otro calendario."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+msgstr "El servidor de calendario denegó el acceso al calendario «%{calendar}». Pide a su propietario que vuelva a compartirlo contigo o desmárcalo en Tymeslot."
