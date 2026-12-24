@@ -13,10 +13,11 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   Either way the job snoozes forever unless the worker keeps the count itself.
 
   `executions/1` is that count, and it is what every snooze bound here is
-  measured against, bar one: waits for the operator (`wait_for_operator/2`)
-  run to a day and a half, so they are counted apart, in the job's `meta`. They
-  use up none of the patience meant for a server that is down, nor the other
-  way round.
+  measured against, bar the waits on a person: for the operator
+  (`wait_for_operator/2`), which run to a day and a half, and for the owner to
+  reconnect an integration (`wait_for_reconnect/1`), which run to two weeks.
+  Each is counted apart, in the job's `meta`, so it uses up none of the
+  patience meant for a server that is down, nor the other way round.
 
   Public infrastructure: a worker in another application built on Tymeslot
   may call it to bound its own snooze loop the same way.
@@ -29,13 +30,17 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   @max_operator_waits 11
   @operator_waits_key "operator_waits"
 
+  @max_reconnect_waits 14
+  @reconnect_wait_seconds 86_400
+  @reconnect_waits_key "reconnect_waits"
+
   @typedoc "What a caller should do with an execution: keep waiting, or stop."
   @type outcome :: {:snooze, pos_integer()} | :exhausted
 
   @doc """
   How many times Oban has handed `job` to `perform/1`: genuine attempts and
   snoozes alike, but not the runs that ended in a wait for the operator
-  (`wait_for_operator/2`).
+  (`wait_for_operator/2`) or for a reconnection (`wait_for_reconnect/1`).
 
   This, not `job.attempt`, is what a snooze loop must measure itself against.
   It is deliberately the same number on either side of Oban 2.24: before it,
@@ -46,7 +51,12 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   """
   @spec executions(Oban.Job.t()) :: pos_integer()
   def executions(%Oban.Job{attempt: attempt, meta: meta}) when is_integer(attempt),
-    do: max(1, attempt + count(meta, "snoozed") - count(meta, @operator_waits_key))
+    do:
+      max(
+        1,
+        attempt + count(meta, "snoozed") - count(meta, @operator_waits_key) -
+          count(meta, @reconnect_waits_key)
+      )
 
   # Oban writes an integer, but `meta` is a JSONB map a caller may also set, so
   # an unusable value counts as none rather than crashing the job. The floor
@@ -116,22 +126,47 @@ defmodule Tymeslot.Workers.SnoozePolicy do
       )
 
     with {:snooze, seconds} <- outcome,
-         {:fits, true} <- {:fits, time_for?.(seconds)},
-         {:error, reason} <- record_operator_wait(job, wait) do
-      Logger.warning("Failed to record a wait for the operator",
-        job_id: job.id,
-        reason: LogFormat.reason(reason)
-      )
-
-      :exhausted
+         true <- time_for?.(seconds) do
+      record_wait(outcome, job, @operator_waits_key, wait)
     else
-      {:fits, false} -> :exhausted
-      _outcome_or_recorded -> outcome
+      _spent_or_no_time -> :exhausted
     end
   end
 
-  defp record_operator_wait(job, wait),
-    do: Oban.update_job(job, &%{meta: Map.put(&1.meta, @operator_waits_key, wait)})
+  @doc """
+  A wait on an integration's owner: nothing can reach the provider until they
+  reconnect it. A day at a time, for two weeks.
+
+  Counted and recorded on `job` as `wait_for_operator/2` does, with the same
+  consequences: return the snooze as the job's result, and a job that is not
+  stored is `:exhausted`.
+  """
+  @spec wait_for_reconnect(Oban.Job.t()) :: outcome()
+  def wait_for_reconnect(%Oban.Job{meta: meta} = job) do
+    wait = count(meta, @reconnect_waits_key) + 1
+
+    [max_snoozes: @max_reconnect_waits + 1, base_seconds: @reconnect_wait_seconds]
+    |> then(&snooze_or_exhaust(wait, &1))
+    |> record_wait(job, @reconnect_waits_key, wait)
+  end
+
+  defp record_wait(:exhausted, _job, _key, _wait), do: :exhausted
+
+  defp record_wait({:snooze, _seconds} = snooze, job, key, wait) do
+    case Oban.update_job(job, &%{meta: Map.put(&1.meta, key, wait)}) do
+      {:ok, _job} ->
+        snooze
+
+      {:error, reason} ->
+        Logger.warning("Failed to record a wait",
+          job_id: job.id,
+          wait: key,
+          reason: LogFormat.reason(reason)
+        )
+
+        :exhausted
+    end
+  end
 
   @doc """
   Bounds a `perform/1` result that may be a snooze: `{:snooze, seconds}`

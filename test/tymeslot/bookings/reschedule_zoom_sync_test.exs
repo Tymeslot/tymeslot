@@ -15,6 +15,7 @@ defmodule Tymeslot.Bookings.RescheduleZoomSyncTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Video
   alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoSyncWorker
   alias Tymeslot.ZoomOAuthHelperMock
   import Tymeslot.AvailabilityTestHelpers
@@ -154,6 +155,51 @@ defmodule Tymeslot.Bookings.RescheduleZoomSyncTest do
 
       assert {:error, _reason} =
                perform_job(VideoSyncWorker, %{"meeting_id" => updated.id, "action" => "update"})
+    end
+
+    test "asks the host to reconnect when Zoom no longer accepts their sign-in" do
+      %{user: user, profile: _profile} = create_always_bookable_profile()
+      integration = insert(:zoom_video_integration, user: user, oauth_scope: @zoom_scope)
+
+      meeting =
+        insert_meeting_for_user(user, %{
+          video_integration_id: integration.id,
+          video_room_id: "888"
+        })
+
+      new_params = %{
+        date: Date.to_string(Date.add(Date.utc_today(), 2)),
+        time: "2:00 PM",
+        duration: "60min",
+        user_timezone: "America/New_York"
+      }
+
+      assert {:ok, updated} =
+               Reschedule.execute(meeting.uid, new_params, meeting.organizer_user_id)
+
+      stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+      expect(HTTPClientMock, :request, fn :patch, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 401, body: ~s({"code":124,"message":"Invalid access token"})}}
+      end)
+
+      expect(ZoomOAuthHelperMock, :refresh_access_token, fn _refresh, _scope, _opts ->
+        {:error, "Token refresh failed: invalid_grant"}
+      end)
+
+      # Not retried: reconnecting queues the update again.
+      assert {:discard, _reason} =
+               perform_job(VideoSyncWorker, %{"meeting_id" => updated.id, "action" => "update"})
+
+      assert Repo.reload!(integration).needs_reauth
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{
+          "action" => "send_integration_reauth_notification",
+          "integration_id" => integration.id
+        }
+      )
     end
 
     test "does not enqueue a video-sync job when meeting has no video_room_id" do

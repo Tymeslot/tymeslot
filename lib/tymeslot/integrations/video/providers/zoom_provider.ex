@@ -77,7 +77,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def finish_create_meeting_room(token, config) do
     with {:ok, {start_time, end_time}} <- Payload.get_meeting_times(config),
-         {:ok, meeting} <- create_scheduled_meeting(token, start_time, end_time, config) do
+         {:ok, meeting, token} <- create_scheduled_meeting(token, start_time, end_time, config) do
       # Read the meeting back from Zoom to confirm it is retrievable before we
       # hand the join link to attendees. Exercises the meeting:read:meeting
       # scope and is best-effort: the meeting already exists, so a failed read
@@ -122,13 +122,13 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   def ensure_valid_token(config), do: OAuthRoom.ensure_valid_token(config, oauth_spec())
 
   # The slowest creation refreshes the token (through the shared OAuth client,
-  # at the HTTP client's default timeouts), creates the meeting and reads it
-  # back.
+  # at the HTTP client's default timeouts) and asks for the meeting, does both
+  # once more when Zoom refuses the token, and reads the meeting back.
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def room_creation_budget_ms,
     do:
-      HTTPClient.request_budget_ms(:post) +
-        HTTPClient.request_budget_ms(:post, @create_request_options) +
+      2 * HTTPClient.request_budget_ms(:post) +
+        2 * HTTPClient.request_budget_ms(:post, @create_request_options) +
         HTTPClient.request_budget_ms(:get, @create_request_options)
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
@@ -271,26 +271,67 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
     }
   end
 
+  # Answers with the token Zoom accepted too, for the read-back.
   defp create_scheduled_meeting(token, start_time, end_time, config) do
-    duration = max(div(DateTime.diff(end_time, start_time, :second), 60), 15)
-    payload = Payload.build_meeting_payload(start_time, duration, config)
+    body = meeting_body(start_time, end_time, config)
+    create = &api_request(:post, "/users/me/meetings", body, &1, @create_request_options)
 
-    headers = [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
-    url = "#{@api_base_url}/users/me/meetings"
-
-    response =
-      Config.http_client_module().request(
-        :post,
-        url,
-        Jason.encode!(payload),
-        headers,
-        @create_request_options
-      )
-
-    with {:ok, meeting} <- ApiResponse.handle_tagged(response, api_options(success: [201])) do
-      Payload.meeting(meeting)
+    with {:answered, response, token} <- send_refreshing(create, token, config),
+         {:ok, created} <- api_result(response, success: [201]),
+         {:ok, meeting} <- Payload.meeting(created) do
+      {:ok, meeting, token}
     end
   end
+
+  defp meeting_body(start_time, end_time, config) do
+    duration = max(div(DateTime.diff(end_time, start_time, :second), 60), 15)
+    Jason.encode!(Payload.build_meeting_payload(start_time, duration, config))
+  end
+
+  # Sends a request with `token`. A 401 says Zoom refuses that token whatever
+  # its stored expiry says, and that it did nothing, so the token is refreshed
+  # once, past the expiry check, and the request sent again. The refused token
+  # is the one this request carried, which may be newer than the config's if
+  # the operation refreshed at its start.
+  #
+  # Answers with the response and the token that drew it. A refresh that fails
+  # returns its own reason: only a refused grant, or a rotated token that could
+  # not be saved, is for the owner to put right, which `ProviderAdapter`
+  # decides for every operation alike.
+  defp send_refreshing(request, token, config) do
+    case request.(token) do
+      {:ok, %Req.Response{status: 401}} ->
+        with {:ok, fresh_token} <- get_access_token(config, refused_token: token),
+             do: {:answered, request.(fresh_token), fresh_token}
+
+      response ->
+        {:answered, response, token}
+    end
+  end
+
+  # A 401 reaches this only for a token refreshed a moment ago
+  # (`send_refreshing/3`), so the grant itself is refused.
+  defp api_result(response, opts) do
+    case ApiResponse.handle_tagged(response, api_options(opts)) do
+      {:error, {:http_error, 401, _message}} -> {:error, :unauthorized}
+      result -> result
+    end
+  end
+
+  defp api_request(verb, path, body, token, options) do
+    Config.http_client_module().request(
+      verb,
+      @api_base_url <> path,
+      body,
+      request_headers(verb, token),
+      options
+    )
+  end
+
+  defp request_headers(verb, token) when verb in [:post, :patch],
+    do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
+
+  defp request_headers(_verb, token), do: [HttpAuth.bearer(token)]
 
   # Best-effort read-back of a freshly created meeting via GET /meetings/{id}.
   # Confirms the meeting is retrievable and exercises the meeting:read:meeting
@@ -299,17 +340,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
   defp verify_meeting_created(_token, nil), do: :ok
 
   defp verify_meeting_created(token, meeting_id) do
-    url = "#{@api_base_url}/meetings/#{meeting_id}"
     room_ref = Redactor.fingerprint(to_string(meeting_id))
-
-    response =
-      Config.http_client_module().request(
-        :get,
-        url,
-        "",
-        [HttpAuth.bearer(token)],
-        @create_request_options
-      )
+    response = api_request(:get, "/meetings/#{meeting_id}", "", token, @create_request_options)
 
     case ApiResponse.handle_tagged(response, api_options(success: [200], log_level: :warning)) do
       {:ok, meeting} ->
@@ -326,87 +358,28 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
     end
   end
 
-  defp patch_scheduled_meeting(token, room_id, start_time, end_time, config) do
-    duration = max(div(DateTime.diff(end_time, start_time, :second), 60), 15)
-    body = Jason.encode!(Payload.build_meeting_payload(start_time, duration, config))
+  defp patch_scheduled_meeting(token, room_id, start_time, end_time, config),
+    do: write_meeting(:patch, room_id, meeting_body(start_time, end_time, config), token, config)
 
-    case meeting_request(:patch, room_id, body, token) do
-      # Token may have been server-side revoked: `retry_after_401/5` attempts
-      # one forced refresh and retries the already-built body.
-      {:ok, %Req.Response{status: 401}} ->
-        retry_after_401(:patch, room_id, config, body, token)
+  defp delete_scheduled_meeting(token, room_id, config),
+    do: write_meeting(:delete, room_id, "", token, config)
 
-      response ->
-        handle_verb_response(:patch, room_id, config, response)
-    end
+  defp write_meeting(verb, room_id, body, token, config) do
+    write = &api_request(verb, "/meetings/#{room_id}", body, &1, [])
+
+    with {:answered, response, _token} <- send_refreshing(write, token, config),
+         do: verb_result(verb, room_id, config, response)
   end
-
-  # Shared retry-after-token-refresh path for the PATCH (reschedule) and DELETE
-  # (cancel) requests. Both attempt one forced refresh, replay the request with
-  # the fresh token, and flag the integration for reauthentication if the retry
-  # still returns 401 (server-side revocation) or the refresh itself fails,
-  # unless what Zoom refused is this deployment's own app. The verb drives the
-  # request body and which statuses count as success.
-  defp retry_after_401(verb, room_id, config, body, refused_token) do
-    # Force an actual OAuth refresh: the access token was rejected server-side,
-    # so the DB validity buffer can't be trusted to short-circuit the refresh.
-    # The refused token is the one this request sent, which may be newer than
-    # the config's if the operation refreshed at its start.
-    case get_access_token(config, refused_token: refused_token) do
-      {:ok, fresh_token} ->
-        verb
-        |> meeting_request(room_id, body, fresh_token)
-        |> then(&handle_verb_response(verb, room_id, config, &1))
-        |> flag_on_unauthorized(config)
-
-      # Zoom refused this deployment's own app, not the grant.
-      {:error, :oauth_client_rejected} = refused ->
-        refused
-
-      {:error, _reason} ->
-        # Refresh itself failed — credentials are no longer usable.
-        Reauth.flag_revoked_token(config)
-
-        {:error,
-         dgettext(
-           "integrations_video",
-           "Zoom token refresh failed after 401. Please reconnect your Zoom account."
-         )}
-    end
-  end
-
-  # Refresh succeeded but Zoom still rejects — the token is revoked.
-  defp flag_on_unauthorized({:error, {:http_error, 401, _message}} = error, config) do
-    Reauth.flag_revoked_token(config)
-    error
-  end
-
-  defp flag_on_unauthorized(result, _config), do: result
-
-  defp meeting_request(verb, room_id, body, token) do
-    Config.http_client_module().request(
-      verb,
-      "#{@api_base_url}/meetings/#{room_id}",
-      body,
-      request_headers(verb, token),
-      []
-    )
-  end
-
-  defp request_headers(:patch, token),
-    do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
-
-  defp request_headers(:delete, token), do: [HttpAuth.bearer(token)]
 
   # Every status a verb does not name below is an error, including the
   # 400/4711 that means the grant lacks the verb's scope.
-  defp handle_verb_response(verb, room_id, config, response) do
+  defp verb_result(verb, room_id, config, response) do
     custom = fn response ->
       with :default <- verb_status(verb, room_id, response),
            do: scope_rejection(response, config, verb)
     end
 
-    ApiResponse.handle_tagged(response, api_options(success: [], custom: custom))
+    api_result(response, success: [], custom: custom)
   end
 
   defp verb_status(:patch, _room_id, {:ok, %{status: 204}}), do: :ok
@@ -453,18 +426,6 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProvider do
 
   defp verb_operation(:patch), do: :update
   defp verb_operation(:delete), do: :delete
-
-  defp delete_scheduled_meeting(token, room_id, config) do
-    case meeting_request(:delete, room_id, "", token) do
-      {:ok, %Req.Response{status: 401}} ->
-        retry_after_401(:delete, room_id, config, "", token)
-
-      # 204/200 success, 404 "already gone" (idempotent), and other errors all
-      # share the delete-verb handling used by the post-401 retry path.
-      response ->
-        handle_verb_response(:delete, room_id, config, response)
-    end
-  end
 
   defp api_options(opts), do: [label: "Zoom", detail: &Payload.error_detail/1] ++ opts
 

@@ -36,6 +36,11 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
       assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
     end
 
+    test "leaves out the waits for a reconnection, which have a bound of their own" do
+      meta = %{"snoozed" => 9, "operator_waits" => 2, "reconnect_waits" => 5}
+      assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
+    end
+
     test "still counts a run whose predecessor died after recording its wait" do
       assert SnoozePolicy.executions(%Job{attempt: 1, meta: %{"operator_waits" => 1}}) == 1
     end
@@ -114,10 +119,27 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
 
       assert {:snooze, _seconds} = SnoozePolicy.wait_for_operator(job, &(&1 < 700))
     end
+  end
 
-    defp stored_job(meta) do
-      args = %{"action" => "create", "meeting_id" => UUID.generate()}
-      persisted_job(CalendarEventWorker, args, meta: meta)
+  describe "wait_for_reconnect/1" do
+    test "waits a day at a time for two weeks, recording each wait, then gives up" do
+      job = stored_job(%{"snoozed" => 9, "operator_waits" => 9})
+
+      last =
+        Enum.reduce(1..14, job, fn wait, job ->
+          assert {:snooze, 86_400} = SnoozePolicy.wait_for_reconnect(job)
+          stored = Repo.reload!(job)
+          assert stored.meta["reconnect_waits"] == wait
+          stored
+        end)
+
+      assert SnoozePolicy.wait_for_reconnect(last) == :exhausted
+      assert last.meta["operator_waits"] == 9
+    end
+
+    test "does not wait when the wait cannot be recorded, as it could not be bounded" do
+      deleted = %Job{id: 9_000_000_000, attempt: 1, meta: %{}}
+      assert SnoozePolicy.wait_for_reconnect(deleted) == :exhausted
     end
   end
 
@@ -149,5 +171,10 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
       assert {:error, :boom} = SnoozePolicy.bound({:error, :boom}, job, @opts)
       assert {:discard, "x"} = SnoozePolicy.bound({:discard, "x"}, job, @opts)
     end
+  end
+
+  defp stored_job(meta) do
+    args = %{"action" => "create", "meeting_id" => UUID.generate()}
+    persisted_job(CalendarEventWorker, args, meta: meta)
   end
 end

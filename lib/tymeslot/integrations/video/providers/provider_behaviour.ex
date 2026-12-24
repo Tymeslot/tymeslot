@@ -246,10 +246,12 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderBehaviour do
   Marks the integration behind `config` "Reconnect required" because the
   provider refused its OAuth grant, with the provider's own message.
 
-  `ProviderAdapter` calls it when `precheck_create_meeting_room/1` reports a
-  refresh the provider rejected for good (a revoked or expired grant), so the
-  owner is told at once and room creation fails as unauthorised instead of
-  being retried as if the provider were down.
+  `ProviderAdapter` calls it when creating, updating or deleting a room ends in
+  a grant the provider rejected for good (revoked, expired, or a rotated
+  refresh token that could not be saved), so the owner is told at once and the
+  call fails as `:unauthorized` instead of being retried as if the provider
+  were down. A provider therefore returns the reason and leaves the flagging to
+  it.
 
   Optional: only providers holding an OAuth grant implement it.
   """

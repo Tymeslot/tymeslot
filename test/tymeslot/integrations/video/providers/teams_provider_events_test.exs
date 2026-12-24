@@ -304,7 +304,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
     test "refuses without Calendars.ReadWrite before any network call" do
       config = %{valid_config() | oauth_scope: "User.Read"}
 
-      assert {:error, :invalid_configuration} =
+      assert {:error, :insufficient_scope} =
                TeamsProvider.update_meeting_room("room-event-3", config)
     end
   end

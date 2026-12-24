@@ -367,6 +367,7 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
     |> ApiResponse.handle_tagged(
       api_options(custom: &no_conference_to_end(&1, space_id), log_level: :warning)
     )
+    |> flag_on_unauthorized(config)
   end
 
   defp no_conference_to_end({:ok, %{status: 200}}, _space_id), do: :ok

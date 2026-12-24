@@ -16,10 +16,10 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.HttpAuth
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
-  alias Tymeslot.Integrations.Video.NeedsReauth
   alias Tymeslot.Integrations.Video.Providers.OAuthRoom
   alias Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload
+  alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Reauth
   alias Tymeslot.Integrations.Video.RoomData
   alias Tymeslot.Integrations.Video.Teams.TeamsOAuthHelper
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
           {:ok, String.t()} | {:error, term()} | {:provider_error, term()}
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def precheck_create_meeting_room(config) do
-    with {:ok, :valid} <- validate_teams_scope(config) do
+    with {:ok, :valid} <- Reauth.validate_scope(config) do
       OAuthRoom.classify_token_result(get_access_token(config))
     end
   end
@@ -137,7 +137,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def update_meeting_room(room_id, config) when is_binary(room_id) do
-    with {:ok, :valid} <- validate_teams_scope(config),
+    with {:ok, :valid} <- Reauth.validate_scope(config),
          {:ok, window} <- Payload.event_window(config),
          {:ok, token} <- get_access_token(config) do
       :patch
@@ -153,7 +153,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def delete_meeting_room(room_id, config) when is_binary(room_id) do
-    with {:ok, :valid} <- validate_teams_scope(config),
+    with {:ok, :valid} <- Reauth.validate_scope(config),
          {:ok, token} <- get_access_token(config) do
       :delete
       |> graph_request(token, event_path(room_id), nil)
@@ -168,6 +168,9 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def ensure_valid_token(config), do: OAuthRoom.ensure_valid_token(config, oauth_spec())
+
+  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
+  defdelegate flag_revoked_token(config), to: Reauth
 
   defp log_create_meeting_room_error(reason) do
     Logger.error("Failed to create Teams meeting", error: LogFormat.reason(reason))
@@ -275,34 +278,6 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   end
 
   # Private functions
-
-  defp validate_teams_scope(config) do
-    stored_scope = Map.get(config, :oauth_scope) || ""
-    # Calendars.ReadWrite is a valid scope for creating Teams meetings via calendar events
-    required_scopes = ["Calendars.ReadWrite"]
-    downcased_scope = String.downcase(stored_scope)
-
-    has_required_scope =
-      Enum.any?(required_scopes, fn scope ->
-        String.contains?(downcased_scope, String.downcase(scope))
-      end)
-
-    if has_required_scope do
-      {:ok, :valid}
-    else
-      Logger.error(
-        "Teams integration missing required scope. Stored scope: #{stored_scope}. " <>
-          "Required one of: #{inspect(required_scopes)}. User needs to re-authenticate."
-      )
-
-      # Tagged, not prose, for the same reason as `:video_meeting_not_enabled`:
-      # the consent the integration was granted only changes when the user
-      # reconnects it, so retrying this job cannot help, and the caller's error
-      # policy has to be able to see that. The user is told to reconnect through
-      # the dashboard's integration health badge, not through this reason.
-      {:error, :invalid_configuration}
-    end
-  end
 
   defp get_access_token(config) do
     with {:ok, valid} <- OAuthRoom.ensure_valid_token(config, oauth_spec()) do
@@ -443,37 +418,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp write_result(response, config, opts) do
     response
     |> ApiResponse.handle_tagged(api_options(opts))
-    |> flag_on_unauthorized(config)
-  end
-
-  # The access token was rejected by Graph even though it had survived token
-  # validation/refresh, which means server-side revocation or a consent
-  # withdrawal. Flag the integration so the dashboard surfaces the "Reconnect
-  # required" badge immediately, rather than waiting for the async HealthCheck
-  # cycle. Mirrors Zoom's flag_revoked_token/1.
-  defp flag_on_unauthorized({:error, {:http_error, 401, _message}} = error, config) do
-    flag_revoked_token(config)
-    error
-  end
-
-  defp flag_on_unauthorized(result, _config), do: result
-
-  # Flags the integration as needing reauthentication after a 401 from Graph —
-  # i.e. the credentials are no longer accepted server-side. The dashboard
-  # surfaces this via the "Reconnect required" badge on the video row. Purely
-  # additive: it does not touch token validation or the refresh.
-  @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def flag_revoked_token(config) do
-    NeedsReauth.flag(config,
-      label: "Teams",
-      event: "teams_token_revoked",
-      cause: :expired_grant,
-      message:
-        dgettext_noop(
-          "integrations_video",
-          "Microsoft Teams access was revoked. Please reconnect your Teams account."
-        )
-    )
+    |> Reauth.flag_on_unauthorized(config)
   end
 
   defp extract_join_info(token, event, owner) do

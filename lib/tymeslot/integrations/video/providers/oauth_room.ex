@@ -92,11 +92,14 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   breaker's reach. The exceptions are the codes by which a provider reports
   its own outage (`BreakerOutcome.oauth_outage?/1`). Those, a network error
   and a status without a code are `{:provider_error, _}` for the breaker to
-  witness.
+  witness. A refreshed token that could not be saved (`:token_persist_failed`)
+  is our own failure, not the provider's.
   """
   @spec classify_token_result({:ok, term()} | {:error, term()}) ::
           {:ok, term()} | {:error, term()} | {:provider_error, term()}
   def classify_token_result({:ok, _token} = ok), do: ok
+
+  def classify_token_result({:error, :token_persist_failed} = error), do: error
 
   def classify_token_result({:error, reason} = error) do
     if BreakerOutcome.permanent_credential_error?(reason) or

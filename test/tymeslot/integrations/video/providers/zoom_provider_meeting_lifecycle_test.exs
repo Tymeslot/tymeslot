@@ -56,7 +56,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderMeetingLifecycleTest
                ZoomProvider.update_meeting_room("999", config)
     end
 
-    test "returns structured error on Zoom API 401 after refresh retry" do
+    test "returns :unauthorized when Zoom refuses the refreshed token too" do
       config = valid_config()
 
       expect(ZoomOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
@@ -90,10 +90,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderMeetingLifecycleTest
          }}
       end)
 
-      assert {:error, {:http_error, 401, message}} =
-               ZoomProvider.update_meeting_room("123", config)
-
-      assert String.contains?(message, "Invalid access token")
+      assert {:error, :unauthorized} = ZoomProvider.update_meeting_room("123", config)
     end
 
     test "does not flag the host when Zoom refuses the OAuth app after a 401" do
@@ -491,7 +488,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderMeetingLifecycleTest
       assert reloaded.needs_reauth
     end
 
-    test "returns structured error on Zoom API 401 after refresh retry" do
+    test "returns :unauthorized when Zoom refuses the refreshed token too" do
       config = valid_config()
 
       expect(ZoomOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
@@ -525,10 +522,7 @@ defmodule Tymeslot.Integrations.Video.Providers.ZoomProviderMeetingLifecycleTest
          }}
       end)
 
-      assert {:error, {:http_error, 401, message}} =
-               ZoomProvider.delete_meeting_room("123", config)
-
-      assert String.contains?(message, "Invalid access token")
+      assert {:error, :unauthorized} = ZoomProvider.delete_meeting_room("123", config)
     end
 
     test "returns error on network failure" do
