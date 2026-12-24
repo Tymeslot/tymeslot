@@ -100,7 +100,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
           video_provider: "teams",
           video_room_id: "AAMk-booking-event",
           provider_event_id: "AAMk-booking-event",
-          meeting_url: "https://teams.example/join"
+          meeting_url: "https://teams.example/join",
+          location: "https://teams.example/join"
         })
 
       %{meeting: meeting}
@@ -110,7 +111,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
          %{meeting: meeting} do
       assert VideoRoomRelease.detach(meeting) == :ok
 
-      assert {:ok, %{video_room_id: nil}} = MeetingQueries.get_meeting(meeting.id)
+      assert {:ok, %{video_room_id: nil, meeting_url: nil, location: nil}} =
+               MeetingQueries.get_meeting(meeting.id)
 
       assert_enqueued(
         worker: CalendarEventWorker,

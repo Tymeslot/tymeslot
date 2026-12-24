@@ -344,7 +344,9 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   Lets go of a room the provider no longer has: clears it off `meeting`, so
   the clean-up scans stop finding it and nothing shows its dead join links,
   then has calendar sync refresh the booking's event, which still carries
-  them.
+  them. Nobody is emailed, and no other room is made: whoever deleted the
+  rooms of upcoming bookings, by disconnecting their integration, was told
+  that the links their guests hold stop working.
 
   Only a booking that still expects its calendar event and has not ended by
   `now` is refreshed. A cancelled or declined booking's event is gone, and

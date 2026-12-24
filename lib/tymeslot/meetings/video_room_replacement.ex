@@ -25,7 +25,7 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Meetings.{MeetingLocation, MeetingQueries, MeetingSchema, MeetingState}
+  alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.Meetings.VideoRoomAttachment
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoRoomWorker
@@ -100,11 +100,7 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   # `video_room_created_at` stays, which tells the attachment that the link it
   # sends replaces an earlier one. The mark set here is what makes it send it.
   defp let_go(meeting) do
-    changes = %{
-      meeting_url: nil,
-      location: MeetingLocation.place(meeting),
-      announced_without_link_at: DateTime.truncate(Clock.utc_now(), :second)
-    }
+    changes = %{announced_without_link_at: DateTime.truncate(Clock.utc_now(), :second)}
 
     with {:ok, cleared} <- MeetingQueries.clear_video_room(meeting, changes),
          :ok <- VideoRoomWorker.schedule_video_room_creation(meeting.id) do

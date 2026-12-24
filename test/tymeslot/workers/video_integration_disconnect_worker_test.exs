@@ -37,15 +37,29 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
         video_integration_id: integration.id,
         video_provider: "zoom",
         video_room_id: "777",
-        video_room_enabled: true
+        video_room_enabled: true,
+        meeting_url: "https://zoom.us/j/777",
+        location: "https://zoom.us/j/777"
+      })
+
+    # Held at an address as well, which is no part of the room.
+    at_office =
+      insert_meeting_for_user(user, %{
+        video_integration_id: integration.id,
+        video_provider: "zoom",
+        start_offset: 2 * 86_400,
+        video_room_id: "778",
+        meeting_url: "https://zoom.us/j/778",
+        location_kind: :in_person,
+        location: "1 High Street"
       })
 
     {:ok, _soft} = VideoIntegrationQueries.soft_delete(integration)
 
     stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
 
-    expect(HTTPClientMock, :request, fn :delete, url, _body, _headers, _opts ->
-      assert url == "https://api.zoom.us/v2/meetings/777"
+    expect(HTTPClientMock, :request, 2, fn :delete, url, _body, _headers, _opts ->
+      assert url =~ ~r{^https://api.zoom.us/v2/meetings/77[78]$}
       {:ok, %Req.Response{status: 204, body: ""}}
     end)
 
@@ -57,6 +71,10 @@ defmodule Tymeslot.Workers.VideoIntegrationDisconnectWorkerTest do
     refute reloaded.video_room_enabled
     assert reloaded.organizer_video_url == nil
     assert reloaded.attendee_video_url == nil
+    assert reloaded.meeting_url == nil
+    assert reloaded.location == nil
+
+    assert %{meeting_url: nil, location: "1 High Street"} = Repo.reload!(at_office)
 
     # The attendee's invite must stop advertising a URL that no longer works.
     assert_enqueued(

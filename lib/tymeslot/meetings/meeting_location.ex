@@ -16,4 +16,20 @@ defmodule Tymeslot.Meetings.MeetingLocation do
       do: location
 
   def place(_meeting), do: nil
+
+  @doc """
+  The fields of a meeting whose video room is gone: no room, none of its
+  links, and the place it is held at (`place/1`) as its only location, since
+  the room's link stands in for the location of a meeting held nowhere else.
+  """
+  @spec without_room(map()) :: map()
+  def without_room(meeting),
+    do: %{
+      video_room_id: nil,
+      video_room_enabled: false,
+      organizer_video_url: nil,
+      attendee_video_url: nil,
+      meeting_url: nil,
+      location: place(meeting)
+    }
 end
