@@ -3,6 +3,12 @@ defmodule Tymeslot.Integrations.Shared.GraphTransactionId do
   The `transactionId` an event create sends Microsoft Graph, so that a POST
   retried after its answer was lost (a timeout after Graph wrote the event) is
   answered with that event instead of writing a second one.
+
+  Two cases stay open. An event whose answer was lost, for a meeting then moved,
+  is left at its old time: the create at the new time carries another id, and
+  nothing links the first. And Microsoft does not say what a replay answers once
+  the event has been deleted, so it may name an event the organiser removed
+  meanwhile.
   """
 
   alias Ecto.UUID

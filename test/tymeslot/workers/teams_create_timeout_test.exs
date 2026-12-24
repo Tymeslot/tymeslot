@@ -9,7 +9,13 @@ defmodule Tymeslot.Workers.TeamsCreateTimeoutTest do
   Graph is simulated over the HTTP client. It keeps the events it is sent and
   answers a create carrying a `transactionId` it has seen with the event that
   id first wrote, deleted or not: Microsoft does not document what it does for
-  a deleted one, and that is the answer that can go wrong.
+  a deleted one, and that is the answer that can go wrong. If Graph does answer
+  so, a retry after the organiser deleted the meeting the lost attempt wrote
+  gives the booking that deleted meeting.
+
+  A booking moved before the retry is the other limit: it gets a meeting at its
+  new time, and the one the lost attempt wrote stays in the host's calendar at
+  the old time, linked to nothing.
   """
 
   use Tymeslot.DataCase, async: true
@@ -85,12 +91,14 @@ defmodule Tymeslot.Workers.TeamsCreateTimeoutTest do
     assert reload(meeting).meeting_url == lost["onlineMeeting"]["joinUrl"]
   end
 
+  # The first meeting is not found again: it stays at the old time.
   test "a booking moved while the answer was lost gets a meeting at its new time", %{
     meeting: meeting,
     graph: graph
   } do
     lose_next_create_answer(graph)
     refute create_room(meeting) == :ok
+    assert [lost] = live_events(graph)
 
     moved_start = DateTime.add(meeting.start_time, 1, :hour)
 
@@ -100,6 +108,9 @@ defmodule Tymeslot.Workers.TeamsCreateTimeoutTest do
 
     assert event(graph, reload(meeting).video_room_id)["start"]["dateTime"] ==
              DateTime.to_iso8601(moved_start)
+
+    assert [^lost] = Enum.filter(live_events(graph), &(&1["id"] == lost["id"]))
+    assert lost["start"]["dateTime"] == DateTime.to_iso8601(meeting.start_time)
   end
 
   test "a meeting deleted in Outlook is made anew, not answered with the deleted one", %{
