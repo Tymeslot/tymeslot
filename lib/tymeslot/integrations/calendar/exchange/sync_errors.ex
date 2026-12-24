@@ -83,6 +83,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncErrors do
   def message({:response_code, _code}), do: message(:no_response_code)
   def message({:free_busy_view_type, _view}), do: message(:no_response_code)
 
+  # The address answers, but EWS is not there: CalDAV's sentence for a server
+  # that takes no calendar requests at its address says just that.
+  def message(:endpoint_not_found), do: CalDAVErrors.describe_error(:method_not_allowed)
+
   # Everything else is a transport failure `Exchange.Client` named in CalDAV's
   # own vocabulary, so it is worded by the module that owns that vocabulary
   # rather than given a second Exchange-flavoured sentence here.

@@ -115,6 +115,22 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
     assert reload(meeting).provider_event_id == second
   end
 
+  test "an update the EWS address answers with a 404 is retried, not written as a new event", %{
+    meeting: meeting,
+    mailbox: mailbox
+  } do
+    assert :ok = run_create(meeting)
+    [id] = item_ids(mailbox)
+    creates = ExchangeMailbox.requests(mailbox, "CreateItem")
+
+    ExchangeMailbox.fail(mailbox, "UpdateItem", 404)
+    assert {:error, :endpoint_not_found} = run_job(meeting, "update")
+
+    assert [^id] = item_ids(mailbox)
+    assert [_search_before_the_create] = ExchangeMailbox.requests(mailbox, "FindItem")
+    assert ExchangeMailbox.requests(mailbox, "CreateItem") == creates
+  end
+
   test "a meeting moved while the answer was lost has its one item moved by its update", %{
     meeting: meeting,
     mailbox: mailbox
@@ -181,6 +197,25 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
       ExchangeMailbox.fail(mailbox, "FindItem", 503)
       refute run_job(meeting, "delete") == :ok
       assert [^lost_id] = item_ids(mailbox)
+
+      ExchangeMailbox.recover(mailbox)
+      assert :ok = run_job(meeting, "delete")
+      assert item_ids(mailbox) == []
+    end
+
+    # A proxy's 404, or one from an address EWS has left, is not the server
+    # saying the item is gone.
+    test "has its deletion retried while the EWS address answers 404", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      assert :ok = run_create(meeting)
+      [id] = item_ids(mailbox)
+      cancel(meeting)
+
+      ExchangeMailbox.fail(mailbox, "DeleteItem", 404)
+      assert {:error, :endpoint_not_found} = run_job(meeting, "delete")
+      assert [^id] = item_ids(mailbox)
 
       ExchangeMailbox.recover(mailbox)
       assert :ok = run_job(meeting, "delete")

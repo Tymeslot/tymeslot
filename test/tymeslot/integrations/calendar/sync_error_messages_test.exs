@@ -60,6 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     {:delegated_mailbox_unreachable, nil, :permission},
     {:delegated_mailbox_unreachable, nil, :not_found},
     {:delegated_mailbox_unreachable, nil, :timeout},
+    :endpoint_not_found,
     :timeout,
     {:unexpected_status, 503}
   ]

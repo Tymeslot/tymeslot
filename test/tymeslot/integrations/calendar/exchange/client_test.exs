@@ -69,10 +69,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       assert {:error, :forbidden} = Client.call(config(), "<m:FindFolder/>")
     end
 
-    test "maps 404 to :not_found" do
+    # EWS names a missing item in a response code, so a 404 is not about one.
+    test "maps 404 to :endpoint_not_found" do
       respond_with(404, "Not Found")
 
-      assert {:error, :not_found} = Client.call(config(), "<m:FindFolder/>")
+      assert {:error, :endpoint_not_found} = Client.call(config(), "<m:FindFolder/>")
     end
 
     test "maps 408 to :timeout" do

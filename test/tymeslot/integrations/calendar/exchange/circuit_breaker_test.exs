@@ -114,7 +114,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
     test "a refusal, a missing endpoint, a fault or an unmodelled status never opens it" do
       failures = [
         {403, "Forbidden", :forbidden},
-        {404, "Not Found", :not_found},
+        {404, "Not Found", :endpoint_not_found},
         {500, fault_envelope("ErrorSchemaValidation"), {:soap_fault, "ErrorSchemaValidation"}},
         {415, "Unsupported Media Type", {:unexpected_status, 415}},
         {200, "<html><body>Sign in", :malformed_xml}

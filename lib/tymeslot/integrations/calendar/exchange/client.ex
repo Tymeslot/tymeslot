@@ -6,8 +6,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   client; everything above it works with parsed documents and typed errors
   rather than `Req.Response` structs, mirroring the boundary
   `Tymeslot.Integrations.Calendar.CalDAV.Http` draws. The error vocabulary is
-  that module's too, so a status can only mean one thing across the two
-  families and the sync layer needs no per-provider dialect.
+  that module's too, so the sync layer needs no per-provider dialect, with one
+  exception: a 404. Every EWS request goes to the one endpoint, and an item,
+  folder or mailbox that is not there is named by a response code inside a 200.
+  So a 404 comes from a proxy or an address EWS has left, says nothing about
+  what was asked for, and is `:endpoint_not_found`, never `:not_found`.
 
   EWS answers a SOAP fault with HTTP 500 as a matter of course (a malformed
   request body produces exactly that), so a 500 is parsed for a fault before
@@ -36,7 +39,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   rather than this module's, and the split falls where the error vocabulary
   above already puts it: `:timeout`, `:network_error`, `:rate_limited` and
   `:server_error` say the server is unwell and trip the breaker, while
-  `:unauthorized`, `:forbidden`, `:not_found`, `:tls_error`, a
+  `:unauthorized`, `:forbidden`, `:endpoint_not_found`, `:tls_error`, a
   `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one
   integration's credentials, endpoint or request and leave breaker state
   untouched. So does a fault asking the caller to wait: a
@@ -69,7 +72,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   @type error_reason ::
           :unauthorized
           | :forbidden
-          | :not_found
+          | :endpoint_not_found
           | :timeout
           | Soap.wait()
           | :server_error
@@ -82,13 +85,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
           | {:soap_fault, String.t()}
           | {:unexpected_status, pos_integer()}
 
-  # Statuses whose meaning is fixed, shared verbatim with the CalDAV
-  # classifier. Everything else is a 5xx (a server error, or a fault when it
-  # is a 500) or falls through to `{:unexpected_status, status}`.
+  # Statuses whose meaning is fixed, shared with the CalDAV classifier but for
+  # the 404 (see the moduledoc). Everything else is a 5xx (a server error, or a
+  # fault when it is a 500) or falls through to `{:unexpected_status, status}`.
   @status_reasons %{
     401 => :unauthorized,
     403 => :forbidden,
-    404 => :not_found,
+    404 => :endpoint_not_found,
     408 => :timeout,
     429 => :rate_limited
   }

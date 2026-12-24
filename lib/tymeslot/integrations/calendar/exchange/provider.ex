@@ -212,7 +212,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       {:ok, _messages} ->
         {:ok, dgettext("integrations_calendar", "Exchange connection successful")}
 
-      {:error, :not_found} ->
+      {:error, :endpoint_not_found} ->
         {:error,
          dgettext(
            "integrations_calendar",

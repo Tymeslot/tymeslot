@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Shared.FailureLevelTest do
     {:http_error, 404, ""},
     {:http_error, 410},
     # What the owner entered.
+    :endpoint_not_found,
     :unauthorized,
     :forbidden,
     :private_address,

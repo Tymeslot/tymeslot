@@ -38,6 +38,7 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   @missing [:not_found, :meeting_not_found, :gone, :sync_token_expired, :delta_link_expired]
 
   @rejected_setup [
+    :endpoint_not_found,
     :forbidden,
     :invalid_response,
     :malformed_xml,
