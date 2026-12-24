@@ -4,8 +4,8 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   account as restricted.
 
   Enqueued from `Tymeslot.MeetingPayments.ConnectAccounts.apply_account_event/2`
-  only on a transition into a different `disabled_reason` and only after the
-  ordering check (`event.created` > `last_account_event_at`) has passed.
+  only on a transition into a different `disabled_reason`, in the transaction
+  that records it.
 
   Loads the row inside `perform/1` so the email reflects the committed
   account state, even if a follow-up event has already updated the row.

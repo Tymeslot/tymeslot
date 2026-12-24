@@ -3,14 +3,16 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.AccountUpdated do
   Handler for the Stripe `account.updated` Connect event.
 
   Delegates the heavy lifting to `Tymeslot.MeetingPayments.ConnectAccounts.apply_account_event/2`,
-  which owns the out-of-order ordering guard via `last_account_event_at`
-  and the `disabled_reason`/`charges_enabled` reconciliation. The webhook
-  layer unwraps the Stripe envelope, passing the account plus the
+  which owns the ordering via `last_account_event_at` and the
+  `disabled_reason`/`charges_enabled` reconciliation. The webhook layer
+  unwraps the Stripe envelope, passing the account plus the
   **event envelope's** `created` as the ordering timestamp.
 
-  Idempotent by virtue of the timestamp guard inside `apply_account_event/2` —
-  a replayed event carries the same envelope `created` and produces the same
-  end state.
+  A repeated event is dropped before it gets here
+  (`Tymeslot.Payments.Webhooks.Idempotency`). One that does reach it again
+  only sets the same state: an event of the same second as the last one
+  applied is applied, an older one is not, and either way the account is then
+  read afresh.
   """
 
   @behaviour Tymeslot.Payments.Behaviours.WebhookHandler
