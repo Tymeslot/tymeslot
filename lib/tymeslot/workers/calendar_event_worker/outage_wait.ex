@@ -13,7 +13,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWait do
   The owner has to hear of a change that will not land while there is still time
   to make it by hand. A wait that would last past the start of the meeting is
   therefore not begun, and the job goes on to its attempts at once. A meeting
-  that is over has nobody left to tell, and waits like any other.
+  that is over has nobody left to tell, and waits like any other. A wait for the
+  operator, a create's included, is held to the same (`time_for?/2`).
 
   A create keeps its shorter waits: until it lands, the booking is in no
   calendar at all, which its owner should know soon.
@@ -58,7 +59,12 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWait do
     if time_for?(job, seconds), do: {:snooze, seconds}, else: otherwise
   end
 
-  defp time_for?(%Oban.Job{args: %{"meeting_id" => meeting_id}}, seconds) do
+  @doc """
+  Whether a wait of `seconds` ends before the meeting of `job` starts, or no
+  longer has to: the meeting is over, or gone.
+  """
+  @spec time_for?(Oban.Job.t(), pos_integer()) :: boolean()
+  def time_for?(%Oban.Job{args: %{"meeting_id" => meeting_id}}, seconds) do
     now = Clock.utc_now()
 
     case MeetingQueries.get_meeting(meeting_id) do

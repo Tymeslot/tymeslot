@@ -13,7 +13,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   Either way the job snoozes forever unless the worker keeps the count itself.
 
   `executions/1` is that count, and it is what every snooze bound here is
-  measured against, bar one: waits for the operator (`wait_for_operator/1`)
+  measured against, bar one: waits for the operator (`wait_for_operator/2`)
   run to a day and a half, so they are counted apart, in the job's `meta`. They
   use up none of the patience meant for a server that is down, nor the other
   way round.
@@ -35,7 +35,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   @doc """
   How many times Oban has handed `job` to `perform/1`: genuine attempts and
   snoozes alike, but not the runs that ended in a wait for the operator
-  (`wait_for_operator/1`).
+  (`wait_for_operator/2`).
 
   This, not `job.attempt`, is what a snooze loop must measure itself against.
   It is deliberately the same number on either side of Oban 2.24: before it,
@@ -101,10 +101,11 @@ defmodule Tymeslot.Workers.SnoozePolicy do
 
   Each wait is recorded on `job`, whose other waits do not count here, so
   return the snooze as the job's result. One that cannot be recorded could not
-  be bounded, and is `:exhausted`; so is one of a job that is not stored.
+  be bounded, and is `:exhausted`; so is one of a job that is not stored, and
+  one `time_for?` refuses, given its length in seconds.
   """
-  @spec wait_for_operator(Oban.Job.t()) :: outcome()
-  def wait_for_operator(%Oban.Job{meta: meta} = job) do
+  @spec wait_for_operator(Oban.Job.t(), (pos_integer() -> boolean())) :: outcome()
+  def wait_for_operator(%Oban.Job{meta: meta} = job, time_for? \\ fn _seconds -> true end) do
     wait = count(meta, @operator_waits_key) + 1
 
     outcome =
@@ -114,7 +115,8 @@ defmodule Tymeslot.Workers.SnoozePolicy do
         jitter_seconds: 60
       )
 
-    with {:snooze, _seconds} <- outcome,
+    with {:snooze, seconds} <- outcome,
+         {:fits, true} <- {:fits, time_for?.(seconds)},
          {:error, reason} <- record_operator_wait(job, wait) do
       Logger.warning("Failed to record a wait for the operator",
         job_id: job.id,
@@ -123,6 +125,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
 
       :exhausted
     else
+      {:fits, false} -> :exhausted
       _outcome_or_recorded -> outcome
     end
   end

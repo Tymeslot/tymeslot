@@ -11,8 +11,10 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
   @moduletag :calendar
 
   import Mox
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 3]
 
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -91,6 +93,31 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
              run(%{"action" => "update", "meeting_id" => meeting.id}, 0)
   end
 
+  # The provider refuses this deployment's OAuth app, for which the waits grow
+  # to six hours.
+  for {action, status} <- [create: :confirmed, update: :confirmed, delete: :cancelled] do
+    test "nor does a wait for the operator outlast the start: the owner of the #{action} is told" do
+      meeting = booked(minutes: 60, status: unquote(status))
+      fail_writes(:oauth_client_rejected)
+
+      assert {:snooze, seconds} = run_waiting_for_operator(unquote(action), meeting, 3)
+      assert seconds in 2400..2460
+
+      assert {:error, "Calendar server did not recover" <> _rest} =
+               run_waiting_for_operator(unquote(action), meeting, 4)
+
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:error, _reason} =
+               run_waiting_for_operator(unquote(action), meeting, 4, attempt: 5)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+      )
+    end
+  end
+
   # Nobody can be told in time any more, and the calendar is still put right.
   test "a meeting that is over waits in full" do
     meeting = booked(minutes: -24 * 60, status: :cancelled)
@@ -127,6 +154,19 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
     stub(Tymeslot.CalendarMock, :create_event, fn _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, reason} end)
     stub(Tymeslot.CalendarMock, :delete_event, fn _id, _ctx, _opts -> {:error, reason} end)
+  end
+
+  # A wait for the operator is recorded on the job, so the job has to exist.
+  defp run_waiting_for_operator(action, meeting, waited, opts \\ []) do
+    job =
+      persisted_job(
+        CalendarEventWorker,
+        %{"action" => Atom.to_string(action), "meeting_id" => meeting.id},
+        meta: %{"operator_waits" => waited, "snoozed" => waited},
+        unique: false
+      )
+
+    CalendarEventWorker.perform(%{job | attempt: Keyword.get(opts, :attempt, 1)})
   end
 
   defp run(args, waited),

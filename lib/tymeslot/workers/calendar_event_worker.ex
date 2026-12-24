@@ -106,9 +106,10 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   # Every write to this provider is refused until the operator fixes the OAuth
   # app, which takes longer than the bound above allows a server. The refusal
   # itself was reported where it was met; the booking given up on is reported
-  # as one a server never recovered for.
+  # as one a server never recovered for. No wait lasts past the start of the
+  # meeting, when its owner could no longer be told in time.
   defp bound_wait(:wait_for_operator, job) do
-    case SnoozePolicy.wait_for_operator(job) do
+    case SnoozePolicy.wait_for_operator(job, &OutageWait.time_for?(job, &1)) do
       {:snooze, _seconds} = snooze -> snooze
       :exhausted -> {:error, @recovery_exhausted}
     end

@@ -70,7 +70,7 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
-  describe "wait_for_operator/1" do
+  describe "wait_for_operator/2" do
     test "waits longer each time, for over a day in all, then gives up" do
       waits =
         for waited <- 0..10 do
@@ -104,6 +104,15 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     test "does not wait when the wait cannot be recorded, as it could not be bounded" do
       deleted = %Job{id: 9_000_000_000, attempt: 1, meta: %{}}
       assert SnoozePolicy.wait_for_operator(deleted) == :exhausted
+    end
+
+    test "neither waits nor records a wait there is no time for" do
+      job = stored_job(%{"operator_waits" => 1})
+
+      assert SnoozePolicy.wait_for_operator(job, &(&1 < 600)) == :exhausted
+      assert Repo.reload!(job).meta["operator_waits"] == 1
+
+      assert {:snooze, _seconds} = SnoozePolicy.wait_for_operator(job, &(&1 < 700))
     end
 
     defp stored_job(meta) do

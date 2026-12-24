@@ -19,7 +19,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   A provider that refuses this deployment's OAuth app sends for no connected
   account until the operator replaces its secret, which takes a person and
   easily a night. The email waits for that as calendar and video work does
-  (`SnoozePolicy.wait_for_operator/1`, which counts those waits apart too),
+  (`SnoozePolicy.wait_for_operator/2`, which counts those waits apart too),
   rather than being lost to a failure neither the owner nor their guests can do
   anything about.
 
