@@ -109,7 +109,8 @@ defmodule Tymeslot.Integrations.Calendar do
   @doc """
   Whether the user's booking page can offer times, judged by their calendars:
 
-    * `:taking_bookings`: a writable calendar is connected and none refused.
+    * `:taking_bookings`: a writable calendar is connected, and nothing below
+      closes the page.
     * `{:credentials_refused, names}`: an active integration is flagged
       `needs_reauth`, or the system paused one whose provider is read live
       (`SystemPause.effect/1`). The availability read fails closed on a
