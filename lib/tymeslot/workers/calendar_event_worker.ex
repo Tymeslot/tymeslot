@@ -14,7 +14,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   120s and 180s between them. Waiting for a calendar that is down spends none
   of them, and comes first: an update, a replacement and a deletion wait for
   about six hours (`CalendarEventWorker.OutageWait`), a create for as long as
-  its provider's failures ask, up to about two.
+  its provider's failures ask, up to about two. None waits past the start of the
+  meeting.
   """
 
   use Oban.Worker,

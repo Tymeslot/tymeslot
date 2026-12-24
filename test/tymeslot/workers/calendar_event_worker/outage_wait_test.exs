@@ -1,7 +1,8 @@
 defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
   @moduledoc """
   A change to an event already in a calendar waits hours for a calendar that is
-  down, without outlasting the time its owner has to make the change by hand.
+  down, and a new event less, neither outlasting the time its owner has to make
+  the entry by hand.
   """
 
   use Tymeslot.DataCase, async: true
@@ -127,14 +128,42 @@ defmodule Tymeslot.Workers.CalendarEventWorker.OutageWaitTest do
     assert {:snooze, 3600} = run(%{"action" => "delete", "meeting_id" => meeting.id}, 8)
   end
 
+  # Two minutes for an open breaker, ten for an unresponsive server, one for a
+  # failed connection.
+  for {reason, seconds} <- [circuit_open: 120, server_unresponsive: 600, connection_failed: 60] do
+    test "a new booking waits out #{reason}, but not past its start: the owner is told" do
+      fail_writes(unquote(reason))
+
+      later = booked(minutes: 24 * 60)
+      assert {:snooze, unquote(seconds)} = run(create_args(later), 0)
+
+      soon = booked(minutes: 1)
+
+      assert {:error, "Calendar server did not recover" <> _rest} = run(create_args(soon), 0)
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:error, _reason} = perform_job(CalendarEventWorker, create_args(soon), attempt: 5)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{
+          "action" => "send_calendar_sync_error",
+          "change" => "create",
+          "meeting_id" => soon.id
+        }
+      )
+    end
+  end
+
   test "a new booking keeps its own retries" do
     meeting = booked(minutes: 24 * 60)
 
     fail_writes(:server_error)
 
-    assert {:error, :server_error} =
-             run(%{"action" => "create", "meeting_id" => meeting.id}, 0)
+    assert {:error, :server_error} = run(create_args(meeting), 0)
   end
+
+  defp create_args(meeting), do: %{"action" => "create", "meeting_id" => meeting.id}
 
   defp booked(attrs) do
     {minutes, attrs} = Keyword.pop!(attrs, :minutes)
