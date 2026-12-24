@@ -105,6 +105,25 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload do
   end
 
   @doc """
+  The path of the account's own event `event_id`, or, with a calendar in
+  `config`, of the event in that calendar: one shared with the account, or
+  one the event was moved to.
+
+  Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
+  reach the path unescaped.
+  """
+  @spec event_path(String.t(), map()) :: String.t()
+  def event_path(event_id, config \\ %{})
+
+  def event_path(event_id, %{calendar_event_calendar_id: calendar_id})
+      when is_binary(calendar_id) and calendar_id != "",
+      do: "/me/calendars/#{segment(calendar_id)}/events/#{segment(event_id)}"
+
+  def event_path(event_id, _config), do: "/me/events/#{segment(event_id)}"
+
+  defp segment(id), do: URI.encode(id, &URI.char_unreserved?/1)
+
+  @doc """
   The Teams join link on a Graph event, or `nil` when the event has none.
   """
   @spec join_url(map()) :: String.t() | nil

@@ -264,7 +264,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
              }
     end
 
-    test "reports an event already gone as not found" do
+    test "says it cannot tell when it has no UID to look for a missing event by" do
       config = valid_config()
 
       expect(TeamsOAuthHelperMock, :validate_token, fn ^config -> {:ok, :valid} end)
@@ -277,7 +277,8 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProviderEventsTest do
          }}
       end)
 
-      assert {:error, :meeting_not_found} = TeamsProvider.update_meeting_room("gone", config)
+      assert {:error, :meeting_unaccounted_for} =
+               TeamsProvider.update_meeting_room("gone", config)
     end
 
     test "flags the integration as needs_reauth on a 401 from Graph" do

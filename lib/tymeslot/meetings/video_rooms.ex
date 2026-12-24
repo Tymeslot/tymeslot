@@ -359,6 +359,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
        Map.merge(join_url_attrs, %{
          meeting_url: meeting_url,
          video_room_id: room_id,
+         video_room_ical_uid: Map.get(meeting_context.room_data, :ical_uid),
          video_provider: provider_string(meeting_context.provider_type),
          video_room_enabled: true,
          video_room_created_at: DateTime.utc_now(),

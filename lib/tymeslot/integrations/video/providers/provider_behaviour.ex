@@ -140,7 +140,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderBehaviour do
     - room_id: Provider-specific identifier returned by `create_meeting_room/1`.
     - config: The same provider config used to create the room, merged with
       the new meeting attributes (`meeting_topic`, `meeting_start_time`,
-      `meeting_end_time`).
+      `meeting_end_time`), and with `room_ical_uid` where the room has one
+      (`Tymeslot.Integrations.Video.RoomData`).
 
   Note: callers invoke `Rooms.update_meeting_room/2` with `:topic`,
   `:start_time`, and `:end_time` opts. The `Rooms` layer renames these to
@@ -151,7 +152,10 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderBehaviour do
   Providers that don't have a server-side meeting object (e.g. Google Meet,
   MiroTalk, Custom) should return `:ok` without performing any action.
 
-  Returns `:ok` on success or `{:error, reason}` on failure.
+  Returns `:ok` on success or `{:error, reason}` on failure. Two reasons
+  are acted on: `:meeting_not_found` when the account does not hold the room,
+  so the booking gets another, and `:meeting_unaccounted_for` when the room
+  was not found but may well exist, so it is kept and the host is asked.
   """
   @callback update_meeting_room(room_id :: String.t(), config :: map()) ::
               :ok | {:error, any()}
@@ -161,7 +165,8 @@ defmodule Tymeslot.Integrations.Video.Providers.ProviderBehaviour do
 
   ## Parameters
     - room_id: Provider-specific identifier returned by `create_meeting_room/1`.
-    - config: The same provider config used to create the room.
+    - config: The same provider config used to create the room, with
+      `room_ical_uid` as for `update_meeting_room/2`.
 
   As with `update_meeting_room/2`, providers without a server-side meeting
   object return `:ok`. A "not found" response from the provider should also

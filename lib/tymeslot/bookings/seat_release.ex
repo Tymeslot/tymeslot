@@ -471,6 +471,7 @@ defmodule Tymeslot.Bookings.SeatRelease do
       provider_event_id: nil,
       meeting_url: nil,
       video_room_id: nil,
+      video_room_ical_uid: nil,
       video_provider: nil,
       organizer_video_url: nil,
       attendee_video_url: nil,

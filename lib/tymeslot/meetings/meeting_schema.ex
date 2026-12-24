@@ -65,6 +65,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           cancel_url: String.t() | nil,
           meeting_url: String.t() | nil,
           video_room_id: String.t() | nil,
+          video_room_ical_uid: String.t() | nil,
           video_provider: String.t() | nil,
           organizer_video_url: String.t() | nil,
           attendee_video_url: String.t() | nil,
@@ -250,6 +251,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
 
     # Video room integration
     field(:video_room_id, :string)
+    # Set for a room that is a calendar event of its own (`RoomData`).
+    field(:video_room_ical_uid, :string)
     # Retained independently of `video_integration_id` so a meeting still knows
     # where its room lives after the integration is deleted and the foreign key
     # nulls the link.
@@ -459,6 +462,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :cancel_url,
     :meeting_url,
     :video_room_id,
+    :video_room_ical_uid,
     :video_provider,
     :organizer_video_url,
     :attendee_video_url,

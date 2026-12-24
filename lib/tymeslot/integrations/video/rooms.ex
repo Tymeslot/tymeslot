@@ -180,6 +180,7 @@ defmodule Tymeslot.Integrations.Video.Rooms do
 
   ## Optional opts
     - `:topic`, `:start_time`, `:end_time` — new meeting attributes
+    - `:room_ical_uid`: the room's iCalendar UID, where it has one (`RoomData`)
   """
   @spec update_meeting_room(pos_integer() | nil, keyword()) :: :ok | {:error, any()}
   def update_meeting_room(user_id, opts) do
@@ -204,12 +205,19 @@ defmodule Tymeslot.Integrations.Video.Rooms do
   ## Required opts
     - `:integration_id` — the video integration that owns the room
     - `:room_id` — provider-specific room identifier
+
+  ## Optional opts
+    - `:room_ical_uid`: the room's iCalendar UID, where it has one (`RoomData`)
   """
   @spec delete_meeting_room(pos_integer() | nil, keyword()) :: :ok | {:error, any()}
   def delete_meeting_room(user_id, opts) do
     with {:ok, room_id} <- fetch_required_opt(opts, :room_id),
          {:ok, provider_type, config} <- get_provider_config(user_id, opts) do
-      ProviderAdapter.delete_meeting_room(provider_type, room_id, config)
+      ProviderAdapter.delete_meeting_room(
+        provider_type,
+        room_id,
+        maybe_put(config, :room_ical_uid, Keyword.get(opts, :room_ical_uid))
+      )
     end
   end
 
@@ -223,6 +231,7 @@ defmodule Tymeslot.Integrations.Video.Rooms do
 
   defp merge_meeting_attrs(config, opts) do
     config
+    |> maybe_put(:room_ical_uid, Keyword.get(opts, :room_ical_uid))
     |> maybe_put(:meeting_topic, Keyword.get(opts, :topic))
     |> maybe_put(:meeting_start_time, Keyword.get(opts, :start_time))
     |> maybe_put(:meeting_end_time, Keyword.get(opts, :end_time))

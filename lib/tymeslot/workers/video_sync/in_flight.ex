@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.VideoSync.InFlight do
   """
 
   alias Tymeslot.Infrastructure.HTTPClient
+  alias Tymeslot.Integrations.Video.Providers.TeamsProvider.MovedEvent
   alias Tymeslot.Jobs
   alias Tymeslot.Workers.SnoozePolicy
 
@@ -58,11 +59,13 @@ defmodule Tymeslot.Workers.VideoSync.InFlight do
   @spec max_waits() :: pos_integer()
   def max_waits, do: ceil(longest_change_ms() / 1000 / @wait_seconds)
 
-  # The slowest change is Zoom's: it refreshes an expired token, is refused
-  # all the same, refreshes once more and writes again.
+  # The slowest changes: Zoom refreshes an expired token, is refused all the
+  # same, refreshes once more and writes again; Teams refreshes once, does not
+  # find its event, looks for it and writes again.
   defp longest_change_ms do
     2 * HTTPClient.request_budget_ms(:post) +
-      2 * max(HTTPClient.request_budget_ms(:patch), HTTPClient.request_budget_ms(:delete))
+      2 * max(HTTPClient.request_budget_ms(:patch), HTTPClient.request_budget_ms(:delete)) +
+      MovedEvent.budget_ms()
   end
 
   # The args every job for the room carries. A released room is no longer the

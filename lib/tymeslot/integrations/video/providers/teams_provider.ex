@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
   alias Tymeslot.Integrations.Video.Providers.OAuthRoom
   alias Tymeslot.Integrations.Video.Providers.ProviderBehaviour
+  alias Tymeslot.Integrations.Video.Providers.TeamsProvider.MovedEvent
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Payload
   alias Tymeslot.Integrations.Video.Providers.TeamsProvider.Reauth
   alias Tymeslot.Integrations.Video.RoomData
@@ -78,6 +79,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
         room_data = %RoomData{
           room_id: meeting["id"],
           meeting_url: meeting["joinUrl"],
+          ical_uid: meeting["iCalUId"],
           provider_data: %{
             join_web_url: meeting["joinWebUrl"],
             video_teleconference_id: meeting["videoTeleconferenceId"],
@@ -134,31 +136,36 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   Only a room that is an event of its own reaches this. One attached to the
   booking's calendar event moves with that event, through calendar sync
   (`Tymeslot.Workers.VideoSyncWorker` leaves it alone).
+
+  An event no longer known by its id is looked for by its iCalendar UID
+  (`MovedEvent`), `:room_ical_uid` in `config`, and moved where it is found.
+  Its new id is not reported back: the UID finds it every time.
+  `{:error, :meeting_not_found}` therefore means that it was looked for in
+  vain, and `{:error, :meeting_unaccounted_for}` that it may still exist, as
+  for a room made before its UID was kept.
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def update_meeting_room(room_id, config) when is_binary(room_id) do
     with {:ok, :valid} <- Reauth.validate_scope(config),
          {:ok, window} <- Payload.event_window(config),
          {:ok, token} <- get_access_token(config) do
-      :patch
-      |> graph_request(token, event_path(room_id), Payload.event_fields(window))
-      |> handle_room_write(config)
+      write_room(:patch, token, room_id, Payload.event_fields(window), config)
     end
   end
 
   @doc """
   Deletes a room's event, so a cancelled booking's Teams meeting does not
-  linger in the organiser's calendar. An event already gone answers
-  `{:error, :meeting_not_found}`, which `ProviderAdapter` turns into `:ok`.
+  linger in the organiser's calendar. One moved to another calendar is found
+  as `update_meeting_room/2` finds it. An event already gone, or that nothing
+  can find, answers `{:error, :meeting_not_found}`, which `ProviderAdapter`
+  turns into `:ok`.
   """
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def delete_meeting_room(room_id, config) when is_binary(room_id) do
     with {:ok, :valid} <- Reauth.validate_scope(config),
-         {:ok, token} <- get_access_token(config) do
-      :delete
-      |> graph_request(token, event_path(room_id), nil)
-      |> handle_room_write(config)
-    end
+         {:ok, token} <- get_access_token(config),
+         {:error, :meeting_unaccounted_for} <- write_room(:delete, token, room_id, nil, config),
+         do: {:error, :meeting_not_found}
   end
 
   @doc """
@@ -342,7 +349,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # meeting is `{:error, :no_online_meeting}`, and one that could not be read
   # is the read's error.
   defp attach_to_calendar_event(token, event_id, config) do
-    path = event_path(event_id, config)
+    path = Payload.event_path(event_id, config)
     adopt = Map.get(config, :adopt_calendar_meeting)
 
     result =
@@ -406,10 +413,26 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
     end
   end
 
-  # A room's later writes (a reschedule, a cancellation) only need to land: a
-  # 404 is the room already gone, which a delete counts as done.
-  defp handle_room_write(response, config),
-    do: write_result(response, config, custom: &room_write_status/1)
+  # A room's later writes (a reschedule, a cancellation) only need to land,
+  # wherever its event is by now.
+  defp write_room(method, token, room_id, body, config) do
+    with {:error, :meeting_not_found} <-
+           write_event(method, token, Payload.event_path(room_id), body, config),
+         {:ok, moved} <- MovedEvent.find(token, config[:room_ical_uid]) do
+      path =
+        Payload.event_path(moved.event_id, %{calendar_event_calendar_id: moved.calendar_id})
+
+      # Found a moment ago, so this 404 is no proof either: look again later.
+      with {:error, :meeting_not_found} <- write_event(method, token, path, body, config),
+           do: {:error, :moved_event_not_found}
+    end
+  end
+
+  defp write_event(method, token, path, body, config) do
+    method
+    |> graph_request(token, path, body)
+    |> write_result(config, custom: &room_write_status/1)
+  end
 
   defp room_write_status({:ok, %{status: status}}) when status in 200..299, do: :ok
   defp room_write_status({:ok, %{status: 404}}), do: {:error, :meeting_not_found}
@@ -435,6 +458,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
         {:ok,
          %{
            "id" => event["id"],
+           "iCalUId" => if(owner == :own_event, do: event["iCalUId"]),
            "joinUrl" => join_url,
            "joinWebUrl" => join_url,
            "videoTeleconferenceId" => nil,
@@ -458,7 +482,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   defp delete_orphaned_event(_token, nil), do: :ok
 
   defp delete_orphaned_event(token, event_id) do
-    response = graph_request(:delete, token, event_path(event_id), nil)
+    response = graph_request(:delete, token, Payload.event_path(event_id), nil)
 
     case ApiResponse.handle_tagged(
            response,
@@ -492,20 +516,6 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
 
   defp encode_body(nil), do: ""
   defp encode_body(body), do: Jason.encode!(body)
-
-  # Graph ids are base64-like and may carry `/`, `+` or `=`, which must not
-  # reach the path unescaped.
-  defp event_path(event_id), do: "/me/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
-
-  # The booking's or grid event's own event, through the calendar shared with
-  # the account that holds it, if it is in one.
-  defp event_path(event_id, %{calendar_event_calendar_id: calendar_id})
-       when is_binary(calendar_id) and calendar_id != "",
-       do:
-         "/me/calendars/#{URI.encode(calendar_id, &URI.char_unreserved?/1)}" <>
-           "/events/#{URI.encode(event_id, &URI.char_unreserved?/1)}"
-
-  defp event_path(event_id, _config), do: event_path(event_id)
 
   defp graph_headers(token), do: [HttpAuth.bearer(token), {"Content-Type", "application/json"}]
 

@@ -322,7 +322,12 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   @spec release_unattached_room(MeetingSchema.t(), map()) :: :ok
   def release_unattached_room(meeting, %{video_room_id: room_id} = video_room_attrs)
       when is_binary(room_id) do
-    room = %{meeting | video_room_id: room_id, video_provider: video_room_attrs.video_provider}
+    room = %{
+      meeting
+      | video_room_id: room_id,
+        video_room_ical_uid: video_room_attrs[:video_room_ical_uid],
+        video_provider: video_room_attrs.video_provider
+    }
 
     case VideoRoomRelease.release(room) do
       {:ok, _status} ->

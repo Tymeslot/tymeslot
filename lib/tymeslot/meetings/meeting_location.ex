@@ -26,6 +26,7 @@ defmodule Tymeslot.Meetings.MeetingLocation do
   def without_room(meeting),
     do: %{
       video_room_id: nil,
+      video_room_ical_uid: nil,
       video_room_enabled: false,
       video_room_not_found_at: nil,
       organizer_video_url: nil,

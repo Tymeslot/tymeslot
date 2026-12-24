@@ -164,6 +164,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         "action" => "release",
         "meeting_id" => meeting_id,
         "room_id" => room_id,
+        "room_ical_uid" => Map.get(meeting, :video_room_ical_uid),
         "video_provider" => meeting.video_provider,
         "video_integration_id" => meeting.video_integration_id,
         "organizer_user_id" => meeting.organizer_user_id
@@ -406,27 +407,32 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     result =
       Video.update_meeting_room(
         target.user_id,
-        [integration_id: integration_id, room_id: target.room_id] ++ Target.changes(target)
+        room_opts(target, integration_id) ++ Target.changes(target)
       )
 
-    # A delete never sees this: `ProviderAdapter` counts a room already gone
-    # as deleted.
-    if result == {:error, :meeting_not_found},
-      do: Target.not_found(target, integration_id),
-      else: handle_result(result, "update", target, job)
+    # A delete sees neither of the first two: `ProviderAdapter` counts a room
+    # already gone as deleted.
+    case result do
+      {:error, :meeting_not_found} -> Target.not_found(target, integration_id)
+      {:error, :meeting_unaccounted_for} -> Target.unaccounted_for(target)
+      _other -> handle_result(result, "update", target, job)
+    end
   end
 
   # A release is the same provider call as a delete; only what happens to the
   # local record afterwards differs (see `Target.clear/1`).
   defp perform_action(action, target, integration_id, job) when action in @removals do
-    result =
-      Video.delete_meeting_room(target.user_id,
-        integration_id: integration_id,
-        room_id: target.room_id
-      )
-
-    handle_result(result, action, target, job)
+    target.user_id
+    |> Video.delete_meeting_room(room_opts(target, integration_id))
+    |> handle_result(action, target, job)
   end
+
+  defp room_opts(target, integration_id),
+    do: [
+      integration_id: integration_id,
+      room_id: target.room_id,
+      room_ical_uid: target.room_ical_uid
+    ]
 
   # `ProviderAdapter` treats a missing remote meeting as deleted, so a delete
   # and the idempotent not-found case both arrive here as :ok. Anything else
