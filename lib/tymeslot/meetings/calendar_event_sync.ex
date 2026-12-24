@@ -19,6 +19,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   (`Tymeslot.Workers.CalendarEventWorker`) maps to a retry/error outcome:
 
     * `:ok`
+    * `:skipped`: nothing was written, since the meeting no longer asks for it
     * `{:error, error_type}` — an error category the worker classifies for retry
 
   The worker owns the *when* (Oban dispatch, timeouts, backoff, retry
@@ -71,7 +72,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   The `attempt` count is used only to decide whether a persistent failure should
   trigger an owner notification.
   """
-  @spec create(term(), pos_integer()) :: :ok | {:error, term()}
+  @spec create(term(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def create(meeting_id, attempt) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
@@ -113,7 +114,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   provider reports it no longer exists. Does nothing for a meeting that no
   longer expects an event.
   """
-  @spec update(term(), pos_integer()) :: :ok | {:error, term()}
+  @spec update(term(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def update(meeting_id, _attempt) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
@@ -137,7 +138,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       meeting_id: meeting_id
     )
 
-    :ok
+    :skipped
   end
 
   defp update_event_for_meeting(meeting, meeting_id) do
@@ -178,10 +179,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   @doc """
   Deletes the calendar event for the given meeting.
 
-  Treats a missing meeting, a missing calendar integration, and an
-  already-deleted remote event as success (idempotent deletion).
+  An already-deleted remote event counts as deleted. Without a meeting or a
+  calendar integration there is nothing to delete, and a meeting that expects
+  an event again keeps it.
   """
-  @spec delete(term(), pos_integer()) :: :ok | {:error, term()}
+  @spec delete(term(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def delete(meeting_id, _attempt) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, %{calendar_integration_id: nil} = meeting} ->
@@ -191,7 +193,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
           meeting_id: meeting_id
         )
 
-        :ok
+        :skipped
 
       {:ok, meeting} ->
         ErrorTracking.put_context(user_id: meeting.organizer_user_id)
@@ -206,7 +208,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
             meeting_id: meeting_id
           )
 
-          :ok
+          :skipped
         else
           Logger.info("Deleting calendar event",
             meeting_id: meeting_id,
@@ -219,12 +221,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         end
 
       {:error, :not_found} ->
-        # Meeting doesn't exist, but deletion can still succeed
-        Logger.info("Meeting not found but proceeding with calendar deletion",
-          meeting_id: meeting_id
-        )
-
-        :ok
+        Logger.info("Meeting not found, skipping calendar deletion", meeting_id: meeting_id)
+        :skipped
     end
   end
 

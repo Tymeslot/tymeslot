@@ -135,7 +135,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
 
       expect(Tymeslot.CalendarMock, :delete_event, fn "replacement-event", _ctx, _opts -> :ok end)
 
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
 
@@ -177,7 +177,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
       {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
 
       # Any calendar call would fail the test: none is expected.
-      assert :ok = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+      assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
   end

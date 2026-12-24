@@ -50,7 +50,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   A Google event is not replaced: its Meet conference is taken off in place
   (`Tymeslot.Meetings.CalendarEventConference`).
   """
-  @spec replace(term(), String.t(), pos_integer()) :: :ok | {:error, term()}
+  @spec replace(term(), String.t(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def replace(meeting_id, event_id, attempt) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
@@ -110,7 +110,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
       meeting_id: meeting.id
     )
 
-    :ok
+    :skipped
   end
 
   defp run_replacement_step(:delete, meeting, event_id, _attempt),

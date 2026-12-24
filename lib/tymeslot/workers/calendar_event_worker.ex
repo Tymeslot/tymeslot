@@ -260,6 +260,10 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         tidy_after_write(job)
         {:ok, nil}
 
+      # Nothing was written, so a write another job queued is still to be made.
+      :skipped ->
+        {:ok, nil}
+
       {:error, reason} ->
         handle_failure(reason, nil, job)
 
@@ -317,7 +321,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         QueueWiring.clear(meeting, nil)
         maybe_invalidate_availability_cache(action, meeting)
 
-      # A deletion counts a meeting that is already gone as done.
+      # Its event is gone too, so nothing is left behind.
       {:error, :not_found} when action == "delete" ->
         :ok
 

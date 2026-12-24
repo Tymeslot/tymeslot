@@ -194,6 +194,50 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
       assert cache_row.sync_state == "locally_deleted"
     end
 
+    # The update waited out an outage the cancellation's delete met too.
+    test "an update of a booking cancelled since leaves its queued delete to be made" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario_with_paths()
+      {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
+
+      expect(Tymeslot.CalendarMock, :delete_event, fn _uid, _meeting, _opts ->
+        {:error, :server_error}
+      end)
+
+      assert {:snooze, 60} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "delete",
+                 "meeting_id" => meeting.id
+               })
+
+      assert :ok =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "update",
+                 "meeting_id" => meeting.id
+               })
+
+      assert {:ok, %{sync_state: "locally_deleted"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+    end
+
+    test "a delete of a booking that takes place again leaves its queued update to be made" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :update_event, fn _uid, _data, _meeting ->
+        {:error, :server_error}
+      end)
+
+      for {action, result} <- [{"update", {:snooze, 60}}, {"delete", :ok}] do
+        assert result ==
+                 perform_job(CalendarEventWorker, %{
+                   "action" => action,
+                   "meeting_id" => meeting.id
+                 })
+      end
+
+      assert {:ok, %{sync_state: "locally_modified"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+    end
+
     test "provider-success + mapping-persistence failure surfaces as {:error, _}" do
       # The provider has created the event on its side and returned a UID,
       # but MeetingQueries.update_meeting then fails — a silent `:ok` here

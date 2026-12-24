@@ -16,7 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   `tag/3` and `clear/2` are idempotent. Calling `tag/3` twice results in
   one cache row with the most recent `sync_state`. Calling `clear/2`
   when the row is already `synced` (or absent) is a no-op. This lets the
-  worker call `clear/2` unconditionally on success without checking
+  worker call `clear/2` after every write that succeeds without checking
   prior state.
 
   ## Semantics of each action

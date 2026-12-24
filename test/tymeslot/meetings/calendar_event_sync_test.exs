@@ -266,11 +266,11 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       meeting = insert(:meeting, calendar_integration_id: nil)
 
       # delete_event must NOT be called — no expectation set, verify_on_exit! enforces it.
-      assert :ok = CalendarEventSync.delete(meeting.id, 1)
+      assert :skipped = CalendarEventSync.delete(meeting.id, 1)
     end
 
-    test "succeeds even if the meeting does not exist (graceful degradation)" do
-      assert :ok = CalendarEventSync.delete(UUID.generate(), 1)
+    test "has nothing to delete when the meeting does not exist" do
+      assert :skipped = CalendarEventSync.delete(UUID.generate(), 1)
     end
 
     test "skips deletion when the meeting has become live again since the job was scheduled" do
@@ -288,7 +288,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       {:ok, _meeting} = MeetingQueries.update_meeting(meeting, %{reschedule_requested_at: nil})
 
       # delete_event must NOT be called — no expectation set, verify_on_exit! enforces it.
-      assert :ok = CalendarEventSync.delete(meeting.id, 1)
+      assert :skipped = CalendarEventSync.delete(meeting.id, 1)
     end
   end
 
