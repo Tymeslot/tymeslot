@@ -3,7 +3,7 @@ defmodule Mix.Tasks.Tymeslot.StripUploadMetadata do
   Strips location, capture time and device metadata from every image and
   video already in the upload directory.
 
-  A one-off for uploads stored before metadata was stripped on upload; see
+  For uploads stored by a release that did not strip them, or stripped less; see
   `Tymeslot.Media.UploadMetadataSweep`. Safe to re-run.
 
   ## Usage

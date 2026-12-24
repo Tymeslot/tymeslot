@@ -11,28 +11,32 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
     * `Attachments`: embedded files, such as cover art;
     * `Title` and `DateUTC` in the segment `Info`: the recording's name and
       the time it was made;
+    * every track that is neither picture nor sound, and its data
+      (`Tymeslot.Media.VideoMetadata.Webm.Track`);
     * `CRC-32`: a checksum over its parent, which voiding a sibling would
       falsify. An element without one is valid.
 
-  The walk is flat: it steps into the `Segment` and its `Info`, and into any
-  element of unknown size, and over everything else. Browsers recording with
-  `MediaRecorder` write the segment and every cluster with an unknown size,
-  which ends wherever the next element that cannot be its child begins, so
-  stepping into a cluster and carrying on at the same level reads it
+  The walk is flat: it steps into the `Segment`, its `Info` and its `Tracks`,
+  and into any element of unknown size, and over everything else. Browsers
+  recording with `MediaRecorder` write the segment and every cluster with an
+  unknown size, which ends wherever the next element that cannot be its child
+  begins, so stepping into a cluster and carrying on at the same level reads it
   correctly. Matroska element IDs are unique across levels, so an ID matched
-  this way can only be the element it names.
+  this way can only be the element it names. Only a file with a track to remove
+  is walked a second time, through every cluster.
   """
-
-  import Bitwise
 
   alias Tymeslot.Media.VideoMetadata
   alias Tymeslot.Media.VideoMetadata.Walk
+  alias Tymeslot.Media.VideoMetadata.Webm.Element
+  alias Tymeslot.Media.VideoMetadata.Webm.Track
 
   @segment 0x18538067
   @info 0x1549A966
-  @void 0xEC
+  @tracks 0x1654AE6B
+  @track_entry 0xAE
 
-  @descend [@segment, @info]
+  @descend [@segment, @info, @tracks]
   @neutralise [
     # Tags
     0x1254C367,
@@ -46,39 +50,58 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
     0xBF
   ]
 
-  # The longest element header: a 4-byte ID and an 8-byte size.
-  @max_header_bytes 12
-
   @doc """
-  Returns the patches that remove the metadata from a file of `size` bytes,
-  `{:error, :malformed}` when its elements do not exactly fill it, or
-  `{:error, :too_many_elements}` when it is over the bounds of
-  `Tymeslot.Media.VideoMetadata.Walk`.
+  Returns the patches that remove the metadata from a file of `size` bytes, in
+  the order to apply them, `{:error, :malformed}` when its elements do not
+  exactly fill it, or `{:error, :too_many_elements}` when it is over the bounds
+  of `Tymeslot.Media.VideoMetadata.Walk`.
   """
   @spec patches(VideoMetadata.reader(), non_neg_integer()) ::
           {:ok, [VideoMetadata.patch()]} | {:error, :malformed | :too_many_elements | term()}
-  def patches(read, size), do: scan(read, 0, size, Walk.new())
+  def patches(read, size) do
+    with {:ok, tracks, walk} <- scan(read, 0, size, [], Walk.new()),
+         {:ok, walk} <- remove_blocks(read, size, tracks, walk),
+         do: {:ok, walk.patches}
+  end
 
-  defp scan(_read, position, size, walk) when position == size, do: {:ok, walk.patches}
+  # The blocks are recorded last, so voided first: the track entry is the only
+  # record of which blocks to remove, and a strip cut short before it is voided
+  # can be run again.
+  defp remove_blocks(read, size, tracks, walk) do
+    case Enum.split_with(tracks, & &1.kept?) do
+      {_kept, []} -> {:ok, walk}
+      {kept, removed} -> Track.remove_blocks(read, size, removed, kept, walk)
+    end
+  end
 
-  defp scan(read, position, size, walk) do
+  defp scan(_read, position, size, tracks, walk) when position == size, do: {:ok, tracks, walk}
+
+  defp scan(read, position, size, tracks, walk) do
     with {:ok, walk} <- Walk.step(walk),
-         {:ok, id, header_length, data_size} <- element_header(read, position, size) do
+         {:ok, id, header_length, data_size} <- Element.header(read, position, size) do
       payload = position + header_length
 
       case element_action(id, data_size) do
         :descend ->
-          scan(read, payload, size, walk)
+          scan(read, payload, size, tracks, walk)
+
+        :track ->
+          entry_end = payload + data_size
+
+          with {:ok, track, walk} <- Track.read(read, payload, entry_end, walk),
+               {:ok, walk} <- void_unless(track.kept?, position, entry_end, walk) do
+            scan(read, entry_end, size, [track | tracks], walk)
+          end
 
         :neutralise ->
           element_end = payload + data_size
 
-          with {:ok, walk} <- Walk.remove(walk, void(position, element_end)) do
-            scan(read, element_end, size, walk)
+          with {:ok, walk} <- Walk.remove(walk, Element.void(position, element_end)) do
+            scan(read, element_end, size, tracks, walk)
           end
 
         :skip ->
-          scan(read, payload + data_size, size, walk)
+          scan(read, payload + data_size, size, tracks, walk)
 
         :malformed ->
           {:error, :malformed}
@@ -87,81 +110,15 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
   end
 
   defp element_action(id, _data_size) when id in @descend, do: :descend
-  defp element_action(id, :unknown) when id in @neutralise, do: :malformed
+
+  defp element_action(id, :unknown) when id in [@track_entry | @neutralise], do: :malformed
+  defp element_action(@track_entry, _data_size), do: :track
   defp element_action(id, _data_size) when id in @neutralise, do: :neutralise
   defp element_action(_id, :unknown), do: :descend
   defp element_action(_id, _data_size), do: :skip
 
-  defp element_header(read, position, size) do
-    case read.(position, @max_header_bytes) do
-      {:ok, bytes} -> parse_header(bytes, position, size)
-      :eof -> {:error, :malformed}
-      {:error, reason} -> {:error, reason}
-    end
-  end
+  defp void_unless(true, _start, _element_end, walk), do: {:ok, walk}
 
-  # An ID is a variable-length integer read with its length marker kept; a
-  # size is one read with the marker removed, all value bits set meaning
-  # "unknown".
-  defp parse_header(bytes, position, size) do
-    with {:ok, id_length} <- vint_length(bytes, 4),
-         <<id::size(^id_length * 8), size_bytes::binary>> <- bytes,
-         {:ok, size_length} <- vint_length(size_bytes, 8),
-         <<raw_size::size(^size_length * 8), _rest::binary>> <- size_bytes do
-      header_length = id_length + size_length
-      data_size = data_size(raw_size, size_length)
-      checked_header(id, header_length, data_size, position, size)
-    else
-      _malformed -> {:error, :malformed}
-    end
-  end
-
-  # The length is one more than the number of leading zero bits in the first
-  # byte: 0b1xxxxxxx is one byte long, 0b01xxxxxx two, and so on.
-  defp vint_length(<<first, _rest::binary>>, max_length) do
-    case Enum.find(1..max_length, &(first >= 0x100 >>> &1)) do
-      nil -> {:error, :malformed}
-      length -> {:ok, length}
-    end
-  end
-
-  defp vint_length(<<>>, _max_length), do: {:error, :malformed}
-
-  defp data_size(raw_size, length) do
-    value_bits = length * 7
-    value = raw_size &&& (1 <<< value_bits) - 1
-
-    if value == (1 <<< value_bits) - 1, do: :unknown, else: value
-  end
-
-  defp checked_header(id, header_length, :unknown, position, size)
-       when position + header_length <= size,
-       do: {:ok, id, header_length, :unknown}
-
-  defp checked_header(id, header_length, data_size, position, size)
-       when is_integer(data_size) and position + header_length + data_size <= size,
-       do: {:ok, id, header_length, data_size}
-
-  defp checked_header(_id, _header_length, _data_size, _position, _size),
-    do: {:error, :malformed}
-
-  # A Void element covering exactly `start..element_end`: the one-byte Void ID,
-  # then a size written in the fewest bytes that make the lengths add up, then
-  # zeros.
-  defp void(start, element_end) do
-    total = element_end - start
-    header = <<@void>> <> void_size(total)
-
-    [{start, header}, {start + byte_size(header), {:zeros, total - byte_size(header)}}]
-  end
-
-  defp void_size(total) do
-    size_length =
-      Enum.find(1..8, fn length ->
-        value = total - 1 - length
-        value >= 0 and value < (1 <<< (length * 7)) - 1
-      end)
-
-    <<0::size(size_length - 1), 1::1, total - 1 - size_length::size(size_length * 7)>>
-  end
+  defp void_unless(false, start, element_end, walk),
+    do: Walk.remove(walk, Element.void(start, element_end))
 end

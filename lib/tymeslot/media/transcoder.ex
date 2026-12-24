@@ -320,12 +320,16 @@ defmodule Tymeslot.Media.Transcoder do
     # ffmpeg copies the source's metadata into its output by default, so
     # without `-map_metadata -1` a variant would republish the location and
     # capture time the upload was stripped of.
+    # It also picks a subtitle track to carry over when the source has one,
+    # which is where some cameras write their position: only the picture is
+    # mapped, and subtitles and data are refused as well as sound.
     # `-nostdin`: nothing is ever typed at it, and an ffmpeg that reads stdin
     # can stop to wait for input that never comes.
     base_args =
       ["-nostdin"] ++
         @input_limits ++
-        ["-i", source, "-y", "-an", "-map_metadata", "-1", "-map_chapters", "-1"]
+        ["-i", source, "-y", "-map", "0:v:0", "-an", "-sn", "-dn"] ++
+        ["-map_metadata", "-1", "-map_chapters", "-1"]
 
     codec_args =
       case format do
