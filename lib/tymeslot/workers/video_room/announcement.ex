@@ -10,7 +10,8 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
     * `:created`, a new booking. For a solo meeting `Events.meeting_created/1`
       claims the event once per meeting, so a late room after the fallback
       announcement, or a second job for the same meeting, can never announce
-      it twice. A group meeting instead releases each live seat's own
+      it twice. A booking moved meanwhile has had its claim taken by the move,
+      whose notice tells everyone (`Events.take_over_announcement/1`). A group meeting instead releases each live seat's own
       confirmation email, whose jobs are uniqued per seat, so re-releasing
       them is likewise a no-op in the common case (see
       `Events.announce_video_room_outcome/1`).

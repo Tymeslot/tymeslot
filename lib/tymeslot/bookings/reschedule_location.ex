@@ -132,10 +132,12 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   integration without one, handing it the reschedule's announcement.
 
   That is a meeting the reschedule moved onto a new video integration, and
-  equally one whose room was still on its way when the reschedule came: an
-  earlier job owes the announcement of the time it was booked or rescheduled
-  to, which this reschedule makes stale, so that job drops it
-  (`Tymeslot.Workers.VideoRoom.Announcement.deliver/3`). Sent from here, the
+  equally one whose room was still on its way when the reschedule came. The
+  job making that room then holds an announcement this one replaces: a
+  reschedule's, which that job drops as stale
+  (`Tymeslot.Workers.VideoRoom.Announcement.deliver/3`), or the booking's own,
+  which the reschedule has already taken over
+  (`Tymeslot.Notifications.Events.take_over_announcement/1`). Sent from here, the
   email would go out before the room exists and carry no link, so it is
   handed to a job of its own; whichever job creates the room, the other finds
   it attached and announces with the link.

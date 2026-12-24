@@ -112,6 +112,35 @@ defmodule Tymeslot.Notifications.Events do
     end
   end
 
+  @doc """
+  Takes over the announcement of a confirmed booking that moves before it was
+  announced, while the job making its video room still holds that
+  announcement (`Tymeslot.Workers.VideoRoom.Announcement`). The notice of
+  the move tells its people all a confirmation would, and a confirmation
+  beside it would name the new time as if nothing had moved.
+
+  Claims the announcement, so that the job raises none, and returns the
+  `meeting.created` still owed to the integrations: given to
+  `dispatch_deferred/1` once the caller's transaction has committed, and
+  before the move's own `meeting.rescheduled`, they hear of a booking before
+  they hear that it moved. Nothing is owed for a booking announced before.
+
+  For the transaction that writes the new time and its reminders, holding the
+  meeting's row lock, so that the job announces either the old booking before
+  the move or nothing.
+  """
+  @spec take_over_announcement(MeetingSchema.t()) :: pending()
+  def take_over_announcement(%MeetingSchema{status: :confirmed, announced_at: nil} = meeting) do
+    with false <- MeetingSchema.group?(meeting),
+         {:ok, :first_announcement} <- MeetingDeliveryQueries.claim_announcement(meeting.id) do
+      [{:meeting_created, meeting, :per_seat}]
+    else
+      _announced_or_per_seat -> []
+    end
+  end
+
+  def take_over_announcement(%MeetingSchema{}), do: []
+
   defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
 
   @doc """

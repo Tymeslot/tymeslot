@@ -1,8 +1,8 @@
 defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
   @moduledoc """
-  A booking moved while its confirmation still waits for the host's own email
-  account. Everyone is told once, by the notice of the move, whichever job
-  wakes first.
+  A booking moved while its confirmation still waits, for its video room or
+  for the host's own email account. Everyone is told once, by the notice of
+  the move, whichever job wakes first.
   """
 
   use Tymeslot.DataCase, async: true
@@ -17,9 +17,11 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.MeetingTestHelpers
 
+  alias Tymeslot.Bookings.FollowCalendar
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.EmailServiceMock
+  alias Tymeslot.HTTPClientMock
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
@@ -28,6 +30,9 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.VideoRoomWorker
+  alias Tymeslot.Workers.WebhookWorker
+  alias Tymeslot.ZoomOAuthHelperMock
 
   setup :verify_on_exit!
 
@@ -111,6 +116,94 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
       worker: EmailWorker,
       args: Map.put(args, "action", "send_confirmation_emails")
     )
+  end
+
+  # The job making the room holds the booking's announcement, and the move
+  # queues a job of its own to announce the move with the link.
+  describe "a booking moved while its video room is being made" do
+    for {mover, by} <- [{"its booker", :booker}, {"the host's calendar", :host}],
+        {order, sort} <- [{"first", :asc}, {"last", :desc}] do
+      test "by #{mover} is told of once, the booking's own job running #{order}" do
+        meeting = booking_awaiting_room()
+
+        assert {:ok, moved} = move(meeting, unquote(by))
+        run_room_jobs(unquote(sort))
+        run_in_order(["send_confirmation_emails", "send_reschedule_emails"])
+
+        assert sent() == [move: :attendee, move: :guest, move: :organizer]
+        assert webhooks() == ["meeting.created", "meeting.rescheduled"]
+
+        assert [reminder] =
+                 all_enqueued(worker: EmailWorker, args: %{"action" => "send_reminder_emails"})
+
+        assert DateTime.diff(moved.start_time, reminder.scheduled_at, :minute) in 1..1440
+      end
+    end
+
+    test "is not announced a second time by a later move" do
+      meeting = booking_awaiting_room()
+
+      assert {:ok, moved} = move(meeting, :host)
+      assert {:ok, _moved_again} = move(moved, :booker)
+      run_room_jobs(:asc)
+      run_in_order(["send_confirmation_emails", "send_reschedule_emails"])
+
+      assert sent() == [move: :attendee, move: :guest, move: :organizer]
+      assert webhooks() == ["meeting.created", "meeting.rescheduled"]
+    end
+  end
+
+  defp booking_awaiting_room do
+    stub(ZoomOAuthHelperMock, :validate_token, fn _config -> {:ok, :valid} end)
+
+    stub(HTTPClientMock, :request, fn method, _url, _body, _headers, _opts ->
+      room = %{"id" => 222, "join_url" => "https://zoom.us/j/222"}
+      status = if method == :post, do: 201, else: 200
+      {:ok, %Req.Response{status: status, body: Jason.encode!(room)}}
+    end)
+
+    %{user: user} = create_always_bookable_profile()
+    zoom = insert(:zoom_video_integration, user: user)
+    insert(:webhook, user: user, events: ["meeting.created", "meeting.rescheduled"])
+
+    meeting =
+      insert_meeting_for_user(user, %{
+        meeting_type_id: insert(:meeting_type, user: user, user_id: user.id).id,
+        status: :confirmed,
+        announced_at: nil,
+        first_announced_at: nil,
+        organizer_email_sent: false,
+        attendee_email_sent: false,
+        video_integration_id: zoom.id,
+        video_provider: "zoom",
+        video_room_id: nil
+      })
+
+    {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
+    :ok = VideoRoomWorker.schedule_video_room_creation_with_announcement(meeting.id)
+    meeting
+  end
+
+  defp move(meeting, :booker), do: move(meeting)
+
+  defp move(meeting, :host) do
+    start_time = DateTime.add(meeting.start_time, 3, :day)
+    FollowCalendar.execute(meeting, start_time, DateTime.add(start_time, 1, :hour))
+  end
+
+  defp run_room_jobs(sort) do
+    [worker: VideoRoomWorker]
+    |> all_enqueued()
+    |> Enum.sort_by(& &1.id, sort)
+    |> Enum.each(&assert(:ok = perform_job(VideoRoomWorker, &1.args)))
+  end
+
+  # The booking events in the order the host's automations were sent them.
+  defp webhooks do
+    [worker: WebhookWorker]
+    |> all_enqueued()
+    |> Enum.sort_by(& &1.id)
+    |> Enum.map(& &1.args["event_type"])
   end
 
   defp unconfirmed_booking(requires_approval: requires_approval) do
