@@ -33,9 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
 
     * `:ical_uid`: the event's iCalendar UID, to look for it by when there is
       none at `event_id`;
-    * `:creation_key`: the key of the create that may have written the event
-      without its id becoming known, to look for it by when it is found in no
-      other way;
+    * `:creation_key`: the key of a create that may have written an event
+      without its id becoming known: the booking's first, or one to replace the
+      event at `event_id`. What it wrote is deleted as well;
     * `:missing`: with `:error`, an event that is not at `event_id` is
       `:not_found`, for a caller that settles what that means itself. Without
       it, an event that is gone counts as deleted.
@@ -48,12 +48,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
     if opts[:missing] == :error do
       delete_at(integration, calendar_id, event_id)
     else
-      with :gone <- delete_by_id(integration, ref),
-           :gone <- delete_moved(integration, ref),
-           :gone <- delete_created(integration, opts[:creation_key]),
+      with known when known in [:ok, :gone] <- delete_known(integration, ref),
+           created when created in [:ok, :gone] <-
+             delete_created(integration, opts[:creation_key]),
            do: :ok
     end
   end
+
+  defp delete_known(integration, ref),
+    do: with(:gone <- delete_by_id(integration, ref), do: delete_moved(integration, ref))
 
   defp delete_by_id(integration, %{provider_event_id: event_id, calendar_id: calendar_id}) do
     with {:error, :not_found, _message} <- delete_at(integration, calendar_id, event_id),

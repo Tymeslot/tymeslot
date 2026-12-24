@@ -173,6 +173,33 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
     end
   end
 
+  describe "a booking cancelled after its replacement event lost its answer" do
+    setup ctx do
+      assert :ok = run(ctx.meeting, "update")
+      meeting = Repo.reload!(ctx.meeting)
+
+      FakeOutlookGraph.lose_next_create_answer(ctx.graph)
+      refute replace(meeting) == :ok
+      assert [_old, _lost] = FakeOutlookGraph.live_events(ctx.graph)
+
+      meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+      %{meeting: meeting}
+    end
+
+    test "leaves neither event", ctx do
+      assert :ok = run(ctx.meeting, "delete")
+      assert FakeOutlookGraph.live_events(ctx.graph) == []
+    end
+
+    test "leaves neither when the retry of the replacement comes last", ctx do
+      # Its deletion ran while the create was still under way.
+      FakeOutlookGraph.delete(ctx.graph, ctx.meeting.provider_event_id)
+
+      assert :ok = replace(ctx.meeting)
+      assert FakeOutlookGraph.live_events(ctx.graph) == []
+    end
+  end
+
   # The request deletes the event, and the new time writes it again. The booking
   # carries the id of the deleted one until then.
   describe "a booking whose host asked for a new time" do

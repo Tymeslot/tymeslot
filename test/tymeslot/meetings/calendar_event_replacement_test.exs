@@ -134,6 +134,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
       end)
 
       expect(Tymeslot.CalendarMock, :delete_event, fn "replacement-event", _ctx, _opts -> :ok end)
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, _opts -> :ok end)
 
       assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
@@ -171,12 +172,18 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
                CalendarEventReplacement.replace(UUID.generate(), "teams-event", 1)
     end
 
-    test "leaves the event of a meeting cancelled in the meantime to its delete job", %{
-      meeting: meeting
-    } do
+    test "writes nothing for a meeting cancelled in the meantime, and deletes what it may have",
+         %{
+           meeting: meeting
+         } do
       {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
+      key = "#{meeting.id}:teams-event"
 
-      # Any calendar call would fail the test: none is expected.
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, opts ->
+        assert opts[:creation_key] == key
+        {:error, :not_found}
+      end)
+
       assert :skipped = CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "teams-event"
     end
