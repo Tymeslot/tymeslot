@@ -144,6 +144,53 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
     end
   end
 
+  # A refund made at Stripe can be reported while the seat's payment is still
+  # pending, so the completion finds it refunded already.
+  describe "a seat refunded before its completion" do
+    test "in part is booked, and stays partially refunded", ctx do
+      meeting = slot(ctx)
+
+      {hold, payment} =
+        held_seat(ctx, meeting, [email: "payer@example.com"],
+          status: :partially_refunded,
+          refunded_amount_cents: 1000
+        )
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_part", payment))
+
+      paid = Repo.reload!(payment)
+      assert %{status: :partially_refunded, refunded_amount_cents: 1000} = paid
+      assert %DateTime{} = paid.paid_at
+      assert [%{id: participant_id}] = ParticipantQueries.list_live_for_meeting(meeting.id)
+      assert paid.participant_id == participant_id
+      assert SeatHolds.get(hold.id).status == :converted
+      assert refunds_for(paid) == []
+    end
+
+    test "in full is not booked, its hold released with nothing left to refund", ctx do
+      meeting = slot(ctx)
+
+      {hold, payment} =
+        held_seat(ctx, meeting, [email: "payer@example.com"],
+          status: :refunded,
+          refunded_amount_cents: seat_price()
+        )
+
+      Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_whole", payment))
+
+      paid = Repo.reload!(payment)
+      assert %{status: :refunded, participant_id: nil} = paid
+      assert %DateTime{} = paid.paid_at
+      assert %{status: :released, released_reason: :failed} = SeatHolds.get(hold.id)
+      assert ParticipantQueries.list_live_for_meeting(meeting.id) == []
+      assert Repo.get!(MeetingSchema, meeting.id).status == :expired
+      assert refunds_for(paid) == []
+      assert_receive :expired
+    end
+  end
+
   # These exercise the checkout webhook for a seat whose charge was disputed
   # before the completion arrived, not the dispute webhooks themselves.
   describe "a seat captured already disputed" do
