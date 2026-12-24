@@ -80,7 +80,7 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
   @callback send_cancellation_email_to_organizer(String.t(), appointment_details()) ::
               {:ok, any()} | {:error, any()}
   @callback send_calendar_sync_error(map(), any()) :: {:ok, any()} | {:error, any()}
-  @callback send_calendar_change_error(map(), :update | :delete, any()) ::
+  @callback send_calendar_change_error(map(), :update | :delete | :replaced, any()) ::
               {:ok, any()} | {:error, any()}
 
   @callback send_email_verification(user_map(), String.t()) :: {:ok, any()} | {:error, any()}

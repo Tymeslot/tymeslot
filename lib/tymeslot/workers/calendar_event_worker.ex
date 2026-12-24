@@ -133,7 +133,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         do: CalendarEventSync.notify_create_abandoned(meeting_id, @recovery_exhausted)
 
       with {:lost, reason} <- failure,
-           do: CalendarChangeFailure.report(meeting_id, action, reason)
+           do: CalendarChangeFailure.report(args, reason)
     end
 
     :ok

@@ -7,6 +7,7 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
 
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler.Helpers
+  alias Tymeslot.Emails.Templates.CalendarChangeError
   alias Tymeslot.Emails.Templates.CalendarSyncError
   alias Tymeslot.Workers.EmailWorker
 
@@ -174,8 +175,8 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
 
   @doc """
   Schedules the owner's notice that a booking's calendar event could not be
-  written, or that a `change` to it could not: `:create`, `:update` or
-  `:delete`. The job carries `error_reason` in its stored form
+  written, or that a `change` to it could not: `:create`, `:update`, `:delete`
+  or `:replaced`. The job carries `error_reason` in its stored form
   (`CalendarSyncError.storable_reason/1`), since an arbitrary term does not
   survive the job's JSON args and a provider's error can quote credentials or
   addresses that have no place in `oban_jobs`.
@@ -186,10 +187,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   ask for the event the owner was already told to enter; a later move, or a
   cancellation, asks for something else.
   """
-  @spec schedule_calendar_sync_error(map(), :create | :update | :delete, term()) ::
+  @spec schedule_calendar_sync_error(map(), :create | CalendarChangeError.change(), term()) ::
           :ok | {:error, term()}
   def schedule_calendar_sync_error(meeting, change, error_reason)
-      when change in [:create, :update, :delete] do
+      when change in [:create, :update, :delete, :replaced] do
     %{
       "action" => "send_calendar_sync_error",
       "meeting_id" => meeting.id,
@@ -207,9 +208,12 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   end
 
   defp by_hand(meeting, change) do
-    task = if change == :delete, do: "remove", else: "enter"
-    "#{task} #{DateTime.to_iso8601(meeting.start_time)} #{DateTime.to_iso8601(meeting.end_time)}"
+    "#{task(change)} #{DateTime.to_iso8601(meeting.start_time)} #{DateTime.to_iso8601(meeting.end_time)}"
   end
+
+  defp task(:delete), do: "remove"
+  defp task(:replaced), do: "remove old"
+  defp task(_create_or_update), do: "enter"
 
   # When the last of what the email is about is over; `nil` for a series, or an
   # email that changes other entries as well, whose end is not known here.

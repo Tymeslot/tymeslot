@@ -2,7 +2,8 @@ defmodule Tymeslot.Emails.Templates.CalendarChangeError do
   @moduledoc """
   The email telling a booking's host that the event in their calendar is out of
   step with it and has to be put right by hand: `:update` for a booking that
-  moved or changed, `:delete` for one that no longer takes place.
+  moved or changed, `:delete` for one that no longer takes place, `:replaced`
+  for one that has a new event while its old one is still there.
 
   The event itself was not read, so the copy says what may be there. A booking
   whose event could not be added in the first place has its own email
@@ -36,14 +37,14 @@ defmodule Tymeslot.Emails.Templates.CalendarChangeError do
 
   @intent :alert
 
-  @type change :: :update | :delete
+  @type change :: :update | :delete | :replaced
 
   @doc """
   The email to `meeting`'s organiser, in their locale. `error_reason` is the
   failure, or its stored form (`CalendarSyncError.storable_reason/1`).
   """
   @spec render(map(), change(), term()) :: Email.t()
-  def render(meeting, change, error_reason) when change in [:update, :delete] do
+  def render(meeting, change, error_reason) when change in [:update, :delete, :replaced] do
     RecipientLocale.with_user_id_locale(meeting.organizer_user_id, fn ->
       locale = Gettext.get_locale(TymeslotWeb.Gettext)
       clock = HostClock.for_meeting(meeting, locale)
@@ -114,6 +115,30 @@ defmodule Tymeslot.Emails.Templates.CalendarChangeError do
         dgettext(
           "emails_integrations",
           "Open your calendar and delete the event if it is still there. Until then it may keep this time blocked on your booking page."
+        )
+    }
+  end
+
+  defp copy(:replaced, title, date) do
+    %{
+      subject:
+        dgettext(
+          "emails_integrations",
+          "Action required: remove the old event of \"%{title}\" from your calendar (%{date})",
+          title: title,
+          date: date
+        ),
+      headline: dgettext("emails_integrations", "A duplicate event in your calendar"),
+      problem:
+        dgettext(
+          "emails_integrations",
+          "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice.",
+          title: title
+        ),
+      to_do:
+        dgettext(
+          "emails_integrations",
+          "Open your calendar. If it shows two events for this booking, delete the one that does not match the details above and keep the other."
         )
     }
   end

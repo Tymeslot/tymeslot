@@ -704,3 +704,23 @@ msgstr "Tu calendario está desactualizado"
 #, elixir-autogen, elixir-format
 msgid "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
 msgstr "Tymeslot ya no tiene permiso para cambiar este calendario. Vuelve a conectar el calendario en Tymeslot y permítele crear y editar eventos."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "A duplicate event in your calendar"
+msgstr "Hay un evento duplicado en tu calendario"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Action required: remove the old event of \"%{title}\" from your calendar (%{date})"
+msgstr "Atención: elimina el evento anterior de «%{title}» de tu calendario (%{date})"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar. If it shows two events for this booking, delete the one that does not match the details above and keep the other."
+msgstr "Abre tu calendario. Si muestra dos eventos para esta reserva, elimina el que no coincida con los datos de arriba y conserva el otro."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
+msgstr "La reserva «%{title}» tiene un evento nuevo en tu calendario, pero Tymeslot no pudo eliminar el anterior, así que puede que la reserva aparezca dos veces."

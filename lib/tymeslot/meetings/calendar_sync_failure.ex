@@ -37,9 +37,11 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   Schedules the owner's email for `meeting`, saying why in `error_reason`
   (see `CalendarSyncError.storable_reason/1`), and raises the operator alert
   unless the owner alone can act on the reason (see the moduledoc). `change`
-  is what the calendar did not take: the new event, or a change to it.
+  is what the calendar did not take: the new event, a change to it, or the
+  removal of the one it replaced.
   """
-  @spec notify_owner(map(), term(), :create | :update | :delete) :: :ok | {:error, term()}
+  @spec notify_owner(map(), term(), :create | :update | :delete | :replaced) ::
+          :ok | {:error, term()}
   def notify_owner(meeting, error_reason, change \\ :create) do
     Logger.info("Scheduling calendar sync error notification to owner",
       meeting_id: meeting.id,

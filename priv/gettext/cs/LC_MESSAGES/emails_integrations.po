@@ -712,3 +712,23 @@ msgstr "Váš kalendář není aktuální"
 #, elixir-autogen, elixir-format
 msgid "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
 msgstr "Tymeslot už nemá oprávnění měnit tento kalendář. Připojte kalendář v aplikaci Tymeslot znovu a povolte jí vytvářet a upravovat události."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "A duplicate event in your calendar"
+msgstr "Duplicitní událost ve vašem kalendáři"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Action required: remove the old event of \"%{title}\" from your calendar (%{date})"
+msgstr "Vyžaduje pozornost: odeberte starou událost rezervace „%{title}“ ze svého kalendáře (%{date})"
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "Open your calendar. If it shows two events for this booking, delete the one that does not match the details above and keep the other."
+msgstr "Otevřete svůj kalendář. Pokud v něm jsou pro tuto rezervaci dvě události, smažte tu, která neodpovídá výše uvedeným údajům, a druhou ponechte."
+
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
+msgstr "Rezervace „%{title}“ má ve vašem kalendáři novou událost, ale Tymeslot nemohl odebrat tu starou, takže se rezervace může zobrazovat dvakrát."

@@ -23,7 +23,7 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
   # job can only ever carry one of the two.
   @discrepancies %{"deleted" => :deleted, "modified" => :modified}
 
-  @changes %{"update" => :update, "delete" => :delete}
+  @changes %{"update" => :update, "delete" => :delete, "replaced" => :replaced}
   @change_overtaken "The calendar no longer needs changing"
 
   # An unknown discrepancy is a fault (nothing schedules one), and a missing
@@ -55,8 +55,8 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
 
   @doc """
   Tells the calendar's owner that a booking's calendar event could not be
-  written, or, with a `"change"` of `"update"` or `"delete"`, that the event
-  already there could not be changed. Dropped once there is nothing left to do
+  written, or, with a `"change"` of `"update"`, `"delete"` or `"replaced"`,
+  that one already there could not be changed or removed. Dropped once there is nothing left to do
   by hand (`CalendarChangeFailure.outstanding?/2`): the booking was cancelled
   while the email waited, say. `"error_reason"` is the failure as the email
   states it.

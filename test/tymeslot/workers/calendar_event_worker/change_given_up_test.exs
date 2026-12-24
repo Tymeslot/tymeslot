@@ -173,14 +173,19 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     assert [%{"change" => "update"}] = notices(meeting)
   end
 
-  test "a replaced event that cannot be removed is reported" do
-    meeting = booked([])
-    fail_writes(:refused)
+  # Its booking is on "event-1".
+  for {event_id, status, change, left_to_do} <- [
+        {"event-1", :confirmed, "update", "the event not replaced is to be put right"},
+        {"old-event", :confirmed, "replaced", "only the old event is to be removed"},
+        {"old-event", :cancelled, "delete", "a cancelled booking's old event is to be removed"}
+      ] do
+    test "a replacement given up on is reported: #{left_to_do}" do
+      meeting = booked(status: unquote(status))
+      fail_writes(:refused)
 
-    args = %{"action" => "replace", "meeting_id" => meeting.id, "event_id" => "replaced-event"}
-    assert {:discard, _reason} = perform_job(CalendarEventWorker, args)
-
-    assert [%{"change" => "update"}] = notices(meeting)
+      assert {:discard, _reason} = replace(meeting, unquote(event_id))
+      assert [%{"change" => unquote(change)}] = notices(meeting)
+    end
   end
 
   test "one change is told once, the next one again" do
@@ -258,6 +263,24 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
         assert body =~ "no longer takes place"
         assert body =~ "delete the event if it is still there"
         refute body =~ "set the event to the details"
+      end
+    end
+
+    test "for a replaced booking asks to remove the old event only" do
+      meeting = booked(title: "Intro with Ada")
+      fail_writes(:refused)
+
+      assert {:discard, _reason} = replace(meeting, "old-event")
+      assert [args] = notices(meeting)
+      email = delivered(args)
+
+      assert email.subject =~ ~s(remove the old event of "Intro with Ada")
+
+      for body <- [email.html_body, email.text_body] do
+        assert body =~ "may appear twice"
+        assert body =~ "keep the other"
+        refute body =~ "set the event to the details"
+        refute body =~ "add one"
       end
     end
 
@@ -340,6 +363,14 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
         "operator_waits" => Keyword.get(opts, :operator_waits, 0)
       }
     )
+  end
+
+  defp replace(meeting, event_id) do
+    perform_job(CalendarEventWorker, %{
+      "action" => "replace",
+      "meeting_id" => meeting.id,
+      "event_id" => event_id
+    })
   end
 
   defp notices(meeting) do
