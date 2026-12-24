@@ -313,7 +313,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   defp delete_event_for_meeting(meeting, meeting_id) do
-    case CalendarEvents.delete_event(calendar_event_identifier(meeting), meeting) do
+    # The key finds an event whose create lost its answer: the meeting was
+    # never told its id.
+    opts = [creation_key: CalendarEventMapping.creation_key(meeting)]
+
+    case CalendarEvents.delete_event(calendar_event_identifier(meeting), meeting, opts) do
       {:error, :not_found} ->
         # A missing event is already the state a delete asks for.
         Logger.info("Calendar event already deleted", meeting_id: meeting_id)

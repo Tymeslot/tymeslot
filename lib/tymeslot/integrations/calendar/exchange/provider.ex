@@ -498,10 +498,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def create_event(client, event_data) do
     config = ClientConfig.new(client)
-
-    folder =
-      chosen_folder(event_data[:calendar_id]) || config.booking_folder_id ||
-        BookingFolder.resolve(client)
+    folder = target_folder(client, config, event_data[:calendar_id])
 
     with {:ok, item_id} <-
            KeyedCreate.create_item(config, Writes.from_event_data(event_data), folder) do
@@ -535,15 +532,17 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   @doc """
   Removes a booking from the mailbox.
 
-  `opts` is accepted for the behaviour's shape and ignored: EWS deletes an item
-  outright, and this provider sends no cancellations (see
-  `Exchange.Requests`), so there is nothing for a caller to vary.
+  When no item is at `item_id`, `opts[:creation_key]` has the one its create
+  marked looked for (`KeyedCreate.delete_item/4`), in the folder that create
+  wrote to. EWS deletes an item outright, and this provider sends no
+  cancellations (see `Exchange.Requests`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
-  def delete_event(client, item_id, _opts) do
-    client
-    |> ClientConfig.new()
-    |> Writes.delete_item(item_id)
+  def delete_event(client, item_id, opts) do
+    config = ClientConfig.new(client)
+    folder = target_folder(client, config, opts[:calendar_id])
+
+    KeyedCreate.delete_item(config, item_id, Writes.creation_mark(opts[:creation_key]), folder)
   end
 
   @doc """
@@ -634,6 +633,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
         calendar_list: Map.get(client, :calendar_list)
       }
     ])
+  end
+
+  defp target_folder(client, config, calendar_id) do
+    chosen_folder(calendar_id) || config.booking_folder_id || BookingFolder.resolve(client)
   end
 
   # The folder a create asked for by name. "primary" is the placeholder for an

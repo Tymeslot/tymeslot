@@ -57,9 +57,16 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   replay.
   """
   @spec with_creation_key(map(), MeetingSchema.t()) :: map()
-  def with_creation_key(event_data, meeting) do
-    Map.put(event_data, :creation_key, "#{meeting.id}:#{event_identifier(meeting)}")
-  end
+  def with_creation_key(event_data, meeting),
+    do: Map.put(event_data, :creation_key, creation_key(meeting))
+
+  @doc """
+  The key a create of the meeting's event as it stands is named by
+  (`with_creation_key/2`). Given to a delete, it names the event such a create
+  may have written without the meeting ever learning its id.
+  """
+  @spec creation_key(MeetingSchema.t()) :: String.t()
+  def creation_key(meeting), do: "#{meeting.id}:#{event_identifier(meeting)}"
 
   @doc """
   Persists the provider mapping after a successful create. If persistence

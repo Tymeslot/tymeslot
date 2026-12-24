@@ -4,7 +4,8 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
   the item, but the response arrives after Tymeslot stopped waiting, so the
   job never learns the item's id and retries. The retry must find the item the
   lost attempt wrote rather than write a second, which would block the host's
-  time for good, linked to nothing.
+  time for good, linked to nothing. So must a deletion, for a booking cancelled
+  before the retry.
 
   The search for that item must never cost a booking its calendar event, so
   the tests also run against servers that refuse it, or ignore what it asks
@@ -25,6 +26,7 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
   alias Tymeslot.ExchangeMailbox
   alias Tymeslot.Integrations.Calendar.Events
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.CalendarEventWorker
 
@@ -44,6 +46,8 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
     meeting =
       insert(:meeting,
         organizer_user_id: user.id,
+        calendar_integration_id: integration.id,
+        calendar_path: "main-folder",
         start_time: start_time,
         end_time: DateTime.add(start_time, 30, :minute)
       )
@@ -105,11 +109,104 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
     [first] = item_ids(mailbox)
     ExchangeMailbox.remove(mailbox, first)
 
-    assert :ok =
-             perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => "update"})
+    assert :ok = run_job(meeting, "update")
 
     assert [second] = item_ids(mailbox)
     assert reload(meeting).provider_event_id == second
+  end
+
+  test "a meeting moved while the answer was lost has its one item moved by its update", %{
+    meeting: meeting,
+    mailbox: mailbox
+  } do
+    lost_id = lose_create(mailbox, meeting)
+    moved_start = DateTime.add(meeting.start_time, 1, :day)
+
+    meeting
+    |> Changeset.change(start_time: moved_start, end_time: DateTime.add(moved_start, 30, :minute))
+    |> Repo.update!()
+
+    assert :ok = run_job(meeting, "update")
+
+    assert [{^lost_id, item}] = Map.to_list(ExchangeMailbox.items(mailbox))
+    assert item["Start"] == DateTime.to_iso8601(moved_start)
+    assert reload(meeting).provider_event_id == lost_id
+  end
+
+  describe "a booking cancelled" do
+    test "while the answer was lost leaves no item behind", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      other = ExchangeMailbox.put(mailbox, %{creation_key: "another-create"})
+      ExchangeMailbox.lose_answer(mailbox, "CreateItem")
+      refute run_create(meeting) == :ok
+      assert [_other, _lost] = item_ids(mailbox)
+
+      cancel(meeting)
+
+      assert :ok = run_create(meeting)
+      assert :ok = run_job(meeting, "delete")
+      assert [^other] = item_ids(mailbox)
+    end
+
+    test "while the item of an earlier one was being replaced leaves neither", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      assert :ok = run_create(meeting)
+      [first] = item_ids(mailbox)
+      ExchangeMailbox.remove(mailbox, first)
+
+      ExchangeMailbox.lose_answer(mailbox, "CreateItem")
+      refute run_job(meeting, "update") == :ok
+      assert [_lost] = item_ids(mailbox)
+
+      cancel(meeting)
+
+      assert :ok = run_job(meeting, "delete")
+      assert item_ids(mailbox) == []
+    end
+
+    test "has its deletion retried while the item cannot be looked for", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      lost_id = lose_create(mailbox, meeting)
+      cancel(meeting)
+
+      ExchangeMailbox.refuse(mailbox, "FindItem", "ErrorMailboxStoreUnavailable")
+      assert {:snooze, _seconds} = run_job(meeting, "delete")
+
+      ExchangeMailbox.fail(mailbox, "FindItem", 503)
+      refute run_job(meeting, "delete") == :ok
+      assert [^lost_id] = item_ids(mailbox)
+
+      ExchangeMailbox.recover(mailbox)
+      assert :ok = run_job(meeting, "delete")
+      assert item_ids(mailbox) == []
+    end
+
+    test "is done with when its item is gone already", %{meeting: meeting, mailbox: mailbox} do
+      assert :ok = run_create(meeting)
+      [id] = item_ids(mailbox)
+      ExchangeMailbox.remove(mailbox, id)
+      cancel(meeting)
+
+      assert :ok = run_job(meeting, "delete")
+    end
+
+    test "deletes nothing else on a server that ignores the restriction", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      other = ExchangeMailbox.put(mailbox, %{creation_key: "another-create"})
+      ExchangeMailbox.ignore_restrictions(mailbox)
+      cancel(meeting)
+
+      assert :ok = run_job(meeting, "delete")
+      assert [^other] = item_ids(mailbox)
+    end
   end
 
   test "a search that times out is retried, not taken for a mailbox without the item", %{
@@ -203,8 +300,15 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
     id
   end
 
-  defp run_create(meeting),
-    do: perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => "create"})
+  defp run_create(meeting), do: run_job(meeting, "create")
+
+  defp run_job(meeting, action),
+    do: perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => action})
+
+  defp cancel(meeting) do
+    assert {:ok, _cancelled} = Meetings.cancel_meeting(reload(meeting))
+    assert_enqueued(worker: CalendarEventWorker, args: %{"action" => "delete"})
+  end
 
   defp assert_written_beside(other, meeting, mailbox) do
     assert :ok = run_create(meeting)

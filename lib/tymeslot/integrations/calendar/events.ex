@@ -198,6 +198,9 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   Outlook and CalDAV count an event that is not there as deleted, unless
   `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
 
+  `creation_key:` names the create that wrote the event, as in `create_event/2`.
+  Exchange looks for the event by it when there is none at the id given.
+
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
   that occurrence of a series; success is then `{:ok, %{document: document}}`

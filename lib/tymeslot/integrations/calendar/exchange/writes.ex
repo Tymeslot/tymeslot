@@ -166,13 +166,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Writes do
       reminder_minutes: reminder_minutes(event_data[:reminders])
     }
 
-    put_creation_key(spec, event_data)
+    case creation_mark(event_data[:creation_key]) do
+      nil -> spec
+      mark -> Map.put(spec, :creation_key, mark)
+    end
   end
 
-  defp put_creation_key(spec, %{creation_key: key}) when is_binary(key),
-    do: Map.put(spec, :creation_key, :sha256 |> :crypto.hash(key) |> Base.encode16(case: :lower))
+  @doc "What an item created under `creation_key` is marked with: a digest of the key."
+  @spec creation_mark(String.t() | nil) :: String.t() | nil
+  def creation_mark(nil), do: nil
 
-  defp put_creation_key(spec, _event_data), do: spec
+  def creation_mark(creation_key),
+    do: :sha256 |> :crypto.hash(creation_key) |> Base.encode16(case: :lower)
 
   @doc """
   The part of `event_data` an update writes: the fields `:changed_fields`

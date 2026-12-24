@@ -1,6 +1,7 @@
 defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
   @moduledoc """
-  Creates a calendar item once, however often the create is retried.
+  Creates a calendar item once, however often the create is retried, and
+  deletes the one a create left without its id becoming known.
 
   An answer lost after the server wrote the item (a timeout) leaves an item
   nothing addresses, and EWS has no way to replay a create. So an item whose
@@ -16,17 +17,24 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
   and a snooze leaves the number as it was. An item without a key is created
   straight away.
 
+  ## Deleting
+
+  A booking cancelled after such an answer was lost has no item id to delete by.
+  EWS refuses the booking's own UID as it refuses the id of an item that is gone,
+  so that refusal alone does not say the calendar is clear. The item is looked
+  for by its key before the delete counts it as gone.
+
   ## A server that cannot search
 
   Searching by an extended property is documented for Exchange, and read in
   grommunio's source from 2.48 on. A server that refuses the search, or answers
   it with something unreadable, has the item created as if none had been found,
   and so has one that ignores the restriction: only an item carrying the key
-  counts as found.
+  counts as found. A delete then has only the item id to go by.
 
   Any other failure is not an answer: a timeout, a login refused, a server that
   is throttling, down or without its mailbox store. It says nothing about an
-  earlier item, and the create would go to the same server, so its error is
+  earlier item, and the write would go to the same server, so its error is
   returned for the job to retry. A bare 500 counts as one, since a server
   refusing a request it does not support says so in a SOAP fault. Should one
   answer every search with a bare 500, its bookings are not written and the
@@ -64,6 +72,32 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
   end
 
   def create_item(config, spec, folder), do: Writes.create_item(config, spec, folder)
+
+  @doc """
+  `Writes.delete_item/2`, and where no item is at `item_id`, the same for the
+  item in `folder` marked with `key`. `{:error, :not_found}` when there is
+  neither, or no `key` to look for.
+  """
+  @spec delete_item(
+          Client.config(),
+          Writes.item_id(),
+          String.t() | nil,
+          :calendar | String.t()
+        ) :: :ok | {:error, term()}
+  def delete_item(config, item_id, key, folder) do
+    case Writes.delete_item(config, item_id) do
+      {:error, :not_found} when is_binary(key) -> delete_marked(config, key, folder)
+      result -> result
+    end
+  end
+
+  defp delete_marked(config, key, folder) do
+    case find(config, key, folder) do
+      {:ok, nil} -> {:error, :not_found}
+      {:ok, item_id} -> Writes.delete_item(config, item_id)
+      {:error, _reason} = error -> error
+    end
+  end
 
   defp take_over(config, item_id, spec, folder) do
     case Writes.update_item(config, item_id, spec) do
