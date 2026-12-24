@@ -19,6 +19,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.WriteRefusal
+  alias Tymeslot.Meetings.VideoRoomAttachment
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -234,6 +235,48 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     assert [%{"change" => "create"}] = notices(meeting)
   end
 
+  # Its people were told of the booking without the link, so the link is a new
+  # revision of the calendar entry, though the booking has not moved.
+  test "a new booking refused again for its late video link is told once" do
+    meeting = booked(provider_event_id: nil, announced_without_link_at: DateTime.utc_now(:second))
+    fail_writes(:refused)
+
+    assert {:discard, _reason} = run("create", meeting)
+    linked = add_video_link(meeting)
+    assert linked.ical_sequence == meeting.ical_sequence + 1
+    assert {:discard, _reason} = run("update", linked)
+
+    assert [%{"change" => "create"}] = notices(meeting)
+  end
+
+  test "a booking moved away and back is told of its first time again, with its late link too" do
+    meeting =
+      booked(provider_event_id: nil, announced_without_link_at: DateTime.utc_now(:second))
+
+    fail_writes(:refused)
+    assert {:discard, _reason} = run("create", meeting)
+
+    away = move_to(meeting, DateTime.add(meeting.start_time, 1, :hour))
+    assert {:discard, _reason} = run("update", away)
+
+    back = away |> move_to(meeting.start_time) |> add_video_link()
+    assert {:discard, _reason} = run("update", back)
+
+    assert [_booked, _moved, _moved_back] = notices(meeting)
+  end
+
+  # Where it takes place is part of what the host enters.
+  test "a booking put on another room at the same time is told again" do
+    meeting = booked([])
+    fail_writes(:refused)
+    assert {:discard, _reason} = run("update", meeting)
+
+    elsewhere = move_to(meeting, meeting.start_time, location: "Room 2")
+    assert {:discard, _reason} = run("update", elsewhere)
+
+    assert [_booked, _elsewhere] = notices(meeting)
+  end
+
   describe "the email" do
     setup do
       with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
@@ -368,6 +411,19 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     ]
 
     meeting |> Changeset.change(changes ++ attrs) |> Repo.update!()
+  end
+
+  defp add_video_link(meeting) do
+    {:ok, linked} =
+      VideoRoomAttachment.persist(meeting, %{
+        meeting_url: "https://meet.example.com/room",
+        video_room_id: "room-1",
+        video_provider: "custom",
+        video_room_enabled: true,
+        video_room_created_at: DateTime.utc_now()
+      })
+
+    linked
   end
 
   defp fail_writes(reason) do

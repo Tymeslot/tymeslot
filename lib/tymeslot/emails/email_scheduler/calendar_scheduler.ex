@@ -6,10 +6,15 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   """
 
   alias Tymeslot.Clock
+  alias Tymeslot.Emails.EmailScheduler.EmailJobQueries
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Emails.Templates.CalendarChangeError
   alias Tymeslot.Emails.Templates.CalendarSyncError
   alias Tymeslot.Workers.EmailWorker
+
+  # How long a notice that the calendar did not take a write stands for the
+  # same one again.
+  @told_for_days 1
 
   @doc """
   Schedules a calendar invitation email with high priority.
@@ -181,41 +186,71 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   survive the job's JSON args and a provider's error can quote credentials or
   addresses that have no place in `oban_jobs`.
 
-  Unique for a day per meeting, for what the owner is asked to do by hand, for
-  the time it is about and for the booking's revision (`ical_sequence`), which
-  tells a booking moved away and back from one never moved. Several writes of one booking can fail for the same
-  reason (its create, then the update adding its video link), and each would
-  ask for the event the owner was already told to enter; a later move, or a
-  cancellation, asks for something else.
+  Unique for a day per meeting, for what the owner is asked to do by hand and
+  the time it is about (`to_do`), and for the booking's revision
+  (`ical_sequence`), which tells a booking moved away and back from one never
+  moved. A late video link is a revision too, though it moves nothing, so the
+  revision it made is taken for the one before (`told_before_link?/2`).
+  Several writes of one booking can fail for the same reason (its create, then
+  the update adding its video link), and each would ask for the event the owner
+  was already told to enter; a later move, or a cancellation, asks for
+  something else.
   """
   @spec schedule_calendar_sync_error(map(), :create | CalendarChangeError.change(), term()) ::
           :ok | {:error, term()}
   def schedule_calendar_sync_error(meeting, change, error_reason)
       when change in [:create, :update, :delete, :replaced] do
-    %{
+    request = %{
       "action" => "send_calendar_sync_error",
       "meeting_id" => meeting.id,
-      "change" => Atom.to_string(change),
       "to_do" => by_hand(meeting, change),
-      "error_reason" => CalendarSyncError.storable_reason(error_reason)
+      "revision" => meeting.ical_sequence
     }
-    |> EmailWorker.new(
-      queue: :emails,
-      priority: 1,
-      unique: [period: {1, :day}, fields: [:args, :queue], keys: [:action, :meeting_id, :to_do]]
-    )
-    |> Helpers.insert(meeting_id: meeting.id)
-    |> Helpers.ok()
+
+    if told_before_link?(request, meeting) do
+      :ok
+    else
+      request
+      |> Map.put("change", Atom.to_string(change))
+      |> Map.put("error_reason", CalendarSyncError.storable_reason(error_reason))
+      |> EmailWorker.new(
+        queue: :emails,
+        priority: 1,
+        unique: [
+          period: {@told_for_days, :day},
+          fields: [:args, :queue],
+          keys: [:action, :meeting_id, :to_do, :revision]
+        ]
+      )
+      |> Helpers.insert(meeting_id: meeting.id)
+      |> Helpers.ok()
+    end
   end
+
+  # Whether the owner was asked the same at the revision before, and the video
+  # room has come since: its link then made this one
+  # (`Tymeslot.Meetings.VideoRoomAttachment`). A move there and back is two
+  # revisions, and a booking put in another place has no room until later.
+  defp told_before_link?(request, %{video_room_created_at: %DateTime{} = link_made_at}) do
+    now = Clock.utc_now()
+
+    request
+    |> Map.update!("revision", &(&1 - 1))
+    |> EmailJobQueries.queued_between?(
+      DateTime.add(now, -@told_for_days, :day),
+      # Stored to the second, which it may have begun after the notice.
+      DateTime.add(link_made_at, 1, :second)
+    )
+  end
+
+  defp told_before_link?(_request, _meeting), do: false
 
   defp by_hand(meeting, change) do
     Enum.join(
       [
         task(change),
         DateTime.to_iso8601(meeting.start_time),
-        DateTime.to_iso8601(meeting.end_time),
-        "revision",
-        meeting.ical_sequence
+        DateTime.to_iso8601(meeting.end_time)
       ],
       " "
     )
