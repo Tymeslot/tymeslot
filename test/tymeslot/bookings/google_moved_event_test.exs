@@ -1,0 +1,181 @@
+defmodule Tymeslot.Bookings.GoogleMovedEventTest do
+  @moduledoc """
+  A booking whose Google event the host has moved to another of their
+  calendars. The booking stands, its guest is told nothing, and what changes
+  about it later reaches the event where it is now.
+
+  Google is simulated over the HTTP client (`Tymeslot.Test.FakeGoogleCalendar`).
+  """
+
+  use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
+
+  @moduletag :bookings
+  @moduletag :calendar
+  @moduletag :integration
+
+  import Mox
+  import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.MeetingTestHelpers
+
+  alias Ecto.Changeset
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.Google.SyncCycle
+  alias Tymeslot.Repo
+  alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.FakeGoogleCalendar
+  alias Tymeslot.TestMocks
+  alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
+
+  setup :verify_on_exit!
+
+  setup do
+    TestMocks.setup_email_mocks()
+    google = FakeGoogleCalendar.start()
+    {booking_calendar, other_calendar} = FakeGoogleCalendar.calendars()
+
+    %{user: user} = create_always_bookable_profile()
+
+    # The other calendar is not selected, so no sync reads it.
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "google",
+        google_sync_token: "valid-token",
+        oauth_scope: "https://www.googleapis.com/auth/calendar",
+        access_token_encrypted: Encryption.encrypt("google-access-token"),
+        refresh_token_encrypted: Encryption.encrypt("google-refresh-token"),
+        token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+        default_booking_calendar_id: booking_calendar,
+        calendar_list: [
+          %{"id" => booking_calendar, "name" => "Host", "primary" => true, "selected" => true},
+          %{"id" => other_calendar, "name" => "Projects", "selected" => false}
+        ]
+      )
+
+    meeting =
+      insert_meeting_for_user(user, %{
+        calendar_integration_id: integration.id,
+        calendar_path: booking_calendar
+      })
+
+    assert :ok = run(meeting, "create")
+
+    %{
+      google: google,
+      integration: integration,
+      meeting: Repo.reload!(meeting),
+      booking_calendar: booking_calendar,
+      other_calendar: other_calendar
+    }
+  end
+
+  describe "a sync that finds the event gone from the booking calendar" do
+    test "keeps the booking and follows the event, which later changes reach", ctx do
+      FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+
+      assert :ok = sync(ctx.integration)
+
+      meeting = Repo.reload!(ctx.meeting)
+      assert meeting.status == ctx.meeting.status
+      assert meeting.calendar_path == ctx.other_calendar
+      assert meeting.provider_event_id == ctx.meeting.provider_event_id
+      refute_enqueued(worker: EmailWorker)
+
+      reschedule(meeting)
+      assert :ok = run(meeting, "update")
+      assert [{calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert calendar == ctx.other_calendar
+      assert starts_at(event) == Repo.reload!(meeting).start_time
+
+      # The cancellation is read again, as after a sync cut short.
+      assert :ok = sync(ctx.integration)
+      assert Repo.reload!(meeting).status == ctx.meeting.status
+
+      meeting |> Repo.reload!() |> Changeset.change(status: :cancelled) |> Repo.update!()
+      assert :ok = run(meeting, "delete")
+      assert FakeGoogleCalendar.live_events(ctx.google) == []
+    end
+
+    test "takes the new end of an event made longer as it was moved", ctx do
+      id = ctx.meeting.provider_event_id
+      FakeGoogleCalendar.move(ctx.google, id)
+      new_end = DateTime.add(ctx.meeting.end_time, 900, :second)
+
+      FakeGoogleCalendar.change(ctx.google, ctx.other_calendar, id, %{
+        "end" => %{"dateTime" => DateTime.to_iso8601(new_end)}
+      })
+
+      assert :ok = sync(ctx.integration)
+      assert Repo.reload!(ctx.meeting).end_time == new_end
+    end
+
+    test "cancels the booking when no calendar has the event", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+
+      assert :ok = sync(ctx.integration)
+      assert Repo.reload!(ctx.meeting).status == :cancelled
+    end
+
+    test "cancels the booking when only a guest's copy of the event is left", ctx do
+      [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      shared = FakeGoogleCalendar.share_calendar(ctx.google)
+      FakeGoogleCalendar.put_copy(ctx.google, shared, event)
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, event["id"])
+
+      assert :ok = sync(ctx.integration)
+      assert Repo.reload!(ctx.meeting).status == :cancelled
+    end
+
+    test "keeps the booking, and reads the cancellation again, when a calendar gives no answer",
+         ctx do
+      FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+
+      assert {:error, _reason} = sync(ctx.integration)
+      assert reload(ctx.integration).google_sync_token == "valid-token"
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+
+      assert :ok = sync(ctx.integration)
+      assert reload(ctx.integration).google_sync_token == "next-token"
+      assert Repo.reload!(ctx.meeting).calendar_path == ctx.other_calendar
+    end
+
+    test "keeps the booking and asks its host to look when a calendar refuses to say", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
+
+      assert :ok = sync(ctx.integration)
+      assert reload(ctx.integration).google_sync_token == "next-token"
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+      assert_enqueued(worker: EmailWorker)
+    end
+  end
+
+  defp sync(integration), do: integration |> reload() |> SyncCycle.run()
+
+  defp reload(integration) do
+    {:ok, loaded} = CalendarIntegrationQueries.get(integration.id)
+    loaded
+  end
+
+  defp reschedule(meeting) do
+    meeting
+    |> Changeset.change(
+      start_time: DateTime.add(meeting.start_time, 3600, :second),
+      end_time: DateTime.add(meeting.end_time, 3600, :second)
+    )
+    |> Repo.update!()
+  end
+
+  defp starts_at(event) do
+    {:ok, start, _offset} = DateTime.from_iso8601(event["start"]["dateTime"])
+    DateTime.truncate(start, :second)
+  end
+
+  defp run(meeting, action),
+    do: perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => action})
+end

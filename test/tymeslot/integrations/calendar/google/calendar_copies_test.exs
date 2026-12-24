@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
 
   import Mox
   import Tymeslot.Factory
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
@@ -501,13 +502,65 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
 
     defp status(meeting), do: Repo.get(MeetingSchema, meeting.id).status
 
+    # The account's calendars, and an event none of them has unless a test
+    # expects otherwise.
+    setup do
+      stub(GoogleCalendarAPIMock, :list_calendars, fn integration ->
+        {:ok, Enum.map(integration.calendar_list, &%{"id" => &1.id, "accessRole" => "owner"})}
+      end)
+
+      stub(GoogleCalendarAPIMock, :get_event, fn _integration, _calendar, _id ->
+        {:error, :not_found, "No such event"}
+      end)
+
+      :ok
+    end
+
     test "is cancelled when it was booked there, though a shared calendar still holds a copy",
          %{integration: integration} do
       meeting = booking(integration, @booking)
       cached(integration, @booking)
+      colleagues = copy("Colleague's", %{"organizer" => %{"email" => @booking}})
 
-      assert :ok = sync(integration, [cancelled()], %{@shared => [copy("Colleague's")]})
+      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @shared, "planning" ->
+        {:ok, colleagues}
+      end)
+
+      assert :ok = sync(integration, [cancelled()], %{@shared => [colleagues]})
       assert status(meeting) == :cancelled
+    end
+
+    test "is left for the next run once the lookups have taken their time" do
+      freeze_clock(DateTime.utc_now())
+      integration = integration([calendar(@booking), calendar(@own)])
+      bookings = [booking(integration, @booking), other_booking(integration)]
+
+      # The first lookup takes three minutes.
+      stub(GoogleCalendarAPIMock, :get_event, fn _integration, @own, _id ->
+        advance_clock(180)
+        {:error, :not_found, "No such event"}
+      end)
+
+      delta = [cancelled(), %{cancelled() | "id" => "review", "iCalUID" => "review@google.com"}]
+      assert {:error, _not_all_looked_up} = sync(integration, delta, %{})
+      assert Enum.sort(Enum.map(bookings, &status/1)) == [:cancelled, :confirmed]
+      assert reload(integration).google_sync_token == "valid-token"
+
+      assert :ok = sync(integration, delta, %{@own => []})
+      assert Enum.map(bookings, &status/1) == [:cancelled, :cancelled]
+    end
+
+    defp other_booking(integration) do
+      insert(:meeting,
+        organizer_user_id: integration.user_id,
+        calendar_integration_id: integration.id,
+        calendar_path: @booking,
+        provider_event_id: "review",
+        calendar_uid: "review@google.com",
+        status: :confirmed,
+        start_time: start_at() |> DateTime.add(1, :day) |> DateTime.truncate(:second),
+        end_time: start_at() |> DateTime.add(25, :hour) |> DateTime.truncate(:second)
+      )
     end
 
     test "stands when it was booked into another calendar that still holds its event" do

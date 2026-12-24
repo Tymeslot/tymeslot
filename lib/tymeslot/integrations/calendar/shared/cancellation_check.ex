@@ -10,10 +10,11 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
   that fails therefore never counts as an answer: one that failed for the
   moment (`passing_failure?/1`) is made again by a later run, and one the
   provider refuses outright leaves the booking standing. A missed cancellation
-  leaves the owner a booking to cancel by hand, so CalDAV and Outlook tell
-  them of it (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`).
-  Google does not: its lookup asks for the booking's own event in the
-  booking's own calendar, where it may well still stand.
+  leaves the owner a booking to cancel by hand, so they are told that the event
+  is gone (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`). Google
+  also asks for events its report may not be about, in the calendar of a
+  booking made elsewhere: refused there, it tells nobody, since the event may
+  well still stand.
   """
 
   alias Tymeslot.Clock
