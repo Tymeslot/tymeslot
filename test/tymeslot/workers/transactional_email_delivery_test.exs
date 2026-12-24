@@ -207,6 +207,32 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     end
   end
 
+  describe "handle_failure/4 for :oauth_client_rejected" do
+    test "waits longer than a day for the operator, then fails the job" do
+      waits =
+        0..99
+        |> Stream.map(fn snoozed ->
+          TransactionalEmailDelivery.handle_failure(
+            :oauth_client_rejected,
+            "",
+            job(%{"snoozed" => snoozed})
+          )
+        end)
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert Enum.sum_by(waits, &elem(&1, 1)) in (24 * 3600)..(48 * 3600)
+
+      assert {:error, reason} =
+               TransactionalEmailDelivery.handle_failure(
+                 :oauth_client_rejected,
+                 "",
+                 job(%{"snoozed" => length(waits)})
+               )
+
+      assert reason =~ "OAuth app still refused"
+    end
+  end
+
   describe "handle_failure/4 for :no_free_slot" do
     test "comes back within seconds, then less often, never all at once" do
       assert {:snooze, first} = wait_for_slot(%{})

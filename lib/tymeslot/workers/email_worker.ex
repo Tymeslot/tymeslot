@@ -17,10 +17,13 @@ defmodule Tymeslot.Workers.EmailWorker do
   use Oban.Worker,
     queue: :emails,
     # With the backoff below, ten attempts ride out about six minutes of a
-    # failing provider. An open mail circuit snoozes instead and spends none.
+    # failing provider. An open mail circuit snoozes instead and spends none,
+    # as does every other wait in `Notifications.Email.DeliveryOutcome`.
     max_attempts: 10,
     # Higher priority (0-3, lower number = higher priority)
     priority: 1
+
+  import Tymeslot.Notifications.Email.DeliveryOutcome, only: [is_wait: 1]
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Clock
@@ -154,9 +157,8 @@ defmodule Tymeslot.Workers.EmailWorker do
   # `TransactionalEmailDelivery` and is shared with the Stripe-triggered workers
   # that deliver outside this worker entirely. `failure_message` is unused by
   # them.
-  defp handle_email_error(reason, job)
-       when reason in [:circuit_open, :rate_limited, :no_free_slot],
-       do: TransactionalEmailDelivery.handle_failure(reason, "", job)
+  defp handle_email_error(reason, job) when is_wait(reason),
+    do: TransactionalEmailDelivery.handle_failure(reason, "", job)
 
   defp handle_email_error({:recipient_rejected, reason}, %{args: args} = job) do
     TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "", job,

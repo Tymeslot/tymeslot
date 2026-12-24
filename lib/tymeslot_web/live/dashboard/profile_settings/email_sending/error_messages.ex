@@ -96,7 +96,12 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.ErrorMessages do
   end
 
   defp account(reason, provider)
-       when reason in [:provider_unavailable, :connection_unavailable, :breaker_unavailable] do
+       when reason in [
+              :provider_unavailable,
+              :connection_unavailable,
+              :breaker_unavailable,
+              :oauth_client_rejected
+            ] do
     dgettext(
       "dashboard_email_sending",
       "%{provider} is not responding at the moment. Try again shortly.",

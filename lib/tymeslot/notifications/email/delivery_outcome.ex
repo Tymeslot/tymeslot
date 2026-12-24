@@ -10,6 +10,9 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
     * `:circuit_open` — the provider's breaker is open, so every attempt made
       inside the recovery window fails instantly. The worker snoozes past the
       window rather than spending attempts on a provider it knows is unavailable.
+    * `:oauth_client_rejected` — the provider refuses this deployment's own
+      OAuth app, for every account sending through it, until the operator fixes
+      the app. The worker snoozes for a day and more.
     * `:rate_limited` — the provider refused the message for now. The worker
       snoozes with its bounded rate-limit policy.
     * `:no_free_slot` — the owner already has as many sends under way as their
@@ -32,10 +35,17 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
+  # In order of precedence when the copies of one job meet several.
+  @waits [:circuit_open, :oauth_client_rejected, :rate_limited, :no_free_slot]
+
+  @typedoc "A failure the job waits out by snoozing, spending no attempt."
+  @type wait :: :circuit_open | :oauth_client_rejected | :rate_limited | :no_free_slot
+
+  @doc "Whether `reason` is a `t:wait/0`."
+  defguard is_wait(reason) when reason in @waits
+
   @spec from_error(term(), String.t()) :: {:error, term()}
-  def from_error(reason, _message)
-      when reason in [:circuit_open, :rate_limited, :no_free_slot],
-      do: {:error, reason}
+  def from_error(reason, _message) when is_wait(reason), do: {:error, reason}
 
   def from_error({:recipient_rejected, _reason} = rejection, _message),
     do: {:error, rejection}
@@ -117,9 +127,9 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
 
   `:circuit_open` always wins: the provider is down for every recipient, so
   the worker snoozes past the outage regardless of what else is in the list.
-  A rate limit, and after it a wait for a sending slot, takes precedence over
-  ordinary errors and recipient rejection so that neither can consume every
-  delivery attempt immediately.
+  The other waits (a refused OAuth app, a rate limit, a sending slot, in that
+  order) come before ordinary errors and recipient rejection, so that neither can consume every delivery attempt
+  immediately.
   A permanent rejection is only returned when *every* result that isn't a
   success is a rejection — i.e. no recipient in the list still needs a
   retryable attempt. A rejection mixed with a genuinely retryable failure
@@ -128,12 +138,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   """
   @spec first_actionable([term()]) :: term() | nil
   def first_actionable(results) do
-    cond do
-      Enum.any?(results, &match?({:error, :circuit_open}, &1)) -> :circuit_open
-      Enum.any?(results, &match?({:error, :rate_limited}, &1)) -> :rate_limited
-      Enum.any?(results, &match?({:error, :no_free_slot}, &1)) -> :no_free_slot
-      true -> terminal_rejection(results)
-    end
+    Enum.find(@waits, &({:error, &1} in results)) || terminal_rejection(results)
   end
 
   defp terminal_rejection(results) do

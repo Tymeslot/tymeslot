@@ -16,7 +16,7 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
 
   # Outlasts every wait of a dispatcher that re-runs, as `schedule_seat_email/6`
   # explains.
-  @unique_period_seconds 24 * 60 * 60
+  @unique_period_seconds 3 * 24 * 60 * 60
 
   @doc """
   Schedules a single-seat email job.
@@ -45,8 +45,9 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatScheduler do
   meeting-level dispatcher sends the organiser's own email after it has
   dispatched the seats, and when that email has to wait, the dispatcher re-runs
   this function for every participant. It can wait for an open mail circuit
-  breaker, a provider's rate limit, or one of the organiser's sending slots,
-  which its own seat jobs are using: up to ten hours for all three together
+  breaker, a provider's rate limit, the operator to fix a refused OAuth app, or
+  one of the organiser's sending slots, which its own seat jobs are using: up to
+  two days for all of them together
   (`Tymeslot.Workers.TransactionalEmailDelivery` holds the bounds). Were the
   window over by then, a completed seat job would no longer read as a duplicate,
   and its participant would be sent the same email again.

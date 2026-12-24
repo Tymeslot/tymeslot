@@ -4,9 +4,10 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   directly, and turns the delivery result into that job's outcome.
 
   `handle_failure/4` is also the policy `Tymeslot.Workers.EmailWorker` calls
-  for the same delivery reasons, so a circuit-open provider, a rate limit, an
-  owner without a free sending slot and a rejected recipient mean the same
-  thing everywhere in the email pipeline rather than being decided twice.
+  for the same delivery reasons, so a circuit-open provider, a refused OAuth app,
+  a rate limit, an owner without a free sending slot and a rejected recipient
+  mean the same thing everywhere in the email pipeline rather than being decided
+  twice.
 
   These workers sit outside `Tymeslot.Workers.EmailWorker`, so they inherit
   Oban's default backoff, which exhausts five attempts in roughly ninety
@@ -14,6 +15,12 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   this every attempt would be spent while the provider was known-unavailable
   and the email then discarded for good. Snoozing past the recovery window
   costs no attempt, so it is bounded here by `SnoozePolicy` instead.
+
+  A provider that refuses this deployment's OAuth app sends for no connected
+  account until the operator replaces its secret, which takes a person and
+  easily a night. The email waits for that as calendar and video work does
+  (`SnoozePolicy.wait_for_operator/1`), rather than being lost to a failure
+  neither the owner nor their guests can do anything about.
 
   An owner whose sending slots (`Tymeslot.EmailSending.Connections`) are all
   taken is the ordinary state of a large group meeting's emails, not a failure:
@@ -111,8 +118,8 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
 
   @doc """
   Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban
-  outcome for it: snooze past a provider-side "come back later" signal or
-  until the owner has a free sending slot, discard a permanently rejected
+  outcome for it: snooze past a provider-side "come back later" signal, until
+  the operator has fixed a refused OAuth app or until the owner has a free sending slot, discard a permanently rejected
   recipient, or fall back to an ordinary retry. `failure_message` is only used
   for that last, generic case; `metadata` is logged.
 
@@ -148,6 +155,25 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
         )
 
         {:error, "Email circuit breaker did not recover after the maximum wait"}
+    end
+  end
+
+  def handle_failure(:oauth_client_rejected, _failure_message, job, metadata) do
+    executions = provider_executions(job)
+    metadata = Keyword.put(metadata, :executions, executions)
+
+    case SnoozePolicy.wait_for_operator(executions) do
+      {:snooze, snooze_seconds} ->
+        Logger.warning(
+          "OAuth app refused by the provider, email waits for the operator to fix it",
+          Keyword.put(metadata, :snooze_seconds, snooze_seconds)
+        )
+
+        {:snooze, snooze_seconds}
+
+      :exhausted ->
+        Logger.error("OAuth app still refused after the maximum wait, failing the job", metadata)
+        {:error, "OAuth app still refused by the provider after the maximum wait"}
     end
   end
 

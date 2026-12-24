@@ -134,7 +134,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
       end)
     end
 
-    for reason <- [:rate_limited, :no_free_slot, :circuit_open],
+    for reason <- [:rate_limited, :no_free_slot, :circuit_open, :oauth_client_rejected],
         {notice, guest_fun, organizer_fun, attendee_fun} <- [
           {"reschedule", :send_guest_reschedule, :send_reschedule_email_to_organizer,
            :send_reschedule_email_to_attendee},

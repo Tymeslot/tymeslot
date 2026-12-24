@@ -59,21 +59,21 @@ defmodule Tymeslot.Emails.EmailScheduler.SeatSchedulerTest do
   end
 
   # A meeting's dispatcher runs again after waiting for the organiser's own
-  # email, by which time the seats' jobs may have completed hours ago.
-  test "a seat whose email went out hours ago is not sent it again by a late re-run" do
+  # email, by which time the seats' jobs may have completed two days ago.
+  test "a seat whose email went out two days ago is not sent it again by a late re-run" do
     start = ~U[2030-01-01 09:00:00Z]
     seat = {UUID.generate(), UUID.generate()}
 
     assert :ok = remind(seat, start)
     assert [job] = Repo.all(Oban.Job)
-    ten_hours_ago = DateTime.add(DateTime.utc_now(), -10, :hour)
+    two_days_ago = DateTime.add(DateTime.utc_now(), -2, :day)
 
     job
     |> Changeset.change(
       state: "completed",
-      inserted_at: ten_hours_ago,
-      scheduled_at: ten_hours_ago,
-      completed_at: ten_hours_ago
+      inserted_at: two_days_ago,
+      scheduled_at: two_days_ago,
+      completed_at: two_days_ago
     )
     |> Repo.update!()
 

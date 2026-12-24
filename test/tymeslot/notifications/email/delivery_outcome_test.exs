@@ -13,7 +13,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
                {:error, :circuit_open}
     end
 
-    for reason <- [:rate_limited, :no_free_slot] do
+    for reason <- [:oauth_client_rejected, :rate_limited, :no_free_slot] do
       test "preserves #{reason} for the worker's bounded snooze policy" do
         assert DeliveryOutcome.from_error(unquote(reason), "Failed to send") ==
                  {:error, unquote(reason)}
@@ -31,7 +31,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
     end
   end
 
-  for reason <- [:rate_limited, :no_free_slot] do
+  for reason <- [:oauth_client_rejected, :rate_limited, :no_free_slot] do
     test "#{reason} survives mixed recipient outcomes and combined handler legs" do
       outcomes = [
         {:ok, :sent},
@@ -50,12 +50,14 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
     end
   end
 
-  test "the longest wait takes precedence: an open circuit, a rate limit, a sending slot" do
+  test "waits take precedence in order: an open circuit, a refused app, a rate limit, a slot" do
     slot = {:error, :no_free_slot}
     limit = {:error, :rate_limited}
+    app = {:error, :oauth_client_rejected}
     circuit = {:error, :circuit_open}
 
-    assert DeliveryOutcome.first_actionable([slot, limit, circuit]) == :circuit_open
+    assert DeliveryOutcome.first_actionable([slot, limit, app, circuit]) == :circuit_open
+    assert DeliveryOutcome.first_actionable([slot, limit, app]) == :oauth_client_rejected
     assert DeliveryOutcome.first_actionable([slot, limit]) == :rate_limited
   end
 

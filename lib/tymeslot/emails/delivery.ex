@@ -75,7 +75,10 @@ defmodule Tymeslot.Emails.Delivery do
   Scheduling and test sends share a per-owner connection cap on each node;
   contention returns `{:error, :no_free_slot}` before the breaker is reached,
   while `{:error, :rate_limited}` is a refusal by the provider, which the
-  breaker ignores.
+  breaker ignores. An outage met while loading a connected account's token
+  returns `{:error, :circuit_open}`, as an outage of its mail service does, and
+  a provider that refuses this deployment's OAuth app
+  `{:error, :oauth_client_rejected}`.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
   """
@@ -109,9 +112,9 @@ defmodule Tymeslot.Emails.Delivery do
               )
               |> delivery_result()
 
-            {:error, _reason} = error ->
+            {:error, reason} = error ->
               EmailSending.record_delivery_outcome(sender, error)
-              error
+              credentials_refusal(reason)
           end
         end,
         sender.method
@@ -122,6 +125,19 @@ defmodule Tymeslot.Emails.Delivery do
   defp deliver_selected(email, nil, opts), do: deliver_platform(email, opts)
   defp deliver_selected(email, %Sender{kind: :platform}, opts), do: deliver_platform(email, opts)
   defp deliver_selected(_email, _invalid_sender, _opts), do: {:error, :invalid_sender}
+
+  # Without a token nothing can be sent, so an outage of the provider's sign-in
+  # is waited out as one of its mail service is, spending no attempt.
+  defp credentials_refusal(reason)
+       when reason in [:provider_unavailable, :connection_unavailable] do
+    Logger.warning("Sending account's credentials unavailable for now, email held back",
+      reason: reason
+    )
+
+    {:error, :circuit_open}
+  end
+
+  defp credentials_refusal(reason), do: {:error, reason}
 
   defp check_sender_identity(%Swoosh.Email{from: from}, sender) do
     # Header cleanup canonicalizes whitespace in an otherwise valid saved name.

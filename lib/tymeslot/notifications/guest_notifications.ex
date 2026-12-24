@@ -33,19 +33,11 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   host's and booker's emails. A failed send is logged and, for the reschedule
   and cancellation notices, returned as `{:error, {:guest_emails_failed,
   count}}`, so the email job retries; each guest's send is claimed on the job,
-  so the retry writes only to the guests who were missed. Circuit and sender
-  capacity refusals retain their reason so the worker snoozes instead.
+  so the retry writes only to the guests who were missed. A failure the job is to
+  wait out keeps its reason, so the worker snoozes instead.
   """
 
-  @type result ::
-          :ok
-          | {:error,
-             {:guest_emails_failed, pos_integer()}
-             | :circuit_open
-             | :rate_limited
-             | :no_free_slot}
-
-  require Logger
+  import Tymeslot.Notifications.Email.DeliveryOutcome, only: [is_wait: 1]
 
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Shared.JoinUrl
@@ -58,6 +50,11 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+
+  require Logger
+
+  @type result ::
+          :ok | {:error, {:guest_emails_failed, pos_integer()} | DeliveryOutcome.wait()}
 
   @doc """
   Sends every guest the reschedule email, declined ones included. Their
@@ -333,12 +330,9 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   defp ever_confirmed?(%MeetingSchema{} = meeting), do: MeetingSchema.group?(meeting)
   defp ever_confirmed?(_meeting), do: false
 
-  # The refusals a job waits out by snoozing.
-  @come_back_later [:circuit_open, :rate_limited, :no_free_slot]
-
   # Every guest is tried, whatever became of the others. Returns
   # `{:error, {:guest_emails_failed, count}}` for ordinary failures, preserving
-  # circuit and capacity refusals so a job snoozes without spending attempts.
+  # a `t:DeliveryOutcome.wait/0` so a job snoozes without spending attempts.
   # Its per-guest claims ensure the next run reaches only the missed guests.
   defp send_to_guests(guests_with_details, meeting_id, kind, send_fun) do
     failures =
@@ -364,7 +358,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
     case {failures, DeliveryOutcome.first_actionable(failures)} do
       {[], _reason} -> :ok
-      {_failures, reason} when reason in @come_back_later -> {:error, reason}
+      {_failures, reason} when is_wait(reason) -> {:error, reason}
       {failures, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
     end
   end
