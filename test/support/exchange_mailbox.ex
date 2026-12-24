@@ -62,6 +62,7 @@ defmodule Tymeslot.ExchangeMailbox do
              requests: [],
              fail: nil,
              dropped: nil,
+             failing: nil,
              lost: nil,
              faulted: nil,
              restricts: true,
@@ -83,6 +84,9 @@ defmodule Tymeslot.ExchangeMailbox do
           conn
           |> Conn.put_resp_content_type("text/xml")
           |> Conn.resp(500, ExchangeCase.fault_envelope(message))
+
+        {:status, status} ->
+          Conn.resp(conn, status, "<html><body>Error</body></html>")
 
         response ->
           conn |> Conn.put_resp_content_type("text/xml") |> Conn.resp(200, response)
@@ -209,6 +213,15 @@ defmodule Tymeslot.ExchangeMailbox do
   def refuse(mailbox, operation, code, folder \\ nil),
     do: Agent.update(mailbox, &%{&1 | fail: {operation, code, folder}})
 
+  @doc "Answers every request naming `operation` with a bare HTTP `status`, as a proxy does."
+  @spec fail(pid(), String.t(), pos_integer()) :: :ok
+  def fail(mailbox, operation, status),
+    do: Agent.update(mailbox, &%{&1 | failing: {operation, status}})
+
+  @doc "Ends what `refuse/4` and `fail/3` began."
+  @spec recover(pid()) :: :ok
+  def recover(mailbox), do: Agent.update(mailbox, &%{&1 | fail: nil, failing: nil})
+
   @doc "Times out the next request naming `operation`, as a server that never answers."
   @spec drop(pid(), String.t()) :: :ok
   def drop(mailbox, operation), do: Agent.update(mailbox, &%{&1 | dropped: operation})
@@ -242,6 +255,12 @@ defmodule Tymeslot.ExchangeMailbox do
   end
 
   defp record(state, body), do: %{state | requests: [body | state.requests]}
+
+  defp respond(%{failing: {operation, status}} = state, body) do
+    if body =~ "<m:#{operation}",
+      do: {{:status, status}, state},
+      else: answer(state, body)
+  end
 
   defp respond(%{dropped: operation} = state, body) when is_binary(operation) do
     if body =~ "<m:#{operation}",

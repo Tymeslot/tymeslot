@@ -125,6 +125,29 @@ defmodule Tymeslot.Bookings.ExchangeCreateTimeoutTest do
     assert [^lost_id] = item_ids(mailbox)
   end
 
+  for {outage, begin} <- [
+        {"without its mailbox store",
+         quote(do: &ExchangeMailbox.refuse(&1, "FindItem", "ErrorMailboxStoreUnavailable"))},
+        {"behind a proxy answering 503", quote(do: &ExchangeMailbox.fail(&1, "FindItem", 503))},
+        {"answering a bare 500", quote(do: &ExchangeMailbox.fail(&1, "FindItem", 500))}
+      ] do
+    test "a server #{outage} at the search is waited for, not written to", %{
+      meeting: meeting,
+      mailbox: mailbox
+    } do
+      lost_id = lose_create(mailbox, meeting)
+
+      unquote(begin).(mailbox)
+      refute run_create(meeting) == :ok
+      assert [^lost_id] = item_ids(mailbox)
+
+      ExchangeMailbox.recover(mailbox)
+      assert :ok = run_create(meeting)
+      assert [^lost_id] = item_ids(mailbox)
+      assert reload(meeting).provider_event_id == lost_id
+    end
+  end
+
   describe "a server that cannot search by the property still gets the booking when it" do
     setup %{mailbox: mailbox} do
       %{other: ExchangeMailbox.put(mailbox, %{creation_key: "another-create"})}

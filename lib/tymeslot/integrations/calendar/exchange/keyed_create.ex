@@ -24,9 +24,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
   and so has one that ignores the restriction: only an item carrying the key
   counts as found.
 
-  A search that got no answer at all, was throttled or had its login refused is
-  different. It says nothing about an earlier item, and the create would go to
-  the same server, so its error is returned for the job to retry.
+  Any other failure is not an answer: a timeout, a login refused, a server that
+  is throttling, down or without its mailbox store. It says nothing about an
+  earlier item, and the create would go to the same server, so its error is
+  returned for the job to retry. A bare 500 counts as one, since a server
+  refusing a request it does not support says so in a SOAP fault. Should one
+  answer every search with a bare 500, its bookings are not written and the
+  host is told, rather than an outage passing for a refusal and leaving a second
+  item nobody hears of.
   """
 
   import SweetXml, only: [sigil_x: 2]
@@ -38,8 +43,6 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
 
   require Logger
-
-  @unanswered [:timeout, :network_error, :circuit_open, :rate_limited, :unauthorized]
 
   @doc """
   `Writes.create_item/3`, answering the id of the item an earlier create under
@@ -55,19 +58,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
       {:ok, item_id} ->
         take_over(config, item_id, spec, folder)
 
-      {:error, reason} when reason in @unanswered ->
-        {:error, reason}
-
-      {:error, {:rate_limited, _seconds}} = error ->
+      {:error, _reason} = error ->
         error
-
-      {:error, reason} ->
-        Logger.warning("Exchange could not search for an earlier create, creating the item",
-          calendar_integration_id: Map.get(config, :calendar_integration_id),
-          reason: LogFormat.reason(reason)
-        )
-
-        Writes.create_item(config, spec, folder)
     end
   end
 
@@ -82,11 +74,32 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.KeyedCreate do
     end
   end
 
+  # `{:ok, nil}` from a server that cannot search, too: it has no better answer.
   defp find(config, key, folder) do
     with {:ok, doc} <- Client.call(config, Requests.find_created_item(folder, key)),
          {:ok, messages} <- Soap.require_success(doc, "FindItemResponseMessage") do
       {:ok, Enum.find_value(messages, &keyed_item_id(&1, key))}
+    else
+      {:error, reason} = error ->
+        if cannot_search?(reason), do: none_found(config, reason), else: error
     end
+  end
+
+  # The server took the request and declined it, or answered something that is
+  # no answer to it.
+  defp cannot_search?({kind, _detail}) when kind in [:soap_fault, :response_code], do: true
+  defp cannot_search?({:unexpected_status, _status}), do: true
+
+  defp cannot_search?(reason),
+    do: reason in [:malformed_xml, :no_response_messages, :response_too_large]
+
+  defp none_found(config, reason) do
+    Logger.warning("Exchange cannot search for the item of an earlier create",
+      calendar_integration_id: Map.get(config, :calendar_integration_id),
+      reason: LogFormat.reason(reason)
+    )
+
+    {:ok, nil}
   end
 
   defp keyed_item_id(message, key) do
