@@ -142,7 +142,8 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   @doc """
   What an attendee returning from checkout should be told about their
   booking: still `:processing`, `:failed`, `:awaiting_approval`, `:declined`,
-  `:expired`, `:confirmed` or `:cancelled`. See `CheckoutOutcome` for the rules.
+  `:expired`, `:too_late`, `:confirmed` or `:cancelled`. See
+  `CheckoutOutcome` for the rules.
   """
   @spec checkout_outcome(BookingPaymentSchema.t() | nil, MeetingSchema.t() | nil) ::
           CheckoutOutcome.t()
@@ -151,8 +152,8 @@ defmodule Tymeslot.MeetingPayments.Checkout do
   @doc """
   What a booker returning from a held group seat's checkout should be
   told, judged by the hold rather than the shared meeting: still
-  `:processing`, `:confirmed`, `:cancelled`, `:moved`, `:failed` or
-  `:expired`. See `CheckoutOutcome.classify_seat/2` for the rules.
+  `:processing`, `:confirmed`, `:cancelled`, `:moved`, `:failed`,
+  `:too_late` or `:expired`. See `CheckoutOutcome.classify_seat/2` for the rules.
   """
   @spec seat_checkout_outcome(SeatHoldSchema.t() | nil, BookingPaymentSchema.t() | nil) ::
           CheckoutOutcome.seat()

@@ -46,6 +46,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   alias TymeslotWeb.ThemeTestMatrix
 
   @session_id "cs_RETURN"
+  @too_late "Your payment arrived too late to confirm this booking. It is being refunded."
   @checkout_url "https://checkout.stripe.com/c/pay/cs_RETURN"
 
   setup :verify_on_exit!
@@ -323,23 +324,47 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       assert has_element?(view, "p", "so the seat held for you was released")
     end
 
-    test "a payment that came after the hold lapsed is refunded",
-         %{conn: conn, user: user} do
+    # A hold that lapsed before its payment, and one the payment's refusal
+    # released because the session had started.
+    for reason <- [:expired, :failed] do
+      test "a payment that could no longer book a seat released as #{reason} says it came too late",
+           %{conn: conn, user: user} do
+        view =
+          seat_return_page(conn, user, %{status: :released, released_reason: unquote(reason)}, %{
+            status: :paid,
+            paid_at: DateTime.utc_now(:second)
+          })
+
+        assert has_element?(view, "h1", "Booking not accepted")
+        assert has_element?(view, "p", @too_late)
+        refute has_element?(view, "a", "Return to booking")
+      end
+    end
+
+    test "a package paid for too late says the same", %{conn: conn, user: user} do
+      series =
+        insert(:booking_series,
+          organizer_user: user,
+          mode: :package,
+          frequency: nil,
+          interval: nil
+        )
+
       view =
-        seat_return_page(conn, user, %{status: :released, released_reason: :expired}, %{
-          status: :refunded,
-          paid_at: DateTime.utc_now(:second)
-        })
+        seat_return_page(
+          conn,
+          user,
+          %{
+            status: :released,
+            released_reason: :failed,
+            series_id: series.id,
+            series_position: 1
+          },
+          %{status: :paid, paid_at: DateTime.utc_now(:second)}
+        )
 
-      assert has_element?(view, "h1", "Your seat was released")
-
-      assert has_element?(
-               view,
-               "p",
-               "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-             )
-
-      refute has_element?(view, "a", "Return to booking")
+      assert has_element?(view, "p", @too_late)
+      refute has_element?(view, "h1", "Your package is no longer reserved")
     end
 
     test "a hold released with its cancelled session reads as cancelled",

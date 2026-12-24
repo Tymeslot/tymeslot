@@ -34,8 +34,10 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Ecto.Changeset
   alias Phoenix.LiveViewTest
   alias Tymeslot.AppEnv
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
@@ -344,6 +346,45 @@ defmodule TymeslotWeb.Live.Scheduling.EmbedPaidBookingTest do
       # reaches the page.
       assert :sys.get_state(view.pid).socket.assigns.awaiting_payment_meeting == nil
       refute view.pid in Enum.map(Registry.lookup(Tymeslot.PubSub, topic), &elem(&1, 0))
+    end
+
+    # The booking had started, say: the webhook records the payment, refuses
+    # the booking and refunds it, on the same `:expired` message.
+    @tag :capture_log
+    test "PubSub :expired for a payment that was made says it came too late and is refunded",
+         %{conn: conn, profile: profile, meeting_type: meeting_type} do
+      StripeStub.expect(
+        :create_checkout_session,
+        1,
+        StripeStubResponses.checkout_session("cs_late", "https://checkout.stripe.com/cs_late")
+      )
+
+      view = navigate_to_booking_form_embedded(conn, profile, meeting_type)
+
+      view
+      |> form("form[phx-submit='submit']", %{
+        "booking" => %{"name" => "Tardy Tess", "email" => "tess@example.com", "message" => ""}
+      })
+      |> render_submit()
+
+      _drain = :sys.get_state(view.pid)
+      meeting_id = :sys.get_state(view.pid).socket.assigns[:awaiting_payment_meeting].id
+
+      BookingPaymentSchema
+      |> Repo.get_by!(meeting_id: meeting_id)
+      |> Changeset.change(status: :paid, paid_at: DateTime.utc_now(:second))
+      |> Repo.update!()
+
+      Phoenix.PubSub.broadcast(Tymeslot.PubSub, "meeting_payment:#{meeting_id}", :expired)
+      _drain = :sys.get_state(view.pid)
+
+      rendered = render(view)
+
+      assert rendered =~
+               "Your payment arrived too late to confirm this booking. It is being refunded."
+
+      refute rendered =~ "Payment was cancelled"
+      refute has_element?(view, "[data-testid='awaiting-payment']")
     end
 
     # The webhook can repeat an `:expired` broadcast. Once the page has moved

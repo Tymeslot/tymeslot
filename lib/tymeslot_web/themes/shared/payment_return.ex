@@ -437,6 +437,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
           | :awaiting_approval
           | :declined
           | :expired
+          | :too_late
           | :confirmed
           | :cancelled
 

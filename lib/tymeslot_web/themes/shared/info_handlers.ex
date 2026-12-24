@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PaymentReturnComponents
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   @doc """
@@ -618,20 +619,23 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_payment_expired(socket) do
     case socket.assigns do
-      %{current_state: :awaiting_payment, awaiting_payment_meeting: %{}} ->
+      %{current_state: :awaiting_payment, awaiting_payment_meeting: %{} = meeting} ->
+        payment = awaited_payment(socket.assigns[:awaiting_payment_hold], meeting)
+
         socket =
           socket
           |> Runtime.forget_payment_wait()
           |> assign(:submission_processed, false)
-          |> put_flash(
-            :error,
-            dgettext("booking", "Payment was cancelled. Please try booking again.")
-          )
+          |> put_flash(:error, payment_ended_text(payment))
 
         {:noreply,
          Runtime.transition_to(
            socket,
            Progress.moment_for(socket.assigns.journey, :attendee),
+
+  The same message ends the wait for a payment that did go through but could
+  book nothing (the booking had started, say) and is refunded, so the flash
+  says which it was.
            %{}
          )}
 
@@ -661,6 +665,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       current_state: socket.assigns[:current_state],
       organizer_user_id: socket.assigns[:organizer_user_id]
     )
+
+  defp awaited_payment(%{id: hold_id}, _meeting),
+    do: BookingPayments.payment_for_seat_hold(hold_id)
+
+  defp awaited_payment(nil, meeting), do: paid_payment(meeting)
+
+  defp payment_ended_text(%{paid_at: %DateTime{}}), do: PaymentReturnComponents.too_late_text()
+
+  defp payment_ended_text(_unpaid),
+    do: dgettext("booking", "Payment was cancelled. Please try booking again.")
 
     Logger.debug(fn ->
       "Scheduling LiveView ignoring unexpected message (full): " <>

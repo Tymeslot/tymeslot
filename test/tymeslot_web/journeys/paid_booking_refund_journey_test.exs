@@ -268,7 +268,9 @@ defmodule TymeslotWeb.Journeys.PaidBookingRefundJourneyTest do
 
     assert %{status: :paid, provider_charge_id: "ch_refund_journey"} = Repo.reload!(payment)
     assert %{status: :cancelled} = Repo.reload!(meeting)
-    assert render(processing) =~ "This booking has been cancelled"
+
+    assert render(processing) =~
+             "Your payment arrived too late to confirm this booking. It is being refunded."
 
     # The host sees the money owed until the refund goes through.
     host_conn = conn |> setup_session() |> log_in_user(user)

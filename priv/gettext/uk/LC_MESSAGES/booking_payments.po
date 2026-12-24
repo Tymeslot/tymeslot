@@ -152,14 +152,6 @@ msgstr[2] "Оплату не було завершено вчасно, тому 
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-msgid_plural "Your payment arrived after the seats held for you were released, and the session had no room left. Your payment is being refunded."
-msgstr[0] "Ваш платіж надійшов уже після того, як зарезервоване за вами місце звільнено, а вільних місць на зустрічі не залишилося. Ваш платіж повертається."
-msgstr[1] "Ваш платіж надійшов уже після того, як зарезервовані за вами місця звільнено, а вільних місць на зустрічі не залишилося. Ваш платіж повертається."
-msgstr[2] "Ваш платіж надійшов уже після того, як зарезервовані за вами місця звільнено, а вільних місць на зустрічі не залишилося. Ваш платіж повертається."
-
-#: lib/tymeslot_web/themes/shared/payment_return_components.ex
-#, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
 msgstr[0] "Ваше місце звільнено"
@@ -225,5 +217,5 @@ msgstr "Ваш пакет більше не зарезервовано"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the dates held for you were released, and the package could no longer be booked. Your payment is being refunded."
-msgstr "Ваш платіж надійшов уже після того, як зарезервовані за вами дати звільнено, а забронювати пакет було вже неможливо. Ваш платіж повертається."
+msgid "Your payment arrived too late to confirm this booking. It is being refunded."
+msgstr "Ваш платіж надійшов запізно, тому підтвердити це бронювання не вдалося. Ваш платіж повертається."

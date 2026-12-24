@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -332,6 +333,24 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       assert has_element?(view, "form[data-fact='attendee']")
       refute subscribed?(view, topic)
       refute subscribed?(view, Checkout.payment_topic(hold.meeting_id))
+    end
+
+    @tag :capture_log
+    test "an embedded seat paid for after its session started is told of the refund",
+         %{conn: conn, profile: profile} do
+      {view, hold} = submit_embedded(conn, profile, "cs_GROUP_STARTED")
+      payment = Repo.get_by!(BookingPaymentSchema, seat_hold_id: hold.id)
+      freeze_clock(DateTime.add(hold.start_time, 6, :minute))
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event(payment))
+
+      rendered = render(view)
+
+      assert rendered =~
+               "Your payment arrived too late to confirm this booking. It is being refunded."
+
+      refute rendered =~ "Payment was cancelled"
+      refute has_element?(view, "[data-testid='awaiting-payment']")
     end
 
     # A seat's wait ends only on its hold's own message: a bare `:paid`

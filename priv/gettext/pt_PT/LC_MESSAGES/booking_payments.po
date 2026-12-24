@@ -149,13 +149,6 @@ msgstr[1] "O pagamento não foi concluído a tempo, pelo que os lugares reservad
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-msgid_plural "Your payment arrived after the seats held for you were released, and the session had no room left. Your payment is being refunded."
-msgstr[0] "O seu pagamento chegou depois de o lugar reservado para si ter sido libertado, e a sessão já não tinha lugares. O seu pagamento está a ser reembolsado."
-msgstr[1] "O seu pagamento chegou depois de os lugares reservados para si terem sido libertados, e a sessão já não tinha lugares. O seu pagamento está a ser reembolsado."
-
-#: lib/tymeslot_web/themes/shared/payment_return_components.ex
-#, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
 msgstr[0] "O seu lugar foi libertado"
@@ -216,5 +209,5 @@ msgstr "O seu pacote já não está reservado"
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the dates held for you were released, and the package could no longer be booked. Your payment is being refunded."
-msgstr "O seu pagamento chegou depois de as datas reservadas para si terem sido libertadas, e o pacote já não podia ser marcado. O seu pagamento está a ser reembolsado."
+msgid "Your payment arrived too late to confirm this booking. It is being refunded."
+msgstr "O seu pagamento chegou demasiado tarde para confirmar esta marcação e está a ser reembolsado."
