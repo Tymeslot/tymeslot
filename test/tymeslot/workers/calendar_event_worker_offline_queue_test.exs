@@ -103,7 +103,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
         {:error, :server_error}
       end)
 
-      assert {:error, :server_error} =
+      assert {:snooze, 60} =
                perform_job(
                  CalendarEventWorker,
                  %{"action" => "update", "meeting_id" => meeting.id},
@@ -181,7 +181,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
         {:error, :server_error}
       end)
 
-      assert {:error, :server_error} =
+      assert {:snooze, 60} =
                perform_job(
                  CalendarEventWorker,
                  %{"action" => "delete", "meeting_id" => meeting.id},
