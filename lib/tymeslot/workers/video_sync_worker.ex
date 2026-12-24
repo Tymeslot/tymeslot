@@ -408,7 +408,11 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         [integration_id: integration_id, room_id: target.room_id] ++ Target.changes(target)
       )
 
-    handle_result(result, "update", target, job)
+    # A delete never sees this: `ProviderAdapter` counts a room already gone
+    # as deleted.
+    if result == {:error, :meeting_not_found},
+      do: Target.not_found(target, integration_id),
+      else: handle_result(result, "update", target, job)
   end
 
   # A release is the same provider call as a delete; only what happens to the
@@ -436,17 +440,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     do: Target.clear(target)
 
   defp handle_result(:ok, _action, _target, _job), do: :ok
-
-  # A room gone before its update has nothing left to move. (A delete never
-  # sees this: `ProviderAdapter` counts a room already gone as deleted.)
-  defp handle_result({:error, :meeting_not_found}, action, target, _job) do
-    Logger.info(
-      "Provider video meeting already gone, treating as synced",
-      target.log ++ [action: action]
-    )
-
-    :ok
-  end
 
   # The integration's OAuth grant lacks the scope this action needs, or the
   # provider refused the stored credentials. Only the user reconnecting can fix

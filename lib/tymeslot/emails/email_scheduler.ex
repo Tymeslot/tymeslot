@@ -50,7 +50,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   # Meeting emails
 
   defdelegate schedule_confirmation_emails(meeting_id), to: MeetingScheduler
-  defdelegate schedule_video_link_emails(meeting_id), to: MeetingScheduler
+  defdelegate schedule_video_link_emails(meeting_id, opts \\ []), to: MeetingScheduler
   defdelegate schedule_seat_confirmation_emails(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_seat_slot_revived_email(meeting_id, participant_id), to: SeatScheduler
   defdelegate schedule_cancellation_emails(meeting_id, opts \\ []), to: MeetingScheduler
@@ -242,6 +242,8 @@ defmodule Tymeslot.Emails.EmailScheduler do
 
   defdelegate schedule_video_room_creation_error_notification(user_id, integration_id, code),
     to: IntegrationScheduler
+
+  defdelegate schedule_video_room_out_of_reach(meeting_id), to: IntegrationScheduler
 
   defdelegate schedule_calendars_removed_notification(user_id, integration_id, calendar_names),
     to: IntegrationScheduler

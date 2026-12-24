@@ -135,6 +135,7 @@ defmodule Tymeslot.Emails.EmailServiceBehaviour do
               {:ok, any()} | {:error, any()}
   @callback send_video_room_creation_error_notification(user_map(), map()) ::
               {:ok, any()} | {:error, any()}
+  @callback send_video_room_out_of_reach(map()) :: {:ok, any()} | {:error, any()}
   @callback send_calendars_removed_notification(user_map(), map(), [String.t()]) ::
               {:ok, any()} | {:error, any()}
   @callback send_calendar_unreadable_notification(user_map(), map(), String.t()) ::

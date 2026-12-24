@@ -14,10 +14,11 @@ defmodule Tymeslot.Integrations.Video.IntegrationResolver do
   delete rooms the old one created.
 
   The fallback deliberately does not match on the provider *account*. If the
-  user reconnected a different account the delete resolves to the provider's
-  not-found response, which `Tymeslot.Workers.VideoSyncWorker` already treats as
-  success, so the worst case is one wasted API call rather than a wrong
-  deletion.
+  user reconnected a different account the provider answers "not found". A
+  delete counts that as done, so the worst case is one wasted API call rather
+  than a wrong deletion. An update must not take it to mean that the room is
+  gone, so the host is asked to look at it instead
+  (`Tymeslot.Meetings.VideoRoomReplacement`).
   """
 
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries

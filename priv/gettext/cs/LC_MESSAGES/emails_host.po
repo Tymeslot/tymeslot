@@ -145,6 +145,7 @@ msgstr "ÚDAJE O SCHŮZCE:"
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "Meeting"
 msgstr "Schůzka"
@@ -316,6 +317,7 @@ msgstr "Aktualizováno"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "View Meeting Details"
 msgstr "Zobrazit údaje o schůzce"

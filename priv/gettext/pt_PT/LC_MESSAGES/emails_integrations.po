@@ -35,6 +35,7 @@ msgstr "Ação necessária"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "Action required"
 msgstr "Ação necessária"
@@ -191,6 +192,7 @@ msgstr "Salas de vídeo não criadas"
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What should I do?"
 msgstr "O que devo fazer?"
@@ -201,6 +203,7 @@ msgstr "O que devo fazer?"
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What's happening?"
 msgstr "O que se passa?"
@@ -724,3 +727,43 @@ msgstr "A marcação «%{title}» tem um novo evento no seu calendário, mas o T
 #, elixir-autogen, elixir-format
 msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
 msgstr "Abra o seu calendário e elimine o evento, se ainda lá estiver. Se a marcação tiver sido remarcada, o evento pode ainda estar na hora anterior. Até o eliminar, essa hora pode continuar bloqueada na sua página de marcação."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "A video meeting to check"
+msgstr "Videochamada a verificar"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Check the video link of \"%{title}\" (%{date})"
+msgstr "Verifique a ligação de vídeo de «%{title}» (%{date})"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If it does not, send your attendees another link yourself."
+msgstr "Se não funcionar, terá de enviar outra ligação aos participantes."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If the link works, set the meeting to the new time in %{provider}."
+msgstr "Se a ligação funcionar, altere a videochamada para a nova hora no %{provider}."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Open the booking and try its video link."
+msgstr "Abra a marcação e experimente a ligação de vídeo."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" moved to a new time, but its video meeting is not on the %{provider} account you have connected now, so Tymeslot could not move it."
+msgstr "A marcação «%{title}» foi remarcada para uma nova hora, mas a videochamada não está na conta do %{provider} que tem ligada agora, pelo que o Tymeslot não conseguiu alterá-la."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The booking itself is up to date in Tymeslot. Only its video meeting needs a look."
+msgstr "A marcação em si está atualizada no Tymeslot. Só falta verificar a videochamada."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The video meeting was made before you disconnected %{provider}. If it is on another account, its link still works but the meeting may show the old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
+msgstr "A videochamada foi criada antes de ter desligado a sua integração %{provider}. Se estiver noutra conta, a ligação continua a funcionar, mas a videochamada pode mostrar a hora antiga. Se tiver sido eliminada, a ligação que os participantes têm deixou de funcionar. O Tymeslot não consegue saber qual é o caso e não enviou aos participantes qualquer mensagem sobre o assunto."

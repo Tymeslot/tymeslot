@@ -35,6 +35,7 @@ msgstr "Co je potřeba udělat"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "Action required"
 msgstr "Vyžaduje pozornost"
@@ -191,6 +192,7 @@ msgstr "Videomístnosti nebyly vytvořeny"
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What should I do?"
 msgstr "Co mám udělat?"
@@ -201,6 +203,7 @@ msgstr "Co mám udělat?"
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #: lib/tymeslot/emails/templates/integration_unhealthy.ex
 #: lib/tymeslot/emails/templates/video_room_creation_error.ex
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "What's happening?"
 msgstr "Co se děje?"
@@ -732,3 +735,43 @@ msgstr "Rezervace „%{title}“ má ve vašem kalendáři novou událost, ale T
 #, elixir-autogen, elixir-format
 msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
 msgstr "Otevřete svůj kalendář, a pokud v něm událost stále je, smažte ji. Pokud byla rezervace přesunuta, událost může být stále zapsaná v předchozím čase. Dokud ji nesmažete, může tento čas na vaší rezervační stránce zůstat blokovaný."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "A video meeting to check"
+msgstr "Videoschůzka ke kontrole"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Check the video link of \"%{title}\" (%{date})"
+msgstr "Zkontrolujte odkaz na videoschůzku u rezervace „%{title}“ (%{date})"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If it does not, send your attendees another link yourself."
+msgstr "Pokud nefunguje, pošlete účastníkům ručně jiný odkaz."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If the link works, set the meeting to the new time in %{provider}."
+msgstr "Pokud odkaz funguje, nastavte schůzku ve službě %{provider} na nový čas."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Open the booking and try its video link."
+msgstr "Otevřete rezervaci a vyzkoušejte její odkaz na videoschůzku."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The booking \"%{title}\" moved to a new time, but its video meeting is not on the %{provider} account you have connected now, so Tymeslot could not move it."
+msgstr "Rezervace „%{title}“ byla přesunuta na nový čas, ale její videoschůzka není v účtu %{provider}, který máte teď připojený, takže ji Tymeslot nemohl přesunout."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The booking itself is up to date in Tymeslot. Only its video meeting needs a look."
+msgstr "Samotná rezervace je ve službě Tymeslot aktuální. Zkontrolovat je potřeba jen její videoschůzku."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "The video meeting was made before you disconnected %{provider}. If it is on another account, its link still works but the meeting may show the old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
+msgstr "Videoschůzka vznikla ještě před odpojením služby %{provider}. Pokud je v jiném účtu, její odkaz stále funguje, ale schůzka může zobrazovat původní čas. Pokud byla smazána, odkaz, který mají účastníci, už nefunguje. Tymeslot nepozná, která z těchto možností platí, a účastníkům o tom nenapsal."

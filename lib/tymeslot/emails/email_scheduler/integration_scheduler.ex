@@ -221,6 +221,24 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   end
 
   @doc """
+  Schedules the email asking a booking's host to look at its video meeting,
+  which the account they have connected now does not hold
+  (`Tymeslot.Meetings.VideoRoomReplacement`). Once a day for a booking at
+  most, however often it moves.
+  """
+  @spec schedule_video_room_out_of_reach(binary()) :: :ok | {:error, term()}
+  def schedule_video_room_out_of_reach(meeting_id) do
+    %{"action" => "send_video_room_out_of_reach", "meeting_id" => meeting_id}
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 1,
+      unique: [period: 86_400, fields: [:args, :queue], keys: [:action, :meeting_id]]
+    )
+    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules an integration paused notification email.
 
   Sent once when the auto-pause worker pauses an integration. The

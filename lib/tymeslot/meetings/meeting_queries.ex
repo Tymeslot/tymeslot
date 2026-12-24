@@ -387,11 +387,13 @@ defmodule Tymeslot.Meetings.MeetingQueries do
   which no longer carries the attendee fields `Meeting.changeset/2` demands.
   Through that changeset the clear would fail and leave a dead room id that
   the scans keep finding.
+
+  `also` are further changes written with it.
   """
-  @spec clear_video_room(Meeting.t()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
-  def clear_video_room(%Meeting{} = meeting) do
+  @spec clear_video_room(Meeting.t(), map()) :: {:ok, Meeting.t()} | {:error, Changeset.t()}
+  def clear_video_room(%Meeting{} = meeting, also \\ %{}) do
     meeting
-    |> Changeset.change(@cleared_room)
+    |> Changeset.change(Map.merge(@cleared_room, also))
     |> Repo.update()
   end
 

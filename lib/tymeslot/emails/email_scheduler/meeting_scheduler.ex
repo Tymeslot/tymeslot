@@ -44,14 +44,19 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
 
   @doc """
   Schedules the email that brings the join link to the people of a meeting
-  announced before its video room existed
+  announced before its video room existed, or, with `replaces_earlier: true`,
+  whose earlier link no longer works
   (`Tymeslot.Notifications.Email.VideoLinkEmails`). Not deduplicated: the
   caller, `Tymeslot.Meetings.VideoRoomAttachment`, schedules it in the
   transaction that settles the announcement owing it.
   """
-  @spec schedule_video_link_emails(binary()) :: :ok | {:error, term()}
-  def schedule_video_link_emails(meeting_id) do
-    %{"action" => "send_video_link_emails", "meeting_id" => meeting_id}
+  @spec schedule_video_link_emails(binary(), keyword()) :: :ok | {:error, term()}
+  def schedule_video_link_emails(meeting_id, opts \\ []) do
+    %{
+      "action" => "send_video_link_emails",
+      "meeting_id" => meeting_id,
+      "replaces_earlier" => Keyword.get(opts, :replaces_earlier, false)
+    }
     |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()

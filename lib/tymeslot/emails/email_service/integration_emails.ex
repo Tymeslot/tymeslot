@@ -17,7 +17,8 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
     IntegrationPaused,
     IntegrationReauthRequired,
     IntegrationUnhealthy,
-    VideoRoomCreationError
+    VideoRoomCreationError,
+    VideoRoomOutOfReach
   }
 
   @doc """
@@ -132,6 +133,19 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
 
     user
     |> VideoRoomCreationError.render(integration)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Asks the host of `meeting`, which moved, to look at its video meeting,
+  which the account they have connected now does not hold.
+  """
+  @spec send_video_room_out_of_reach(map()) :: {:ok, any()} | {:error, any()}
+  def send_video_room_out_of_reach(meeting) do
+    Logger.info("Sending video room out of reach notification", meeting_id: meeting.id)
+
+    meeting
+    |> VideoRoomOutOfReach.render()
     |> Delivery.deliver()
   end
 

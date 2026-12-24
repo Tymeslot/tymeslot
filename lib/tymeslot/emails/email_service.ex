@@ -314,6 +314,9 @@ defmodule Tymeslot.Emails.EmailService do
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_video_room_out_of_reach(meeting), to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_calendars_removed_notification(user, integration, calendar_names),
     to: IntegrationEmails
 

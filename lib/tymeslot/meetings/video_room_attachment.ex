@@ -14,9 +14,9 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   Every way a room reaches a booking passes through here: the booking's own
   job, its recovery, the daily scan and a reconnected integration. So this is
   also where the link is sent to the people of a meeting already announced
-  without one (`announced_without_link_at`). The mark is cleared and the
-  email job queued in the attaching transaction, so each such announcement is
-  followed by the link once.
+  without one, or with one that no longer works (`announced_without_link_at`).
+  The mark is cleared and the email job queued in the attaching transaction, so
+  each such announcement is followed by the link once.
 
   A meeting that moved while its room was being created is attached the room
   too, which the provider still holds at the old time. Whatever moved it had no
@@ -88,7 +88,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     # Schedule the calendar update only once we have definitively attached the
     # video room in this call path.
     unless rides_booking_event?(updated_meeting),
-      do: schedule_calendar_update(updated_meeting)
+      do: refresh_calendar_event(updated_meeting)
 
     {:ok, updated_meeting}
   end
@@ -180,7 +180,12 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   defp rides_booking_event?(%MeetingSchema{video_room_id: room_id, provider_event_id: event_id}),
     do: is_event_room(room_id, event_id)
 
-  defp schedule_calendar_update(meeting) do
+  @doc """
+  Has calendar sync write the booking's event again, after the video room it
+  carries the link of changed. Always `:ok`: a failure to enqueue is logged.
+  """
+  @spec refresh_calendar_event(MeetingSchema.t()) :: :ok
+  def refresh_calendar_event(meeting) do
     case CalendarEventScheduler.schedule_calendar_update(meeting.id) do
       {:ok, _job} ->
         :ok
@@ -277,10 +282,16 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
 
   defp send_owed_link(%MeetingSchema{announced_without_link_at: nil}), do: :ok
 
-  defp send_owed_link(%MeetingSchema{id: meeting_id}) do
+  # A meeting that had a room before, let go of on its own
+  # (`Tymeslot.Meetings.VideoRoomReplacement`), still records when that was
+  # made, and its people hold a link that no longer works.
+  defp send_owed_link(%MeetingSchema{id: meeting_id, video_room_created_at: earlier_room}) do
     # Each seat of a group meeting is a calendar entry of its own.
     _seats = ParticipantQueries.bump_ical_sequence_for_meeting(meeting_id)
-    EmailScheduler.schedule_video_link_emails(meeting_id)
+
+    EmailScheduler.schedule_video_link_emails(meeting_id,
+      replaces_earlier: not is_nil(earlier_room)
+    )
   end
 
   # Whether the room was placed on the booking's calendar event as `meeting`
@@ -348,7 +359,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
       {:ok, updated} ->
         if MeetingState.expects_calendar_event?(updated) and
              DateTime.after?(updated.end_time, now),
-           do: schedule_calendar_update(updated)
+           do: refresh_calendar_event(updated)
 
         :ok
 

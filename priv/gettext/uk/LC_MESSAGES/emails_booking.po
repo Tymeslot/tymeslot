@@ -760,3 +760,28 @@ msgstr "Ваше посилання на відеозустріч готове."
 #, elixir-autogen, elixir-format
 msgid "Manage your package"
 msgstr "Керувати пакетом"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{guest} - the video link you had for the meeting with %{organizer} no longer works. Please use this one instead."
+msgstr "Вітаю, %{guest}! Посилання на відеозустріч із %{organizer}, яке ви отримали раніше, більше не працює. Будь ласка, скористайтеся натомість цим."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Hi %{name} - the video link you had for our meeting no longer works. Please use this one instead."
+msgstr "Вітаю, %{name}! Посилання на нашу відеозустріч, яке ви отримали раніше, більше не працює. Будь ласка, скористайтеся натомість цим."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "New video link - %{date} with %{name}"
+msgstr "Нове посилання на відеозустріч - %{date} з %{name}"
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
+msgstr "Змінилося лише посилання. Відкрийте вкладений файл календаря, щоб замінити старе посилання в події у своєму календарі."
+
+#: lib/tymeslot/emails/templates/video_link_ready.ex
+#, elixir-autogen, elixir-format
+msgid "Your video link has changed."
+msgstr "Ваше посилання на відеозустріч змінилося."

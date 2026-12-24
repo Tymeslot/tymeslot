@@ -26,6 +26,7 @@ defmodule Tymeslot.Notifications.EmailActionsTest do
     send_seat_meeting_cancellation send_seat_reminder send_seat_reschedule_emails
     send_seat_reschedule_request send_signup_attempt_notice send_social_signup_confirmation
     send_video_room_creation_error_notification send_video_link_emails
+    send_video_room_out_of_reach
     send_poll_vote_digest send_poll_participant_link send_poll_vote_receipt
     send_poll_invitation
     send_poll_new_times send_poll_cancelled

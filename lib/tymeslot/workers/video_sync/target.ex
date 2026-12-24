@@ -16,6 +16,9 @@ defmodule Tymeslot.Workers.VideoSync.Target do
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Video.EventDetails
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.VideoRoomReplacement
+
+  require Logger
 
   @type t :: %{
           kind: :meeting | :event_room | :released | :room,
@@ -91,6 +94,21 @@ defmodule Tymeslot.Workers.VideoSync.Target do
   # start as its lobby time, so the event itself moves.
   def changes(%{kind: :event_room, record: room}),
     do: [start_time: room.lobby_opens_at, end_time: room.ends_at]
+
+  @doc """
+  Acts on the provider's answer that the room an update was for does not
+  exist, given the integration the update went through. A booking gets a new
+  room (`Tymeslot.Meetings.VideoRoomReplacement`). A grid event's room has
+  nothing left to move: its link is in the event's description, which is the
+  organiser's to change.
+  """
+  @spec not_found(t(), pos_integer()) :: :ok | {:error, term()}
+  def not_found(%{kind: :meeting, record: meeting}, integration_id),
+    do: VideoRoomReplacement.room_not_found(meeting, integration_id)
+
+  def not_found(target, _integration_id) do
+    Logger.info("Provider video room already gone, nothing left to update", target.log)
+  end
 
   @doc "Lets go of a room its provider no longer has."
   @spec clear(t()) :: :ok | {:error, term()}
