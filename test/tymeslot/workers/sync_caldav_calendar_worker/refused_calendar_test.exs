@@ -2,9 +2,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
   @moduledoc """
   A server that answers 403 for one calendar while it lets others be read has
   withdrawn that calendar's share, not rejected the account's password. The
-  others go on syncing and the account stays connected. Only when no calendar
-  can be read is a 403 taken for rejected credentials, and only a refused
-  booking calendar asks the host to choose another.
+  others go on syncing, the account stays connected and healthy, and its owner
+  is told which calendar it is. Only when no calendar can be read is a 403
+  taken for rejected credentials, and only a refused calendar that bookings
+  are written to asks the host to choose another.
   """
 
   use Tymeslot.DataCase, async: true
@@ -17,11 +18,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.WorkerTestHelpers, only: [insert_unhealthy_health_row: 4]
 
+  alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
+  alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.Shared.StoredReason
   alias Tymeslot.Workers.EmailWorker
@@ -48,16 +52,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       integration = integration(calendar_paths: unquote(paths), caldav_sync_tier: unquote(tier))
       serve(%{@team => 403})
 
-      for _cycle <- 1..4 do
-        assert {:discard, reason} = sync(integration)
-        assert SyncCalDavCalendarWorker.expected_outcome?(reason)
-      end
+      for _cycle <- 1..4, do: assert(:ok = sync(integration))
 
       assert cached_calendars(integration) == [@club, @own]
 
       reloaded = Repo.reload!(integration)
       refute reloaded.needs_reauth
       assert rejections(integration) == 0
+      assert sync_failures(integration) == 0
 
       assert StoredReason.translate(reloaded.sync_error) ==
                "The calendar server refused access to the calendar “Team”. Ask its owner to share it with you again, or deselect it in Tymeslot."
@@ -68,7 +70,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     integration = integration(calendar_paths: [@own, @team], calendar_list: [])
     serve(%{@team => 403})
 
-    assert {:discard, _reason} = sync(integration)
+    assert :ok = sync(integration)
     assert StoredReason.translate(Repo.reload!(integration).sync_error) =~ "“#{@team}”"
   end
 
@@ -82,7 +84,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     assert rejections(integration) == 2
 
     serve(%{@team => 403})
-    assert {:discard, _reason} = sync(integration)
+    assert :ok = sync(integration)
     assert rejections(integration) == 0
 
     serve(password_rejected)
@@ -155,6 +157,125 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     refute Repo.reload!(integration).needs_reauth
   end
 
+  describe "a refused calendar only a meeting type books into" do
+    setup do
+      integration = integration()
+
+      meeting_type =
+        insert(:meeting_type,
+          user: integration.user,
+          calendar_integration: integration,
+          target_calendar_id: @team
+        )
+
+      serve(%{@team => 403})
+      %{integration: integration, meeting_type: meeting_type}
+    end
+
+    # It cannot be deselected while the meeting type names it.
+    test "asks the host to choose another for that meeting type", %{integration: integration} do
+      for _cycle <- 1..2 do
+        assert {:discard, reason} = sync(integration)
+        assert SyncCalDavCalendarWorker.expected_outcome?(reason)
+        refute Repo.reload!(integration).needs_reauth
+      end
+
+      assert {:discard, _reason} = sync(integration)
+
+      flagged = Repo.reload!(integration)
+      assert %{needs_reauth: true, reauth_cause: :calendar_refused} = flagged
+
+      assert StoredReason.translate(flagged.sync_error) ==
+               "The calendar server refused access to the calendar “Team”, which a meeting type books into. Ask its owner to share it with you again, or choose another calendar for that meeting type, then refresh your calendars."
+
+      assert cached_calendars(integration) == [@club, @own]
+    end
+
+    test "stays flagged while refused, and recovers once the meeting type books elsewhere", %{
+      integration: integration,
+      meeting_type: meeting_type
+    } do
+      # A calendar nothing books into is refused beside it, listed first.
+      integration =
+        integration
+        |> Changeset.change(calendar_paths: [@club, @own, @team])
+        |> Repo.update!()
+
+      serve(%{@team => 403, @club => 403})
+      for _cycle <- 1..3, do: assert({:discard, _reason} = sync(integration))
+
+      for _refresh <- 1..2 do
+        assert {:discard, _reason} = sync(integration, %{"force_full_fetch" => true})
+        assert Repo.reload!(integration).needs_reauth
+      end
+
+      meeting_type |> Changeset.change(target_calendar_id: @own) |> Repo.update!()
+      assert :ok = sync(integration, %{"force_full_fetch" => true})
+
+      refute Repo.reload!(integration).needs_reauth
+    end
+  end
+
+  test "an account flagged for a refused login recovers on a sync that reads the others" do
+    integration =
+      integration(
+        needs_reauth: true,
+        reauth_cause: :rejected_credentials,
+        sync_error:
+          "CalDAV server rejected the stored credentials. Please reconnect the integration."
+      )
+
+    serve(%{@team => 403})
+    assert :ok = sync(integration, %{"force_full_fetch" => true})
+
+    recovered = Repo.reload!(integration)
+    refute recovered.needs_reauth
+    assert StoredReason.translate(recovered.sync_error) =~ "calendar “Team”"
+  end
+
+  # The unhealthy email and the automatic pause both start from this status.
+  test "an unhealthy account whose first calendar is refused is healthy again" do
+    integration = integration(calendar_paths: [@team, @own, @club])
+
+    insert_unhealthy_health_row(integration.user, :calendar, integration.id,
+      became_unhealthy_at: DateTime.add(DateTime.utc_now(), -15, :day),
+      consecutive_hard_failures: 200
+    )
+
+    serve(%{@team => 403})
+
+    for _cycle <- 1..2 do
+      assert :ok = sync(integration)
+      HealthCheck.perform_single_check(:calendar, integration.id)
+    end
+
+    assert {:ok, %{status: :healthy, became_unhealthy_at: nil}} =
+             IntegrationHealthStateQueries.get(:calendar, integration.id)
+  end
+
+  test "busy times that could not be read still fail the sync beside a refused calendar" do
+    integration =
+      integration(
+        calendar_list: [
+          %{id: @own, path: @own, name: "Own", selected: true},
+          %{id: @team, path: @team, name: "Team", selected: true, read_only: true},
+          %{
+            id: @club,
+            path: @club,
+            name: "Club",
+            selected: true,
+            read_only: true,
+            free_busy_only: true
+          }
+        ]
+      )
+
+    serve(%{@team => 403, @club => 403})
+
+    assert {:discard, _reason} = sync(integration)
+    assert sync_failures(integration) == 1
+  end
+
   # The refusal lasts for as long as the share is withheld. A full fetch left
   # due over it would be repeated by every sweep.
   test "a full fetch that met a refused calendar counts as done" do
@@ -164,7 +285,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     serve(%{@team => 403})
     assert SyncSchedule.full_fetch_due?(integration, DateTime.utc_now())
 
-    assert {:discard, _reason} = sync(integration, %{"force_full_fetch" => true})
+    assert :ok = sync(integration, %{"force_full_fetch" => true})
 
     reloaded = Repo.reload!(integration)
     refute SyncSchedule.full_fetch_due?(reloaded, DateTime.utc_now())
@@ -186,7 +307,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     integration = integration(calendar_paths: [@team, @own, @club], caldav_sync_tier: nil)
     serve(%{@team => 403})
 
-    assert {:discard, _reason} = sync(integration)
+    assert :ok = sync(integration)
 
     assert Repo.reload!(integration).caldav_sync_tier == 2
     assert cached_calendars(integration) == [@club, @own]
@@ -202,7 +323,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
     serve(%{@team => 403, :sync_collection => 500})
 
-    assert {:discard, _reason} = sync(integration)
+    assert :ok = sync(integration)
 
     assert Repo.reload!(integration).caldav_sync_tier == 2
     assert cached_calendars(integration) == [@club, @own]
@@ -279,9 +400,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     )
   end
 
-  defp rejections(integration) do
+  defp rejections(integration), do: counted(integration, :consecutive_credential_rejections)
+  defp sync_failures(integration), do: counted(integration, :consecutive_sync_failures)
+
+  defp counted(integration, streak) do
     case IntegrationHealthStateQueries.get(:calendar, integration.id) do
-      {:ok, row} -> row.consecutive_credential_rejections
+      {:ok, row} -> Map.fetch!(row, streak)
       {:error, :not_found} -> 0
     end
   end

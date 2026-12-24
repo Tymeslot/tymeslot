@@ -61,6 +61,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     |> StoredReason.with_bindings(calendar: calendar)
   end
 
+  # The same, for a calendar a meeting type books into: it cannot be
+  # deselected while the meeting type names it (`Calendar.Blocking`), and the
+  # connection stays flagged until a sync has run.
+  def describe_error({:meeting_type_calendar_refused, calendar}) do
+    "integrations_calendar"
+    |> dgettext_noop(
+      "The calendar server refused access to the calendar “%{calendar}”, which a meeting type books into. Ask its owner to share it with you again, or choose another calendar for that meeting type, then refresh your calendars."
+    )
+    |> StoredReason.with_bindings(calendar: calendar)
+  end
+
   def describe_error({:unexpected_status, _status}),
     do: dgettext_noop("integrations_calendar", "The calendar server refused the request.")
 
@@ -160,6 +171,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
       "Tymeslot could not complete the request against the calendar server."
     )
   end
+
+  @doc """
+  Whether `sync_error` is the notice a sync leaves when the server refused
+  one calendar and let the others be read. Such a sync completed, so the
+  connection counts as healthy and the notice is shown on its own
+  (`Tymeslot.Workers.SyncHealth`).
+  """
+  @spec refused_calendar_notice?(String.t() | nil) :: boolean()
+  def refused_calendar_notice?(sync_error) when is_binary(sync_error) do
+    StoredReason.msgid(sync_error) == StoredReason.msgid(describe_error({:calendar_refused, ""}))
+  end
+
+  def refused_calendar_notice?(_sync_error), do: false
 
   @doc """
   Tells whether a failure would fail identically on an identical retry.

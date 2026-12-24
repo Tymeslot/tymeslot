@@ -26,17 +26,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   A 403 is ambiguous too: some servers answer it for bad credentials, others
   for one calendar whose share was withdrawn or narrowed. A path read in the
   same walk settles it, since the credentials were accepted there. The refusal
-  is then that calendar's own, reported as `{:calendar_refused, path}`, or as
-  `:booking_calendar_refused` when it is the booking calendar, which the owner
-  has to replace. Only a walk that could read no path at all reports
-  `:forbidden`. A refused path is never dropped: its owner may share it again,
-  and its cached events keep blocking until then.
+  is then that calendar's own, reported as `{:calendar_refused, path}`, unless
+  bookings are written to it (`Calendar.Blocking.booking_calendar?/2`), when
+  the owner has to choose another: `:booking_calendar_refused` for the one
+  the integration resolves bookings to, and
+  `{:meeting_type_calendar_refused, path}` for one only a meeting type names.
+  Only a walk that could read no path at all reports `:forbidden`.
+
+  A refused path is never dropped, since its owner may share it again, and its
+  cached events stay on the host's calendar grid until then. They block
+  nothing on the booking page, which reads CalDAV live: while a calendar that
+  blocks refuses to be read, the page offers no times at all
+  (`Runtime.EventFetcher`).
   """
 
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.LogLevel
+  alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
@@ -48,9 +56,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   @typedoc """
   Outcome of a fetch. `:booking_calendar_missing`, `:booking_calendar_refused`,
-  `{:calendar_refused, path}`, `:forbidden` and `:unauthorized` are reported
-  rather than acted on: deciding what they mean for the job is the caller's
-  business.
+  `{:meeting_type_calendar_refused, path}`, `{:calendar_refused, path}`,
+  `:forbidden` and `:unauthorized` are reported rather than acted on: deciding
+  what they mean for the job is the caller's business.
   """
   @type result :: :ok | {:error, term()}
 
@@ -121,18 +129,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
       end)
 
     booking_path = CalendarPathResolver.resolve(integration)
-    status = with_refusals(walk, booking_path)
+    status = with_refusals(walk, integration, booking_path)
 
     handle_missing_paths(integration, booking_path, walk.missing, status)
   end
 
-  defp with_refusals(%{refused: [], status: status}, _booking_path), do: status
-  defp with_refusals(%{read?: false}, _booking_path), do: {:error, :forbidden}
+  defp with_refusals(%{refused: [], status: status}, _integration, _path), do: status
+  defp with_refusals(%{read?: false}, _integration, _path), do: {:error, :forbidden}
 
-  defp with_refusals(%{refused: [first | _rest] = refused, status: status}, booking_path) do
+  defp with_refusals(%{refused: [first | _rest] = refused} = walk, integration, booking_path) do
+    status = walk.status
+    meeting_type_path = Enum.find(refused, &Blocking.booking_calendar?(integration, &1))
+
     cond do
       among?(refused, booking_path) ->
         {:error, :booking_calendar_refused}
+
+      meeting_type_path ->
+        {:error, {:meeting_type_calendar_refused, meeting_type_path}}
 
       status in [:ok, {:error, :booking_checks_outstanding}] ->
         {:error, {:calendar_refused, first}}

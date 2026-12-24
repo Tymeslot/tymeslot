@@ -102,7 +102,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.SyncErrorNoticeTest do
         else: respond_to_dual_paths(conn)
     end)
 
-    assert {:discard, _reason} = sync_caldav(integration)
+    assert :ok = sync_caldav(integration)
 
     assert notices(conn) == [
              "The calendar server refused access to the calendar “Anna's shifts”. Ask its owner to share it with you again, or deselect it in Tymeslot."

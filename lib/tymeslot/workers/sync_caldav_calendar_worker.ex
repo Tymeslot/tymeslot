@@ -32,10 +32,17 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   (`Tymeslot.Workers.PasswordRejection`).
 
   A 403 for one calendar while the server lets others be read is not about the
-  credentials. The owner is told which calendar it is, and the rest go on
-  syncing. When it is the booking calendar the owner is asked to choose
-  another, under the same count of cycles, since bookings cannot be written to
-  it and none is chosen in its place.
+  credentials. The rest go on syncing, so it is recorded as a completed cycle
+  with a notice naming the calendar (`{:completed, notice}`,
+  `Tymeslot.Workers.SyncHealth`), as another person's mailbox that refuses an
+  Exchange login is: a share withdrawn for good is not a failing connection,
+  to be reported unhealthy and in the end paused.
+
+  When bookings are written to that calendar, by default or because a meeting
+  type names it, the owner is asked to choose another, under the same count of
+  cycles, since bookings cannot be written to it and none is chosen in its
+  place. Such a cycle never counts as completed, so nothing clears the flag
+  while the refusal lasts.
 
   Once flagged, the owner has to reconnect. If writing the flag fails the
   worker returns `{:error, …}` so Oban retries and takes another shot at
@@ -112,7 +119,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @calendar_gone "CalDAV booking calendar not found — user action required"
   @booking_calendar_refused "CalDAV server refuses access to the booking calendar — user action required"
   @booking_calendar_refused_unconfirmed "CalDAV server refused access to the booking calendar; retrying next sync before reauth"
-  @calendar_refused "CalDAV server refused access to a calendar; the others were synced and the next scheduled sync will retry it"
   @no_calendar "CalDAV integration has no calendar selected — user action required"
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"
   @server_unreachable "CalDAV server did not respond; the next scheduled sync will retry"
@@ -142,7 +148,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @calendar_gone,
         @booking_calendar_refused,
         @booking_calendar_refused_unconfirmed,
-        @calendar_refused,
         @no_calendar,
         @server_error,
         @server_unreachable,
@@ -249,16 +254,29 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     )
   end
 
+  # The same, for a calendar only a meeting type books into.
+  defp handle_sync_result({:error, {:meeting_type_calendar_refused, path}}, integration) do
+    reason = {:meeting_type_calendar_refused, calendar_name(integration, path)}
+
+    PasswordRejection.settle(integration,
+      message: CalDAVErrors.describe_error(reason),
+      confirmed: @booking_calendar_refused,
+      unconfirmed: @booking_calendar_refused_unconfirmed,
+      cause: :calendar_refused
+    )
+  end
+
   # Another calendar's share was withdrawn or narrowed. Every calendar the
-  # server lets this account read was synced, so there is nothing to
-  # reconnect, and an immediate retry would be refused again.
+  # server lets this account read was synced, so the cycle is complete but
+  # for the notice.
   defp handle_sync_result({:error, {:calendar_refused, path}}, integration) do
     Logger.warning("CalDAV server refused access to one calendar",
       calendar_integration_id: integration.id,
       calendar_path: path
     )
 
-    {:discard, @calendar_refused}
+    {:completed,
+     CalDAVErrors.describe_error({:calendar_refused, calendar_name(integration, path)})}
   end
 
   # No calendar is selected, so there is nothing to sync into. Returning :ok
@@ -383,7 +401,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The failures that flag the integration for reconnection record their own
   # reason with the flag (a rejection or a refused booking calendar once it is
-  # believed), and the deletion breaker's refusal resolves itself without the
+  # believed), a refused calendar nothing books into is a completed cycle's
+  # notice, and the deletion breaker's refusal resolves itself without the
   # owner, as do an outstanding booking check, an open host breaker, which sent
   # nothing to learn from, and a node busy with other calendars. Every other failure is
   # stored as the owner-facing sentence, which the integration card shows while
@@ -401,10 +420,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     :busy
   ]
 
-  defp record_failure(integration, {:error, {:calendar_refused, path}}) do
-    reason = {:calendar_refused, calendar_name(integration, path)}
-    CalendarIntegrationQueries.mark_sync_error(integration, CalDAVErrors.describe_error(reason))
-  end
+  defp record_failure(_integration, {:error, {refused, _path}})
+       when refused in [:calendar_refused, :meeting_type_calendar_refused],
+       do: :ok
 
   defp record_failure(integration, {:error, reason}) when reason not in @recorded_elsewhere do
     CalendarIntegrationQueries.mark_sync_error(integration, CalDAVErrors.describe_error(reason))

@@ -71,12 +71,13 @@ defmodule Tymeslot.Workers.SyncHealth do
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
   end
 
-  # A completed cycle, whatever it has to tell the owner: a mailbox the
-  # integration lists beside the login's own that refused its read is the
-  # owner's to settle with that mailbox's owner, not a failing connection.
+  # A completed cycle, whatever it has to tell the owner: a calendar someone
+  # else shares with the login (an Exchange mailbox, a CalDAV calendar) that
+  # refused its read is the owner's to settle with whoever shares it, not a
+  # failing connection.
   # Counting it would build a streak that marks the whole integration
-  # unhealthy, notifies, and in the end pauses it, while the login's own
-  # calendar syncs.
+  # unhealthy, notifies, and in the end pauses it, while the other calendars
+  # sync.
   def record_outcome(integration, {:completed, notice}) do
     clear_reauth_flag(integration, notice)
     HealthCheck.mark_synced_successfully(:calendar, integration.id)

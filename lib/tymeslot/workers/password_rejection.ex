@@ -104,6 +104,8 @@ defmodule Tymeslot.Workers.PasswordRejection do
       when reason in @counted or reason == :circuit_open,
       do: :ok
 
+  def break_streak(_integration, {:error, {:meeting_type_calendar_refused, _path}}), do: :ok
+
   def break_streak(integration, _result),
     do: HealthCheck.clear_credential_rejections(:calendar, integration.id)
 end

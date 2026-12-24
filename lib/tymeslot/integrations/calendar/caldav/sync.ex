@@ -70,8 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   @typedoc """
   `:unauthorized`, `:forbidden`, `:booking_calendar_missing`,
-  `:booking_calendar_refused`, `{:calendar_refused, path}` and `:circuit_open`
-  are the reasons the caller is expected to interpret, and to log. A refused
+  `:booking_calendar_refused`, `{:meeting_type_calendar_refused, path}`,
+  `{:calendar_refused, path}` and `:circuit_open` are the reasons the caller is expected to interpret, and to log. A refused
   calendar (`Sync.EventFetch`) is the only one that was not synced: the others
   were read and applied. `:booking_checks_outstanding` is a sync that applied everything it read
   but has yet to learn whether a missing booking was deleted or moved
@@ -131,11 +131,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   defp first_failure(:ok, free_busy_result), do: free_busy_result
 
-  defp first_failure(
-         {:error, :booking_checks_outstanding},
-         {:error, _reason} = free_busy_failure
-       ),
-       do: free_busy_failure
+  # The caller takes these two for a completed sync, which one that could not
+  # read the busy times is not.
+  defp first_failure({:error, :booking_checks_outstanding}, {:error, _reason} = failure),
+    do: failure
+
+  defp first_failure({:error, {:calendar_refused, _path}}, {:error, _reason} = failure),
+    do: failure
 
   defp first_failure(events_failure, _free_busy_result), do: events_failure
 
@@ -246,6 +248,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp applied?(:ok), do: true
   defp applied?({:error, :booking_checks_outstanding}), do: true
   defp applied?({:error, :booking_calendar_refused}), do: true
+  defp applied?({:error, {:meeting_type_calendar_refused, _path}}), do: true
   defp applied?({:error, {:calendar_refused, _path}}), do: true
   defp applied?({:error, _reason}), do: false
 
