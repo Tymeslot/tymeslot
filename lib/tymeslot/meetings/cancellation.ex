@@ -257,7 +257,8 @@ defmodule Tymeslot.Meetings.Cancellation do
   seats are paid are settled.
 
   A date of a package somebody is booked on is not cancelled either:
-  `{:error, :package_booked}` (`Tymeslot.Meetings.PackageDates`), decided
+  `{:error, :package_booked}`, or `{:error, :package_held}` while they are
+  still booking (`Tymeslot.Meetings.PackageDates.check_can_cancel/2`), decided
   under the organiser's schedule lock in the cancellation's transaction.
   `withdraw: true` does not ask, for a date going with its meeting type.
   """
@@ -267,7 +268,7 @@ defmodule Tymeslot.Meetings.Cancellation do
           | {:error, :not_found}
           | {:error, {:refund_failed, term()}}
           | {:error, {:payments_changed, [BookingPaymentSchema.t()]}}
-          | {:error, :package_booked}
+          | {:error, PackageDates.cancel_refusal()}
           | {:error, term()}
   # A session of an open series request is answered with its series
   # (decline, from the request), never cancelled on its own: the dashboard

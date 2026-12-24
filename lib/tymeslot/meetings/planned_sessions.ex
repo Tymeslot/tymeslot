@@ -365,8 +365,9 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   (`Tymeslot.MeetingPayments.PackageRefunds`).
 
   A date of a package somebody is booked on is refused with
-  `{:error, :package_booked}`. `withdraw: true` cancels it all the same, for
-  a caller withdrawing every date with its meeting type.
+  `{:error, :package_booked}`, or `{:error, :package_held}` while they are
+  still booking. `withdraw: true` cancels it all the same, for a caller
+  withdrawing every date with its meeting type.
   """
   @spec cancel(Meeting.t(), integer(), keyword()) :: {:ok, Meeting.t()} | {:error, term()}
   def cancel(session, user_id, opts \\ [])

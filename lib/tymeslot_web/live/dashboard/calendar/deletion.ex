@@ -461,8 +461,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.Deletion do
   defp notify?(%{notify: notify?}), do: notify?
   defp notify?(_unknown), do: false
 
-  defp not_scheduled(socket, :package_booked),
-    do: flash(socket, {:error, ModalMeeting.refusal_message(:package_booked)})
+  defp not_scheduled(socket, reason) when reason in [:package_booked, :package_held],
+    do: flash(socket, {:error, ModalMeeting.refusal_message(reason)})
 
   defp not_scheduled(socket, _reason),
     do:

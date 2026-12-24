@@ -40,6 +40,12 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
              false
            ) ==
              "This date belongs to a package people have booked. Move it, or cancel each booking."
+
+    assert CalendarEditMessages.delete_failed_message(
+             %{reason: :package_held, retry: :not_queued},
+             false
+           ) ==
+             "Someone is booking the package this date belongs to right now. Move it, or try again later."
   end
 
   test "a move the write gates refuse says why, as the refusal does" do

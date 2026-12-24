@@ -136,9 +136,9 @@ defmodule Tymeslot.Meetings.PackageDatesTest do
       hold = insert(:seat_hold, meeting: ctx.second)
 
       assert PlannedSessions.add(ctx.package, ctx.user.id, at(19)) == {:error, :package_booked}
-      assert PlannedSessions.cancel(ctx.first, ctx.user.id) == {:error, :package_booked}
+      assert PlannedSessions.cancel(ctx.first, ctx.user.id) == {:error, :package_held}
       assert {:ok, _moved} = PlannedSessions.move(ctx.first, ctx.user.id, at(6), nil)
-      assert PlannedSessions.cancel(ctx.first, ctx.user.id) == {:error, :package_booked}
+      assert PlannedSessions.cancel(ctx.first, ctx.user.id) == {:error, :package_held}
 
       assert {:ok, %{status: :released}} = SeatHolds.release(hold, :expired)
 

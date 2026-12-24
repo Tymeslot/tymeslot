@@ -259,7 +259,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
   def cancel(id, socket) do
     with %{} = session <- owned_session(socket, id),
          {:error, reason} <- PlannedSessions.cancel(session, socket.assigns.current_user.id) do
-      Flash.error(cancel_error(reason, socket.assigns.type))
+      Flash.error(cancel_error(reason))
     end
 
     socket
@@ -267,9 +267,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers 
     |> assign_sessions()
   end
 
-  defp cancel_error(:package_booked, type), do: PackageChoice.message(dates_lock(type) || :booked)
+  defp cancel_error(:package_booked), do: PackageChoice.message(:booked)
+  defp cancel_error(:package_held), do: PackageChoice.message(:held)
 
-  defp cancel_error(_reason, _type),
+  defp cancel_error(_reason),
     do:
       dgettext(
         "dashboard_meeting_fixed_dates",

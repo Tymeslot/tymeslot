@@ -260,7 +260,8 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
              | :read_only
              | :group_booking
              | :syncing
-             | :package_booked}
+             | :package_booked
+             | :package_held}
   def write_gates(user_id, event, kind) when kind in [:change, :timing, :delete] do
     with :ok <- writable(own_integration(user_id, event), event),
          :ok <- if(kind == :timing, do: not_booking_copy(event), else: :ok),

@@ -78,7 +78,7 @@ defmodule Tymeslot.CalendarGrid.BookingCopy do
   provider delete, since a date whose event is gone is cancelled whoever is
   booked. Any other event may go.
   """
-  @spec check_deletable(map()) :: :ok | {:error, :package_booked}
+  @spec check_deletable(map()) :: :ok | {:error, PackageDates.cancel_refusal()}
   def check_deletable(event) do
     case live_linked_meeting(
            event.calendar_integration_id,

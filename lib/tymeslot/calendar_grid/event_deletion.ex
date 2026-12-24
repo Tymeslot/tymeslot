@@ -281,8 +281,8 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   An event `EditGuard.write_gates/3` refuses a delete is refused with its
   reason and `retry: :not_queued` before anything is written: one not on a
   writable calendar of the organiser's own, held by live seats, or a date of
-  a package somebody is booked on (`:package_booked`). The calendar copy of
-  any other booking may be deleted.
+  a package somebody is booked on (`:package_booked`) or booking
+  (`:package_held`). The calendar copy of any other booking may be deleted.
 
   Returns `{:ok, deleted}`, or `{:error, %{reason: reason, retry: :queued |
   :not_queued}}` where `:queued` means the delete will be replayed on the

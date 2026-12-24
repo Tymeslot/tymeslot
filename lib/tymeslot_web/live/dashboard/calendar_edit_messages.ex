@@ -140,8 +140,9 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     )
   end
 
-  def delete_failed_message(%{reason: :package_booked}, _notify?),
-    do: ModalMeeting.refusal_message(:package_booked)
+  def delete_failed_message(%{reason: reason}, _notify?)
+      when reason in [:package_booked, :package_held],
+      do: ModalMeeting.refusal_message(reason)
 
   # The calendar could not tell whether the event is gone; the delete asked
   # for a sync, which drops it from the grid if it is.

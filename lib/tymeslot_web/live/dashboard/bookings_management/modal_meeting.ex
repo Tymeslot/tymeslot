@@ -48,6 +48,13 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
     )
   end
 
+  def refusal_message(:package_held) do
+    dgettext(
+      "dashboard_bookings_cancel",
+      "Someone is booking the package this date belongs to right now. Move it, or try again later."
+    )
+  end
+
   def refusal_message(reason), do: BookingErrorMessage.message(reason)
 
   defp fetch_meeting_for_organizer(id, user_id) do

@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.PackageDates do
   alias Tymeslot.MeetingTypes.SeriesSettings
 
   @type lock :: :booked | :held | nil
+  @type cancel_refusal :: :package_booked | :package_held
   @type add_refusal :: :package_booked | :package_started | :too_many_dates
 
   @doc "The dates of `meeting_type`, in start order, past ones included."
@@ -193,16 +194,22 @@ defmodule Tymeslot.Meetings.PackageDates do
 
   @doc """
   Whether the host may cancel `session`: always, unless it is a date of a
-  package somebody is booked on. A meeting the host did not plan is no date
-  of one, which is answered without a query, and neither is a date whose
-  meeting type is gone.
+  package somebody is booked on (`:package_booked`), or is booking
+  (`:package_held`), told apart as by `lock/2`. A meeting the host did not
+  plan is no date of one, which is answered without a query, and neither is a
+  date whose meeting type is gone.
   """
-  @spec check_can_cancel(Meeting.t(), DateTime.t()) :: :ok | {:error, :package_booked}
+  @spec check_can_cancel(Meeting.t(), DateTime.t()) :: :ok | {:error, cancel_refusal()}
   def check_can_cancel(session, now \\ Clock.utc_now())
 
   def check_can_cancel(%Meeting{} = session, now) do
     package = stored_package(session)
-    if package && booked?(package, now), do: {:error, :package_booked}, else: :ok
+
+    case package && lock(package, now) do
+      nil -> :ok
+      :booked -> {:error, :package_booked}
+      :held -> {:error, :package_held}
+    end
   end
 
   @doc """

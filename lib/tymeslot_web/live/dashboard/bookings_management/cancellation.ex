@@ -322,8 +322,9 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   defp outcome(_meeting, _refund_action, {:error, reason}) when Refusal.is_refusal(reason),
     do: {:refused, :error, ModalMeeting.refusal_message(reason)}
 
-  defp outcome(_meeting, _refund_action, {:error, :package_booked}),
-    do: {:refused, :error, ModalMeeting.refusal_message(:package_booked)}
+  defp outcome(_meeting, _refund_action, {:error, reason})
+       when reason in [:package_booked, :package_held],
+       do: {:refused, :error, ModalMeeting.refusal_message(reason)}
 
   defp outcome(meeting, _refund_action, {:error, reason}) do
     Logger.error("cancel_meeting_failed",
