@@ -48,7 +48,7 @@ defmodule Tymeslot.Media.UploadMetadataSweepTest do
   end
 
   test "a second run leaves every file as the first left it", %{tmp_dir: upload_dir} do
-    UploadMetadataSweep.run(upload_dir)
+    assert %{stripped: 6, failed: []} = UploadMetadataSweep.run(upload_dir)
     after_first = contents(upload_dir)
 
     assert %{stripped: 0, unchanged: 6, failed: []} = UploadMetadataSweep.run(upload_dir)
