@@ -309,10 +309,8 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJob do
   # cannot be recalled. So the verdict comes from the OAuth error code the
   # provider returned, matched as a whole word by the same rule the breaker
   # and the health check use (`BreakerOutcome.permanent_credential_error?/1`).
-  # A substring match on "unauthorized" is not that: every token-endpoint
-  # refusal reaches here as `"unauthorized: Token refresh failed: ..."`, so it
-  # would treat an unparseable 400 body, `invalid_request` or
-  # `unsupported_grant_type` as a revoked grant.
+  # An unparseable 400 body, `invalid_request` or `unsupported_grant_type` is
+  # no revoked grant, and is retried.
   #
   # A refreshed token that failed to persist, or our own provider
   # misconfiguration, is a failure on our side: retrying it is cheap and

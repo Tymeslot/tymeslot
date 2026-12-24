@@ -218,15 +218,21 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   @doc """
   Maps a token endpoint refresh onto the calendar clients' refresh result.
 
-  A 400 or 401 is the provider refusing the credential, `:unauthorized`, and
-  its message keeps the OAuth error code so the refresh job and the health
-  check can tell a revoked grant (`invalid_grant`) from other refusals. Two
-  kinds of code say something else: the app itself was refused, which is
-  `:oauth_client_rejected` and not the account owner's to fix
-  (`BreakerOutcome.client_rejected?/1`), or the provider is in trouble,
-  which is `:server_error` like a 5xx from its API. Anything else, a 200 that
-  did not decode included, is transient, and missing client credentials are
-  an authentication error.
+  The OAuth error code of a 400 or 401 says what was refused, and the message
+  keeps it:
+
+    * the account's grant (`invalid_grant`), which is `:unauthorized`: only
+      the owner can fix it, by reconnecting
+      (`BreakerOutcome.permanent_credential_error?/1`);
+    * the app itself, `:oauth_client_rejected` and not the owner's to fix
+      (`BreakerOutcome.client_rejected?/1`);
+    * nothing, since the provider is in trouble: `:server_error`, like a 5xx
+      from its API;
+    * the request (`invalid_request`), or no code that names a cause:
+      `:refused`, like any other 4xx. Reconnecting would not help.
+
+  Any other status is transient, a 200 that did not decode included, and
+  missing client credentials are an authentication error.
   """
   @spec token_refresh({:ok, TokenEndpoint.tokens()} | {:error, TokenEndpoint.refresh_error()}) ::
           {:ok, {String.t(), String.t(), DateTime.t()}} | {:error, atom(), String.t()}
@@ -255,7 +261,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
     cond do
       BreakerOutcome.client_rejected?(message) -> :oauth_client_rejected
       BreakerOutcome.oauth_outage?(message) -> :server_error
-      true -> :unauthorized
+      BreakerOutcome.permanent_credential_error?(message) -> :unauthorized
+      true -> :refused
     end
   end
 

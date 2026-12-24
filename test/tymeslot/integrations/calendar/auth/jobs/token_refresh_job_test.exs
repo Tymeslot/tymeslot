@@ -312,15 +312,12 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
     end
 
     test "retries a 400 whose body carries no OAuth error code instead of flagging the owner" do
-      # Every token-endpoint refusal reaches the job prefixed "unauthorized:",
-      # so a substring match on that word would call an unparseable 400 body
-      # (or invalid_request, unsupported_grant_type) a revoked grant and send
-      # an email the owner cannot act on. Only a recognised permanent code
-      # may do that.
+      # Only a code that names the grant may send the owner an email asking
+      # them to reconnect: here it is nothing they can act on.
       integration = insert_expired_google_integration(insert(:user))
 
       expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :unauthorized, "Token refresh failed: HTTP 400 (see logs for details)"}
+        {:error, :refused, "Token refresh failed: HTTP 400 (see logs for details)"}
       end)
 
       assert {:error, _reason} =
