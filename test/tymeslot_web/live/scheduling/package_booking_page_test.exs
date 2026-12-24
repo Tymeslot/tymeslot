@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
   import Ecto.Query, only: [from: 2]
   import Mox
   import Tymeslot.BookingTestHelpers, only: [run_calendar_refresh: 1]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [live_assigns: 1]
   import Tymeslot.PackageTestHelpers
@@ -22,9 +23,11 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.Meetings.SeatBroadcast
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
+  alias Tymeslot.Security.SubmitTiming
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
@@ -72,8 +75,8 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
     %{profile: profile, type: type, dates: dates}
   end
 
-  defp open(profile, query \\ "timezone=Etc/UTC") do
-    {:ok, view, _html} = live(build_conn(), "/#{profile.username}/pottery-course?#{query}")
+  defp open(profile, query \\ "timezone=Etc/UTC", conn \\ build_conn()) do
+    {:ok, view, _html} = live(conn, "/#{profile.username}/pottery-course?#{query}")
     wait_until(fn -> has_element?(view, "[data-testid='package']") end)
     view
   end
@@ -88,6 +91,24 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
   # Every place on `date` taken by other bookers.
   defp fill(date) do
     insert_list(date.capacity, :participant, meeting: Repo.get!(MeetingSchema, date.id))
+  end
+
+  # One of the `seats` a full date held, given back, as open pages hear of it.
+  defp give_back([seat | _rest], type) do
+    Repo.delete!(seat)
+    SeatBroadcast.broadcast_seat_change(type.id)
+  end
+
+  # A booking link's name and email, which only the browser's connection carries.
+  defp prefilled_conn do
+    put_connect_params(build_conn(), %{
+      "attendee_prefill" => %{"name" => "Ada Guest", "email" => "ada@example.com"}
+    })
+  end
+
+  defp assert_prefilled(view) do
+    assert has_element?(view, "#{@form} input[name='booking[name]'][value='Ada Guest']")
+    assert has_element?(view, "#{@form} input[name='booking[email]'][value='ada@example.com']")
   end
 
   # What a page that heard nothing of the change still shows.
@@ -344,6 +365,47 @@ defmodule TymeslotWeb.Scheduling.PackageBookingPageTest do
 
         wait_until(fn -> has_element?(view, @closed, "This package is fully booked.") end)
         assert_cannot_continue(view)
+      end
+
+      @tag :capture_log
+      test "a full package that a place is given back on opens its details as if just reached",
+           %{user: user} do
+        with_scoped_config(:tymeslot, SubmitTiming, min_ms: 60_000)
+
+        %{profile: profile, type: type, dates: [_first, second, _third]} =
+          setup_package(user, unquote(theme))
+
+        seats = fill(second)
+        view = open(profile, "timezone=Etc/UTC", prefilled_conn())
+        assert_cannot_continue(view)
+
+        give_back(seats, type)
+        wait_until(fn -> not has_element?(view, @closed) end)
+        to_details(view)
+
+        assert_prefilled(view)
+        # The form's clock started with it, so a submission sent at once is timed.
+        assert BookingDriver.submit(view) =~ SubmitTiming.message()
+        assert seats(user) == []
+      end
+
+      @tag :capture_log
+      test "a full package that reopens with another date opens its details too", %{user: user} do
+        %{profile: profile, type: type, dates: [_first, second, third]} =
+          setup_package(user, unquote(theme))
+
+        seats = fill(second)
+        view = open(profile, "timezone=Etc/UTC", prefilled_conn())
+
+        move_silently(third, DateTime.add(at(20), 3600))
+        give_back(seats, type)
+        wait_until(fn -> not has_element?(view, @closed) end)
+        to_details(view)
+
+        assert_prefilled(view)
+        BookingDriver.submit(view)
+        BookingDriver.await_confirmation(view)
+        assert seats(user) == [at(5), at(12), DateTime.add(at(20), 3600)]
       end
 
       @tag :capture_log
