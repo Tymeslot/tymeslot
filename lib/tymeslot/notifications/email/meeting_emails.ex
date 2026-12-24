@@ -282,8 +282,8 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
       # gated on it: a retry whose previous attempt stamped the attendee and
       # then failed part-way through the guests must still reach the rest.
       # Each guest is stamped with `confirmation_sent_at` after a successful
-      # send, so only unsent guests are ever re-attempted. Custom SMTP failures
-      # keep the job retryable after the participants' successes are recorded.
+      # send, so only unsent guests are ever re-attempted. A guest's failure
+      # keeps the job retryable after the participants' successes are recorded.
       guests =
         meeting.id
         |> GuestQueries.list_unsent_for_meeting()
@@ -388,8 +388,8 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
     # guards: a reminder for a meeting that has already started, or whose slot
     # was voided, never reaches a guest either. Each guest is stamped for this
     # specific offset, so a retry after a partial send re-emails only the
-    # guests it has not reached. Custom SMTP failures keep only those guests
-    # pending; the primary recipients' successful stamps are still persisted.
+    # guests it has not reached; the primary recipients' successful stamps are
+    # persisted whatever becomes of the guests.
     guests =
       GuestEmails.send_reminders(meeting, appointment_details, reminder_value, reminder_unit)
 

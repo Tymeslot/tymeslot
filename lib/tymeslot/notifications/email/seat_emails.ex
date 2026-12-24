@@ -17,8 +17,8 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
     * a cancellation claims each send on the job (`DeliveryClaims`), since the
       seat's stamps were spent on its confirmation;
     * a guest's invitation (a confirmation, or the new seat of a move) is
-      stamped on the guest; platform failures are best effort, while custom
-      SMTP failures keep the job pending for the missed guests;
+      stamped on the guest, and one that fails keeps the job pending for the
+      missed guests, unless the address is refused outright;
     * a guest's cancellation (a cancellation, or the old seat of a move) is
       claimed on the job like the two above, and one that fails fails the
       job, so the retry writes only to the guests not yet told.
@@ -449,7 +449,7 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
 
       nil ->
         result = send.()
-        if settled?(result), do: stamp(participant, field)
+        if DeliveryOutcome.settled?(result), do: stamp(participant, field)
         result
     end
   end
@@ -459,8 +459,4 @@ defmodule Tymeslot.Notifications.Email.SeatEmails do
 
   defp stamp(participant, :organizer_notified_at),
     do: ParticipantQueries.mark_organizer_notified(participant)
-
-  defp settled?({:ok, _result}), do: true
-  defp settled?({:error, {:recipient_rejected, _reason}}), do: true
-  defp settled?(_result), do: false
 end

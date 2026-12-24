@@ -167,20 +167,38 @@ defmodule Tymeslot.Notifications.Email.GuestReminderTest do
       run_reminder(meeting)
     end
 
-    test "a failed guest send leaves that guest unstamped and the job unaffected" do
+    test "a failed guest send fails the job, and the retry reminds only that guest" do
+      meeting = upcoming_meeting()
+      invited_guests(meeting, ["a@example.com", "b@example.com"])
+
+      expect_participant_reminders()
+
+      expect(EmailServiceMock, :send_guest_reminder, 2, fn
+        "a@example.com", _details -> {:error, "smtp timeout"}
+        "b@example.com", _details -> {:ok, "sent"}
+      end)
+
+      assert {:error, "Failed to send guest reminder emails"} = run_reminder(meeting)
+
+      expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
+        {:ok, "sent"}
+      end)
+
+      assert :ok = run_reminder(meeting)
+      assert GuestQueries.list_for_reminder(meeting.id, 24, "hours") == []
+    end
+
+    test "a refused guest address neither retries nor discards the reminder job" do
       meeting = upcoming_meeting()
       invited_guests(meeting, ["a@example.com"])
 
       expect_participant_reminders()
 
       expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
-        {:error, "smtp timeout"}
+        {:error, {:recipient_rejected, "550 no such user"}}
       end)
 
-      run_reminder(meeting)
-
-      # Unstamped, so the retry that follows will reach them.
-      assert [%{email: "a@example.com"}] = GuestQueries.list_for_reminder(meeting.id, 24, "hours")
+      assert :ok = run_reminder(meeting)
     end
 
     test "a meeting that has already started reminds nobody, guests included" do

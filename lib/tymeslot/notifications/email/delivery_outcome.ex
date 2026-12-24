@@ -117,6 +117,18 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   defp succeeded?(_result), do: false
 
   @doc """
+  Whether no retry can change one copy's result: it went out (or an earlier
+  run of the job sent it), or the provider refuses the address outright.
+
+  For a copy that must not decide the fate of the whole job: a dead address
+  among a meeting's guests would otherwise keep a job whose every other copy
+  is out retrying, or discard it.
+  """
+  @spec settled?(term()) :: boolean()
+  def settled?({:error, {:recipient_rejected, _reason}}), do: true
+  def settled?(result), do: succeeded?(result)
+
+  @doc """
   The list form of the same contract, for a handler that sends to more than
   one recipient per job and must combine their results into one outcome.
 
