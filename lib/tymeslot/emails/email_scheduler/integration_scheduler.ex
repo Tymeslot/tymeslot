@@ -169,9 +169,11 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   Tymeslot read `calendar_id`, so their booking page offers no times.
 
   It waits for two more of the syncs that run every quarter of an hour, and
-  the handler drops it when one of them ended the refusal. The caller
-  schedules it once per refusal (`Calendar.ReadRefusal`); the day's uniqueness
-  bounds a server that refuses and allows the same calendar by turns.
+  the handler drops it when one of them ended the refusal. The caller asks for
+  it at every sync until its owner has been told (`Calendar.ReadRefusal`); the
+  day's uniqueness makes one email of that, and bounds a server that refuses
+  and allows the same calendar by turns. A dropped job does not count, so the
+  next refusal, or an integration switched on again, is told of at once.
   """
   @spec schedule_calendar_unreadable_notification(pos_integer(), pos_integer(), String.t()) ::
           :ok | {:error, term()}
@@ -192,7 +194,7 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
         keys: [:action, :integration_id, :calendar_id]
       ]
     )
-    |> Helpers.insert(user_id: user_id, integration_id: integration_id)
+    |> Helpers.insert([user_id: user_id, integration_id: integration_id], quiet_duplicates: true)
     |> Helpers.ok()
   end
 

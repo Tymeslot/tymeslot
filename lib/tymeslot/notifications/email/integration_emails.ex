@@ -399,7 +399,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
            name
          ) do
       {:ok, _result} ->
-        :ok
+        ReadRefusal.told(integration, calendar_id)
 
       {:error, reason} ->
         Logger.error("Failed to send unreadable calendar notification",
@@ -407,6 +407,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
           integration_id: integration.id,
           error: LogFormat.reason(reason)
         )
+
+        # No later email would reach the address either.
+        if match?({:recipient_rejected, _rejection}, reason),
+          do: ReadRefusal.told(integration, calendar_id)
 
         DeliveryOutcome.from_error(reason, "Failed to send notification")
     end

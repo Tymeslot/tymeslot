@@ -9,16 +9,20 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   recorded in `reads_refused_calendar_id`, which
   `Calendar.booking_page_health/1` reports, and its host is emailed.
 
-  One email per refusal: it is scheduled in the transaction that records the
-  calendar, which later syncs find recorded. The refusal ends with a completed
-  sync that read the calendar or found it no longer blocking. The email waits
-  long enough for the syncs in between to end a refusal that was only a
-  moment's, and is dropped if one did (`closes_page?/2`).
+  One email per refusal: every sync that meets one its host has not been told
+  of (`reads_refused_told_at`) sees to it that the email is scheduled, and the
+  email records that it went out. The email waits long enough for the syncs in
+  between to end a refusal that was only a moment's, and is dropped if one did
+  (`closes_page?/2`). The scheduler sends one a day at most for a calendar, so
+  the email about a second refusal within the day is scheduled by the first
+  sync after it, if the refusal lasts that long. A refusal ends with a
+  completed sync that read the calendar or found it no longer blocking.
 
   A calendar bookings are written to is not recorded here: its host has to
   choose another, so the integration is flagged for reconnection.
   """
 
+  alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
@@ -47,7 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   defp record(%{id: id, user_id: user_id}, calendar_id) do
     recorded =
       Repo.transaction(fn ->
-        with :recorded <- ReadRefusalQueries.record(id, calendar_id),
+        with :untold <- ReadRefusalQueries.record(id, calendar_id),
              {:error, reason} <-
                EmailScheduler.schedule_calendar_unreadable_notification(user_id, id, calendar_id) do
           Repo.rollback(reason)
@@ -63,6 +67,14 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
 
     :ok
   end
+
+  @doc """
+  Records that the host was told of the refusal of `calendar_id`, or cannot
+  be, as their address takes no mail. No sync schedules the email again.
+  """
+  @spec told(integration(), String.t()) :: :ok
+  def told(%CalendarIntegrationSchema{id: id}, calendar_id),
+    do: ReadRefusalQueries.mark_told(id, calendar_id, Clock.utc_now())
 
   @doc """
   Whether `calendar_id` takes times off the booking page. An integration

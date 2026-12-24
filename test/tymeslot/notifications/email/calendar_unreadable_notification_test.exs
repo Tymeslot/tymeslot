@@ -40,6 +40,20 @@ defmodule Tymeslot.Notifications.Email.CalendarUnreadableNotificationTest do
     end)
 
     assert :ok = send_email(integration)
+    assert Repo.reload!(integration).reads_refused_told_at
+  end
+
+  # Every sync asks for the email until its owner counts as told.
+  @tag :capture_log
+  test "counts an owner whose address takes no mail as told", %{integration: integration} do
+    rejection = {:recipient_rejected, %{reason: "hard bounce"}}
+
+    expect(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _name ->
+      {:error, rejection}
+    end)
+
+    assert {:error, ^rejection} = send_email(integration)
+    assert Repo.reload!(integration).reads_refused_told_at
   end
 
   @tag :capture_log
@@ -49,6 +63,7 @@ defmodule Tymeslot.Notifications.Email.CalendarUnreadableNotificationTest do
     end)
 
     assert {:error, :circuit_open} = send_email(integration)
+    refute Repo.reload!(integration).reads_refused_told_at
   end
 
   for {change, attrs} <- [

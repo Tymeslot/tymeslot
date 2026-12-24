@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
 
+  import Mox, only: [stub: 3]
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
@@ -25,6 +26,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.EmailServiceMock
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
@@ -174,7 +176,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert DateTime.diff(email.scheduled_at, DateTime.utc_now(), :minute) in 30..60
 
       # A day after it went out, the record alone keeps it from being repeated.
-      sent_a_day_ago(email)
+      assert :ok = deliver(email)
+      a_day_passes(email)
       for _cycle <- 1..2, do: assert(:ok = sync(integration))
 
       assert [email] = unreadable_emails(integration)
@@ -196,11 +199,50 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert Repo.reload!(integration).reads_refused_calendar_id == nil
       assert Calendar.booking_page_health(integration.user_id) == :taking_bookings
 
-      sent_a_day_ago(first)
+      assert {:discard, _reason} = deliver(first)
 
       serve(%{@team => 403})
       assert :ok = sync(integration)
+      assert [_second] = unreadable_emails(integration)
+    end
+
+    test "is emailed about once the day is over when it is refused anew within it and lasts" do
+      integration = integration()
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+      [first] = unreadable_emails(integration)
+      assert :ok = deliver(first)
+
+      serve(%{})
+      assert :ok = sync(integration)
+      serve(%{@team => 403})
+      for _cycle <- 1..2, do: assert(:ok = sync(integration))
+      assert [_first] = unreadable_emails(integration)
+
+      a_day_passes(first)
+      for _cycle <- 1..2, do: assert(:ok = sync(integration))
+
+      assert [second] = unreadable_emails(integration) -- [Repo.reload!(first)]
+      assert :ok = deliver(second)
+      a_day_passes(second)
+      assert :ok = sync(integration)
       assert length(unreadable_emails(integration)) == 2
+    end
+
+    test "is emailed about after all when the integration was off as the email ran" do
+      integration = integration()
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+      [dropped] = unreadable_emails(integration)
+
+      integration |> Changeset.change(is_active: false) |> Repo.update!()
+      assert {:discard, _reason} = deliver(dropped)
+      assert unreadable_emails(integration) == []
+
+      integration |> Repo.reload!() |> Changeset.change(is_active: true) |> Repo.update!()
+      assert :ok = sync(integration)
+      assert [email] = unreadable_emails(integration)
+      assert :ok = deliver(email)
     end
 
     test "a server that keeps changing its answer sends one email a day" do
@@ -531,12 +573,22 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     |> Enum.concat(completed_emails(args))
   end
 
-  defp sent_a_day_ago(email) do
+  # Runs the email's job and leaves it in the state the queue would.
+  defp deliver(email) do
+    stub(EmailServiceMock, :send_calendar_unreadable_notification, fn _to, _about, _name ->
+      {:ok, "sent"}
+    end)
+
+    result = perform_job(EmailWorker, email.args)
+    state = if result == :ok, do: "completed", else: "discarded"
+    email |> Changeset.change(state: state) |> Repo.update!()
+    result
+  end
+
+  defp a_day_passes(email) do
     email
-    |> Changeset.change(
-      state: "completed",
-      inserted_at: DateTime.add(DateTime.utc_now(), -25, :hour)
-    )
+    |> Repo.reload!()
+    |> Changeset.change(inserted_at: DateTime.add(DateTime.utc_now(), -25, :hour))
     |> Repo.update!()
   end
 

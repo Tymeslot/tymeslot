@@ -67,6 +67,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           writes_refused_at: DateTime.t() | nil,
           writes_refused_calendar_id: String.t() | nil,
           reads_refused_calendar_id: String.t() | nil,
+          reads_refused_told_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -181,6 +182,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # read it, while it blocks times (`ReadRefusal`, which alone writes it);
     # nil while there is none.
     field(:reads_refused_calendar_id, :string)
+    # When its host was emailed about that refusal; nil until they are.
+    field(:reads_refused_told_at, :utc_datetime)
 
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
