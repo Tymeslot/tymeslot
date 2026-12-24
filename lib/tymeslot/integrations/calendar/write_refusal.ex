@@ -15,9 +15,10 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
 
     * reconnecting, which replaces the grant
       (`CalendarIntegrationQueries.update_credentials/2`);
-    * choosing another of its calendars for bookings, the default one or a
-      meeting type's (`Calendar.Blocking`), since the refusal may have been
-      that calendar's alone. If it was not, the next booking flags it again.
+    * moving bookings off the calendar that refused one, recorded in
+      `writes_refused_calendar_id`, to another of its calendars
+      (`ended_by_move?/3`), since the refusal may have been that calendar's
+      alone. If it was not, the next booking flags it again.
 
   A connection with no other problem stays in the scheduled sync
   (`CalendarIntegrationQueries.list_active_page/2`), so the events it blocks
@@ -30,9 +31,18 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.WriteRefusalQueries
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Utils.UriUtils
+
+  @typedoc """
+  Where a booking write went: the integration, and the calendar it named
+  there, nil for the integration's default booking calendar.
+  """
+  @type sent_to :: %{integration_id: pos_integer(), calendar_id: String.t() | nil}
 
   @message dgettext_noop(
              "integrations_calendar",
@@ -41,12 +51,59 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusal do
 
   @doc """
   Flags `integration` for a booking its provider refused as unauthorised, and
-  tells its owner (`ReauthHandling.flag_and_notify/4`).
+  tells its owner (`ReauthHandling.flag_and_notify/4`). The calendar recorded
+  as refusing is the one its booking client writes to, so an `integration`
+  that wrote to another than its default is passed as
+  `BookingIntegrationResolver.booking_into/2` answers it.
   """
   @spec flag(CalendarIntegrationSchema.t()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, :not_found | :notification_failed}
-  def flag(integration),
-    do: ReauthHandling.flag_and_notify(:calendar, integration, @message, :write_unauthorized)
+  def flag(integration) do
+    ReauthHandling.flag_and_notify(
+      :calendar,
+      %{integration | writes_refused_calendar_id: booking_calendar_id(integration)},
+      @message,
+      :write_unauthorized
+    )
+  end
+
+  # The primary calendar by the id the integration lists it under, which is
+  # the one the booking calendars are compared by; nil when it is not listed.
+  defp booking_calendar_id(%{default_booking_calendar_id: id}) when is_binary(id) and id != "",
+    do: id
+
+  defp booking_calendar_id(integration) do
+    case Defaults.booking_target(integration) do
+      {_writable, %CalendarEntry{id: id}} -> id
+      :none -> nil
+    end
+  end
+
+  @doc """
+  Whether moving bookings on `integration` from its calendar `from` to `to`
+  ends its refused write: they leave the calendar that refused, or nothing
+  books into that one any more. `booking_calendar_ids` are the calendars
+  booked into before the move. A refusal recorded without its calendar ends
+  with any move.
+  """
+  @spec ended_by_move?(
+          CalendarIntegrationSchema.t(),
+          {from :: String.t(), to :: String.t()},
+          [String.t()]
+        ) :: boolean()
+  def ended_by_move?(%{writes_refused_at: nil}, _move, _booking_calendar_ids), do: false
+
+  def ended_by_move?(%{writes_refused_calendar_id: refused}, {from, to}, booking_calendar_ids) do
+    cond do
+      same?(from, to) -> false
+      is_nil(refused) -> true
+      same?(to, refused) -> false
+      same?(from, refused) -> true
+      true -> not Enum.any?(booking_calendar_ids, &same?(&1, refused))
+    end
+  end
+
+  defp same?(id, other_id), do: UriUtils.uri_safe_match?(id, other_id)
 
   @doc """
   Keeps `integration` flagged for a refused write that still stands, after a

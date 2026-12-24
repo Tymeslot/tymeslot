@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SyncSchedule
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.Calendar.WriteRefusalQueries
   alias Tymeslot.MeetingTypes.BookingCalendar
   alias Tymeslot.Utils.UriUtils
@@ -440,9 +441,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   `moved_from` is the calendar of this integration the meeting type books into
   until then: its id, `:default` for the integration's default, or `nil` when
-  it books into none. Moving it to another ends a refused booking
-  (`WriteRefusal`); a new meeting type may name the very calendar that refused
-  one, so it does not.
+  it books into none. Moving it off the calendar that refused a booking ends
+  that refusal (`WriteRefusal.ended_by_move?/3`); a new meeting type moves
+  nothing off it.
   """
   @spec promote_booking_target(
           pos_integer(),
@@ -462,6 +463,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end
   end
 
+  defp lift_when_moved(%{writes_refused_at: nil} = stored, _moved_from, _calendar_id),
+    do: {:ok, stored}
+
   defp lift_when_moved(stored, nil, _calendar_id), do: {:ok, stored}
 
   defp lift_when_moved(stored, :default, calendar_id) do
@@ -470,9 +474,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   end
 
   defp lift_when_moved(stored, from, calendar_id) do
-    if UriUtils.uri_safe_match?(from, calendar_id),
-      do: {:ok, stored},
-      else: WriteRefusalQueries.lift(stored)
+    if WriteRefusal.ended_by_move?(stored, {from, calendar_id}, booking_calendar_ids(stored)),
+      do: WriteRefusalQueries.lift(stored),
+      else: {:ok, stored}
   end
 
   # The sync a calendar of another person's mailbox needs once it blocks is
@@ -577,8 +581,9 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
 
   The calendar it replaces keeps blocking, as every booking calendar does once
   chosen, and meetings already booked stay in the calendar they were written
-  to. Choosing another calendar than the default ends a refused booking
-  (`WriteRefusal`), so the integration takes bookings again.
+  to. Moving the default off the calendar that refused a booking ends that
+  refusal (`WriteRefusal.ended_by_move?/3`), so the integration takes bookings
+  again.
   """
   @spec choose_default_booking_calendar(integration(), String.t()) ::
           {:ok, integration()} | {:error, :not_bookable | Ecto.Changeset.t() | term()}

@@ -261,8 +261,8 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   write went to is flagged (`WriteRefusal.flag/1`). The owner is emailed once
   per flag, so every booking refused while the flag stands adds no further
   mail. Flagging also takes the integration out of booking, so later bookings
-  go to another working calendar when there is one. Best-effort: a flag that could not be
-  recorded is logged.
+  go to another working calendar when there is one. Best-effort: a flag that
+  could not be recorded is logged.
 
   `:login_refused` when the calendar signs in with a password
   (`Families.password_login?/1`). Its server may accept the same login
@@ -270,19 +270,46 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   integration nor counts towards flagging it: its retries fit into one short
   outage. The sync worker, which reads with the same password, decides
   whether the login is gone (`Tymeslot.Workers.PasswordRejection`).
+
+  `sent_to` is where the write went, as the failed create names it; an update
+  or delete goes to the integration and calendar its meeting recorded, which
+  `settle_refused_write/1` settles against. Neither is resolved again: an
+  integration flagged already takes no bookings, so resolving would answer
+  another one, which refused nothing.
+  """
+  @spec settle_refused_write(MeetingSchema.t(), WriteRefusal.sent_to()) ::
+          :unauthorized | :login_refused
+  def settle_refused_write(%MeetingSchema{organizer_user_id: user_id}, %{
+        integration_id: integration_id,
+        calendar_id: calendar_id
+      }) do
+    with true <- is_integer(integration_id) and is_integer(user_id),
+         {:ok, integration} <-
+           IntegrationLookup.fetch_integration_for_user(integration_id, user_id) do
+      if integration.provider |> ProviderConfig.family_of() |> Families.password_login?(),
+        do: login_refused(integration),
+        else: integration |> writing_to(calendar_id) |> flag_write_unauthorized()
+    else
+      _gone -> :unauthorized
+    end
+  end
+
+  @doc """
+  Settles a refused update or delete of the meeting's event, sent to the
+  calendar it recorded; see `settle_refused_write/2`.
   """
   @spec settle_refused_write(MeetingSchema.t()) :: :unauthorized | :login_refused
   def settle_refused_write(%MeetingSchema{} = meeting) do
-    case BookingIntegrationResolver.resolve(meeting) do
-      %CalendarIntegrationSchema{} = integration ->
-        if integration.provider |> ProviderConfig.family_of() |> Families.password_login?(),
-          do: login_refused(integration),
-          else: flag_write_unauthorized(integration)
-
-      _none ->
-        :unauthorized
-    end
+    settle_refused_write(meeting, %{
+      integration_id: meeting.calendar_integration_id,
+      calendar_id: meeting.calendar_path
+    })
   end
+
+  defp writing_to(integration, nil), do: integration
+
+  defp writing_to(integration, calendar_id),
+    do: BookingIntegrationResolver.booking_into(integration, calendar_id)
 
   defp login_refused(integration) do
     Logger.warning("Calendar server refused the login of a booking write; will retry",

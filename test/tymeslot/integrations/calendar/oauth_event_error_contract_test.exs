@@ -155,7 +155,8 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
 
         event_data = CalendarEventBuilder.build_event_data(meeting)
 
-        assert {:error, :unauthorized} = Operations.create_event(event_data, meeting)
+        assert {:error, {:unauthorized, %{calendar_id: "primary"}}} =
+                 Operations.create_event(event_data, meeting)
       end
 
       test "a update Google refuses for its scope comes back as an error", %{

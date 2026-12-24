@@ -52,7 +52,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
         setup_calendar_scenario_with_paths()
 
       expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _context ->
-        {:error, :unauthorized}
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       assert {:error, :login_refused} =

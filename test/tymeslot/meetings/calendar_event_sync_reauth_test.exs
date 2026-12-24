@@ -26,6 +26,25 @@ defmodule Tymeslot.Meetings.CalendarEventSyncReauthTest do
     end
   end
 
+  test "an event recreated by an update names the calendar that refused it" do
+    %{integration: integration, meeting: meeting, user: user} =
+      setup_calendar_scenario(provider: "google")
+
+    other = insert(:calendar_integration, user: user, provider: "outlook")
+
+    expect(Tymeslot.CalendarMock, :update_event, fn _uid, _data, _ctx ->
+      {:error, :not_found}
+    end)
+
+    expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
+      {:error, {:unauthorized, sent_to(other)}}
+    end)
+
+    assert {:error, :unauthorized} = CalendarEventSync.update(meeting.id, 1)
+    assert Repo.reload!(other).needs_reauth
+    refute Repo.reload!(integration).needs_reauth
+  end
+
   describe "a password calendar whose server refuses the login" do
     test "an update is to be retried and leaves the integration unflagged" do
       %{integration: integration, meeting: meeting} = setup_calendar_scenario()

@@ -22,8 +22,6 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
   alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
-  alias Tymeslot.Integrations.Calendar.WriteRefusal
-  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.MeetingTypes
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.SyncExchangeCalendarWorker
@@ -458,83 +456,6 @@ defmodule Tymeslot.Integrations.Calendar.BlockingTest do
 
       assert {:ok, _updated} =
                OwnerActions.set_calendar_blocking(user.id, integration.id, "rota", false)
-    end
-  end
-
-  describe "a meeting type and a connection that refused a booking" do
-    setup %{user: user} do
-      integration = google_integration(user, calendars(), default_booking_calendar_id: "work")
-      {:ok, _flagged} = WriteRefusal.flag(integration)
-
-      %{integration: integration}
-    end
-
-    defp targeting(integration, calendar_id),
-      do: %{calendar_integration_id: integration.id, target_calendar_id: calendar_id}
-
-    test "puts it back into use when moved to another of its calendars", ctx do
-      meeting_type =
-        insert(:meeting_type, [user: ctx.user] ++ Keyword.new(targeting(ctx.integration, "team")))
-
-      assert {:ok, _updated} =
-               MeetingTypes.update_meeting_type(meeting_type, %{target_calendar_id: "rota"})
-
-      assert %{needs_reauth: false, writes_refused_at: nil} = Repo.reload!(ctx.integration)
-    end
-
-    test "puts it back into use when moved off its default calendar", ctx do
-      meeting_type = insert(:meeting_type, user: ctx.user)
-
-      assert {:ok, updated} =
-               MeetingTypes.update_meeting_type(meeting_type, targeting(ctx.integration, "work"))
-
-      assert Repo.reload!(ctx.integration).needs_reauth
-
-      assert {:ok, _updated} =
-               MeetingTypes.update_meeting_type(updated, %{target_calendar_id: "team"})
-
-      refute Repo.reload!(ctx.integration).needs_reauth
-    end
-
-    test "leaves it flagged when new, or moved there from another connection", ctx do
-      assert {:ok, _created} =
-               MeetingTypes.create_meeting_type(
-                 Map.merge(targeting(ctx.integration, "team"), %{
-                   user_id: ctx.user.id,
-                   name: "Team call",
-                   duration_minutes: 30
-                 })
-               )
-
-      other = google_integration(ctx.user, [%{id: "side", selected: true, primary: true}])
-      elsewhere = insert(:meeting_type, [user: ctx.user] ++ Keyword.new(targeting(other, "side")))
-
-      assert {:ok, _updated} =
-               MeetingTypes.update_meeting_type(elsewhere, targeting(ctx.integration, "team"))
-
-      assert Repo.reload!(ctx.integration).needs_reauth
-    end
-
-    test "leaves a flag raised for something else since", ctx do
-      {:ok, _reflagged} =
-        ReauthHandling.flag_and_notify(
-          :calendar,
-          ctx.integration,
-          "The provider rejected the stored credentials.",
-          :rejected_credentials
-        )
-
-      meeting_type = insert(:meeting_type, user: ctx.user)
-
-      assert {:ok, _updated} =
-               MeetingTypes.update_meeting_type(meeting_type, targeting(ctx.integration, "team"))
-
-      assert %{
-               needs_reauth: true,
-               reauth_cause: :rejected_credentials,
-               sync_error: "The provider rejected the stored credentials.",
-               writes_refused_at: nil
-             } = Repo.reload!(ctx.integration)
     end
   end
 

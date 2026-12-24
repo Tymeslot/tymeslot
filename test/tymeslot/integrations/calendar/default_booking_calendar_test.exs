@@ -28,6 +28,14 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
     )
   end
 
+  defp insert_calendar(integration, calendar) do
+    integration = Repo.reload!(integration)
+
+    integration
+    |> Changeset.change(calendar_list: integration.calendar_list ++ [calendar])
+    |> Repo.update!()
+  end
+
   defp entry(integration, calendar_id) do
     integration = Repo.reload!(integration)
     Enum.find(integration.calendar_list, &(CalendarEntry.normalize(&1).id == calendar_id))
@@ -97,6 +105,25 @@ defmodule Tymeslot.Integrations.Calendar.DefaultBookingCalendarTest do
                Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "work")
 
       assert %{needs_reauth: true, reauth_cause: :write_unauthorized} =
+               Repo.reload!(ctx.integration)
+    end
+
+    test "stays flagged while a meeting type books into the calendar that refused it", ctx do
+      insert(:meeting_type,
+        user: ctx.user,
+        calendar_integration_id: ctx.integration.id,
+        target_calendar_id: "team"
+      )
+
+      {:ok, _flagged} =
+        ctx.integration |> BookingIntegrationResolver.booking_into("team") |> WriteRefusal.flag()
+
+      insert_calendar(ctx.integration, %{id: "rota", selected: true})
+
+      assert {:ok, _updated} =
+               Calendar.set_default_booking_calendar(ctx.user.id, ctx.integration.id, "rota")
+
+      assert %{needs_reauth: true, writes_refused_calendar_id: "team"} =
                Repo.reload!(ctx.integration)
     end
 

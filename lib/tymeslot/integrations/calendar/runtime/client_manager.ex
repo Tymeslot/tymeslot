@@ -137,6 +137,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
   A meeting whose integration no longer lists the calendar it was booked
   into gets `{:error, :booking_calendar_unavailable}`, as in
   `resolve_client/1`, rather than its integration's default calendar.
+
+  A meeting's client names where it writes in `:sent_to`
+  (`t:WriteRefusal.sent_to/0`): resolving the meeting again after a refused
+  write could answer another integration.
   """
   @spec booking_client(
           user_id()
@@ -148,11 +152,13 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
           client() | nil | {:error, :booking_calendar_unavailable}
   def booking_client(context \\ nil)
 
-  def booking_client(%MeetingSchema{calendar_integration_id: integration_id} = meeting)
-      when is_integer(integration_id) do
-    case BookingIntegrationResolver.resolve(meeting) do
-      %{id: ^integration_id} = integration -> in_recorded_calendar(integration, meeting)
-      integration -> create_booking_client_from_integration(integration)
+  def booking_client(%MeetingSchema{} = meeting) do
+    with %{} = integration <- BookingIntegrationResolver.resolve(meeting),
+         %{} = client <- booking_client_for_meeting(integration, meeting) do
+      Map.put(client, :sent_to, %{
+        integration_id: integration.id,
+        calendar_id: integration.default_booking_calendar_id
+      })
     end
   end
 
@@ -287,6 +293,15 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.ClientManager do
         in_recorded_calendar(integration, meeting)
     end
   end
+
+  defp booking_client_for_meeting(
+         %{id: integration_id} = integration,
+         %MeetingSchema{calendar_integration_id: integration_id} = meeting
+       ),
+       do: in_recorded_calendar(integration, meeting)
+
+  defp booking_client_for_meeting(integration, _booked_elsewhere),
+    do: booking_client_for_integration(integration)
 
   defp in_recorded_calendar(integration, %MeetingSchema{calendar_path: path} = meeting)
        when is_binary(path) do

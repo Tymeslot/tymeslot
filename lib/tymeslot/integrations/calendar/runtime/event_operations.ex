@@ -47,6 +47,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   The success value is a `CreatedEvent`: the identifier the event is addressed
   by, plus whatever identity the provider gave away with it, namely its own id
   for the resource and, on CalDAV, the ETag the server assigned.
+
+  A meeting's event refused as unauthorised fails with
+  `{:unauthorized, sent_to}` (`t:WriteRefusal.sent_to/0`), since a meeting is
+  not always written to the integration it recorded.
   """
   @spec create_event(event_data(), context()) ::
           {:ok, CreatedEvent.t()} | {:error, term()}
@@ -55,10 +59,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Creating new calendar event")
 
       with :ok <- validate_event(event_data),
-           %{} = client <- ClientManager.booking_client(context),
-           {:ok, _event} = result <- ProviderAdapter.create_event(client, event_data) do
-        Logger.info("Successfully created calendar event")
-        result
+           %{} = client <- ClientManager.booking_client(context) do
+        client
+        |> ProviderAdapter.create_event(event_data)
+        |> log_create()
+        |> name_refusing_calendar(client)
       else
         nil ->
           Logger.error("Failed to create calendar event - no calendar client available",
@@ -74,23 +79,39 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
 
           error
 
-        {:error, type, reason} ->
-          Logger.log(FailureLevel.of(type), "Failed to create calendar event",
-            error_type: type,
-            reason: LogFormat.reason(reason)
-          )
-
-          {:error, type}
-
-        {:error, reason} = error ->
-          Logger.log(FailureLevel.of(error), "Failed to create calendar event",
-            reason: LogFormat.reason(reason)
-          )
-
-          error
+        {:error, _reason} = error ->
+          log_create(error)
       end
     end)
   end
+
+  defp log_create({:ok, _event} = result) do
+    Logger.info("Successfully created calendar event")
+    result
+  end
+
+  defp log_create({:error, type, reason}) do
+    Logger.log(FailureLevel.of(type), "Failed to create calendar event",
+      error_type: type,
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, type}
+  end
+
+  defp log_create({:error, reason} = error) do
+    Logger.log(FailureLevel.of(error), "Failed to create calendar event",
+      reason: LogFormat.reason(reason)
+    )
+
+    error
+  end
+
+  # Only a meeting's client names where it writes.
+  defp name_refusing_calendar({:error, :unauthorized}, %{sent_to: sent_to}),
+    do: {:error, {:unauthorized, sent_to}}
+
+  defp name_refusing_calendar(result, _client), do: result
 
   @doc """
   Updates an existing event by UID.

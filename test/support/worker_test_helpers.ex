@@ -11,6 +11,7 @@ defmodule Tymeslot.WorkerTestHelpers do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -117,6 +118,13 @@ defmodule Tymeslot.WorkerTestHelpers do
 
     %{user: user, integration: integration, meeting: meeting}
   end
+
+  @doc """
+  What a create of a meeting's event, refused as unauthorised, names as where
+  it was sent: the default calendar of `integration`.
+  """
+  @spec sent_to(CalendarIntegrationSchema.t()) :: WriteRefusal.sent_to()
+  def sent_to(integration), do: %{integration_id: integration.id, calendar_id: nil}
 
   @doc """
   Sets up a complete calendar scenario with user, CalDAV integration with calendar_paths

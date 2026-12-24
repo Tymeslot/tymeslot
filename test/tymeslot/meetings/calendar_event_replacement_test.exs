@@ -59,6 +59,28 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
       assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == "replacement-event"
     end
 
+    test "retries once the server accepts the login again, whichever write it refused", %{
+      integration: integration,
+      meeting: meeting
+    } do
+      expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
+        {:error, {:unauthorized, sent_to(integration)}}
+      end)
+
+      assert {:error, :login_refused} =
+               CalendarEventReplacement.replace(meeting.id, "teams-event", 1)
+
+      {:ok, meeting} =
+        MeetingQueries.update_meeting(meeting, %{provider_event_id: "replacement-event"})
+
+      expect(Tymeslot.CalendarMock, :delete_event, fn "teams-event", _ctx, _opts ->
+        {:error, :unauthorized}
+      end)
+
+      assert {:error, :login_refused} =
+               CalendarEventReplacement.replace(meeting.id, "teams-event", 2)
+    end
+
     test "records the new event even with no booking integration to name", %{meeting: meeting} do
       expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
         {:ok, CreatedEvent.provider_minted("replacement-event")}

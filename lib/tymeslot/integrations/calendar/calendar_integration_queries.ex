@@ -413,6 +413,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> Changeset.put_change(:needs_reauth, false)
     |> Changeset.put_change(:reauth_cause, nil)
     |> Changeset.put_change(:writes_refused_at, nil)
+    |> Changeset.put_change(:writes_refused_calendar_id, nil)
     |> Changeset.put_change(:sync_error, nil)
     |> Changeset.put_change(:paused_by_system_at, nil)
     |> Repo.update()
@@ -494,8 +495,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   re-flagging is not counted again by `count_reauth_flagged_by_provider/2`;
   the struct returned for it carries the time the row was first flagged.
   A Google or Outlook booking refused as `:write_unauthorized` is recorded in
-  `writes_refused_at` as well, which a later cause leaves alone
-  (`WriteRefusal`).
+  `writes_refused_at` as well, with the `writes_refused_calendar_id` that
+  `integration` carries, and a later cause leaves both alone
+  (`WriteRefusal.flag/1`).
   `{:error, :not_found}` when the row is gone.
   """
   @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
@@ -522,8 +524,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     end
   end
 
-  defp write_refusal(%{provider: provider}, :write_unauthorized, now),
-    do: if(ProviderConfig.oauth_provider?(provider), do: [writes_refused_at: now], else: [])
+  defp write_refusal(%{provider: provider} = integration, :write_unauthorized, now) do
+    if ProviderConfig.oauth_provider?(provider),
+      do: [
+        writes_refused_at: now,
+        writes_refused_calendar_id: integration.writes_refused_calendar_id
+      ],
+      else: []
+  end
 
   defp write_refusal(_integration, _cause, _now), do: []
 
@@ -535,6 +543,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
       :needs_reauth,
       :reauth_cause,
       :writes_refused_at,
+      :writes_refused_calendar_id,
       :sync_error,
       :reauth_flagged_at,
       :updated_at

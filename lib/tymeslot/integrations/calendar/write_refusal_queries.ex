@@ -51,6 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusalQueries do
     integration
     |> Changeset.change(
       writes_refused_at: nil,
+      writes_refused_calendar_id: nil,
       needs_reauth: false,
       reauth_cause: nil,
       sync_error: nil
@@ -60,7 +61,7 @@ defmodule Tymeslot.Integrations.Calendar.WriteRefusalQueries do
 
   def lift(%CalendarIntegrationSchema{} = integration) do
     integration
-    |> Changeset.change(writes_refused_at: nil)
+    |> Changeset.change(writes_refused_at: nil, writes_refused_calendar_id: nil)
     |> Repo.update()
   end
 end

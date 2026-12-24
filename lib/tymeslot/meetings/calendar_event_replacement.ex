@@ -124,25 +124,30 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
       |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> CalendarEventMapping.with_creation_key(meeting)
 
-    with {:ok, created} <- CalendarEvents.create_event(event_data, meeting) do
-      case record_replacement(meeting, event_id, created) do
-        {:ok, :recorded} ->
-          delete_replaced_event(meeting, event_id)
+    case CalendarEvents.create_event(event_data, meeting) do
+      {:ok, created} -> finish_replacement(meeting, event_id, created, attempt)
+      error -> CalendarEventSync.settle_if_unauthorized(error, meeting)
+    end
+  end
 
-        # The meeting moved on while the new event was written, most often a
-        # room attached to `event_id` meanwhile: the new event is not needed.
-        {:ok, step} ->
-          Logger.info("Meeting changed while its replacement event was written, deleting it",
-            meeting_id: meeting.id
-          )
+  defp finish_replacement(meeting, event_id, created, attempt) do
+    case record_replacement(meeting, event_id, created) do
+      {:ok, :recorded} ->
+        delete_replaced_event(meeting, event_id)
 
-          CalendarEventMapping.discard(meeting, created)
-          run_replacement_step(step, meeting, event_id, attempt)
+      # The meeting moved on while the new event was written, most often a
+      # room attached to `event_id` meanwhile: the new event is not needed.
+      {:ok, step} ->
+        Logger.info("Meeting changed while its replacement event was written, deleting it",
+          meeting_id: meeting.id
+        )
 
-        {:error, reason} ->
-          CalendarEventMapping.compensate_orphan(meeting, created)
-          {:error, reason}
-      end
+        CalendarEventMapping.discard(meeting, created)
+        run_replacement_step(step, meeting, event_id, attempt)
+
+      {:error, reason} ->
+        CalendarEventMapping.compensate_orphan(meeting, created)
+        {:error, reason}
     end
   end
 
@@ -168,7 +173,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   defp delete_replaced_event(meeting, event_id) do
     case CalendarEvents.delete_event(event_id, meeting) do
       {:error, reason} = error when reason != :not_found ->
-        error
+        CalendarEventSync.settle_if_unauthorized(error, meeting)
 
       _deleted ->
         Logger.info("Replaced calendar event deleted", meeting_id: meeting.id)

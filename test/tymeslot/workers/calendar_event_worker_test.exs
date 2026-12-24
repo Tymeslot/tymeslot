@@ -205,10 +205,10 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
     end
 
     test "discards on unauthorized" do
-      meeting = insert(:meeting)
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario(provider: "google")
 
       expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
-        {:error, :unauthorized}
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       assert {:discard, "Authentication failed"} =
@@ -253,7 +253,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
         )
 
       expect(Tymeslot.CalendarMock, :create_event, 2, fn _event_data, _ctx ->
-        {:error, :unauthorized}
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       for %{id: meeting_id} <- [meeting, second_meeting] do
@@ -282,7 +282,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
       %{integration: integration, meeting: meeting} = setup_calendar_scenario()
 
       expect(Tymeslot.CalendarMock, :create_event, 2, fn _event_data, _ctx ->
-        {:error, :unauthorized}
+        {:error, {:unauthorized, sent_to(integration)}}
       end)
 
       args = %{"action" => "create", "meeting_id" => meeting.id}
