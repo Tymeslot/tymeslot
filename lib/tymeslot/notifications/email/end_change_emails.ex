@@ -131,17 +131,23 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
     # Taken before any seat is told: telling the booker moves the meeting's
     # record on, and a retry must still give the host the end it replaced.
     host_from = host_previous_end(job_id, meeting.notified_end_time)
-    outcomes = attendee_outcomes(meeting, job_id) ++ guest_outcomes(meeting, job_id)
-    failures = for {:failed, _who, reason} <- outcomes, do: {:error, reason}
+    attendees = attendee_outcomes(meeting, job_id)
+    guests = guest_outcomes(meeting, job_id)
+    outcomes = attendees ++ guests
+    metadata = [meeting_id: meeting.id]
+
+    result =
+      DeliveryOutcome.combine("end change", metadata, [
+        DeliveryOutcome.from_results("end change", metadata, failures(attendees)),
+        DeliveryOutcome.from_guest_results("guest end change", metadata, failures(guests))
+      ])
 
     cond do
       outcomes == [] ->
         {:discard, @nothing_to_tell}
 
-      failures != [] ->
-        {:error,
-         DeliveryOutcome.first_actionable(failures) ||
-           "End change notices failed for some recipients"}
+      result != :ok ->
+        result
 
       Enum.any?(outcomes, &match?({:sent, _who, _told}, &1)) ->
         notify_host(meeting, outcomes, host_from, job_id)
@@ -154,6 +160,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
         :ok
     end
   end
+
+  defp failures(outcomes),
+    do: for({:failed, _who, reason} <- outcomes, do: {:error, reason})
 
   # The booker of a solo meeting, or each live participant of a group one,
   # with the meeting rendered as they see it (their own seat's calendar

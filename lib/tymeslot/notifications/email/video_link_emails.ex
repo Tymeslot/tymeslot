@@ -140,12 +140,14 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
     MeetingEmails.with_meeting(meeting_id, "video link emails", fn meeting ->
       case overtaken(meeting) do
         nil ->
-          DeliveryOutcome.from_results(
-            "video link",
-            [meeting_id: meeting_id],
-            attendee_results(meeting, job_id, replaces?) ++
-              guest_results(meeting, job_id, replaces?)
-          )
+          metadata = [meeting_id: meeting_id]
+          attendees = attendee_results(meeting, job_id, replaces?)
+          guests = guest_results(meeting, job_id, replaces?)
+
+          DeliveryOutcome.combine("video link", metadata, [
+            DeliveryOutcome.from_results("video link", metadata, attendees),
+            DeliveryOutcome.from_guest_results("guest video link", metadata, guests)
+          ])
 
         reason ->
           Logger.info("Skipping video link emails overtaken by a later change",

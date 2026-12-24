@@ -190,7 +190,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
           end_time: DateTime.add(meeting.end_time, -1, :day)
         })
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_reschedule_emails")
+      assert {:snooze, _seconds} = run_job("send_reschedule_emails")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
@@ -214,7 +214,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
       :ok = EmailScheduler.schedule_cancellation_emails(meeting.id)
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_cancellation_emails")
+      assert {:snooze, _seconds} = run_job("send_cancellation_emails")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
@@ -230,7 +230,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
       :ok = EmailScheduler.schedule_released_guest_cancellations(meeting.id)
 
-      assert {:error, "1 guest email(s) failed"} = run_job("send_released_guest_cancellations")
+      assert {:snooze, _seconds} = run_job("send_released_guest_cancellations")
       assert_received {:guest_send, "yes@example.com"}
       assert_received {:guest_send, "no@example.com"}
 
@@ -298,8 +298,7 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
 
         schedule(unquote(notice), meeting)
 
-        assert {:error, reason} = run_queued(unquote(action))
-        refute match?({:recipient_rejected, _rejection}, reason)
+        assert {:snooze, _seconds} = run_queued(unquote(action))
 
         # The retry reaches the guest it missed; only the rejected attendee is
         # left, which no retry can help.

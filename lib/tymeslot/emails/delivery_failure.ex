@@ -63,7 +63,8 @@ defmodule Tymeslot.Emails.DeliveryFailure do
   @doc """
   Whether the provider, working normally, refused this one message over its
   recipient. Such a refusal must not count towards the breaker that every other
-  email shares. It is still retried: only `permanent_rejection?/1` is final.
+  email shares. It is still retried, a guest's copy excepted
+  (`DeliveryOutcome.guest_settled?/1`): only `permanent_rejection?/1` is final.
 
   Matched on what each provider documents:
 

@@ -178,7 +178,7 @@ defmodule Tymeslot.Notifications.Email.GuestReminderTest do
         "b@example.com", _details -> {:ok, "sent"}
       end)
 
-      assert {:error, "Failed to send guest reminder emails"} = run_reminder(meeting)
+      assert {:error, {:guest_emails_failed, 1}} = run_reminder(meeting)
 
       expect(EmailServiceMock, :send_guest_reminder, fn "a@example.com", _details ->
         {:ok, "sent"}

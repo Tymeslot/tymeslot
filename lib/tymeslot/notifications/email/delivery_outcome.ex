@@ -20,6 +20,9 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
       comes back shortly.
     * `{:recipient_rejected, _}` — the address is permanently undeliverable, so
       no number of retries can succeed. The worker discards.
+    * `{:guest_emails_failed, count}` — only guests are still to be reached
+      (`from_guest_results/3`). The worker comes back a few times, minutes
+      apart, rather than spending its quick retries on them.
 
   Any other reason keeps the caller's message and retries exactly as before.
 
@@ -33,6 +36,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
 
   require Logger
 
+  alias Tymeslot.Emails.DeliveryFailure
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   # In order of precedence when the copies of one job meet several.
@@ -93,6 +97,29 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   end
 
   @doc """
+  `from_results/3` for the copies of a meeting's guests, or of a poll's
+  participants: people somebody else gave the address of.
+
+  A copy `guest_settled?/1` accepts is done with. Whatever else failed is a
+  wait, kept as it is, or `{:guest_emails_failed, count}`, which the worker
+  retries slowly and few times. Some providers refuse a dead address with the
+  answer an outage gets (`Tymeslot.Emails.DeliveryFailure.recipient_refusal?/1`),
+  and each such answer counts towards the circuit breaker every other email
+  shares: tried again within its window, one dead guest would open it.
+  """
+  @spec from_guest_results(String.t(), keyword(), [term()]) ::
+          :ok | {:error, wait() | {:guest_emails_failed, pos_integer()}}
+  def from_guest_results(label, metadata, results) do
+    failures = Enum.reject(results, &guest_settled?/1)
+
+    case from_results(label, metadata, failures) do
+      :ok -> :ok
+      {:error, reason} when is_wait(reason) -> {:error, reason}
+      {:error, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
+    end
+  end
+
+  @doc """
   One outcome for a job's several legs (the participants' copies, the
   guests', a request's two emails), each already a job outcome in its own
   right, so it runs every leg before deciding.
@@ -121,14 +148,29 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   @doc """
   Whether no retry can change one copy's result: it went out (or an earlier
   run of the job sent it), or the provider refuses the address outright.
-
-  For a copy that must not decide the fate of the whole job: a dead address
-  among a meeting's guests would otherwise keep a job whose every other copy
-  is out retrying, or discard it.
   """
   @spec settled?(term()) :: boolean()
   def settled?({:error, {:recipient_rejected, _reason}}), do: true
   def settled?(result), do: succeeded?(result)
+
+  @doc """
+  Whether a guest's copy is done with: `settled?/1`, or refused over the
+  recipient in any way the provider tells apart from trouble of its own
+  (`Tymeslot.Emails.DeliveryFailure.recipient_refusal?/1`, or the
+  `:recipient_refused` it is reduced to for an owner's own sender).
+
+  Such an address is seldom any better later. The booker's and the host's
+  copies are tried again all the same; a guest's must not keep a job going
+  whose every other copy is out. A mailbox the provider only puts off for now
+  is a wait, not a refusal.
+  """
+  @spec guest_settled?(term()) :: boolean()
+  def guest_settled?({:error, :recipient_refused}), do: true
+
+  def guest_settled?({:error, reason} = result),
+    do: settled?(result) or DeliveryFailure.recipient_refusal?(reason)
+
+  def guest_settled?(result), do: succeeded?(result)
 
   @doc """
   The list form of the same contract, for a handler that sends to more than
@@ -149,10 +191,24 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   retryable attempt. A rejection mixed with a genuinely retryable failure
   must not surface here, or the caller's retry-worthy recipient gets
   discarded along with the dead one.
+
+  `{:guest_emails_failed, count}` is returned when guests are all that is
+  left to reach, rejected addresses aside.
   """
   @spec first_actionable([term()]) :: term() | nil
   def first_actionable(results) do
-    Enum.find(@waits, &({:error, &1} in results)) || terminal_rejection(results)
+    Enum.find(@waits, &({:error, &1} in results)) || terminal_rejection(results) ||
+      guests_outstanding(results)
+  end
+
+  defp guests_outstanding(results) do
+    {guests, others} =
+      results
+      |> Enum.reject(&settled?/1)
+      |> Enum.split_with(&match?({:error, {:guest_emails_failed, _count}}, &1))
+
+    if guests != [] and others == [],
+      do: {:guest_emails_failed, Enum.sum_by(guests, fn {:error, {_kind, count}} -> count end)}
   end
 
   defp terminal_rejection(results) do

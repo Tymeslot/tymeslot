@@ -302,6 +302,40 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     end
   end
 
+  describe "handle_failure/4 for guests left over" do
+    test "comes back a few times, well apart, then gives them up" do
+      window = div(CircuitBreakerSupervisor.email_breaker_config().time_window, 1_000)
+
+      waits =
+        0..99
+        |> Stream.map(&wait_for_guests(%{"guest_retries" => &1, "snoozed" => &1}))
+        |> Enum.take_while(&match?({:snooze, _seconds}, &1))
+
+      assert length(waits) in 2..4
+      for {:snooze, seconds} <- waits, do: assert(seconds >= 2 * window)
+
+      assert {:discard, _reason} = wait_for_guests(%{"guest_retries" => length(waits)})
+    end
+
+    test "uses up none of the patience meant for the provider" do
+      waited = job(%{"guest_retries" => 3, "snoozed" => 3})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+    end
+
+    test "a wait that cannot be recorded costs an attempt, as it could not be bounded" do
+      deleted = %{job() | id: 9_000_000_000}
+
+      assert {:error, "1 guest email(s) failed"} =
+               TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", deleted)
+    end
+  end
+
+  defp wait_for_guests(meta) do
+    TransactionalEmailDelivery.handle_failure({:guest_emails_failed, 1}, "", stored_job(meta))
+  end
+
   defp wait_for_slot(meta),
     do: TransactionalEmailDelivery.handle_failure(:no_free_slot, "", stored_job(meta))
 

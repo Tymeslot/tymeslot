@@ -158,6 +158,15 @@ defmodule Tymeslot.Workers.EmailWorker do
   defp handle_email_error(reason, job) when is_wait(reason),
     do: TransactionalEmailDelivery.handle_failure(reason, "", job)
 
+  # Some guests were not reached; their sends are claimed per guest, so the
+  # next run writes only to them.
+  defp handle_email_error({:guest_emails_failed, _count} = reason, %{args: args} = job) do
+    TransactionalEmailDelivery.handle_failure(reason, "", job,
+      action: args["action"],
+      meeting_id: args["meeting_id"]
+    )
+  end
+
   defp handle_email_error({:recipient_rejected, reason}, %{args: args} = job) do
     TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "", job,
       action: args["action"],
@@ -178,12 +187,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   defp handle_email_error(:meeting_cancelled, _job) do
     Logger.info("Meeting cancelled, discarding job")
     {:discard, @meeting_cancelled}
-  end
-
-  # Some guests were not reached; their sends are claimed per guest, so the
-  # retry writes only to them.
-  defp handle_email_error({:guest_emails_failed, count}, _job) do
-    {:error, "#{count} guest email(s) failed"}
   end
 
   # Any other reason retries with backoff. It is recorded on the job, so it

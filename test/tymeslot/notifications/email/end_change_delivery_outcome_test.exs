@@ -79,4 +79,27 @@ defmodule Tymeslot.Notifications.Email.EndChangeDeliveryOutcomeTest do
       assert Repo.reload!(guest).notified_end_time == meeting.end_time
     end
   end
+
+  test "a guest whose copy keeps failing is tried again minutes later, not within seconds" do
+    meeting = insert(:meeting)
+    {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
+    original_end = DateTime.add(meeting.end_time, -30, :minute)
+    guest |> Changeset.change(notified_end_time: original_end) |> Repo.update!()
+
+    expect(EmailServiceMock, :send_guest_end_change, fn _email, _details ->
+      {:error, {500, %{"message" => "failed to queue messages"}}}
+    end)
+
+    job =
+      %{
+        "action" => "send_end_change_emails",
+        "meeting_id" => meeting.id,
+        "start_time" => DateTime.to_iso8601(meeting.start_time)
+      }
+      |> EmailWorker.new()
+      |> Oban.insert!()
+
+    assert {:snooze, seconds} = EmailWorker.perform(%{job | attempt: 1})
+    assert seconds > 60
+  end
 end

@@ -7,10 +7,10 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
 
   The solo and group handlers (`GroupMeetingEmails`) share one send loop. Each
   guest is stamped on success, so a retry only reaches the guests a previous
-  run missed, and a guest's failure is returned so that the job retries or
-  snoozes for them, whoever else it has already reached. An address the
-  provider refuses outright is the exception: no retry can reach it, so it
-  neither keeps a job going nor discards it.
+  run missed, and a guest's failure is returned so that the job comes back
+  for them, whoever else it has already reached. An address the provider
+  refuses is the exception: it neither keeps a job going nor discards it
+  (`DeliveryOutcome.from_guest_results/3`).
   """
 
   require Logger
@@ -42,8 +42,8 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
   The job names its guests, and only those of them still without
   `confirmation_sent_at` are sent to: the guests already on the meeting hear
   nothing, and a retry does not repeat a send that succeeded. A failed send
-  is returned as an error so Oban retries it; a guest the provider rejects
-  outright is not, since no retry can reach them. A meeting that has since
+  is returned as an error so the job comes back for it; a guest the provider
+  refuses is not. A meeting that has since
   been cancelled, moved or started is discarded rather than announced.
   """
   @spec handle_guest_invitations(%{String.t() => term()}) ::
@@ -183,10 +183,8 @@ defmodule Tymeslot.Notifications.Email.GuestEmails do
     |> guest_result(meeting, "reminder")
   end
 
-  defp guest_result(results, meeting, kind) do
-    unsettled = Enum.reject(results, &DeliveryOutcome.settled?/1)
-    DeliveryOutcome.from_results("guest #{kind}", [meeting_id: meeting.id], unsettled)
-  end
+  defp guest_result(results, meeting, kind),
+    do: DeliveryOutcome.from_guest_results("guest #{kind}", [meeting_id: meeting.id], results)
 
   defp send_claimed(guest, claimed_at, meeting, appointment_details, email_service) do
     details = GuestNotifications.guest_details(appointment_details, guest)

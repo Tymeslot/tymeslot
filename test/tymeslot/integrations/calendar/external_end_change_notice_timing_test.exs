@@ -257,7 +257,8 @@ defmodule Tymeslot.Integrations.Calendar.ExternalEndChangeNoticeTimingTest do
         {:error, :timeout}
       end)
 
-      assert {:error, _reason} = run(job)
+      # Only a guest is still to be reached, so the job waits rather than fails.
+      assert {:snooze, _seconds} = run(job)
 
       expect(EmailServiceMock, :send_guest_end_change, fn _email, _details -> {:ok, :sent} end)
       expect_host_notice()

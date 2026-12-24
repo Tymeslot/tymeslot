@@ -35,15 +35,11 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   Guest emails never fail the booking change that triggered them, nor undo the
   host's and booker's emails. A failed send is logged and, for the reschedule
-  and cancellation notices, returned as `{:error, {:guest_emails_failed,
-  count}}`, so the email job retries; each guest's send is claimed on the job,
-  so the retry writes only to the guests who were missed. A failure the job is to
-  wait out keeps its reason, so the worker snoozes instead. An address the
-  provider refuses outright is logged and not retried
-  (`DeliveryOutcome.settled?/1`).
+  and cancellation notices, returned as `DeliveryOutcome.from_guest_results/3`
+  has it, so the email job comes back; each guest's send is claimed on the job,
+  so the next run writes only to the guests who were missed. An address the
+  provider refuses is logged and not tried again.
   """
-
-  import Tymeslot.Notifications.Email.DeliveryOutcome, only: [is_wait: 1]
 
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.Shared.JoinUrl
@@ -343,25 +339,16 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   defp ever_confirmed?(%MeetingSchema{} = meeting), do: MeetingSchema.group?(meeting)
   defp ever_confirmed?(_meeting), do: false
 
-  # Every guest is tried, whatever became of the others. Returns
-  # `{:error, {:guest_emails_failed, count}}` for ordinary failures, preserving
-  # a `t:DeliveryOutcome.wait/0` so a job snoozes without spending attempts.
-  # Its per-guest claims ensure the next run reaches only the missed guests.
+  # Every guest is tried, whatever became of the others.
   defp send_to_guests(guests_with_details, meeting_id, kind, send_fun) do
-    failures =
-      guests_with_details
-      |> Enum.map(fn {guest, appointment_details} ->
+    results =
+      Enum.map(guests_with_details, fn {guest, appointment_details} ->
         guest
         |> send_fun.(guest_details(appointment_details, guest))
         |> tap(&log_failure(&1, meeting_id, kind))
       end)
-      |> Enum.reject(&DeliveryOutcome.settled?/1)
 
-    case {failures, DeliveryOutcome.first_actionable(failures)} do
-      {[], _reason} -> :ok
-      {_failures, reason} when is_wait(reason) -> {:error, reason}
-      {failures, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
-    end
+    DeliveryOutcome.from_guest_results("guest #{kind}", [meeting_id: meeting_id], results)
   end
 
   defp log_failure({:ok, _result}, _meeting_id, _kind), do: :ok

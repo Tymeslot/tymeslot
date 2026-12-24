@@ -147,7 +147,7 @@ defmodule Tymeslot.Notifications.Email.GuestConfirmationTest do
         "b@example.com", _details -> {:ok, "sent"}
       end)
 
-      assert {:error, "Failed to send guest confirmation emails"} = confirm(meeting)
+      assert {:error, {:guest_emails_failed, 1}} = confirm(meeting)
       assert unsent(meeting) == ["a@example.com"]
 
       expect(EmailServiceMock, :send_guest_confirmation, fn "a@example.com", _details ->
@@ -231,7 +231,7 @@ defmodule Tymeslot.Notifications.Email.GuestConfirmationTest do
       args = %{"meeting_id" => meeting.id, "participant_id" => seat.id}
       action = "send_seat_confirmation_emails"
 
-      assert {:error, "Failed to send seat confirmation emails"} =
+      assert {:error, {:guest_emails_failed, 1}} =
                EmailHandlers.execute_email_action(action, args)
 
       expect(EmailServiceMock, :send_guest_confirmation, 2, fn

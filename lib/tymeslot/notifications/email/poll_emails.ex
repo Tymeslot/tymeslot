@@ -217,7 +217,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         end)
       end)
 
-    DeliveryOutcome.from_results("poll deadline reminder", [poll_id: poll.id], results)
+    DeliveryOutcome.from_guest_results("poll deadline reminder", [poll_id: poll.id], results)
   end
 
   @spec handle_host_nudge(%{String.t() => term()}, DeliveryClaims.job_id()) ::
@@ -331,7 +331,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
             end)
           end)
 
-        DeliveryOutcome.from_results("poll new times", [poll_id: poll.id], results)
+        DeliveryOutcome.from_guest_results("poll new times", [poll_id: poll.id], results)
     end
   end
 
@@ -398,7 +398,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   end
 
   defp cancellation_outcome(results, poll),
-    do: DeliveryOutcome.from_results("poll cancellation", [poll_id: poll.id], results)
+    do: DeliveryOutcome.from_guest_results("poll cancellation", [poll_id: poll.id], results)
 
   defp recipient(args) do
     %PollParticipantSchema{

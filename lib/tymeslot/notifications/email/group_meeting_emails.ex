@@ -344,10 +344,10 @@ defmodule Tymeslot.Notifications.Email.GroupMeetingEmails do
         end)
       end
 
-    guests = DeliveryOutcome.from_results("session moved guest", metadata, guest_results)
+    guests = DeliveryOutcome.from_guest_results("session moved guest", metadata, guest_results)
 
     # Every copy is claimed as it goes out, so a retry writes only to whoever
-    # was missed, and a guest's failed copy retries like the participant's.
+    # was missed.
     DeliveryOutcome.combine("session moved", metadata, [attendee, guests])
   end
 

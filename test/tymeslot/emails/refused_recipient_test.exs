@@ -18,9 +18,13 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   import ExUnit.CaptureLog
   import Tymeslot.ConfigTestHelpers
 
+  alias Ecto.Changeset
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Mailer.SMTPConfig
+  alias Tymeslot.Meetings.GuestQueries
+  alias Tymeslot.Meetings.Guests
+  alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Test.FakeSmtpRelay
   alias Tymeslot.Workers.EmailWorker
 
@@ -156,6 +160,117 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
       assert {:snooze, _seconds} = run(context.other_job, 1)
     end
   end
+
+  # AhaSend answers a suppressed address as it answers during an outage, so
+  # the breaker counts it.
+  describe "a guest whose address the provider refuses like an outage" do
+    @outage {500, %{"message" => "failed to queue messages"}}
+
+    for action <- [
+          "send_confirmation_emails",
+          "send_guest_invitations",
+          "send_reminder_emails",
+          "send_reschedule_emails",
+          "send_cancellation_emails"
+        ] do
+      test "is given up without ever opening the breaker (#{action})", context do
+        setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+        setup_config(:tymeslot, :refused_recipient_reply, @outage)
+        job = guest_job(unquote(action))
+
+        assert {:discard, _reason} = run_until_done(job, context.breaker)
+
+        assert :ok = run(context.other_job, 1)
+        assert_received {:accepted, "other@example.net"}
+      end
+    end
+
+    test "gets no reminder once the meeting has started", context do
+      setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+      setup_config(:tymeslot, :refused_recipient_reply, @outage)
+      job = guest_job("send_reminder_emails")
+
+      assert {:snooze, _seconds} = run(job, 1)
+
+      MeetingSchema
+      |> Repo.get!(job.args["meeting_id"])
+      |> Changeset.change(start_time: DateTime.add(DateTime.utc_now(:second), -1, :minute))
+      |> Repo.update!()
+
+      CircuitBreaker.reset(context.breaker)
+      assert {:discard, "Meeting already started"} = run(Repo.reload!(job), 1)
+      assert CircuitBreaker.status(context.breaker).failure_count == 0
+    end
+  end
+
+  # Runs the job as Oban would, each run after the wait the last one asked
+  # for. The wait must outlast the breaker's window, which the reset stands
+  # for, and a run may count one failure in it.
+  defp run_until_done(job, breaker) do
+    window_seconds = div(CircuitBreaker.status(breaker).config.time_window, 1_000)
+
+    case run(Repo.reload!(job), 1) do
+      {:snooze, seconds} ->
+        assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(breaker)
+        assert seconds > window_seconds
+        CircuitBreaker.reset(breaker)
+        run_until_done(job, breaker)
+
+      outcome ->
+        assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(breaker)
+        outcome
+    end
+  end
+
+  defp guest_job(action) do
+    start_time = DateTime.add(DateTime.utc_now(:second), 1, :day)
+    status = if action == "send_cancellation_emails", do: :cancelled, else: :confirmed
+    announced? = action != "send_confirmation_emails"
+
+    meeting =
+      insert(:meeting,
+        status: status,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 1, :hour),
+        first_announced_at: DateTime.utc_now(:second),
+        organizer_email_sent: announced?,
+        attendee_email_sent: announced?
+      )
+
+    {:ok, [guest]} = Guests.create_for_meeting(meeting.id, [@refused])
+
+    if action not in ["send_confirmation_emails", "send_guest_invitations"],
+      do: GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+
+    %{"action" => action, "meeting_id" => meeting.id}
+    |> Map.merge(extra_args(action, meeting, guest))
+    |> EmailWorker.new()
+    |> Oban.insert!()
+  end
+
+  defp extra_args("send_guest_invitations", _meeting, guest), do: %{"guest_ids" => [guest.id]}
+
+  defp extra_args("send_reminder_emails", meeting, _guest) do
+    %{
+      "reminder_value" => 24,
+      "reminder_unit" => "hours",
+      "relevant_until" => DateTime.to_iso8601(meeting.start_time)
+    }
+  end
+
+  defp extra_args("send_reschedule_emails", meeting, _guest) do
+    %{
+      "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
+      "status" => "confirmed",
+      "original" => %{
+        "start_time" => DateTime.to_iso8601(DateTime.add(meeting.start_time, -1, :day)),
+        "end_time" => DateTime.to_iso8601(DateTime.add(meeting.end_time, -1, :day)),
+        "attendee_video_url" => nil
+      }
+    }
+  end
+
+  defp extra_args(_action, _meeting, _guest), do: %{}
 
   defp use_relay(refusal) do
     relay = FakeSmtpRelay.start(rcpt_replies: %{@refused => refusal})

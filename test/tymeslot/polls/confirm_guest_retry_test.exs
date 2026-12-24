@@ -51,7 +51,7 @@ defmodule Tymeslot.Polls.ConfirmGuestRetryTest do
       _email, _details -> {:ok, "sent"}
     end)
 
-    assert {:error, _reason} = run_confirmation(meeting)
+    assert {:snooze, _seconds} = run_confirmation(meeting)
 
     # Only Ben: a second invitation to the others, or a second copy to the
     # host, is a call nothing here expects.
