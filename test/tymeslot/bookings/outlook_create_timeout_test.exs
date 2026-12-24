@@ -198,6 +198,20 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
       assert ["AAMk-own"] = live_ids(ctx.graph)
     end
 
+    test "leaves no event where Graph refuses to search one calendar by the mark", ctx do
+      FakeOutlookGraph.refuse_mark_filter(ctx.graph, [:calendars])
+
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-own"] = live_ids(ctx.graph)
+    end
+
+    test "is done with where Graph refuses to search by the mark at all", ctx do
+      FakeOutlookGraph.refuse_mark_filter(ctx.graph, [:mailbox, :calendars])
+
+      assert :ok = run_delete(ctx.meeting)
+      assert length(live_ids(ctx.graph)) == 2
+    end
+
     test "has the event looked for again when the search was not answered", ctx do
       FakeOutlookGraph.fail_searches(ctx.graph, true)
       assert {:snooze, _seconds} = run_delete(ctx.meeting)

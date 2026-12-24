@@ -23,6 +23,7 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
 
   @booking_calendar "AAMk-calendar"
   @other_calendar "AAMk-projects"
+  @refusing_calendar "AAMk-shared-by-pat"
 
   @type graph :: pid()
 
@@ -40,7 +41,14 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
 
     {:ok, graph} =
       Agent.start_link(fn ->
-        %{events: %{}, lose_next: false, fail_searches: false, written: []}
+        %{
+          events: %{},
+          lose_next: false,
+          fail_searches: false,
+          refuse_shared: false,
+          refuse_mark_filter: [],
+          written: []
+        }
       end)
 
     stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
@@ -68,6 +76,19 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
   @doc "Whether searches of a calendar's events answer 503 from now on."
   @spec fail_searches(graph(), boolean()) :: :ok
   def fail_searches(graph, fail?), do: Agent.update(graph, &%{&1 | fail_searches: fail?})
+
+  @doc "Adds a calendar a colleague shares with the account, which refuses to be searched."
+  @spec share_refusing_calendar(graph()) :: :ok
+  def share_refusing_calendar(graph), do: Agent.update(graph, &%{&1 | refuse_shared: true})
+
+  @doc """
+  Has searches by an extended property refused, as Graph may outside the paths
+  it documents the filter for: `:calendars` for those of one calendar,
+  `:mailbox` for those of `/me/events`.
+  """
+  @spec refuse_mark_filter(graph(), [:calendars | :mailbox]) :: :ok
+  def refuse_mark_filter(graph, where),
+    do: Agent.update(graph, &%{&1 | refuse_mark_filter: where})
 
   @doc "Deletes the event `id`, as its owner would in Outlook."
   @spec delete(graph(), String.t()) :: :ok
@@ -117,18 +138,25 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
     calendars =
       for id <- [@booking_calendar, @other_calendar], do: %{"id" => id, "canEdit" => true}
 
-    {json(200, %{"value" => calendars}), state}
+    shared = %{
+      "id" => @refusing_calendar,
+      "canEdit" => true,
+      "owner" => %{"name" => "Pat", "address" => "pat@example.com"}
+    }
+
+    {json(200, %{"value" => if(state.refuse_shared, do: calendars ++ [shared], else: calendars)}),
+     state}
   end
 
-  defp answer(%{fail_searches: true} = state, :get, ["calendars", _id, "events"], _query),
-    do: {json(503, %{"error" => %{"code" => "ServiceUnavailable"}}), state}
+  defp answer(state, :get, ["calendars", @refusing_calendar, "events"], _query),
+    do: {json(403, %{"error" => %{"code" => "ErrorAccessDenied"}}), state}
 
-  defp answer(state, :get, ["calendars", calendar, "events"], %{"$filter" => filter}) do
-    found =
-      Enum.filter(standing(state), &(&1["calendar"] == calendar and matches?(&1, filter)))
+  defp answer(state, :get, ["calendars", calendar, "events"], %{"$filter" => filter}),
+    do: {search(state, :calendars, filter, &(&1["calendar"] == calendar)), state}
 
-    {json(200, %{"value" => found}), state}
-  end
+  # The mailbox's events, which some describe as those of its default calendar.
+  defp answer(state, :get, ["events"], %{"$filter" => filter}),
+    do: {search(state, :mailbox, filter, &(&1["calendar"] == @booking_calendar)), state}
 
   defp answer(state, method, path, sent) do
     calendar = calendar(path)
@@ -143,6 +171,18 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
       _none_there ->
         {if(match?({:ok, _uuid}, UUID.cast(id)), do: malformed_id(), else: not_found()), state}
     end
+  end
+
+  defp search(%{fail_searches: true}, _where, _filter, _in_scope?),
+    do: json(503, %{"error" => %{"code" => "ServiceUnavailable"}})
+
+  defp search(state, where, filter, in_scope?) do
+    if where in state.refuse_mark_filter and String.starts_with?(filter, "singleValue"),
+      do: json(400, %{"error" => %{"code" => "ErrorInvalidRestriction"}}),
+      else:
+        json(200, %{
+          "value" => Enum.filter(standing(state), &(in_scope?.(&1) and matches?(&1, filter)))
+        })
   end
 
   defp answer_event(state, :get, event, _query), do: {json(200, event), state}

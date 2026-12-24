@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPICreatedEventsTest do
   @moduledoc """
   The mark an Outlook create puts on its event, and the search for the event
   by it. Graph documents the filter for the mailbox as a whole and not for a
-  single calendar, so what comes back is judged again.
+  single calendar, which may refuse it, and what comes back is judged again.
   """
 
   use Tymeslot.DataCase, async: true
@@ -44,35 +44,57 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPICreatedEventsTest do
   end
 
   test "only events that carry the mark are found, whatever the filter let through", ctx do
-    stub(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, _headers, _opts ->
-      uri = URI.parse(url)
+    stub_graph(fn "/v1.0/me/events", query ->
+      id = TymeslotFingerprint.creation_property_id()
+      mark = TymeslotFingerprint.creation_mark("meeting:1")
 
-      if String.ends_with?(uri.path, "/me/calendars") do
-        json(200, %{"value" => [%{"id" => "cal-1", "canEdit" => true}]})
-      else
-        assert String.ends_with?(uri.path, "/me/calendars/cal-1/events")
-        query = URI.decode_query(uri.query)
-        id = TymeslotFingerprint.creation_property_id()
-        mark = TymeslotFingerprint.creation_mark("meeting:1")
+      assert query["$filter"] ==
+               "singleValueExtendedProperties/Any(ep: ep/id eq '#{id}' and ep/value eq '#{mark}')"
 
-        assert query["$filter"] ==
-                 "singleValueExtendedProperties/Any(ep: ep/id eq '#{id}' and ep/value eq '#{mark}')"
+      assert query["$expand"] == "singleValueExtendedProperties($filter=id eq '#{id}')"
 
-        assert query["$expand"] == "singleValueExtendedProperties($filter=id eq '#{id}')"
+      json(200, %{
+        "value" => [marked("ours", 1), marked("another", 2), %{"id" => "the-hosts-own"}]
+      })
+    end)
 
+    assert {:ok, [%{"id" => "ours"}]} =
+             CalendarAPI.find_created_events(ctx.integration, "meeting:1")
+  end
+
+  test "an event the mailbox does not show is looked for in each calendar", ctx do
+    stub_graph(fn
+      "/v1.0/me/events", _query ->
+        json(200, %{"value" => []})
+
+      "/v1.0/me/calendars", _query ->
         json(200, %{
           "value" => [
-            %{"id" => "ours", "singleValueExtendedProperties" => [property("meeting:1")]},
-            %{"id" => "another", "singleValueExtendedProperties" => [property("meeting:2")]},
-            %{"id" => "the-hosts-own"}
+            %{"id" => "refuses", "canEdit" => true},
+            %{"id" => "cal-1", "canEdit" => true}
           ]
         })
-      end
+
+      "/v1.0/me/calendars/refuses/events", _query ->
+        json(400, %{"error" => %{"code" => "ErrorInvalidRestriction"}})
+
+      "/v1.0/me/calendars/cal-1/events", _query ->
+        json(200, %{"value" => [marked("ours", 1)]})
     end)
 
     assert {:ok, [%{"id" => "ours", "calendarId" => "cal-1"}]} =
              CalendarAPI.find_created_events(ctx.integration, "meeting:1")
   end
+
+  defp stub_graph(answer) do
+    stub(Tymeslot.HTTPClientMock, :request, fn :get, url, _body, _headers, _opts ->
+      uri = URI.parse(url)
+      answer.(uri.path, URI.decode_query(uri.query || ""))
+    end)
+  end
+
+  defp marked(id, key),
+    do: %{"id" => id, "singleValueExtendedProperties" => [property("meeting:#{key}")]}
 
   defp created_properties(integration, extra) do
     test_pid = self()

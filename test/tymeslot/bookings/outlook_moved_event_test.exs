@@ -132,6 +132,32 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
       assert FakeOutlookGraph.live_events(ctx.graph) == []
     end
 
+    # The host deleted it, and nobody is to be told that it could not be.
+    test "is done with when it is gone and a shared calendar refuses the search", ctx do
+      FakeOutlookGraph.delete(ctx.graph, ctx.moved_id)
+      FakeOutlookGraph.share_refusing_calendar(ctx.graph)
+
+      assert :ok = run(ctx.meeting, "delete")
+    end
+
+    test "is done with when the calendar it was booked into is no longer listed", ctx do
+      FakeOutlookGraph.delete(ctx.graph, ctx.moved_id)
+
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(calendar_path: "AAMk-left")
+      |> Repo.update!()
+
+      assert :ok = run(ctx.meeting, "delete")
+    end
+
+    test "is deleted where it is, whatever a shared calendar refuses", ctx do
+      FakeOutlookGraph.share_refusing_calendar(ctx.graph)
+
+      assert :ok = run(ctx.meeting, "delete")
+      assert FakeOutlookGraph.live_events(ctx.graph) == []
+    end
+
     test "is not mistaken for a guest's copy of it", ctx do
       FakeOutlookGraph.delete(ctx.graph, ctx.moved_id)
 

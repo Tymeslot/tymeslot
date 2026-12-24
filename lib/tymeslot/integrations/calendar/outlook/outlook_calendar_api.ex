@@ -30,6 +30,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
   @base_url "https://graph.microsoft.com/v1.0"
   @list_page_size 1000
+
+  # The answers by which a calendar says for good that it will not be searched.
+  @refusals [:unauthorized, :forbidden, :refused, :not_found, :gone]
   @silent_event_headers [
     {"Content-Type", "application/json"},
     {"Prefer", "outlook.calendar-update.disableNotifications"}
@@ -365,24 +368,34 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   every calendar asked answered and none holds it. Each event found carries
   the id of the calendar it was found in as `"calendarId"`, which Graph's
   event does not, so that it can be read there (`get_event/3`).
+
+  With `shared_refusals: :ignore` a shared calendar's refusal is only logged,
+  for a caller to whom an event that may be out of its reach is as good as
+  gone. A calendar that fails to answer for the moment still fails the search.
   """
   @impl CalendarAPIBehaviour
-  @spec find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
           {:ok, [map()]} | api_error()
-  def find_events_by_ical_uid(%CalendarIntegrationSchema{} = integration, ical_uid) do
+  def find_events_by_ical_uid(%CalendarIntegrationSchema{} = integration, ical_uid, opts \\ []) do
     params = %{
       "$filter" => "iCalUId eq '#{String.replace(ical_uid, "'", "''")}'",
-      "$select" => "id,iCalUId,isCancelled"
+      "$select" => "id,iCalUId,isCancelled,isOrganizer,attendees"
     }
 
-    search_calendars(integration, params)
+    ignored = if opts[:shared_refusals] == :ignore, do: @refusals, else: []
+    search_calendars(integration, params, %{own: [], shared: ignored})
   end
 
   @doc """
   Finds the events written by the create named `creation_key`, by the mark it
-  put on them (`TymeslotFingerprint.creation_mark/1`), in the calendars and
-  with the answers of `find_events_by_ical_uid/2`. Only events that carry the
-  mark are answered, whatever Graph made of the filter.
+  put on them (`TymeslotFingerprint.creation_mark/1`). Only events that carry
+  the mark are answered, whatever Graph made of the filter.
+
+  Graph documents the filter for the events of the mailbox (`/me/events`), so
+  these are asked first, and an event found there names no `"calendarId"`. Not
+  for those of one calendar, so where nothing is found each calendar
+  `find_events_by_ical_uid/3` searches is asked too, and one that refuses the
+  filter is logged and taken to hold no such event.
   """
   @impl CalendarAPIBehaviour
   @spec find_created_events(CalendarIntegrationSchema.t(), String.t()) ::
@@ -398,27 +411,61 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
       "$expand" => "singleValueExtendedProperties($filter=#{property})"
     }
 
-    with {:ok, events} <- search_calendars(integration, params),
-         do: {:ok, Enum.filter(events, &TymeslotFingerprint.created_by?(&1, creation_key))}
+    with {:ok, []} <- integration |> search_mailbox(params) |> marked(creation_key) do
+      integration
+      |> search_calendars(params, %{own: [:refused], shared: @refusals})
+      |> marked(creation_key)
+    end
   end
 
-  defp search_calendars(integration, params) do
+  defp marked({:ok, events}, creation_key),
+    do: {:ok, Enum.filter(events, &TymeslotFingerprint.created_by?(&1, creation_key))}
+
+  defp marked(failure, _creation_key), do: failure
+
+  defp search_mailbox(integration, params) do
+    with {:error, :refused, _message} = error <-
+           list_events_for_path(integration, "/me/events", params) do
+      log_refused_lookup(integration, error)
+      {:ok, []}
+    end
+  end
+
+  # `ignored`: the errors by which an own and a shared calendar are taken to
+  # hold nothing.
+  defp search_calendars(integration, params, ignored) do
     with {:ok, calendars} <- list_calendars(integration) do
       calendars
       |> CalendarOwner.owners(integration.provider_account_email)
       |> Enum.reject(fn {calendar, _owner} -> calendar["canEdit"] == false end)
-      |> Enum.reduce_while({[], nil}, &search_calendar(integration, params, &1, &2))
+      |> Enum.reduce_while({[], nil}, &search_calendar({integration, params, ignored}, &1, &2))
       |> lookup_result()
     end
   end
 
-  defp search_calendar(integration, params, {%{"id" => calendar_id}, owner}, {found, refused}) do
+  defp search_calendar(search, {%{"id" => calendar_id}, owner}, {found, refused}) do
+    {integration, params, ignored} = search
+    ignored = if owner, do: ignored.shared, else: ignored.own
+
     case list_events_for_path(integration, calendar_path(calendar_id, "/events"), params) do
-      {:ok, events} -> {:cont, {found ++ in_calendar(events, calendar_id), refused}}
-      error when is_nil(owner) -> {:halt, {:own_error, error}}
-      error -> {:cont, {found, shared_refusal(integration, error, refused)}}
+      {:ok, events} ->
+        {:cont, {found ++ in_calendar(events, calendar_id), refused}}
+
+      error ->
+        ignored? = error_type(error) in ignored
+        if owner || ignored?, do: log_refused_lookup(integration, error)
+
+        cond do
+          ignored? -> {:cont, {found, refused}}
+          is_nil(owner) -> {:halt, {:own_error, error}}
+          # Every refusal is logged; the first is the one answered.
+          true -> {:cont, {found, refused || error}}
+        end
     end
   end
+
+  defp error_type({:error, type, _message}), do: type
+  defp error_type({:error, type}), do: type
 
   defp lookup_result({:own_error, error}), do: error
   defp lookup_result({[], nil}), do: {:ok, []}
@@ -428,14 +475,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   defp in_calendar(events, calendar_id),
     do: Enum.map(events, &Map.put(&1, "calendarId", calendar_id))
 
-  # Every refusal is logged; the first is the one answered.
-  defp shared_refusal(integration, error, first_refusal) do
-    Logger.warning("Outlook shared calendar refused an event lookup",
+  defp log_refused_lookup(integration, error) do
+    Logger.warning("An Outlook calendar did not answer an event lookup",
       calendar_integration_id: integration.id,
       reason: LogFormat.reason(error)
     )
-
-    first_refusal || error
   end
 
   @doc """

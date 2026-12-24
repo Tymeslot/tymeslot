@@ -59,6 +59,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour do
             ) :: {:ok, [map()]} | api_error()
   @callback find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t()) ::
               {:ok, [map()]} | api_error()
+  @callback find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
+              {:ok, [map()]} | api_error()
   @callback find_created_events(CalendarIntegrationSchema.t(), String.t()) ::
               {:ok, [map()]} | api_error()
   @callback insert_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
