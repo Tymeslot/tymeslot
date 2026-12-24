@@ -6,8 +6,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
 
   `series_address` is how the provider addresses the series as a whole
   (`master:<id>` or `resource:<href>`, from
-  `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), or
-  `event:<id>` for a single event, `entry_uid` the UID
+  `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), a
+  single event the same way, or `event:<id>` where its provider has no such
+  address (Exchange) or its id is not known, `entry_uid` the UID
   the guest holds the entry under, and the timing and `sent_sequence` what
   it was last sent at: `start_at`/`end_at` for a timed entry,
   `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is

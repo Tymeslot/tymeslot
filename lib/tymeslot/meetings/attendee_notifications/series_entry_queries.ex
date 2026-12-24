@@ -2,7 +2,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   @moduledoc """
   Data access for `attendee_series_entries`: the entries attendee emails put
   in guests' calendars for each recurring series, and for each single event,
-  which is a "series" of its own here (`event:<id>`).
+  which is a "series" of its own here.
   """
   import Ecto.Query
 
@@ -17,6 +17,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     |> series(address)
     |> order_by([e], asc: e.id)
     |> Repo.all()
+  end
+
+  @doc "The highest SEQUENCE the integration's entry `uid` was sent at, nil when none is recorded."
+  @spec highest_sequence(integer(), String.t()) :: non_neg_integer() | nil
+  def highest_sequence(integration_id, uid) do
+    Repo.one(
+      from(e in SeriesEntrySchema,
+        where: e.calendar_integration_id == ^integration_id and e.entry_uid == ^uid,
+        select: max(e.sent_sequence)
+      )
+    )
   end
 
   @doc """
@@ -57,9 +68,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
 
   @doc """
   Records `attrs` for the series `to` as `put_all/3` does, and forgets the
-  series `from`, each an integration's id and an address in it.
+  series `from`, each an integration's id and an address in it. Nothing moves
+  where they are the same.
   """
   @spec move_all({integer(), String.t()}, {integer(), String.t()}, [map()]) :: :ok
+  def move_all(from, from, _attrs), do: :ok
+
   def move_all({from_id, from_address}, {to_id, to_address}, attrs) do
     {:ok, :ok} =
       Repo.transaction(fn ->
@@ -143,8 +157,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   # A cached row of the series the `:entry` row belongs to, as
   # `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1` addresses it: by its
   # master, which a master's own row carries as its provider id, or by its
-  # CalDAV resource; or of the single event it was recorded for, by its uid or
-  # Exchange item id. Matching an unrelated row only keeps a record longer.
+  # CalDAV resource; or of a single event recorded by its Exchange item id or
+  # its uid. Matching an unrelated row only keeps a record longer.
   defp cached_occurrences do
     from(c in ProviderCalendarEventSchema,
       where:

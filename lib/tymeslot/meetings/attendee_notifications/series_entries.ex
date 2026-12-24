@@ -30,12 +30,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   date only another guest was invited to. The SEQUENCE of an entry nobody holds
   any more is kept, as an invitation sent later has to go out above it.
 
-  A single event is recorded on its own, addressed by its uid, or on
-  Exchange by its item id, which it keeps when a sync gives it its iCalendar
-  UID (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`). Its record
-  carries the SEQUENCE of an email to one guest alone, an invitation or a
-  removal, which the cached row's revision does not count. An event whose
-  series cannot be addressed is recorded the same way.
+  A single event is recorded on its own, under the address its provider would
+  give it as a series: its id, or its CalDAV resource. So the record stays its
+  own when the event is given a repeat rule, or a series loses the one it has.
+  An Exchange event is addressed by its item id, which it keeps when a sync
+  gives it its iCalendar UID
+  (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`), and an event
+  whose id is not known by its uid. The record of a single event carries the
+  SEQUENCE of an email to one guest alone, an invitation or a removal, which
+  the cached row's revision does not count.
   """
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -114,15 +117,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   end
 
   @doc """
-  The SEQUENCE the entry `uid` of the series `event` belongs to was last
-  sent at, nil when none is recorded.
+  The SEQUENCE the entry `uid` was last sent at for an event in `event`'s
+  integration, nil when none is recorded. The guests' UID names one entry
+  wherever in the integration it is recorded, as an event emailed about before
+  its id was known is not where it is addressed now.
   """
   @spec sent_sequence(map(), String.t() | nil) :: non_neg_integer() | nil
-  def sent_sequence(_event, nil), do: nil
+  def sent_sequence(%{calendar_integration_id: integration_id}, uid)
+      when is_integer(integration_id) and is_binary(uid),
+      do: SeriesEntryQueries.highest_sequence(integration_id, uid)
 
-  def sent_sequence(event, uid) do
-    with %{sent_sequence: sequence} <- Enum.find(recorded(event), &(&1.uid == uid)), do: sequence
-  end
+  def sent_sequence(_event, _uid), do: nil
 
   @doc """
   The UID the guests hold the entry by that is filed under `filed_uid`, among
@@ -214,12 +219,25 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   defp address(_event), do: :none
 
   defp own_address(integration_id, event) do
-    item_id =
-      if ProviderConfig.ews?(Map.get(event, :provider)), do: Map.get(event, :provider_event_id)
+    case {Map.get(event, :provider_event_id), Map.get(event, :uid)} do
+      {id, _uid} when is_binary(id) and id != "" ->
+        {:ok, integration_id, address_key({id_kind(event), id})}
 
-    case item_id || Map.get(event, :uid) do
-      id when is_binary(id) and id != "" -> {:ok, integration_id, address_key({:event, id})}
-      _unidentified -> :none
+      {_no_id, uid} when is_binary(uid) and uid != "" ->
+        {:ok, integration_id, address_key({:event, uid})}
+
+      _unidentified ->
+        :none
+    end
+  end
+
+  defp id_kind(event) do
+    provider = Map.get(event, :provider)
+
+    cond do
+      ProviderConfig.oauth_provider?(provider) -> :master
+      ProviderConfig.resource_series?(provider) -> :resource
+      true -> :event
     end
   end
 
