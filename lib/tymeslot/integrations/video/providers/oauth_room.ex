@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
 
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Shared.OAuth.ErrorParser
   alias Tymeslot.Integrations.Shared.OAuth.Refresh
   alias Tymeslot.Integrations.Video.IntegrationLookup
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
@@ -80,14 +81,18 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
   end
 
   @doc """
-  Sorts a token result for the circuit breaker. A refused grant
-  (`invalid_grant`, `access_denied`) is the tenant's credential, not the
-  provider's availability, and stays `{:error, _}`, out of the breaker's
-  reach (`BreakerOutcome.permanent_credential_error?/1` shares the rule with
-  the health check's reauth fast-path). So does a refusal of this
-  deployment's own app, as `{:error, :oauth_client_rejected}`. Anything else, a
-  network error or an unrecognised status, is `{:provider_error, _}` for the
-  breaker to witness.
+  Sorts a token result for the circuit breaker, which every account of the
+  provider shares.
+
+  An OAuth error code is an answer: the provider is up and refused this
+  request. So a refused grant (`invalid_grant`, `interaction_required`;
+  `BreakerOutcome.permanent_credential_error?/1` shares the rule with the
+  health check's reauth fast-path), a refusal of this deployment's own app
+  (`:oauth_client_rejected`) and any other code stay `{:error, _}`, out of the
+  breaker's reach. The exceptions are the codes by which a provider reports
+  its own outage (`BreakerOutcome.oauth_outage?/1`). Those, a network error
+  and a status without a code are `{:provider_error, _}` for the breaker to
+  witness.
   """
   @spec classify_token_result({:ok, term()} | {:error, term()}) ::
           {:ok, term()} | {:error, term()} | {:provider_error, term()}
@@ -95,10 +100,13 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
 
   def classify_token_result({:error, reason} = error) do
     if BreakerOutcome.permanent_credential_error?(reason) or
-         BreakerOutcome.client_rejected?(reason),
+         BreakerOutcome.client_rejected?(reason) or refused_with_code?(reason),
        do: error,
        else: {:provider_error, reason}
   end
+
+  defp refused_with_code?(reason),
+    do: ErrorParser.names_error_code?(reason) and not BreakerOutcome.oauth_outage?(reason)
 
   @doc """
   Returns `config` carrying a usable access token, refreshed first when the

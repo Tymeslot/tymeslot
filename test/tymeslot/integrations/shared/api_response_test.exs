@@ -63,6 +63,15 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
              handle(status(200, "<html>proxy</html>"))
   end
 
+  test "a token endpoint reporting its own outage in a 400 is no refusal of the grant" do
+    refused = &{:error, {:http_error, 400, Jason.encode!(%{"error" => &1})}}
+
+    assert {:error, :server_error, _msg} =
+             ApiResponse.token_refresh(refused.("temporarily_unavailable"))
+
+    assert {:error, :unauthorized, _msg} = ApiResponse.token_refresh(refused.("invalid_grant"))
+  end
+
   test "an error body that will not decode is a refusal" do
     assert {:error, :refused, _msg} =
              ApiResponse.with_error_object("<html>", fn _msg, _decoded -> :unreachable end)

@@ -56,6 +56,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
 
   @default_cause :credentials_undecryptable
 
+  # The OAuth error codes for a grant that is gone or waits for its owner.
+  @expired_grant_codes ~w(invalid_grant interaction_required consent_required)
+
   @discard_reason "Credentials require reauthentication"
   @default_password_rejection_threshold 3
 
@@ -170,7 +173,9 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   Which `t:cause/0` a permanent credential failure describes.
 
   `invalid_grant` and `:token_expired` mean the grant itself is gone: expired,
-  or revoked by the user in their provider account. `{:invalid_api_key, _}` is
+  or revoked by the user in their provider account. `interaction_required` and
+  `consent_required` mean the same to its owner: the provider honours it again
+  only once they have signed in anew. `{:invalid_api_key, _}` is
   a refused API key, which the owner replaces in the integration's settings.
   Anything else the provider refused counts as rejected credentials. Each
   gets its own message because each sends the owner somewhere different.
@@ -184,7 +189,7 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   def rejection_cause({:invalid_api_key, _message}), do: :refused_api_key
 
   def rejection_cause(reason) when is_binary(reason) do
-    if "invalid_grant" in BreakerOutcome.error_tokens(reason),
+    if Enum.any?(BreakerOutcome.error_tokens(reason), &(&1 in @expired_grant_codes)),
       do: :expired_grant,
       else: :rejected_credentials
   end

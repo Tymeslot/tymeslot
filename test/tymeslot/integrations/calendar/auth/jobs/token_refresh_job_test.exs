@@ -278,6 +278,25 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       assert updated.sync_error == ReauthHandling.reauth_error_message(:rejected_credentials)
     end
 
+    for code <- ~w(interaction_required consent_required) do
+      test "flags a grant refused with #{code} as one its owner has to renew" do
+        integration = insert_expired_google_integration(insert(:user))
+
+        expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
+          {:error, :unauthorized, "Token refresh failed: #{unquote(code)}"}
+        end)
+
+        assert {:discard, reason} =
+                 TokenRefreshJob.perform(%Oban.Job{args: %{"integration_id" => integration.id}})
+
+        assert TokenRefreshJob.expected_outcome?(reason)
+
+        updated = Repo.reload!(integration)
+        assert updated.needs_reauth
+        assert updated.sync_error == ReauthHandling.reauth_error_message(:expired_grant)
+      end
+    end
+
     test "retries a refusal of this deployment's own app instead of flagging the owner" do
       integration = insert_expired_google_integration(insert(:user))
 

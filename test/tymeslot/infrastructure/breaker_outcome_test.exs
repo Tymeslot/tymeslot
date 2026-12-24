@@ -187,6 +187,8 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
       assert BreakerOutcome.permanent_credential_error?("invalid_grant")
       assert BreakerOutcome.permanent_credential_error?("OAuth error: invalid_grant detected")
       assert BreakerOutcome.permanent_credential_error?("access_denied by the provider")
+      assert BreakerOutcome.permanent_credential_error?("refused: interaction_required")
+      assert BreakerOutcome.permanent_credential_error?("refused: consent_required")
     end
 
     test "does not match a string marker embedded in a longer token" do
@@ -246,6 +248,15 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
     test "is no failure of the provider's" do
       assert BreakerOutcome.classify({:error, :oauth_client_rejected}) == :ignore
+    end
+  end
+
+  describe "oauth_outage?/1" do
+    test "recognises the codes a provider reports its own outage with, and no refusal" do
+      assert BreakerOutcome.oauth_outage?("Token refresh failed: temporarily_unavailable")
+      assert BreakerOutcome.oauth_outage?("Token refresh failed: server_error")
+      refute BreakerOutcome.oauth_outage?("Token refresh failed: invalid_grant")
+      refute BreakerOutcome.oauth_outage?("Token refresh failed: invalid_client")
     end
   end
 

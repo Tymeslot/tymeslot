@@ -31,8 +31,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   # What an OAuth token endpoint's error code says, by who can put it right.
   #
-  # The grant: expired or revoked. Only the owner reconnecting fixes it.
-  @oauth_grant_codes ~w(invalid_grant access_denied)
+  # The grant: expired, revoked, or waiting for its owner to sign in or
+  # consent again. Only the owner reconnecting fixes it.
+  @oauth_grant_codes ~w(invalid_grant interaction_required consent_required access_denied)
 
   # The deployment's own app registration: its client secret is wrong or has
   # expired, or the app was deleted, disabled or never allowed this grant.
@@ -42,6 +43,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # as, listed so a message that embeds the atom is recognised too.
   @oauth_client_codes ~w(invalid_client unauthorized_client deleted_client disabled_client
                          oauth_client_rejected)
+
+  # The provider's own trouble, sent as an OAuth error rather than a 5xx.
+  @oauth_outage_codes ~w(temporarily_unavailable server_error)
 
   # A bare atom reason (`:unauthorized`, `:invalid_credentials`,
   # `:token_expired`) must be recognised as a rejected credential too, or it
@@ -60,7 +64,8 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
 
   @doc """
   Whether `reason` describes a permanently rejected credential (an expired or
-  revoked OAuth grant, a refused API key) rather than a provider outage.
+  revoked OAuth grant, one its owner has to consent to again, a refused API
+  key) rather than a provider outage.
 
   A caller that gets `true` back should surface this as a plain `{:error, _}`
   that bypasses the breaker entirely; the tenant needs to reconnect, and
@@ -103,6 +108,14 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
     do: client_rejected?(message)
 
   def client_rejected?(_reason), do: false
+
+  @doc """
+  Whether `message` carries an OAuth error code by which a provider reports
+  its own outage (`temporarily_unavailable`, `server_error`).
+  """
+  @spec oauth_outage?(String.t()) :: boolean()
+  def oauth_outage?(message) when is_binary(message),
+    do: names_code?(message, @oauth_outage_codes)
 
   @doc """
   Splits an error reason into whole-word, lowercased tokens for marker

@@ -33,9 +33,6 @@ defmodule Tymeslot.EmailSending.Tokens do
     redirect: false
   ]
 
-  # The token endpoints' codes that send the owner back to the consent page.
-  @reconnect_codes ~w(invalid_grant interaction_required consent_required)
-
   @typedoc """
   `fresh?` is whether the provider issued the token just now, so that refusing it
   cannot be a matter of its age. `method` is there once the token stands in for
@@ -153,9 +150,9 @@ defmodule Tymeslot.EmailSending.Tokens do
   # Anything else (an outage, a client secret that expired) is not the owner's
   # to fix, and may pass.
   defp refresh_error(error) do
-    codes = :refresh |> TokenEndpoint.error_message(error) |> BreakerOutcome.error_tokens()
+    message = TokenEndpoint.error_message(:refresh, error)
 
-    if Enum.any?(@reconnect_codes, &(&1 in codes)),
+    if BreakerOutcome.permanent_credential_error?(message),
       do: :reconnect_required,
       else: :provider_unavailable
   end

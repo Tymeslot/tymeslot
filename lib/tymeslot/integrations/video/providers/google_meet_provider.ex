@@ -92,10 +92,10 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProvider do
   #
   # `ensure_valid_token/1` is network I/O, but against Google's OAuth host
   # rather than the Meet API, and its failures are classified before they
-  # reach the breaker: a rejected/expired grant is the tenant's problem
-  # (`{:error, _}`, bypasses the breaker entirely), while anything else — a
-  # timeout or 5xx from the OAuth host — comes back as `{:provider_error, _}`
-  # so the caller can still let the breaker witness it.
+  # reach the breaker: a refusal, such as an expired grant, says nothing about
+  # Google being down (`{:error, _}`, bypasses the breaker entirely), while an
+  # outage of the OAuth host, such as a timeout or 5xx, comes back as
+  # `{:provider_error, _}` so the caller can still let the breaker witness it.
   @spec precheck_create_meeting_room(map()) ::
           {:ok, map()} | {:error, term()} | {:provider_error, term()}
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour

@@ -220,11 +220,13 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   A 400 or 401 is the provider refusing the credential, `:unauthorized`, and
   its message keeps the OAuth error code so the refresh job and the health
-  check can tell a revoked grant (`invalid_grant`) from other refusals. One
-  that refuses the app itself is `:oauth_client_rejected` instead, which is
-  not the account owner's to fix (`BreakerOutcome.client_rejected?/1`).
-  Anything else, a 200 that did not decode included, is transient, and
-  missing client credentials are an authentication error.
+  check can tell a revoked grant (`invalid_grant`) from other refusals. Two
+  kinds of code say something else: the app itself was refused, which is
+  `:oauth_client_rejected` and not the account owner's to fix
+  (`BreakerOutcome.client_rejected?/1`), or the provider is in trouble,
+  which is `:server_error` like a 5xx from its API. Anything else, a 200 that
+  did not decode included, is transient, and missing client credentials are
+  an authentication error.
   """
   @spec token_refresh({:ok, TokenEndpoint.tokens()} | {:error, TokenEndpoint.refresh_error()}) ::
           {:ok, {String.t(), String.t(), DateTime.t()}} | {:error, atom(), String.t()}
@@ -250,9 +252,11 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
     do: {:error, :authentication_error, message}
 
   defp refusal_reason(message) do
-    if BreakerOutcome.client_rejected?(message),
-      do: :oauth_client_rejected,
-      else: :unauthorized
+    cond do
+      BreakerOutcome.client_rejected?(message) -> :oauth_client_rejected
+      BreakerOutcome.oauth_outage?(message) -> :server_error
+      true -> :unauthorized
+    end
   end
 
   defp default_handle({:ok, %{status: status, body: body}}, _label)

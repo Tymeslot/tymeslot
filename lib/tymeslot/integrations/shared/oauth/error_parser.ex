@@ -34,6 +34,25 @@ defmodule Tymeslot.Integrations.Shared.OAuth.ErrorParser do
   def error_code(_status, _body), do: nil
 
   @doc """
+  Whether `message` is one `build_message/3` built from an OAuth error code,
+  so the provider answered the request and refused it, as opposed to a
+  message that only gives a status or describes a request that got no answer.
+
+  ## Examples
+
+      iex> ErrorParser.names_error_code?("Token refresh failed: invalid_scope")
+      true
+
+      iex> ErrorParser.names_error_code?("Token refresh failed: HTTP 503 (see logs for details)")
+      false
+  """
+  @spec names_error_code?(term()) :: boolean()
+  def names_error_code?(message) when is_binary(message),
+    do: message =~ ~r/\A[\w ]+ failed: (?!HTTP \d{3} \(see logs)./
+
+  def names_error_code?(_message), do: false
+
+  @doc """
   Builds a human-readable error message from an HTTP error response.
 
   For 400/401 responses whose body contains a JSON `{"error": "..."}` field,

@@ -51,10 +51,11 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
   # Scope validation is pure, no network at all, so it can never represent
   # Teams/Graph being down. Token acquisition *is* network I/O, but against
   # Microsoft's OAuth host rather than Graph's meetings API, and its failures
-  # are classified before they reach the breaker: a rejected/expired grant is
-  # the tenant's problem (`{:error, _}`, bypasses the breaker entirely), while
-  # anything else — a timeout or 5xx from the OAuth host — comes back as
-  # `{:provider_error, _}` so the caller can still let the breaker witness it.
+  # are classified before they reach the breaker: a refusal, such as an
+  # expired grant, says nothing about Microsoft being down (`{:error, _}`,
+  # bypasses the breaker entirely), while an outage of the OAuth host, such as
+  # a timeout or 5xx, comes back as `{:provider_error, _}` so the caller can
+  # still let the breaker witness it.
   @spec precheck_create_meeting_room(map()) ::
           {:ok, String.t()} | {:error, term()} | {:provider_error, term()}
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
