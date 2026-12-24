@@ -180,7 +180,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
         {"old-event", :cancelled, "delete", "a cancelled booking's old event is to be removed"}
       ] do
     test "a replacement given up on is reported: #{left_to_do}" do
-      meeting = booked(status: unquote(status))
+      meeting = booked(provider: "outlook", status: unquote(status))
       fail_writes(:refused)
 
       assert {:discard, _reason} = replace(meeting, unquote(event_id))
@@ -284,7 +284,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     end
 
     test "for a replaced booking asks to remove the old event only" do
-      meeting = booked(title: "Intro with Ada")
+      meeting = booked(provider: "outlook", title: "Intro with Ada")
       fail_writes(:refused)
 
       assert {:discard, _reason} = replace(meeting, "old-event")

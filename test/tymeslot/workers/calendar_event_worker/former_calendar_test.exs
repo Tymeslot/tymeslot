@@ -15,6 +15,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.FormerCalendarTest do
 
   import Mox
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Workers.CalendarEventWorker
@@ -62,6 +63,19 @@ defmodule Tymeslot.Workers.CalendarEventWorker.FormerCalendarTest do
         {:error, :unauthorized}
       end)
 
+  defp refuse_create(ctx) do
+    expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
+      {:error, {:unauthorized, %{integration_id: ctx.integration.id, calendar_id: "team"}}}
+    end)
+  end
+
+  defp assert_told(meeting) do
+    assert [%{args: %{"change" => "update", "error_reason" => "former_calendar_refused"} = args}] =
+             all_enqueued(worker: EmailWorker)
+
+    assert args["meeting_id"] == meeting.id
+  end
+
   defp write(action, meeting),
     do: perform_job(CalendarEventWorker, %{"action" => action, "meeting_id" => meeting.id})
 
@@ -99,6 +113,39 @@ defmodule Tymeslot.Workers.CalendarEventWorker.FormerCalendarTest do
     assert takes_bookings?(ctx)
   end
 
+  # Deleted by hand, so the update writes it anew where it was.
+  test "so does a refused event an update had to write again", ctx do
+    expect(Tymeslot.CalendarMock, :update_event, fn _uid, _data, _ctx ->
+      {:error, :not_found}
+    end)
+
+    refuse_create(ctx)
+
+    meeting = booked_into(ctx, "team")
+    assert {:discard, @refused} = write("update", meeting)
+
+    refute flagged?(ctx)
+    assert_told(meeting)
+  end
+
+  # A booking moved off Teams, whose event no update can take the room off.
+  test "so does a refused replacement of its event", ctx do
+    ctx.integration |> Changeset.change(provider: "outlook") |> Repo.update!()
+    refuse_create(ctx)
+
+    meeting = booked_into(ctx, "team", provider_event_id: "teams-event")
+
+    assert {:discard, @refused} =
+             perform_job(CalendarEventWorker, %{
+               "action" => "replace",
+               "meeting_id" => meeting.id,
+               "event_id" => "teams-event"
+             })
+
+    refute flagged?(ctx)
+    assert_told(meeting)
+  end
+
   test "an archived meeting type does not make it one bookings go to", ctx do
     insert(:meeting_type,
       user: ctx.user,
@@ -118,10 +165,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.FormerCalendarTest do
   test "a refused new event is reported to the host by itself", ctx do
     meeting = booked_into(ctx, "team", calendar_uid: UUID.generate())
 
-    expect(Tymeslot.CalendarMock, :create_event, fn _data, _ctx ->
-      {:error, {:unauthorized, %{integration_id: ctx.integration.id, calendar_id: "team"}}}
-    end)
-
+    refuse_create(ctx)
     assert {:discard, @refused} = write("create", meeting)
 
     refute flagged?(ctx)
