@@ -44,6 +44,15 @@ defmodule Tymeslot.Mailer.SMTPResultTest do
     assert SMTPResult.classify(reason) == :rate_limited
   end
 
+  test "a recipient refused over their mailbox is told apart from the relay's own refusals" do
+    for reply <- ["552 5.2.2 Mailbox full secret", "550 5.1.4 Ambiguous address secret"] do
+      reason = {:send, {:permanent_failure, ~c"relay", reply}}
+
+      refute SMTPResult.permanent_rejection?(reason)
+      assert SMTPResult.classify(reason) == :recipient_refused
+    end
+  end
+
   test "authentication and TLS requirements have safe operational categories" do
     assert SMTPResult.classify({:retries_exceeded, {:missing_requirement, ~c"relay", :auth}}) ==
              :authentication_failed

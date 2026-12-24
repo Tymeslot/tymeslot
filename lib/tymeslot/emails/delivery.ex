@@ -257,6 +257,9 @@ defmodule Tymeslot.Emails.Delivery do
   # `DeliveryFailure.classify/1` before it gets here, so that triage is reused
   # instead of guessing again from the raw reason.
   defp classify_outcome({:error, {:recipient_rejected, _reason}}), do: :ignore
+  # The same refusal `DeliveryFailure.recipient_refusal?/1` finds in a raw
+  # reason, already reduced to a category for an owner's own sender.
+  defp classify_outcome({:error, :recipient_refused}), do: :ignore
   # An answer from a working provider: one mailbox sending too fast, or a token
   # the next attempt replaces. Opening the breaker would hold back, for
   # minutes, email that a retry can deliver in seconds.

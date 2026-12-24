@@ -132,6 +132,22 @@ defmodule Tymeslot.Emails.CustomSenderDeliveryTest do
     assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
   end
 
+  test "recipients whose mailboxes refuse are retried, and leave the account open to the others",
+       context do
+    for reply <- ["552 5.2.2 Mailbox full", "550 5.1.4 Ambiguous address", "552 5.2.3 Too big"] do
+      use_relay(context.certificates, rcpt_reply: reply)
+
+      assert {:error, :recipient_refused} =
+               Delivery.deliver(email(context.sender), sender: context.sender)
+    end
+
+    assert Repo.get!(SendingIdentitySchema, context.sender.settings_id).last_error == nil
+
+    # Three failures would have opened the breaker.
+    use_relay(context.certificates)
+    assert {:ok, :accepted} = Delivery.deliver(email(context.sender), sender: context.sender)
+  end
+
   test "a generic sender or relaying rejection remains a retryable configuration failure",
        context do
     use_relay(context.certificates, rcpt_reply: "553 5.7.1 Sender not authorized")

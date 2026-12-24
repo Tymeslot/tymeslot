@@ -90,6 +90,15 @@ defmodule Tymeslot.EmailSending.TransportTest do
     refute_received {:smtp_relay, {:message, _body}}
   end
 
+  test "a test message the owner's own mailbox refuses reads as a failed delivery", %{
+    certificates: certificates
+  } do
+    relay = FakeSmtpRelay.start(implicit_tls: certificates, rcpt_reply: "552 5.2.2 Mailbox full")
+    use_relay(relay, certificates)
+
+    assert {:error, :delivery_failed} = Transport.deliver(email(), candidate())
+  end
+
   test "refuses unavailable AUTH instead of reopening without credentials", %{
     certificates: certificates
   } do

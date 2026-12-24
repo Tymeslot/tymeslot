@@ -19,6 +19,7 @@ defmodule Tymeslot.Mailer.SMTPResult do
 
   @type failure ::
           :recipient_rejected
+          | :recipient_refused
           | :rate_limited
           | :authentication_failed
           | :tls_required
@@ -64,7 +65,10 @@ defmodule Tymeslot.Mailer.SMTPResult do
 
   @doc """
   Reduces an SMTP error to a safe category, preserving delivery ambiguity. A
-  recipient put off for now is `:rate_limited`: a wait, not a failure.
+  recipient put off for now is `:rate_limited`: a wait, not a failure. One the
+  relay refused over its mailbox without that being final
+  (`recipient_refused?/1`) is `:recipient_refused`: tried again, and no sign of
+  trouble with the relay or the account.
   """
   @spec classify(term()) :: failure()
   def classify({:retries_exceeded, {:missing_requirement, _host, :auth}}),
@@ -88,6 +92,7 @@ defmodule Tymeslot.Mailer.SMTPResult do
     cond do
       permanent_rejection?(reason) -> :recipient_rejected
       recipient_deferred?(reason) -> :rate_limited
+      recipient_refused?(reason) -> :recipient_refused
       true -> :delivery_failed
     end
   end

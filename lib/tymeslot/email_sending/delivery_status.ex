@@ -36,6 +36,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatus do
             sending_limit_reached)
   @ignored [
     :recipient_rejected,
+    :recipient_refused,
     :rate_limited,
     :no_free_slot,
     :circuit_open,
