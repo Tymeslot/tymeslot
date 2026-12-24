@@ -3,9 +3,8 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
 
   @moduletag :emails
 
-  import ExUnit.CaptureLog
-
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Test.LogCapture
 
   describe "from_error/2" do
     test "preserves :circuit_open instead of flattening it to the message" do
@@ -62,11 +61,12 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
   end
 
   test "only failures that are all waits for a slot are logged as expected" do
-    log = fn results ->
-      capture_log(fn -> DeliveryOutcome.from_results("reminder", [], results) end)
-    end
+    LogCapture.attach(scope: :test, level: :warning)
 
-    refute log.([{:ok, :sent}, {:error, :no_free_slot}]) =~ "[warning]"
-    assert log.([{:error, :no_free_slot}, {:error, "Failed"}]) =~ "[warning]"
+    DeliveryOutcome.from_results("reminder", [], [{:ok, :sent}, {:error, :no_free_slot}])
+    assert LogCapture.drain() == []
+
+    DeliveryOutcome.from_results("reminder", [], [{:error, :no_free_slot}, {:error, "Failed"}])
+    assert [%{level: :warning}] = LogCapture.drain()
   end
 end
