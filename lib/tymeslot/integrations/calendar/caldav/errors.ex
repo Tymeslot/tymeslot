@@ -49,7 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     do:
       dgettext_noop(
         "integrations_calendar",
-        "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
+        "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
       )
 
   # One calendar of several, by the name the owner knows it by.

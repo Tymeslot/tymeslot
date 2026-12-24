@@ -16,11 +16,6 @@ msgstr ""
 msgid "%{provider} configuration error. Please verify your server URL and settings"
 msgstr "Erro de configuração do %{provider}. Confira a URL do servidor e as configurações"
 
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
-msgstr "Não foi possível ler um calendário compartilhado com você apenas como horários ocupados. Os últimos horários ocupados conhecidos dele continuam bloqueando sua página de agendamento."
-
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Access denied. If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead."
@@ -911,3 +906,8 @@ msgstr "A conexão do seu calendário não permite que o Tymeslot adicione agend
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
 msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}”, em que são registrados os agendamentos de “%{meeting_types}”. Peça à pessoa responsável que o compartilhe com você novamente ou escolha outro calendário para esses agendamentos e, em seguida, atualize seus calendários."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
+msgstr "Não foi possível ler um calendário compartilhado com você apenas como horários ocupados. Sua página de agendamento não oferece nenhum horário até que ele possa ser lido novamente ou você o desmarque."

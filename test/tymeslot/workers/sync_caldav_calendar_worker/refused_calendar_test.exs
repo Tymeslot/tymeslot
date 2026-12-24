@@ -306,6 +306,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
     assert {:discard, _reason} = sync(integration)
     assert sync_failures(integration) == 1
+
+    assert StoredReason.translate(Repo.reload!(integration).sync_error) =~
+             "Your booking page offers no times until it can be read again"
   end
 
   # A refused calendar is no evidence that the login is refused, nor the other

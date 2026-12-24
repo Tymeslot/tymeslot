@@ -147,8 +147,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # the booking page does. A well-formed answer with no periods empties them.
   # A refused or unreadable answer (a 403 here means the share narrowed or was
   # revoked, not that the credentials are bad) leaves the last periods in
-  # place, the side that keeps time blocked, and is reported as this
-  # calendar's own failure rather than one reconnecting could fix. A 401 is
+  # place, and is reported as this calendar's own failure rather than one
+  # reconnecting could fix. The booking page reads the calendar itself, and
+  # offers no times while it cannot (`Runtime.EventFetcher`). A 401 is
   # the account's credentials, as on any other read, and a cache write that
   # fails is this sync's own failure; both travel back as they are.
   #

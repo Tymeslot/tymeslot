@@ -16,11 +16,6 @@ msgstr ""
 msgid "%{provider} configuration error. Please verify your server URL and settings"
 msgstr "%{provider}-Konfigurationsfehler. Bitte überprüfen Sie Ihre Server-URL und Ihre Einstellungen"
 
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "A calendar shared with you as busy times only could not be read. Its last known busy times still block your booking page."
-msgstr "Ein nur mit belegten Zeiten für Sie freigegebener Kalender konnte nicht gelesen werden. Seine zuletzt bekannten belegten Zeiten blockieren Ihre Buchungsseite weiterhin."
-
 #: lib/tymeslot/integrations/calendar/shared/error_handler.ex
 #, elixir-autogen, elixir-format
 msgid "Access denied. If two-factor authentication is enabled on your mailbox.org account, generate an application-specific password under Settings → Security and use that instead."
@@ -911,3 +906,8 @@ msgstr "Ihre Kalenderverbindung erlaubt Tymeslot nicht, Buchungen einzutragen. V
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
 msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, in den die Buchungen für „%{meeting_types}“ eingetragen werden. Bitten Sie die betreffende Person, ihn erneut für Sie freizugeben, oder wählen Sie für diese Buchungen einen anderen Kalender. Aktualisieren Sie danach Ihre Kalender."
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
+msgstr "Ein nur mit belegten Zeiten für Sie freigegebener Kalender konnte nicht gelesen werden. Ihre Buchungsseite bietet keine Zeiten an, bis er wieder gelesen werden kann oder Sie ihn abwählen."
