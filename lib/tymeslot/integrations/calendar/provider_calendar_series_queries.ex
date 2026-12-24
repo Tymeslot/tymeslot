@@ -156,6 +156,26 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries do
     if row, do: {:ok, row}, else: {:error, :not_found}
   end
 
+  @doc """
+  The earliest cached occurrence of the CalDAV series `series_uid` in the
+  integration `calendar_integration_id`, or `{:error, :not_found}` when none
+  is cached.
+  """
+  @spec get_first_occurrence(integer(), String.t()) ::
+          {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found}
+  def get_first_occurrence(calendar_integration_id, series_uid) do
+    row =
+      ProviderCalendarEventSchema
+      |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+      |> where([e], fragment("?->>'uid' = ?", e.provider_metadata, ^series_uid))
+      |> where([e], e.uid != ^series_uid)
+      |> order_by([e], asc: e.start_date, asc: e.start_at, asc: e.id)
+      |> limit(1)
+      |> Repo.one()
+
+    if row, do: {:ok, row}, else: {:error, :not_found}
+  end
+
   defp in_calendar(query, calendar_id) when is_binary(calendar_id) and calendar_id != "",
     do: where(query, [e], e.provider_calendar_id == ^calendar_id)
 

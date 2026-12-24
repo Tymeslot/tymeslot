@@ -44,12 +44,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
       its reason, since no outage lasts that long while the rest of the
       sync carries on (a stale lock on one resource times out the same
       way every time);
-    * at most `@rows_per_flush` rows are replayed per cycle, oldest first;
+    * at most `@rows_per_flush` rows are replayed per cycle, oldest first, each
+      read again just before its replay;
     * a row that has failed `@max_replay_attempts` counted times is no
       longer replayed. It keeps its pending state and the last failure in
       `sync_last_error`, and is replayed again once a new local change to
       it resets the count, or the owner retries it from the calendar's
       card (`stuck_changes/1`, `release_stuck/1`).
+
+  A row changed while its replay is under way keeps the newer change: the
+  outcome is recorded only on the row as it was replayed
+  (`QueueQueries.mark_replayed/2`), so the next cycle replays it again. A
+  direct write landing inside that same window can still be overwritten by
+  the replay's own request.
+
+  A `412 Precondition Failed` response to a `locally_created` flush proves
+  that an earlier attempt arrived without its answer, since Tymeslot chose the
+  UID. The row may hold an edit that attempt never carried, so the flush goes
+  on as an update.
 
   A `412 Precondition Failed` response to a `locally_modified` flush
   follows the usual conflict-resolution policy (`:keep_local` for
@@ -147,12 +159,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   def flush(integration, client) do
     integration.id
     |> QueueQueries.list_pending(@rows_per_flush, @max_replay_attempts)
-    |> Enum.reduce_while(:ok, fn row, :ok ->
-      case flush_row(row, integration, client) do
+    |> Enum.reduce_while(:ok, fn listed, :ok ->
+      case flush_current(listed, integration, client) do
         :unreachable -> {:halt, :ok}
         _replayed_or_recorded -> {:cont, :ok}
       end
     end)
+  end
+
+  defp flush_current(listed, integration, client) do
+    case QueueQueries.get_pending(listed.id, @max_replay_attempts) do
+      {:ok, row} -> flush_row(row, integration, client)
+      {:error, :not_found} -> :ok
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -168,8 +187,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
          {:ok, event_data} <- sendable_event_data(row) do
       case Events.create_calendar_event(client, path, event_data, events_opts()) do
         {:ok, created} ->
-          QueueQueries.mark_synced(integration.id, row.uid, created.etag)
+          QueueQueries.mark_replayed(row, created.etag)
           log_success(row, :created)
+
+        {:error, :precondition_failed} ->
+          update_arrived(row, integration, client, path, event_data)
 
         {:error, reason} ->
           record_failure(integration, row, :created, reason)
@@ -196,7 +218,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
       case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
         :ok ->
-          QueueQueries.mark_synced(integration.id, row.uid, nil)
+          QueueQueries.mark_replayed(row, nil)
           log_success(row, :modified)
 
         {:error, :not_found} ->
@@ -219,11 +241,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
          {:ok, path} <- collection_path(row, integration) do
       case Events.delete_calendar_event(client, path, row.uid, delete_opts(row)) do
         :ok ->
-          ProviderCalendarEventQueries.delete_by_uid(integration.id, row.uid)
+          ProviderCalendarEventQueries.delete_unchanged(row)
           log_success(row, :deleted)
 
         {:error, :not_found} ->
-          handle_missing_on_delete(row, integration)
+          handle_missing_on_delete(row)
 
         {:error, reason} ->
           record_failure(integration, row, :deleted, reason)
@@ -243,11 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
       sync_state: LogFormat.reason(other)
     )
 
-    QueueQueries.mark_sync_failed(
-      integration.id,
-      row.uid,
-      unsendable_change_message()
-    )
+    QueueQueries.mark_sync_failed(row, unsendable_change_message())
   end
 
   # The event's own href addresses it wherever it lives; without one the URL is
@@ -263,9 +281,24 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # the event was actually written to and an href, when the row has one,
   # overrides it: the same 404 against a URL guessed from the wrong collection
   # would report a delete that never happened.
-  defp handle_missing_on_delete(row, integration) do
-    ProviderCalendarEventQueries.delete_by_uid(integration.id, row.uid)
+  defp handle_missing_on_delete(row) do
+    ProviderCalendarEventQueries.delete_unchanged(row)
     log_success(row, :deleted)
+  end
+
+  # No ETag is known for an event whose create went unanswered, so the update
+  # finds the server's own.
+  defp update_arrived(row, integration, client, path, event_data) do
+    opts = events_opts() ++ [conflict_resolution: :keep_local]
+
+    case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
+      :ok ->
+        QueueQueries.mark_replayed(row, nil)
+        log_success(row, :created)
+
+      {:error, reason} ->
+        record_failure(integration, row, :created, reason)
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -307,13 +340,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   defp recreate_missing(row, integration, client, path, event_data) do
     cond do
       elapsed?(event_data.end_time) ->
-        ProviderCalendarEventQueries.delete_by_uid(integration.id, row.uid)
+        ProviderCalendarEventQueries.delete_unchanged(row)
         log_success(row, :dropped_elapsed)
 
       expects_calendar_event?(row, integration) ->
         case Events.create_calendar_event(client, path, event_data, events_opts()) do
           {:ok, created} ->
-            QueueQueries.mark_synced(integration.id, row.uid, created.etag)
+            QueueQueries.mark_replayed(row, created.etag)
             log_success(row, :recreated)
 
           {:error, reason} ->
@@ -496,9 +529,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
     if reason in @unanswered_reasons do
       count_before = DateTime.add(DateTime.utc_now(), -@deferral_grace_hours, :hour)
-      QueueQueries.mark_sync_deferred(integration.id, row.uid, message, count_before)
+      QueueQueries.mark_sync_deferred(row, message, count_before)
     else
-      QueueQueries.mark_sync_failed(integration.id, row.uid, message)
+      QueueQueries.mark_sync_failed(row, message)
     end
 
     if reason in @unreachable_reasons, do: :unreachable, else: :ok
@@ -512,7 +545,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
       reason: reason
     )
 
-    QueueQueries.mark_sync_failed(integration.id, row.uid, skip_message(reason))
+    QueueQueries.mark_sync_failed(row, skip_message(reason))
   end
 
   defp log_success(row, operation) do

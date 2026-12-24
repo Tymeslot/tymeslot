@@ -36,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   @role_display_only EventRole.display_only()
   # What decides when an event blocks.
   @blocking_fields ~w(start_at end_at start_date end_date transparency)a
+  @sync_state_synced "synced"
   @sync_state_locally_deleted "locally_deleted"
 
   # The states a series' stand-in row may be dropped in once its occurrences
@@ -150,7 +151,9 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   Upserts a list of event attribute maps.
 
   On conflict by (calendar_integration_id, uid) all mutable fields are updated.
-  The `id` and `inserted_at` columns are never touched.
+  The `id` and `inserted_at` columns are never touched. A row holding a local
+  change still waiting for the server keeps its content too, and only records
+  that the event was seen.
 
   A row already cached keeps its own value of the columns `keep` names.
 
@@ -212,17 +215,56 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   defp upsert_chunk(entries, keep) do
-    {count, _rows} =
+    {written, _rows} =
       Repo.insert_all(
         ProviderCalendarEventSchema,
         entries,
-        on_conflict: {:replace, replace_fields() -- keep},
+        on_conflict: replace_unless_pending(replace_fields() -- keep),
         conflict_target: [:calendar_integration_id, :uid]
       )
 
     raise_tymeslot_ownership(entries)
 
-    count
+    written + confirm_pending(entries)
+  end
+
+  # A row holding a local change the server has not taken yet (`sync_state`)
+  # keeps that change in its content columns, so what the server returned must
+  # not be written over them: the replay would send the server's own values
+  # back and count as success. Its ETag and document stay with the content; a
+  # replay under an old ETag is refused and re-reads the event
+  # (`CalDAV.Events.update_calendar_event/5`).
+  defp replace_unless_pending(fields) do
+    replaced =
+      for field <- fields do
+        {field, dynamic([_e], fragment("EXCLUDED.?", identifier(^Atom.to_string(field))))}
+      end
+
+    from(e in ProviderCalendarEventSchema,
+      where: e.sync_state == ^@sync_state_synced,
+      update: [set: ^replaced]
+    )
+  end
+
+  # The event was returned all the same, and the deletion grace period
+  # measures its absence from `synced_at` (`max_synced_at_for_uids/2`).
+  # `updated_at` stays, as the queue replays in its order and takes a row
+  # whose `updated_at` moved for changed.
+  defp confirm_pending(entries) do
+    entries
+    |> Enum.group_by(& &1.calendar_integration_id)
+    |> Enum.reduce(0, fn {integration_id, entries}, total ->
+      synced_at = entries |> Enum.map(& &1.synced_at) |> Enum.max(DateTime)
+
+      {count, _rows} =
+        ProviderCalendarEventSchema
+        |> where([e], e.calendar_integration_id == ^integration_id)
+        |> where([e], e.uid in ^Enum.map(entries, & &1.uid))
+        |> where([e], e.sync_state != ^@sync_state_synced)
+        |> Repo.update_all(set: [synced_at: synced_at, missing_since: nil])
+
+      total + count
+    end)
   end
 
   # `replace_fields/0` omits `:created_by_tymeslot`, so the upsert above sets it
@@ -560,6 +602,20 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   end
 
   @doc """
+  Deletes the cached row `event`, as `delete_by_uid/2` does, unless it was
+  written to since it was read.
+  """
+  @spec delete_unchanged(ProviderCalendarEventSchema.t()) :: {:ok, :deleted | :not_found}
+  def delete_unchanged(%ProviderCalendarEventSchema{id: id, updated_at: updated_at} = event) do
+    condition = dynamic([e], e.id == ^id and e.updated_at == ^updated_at)
+
+    case delete_rows(event.calendar_integration_id, condition) do
+      0 -> {:ok, :not_found}
+      _count -> {:ok, :deleted}
+    end
+  end
+
+  @doc """
   Bulk-deletes events for the integration whose uid is in `uids`. Returns the
   number of rows deleted.
   """
@@ -636,9 +692,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries do
   # independently of provider data (:ical_sequence, :last_notified_state,
   # :video_link, :video_integration_id), and the offline write queue columns
   # (:sync_state, :sync_attempts, :sync_last_attempt_at, :sync_last_error,
-  # :sync_deferred_since) which must survive a server-sourced upsert so
-  # OfflineQueue can still replay the local change after the cache row has
-  # been refreshed.
+  # :sync_deferred_since) which belong to the queue alone. A row holding a
+  # queued change has none of these replaced (`replace_unless_pending/1`).
   #
   # :created_by_tymeslot is excluded so a sync can never clear it: the ownership
   # lookup can miss (a meeting outside the queried window), and that false must

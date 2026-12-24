@@ -54,6 +54,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   `CalDAV.QueueWiring` is the only caller, and it supplies a field only when the
   local change actually carried one.
 
+  An update (`"locally_modified"`) of a row still waiting to be created joins
+  the create: the row takes the new content and stays `"locally_created"`,
+  since the server holds no event an update could change. Any other state
+  replaces the row's own, so a delete still overrides a waiting create.
+
   Regular server-sourced upserts go through
   `ProviderCalendarEventQueries.upsert_batch/1`, which deliberately protects
   the queue-tracking columns to avoid clobbering pending local changes with a
@@ -74,7 +79,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
       Repo.insert_all(
         ProviderCalendarEventSchema,
         [entry],
-        on_conflict: {:replace, replace_fields_for(entry)},
+        on_conflict: on_conflict(entry),
         conflict_target: [:calendar_integration_id, :uid]
       )
 
@@ -95,13 +100,33 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   """
   @spec list_pending(integer(), pos_integer(), pos_integer()) :: [ProviderCalendarEventSchema.t()]
   def list_pending(calendar_integration_id, limit, max_attempts) do
-    ProviderCalendarEventSchema
+    max_attempts
+    |> pending()
     |> where([e], e.calendar_integration_id == ^calendar_integration_id)
-    |> where([e], e.sync_state != "synced")
-    |> where([e], e.sync_attempts < ^max_attempts)
     |> order_by([e], asc: e.updated_at)
     |> limit(^limit)
     |> Repo.all()
+  end
+
+  @doc """
+  The row `id` as it stands now, when it still holds a change to replay (see
+  `list_pending/3`), read just before its replay: the rows replayed ahead of
+  it can take minutes, in which it may have been written directly, changed
+  again or deleted.
+  """
+  @spec get_pending(integer(), pos_integer()) ::
+          {:ok, ProviderCalendarEventSchema.t()} | {:error, :not_found}
+  def get_pending(id, max_attempts) do
+    case max_attempts |> pending() |> where([e], e.id == ^id) |> Repo.one() do
+      nil -> {:error, :not_found}
+      row -> {:ok, row}
+    end
+  end
+
+  defp pending(max_attempts) do
+    from(e in ProviderCalendarEventSchema,
+      where: e.sync_state != "synced" and e.sync_attempts < ^max_attempts
+    )
   end
 
   @doc """
@@ -161,64 +186,83 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   end
 
   @doc """
-  Marks a cache row as successfully replayed to the server.
+  Marks the cache row of an event just written directly to the server as
+  synced, whatever change it held: the direct write is the newer one.
 
   Clears `sync_state`, resets `sync_attempts`, records the attempt time,
   and optionally updates the persisted `etag` with the value the server
   returned on the successful write.
 
   Returns `{:ok, :updated}` if the row existed; `{:ok, :not_found}`
-  if no row matched (the row was deleted between `list_pending/1`
-  and `mark_synced/3`, which is benign).
+  if no row matched.
   """
   @spec mark_synced(integer(), String.t(), String.t() | nil) ::
           {:ok, :updated | :not_found}
   def mark_synced(calendar_integration_id, uid, new_etag) do
-    now = DateTime.utc_now(:microsecond)
-
-    set =
-      maybe_put_etag(
-        [
-          sync_state: "synced",
-          sync_attempts: 0,
-          sync_last_attempt_at: now,
-          sync_last_error: nil,
-          sync_deferred_since: nil,
-          sync_reminders_changed: false,
-          updated_at: now
-        ],
-        new_etag
-      )
-
     {count, _rows} =
       ProviderCalendarEventSchema
       |> where(
         [e],
         e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid
       )
-      |> Repo.update_all(set: set)
+      |> Repo.update_all(set: synced_fields(new_etag))
 
     if count > 0, do: {:ok, :updated}, else: {:ok, :not_found}
   end
 
   @doc """
-  Records a failed replay attempt for a pending cache row.
+  Marks `row` as synced once the change it holds has been replayed, as
+  `mark_synced/3` does, but only while the row is still the one replayed.
+  `{:ok, :superseded}` when it was changed or deleted meanwhile: the newer
+  change stays queued for the next cycle.
+  """
+  @spec mark_replayed(ProviderCalendarEventSchema.t(), String.t() | nil) ::
+          {:ok, :updated | :superseded}
+  def mark_replayed(%ProviderCalendarEventSchema{} = row, new_etag) do
+    {count, _rows} = row |> unchanged() |> Repo.update_all(set: synced_fields(new_etag))
+
+    if count > 0, do: {:ok, :updated}, else: {:ok, :superseded}
+  end
+
+  # The row as it was read, or nothing once anything has written to it.
+  defp unchanged(%ProviderCalendarEventSchema{id: id, updated_at: updated_at}) do
+    from(e in ProviderCalendarEventSchema, where: e.id == ^id and e.updated_at == ^updated_at)
+  end
+
+  defp synced_fields(new_etag) do
+    now = DateTime.utc_now(:microsecond)
+
+    maybe_put_etag(
+      [
+        sync_state: "synced",
+        sync_attempts: 0,
+        sync_last_attempt_at: now,
+        sync_last_error: nil,
+        sync_deferred_since: nil,
+        sync_reminders_changed: false,
+        updated_at: now
+      ],
+      new_etag
+    )
+  end
+
+  @doc """
+  Records a failed replay attempt for the pending cache row `row`, unless it
+  was changed since it was read: the failure says nothing about the newer
+  change.
 
   Increments `sync_attempts`, stamps `sync_last_attempt_at`, and stores
   the formatted error in `sync_last_error`. The server answered, so a run
-  of deferrals (`mark_sync_deferred/4`) is over. Does not change
+  of deferrals (`mark_sync_deferred/3`) is over. Does not change
   `sync_state` — the row stays in the queue and will be retried on
   the next sync cycle.
   """
-  @spec mark_sync_failed(integer(), String.t(), String.t()) :: :ok
-  def mark_sync_failed(calendar_integration_id, uid, reason) when is_binary(reason) do
+  @spec mark_sync_failed(ProviderCalendarEventSchema.t(), String.t()) :: :ok
+  def mark_sync_failed(%ProviderCalendarEventSchema{} = row, reason) when is_binary(reason) do
     now = DateTime.utc_now(:microsecond)
 
-    ProviderCalendarEventSchema
-    |> where(
-      [e],
-      e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid
-    )
+    row
+    |> unchanged()
     |> Repo.update_all(
       inc: [sync_attempts: 1],
       set: [sync_last_attempt_at: now, sync_last_error: reason, sync_deferred_since: nil]
@@ -228,7 +272,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   end
 
   @doc """
-  Records a replay attempt that never reached a server able to answer it.
+  Records a replay attempt that never reached a server able to answer it, on
+  the same condition as `mark_sync_failed/2`.
 
   Stamps `sync_last_attempt_at`, stores the formatted error in
   `sync_last_error`, and starts `sync_deferred_since` if this is the first
@@ -239,16 +284,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   counting it lets the cap end what would otherwise block the queue for
   good.
   """
-  @spec mark_sync_deferred(integer(), String.t(), String.t(), DateTime.t()) :: :ok
-  def mark_sync_deferred(calendar_integration_id, uid, reason, %DateTime{} = count_before)
+  @spec mark_sync_deferred(ProviderCalendarEventSchema.t(), String.t(), DateTime.t()) :: :ok
+  def mark_sync_deferred(
+        %ProviderCalendarEventSchema{} = row,
+        reason,
+        %DateTime{} = count_before
+      )
       when is_binary(reason) do
     now = DateTime.utc_now(:microsecond)
 
-    ProviderCalendarEventSchema
-    |> where(
-      [e],
-      e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid
-    )
+    row
+    |> unchanged()
     |> update([e],
       set: [
         sync_last_attempt_at: ^now,
@@ -270,6 +316,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
 
   defp maybe_put_etag(set, nil), do: set
   defp maybe_put_etag(set, etag) when is_binary(etag), do: Keyword.put(set, :etag, etag)
+
+  defp on_conflict(%{sync_state: "locally_modified"} = entry) do
+    replaced =
+      for field <- replace_fields_for(entry), field != :sync_state do
+        {field, dynamic([_e], fragment("EXCLUDED.?", identifier(^Atom.to_string(field))))}
+      end
+
+    state =
+      dynamic(
+        [e],
+        fragment(
+          "CASE WHEN ? = 'locally_created' THEN ? ELSE EXCLUDED.sync_state END",
+          e.sync_state,
+          e.sync_state
+        )
+      )
+
+    from(e in ProviderCalendarEventSchema, update: [set: ^[{:sync_state, state} | replaced]])
+  end
+
+  defp on_conflict(entry), do: {:replace, replace_fields_for(entry)}
 
   defp replace_fields_for(entry) do
     entry |> Map.keys() |> Enum.reject(&(&1 in @identity_fields))

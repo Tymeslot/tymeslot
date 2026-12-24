@@ -23,6 +23,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GroupScheduling
@@ -488,20 +489,21 @@ defmodule Tymeslot.Bookings.CreateGroup do
     guests = BookerGuests.from_booking(booking_data)
 
     %{
-      participant: %{
-        name: form_data["name"],
-        email: form_data["email"],
-        phone: Map.get(form_data, "phone"),
-        company: Map.get(form_data, "company"),
-        message: Map.get(form_data, "message"),
-        timezone: booking_data.user_timezone,
-        locale: booking_data.attendee_locale,
-        custom_field_answers: booking_data.custom_field_answers,
-        unnamed_guests: guests.unnamed,
-        verification_deadline_at: deadline,
-        series_id: Map.get(meeting_attrs, :series_id),
-        series_position: Map.get(meeting_attrs, :series_position)
-      },
+      participant:
+        Map.merge(Attribution.take(meeting_attrs), %{
+          name: form_data["name"],
+          email: form_data["email"],
+          phone: Map.get(form_data, "phone"),
+          company: Map.get(form_data, "company"),
+          message: Map.get(form_data, "message"),
+          timezone: booking_data.user_timezone,
+          locale: booking_data.attendee_locale,
+          custom_field_answers: booking_data.custom_field_answers,
+          unnamed_guests: guests.unnamed,
+          verification_deadline_at: deadline,
+          series_id: Map.get(meeting_attrs, :series_id),
+          series_position: Map.get(meeting_attrs, :series_position)
+        }),
       guest_emails: guests.emails,
       max_participants: meeting_type.max_participants
     }

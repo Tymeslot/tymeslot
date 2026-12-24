@@ -17,9 +17,11 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
   @moduletag :bookings
   @moduletag :integration
 
+  import Ecto.Query, only: [where: 2]
   import Mox
   import Tymeslot.AvailabilityTestHelpers
 
+  alias Tymeslot.Availability.AvailabilityScheduleSchema
   alias Tymeslot.Availability.Offer
   alias Tymeslot.Bookings.{Create, RescheduleSeat}
   alias Tymeslot.Meetings.MeetingSchema
@@ -157,6 +159,39 @@ defmodule Tymeslot.Availability.OfferSeatMoveTest do
 
     assert id == ctx.meeting.id
     assert RescheduleSeat.vacated_meeting(ctx.mover.management_token, other_user.id) == nil
+  end
+
+  # Another seat keeps the session going, so no meeting is left out of the
+  # month view's days and only the series' reach sets the mover's days apart.
+  test "a series seat and an ordinary visitor each keep their own days past the window", ctx do
+    %{user: user, meeting_type: meeting_type} = ctx
+
+    Repo.update_all(where(AvailabilityScheduleSchema, profile_id: ^ctx.profile.id),
+      set: [advance_booking_days: 30]
+    )
+
+    series =
+      insert(:booking_series,
+        organizer_user: user,
+        first_start_at: DateTime.add(ctx.meeting.start_time, -7, :day)
+      )
+
+    seat =
+      insert(:participant, meeting: ctx.meeting, series_id: series.id, series_position: 2)
+
+    {:ok, loaded} = ThemeFlow.seat_move_context(seat.management_token, user.id)
+    day = Date.add(Date.utc_today(), 40)
+
+    visitor = %{profile: ctx.profile, user_timezone: @timezone, meeting_type: meeting_type}
+
+    mover =
+      Map.merge(visitor, %{reschedule_seat_token: seat.management_token, seat_move: loaded})
+
+    assert {:ok, %{} = moving_days} = Offer.days_in_range(mover, day, day, 60)
+    assert {:ok, %{} = visiting_days} = Offer.days_in_range(visitor, day, day, 60)
+
+    assert moving_days == %{Date.to_iso8601(day) => true}
+    assert visiting_days == %{Date.to_iso8601(day) => false}
   end
 
   describe "a request carrying the page's loaded seat" do

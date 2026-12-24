@@ -75,6 +75,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.GroupScheduling
   alias Tymeslot.Meetings.GuestQueries
@@ -450,7 +451,7 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
     with %{status: status} when status != :cancelled <-
            GroupMeetingQueries.lock_for_update(old_meeting.id),
          {:ok, %{cancelled_at: nil} = current} <- ParticipantQueries.get(participant.id) do
-      ParticipantQueries.cancel(current)
+      ParticipantQueries.cancel_moved(current)
     else
       _gone -> {:error, :already_cancelled}
     end
@@ -522,22 +523,26 @@ defmodule Tymeslot.Bookings.RescheduleSeat do
   # %{participant: map, guest_emails: [String.t()], max_participants: pos_integer}
   # A series' seat stays in its series, at its place, when it moves: the new
   # row is the same occurrence, so the series still confirms it and a room
-  # job releasing held seat confirmations still leaves it out.
+  # job releasing held seat confirmations still leaves it out. Its
+  # attribution and the time it was booked come along too, as the move is no
+  # new booking (`ParticipantSchema.move_away_changeset/2`).
   defp seat_request(participant, guest_emails, max_participants) do
     %{
-      participant: %{
-        name: participant.name,
-        email: participant.email,
-        phone: participant.phone,
-        company: participant.company,
-        message: participant.message,
-        timezone: participant.timezone,
-        locale: participant.locale,
-        custom_field_answers: participant.custom_field_answers,
-        unnamed_guests: participant.unnamed_guests,
-        series_id: participant.series_id,
-        series_position: participant.series_position
-      },
+      participant:
+        Map.merge(Attribution.take(participant), %{
+          name: participant.name,
+          email: participant.email,
+          phone: participant.phone,
+          company: participant.company,
+          message: participant.message,
+          timezone: participant.timezone,
+          locale: participant.locale,
+          custom_field_answers: participant.custom_field_answers,
+          unnamed_guests: participant.unnamed_guests,
+          series_id: participant.series_id,
+          series_position: participant.series_position,
+          booked_at: participant.booked_at || participant.inserted_at
+        }),
       guest_emails: guest_emails,
       max_participants: max_participants
     }

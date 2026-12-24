@@ -133,15 +133,50 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiringTest do
       assert row.sync_state == "locally_deleted"
     end
 
-    test "is idempotent — second tag overwrites the first with the latest action" do
+    test "a second tag replaces the first with the latest action" do
       integration = caldav_integration()
       meeting = build_meeting(integration, "evolving-uid")
 
-      assert :ok = QueueWiring.tag(meeting, :create, event_data())
       assert :ok = QueueWiring.tag(meeting, :update, event_data())
+      assert :ok = QueueWiring.tag(meeting, :delete, %{})
 
       {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, "evolving-uid")
-      assert row.sync_state == "locally_modified"
+      assert row.sync_state == "locally_deleted"
+    end
+
+    test "an update of an event still waiting to be created joins the create" do
+      integration = caldav_integration()
+      target = %{uid: "unsent", calendar_integration_id: integration.id}
+
+      assert :ok = QueueWiring.tag(target, :create, event_data())
+
+      SQL.query!(
+        Repo,
+        "UPDATE provider_calendar_events SET sync_attempts = 10 WHERE uid = 'unsent'",
+        []
+      )
+
+      assert :ok = QueueWiring.tag(target, :update, %{summary: "Renamed"})
+
+      {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, "unsent")
+
+      assert %{
+               sync_state: "locally_created",
+               sync_attempts: 0,
+               summary: "Renamed",
+               location: "Boardroom"
+             } = row
+    end
+
+    test "a delete of an event still waiting to be created replaces the create" do
+      integration = caldav_integration()
+      target = %{uid: "unsent", calendar_integration_id: integration.id}
+
+      assert :ok = QueueWiring.tag(target, :create, event_data())
+      assert :ok = QueueWiring.tag(target, :delete, %{})
+
+      {:ok, row} = ProviderCalendarEventQueries.get_by_uid(integration.id, "unsent")
+      assert row.sync_state == "locally_deleted"
     end
 
     # A new local change is a new change: the run of unanswered replays the

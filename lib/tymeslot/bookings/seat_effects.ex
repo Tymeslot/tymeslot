@@ -27,6 +27,7 @@ defmodule Tymeslot.Bookings.SeatEffects do
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.MeetingAttributes
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Meetings.Attribution
   alias Tymeslot.Meetings.SeatBroadcast
   alias Tymeslot.Notifications.Orchestrator
   alias Tymeslot.Workers.VideoRoomWorker
@@ -35,7 +36,8 @@ defmodule Tymeslot.Bookings.SeatEffects do
 
   # Booker-scoped fields that live on the `meeting_participants` row for a
   # group booking, not on the shared meeting slot. A series is the booker's
-  # too: the slot is a session other bookers share.
+  # too: the slot is a session other bookers share. `slot_attrs/2` drops
+  # their attribution with these.
   @booker_scoped_attrs [
     :series_id,
     :series_position,
@@ -64,7 +66,7 @@ defmodule Tymeslot.Bookings.SeatEffects do
   @spec slot_attrs(map(), String.t()) :: map()
   def slot_attrs(meeting_attrs, title) do
     meeting_attrs
-    |> Map.drop(@booker_scoped_attrs)
+    |> Map.drop(@booker_scoped_attrs ++ Attribution.fields())
     |> Map.merge(%{title: title, summary: title})
   end
 

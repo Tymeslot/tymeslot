@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesTransfer, as: OutlookSeriesTransfer
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
+  alias Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.MeetingSchema
@@ -83,6 +84,14 @@ defmodule Tymeslot.Integrations.Calendar.Events do
       when is_integer(user_id) do
     behaviour_module().get_events_for_range_fresh(user_id, start_date, end_date)
   end
+
+  @doc """
+  Keeps later reads of `user_id`'s events from sharing one already under way,
+  which may have started before a change just made. Callers already waiting on
+  that read still get its answer.
+  """
+  @spec detach_reads_in_flight(user_id()) :: :ok
+  defdelegate detach_reads_in_flight(user_id), to: RequestCoalescer, as: :detach_user
 
   # ---------------------------
   # CRUD

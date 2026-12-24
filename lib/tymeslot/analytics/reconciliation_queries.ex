@@ -6,7 +6,7 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
   Unlike the per-organizer query modules, these aggregate across every
   organizer — the reconciliation job monitors the health of the whole
   installation, not one user's dashboard. The untracked-converting query
-  deliberately spans both `analytics_events` and `meetings`: detecting
+  deliberately spans both `analytics_events` and the bookings: detecting
   bookings whose page-view was never recorded is inherently a cross-table
   question.
 
@@ -14,8 +14,8 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
   `CredoChecks.RepoCallBoundary` rule.
 
   Bookings are counted as the analytics dashboard counts them, so only the
-  bookings their organiser may see are counted
-  (`MeetingState.where_visible_to_organiser/1`).
+  bookings their organiser may see are counted, each booker of a group
+  meeting on their own (`MeetingAnalyticsQueries.attributed_bookings/3`).
 
   ## Salt-awareness and the untracked ratio
 
@@ -42,8 +42,8 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
   import Ecto.Query
 
   alias Tymeslot.Analytics.EventSchema
+  alias Tymeslot.Meetings.MeetingAnalyticsQueries
   alias Tymeslot.Meetings.MeetingSchema
-  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
 
   @typedoc """
@@ -110,11 +110,9 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
 
   @spec count_converting_visitors(DateTime.t(), DateTime.t()) :: non_neg_integer()
   defp count_converting_visitors(%DateTime{} = from, %DateTime{} = to) do
-    MeetingSchema
-    |> MeetingState.where_visible_to_organiser()
-    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
-    |> where([m], not is_nil(m.visitor_hash))
-    |> select([m], count(m.visitor_hash, :distinct))
+    bookings = MeetingAnalyticsQueries.attributed_bookings(MeetingSchema, from, to)
+
+    from(b in subquery(bookings), select: count(b.visitor_hash, :distinct))
     |> Repo.one()
     |> Kernel.||(0)
   end
@@ -134,8 +132,8 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
   # visitor may well have browsed the previous day and booked today — we simply
   # cannot confirm it either way; see moduledoc).
   #
-  # "Same calendar day" is a half-open range from the meeting's midnight rather
-  # than `DATE(e.inserted_at) = DATE(m.inserted_at)`, so the `inserted_at`
+  # "Same calendar day" is a half-open range from the booking's midnight rather
+  # than `DATE(e.inserted_at) = DATE(b.booked_at)`, so the `inserted_at`
   # indexes on `analytics_events` can serve it. Both columns are `timestamp`
   # (UTC, no zone), so `date_trunc` cuts the day in UTC whatever the session
   # time zone, exactly as `DATE()` did.
@@ -144,27 +142,27 @@ defmodule Tymeslot.Analytics.ReconciliationQueries do
     matching_event =
       from(e in EventSchema,
         where:
-          e.inserted_at >= fragment("date_trunc('day', ?)", parent_as(:meeting).inserted_at) and
+          e.inserted_at >= fragment("date_trunc('day', ?)", parent_as(:booking).booked_at) and
             e.inserted_at <
-              fragment("date_trunc('day', ?) + interval '1 day'", parent_as(:meeting).inserted_at) and
-            e.visitor_hash == parent_as(:meeting).visitor_hash
+              fragment("date_trunc('day', ?) + interval '1 day'", parent_as(:booking).booked_at) and
+            e.visitor_hash == parent_as(:booking).visitor_hash
       )
 
     any_same_day_event =
       from(e in EventSchema,
         where:
-          e.inserted_at >= fragment("date_trunc('day', ?)", parent_as(:meeting).inserted_at) and
+          e.inserted_at >= fragment("date_trunc('day', ?)", parent_as(:booking).booked_at) and
             e.inserted_at <
-              fragment("date_trunc('day', ?) + interval '1 day'", parent_as(:meeting).inserted_at)
+              fragment("date_trunc('day', ?) + interval '1 day'", parent_as(:booking).booked_at)
       )
 
-    from(m in MeetingSchema, as: :meeting)
-    |> MeetingState.where_visible_to_organiser()
-    |> where([m], m.inserted_at >= ^from and m.inserted_at <= ^to)
-    |> where([m], not is_nil(m.visitor_hash))
-    |> where([m], exists(any_same_day_event))
-    |> where([m], not exists(matching_event))
-    |> select([m], count(m.visitor_hash, :distinct))
+    bookings = MeetingAnalyticsQueries.attributed_bookings(MeetingSchema, from, to)
+
+    from(b in subquery(bookings), as: :booking)
+    |> where([b], not is_nil(b.visitor_hash))
+    |> where([b], exists(any_same_day_event))
+    |> where([b], not exists(matching_event))
+    |> select([b], count(b.visitor_hash, :distinct))
     |> Repo.one()
     |> Kernel.||(0)
   end

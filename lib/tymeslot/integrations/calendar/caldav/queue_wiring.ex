@@ -23,7 +23,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
 
     * `:create` → `sync_state: "locally_created"`; row carries the full
                   `event_data` so `OfflineQueue` can reconstruct the PUT.
-    * `:update` → `sync_state: "locally_modified"`; same payload.
+    * `:update` → `sync_state: "locally_modified"`; same payload. A row still
+                  waiting to be created takes the payload and stays
+                  `"locally_created"` (`QueueQueries.upsert_queue_entry/1`).
     * `:delete` → `sync_state: "locally_deleted"`; minimum fields only —
                   a DELETE only needs the uid and the cached href.
   """
@@ -34,8 +36,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
+  alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Utils.UriUtils
 
   @type action :: :create | :update | :delete
   @typedoc """
@@ -57,6 +61,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   `Tymeslot.Meetings.CalendarEventBuilder.build_event_data/2`
   and carries the fields `OfflineQueue` will need to reconstruct the
   CalDAV write: `summary`, `start_time`, `end_time`, `location`, `timezone`.
+  A `calendar_id` naming a writable calendar of the integration is where a
+  row not cached yet is filed, and so where its create is replayed.
 
   Returns `:ok` on success, or `:ignored` when the meeting's integration
   is not a CalDAV-family provider. Never raises.
@@ -155,9 +161,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
       calendar_integration_id: integration.id,
       provider: integration.provider,
       # Only meaningful on a first insert, since the upsert never replaces it.
-      # The booking collection, not the first configured path (see
-      # `OfflineQueue`'s `collection_path/2`).
-      provider_calendar_id: CalendarPathResolver.resolve(integration),
+      # The booking collection when no calendar was chosen, not the first
+      # configured path (see `OfflineQueue`'s `collection_path/2`).
+      provider_calendar_id:
+        chosen_path(integration, event_data) || CalendarPathResolver.resolve(integration),
       synced_at: now,
       sync_state: sync_state_for(action),
       sync_attempts: 0,
@@ -169,6 +176,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
     |> Map.merge(content_attrs(event_data))
     |> Map.merge(reminders_change_attrs(event_data))
     |> Map.merge(timing_attrs(event_data))
+  end
+
+  # Honoured on the same terms as the direct create
+  # (`Providers.CaldavCommon.create_event/2`), so that both address the event
+  # in the same collection.
+  defp chosen_path(integration, event_data) do
+    chosen = event_data[:calendar_id]
+
+    integration
+    |> ProviderCommon.caldav_writable_paths()
+    |> Enum.find(&UriUtils.uri_safe_match?(&1, chosen))
   end
 
   # The row holds the reminders a change left, not whether it changed them,
@@ -299,7 +317,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   # Only the key is moved, never invented: `Map.has_key?/2` is what decides
   # whether a column is written at all, so putting a nil under an absent atom
   # key would turn every omission back into a blanking write.
-  @event_data_keys @content_fields ++ ~w(status transparency start_time end_time)a
+  @event_data_keys @content_fields ++ ~w(status transparency start_time end_time calendar_id)a
 
   defp normalize_event_data(event_data) when is_map(event_data) do
     Enum.reduce(@event_data_keys, event_data, fn key, acc ->

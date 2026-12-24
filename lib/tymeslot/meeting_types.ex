@@ -224,7 +224,11 @@ defmodule Tymeslot.MeetingTypes do
       end)
 
     with {:ok, {meeting_type, promotion}} <- result do
-      if promotion == :promoted, do: invalidate_after_commit(meeting_type.user_id)
+      # An active type can be booked further ahead than any other of the host's,
+      # past what their cached calendar events cover.
+      if promotion == :promoted or meeting_type.is_active,
+        do: invalidate_after_commit(meeting_type.user_id)
+
       Publication.maybe_publish(meeting_type.user_id)
       {:ok, meeting_type}
     end
@@ -334,6 +338,8 @@ defmodule Tymeslot.MeetingTypes do
   def toggle_meeting_type_status(meeting_type, attrs) do
     with {:ok, updated} <- MeetingTypeQueries.toggle_meeting_type_status(meeting_type, attrs) do
       Publication.maybe_publish(updated.user_id)
+      # As on a create: a type switched on can move the fetch window.
+      if updated.is_active, do: invalidate_after_commit(updated.user_id)
       report_status_change(updated)
       {:ok, updated}
     end
