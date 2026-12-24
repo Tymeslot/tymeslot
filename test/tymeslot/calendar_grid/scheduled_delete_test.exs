@@ -401,6 +401,7 @@ defmodule Tymeslot.CalendarGrid.ScheduledDeleteTest do
           :timeout,
           :network_error,
           :server_error,
+          :token_refresh_refused,
           :service_unavailable,
           {:http_error, 503}
         ] do

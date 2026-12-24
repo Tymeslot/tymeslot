@@ -22,7 +22,13 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
   alias Tymeslot.Meetings.MeetingState
 
   # The call was never sent, or its answer never came.
-  @unsent [:circuit_open, :circuit_breaker_error, :lock_timeout, :server_unresponsive]
+  @unsent [
+    :circuit_open,
+    :circuit_breaker_error,
+    :lock_timeout,
+    :server_unresponsive,
+    :token_refresh_refused
+  ]
 
   @doc """
   Whether the deletion of `meeting`'s event would cancel it: one that is over,

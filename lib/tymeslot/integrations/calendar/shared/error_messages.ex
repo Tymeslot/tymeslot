@@ -115,7 +115,8 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorMessages do
              :server_error,
              :service_unavailable,
              :server_unresponsive,
-             :oauth_client_rejected
+             :oauth_client_rejected,
+             :token_refresh_refused
            ],
       do: :network
 

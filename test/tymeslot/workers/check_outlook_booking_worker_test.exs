@@ -259,6 +259,28 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     end
   end
 
+  # Graph was never asked, so nothing is known of the event.
+  test "a token Microsoft would not renew is no answer: the lookup is made again", ctx do
+    with_scoped_config(:tymeslot,
+      outlook_oauth: [client_id: "client", client_secret: "secret", state_secret: "state"]
+    )
+
+    serve(%{})
+    notify(ctx.integration, "old")
+
+    ctx.integration
+    |> Changeset.change(token_expires_at: DateTime.add(DateTime.utc_now(:second), -60))
+    |> Repo.update!()
+
+    stub(Tymeslot.HTTPClientMock, :request, fn :post, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 400, body: ~s({"error":"invalid_request"})}}
+    end)
+
+    capture_log(fn -> assert {:snooze, 120} = check() end)
+    assert_kept(ctx.meeting, "old", "own-default")
+    assert cached(ctx.integration) == {"own-default", "old"}
+  end
+
   test "a lookup that crashes is made again, and nothing decided", ctx do
     serve(%{})
     notify(ctx.integration, "old")

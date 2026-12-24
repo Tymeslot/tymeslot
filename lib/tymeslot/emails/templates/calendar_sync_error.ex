@@ -46,7 +46,8 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
     :not_found,
     :server_error,
     :network_error,
-    :malformed_response
+    :malformed_response,
+    :token_refresh_refused
   ]
   @by_stored_name Map.new(@described, &{Atom.to_string(&1), &1})
 
@@ -207,12 +208,13 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
         "The calendar this event should go to could not be found."
       )
 
-  defp describe_error(error) when error in [:server_error, :network_error, :malformed_response],
-    do:
-      dgettext(
-        "emails_integrations",
-        "Your calendar service could not be reached or did not answer properly, even after several attempts."
-      )
+  defp describe_error(error)
+       when error in [:server_error, :network_error, :malformed_response, :token_refresh_refused],
+       do:
+         dgettext(
+           "emails_integrations",
+           "Your calendar service could not be reached or did not answer properly, even after several attempts."
+         )
 
   defp describe_error(error), do: TemplateHelper.format_error_reason(error)
 

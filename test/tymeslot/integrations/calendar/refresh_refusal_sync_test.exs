@@ -1,8 +1,8 @@
 defmodule Tymeslot.Integrations.Calendar.RefreshRefusalSyncTest do
   @moduledoc """
-  A calendar sync whose token refresh is refused. Only a refusal that names
-  the owner's grant asks them to reconnect; any other leaves the calendar
-  connected and fails the job, so the next one tries again.
+  A calendar sync, or the write of a booking, whose token refresh is refused.
+  Only a refusal that names the owner's grant asks them to reconnect; any other
+  leaves the calendar connected and fails the job, so the next one tries again.
   """
 
   use Tymeslot.DataCase, async: true
@@ -17,7 +17,9 @@ defmodule Tymeslot.Integrations.Calendar.RefreshRefusalSyncTest do
 
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI, as: GoogleCalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookCalendarAPI
+  alias Tymeslot.Integrations.Calendar.Runtime.Operations
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
@@ -76,6 +78,43 @@ defmodule Tymeslot.Integrations.Calendar.RefreshRefusalSyncTest do
         )
       end
     end
+  end
+
+  # Nothing was asked of the calendar, so this is no answer about the booking.
+  for provider <- ["google", "outlook"] do
+    test "a booking #{provider} would not renew the token for is written by a later attempt" do
+      with_scoped_config(:tymeslot, :calendar_module, Operations)
+      integration = expired_integration(unquote(provider))
+
+      meeting =
+        insert(:meeting,
+          organizer_user_id: integration.user_id,
+          calendar_integration_id: integration.id
+        )
+
+      args = %{"action" => "create", "meeting_id" => meeting.id}
+
+      refuse_refresh(~s({"error":"invalid_request"}))
+
+      assert {:error, :token_refresh_refused} = perform_job(CalendarEventWorker, args)
+      refute_enqueued(worker: EmailWorker)
+
+      renew_then_create("event-1")
+
+      assert :ok = perform_job(CalendarEventWorker, args, attempt: 2)
+      assert Repo.reload!(meeting).provider_event_id == "event-1"
+    end
+  end
+
+  defp renew_then_create(event_id) do
+    stub(Tymeslot.HTTPClientMock, :request, fn _method, url, _body, _headers, _opts ->
+      body =
+        if url =~ "token",
+          do: %{"access_token" => "new", "refresh_token" => "refresh", "expires_in" => 3600},
+          else: %{"id" => event_id}
+
+      {:ok, %Req.Response{status: 200, body: Jason.encode!(body)}}
+    end)
   end
 
   defp expired_integration(provider) do

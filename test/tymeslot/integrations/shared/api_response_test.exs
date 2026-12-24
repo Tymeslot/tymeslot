@@ -72,14 +72,15 @@ defmodule Tymeslot.Integrations.Shared.ApiResponseTest do
     assert {:error, :unauthorized, _msg} = ApiResponse.token_refresh(refused.("invalid_grant"))
   end
 
-  test "a token endpoint refusing the request, not the grant, is :refused" do
+  # The API call the token was for was never made, so this is no answer to it.
+  test "a token endpoint refusing the request, not the grant, is told from a refused call" do
     for {status, body} <- [
           {400, ~s({"error":"invalid_request"})},
           {400, ~s({"error":"unsupported_grant_type"})},
           {400, "Bad Request"},
           {401, ""}
         ] do
-      assert {:error, :refused, _msg} =
+      assert {:error, :token_refresh_refused, _msg} =
                ApiResponse.token_refresh({:error, {:http_error, status, body}})
     end
   end

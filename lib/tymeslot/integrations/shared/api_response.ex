@@ -31,7 +31,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   Any other 4xx (400, 409, 412, 422, ...) is `:refused`: the provider
   understood the request and declined it, so sending it again changes
-  nothing, and that holds for a 403 whose body will not decode too. A success
+  nothing, and that holds for a 403 whose body will not decode too. A token
+  endpoint's refusal is not one of these (`token_refresh/1`). A success
   body that will not decode is `:malformed_response`, which, like a 5xx, is
   transient. `:network_error` is kept for a request that never got an answer.
 
@@ -229,7 +230,9 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
     * nothing, since the provider is in trouble: `:server_error`, like a 5xx
       from its API;
     * the request (`invalid_request`), or no code that names a cause:
-      `:refused`, like any other 4xx. Reconnecting would not help.
+      `:token_refresh_refused`. Reconnecting would not help. Nor is it the
+      `:refused` of a call to the API: that call was never made, so nothing
+      is known of what it asked for, and a later refresh may be accepted.
 
   Any other status is transient, a 200 that did not decode included, and
   missing client credentials are an authentication error.
@@ -262,7 +265,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
       BreakerOutcome.client_rejected?(message) -> :oauth_client_rejected
       BreakerOutcome.oauth_outage?(message) -> :server_error
       BreakerOutcome.permanent_credential_error?(message) -> :unauthorized
-      true -> :refused
+      true -> :token_refresh_refused
     end
   end
 

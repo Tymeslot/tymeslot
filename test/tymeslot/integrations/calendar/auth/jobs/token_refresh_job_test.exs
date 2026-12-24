@@ -317,7 +317,7 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
       integration = insert_expired_google_integration(insert(:user))
 
       expect(GoogleCalendarAPIMock, :refresh_token, fn _integration ->
-        {:error, :refused, "Token refresh failed: HTTP 400 (see logs for details)"}
+        {:error, :token_refresh_refused, "Token refresh failed: HTTP 400 (see logs for details)"}
       end)
 
       assert {:error, _reason} =

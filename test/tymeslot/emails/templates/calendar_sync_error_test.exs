@@ -144,7 +144,8 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncErrorTest do
         {:not_found, "could not be found"},
         {:network_error, "could not be reached"},
         {:server_error, "could not be reached"},
-        {:malformed_response, "could not be reached"}
+        {:malformed_response, "could not be reached"},
+        {:token_refresh_refused, "could not be reached"}
       ]
 
       # Both as the write path raises it and as an email job stores it.

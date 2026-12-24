@@ -222,8 +222,10 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ErrorHandler do
   end
 
   # The operator has to fix the app registration and already knows
-  # (`Shared.OAuth.ClientRefusal`); the owner can only wait.
-  def sanitize_error_message(:oauth_client_rejected, _provider) do
+  # (`Shared.OAuth.ClientRefusal`), or the provider would not renew the access
+  # token and did not say why; the owner can only wait.
+  def sanitize_error_message(reason, _provider)
+      when reason in [:oauth_client_rejected, :token_refresh_refused] do
     dgettext(
       "integrations_calendar",
       "The calendar service is temporarily unavailable. Please try again later."
