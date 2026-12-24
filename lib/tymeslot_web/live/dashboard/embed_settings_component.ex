@@ -321,27 +321,11 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
     do: reject_invalid_event("update_link_prefill", socket)
 
   def handle_event("save_embed_domains", %{"allowed_domains" => domains_str}, socket) do
-    case Profiles.add_embed_domains(socket.assigns.profile, domains_str) do
-      {:ok, merged_domains} ->
-        perform_domain_update(
-          socket,
-          merged_domains,
-          dgettext("dashboard_embed", "Security settings saved successfully!")
-        )
-
-      {:error, :empty_input} ->
-        Flash.error(dgettext("dashboard_embed", "Please enter at least one domain."))
-        {:noreply, socket}
-
-      {:error, {:duplicates, duplicates}} ->
-        Flash.error(
-          dgettext("dashboard_embed", "Already whitelisted: %{domains}",
-            domains: Enum.join(duplicates, ", ")
-          )
-        )
-
-        {:noreply, socket}
-    end
+    perform_domain_update(
+      socket,
+      &Profiles.add_embed_domains(&1, domains_str),
+      dgettext("dashboard_embed", "Security settings saved successfully!")
+    )
   end
 
   def handle_event("save_embed_domains", _params, socket),
@@ -349,11 +333,9 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
 
   def handle_event("remove_domain", %{"domain" => domain}, socket) do
     if domain in socket.assigns.allowed_domains do
-      updated_domains = Enum.reject(socket.assigns.allowed_domains, &(&1 == domain))
-
       perform_domain_update(
         socket,
-        updated_domains,
+        &Profiles.remove_embed_domain(&1, domain),
         dgettext("dashboard_embed", "Domain removed successfully")
       )
     else
@@ -367,7 +349,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
   def handle_event("clear_embed_domains", _params, socket) do
     perform_domain_update(
       socket,
-      ["none"],
+      &Profiles.update_allowed_embed_domains(&1, ["none"]),
       dgettext("dashboard_embed", "Embedding is now disabled")
     )
   end
@@ -527,7 +509,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
   defp blank_to_nil(nil), do: nil
   defp blank_to_nil(value), do: value
 
-  defp perform_domain_update(socket, domains_payload, success_message) do
+  defp perform_domain_update(socket, update, success_message) do
     user_id = socket.assigns.current_user.id
 
     # The limiter's own message is English; this one is translated.
@@ -535,7 +517,7 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
       RateLimiter.check(:embed_domain_update, user_id),
       socket,
       fn ->
-        case Profiles.update_allowed_embed_domains(socket.assigns.profile, domains_payload) do
+        case update.(socket.assigns.profile) do
           {:ok, updated_profile} ->
             send(self(), {:profile_updated, updated_profile})
             Flash.info(success_message)
@@ -545,6 +527,19 @@ defmodule TymeslotWeb.Live.Dashboard.EmbedSettingsComponent do
              |> push_event("reset-form", %{id: "embed-domains-form"})
              |> assign(:profile, updated_profile)
              |> assign(:allowed_domains, updated_profile.allowed_embed_domains || [])}
+
+          {:error, :empty_input} ->
+            Flash.error(dgettext("dashboard_embed", "Please enter at least one domain."))
+            {:noreply, socket}
+
+          {:error, {:duplicates, duplicates}} ->
+            Flash.error(
+              dgettext("dashboard_embed", "Already whitelisted: %{domains}",
+                domains: Enum.join(duplicates, ", ")
+              )
+            )
+
+            {:noreply, socket}
 
           {:error, %Changeset{} = changeset} ->
             errors =

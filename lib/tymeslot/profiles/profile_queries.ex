@@ -143,14 +143,34 @@ defmodule Tymeslot.Profiles.ProfileQueries do
   def update_theme(%ProfileSchema{} = profile, attrs),
     do: profile |> ProfileSchema.theme_changeset(attrs) |> Repo.update()
 
-  @doc "Replaces the sites allowed to embed the booking page."
-  @spec update_embed_domains(ProfileSchema.t(), [String.t()]) ::
-          {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_embed_domains(%ProfileSchema{} = profile, domains),
-    do:
-      profile
-      |> ProfileSchema.embed_domains_changeset(%{allowed_embed_domains: domains})
-      |> Repo.update()
+  @doc """
+  Stores what `change` makes of the sites allowed to embed the booking page.
+
+  `change` is given the list as stored, read under a row lock, rather than the
+  one on `profile`, which another tab may have changed since it was read. Its
+  `{:error, reason}` is returned with nothing written. The fresh profile comes
+  back with its user preloaded.
+  """
+  @spec update_embed_domains(
+          ProfileSchema.t(),
+          ([String.t()] | nil -> {:ok, [String.t()]} | {:error, reason})
+        ) :: {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t() | reason}
+        when reason: term()
+  def update_embed_domains(%ProfileSchema{id: id}, change) when is_function(change, 1) do
+    Repo.transaction(fn ->
+      stored = Repo.one!(from(p in ProfileSchema, where: p.id == ^id, lock: "FOR UPDATE"))
+
+      with {:ok, domains} <- change.(stored.allowed_embed_domains),
+           {:ok, updated} <-
+             stored
+             |> ProfileSchema.embed_domains_changeset(%{allowed_embed_domains: domains})
+             |> Repo.update() do
+        preload_user(updated)
+      else
+        {:error, reason} -> Repo.rollback(reason)
+      end
+    end)
+  end
 
   @doc "Updates the account-wide booking limits."
   @spec update_booking_limits(ProfileSchema.t(), map()) ::
