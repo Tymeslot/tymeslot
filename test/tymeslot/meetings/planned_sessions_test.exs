@@ -479,6 +479,26 @@ defmodule Tymeslot.Meetings.PlannedSessionsTest do
     end
   end
 
+  describe "how many people deleting the type would tell" do
+    test "counts each date's bookers, and a package's once", ctx do
+      first = plan!(ctx.meeting_type, at(3, ~T[10:00:00]))
+      second = plan!(ctx.meeting_type, at(4, ~T[10:00:00]))
+      _empty = plan!(ctx.meeting_type, at(5, ~T[10:00:00]))
+
+      for {session, email} <- [{first, "ada"}, {first, "bob"}, {second, "ada"}],
+          do: insert(:participant, meeting: session, email: "#{email}@example.com")
+
+      insert(:participant,
+        meeting: second,
+        email: "gone@example.com",
+        cancelled_at: DateTime.utc_now(:second)
+      )
+
+      assert MeetingTypes.upcoming_sign_ups(ctx.meeting_type) == {3, 3}
+      assert MeetingTypes.upcoming_sign_ups(%{ctx.meeting_type | series_mode: :package}) == {3, 2}
+    end
+  end
+
   describe "a session nobody has signed up for" do
     test "sends no reminder, and is no booking in the analytics", ctx do
       {:ok, session} = PlannedSessions.add(ctx.meeting_type, ctx.user.id, at(3, ~T[10:00:00]))

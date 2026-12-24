@@ -47,6 +47,7 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Scheduling
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes
@@ -142,7 +143,11 @@ defmodule Tymeslot.Meetings.PlannedSessions do
   """
   @spec booker_count(map(), [Meeting.t()]) :: non_neg_integer()
   def booker_count(meeting_type, sessions) do
-    counts = Enum.map(sessions, &participant_count/1)
+    counts =
+      sessions
+      |> Enum.map(& &1.id)
+      |> Seats.counts_by_meeting()
+      |> Enum.map(fn {_id, %{participants: participants}} -> participants end)
 
     if SeriesSettings.package?(meeting_type),
       do: Enum.max(counts, fn -> 0 end),
