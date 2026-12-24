@@ -405,6 +405,15 @@ defmodule Tymeslot.Precommit.Runner do
 
   defp barrier?(name), do: String.starts_with?(name, @barrier_prefix)
 
+  # What each audit of a live registry prints when it could not get an answer.
+  # Under the load of a full gate, or on a flaky connection, the request can
+  # fail, which fails the step without any finding.
+  @registry_failures %{
+    "hex.audit" => "Failed to fetch record",
+    "npm.audit" => "audit endpoint returned an error"
+  }
+  @registry_commands Map.keys(@registry_failures)
+
   # A compile step also fails on a warning located in a path dependency.
   # `mix deps.compile` always compiles a dependency with
   # `--no-warnings-as-errors`, so the flag on the step reaches this project's
@@ -435,7 +444,7 @@ defmodule Tymeslot.Precommit.Runner do
     end
   end
 
-  def cmd(["hex.audit" | _rest] = args, env) do
+  def cmd([command | _rest] = args, env) when command in @registry_commands do
     {output, code} = capture(args, env, [])
     IO.write(output)
     code
@@ -469,7 +478,7 @@ defmodule Tymeslot.Precommit.Runner do
       System.cmd(command, argv, stderr_to_stdout: true, env: command_env(args, env, extra_env))
     end
 
-    if registry_step?(args), do: retry_registry(run, @registry_attempts), else: run.()
+    retry_registry(args, run, @registry_attempts)
   end
 
   # A variable in `extra_env` replaces the step's own rather than being set
@@ -483,28 +492,32 @@ defmodule Tymeslot.Precommit.Runner do
     end)
   end
 
-  # `hex.audit` asks the live Hex registry, and under the load of a full gate
-  # the requests can time out, which fails the step without any finding. Only
-  # that failure is retried (a real advisory is reported at once), after a
-  # pause that lets the registry or the machine recover.
-  defp registry_step?(["hex.audit" | _rest]), do: true
-  defp registry_step?(_args), do: false
-
+  # Only a registry that gave no answer is retried (a real advisory is reported
+  # at once), after a pause that lets the registry or the machine recover.
   @doc false
-  @spec retry_registry((-> {String.t(), non_neg_integer()}), pos_integer(), non_neg_integer()) ::
-          {String.t(), non_neg_integer()}
-  def retry_registry(run, attempts_left, pause_ms \\ @registry_pause_ms) do
+  @spec retry_registry(
+          [String.t()],
+          (-> {String.t(), non_neg_integer()}),
+          pos_integer(),
+          non_neg_integer()
+        ) :: {String.t(), non_neg_integer()}
+  def retry_registry([command | _rest] = args, run, attempts_left, pause_ms \\ @registry_pause_ms) do
     {output, code} = result = run.()
 
-    if code != 0 and attempts_left > 1 and registry_timeout?(output) do
+    if code != 0 and attempts_left > 1 and registry_failure?(command, output) do
       Process.sleep(pause_ms)
-      retry_registry(run, attempts_left - 1, pause_ms)
+      retry_registry(args, run, attempts_left - 1, pause_ms)
     else
       result
     end
   end
 
-  defp registry_timeout?(output), do: String.contains?(output, "Failed to fetch record")
+  defp registry_failure?(command, output) do
+    case @registry_failures do
+      %{^command => message} -> String.contains?(output, message)
+      _other -> false
+    end
+  end
 
   # Keyed off the command, as `suite?/1` is, so a niced step can never be the
   # suite's parent: `nice` reaches every process a step starts, and the test
