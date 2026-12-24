@@ -186,19 +186,18 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.MeetingActions do
     end
   end
 
-  # Why the Cancel button is disabled on a date of a package; `false` leaves
-  # it without a tooltip.
-  defp cancel_refusal_tip(%{package_lock: :booked}),
-    do: ModalMeeting.refusal_message(:package_booked)
+  # Why the Cancel button is disabled on a date of a package still to come,
+  # which can be moved instead; `false` leaves it without a tooltip, as on any
+  # meeting its own state keeps from being cancelled (one under way, say).
+  defp cancel_refusal_tip(%{package_lock: nil}), do: false
 
-  defp cancel_refusal_tip(%{package_lock: :held}),
-    do:
-      dgettext(
-        "dashboard_bookings_cancel",
-        "Someone is booking the package this date belongs to right now. Move it, or try again later."
-      )
-
-  defp cancel_refusal_tip(_meeting), do: false
+  defp cancel_refusal_tip(%{package_lock: lock} = meeting) do
+    cond do
+      not Helpers.can_cancel?(meeting) -> false
+      lock == :booked -> ModalMeeting.refusal_message(:package_booked)
+      lock == :held -> ModalMeeting.refusal_message(:package_held)
+    end
+  end
 
   defp awaiting_new_time_tip(meeting) do
     if Helpers.group_meeting?(meeting),

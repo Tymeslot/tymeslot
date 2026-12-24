@@ -301,7 +301,7 @@ msgstr[1] "%{count} partecipanti hanno pagato e hanno contestato i loro pagament
 msgid "This date belongs to a package people have booked. Move it, or cancel each booking."
 msgstr "Questa data fa parte di un pacchetto già prenotato. Spostala oppure annulla le singole prenotazioni."
 
-#: lib/tymeslot_web/components/dashboard/meetings/meeting_actions.ex
+#: lib/tymeslot_web/live/dashboard/bookings_management/modal_meeting.ex
 #, elixir-autogen, elixir-format
 msgid "Someone is booking the package this date belongs to right now. Move it, or try again later."
 msgstr "Qualcuno sta prenotando in questo momento il pacchetto di cui fa parte questa data. Spostala oppure riprova più tardi."

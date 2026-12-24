@@ -226,6 +226,24 @@ defmodule TymeslotWeb.Dashboard.BookingsPackageTest do
       assert render(view) =~ @refusal
     end
 
+    test "is not said to be movable once it has started", %{conn: conn} = ctx do
+      [first, second | _rest] = ctx.dates
+      now = DateTime.utc_now(:second)
+
+      first
+      |> Changeset.change(
+        start_time: DateTime.add(now, -10, :minute),
+        end_time: DateTime.add(now, 30, :minute)
+      )
+      |> Repo.update!()
+
+      view = meetings_dashboard(conn, ctx.host.user)
+
+      assert has_element?(view, "#cancel-meeting-#{first.id}[disabled]")
+      refute has_element?(view, "#cancel-meeting-#{first.id}[aria-disabled]")
+      assert has_element?(view, "#cancel-meeting-#{second.id}[aria-disabled='true']")
+    end
+
     test "says what was paid is for the package", %{conn: conn} = ctx do
       pills =
         conn
