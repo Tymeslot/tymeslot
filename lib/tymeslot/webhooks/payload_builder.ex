@@ -179,8 +179,9 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
 
   defp build_booking_page_data(_meeting), do: nil
 
-  # A link whose page would refuse the booker is nil, so an integration that
-  # passes the links on never sends a dead one.
+  # The cancel and reschedule links are nil when the meeting type leaves
+  # changes to the host. A meeting only the host manages keeps its links,
+  # though their pages refuse it: its `managed_by_host` tells it apart.
   defp build_urls(meeting) do
     links = meeting |> MeetingLinks.for_meeting() |> MeetingLinks.offered_to_booker(meeting)
 

@@ -170,7 +170,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
   @doc """
   The confirmation's headline for a series: "4 sessions booked", or "Your
   request for 4 sessions has been sent" while the host decides; for a
-  package, "Your package of 4 dates is booked" and its request.
+  package, "Your package of 4 dates is booked".
   """
   @spec headline(map(), pos_integer()) :: String.t()
   def headline(assigns, count) do

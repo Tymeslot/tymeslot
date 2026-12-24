@@ -41,7 +41,7 @@ defmodule Tymeslot.BookingSeries.Payment do
   Opens the series' checkout once its sessions are committed. On failure
   every session is released at once and `{:error, {:checkout_failed,
   reason}}` returned. `embedded: true` marks a series booked inside an embed
-  (`MeetingPayments.create_checkout_session_for_series/2`).
+  (`Checkout.create_checkout_session_for_series/2`).
   """
   @spec checkout(SeriesSchema.t(), keyword()) ::
           {:ok, String.t()} | {:error, {:checkout_failed, term()}}

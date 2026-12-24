@@ -344,8 +344,8 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   # Every later session must start within `span_days/0` (365) of the
   # first, so a recurring rhythm caps how many sessions a series can hold. A
-  # count is refused when it fails for any first date, since a fixed package
-  # at that count could not be booked from those dates at all. Daily and
+  # count is refused when it fails for any first date, since a series fixed at
+  # that count could not be booked from those dates at all. Daily and
   # weekly steps are whole days in the host's wall-clock time, so the cap is
   # exact; a clock change moves a start by an hour at most, and no weekly cap
   # lands within an hour of the span (every 4 weeks, 14 sessions: 364 days).

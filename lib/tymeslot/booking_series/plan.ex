@@ -57,7 +57,7 @@ defmodule Tymeslot.BookingSeries.Plan do
   defstruct @enforce_keys
 
   @doc """
-  The plan for the series a submission asks for. A request in the other mode
+  The plan for the series a submission asks for. A request in a mode other
   than the type's, or a malformed one, is `{:error, :series_not_offered}`,
   but one for a package the type is not is `{:error, :package_changed}`: the
   host changed it under the booker.
