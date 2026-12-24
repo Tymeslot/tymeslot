@@ -368,9 +368,12 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   #
   # A pending job may be waiting out an outage, for hours, and a move the host
   # makes meanwhile is not flagged: it cannot be told from the old time, and
-  # the job then writes the booking's time over it. A write that succeeds
-  # drops the updates that were waiting before it, so none of them holds a
-  # change back, or overwrites it, once the calendar has the booking as it is.
+  # the job then writes the booking's time over it. A create, update or
+  # replacement that succeeds drops the creates and updates that were waiting
+  # before it, but for an update asked for in the last few minutes, which may
+  # carry a later change. So none left over from the outage holds a change of
+  # the host's back, or overwrites it, once the calendar has the booking as it
+  # is.
   #
   # The read's start is the only safe anchor. The meeting's `updated_at` moves
   # on unrelated changes, and comparing the event's last-modified time against

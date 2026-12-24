@@ -261,10 +261,11 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     case result do
       :ok ->
         tidy_after_write(job)
-        drop_overtaken_updates(job)
+        drop_overtaken_writes(job)
         {:ok, nil}
 
-      # Nothing was written, so a write another job queued is still to be made.
+      # The booking was not written, so a write another job queued is still to
+      # be made.
       :skipped ->
         {:ok, nil}
 
@@ -340,23 +341,29 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     end
   end
 
-  # An update still waiting out an outage carries nothing this write did not,
-  # yet it would write the event again up to an hour later, over a change the
-  # host has made to it since. Dropped, unless it is recent enough to have
-  # taken in an update asked for after this run read the booking (Oban's
-  # `unique`): that one is still to be made.
-  defp drop_overtaken_updates(%Oban.Job{
+  # A create or an update still waiting out an outage carries nothing this
+  # write did not, yet it would write the event again up to an hour later, over
+  # a change the host has made to it since, and keeps that change from being
+  # noticed until then. A create, which only updates an event that is there,
+  # is always dropped. An update is, unless it is recent enough to have taken
+  # in one asked for after this run read the booking (Oban's `unique`): that
+  # one is still to be made.
+  defp drop_overtaken_writes(%Oban.Job{
          args: %{"action" => action, "meeting_id" => meeting_id},
          attempted_at: %DateTime{} = started
        })
-       when action in ["create", "update"] do
+       when action in ["create", "update", "replace"] do
     asked_before = DateTime.add(started, -CalendarEventScheduler.unique_period(), :second)
-    waiting = %{"action" => "update", "meeting_id" => meeting_id}
 
-    Jobs.delete_older_jobs(__MODULE__, waiting, asked_before)
+    for {waiting, before} <- [{"create", started}, {"update", asked_before}] do
+      args = %{"action" => waiting, "meeting_id" => meeting_id}
+      Jobs.delete_older_jobs(__MODULE__, args, before)
+    end
+
+    :ok
   end
 
-  defp drop_overtaken_updates(_job), do: :ok
+  defp drop_overtaken_writes(_job), do: :ok
 
   defp action_to_atom("create"), do: :create
   defp action_to_atom("update"), do: :update

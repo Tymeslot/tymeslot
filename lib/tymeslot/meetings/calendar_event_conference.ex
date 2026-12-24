@@ -64,12 +64,15 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
   else waits for the lock: a cancel or a reschedule never waits on Google,
   as it would on the meeting's row lock.
 
+  `:skipped` when there was nothing to write: the booking is back on the Meet
+  its event carries, or Google no longer has the event.
+
   A meeting gone meanwhile is `{:error, :meeting_not_found}`. A transaction
   that fails to commit (a failed cache write-through aborts it) is returned
   as its error, for the job to retry.
   """
   @spec clear_under_lock(String.t(), (MeetingSchema.t() -> :clear | answer)) ::
-          :ok | {:skipped, answer} | {:error, term()}
+          :ok | :skipped | {:skipped, answer} | {:error, term()}
         when answer: term()
   def clear_under_lock(meeting_id, decide) do
     under_lock(meeting_id, fn meeting ->
@@ -139,7 +142,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
         meeting_id: meeting.id
       )
 
-      :ok
+      :skipped
     else
       clear(meeting)
     end
@@ -156,7 +159,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
           meeting_id: meeting.id
         )
 
-        :ok
+        :skipped
 
       result ->
         result

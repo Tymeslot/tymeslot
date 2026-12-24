@@ -49,6 +49,9 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
 
   A Google event is not replaced: its Meet conference is taken off in place
   (`Tymeslot.Meetings.CalendarEventConference`).
+
+  `:ok` says the booking was written to its event as it stands. `:skipped` says
+  this run wrote none of it, though it may have deleted the old event.
   """
   @spec replace(term(), String.t(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def replace(meeting_id, event_id, attempt) do
@@ -113,8 +116,9 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
     :skipped
   end
 
-  defp run_replacement_step(:delete, meeting, event_id, _attempt),
-    do: delete_replaced_event(meeting, event_id)
+  defp run_replacement_step(:delete, meeting, event_id, _attempt) do
+    with :ok <- delete_replaced_event(meeting, event_id), do: :skipped
+  end
 
   defp create_replacement(meeting, event_id, attempt) do
     Logger.info("Replacing calendar event", meeting_id: meeting.id)

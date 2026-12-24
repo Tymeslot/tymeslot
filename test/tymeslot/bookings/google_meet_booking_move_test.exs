@@ -138,6 +138,24 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     assert back.meeting_url == @meet_url
   end
 
+  test "a booking back on Meet before the Meet is taken off has its event left as it is",
+       %{meeting: meeting} do
+    use_runtime_calendar()
+    GoogleMeetFake.start()
+
+    original = book_onto_meet_then_move_off(meeting)
+
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(video_integration_id: meeting.video_integration_id, location: nil)
+    |> Repo.update!()
+
+    _booked = GoogleMeetFake.requests()
+
+    assert :skipped = CalendarEventReplacement.replace(meeting.id, original.provider_event_id, 1)
+    assert GoogleMeetFake.requests() == []
+  end
+
   # The booking's Google event exists, without a Meet, when the booking is
   # moved onto Meet. A Meet space of its own would be replaced by Google with
   # a conference of the event's, leaving host and guest in different rooms,
