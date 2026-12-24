@@ -30,6 +30,7 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings.MeetingQueries
+  alias Tymeslot.Meetings.VideoRoomAttachment
   alias Tymeslot.Meetings.VideoRooms
   alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
@@ -58,6 +59,36 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
     %{user: user} = create_always_bookable_profile()
 
     %{user: user}
+  end
+
+  describe "a Jitsi room still being made as its booking moves" do
+    # The room was asked for at the old time, and the booking moved before it
+    # was attached.
+    test "a room attached after the booking moved carries links for the new time", %{user: user} do
+      integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
+      read = insert_meeting(user, %{video_integration_id: integration.id})
+      new_start = DateTime.add(read.start_time, 7, :day)
+
+      assert {:ok, _moved} =
+               Reschedule.execute(read.uid, reschedule_params_for(new_start), user.id)
+
+      assert {:ok, attached} =
+               VideoRoomAttachment.persist(read, %{
+                 meeting_url: "https://meet.example.com/late-room",
+                 video_room_id: "late-room",
+                 video_provider: "jitsi",
+                 video_room_enabled: true,
+                 video_room_created_at: DateTime.utc_now(),
+                 organizer_video_url: @stored_organizer_url,
+                 attendee_video_url: @stored_attendee_url
+               })
+
+      for url <- [attached.organizer_video_url, attached.attendee_video_url] do
+        claims = verified_claims(url)
+        assert claims["room"] == "late-room"
+        assert claims["exp"] == DateTime.to_unix(new_start) + @grace_seconds
+      end
+    end
   end
 
   describe "a Jitsi booking with token credentials" do

@@ -204,6 +204,29 @@ defmodule Tymeslot.Meetings.VideoRoomsTransactionTest do
       refute_enqueued(worker: Tymeslot.Workers.CalendarEventWorker)
     end
 
+    # That room is the event, which calendar sync has already moved.
+    test "leaves a room on the booking's calendar event to calendar sync when it moved mid-call" do
+      %{meeting: meeting} = build_mirotalk_scenario()
+
+      {:ok, meeting} =
+        MeetingQueries.update_meeting(meeting, %{
+          provider_event_id: "https://fake.video/join/abc"
+        })
+
+      later = DateTime.add(meeting.start_time, 7200)
+
+      __MODULE__.FakeVideoModule.change_before_return(meeting.id, %{
+        start_time: later,
+        end_time: DateTime.add(later, 1800)
+      })
+
+      assert {:ok, attached} = VideoRooms.add_video_room_to_meeting(meeting.id)
+
+      assert attached.video_room_id == "https://fake.video/join/abc"
+      assert DateTime.compare(attached.start_time, later) == :eq
+      refute_enqueued(worker: Tymeslot.Workers.VideoSyncWorker)
+    end
+
     # The owner was told to reconnect; until they do every call would be
     # refused, so room creation fails as unauthorised at once instead of
     # spending the job's retries on it.

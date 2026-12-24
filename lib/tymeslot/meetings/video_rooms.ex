@@ -352,8 +352,6 @@ defmodule Tymeslot.Meetings.VideoRooms do
           {:ok, map()} | {:error, :join_url_unavailable}
   defp complete_video_room_attrs(meeting, meeting_context, room_id, meeting_url) do
     with {:ok, join_url_attrs} <- VideoRoomJoinUrls.join_url_attrs(meeting, meeting_context) do
-      expiry_time = DateTime.add(meeting.end_time, 1800, :second)
-
       # `uid` is deliberately absent. It is the booking's public identifier,
       # already embedded in the cancel and reschedule links the attendee was
       # sent, so no room may take it over, whatever the provider calls its room.
@@ -363,8 +361,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
          video_room_id: room_id,
          video_provider: provider_string(meeting_context.provider_type),
          video_room_enabled: true,
-         video_room_created_at: DateTime.utc_now(),
-         video_room_expires_at: expiry_time
+         video_room_created_at: DateTime.utc_now()
        })}
     end
   end

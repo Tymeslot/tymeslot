@@ -17,6 +17,10 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   without one (`announced_without_link_at`). The mark is cleared and the
   email job queued in the attaching transaction, so each such announcement is
   followed by the link once.
+
+  A meeting that moved while its room was being created is attached the room
+  too, which the provider still holds at the old time. Whatever moved it had no
+  room to move along, so the attaching transaction queues that update itself.
   """
 
   import Tymeslot.Integrations.Video.EventRoom, only: [is_event_room: 2]
@@ -30,8 +34,13 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Meetings.{MeetingLocation, MeetingQueries, MeetingSchema, MeetingState}
   alias Tymeslot.Meetings.ParticipantQueries
+  alias Tymeslot.Meetings.VideoRoomJoinUrls
   alias Tymeslot.Meetings.VideoRoomRelease
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.VideoSyncWorker
+
+  # How long after the meeting ends its room is still wanted.
+  @expires_after_end_seconds 1800
 
   @doc """
   Writes `video_room_attrs` onto `meeting` under the row lock, then schedules
@@ -198,12 +207,17 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     if left_booking_event?(locked_meeting, meeting, video_room_attrs) do
       {:calendar_event_replaced, locked_meeting}
     else
-      with {:ok, updated_meeting} <-
-             update_meeting_with_video_room(
-               locked_meeting,
-               Map.merge(video_room_attrs, link_owed_attrs(locked_meeting))
-             ),
-           :ok <- send_owed_link(locked_meeting) do
+      moved? = moved?(locked_meeting, meeting)
+
+      attrs =
+        video_room_attrs
+        |> Map.put(:video_room_expires_at, expires_at(locked_meeting))
+        |> Map.merge(link_owed_attrs(locked_meeting))
+        |> Map.merge(moved_link_attrs(locked_meeting, video_room_attrs, moved?))
+
+      with {:ok, updated_meeting} <- update_meeting_with_video_room(locked_meeting, attrs),
+           :ok <- send_owed_link(locked_meeting),
+           :ok <- move_room(updated_meeting, moved?) do
         {:attached, updated_meeting}
       else
         {:error, reason} -> Repo.rollback(reason)
@@ -217,6 +231,42 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   # Another worker won the race; keep the existing attachment.
   defp attach_to_standing(%MeetingSchema{} = already_attached, _meeting, _attrs),
     do: {:already_attached, already_attached}
+
+  defp expires_at(%MeetingSchema{end_time: end_time}),
+    do: DateTime.add(end_time, @expires_after_end_seconds, :second)
+
+  # Whether the meeting changed its times since the room was asked for.
+  defp moved?(locked_meeting, meeting) do
+    DateTime.compare(locked_meeting.start_time, meeting.start_time) != :eq or
+      DateTime.compare(locked_meeting.end_time, meeting.end_time) != :eq
+  end
+
+  # Join links that stop working some time after the start they were built for
+  # are built again for the new one; every other link is kept.
+  defp moved_link_attrs(_locked_meeting, _video_room_attrs, false), do: %{}
+
+  defp moved_link_attrs(locked_meeting, video_room_attrs, true) do
+    locked_meeting
+    |> Map.merge(Map.take(video_room_attrs, [:video_room_id, :meeting_url]))
+    |> VideoRoomJoinUrls.refreshed_join_url_attrs(locked_meeting.start_time)
+  end
+
+  # A room on the booking's own calendar event moves with that event, and one
+  # with no id (a static custom link) has no times to move.
+  defp move_room(_meeting, false), do: :ok
+  defp move_room(%MeetingSchema{video_room_id: nil}, true), do: :ok
+
+  defp move_room(%MeetingSchema{} = meeting, true) do
+    if rides_booking_event?(meeting) do
+      :ok
+    else
+      Logger.info("Meeting moved while its video room was created; moving the room",
+        meeting_id: meeting.id
+      )
+
+      with {:ok, _status} <- VideoSyncWorker.enqueue(meeting.id, "update"), do: :ok
+    end
+  end
 
   # The link is a new revision of the calendar entry its email carries, which
   # calendar clients ignore at a sequence they have already seen.
