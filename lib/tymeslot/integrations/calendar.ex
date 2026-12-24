@@ -57,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar do
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.SystemPause
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.Shared.Providers.Directory
   alias Tymeslot.Security.EncryptedString
 
@@ -113,8 +114,9 @@ defmodule Tymeslot.Integrations.Calendar do
       (`SystemPause.effect/1`). The availability read fails closed on a
       calendar it cannot read, so the page offers no times until each is
       reconnected; not every flag stops the read, so the copy says it *may*.
-      A paused calendar that blocks with its last known events closes
-      nothing, and is not named.
+      One flagged only for refusing a booking (`WriteRefusal.only_problem?/1`)
+      is still read, and a paused calendar that blocks with its last known
+      events closes nothing: neither is named.
     * `:no_calendar`: nothing a booking can be written to is connected.
 
   Poll creation gates on `has_bookable_integration?/1` instead, on purpose.
@@ -124,13 +126,18 @@ defmodule Tymeslot.Integrations.Calendar do
   def booking_page_health(user_id) when is_integer(user_id) do
     closing =
       for integration <- CalendarIntegrationQueries.list_active_awaiting_owner(user_id),
-          integration.needs_reauth or SystemPause.effect(integration) == :closes_booking_page,
+          closes_booking_page?(integration),
           do: integration.name
 
     case closing do
       [] -> if has_bookable_integration?(user_id), do: :taking_bookings, else: :no_calendar
       names -> {:credentials_refused, names}
     end
+  end
+
+  defp closes_booking_page?(integration) do
+    (integration.needs_reauth and not WriteRefusal.only_problem?(integration)) or
+      SystemPause.effect(integration) == :closes_booking_page
   end
 
   @doc """

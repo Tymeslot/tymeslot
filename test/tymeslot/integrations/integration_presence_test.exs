@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.IntegrationPresenceTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.Video
   alias Tymeslot.Security.Encryption
 
@@ -88,6 +89,20 @@ defmodule Tymeslot.Integrations.IntegrationPresenceTest do
       )
 
       assert Calendar.booking_page_health(user.id) == {:credentials_refused, ["Feed", "iCloud"]}
+    end
+
+    # It is read as before, so the page goes on offering times; only bookings
+    # into it stop.
+    test "takes bookings beside a calendar flagged only for refusing one" do
+      user = insert(:user)
+      insert(:calendar_integration, user: user, provider: "caldav")
+      refusing = insert(:calendar_integration, user: user, provider: "google", name: "Google")
+      {:ok, flagged} = WriteRefusal.flag(refusing)
+
+      assert Calendar.booking_page_health(user.id) == :taking_bookings
+
+      Repo.update!(Changeset.change(flagged, reauth_cause: :rejected_credentials))
+      assert Calendar.booking_page_health(user.id) == {:credentials_refused, ["Google"]}
     end
 
     # Polls still gate on a connected calendar, refused or not.
