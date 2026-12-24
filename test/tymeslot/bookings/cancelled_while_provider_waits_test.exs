@@ -222,6 +222,28 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
       assert %{success: 1, failure: 0} = Oban.drain_queue(queue: :calendar_events)
       assert_received :event_deleted
     end
+
+    # It is still asking the provider for an event it does not know.
+    test "has it deleted even while its first deletion is running", %{user: user, booked: booked} do
+      integration = insert(:calendar_integration, user: user)
+
+      stub(CalendarMock, :get_booking_integration_info, fn _ctx ->
+        {:ok, %{integration_id: integration.id, calendar_path: "primary"}}
+      end)
+
+      expect(CalendarMock, :create_event, fn _data, _ctx ->
+        cancel(booked)
+        assert [deletion] = calendar_deletions()
+        deletion |> Changeset.change(state: "executing") |> Repo.update!()
+        {:ok, %CreatedEvent{provider_event_id: "late-event"}}
+      end)
+
+      assert :ok = run_calendar_job("create", booked)
+      assert [deletion] = calendar_deletions()
+
+      expect(CalendarMock, :delete_event, fn "late-event", _ctx, _opts -> :ok end)
+      assert :ok = perform_job(CalendarEventWorker, deletion.args)
+    end
   end
 
   # ----- What people and integrations were told -----
@@ -276,6 +298,10 @@ defmodule Tymeslot.Bookings.CancelledWhileProviderWaitsTest do
 
   defp run_calendar_job(action, booked),
     do: perform_job(CalendarEventWorker, %{"action" => action, "meeting_id" => booked.id})
+
+  # Those not running yet.
+  defp calendar_deletions,
+    do: all_enqueued(worker: CalendarEventWorker, args: %{"action" => "delete"})
 
   defp cancel(booked),
     do: assert({:ok, _cancelled} = Cancel.execute(Repo.get!(MeetingSchema, booked.id)))

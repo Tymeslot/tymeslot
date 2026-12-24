@@ -20,10 +20,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   # *executing* has read it, and nothing it learns afterwards can reach the
   # event it is writing.
   #
-  # For a create or a delete that costs nothing: the outcome does not depend on
-  # what changed in between. An update carries the meeting's current state, so
-  # collapsing one into a running job silently drops whatever prompted it. That
-  # is how a video link goes missing from the host's calendar entry: approving a
+  # For a create that costs nothing: whatever changes once it has begun asks
+  # for an update or a deletion of its own. An update carries the meeting's
+  # current state, so collapsing one into a running job silently drops whatever
+  # prompted it. That is how a video link goes missing from the host's calendar entry: approving a
   # booking enqueues an update, the video room is created moments later while
   # that update is still in flight, and the update `Meetings.VideoRooms` then
   # enqueues to carry the link is dropped as a duplicate of the one that has
@@ -37,12 +37,18 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   # costs nothing when it follows one that did replace it: it finds the
   # meeting on the new event and only deletes the old one, which is gone.
   #
+  # So is a deletion: it deletes the event the meeting named when it read it.
+  # For a booking cancelled while its event was being created that is none, or
+  # an earlier one, and the create then asks for another deletion, of the event
+  # it wrote. Collapsed into the one still running, that event stays in the
+  # calendar. A second deletion of the same event finds it gone.
+  #
   # Enqueuing it is half the fix. `Workers.CalendarEventWorker` holds the new
   # job behind the one in flight, so the two do not write at once — the server
   # would refuse the second conditional PUT, and the write that carries the
   # link would be the one refused.
-  @update_unique_states [:available, :scheduled, :retryable]
-  @exclusive_unique_states [:available, :scheduled, :executing, :retryable]
+  @waiting_states [:available, :scheduled, :retryable]
+  @waiting_or_running_states [:executing | @waiting_states]
 
   @unique_period_seconds 300
 
@@ -60,8 +66,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   the same worker, cannot drift from the rule here.
   """
   @spec unique_states(String.t()) :: [atom()]
-  def unique_states(action) when action in ["update", "replace"], do: @update_unique_states
-  def unique_states(_action), do: @exclusive_unique_states
+  def unique_states("create"), do: @waiting_or_running_states
+  def unique_states(_action), do: @waiting_states
 
   @doc """
   Schedules calendar event update with medium priority.
