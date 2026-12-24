@@ -19,7 +19,9 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   The meeting is re-read on every attempt so the provider always receives the
   current times — never stale args captured at enqueue time. A meeting that no
   longer carries a video room (or vanished entirely) is treated as already
-  synced and the job is discarded.
+  synced and the job is discarded. A change made while a job is running gets a
+  job of its own, which waits for that one to finish
+  (`Tymeslot.Workers.VideoSync.InFlight`).
 
   The same sync serves the rooms of events created on the dashboard calendar
   grid, which no meeting holds. Those are recorded by
@@ -74,6 +76,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
   alias Tymeslot.Workers.VideoSync.Discards
+  alias Tymeslot.Workers.VideoSync.InFlight
   alias Tymeslot.Workers.VideoSync.Target
 
   require Logger
@@ -173,6 +176,10 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # `meeting_id`, every event room's jobs for one action would count as
   # duplicates, a released room is keyed by the room itself, and a room
   # deleted by its provider id is keyed by that id and its integration.
+  #
+  # A job already running is no duplicate: it read the times it sends as it
+  # started, so a change made since needs a job of its own
+  # (`VideoSync.InFlight`).
   defp insert_job(args, unique_keys) do
     job_changeset =
       new(args,
@@ -182,7 +189,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
           period: 300,
           fields: [:args, :queue],
           keys: unique_keys,
-          states: [:available, :scheduled, :executing, :retryable]
+          states: [:available, :scheduled, :retryable]
         ]
       )
 
@@ -202,9 +209,13 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   def backoff(%Oban.Job{attempt: attempt}), do: Backoff.ladder(attempt, [30, 60, 120, 180])
 
   @impl Oban.Worker
-  # Matched first: a release job also carries the `meeting_id` it came from.
-  def perform(%Oban.Job{args: %{"action" => "release"} = args} = job) do
+  def perform(%Oban.Job{} = job) do
     log_execution(job)
+    with :go <- InFlight.wait(job), do: run(job)
+  end
+
+  # Matched first: a release job also carries the `meeting_id` it came from.
+  defp run(%Oban.Job{args: %{"action" => "release"} = args} = job) do
     target = Target.released(args)
 
     case IntegrationResolver.resolve_for_meeting(released_resolvable(args)) do
@@ -213,9 +224,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     end
   end
 
-  def perform(%Oban.Job{args: %{"event_room_id" => room_id, "action" => action}} = job) do
-    log_execution(job)
-
+  defp run(%Oban.Job{args: %{"event_room_id" => room_id, "action" => action}} = job) do
     case CalendarGrid.get_event_video_room(room_id) do
       {:ok, room} ->
         dispatch_event_room(action, room, job)
@@ -229,18 +238,16 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     end
   end
 
-  def perform(
-        %Oban.Job{
-          args: %{
-            "user_id" => user_id,
-            "video_integration_id" => video_integration_id,
-            "room_id" => room_id,
-            "action" => "delete"
-          }
-        } = job
-      ) do
-    log_execution(job)
-
+  defp run(
+         %Oban.Job{
+           args: %{
+             "user_id" => user_id,
+             "video_integration_id" => video_integration_id,
+             "room_id" => room_id,
+             "action" => "delete"
+           }
+         } = job
+       ) do
     case Video.fetch_integration_for_user(video_integration_id, user_id) do
       {:ok, integration} ->
         perform_action("delete", Target.room(integration, room_id), video_integration_id, job)
@@ -255,9 +262,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
     end
   end
 
-  def perform(%Oban.Job{args: %{"meeting_id" => meeting_id, "action" => action}} = job) do
-    log_execution(job)
-
+  defp run(%Oban.Job{args: %{"meeting_id" => meeting_id, "action" => action}} = job) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
         dispatch(action, meeting, job)

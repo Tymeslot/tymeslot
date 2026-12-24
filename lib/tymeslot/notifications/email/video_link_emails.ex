@@ -78,7 +78,10 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   # before then may have read the meeting without it.
   defp announcement_in_flight?(meeting_id, %Oban.Job{inserted_at: %DateTime{} = attached} = job) do
     DateTime.diff(Clock.utc_now(), attached) < @longest_wait_seconds and
-      Jobs.earlier_job_executing?(job.worker, meeting_id, %{job | attempted_at: attached})
+      Jobs.earlier_job_executing?(job.worker, %{"meeting_id" => meeting_id}, %{
+        job
+        | attempted_at: attached
+      })
   end
 
   defp announcement_in_flight?(_meeting_id, _job), do: false

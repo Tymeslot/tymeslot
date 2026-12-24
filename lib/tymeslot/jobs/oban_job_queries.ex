@@ -361,8 +361,8 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
-  Whether another job of `worker` for `meeting_id` started executing before
-  `job` did and is executing still.
+  Whether another job of `worker` whose args contain `args` (`@>`) started
+  executing before `job` did and is executing still.
 
   "Before" is the order the jobs were fetched in, `attempted_at` with the id as
   a tie-break, not the order they were enqueued in. Enqueue order is not start
@@ -374,9 +374,9 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   Oban's `unique` cannot express this: it decides whether a job is inserted at
   all, whereas this is about when an inserted job may run.
   """
-  @spec earlier_job_executing?(module() | String.t(), term(), Job.t()) :: boolean()
-  def earlier_job_executing?(worker, meeting_id, %Job{id: id, attempted_at: %DateTime{} = started})
-      when is_integer(id) do
+  @spec earlier_job_executing?(module() | String.t(), map(), Job.t()) :: boolean()
+  def earlier_job_executing?(worker, args, %Job{id: id, attempted_at: %DateTime{} = started})
+      when is_map(args) and is_integer(id) do
     worker_name = normalize_worker_name(worker)
 
     Repo.exists?(
@@ -384,7 +384,7 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
         where: j.id != ^id,
         where: j.state == "executing",
         where: j.worker == ^worker_name,
-        where: fragment("?->>'meeting_id' = ?", j.args, ^to_string(meeting_id)),
+        where: fragment("? @> ?", j.args, ^args),
         where: j.attempted_at < ^started or (j.attempted_at == ^started and j.id < ^id)
       )
     )

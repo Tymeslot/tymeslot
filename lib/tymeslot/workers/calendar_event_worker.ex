@@ -208,7 +208,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   # one waits and the queue always moves.
   defp wait_behind_earlier_write(%Oban.Job{id: id, attempted_at: %DateTime{}} = job, meeting_id)
        when is_integer(id) do
-    if Jobs.earlier_job_executing?(__MODULE__, meeting_id, job) do
+    if Jobs.earlier_job_executing?(__MODULE__, %{"meeting_id" => meeting_id}, job) do
       case SnoozePolicy.snooze_or_exhaust(SnoozePolicy.executions(job),
              max_snoozes: @max_write_waits,
              base_seconds: @write_wait_seconds,

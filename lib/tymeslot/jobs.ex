@@ -36,11 +36,11 @@ defmodule Tymeslot.Jobs do
   defdelegate backing_off?(worker, args), to: ObanJobQueries
 
   @doc """
-  Whether another of `worker`'s jobs for `meeting_id` started executing before
-  `job` and is executing still. See
+  Whether another of `worker`'s jobs whose args contain `args` started
+  executing before `job` and is executing still. See
   `Tymeslot.Jobs.ObanJobQueries.earlier_job_executing?/3`.
   """
-  defdelegate earlier_job_executing?(worker, meeting_id, job), to: ObanJobQueries
+  defdelegate earlier_job_executing?(worker, args, job), to: ObanJobQueries
 
   @doc """
   User ids that already have a pending job for any of `actions` on `worker_module`.
