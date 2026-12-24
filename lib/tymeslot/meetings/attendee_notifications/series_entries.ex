@@ -18,6 +18,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   Google edit of every occurrence that moves them gives each a new original
   start, and so a new uid, once synced.
 
+  An event moved to another calendar gets a new uid there, while its guests
+  keep the entry they have. Its record moves with it (`move/3`) and says
+  which uid the event is filed under now, so that emails sent after the move
+  still name the entry the guests hold (`held_uid/2`).
+
   A single event is recorded on its own, addressed by its uid, or on
   Exchange by its item id, which it keeps when a sync gives it its iCalendar
   UID (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`). Its record
@@ -75,6 +80,45 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
       _other -> nil
     end)
   end
+
+  @doc """
+  The UID the guests hold the entry by that is filed under `filed_uid`, among
+  the entries `recorded`: another one after a move to another calendar, and
+  `filed_uid` itself otherwise.
+  """
+  @spec held_uid([SeriesIdentity.entry()], String.t() | nil) :: String.t() | nil
+  def held_uid(recorded, filed_uid) do
+    Enum.find_value(recorded, filed_uid, fn entry ->
+      if entry.filed_uid == filed_uid, do: entry.uid
+    end)
+  end
+
+  @doc """
+  Moves the record of the series `event` belongs to, or of `event` itself
+  outside one, to where a move to another calendar put it: `entries`, each
+  under the `:filed_uid` it has there, are recorded at `to` and what was
+  recorded for `event` is forgotten. `to` is the moved event as the
+  destination keeps it, or for a whole series its integration's id and its
+  address there.
+  """
+  @spec move(map(), map() | {pos_integer(), Occurrence.series_address()}, [
+          SeriesIdentity.entry()
+        ]) :: :ok
+  def move(event, to, entries) do
+    with {:ok, from_id, from_address} <- address(event),
+         {:ok, to_id, to_address} <- destination(to) do
+      SeriesEntryQueries.move_all(
+        {from_id, from_address},
+        {to_id, to_address},
+        Enum.flat_map(entries, &attrs/1)
+      )
+    end
+
+    :ok
+  end
+
+  defp destination({integration_id, address}), do: {:ok, integration_id, address_key(address)}
+  defp destination(event), do: address(event)
 
   @doc "Forgets the entry `uid` of the series `event` belongs to, once cancelled."
   @spec forget(map(), String.t() | nil) :: :ok
@@ -138,24 +182,32 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
 
   defp address_key({kind, id}), do: "#{kind}:#{id}"
 
-  defp attrs(%{uid: uid, start: %Date{} = from, end: %Date{} = to} = entry),
-    do: [%{entry_uid: uid, start_date: from, end_date: to, sent_sequence: sequence(entry)}]
-
-  defp attrs(%{uid: uid, start: %DateTime{} = from, end: %DateTime{} = to} = entry),
-    do: [%{entry_uid: uid, start_at: from, end_at: to, sent_sequence: sequence(entry)}]
+  defp attrs(%{uid: uid, start: from, end: to} = entry) do
+    [
+      from
+      |> timing_attrs(to)
+      |> Map.merge(%{entry_uid: uid, filed_uid: filed_uid(entry), sent_sequence: sequence(entry)})
+    ]
+  end
 
   defp attrs(_untimed), do: []
 
+  defp timing_attrs(%Date{} = from, %Date{} = to), do: %{start_date: from, end_date: to}
+  defp timing_attrs(%DateTime{} = from, %DateTime{} = to), do: %{start_at: from, end_at: to}
+
+  # Kept only where it says something the entry's own UID does not.
+  defp filed_uid(%{filed_uid: filed, uid: uid}) when filed != uid, do: filed
+  defp filed_uid(_filed_as_held), do: nil
+
   defp sequence(entry), do: Map.get(entry, :sequence) || 0
 
-  defp to_entry(%SeriesEntrySchema{start_date: %Date{} = from, end_date: %Date{} = to} = row),
-    do: %{uid: row.entry_uid, start: from, end: to, sent_sequence: row.sent_sequence}
-
-  defp to_entry(%SeriesEntrySchema{} = row),
-    do: %{
+  defp to_entry(%SeriesEntrySchema{} = row) do
+    %{
       uid: row.entry_uid,
-      start: row.start_at,
-      end: row.end_at,
+      filed_uid: row.filed_uid || row.entry_uid,
+      start: row.start_date || row.start_at,
+      end: row.end_date || row.end_at,
       sent_sequence: row.sent_sequence
     }
+  end
 end

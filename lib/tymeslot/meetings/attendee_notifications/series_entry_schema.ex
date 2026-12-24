@@ -10,7 +10,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   `event:<id>` for a single event, `entry_uid` the UID
   the guest holds the entry under, and the timing and `sent_sequence` what
   it was last sent at: `start_at`/`end_at` for a timed entry,
-  `start_date`/`end_date` (end exclusive) for an all-day one.
+  `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is
+  the UID the provider files the event under, where a move to another calendar
+  gave it one other than `entry_uid`; nil otherwise.
   """
   use Ecto.Schema
 
@@ -23,6 +25,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
           calendar_integration_id: integer() | nil,
           series_address: String.t() | nil,
           entry_uid: String.t() | nil,
+          filed_uid: String.t() | nil,
           start_at: DateTime.t() | nil,
           end_at: DateTime.t() | nil,
           start_date: Date.t() | nil,
@@ -33,6 +36,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   schema "attendee_series_entries" do
     field(:series_address, :string)
     field(:entry_uid, :string)
+    field(:filed_uid, :string)
     field(:start_at, :utc_datetime_usec)
     field(:end_at, :utc_datetime_usec)
     field(:start_date, :date)
@@ -48,6 +52,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
     :calendar_integration_id,
     :series_address,
     :entry_uid,
+    :filed_uid,
     :start_at,
     :end_at,
     :start_date,

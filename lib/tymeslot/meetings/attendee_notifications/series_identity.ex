@@ -31,6 +31,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   guest was sent is recorded as each email goes out (`SeriesEntries`), since
   a write to the whole series drops the rows that would otherwise tell.
 
+  An event or a series moved to another calendar is filed there under a new
+  UID, while its guests keep the entry they were sent. `SeriesEntries` records
+  which UID that is, and every UID answered here is the one the guests hold
+  (`held_entries/1` and `Tymeslot.Meetings.AttendeeNotifications.MovedEntries`).
+
   An Exchange item is addressed by its item id: the invitation of an event
   created here goes out before its iCalendar UID is known, and a sync then
   caches it under that UID (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`).
@@ -53,6 +58,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   A further entry an email's attachment changes: its UID and timing, a
   `Date` pair (end exclusive) for an all-day series, UTC instants otherwise.
 
+  `:filed_uid` is the UID its event is filed under, which differs from the
+  guest's `:uid` once the event was moved to another calendar.
+
   `:sent_sequence` is the SEQUENCE the guest was last sent for the entry, as
   the cached row of the occurrence it describes records it (nil when that
   row is not cached), which can be higher than the event's own: an
@@ -64,6 +72,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
           required(:uid) => String.t(),
           required(:start) => Date.t() | DateTime.t(),
           required(:end) => Date.t() | DateTime.t(),
+          optional(:filed_uid) => String.t(),
           optional(:sent_sequence) => non_neg_integer() | nil,
           optional(:sequence) => non_neg_integer() | nil
         }
@@ -73,16 +82,28 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   @doc """
   The UID of the guest's entry for `event`: its series' UID for the series'
-  first occurrence, its item id on Exchange, its own uid otherwise. `event` is
-  the cached row, or a map naming its integration and uid, which is read back.
+  first occurrence, its item id on Exchange, its own uid otherwise; or the
+  one that UID replaced when the event was moved from another calendar.
+  `event` is the cached row, or a map naming its integration and uid, which
+  is read back.
   """
   @spec entry_uid(map()) :: String.t() | nil
   def entry_uid(event) do
     row = row(event)
+    row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(filed_uid(row))
+  end
+
+  @doc """
+  The UID an email about `event` would name if it had never been moved: the
+  one its provider files it, or the series it opens, under.
+  """
+  @spec filed_uid(map()) :: String.t() | nil
+  def filed_uid(event) do
+    row = row(event)
 
     case first_occurrence(row) do
       {:first, series_uid, _first} -> series_uid
-      _other -> exchange_item_id(row) || Map.get(event, :uid)
+      _other -> exchange_item_id(row) || Map.get(row, :uid)
     end
   end
 
@@ -107,7 +128,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       start = shift(first, moved_by)
 
       %{
-        uid: series_uid,
+        uid: row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(series_uid),
+        filed_uid: series_uid,
         start: start,
         end: shift(start, duration),
         sent_sequence: first_sent_sequence(row, first)
@@ -130,11 +152,26 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   @spec cancelled_entries(map()) :: [entry()]
   def cancelled_entries(event) do
     row = row(event)
+    recorded = SeriesEntries.recorded(row)
 
     others(
-      [series_entry(row) | SeriesEntries.recorded(row) ++ emailed_occurrences(row)],
-      entry_uid(row)
+      [series_entry(row) | recorded ++ emailed_occurrences(row, recorded)],
+      SeriesEntries.held_uid(recorded, filed_uid(row))
     )
+  end
+
+  @doc """
+  Every entry the guests of `event`, or of the series it belongs to, may
+  hold: the invitation's, or `event`'s own outside a series, and those of
+  every occurrence emailed about on its own (`cancelled_entries/1`).
+  """
+  @spec held_entries(map()) :: [entry()]
+  def held_entries(event) do
+    row = row(event)
+    recorded = SeriesEntries.recorded(row)
+    invited = List.wrap(series_entry(row) || own_entry(row, recorded))
+
+    others(invited ++ recorded ++ emailed_occurrences(row, recorded), nil)
   end
 
   @doc """
@@ -261,11 +298,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     end)
   end
 
-  defp emailed_occurrences(row) do
+  defp emailed_occurrences(row, recorded) do
     row
     |> series_rows()
     |> Enum.filter(&emailed?/1)
-    |> Enum.flat_map(&own_entry/1)
+    |> Enum.flat_map(&own_entry(&1, recorded))
   end
 
   # The SEQUENCE last sent for the invitation's entry, which the series'
@@ -293,13 +330,24 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   defp emailed?(row),
     do: not LastNotifiedState.empty?(row.last_notified_state || %{}) or row.ical_sequence > 0
 
-  defp own_entry(%{all_day: true, start_date: %Date{} = from, end_date: %Date{} = to} = row),
-    do: [%{uid: entry_uid(row), start: from, end: to, sent_sequence: row.ical_sequence}]
+  # Nothing for a row without a timing.
+  defp own_entry(row, recorded) do
+    case timing(row) do
+      %{start: _start, end: _end} = timing ->
+        filed_uid = filed_uid(row)
 
-  defp own_entry(%{start_at: %DateTime{} = from, end_at: %DateTime{} = to} = row),
-    do: [%{uid: entry_uid(row), start: from, end: to, sent_sequence: row.ical_sequence}]
+        [
+          Map.merge(timing, %{
+            uid: SeriesEntries.held_uid(recorded, filed_uid),
+            filed_uid: filed_uid,
+            sent_sequence: Map.get(row, :ical_sequence)
+          })
+        ]
 
-  defp own_entry(_untimed), do: []
+      _untimed ->
+        []
+    end
+  end
 
   defp row(%ProviderCalendarEventSchema{} = row), do: row
   defp row(event), do: Occurrence.cached_row(event)

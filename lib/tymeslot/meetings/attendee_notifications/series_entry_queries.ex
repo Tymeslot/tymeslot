@@ -52,6 +52,21 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     :ok
   end
 
+  @doc """
+  Records `attrs` for the series `to` as `put_all/3` does, and forgets the
+  series `from`, each an integration's id and an address in it.
+  """
+  @spec move_all({integer(), String.t()}, {integer(), String.t()}, [map()]) :: :ok
+  def move_all({from_id, from_address}, {to_id, to_address}, attrs) do
+    {:ok, :ok} =
+      Repo.transaction(fn ->
+        :ok = put_all(to_id, to_address, attrs)
+        delete_all(from_id, from_address)
+      end)
+
+    :ok
+  end
+
   @doc "Forgets the entry `uid` of the series `address`."
   @spec delete(integer(), String.t(), String.t()) :: :ok
   def delete(integration_id, address, uid) do
