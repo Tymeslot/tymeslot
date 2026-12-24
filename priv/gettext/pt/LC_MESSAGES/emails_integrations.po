@@ -563,7 +563,7 @@ msgstr[1] "Sua integração %{integration} está falhando nas verificações de 
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
-msgstr "O calendário usado por esta reserva não está mais na sua lista de calendários, então o Tymeslot não adicionou nem alterou o evento nele. Adicione o calendário de volta ou atualize o evento nesse calendário você mesmo."
+msgstr "O calendário usado por este agendamento não está mais na sua lista de calendários, então o Tymeslot não adicionou nem alterou o evento nele. Adicione o calendário de volta ou atualize o evento manualmente nesse calendário."
 
 #: lib/tymeslot/emails/templates/integration_reauth_required.ex
 #, elixir-autogen, elixir-format

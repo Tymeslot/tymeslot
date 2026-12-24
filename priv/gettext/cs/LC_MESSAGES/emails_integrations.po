@@ -621,7 +621,7 @@ msgstr "Tymeslot nemohl načíst data z vaší integrace %{integration}, a proto
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
-msgstr "Váš kalendářový server odmítl přihlášení Tymeslotu, a to ani po několika pokusech. Pokud jste si tam změnili heslo, připojte kalendář v Tymeslotu znovu."
+msgstr "Váš kalendářový server odmítl přihlášení aplikace Tymeslot, a to i po několika pokusech. Pokud jste si tam změnili heslo, připojte kalendář v aplikaci Tymeslot znovu."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
