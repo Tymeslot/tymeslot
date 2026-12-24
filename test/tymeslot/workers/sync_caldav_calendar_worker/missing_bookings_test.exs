@@ -1,34 +1,34 @@
 defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
   @moduledoc """
   What a CalDAV sync does with a booking whose event is missing from its
-  calendar: cancelled when the event is gone from the whole account, kept
-  when it was moved, and asked about again when the account cannot say.
-
-  The bookings are shaped as real CalDAV ones: linked by `calendar_uid`, with
-  no `provider_event_id`.
+  calendar: cancelled when the event is gone from the whole account and stays
+  gone, kept when it was moved, and asked about again when the account cannot
+  say.
   """
 
   use Tymeslot.DataCase, async: true
-  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :workers
   @moduletag :calendar
   @moduletag :integration
 
+  import Tymeslot.CalDAVMissingBookingHelpers
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
-  alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
+  alias Tymeslot.Integrations.Calendar.SyncSchedule
   alias Tymeslot.Test.CalDAVAccountStub
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
-  @booking "booking@test"
-  # In the account, but not among the calendars the integration syncs.
-  @unselected "/calendars/user/unselected/"
+  @booking booking_uid()
+  @unselected unselected()
 
   setup do
     with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
@@ -42,11 +42,121 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       meeting = booking(integration, path1())
       serve(%{})
 
-      assert :ok = sync(integration)
+      sync_until_settled(integration)
 
       assert_cancelled(meeting)
       refute @booking in cached_uids(integration)
       assert_searched([path1(), path2(), @unselected])
+    end
+
+    # A client may move an event by deleting it and creating it again.
+    test "keeps a booking whose event is in no calendar at first and then in another" do
+      integration = integration(2)
+      meeting = booking(integration, path1())
+      serve(%{})
+
+      assert {:snooze, wait} = sync(integration)
+
+      assert_kept(meeting, path1())
+      assert @booking in cached_uids(integration)
+      assert tokens(integration) == %{path1() => "old", path2() => "new"}
+
+      later(wait)
+      serve(%{resources: %{@unselected => [moved_to(@unselected, meeting)]}})
+      assert :ok = sync(integration)
+
+      assert_kept(meeting, @unselected)
+      assert tokens(integration)[path1()] == "new"
+    end
+
+    test "does not cancel at a second sync that follows too soon" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      serve(%{})
+
+      assert {:snooze, _wait} = sync(integration)
+      later(30)
+      assert {:snooze, _wait} = sync(integration)
+
+      assert_kept(meeting, path1())
+      assert @booking in cached_uids(integration)
+    end
+
+    test "starts the wait again for an event that turned up in between" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      unmoved = {"#{path1()}#{@booking}.ics", ical_at(@booking, meeting.start_time)}
+
+      serve(%{})
+      assert {:snooze, wait} = sync(integration)
+      later(wait)
+
+      serve(%{resources: %{path1() => [unmoved]}})
+      assert :ok = sync(integration)
+      later(wait)
+
+      serve(%{})
+      assert {:snooze, _wait} = sync(integration)
+      assert_kept(meeting, path1())
+    end
+
+    # The poll takes over, or a server that never answers would be asked at
+    # twice the pace for days.
+    test "is checked again early once per job" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      serve(%{failing: %{@unselected => 503}})
+
+      args = %{"calendar_integration_id" => integration.id}
+      assert {:snooze, wait} = perform_job(SyncCalDavCalendarWorker, args)
+      later(wait)
+      assert :ok = perform_job(SyncCalDavCalendarWorker, args, meta: %{"snoozed" => 1})
+
+      assert_kept(meeting, path1())
+    end
+
+    test "is not repeated in full by the next sweep for a check left outstanding" do
+      integration = integration(2)
+      meeting = booking(integration, path1())
+      serve(%{})
+
+      assert {:snooze, wait} = sync(integration, %{"force_full_fetch" => true})
+
+      assert_kept(meeting, path1())
+      synced = Repo.reload!(integration)
+      refute SyncSchedule.full_fetch_due?(synced, DateTime.utc_now())
+      # No stored CTag can hide the missing event from the syncs that follow.
+      assert synced.caldav_sync_tokens == %{}
+
+      later(wait)
+      assert :ok = sync(integration)
+      assert_cancelled(meeting)
+    end
+
+    test "stops asking a slow server after a while, and asks again in the next run" do
+      integration = integration(2)
+      uids = for n <- 1..5, do: "booking-#{n}@test"
+
+      meetings =
+        for {uid, days_ahead} <- Enum.with_index(uids, 30),
+            do: booking(integration, path1(), uid, days_ahead)
+
+      others = for n <- 1..5, do: "other-#{n}@test"
+      insert_confirmed_events(integration, path1(), others)
+
+      serve(%{
+        resources: %{path1() => Enum.map(others, &resource(path1(), &1))},
+        on_report: fn -> later(70) end
+      })
+
+      freeze_clock(Clock.utc_now())
+      assert {:snooze, _wait} = sync(integration)
+
+      # Two of the first booking's three calendars, and no other booking.
+      assert length(searches()) == 2
+      assert Enum.reject(meetings, &(Repo.reload!(&1).status == :confirmed)) == []
+      assert Enum.reject(uids, &(&1 in cached_uids(integration))) == []
+      assert tokens(integration)[path1()] == "old"
     end
 
     test "keeps a booking moved to a calendar read after its old one" do
@@ -98,6 +208,25 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert_kept(meeting, path1())
     end
 
+    test "stops asking a slow server which of the arrived events were moved" do
+      integration = integration(3)
+      uids = for n <- 1..5, do: "booking-#{n}@test"
+
+      meetings =
+        for {uid, days_ahead} <- Enum.with_index(uids, 30),
+            do: booking(integration, path2(), uid, days_ahead)
+
+      moved = for m <- meetings, do: {"#{path1()}#{m.calendar_uid}.ics", ical_of(m)}
+      serve(%{resources: %{path1() => moved}, on_report: fn -> later(70) end})
+
+      freeze_clock(Clock.utc_now())
+      assert :ok = sync(integration)
+
+      assert length(searches()) == 2
+      paths = Enum.map(meetings, &Repo.reload!(&1).calendar_path)
+      assert Enum.frequencies(paths) == %{path1() => 2, path2() => 3}
+    end
+
     test "cancels nothing when the event stands somewhere but cannot be read" do
       integration = integration(3)
       meeting = booking(integration, path1())
@@ -105,7 +234,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       unreadable = String.replace(ical, ~r/DTSTART:.*/, "DTSTART:garbage")
       serve(%{resources: %{@unselected => [{href, unreadable}]}})
 
-      assert :ok = sync(integration)
+      assert {:snooze, wait} = sync(integration)
+      later(wait)
+      assert {:snooze, _wait} = sync(integration)
 
       assert_kept(meeting, path1())
       assert @booking in cached_uids(integration)
@@ -183,7 +314,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       meeting = booking(integration, path1())
       serve(%{failing: %{@unselected => 503}})
 
-      assert :ok = sync(integration)
+      assert {:snooze, wait} = sync(integration)
 
       assert_kept(meeting, path1())
       assert @booking in cached_uids(integration)
@@ -192,6 +323,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert tokens(integration) == %{path1() => "old", path2() => "new"}
       assert sync_failures(integration) == 0
 
+      later(wait)
       serve(%{})
       assert :ok = sync(integration)
 
@@ -200,45 +332,88 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert tokens(integration) == %{path1() => "new", path2() => "new"}
     end
 
-    test "leaves the booking alone and finishes when the server refuses a lookup" do
+    test "keeps the booking, tells the host and finishes when the server refuses a lookup" do
       integration = integration(2)
       meeting = booking(integration, path1())
       serve(%{failing: %{@unselected => 403}})
 
+      # The event may be on its way to another calendar, so nobody is told yet.
+      assert {:snooze, wait} = sync(integration)
+      assert_kept(meeting, path1())
+
+      later(wait)
       assert :ok = sync(integration)
+
+      assert_kept_and_host_told(meeting, path1())
+      refute @booking in cached_uids(integration)
+      assert tokens(integration)[path1()] == "new"
+    end
+
+    # A 404 to the listing of the calendars is no answer about the event.
+    test "keeps the booking and tells the host when the account's calendars cannot be listed" do
+      integration = integration(2)
+      meeting = booking(integration, path1())
+      serve(%{failing: %{:discovery => 404}})
+
+      sync_until_settled(integration)
+
+      assert_kept_and_host_told(meeting, path1())
+      assert tokens(integration)[path1()] == "new"
+    end
+
+    test "tells the host once of an event that is listed again and then missing again" do
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      unmoved = {"#{path1()}#{@booking}.ics", ical_of(meeting)}
+      serve(%{failing: %{@unselected => 403}})
+      sync_until_settled(integration)
+
+      serve(%{resources: %{path1() => [unmoved]}})
+      assert :ok = sync(integration)
+      assert @booking in cached_uids(integration)
+
+      # Long after the first notice went out.
+      Repo.update_all(from(j in Oban.Job, where: j.worker == ^inspect(EmailWorker)),
+        set: [inserted_at: DateTime.add(DateTime.utc_now(), -2, :day)]
+      )
+
+      serve(%{failing: %{@unselected => 403}})
+      sync_until_settled(integration)
+
+      refute @booking in cached_uids(integration)
+      assert_kept_and_host_told(meeting, path1())
+    end
+
+    test "finishes when the notice to the host cannot be queued" do
+      integration = integration(2)
+      meeting = booking(integration, path1())
+      serve(%{failing: %{@unselected => 403}})
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
+
+      sync_until_settled(integration)
 
       assert_kept(meeting, path1())
       refute @booking in cached_uids(integration)
       assert tokens(integration)[path1()] == "new"
     end
 
-    # A 404 to the listing of the calendars is no answer about the event.
-    test "leaves the booking alone when the account's calendars cannot be listed" do
-      integration = integration(2)
-      meeting = booking(integration, path1())
-      serve(%{failing: %{:discovery => 404}})
-
-      assert :ok = sync(integration)
-
-      assert_kept(meeting, path1())
-      assert tokens(integration)[path1()] == "new"
-    end
-
-    test "gives up a lookup that has failed for days, leaving the booking alone" do
+    test "gives up a lookup that has failed for days, keeps the booking and tells the host" do
       integration = integration(2)
       meeting = booking(integration, path1())
       serve(%{failing: %{@unselected => 503}})
 
       # The first lookup is not the last, however long ago the last sync was.
       confirmed_days_ago(integration, 4)
-      assert :ok = sync(integration)
+      assert {:snooze, _wait} = sync(integration)
       assert @booking in cached_uids(integration)
       assert tokens(integration)[path1()] == "old"
+
+      assert_kept(meeting, path1())
 
       missing_for_days(integration, 4)
       assert :ok = sync(integration)
 
-      assert_kept(meeting, path1())
+      assert_kept_and_host_told(meeting, path1())
       refute @booking in cached_uids(integration)
       assert tokens(integration)[path1()] == "new"
     end
@@ -255,7 +430,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       insert_confirmed_events(integration, path1(), others)
       serve(%{resources: %{path1() => Enum.map(others, &resource(path1(), &1))}})
 
-      assert :ok = sync(integration)
+      # The ones not looked up are recorded missing too, so that each lookup
+      # after the wait settles its booking.
+      assert {:snooze, wait} = sync(integration)
+      assert length(Enum.uniq(searches())) == 20
+      later(wait)
+
+      assert {:snooze, _wait} = sync(integration)
 
       assert Enum.count(meetings, &(Repo.reload!(&1).status == :cancelled)) == 20
       assert Enum.count(uids, &(&1 in cached_uids(integration))) == 5
@@ -272,6 +453,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       asked = booking(integration, path1())
       insert_confirmed_events(integration, path1(), ["linked-late@test"])
 
+      serve(%{resources: %{path1() => [resource(path1(), "linked-late@test")]}})
+      assert {:snooze, wait} = sync(integration)
+      later(wait)
+
       ReqTest.stub(:tymeslot_http, fn conn ->
         unless Repo.exists?(from m in "meetings", where: m.calendar_uid == "linked-late@test") do
           if conn.request_path == @unselected,
@@ -281,12 +466,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
         CalDAVAccountStub.serve(conn, account(%{}))
       end)
 
-      assert :ok = sync(integration)
+      assert {:snooze, wait} = sync(integration)
 
       assert_cancelled(asked)
       assert "linked-late@test" in cached_uids(integration)
       assert tokens(integration)[path1()] == "old"
 
+      later(wait)
       assert :ok = sync(integration)
       refute "linked-late@test" in cached_uids(integration)
     end
@@ -314,6 +500,11 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
         deltas: %{path1() => %{deleted: ["https://dav.example.com#{path1()}booking%40test.ics"]}}
       })
 
+      assert {:snooze, wait} = sync(integration)
+      assert_kept(meeting, path1())
+      assert tokens(integration)[path1()] == "old"
+
+      later(wait)
       assert :ok = sync(integration)
 
       assert_cancelled(meeting)
@@ -399,7 +590,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       }
 
       serve(%{deltas: deltas, failing: %{path2() => 503}})
-      assert :ok = sync(integration)
+      assert {:snooze, wait} = sync(integration)
 
       assert_kept(meeting, path1())
       assert @booking in cached_uids(integration)
@@ -407,6 +598,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       refute "unlinked@test" in cached_uids(integration)
       assert tokens(integration) == %{path1() => "old", path2() => "new"}
 
+      later(wait)
       serve(%{deltas: deltas})
       assert :ok = sync(integration)
 
@@ -440,161 +632,5 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.MissingBookingsTest do
       assert cached_uids(integration) == ["stays-#{path2()}", "stays-#{path1()}"]
       refute_received {:dav_report, _path, _uid}
     end
-  end
-
-  # Both synced calendars hold an event that stays, so that one event missing
-  # is not a calendar emptied, which the deletion breaker refuses.
-  defp integration(tier, attrs \\ []) do
-    integration =
-      insert(
-        :calendar_integration,
-        Keyword.merge(
-          [
-            provider: "caldav",
-            is_active: true,
-            caldav_sync_tier: tier,
-            caldav_sync_tokens: %{path1() => "old", path2() => "old"},
-            calendar_paths: [path1(), path2()],
-            calendar_list: listed([path1(), path2(), @unselected])
-          ],
-          attrs
-        )
-      )
-
-    for path <- [path1(), path2()],
-        do: insert_confirmed_events(integration, path, ["stays-#{path}"])
-
-    integration
-  end
-
-  defp listed(paths),
-    do: for(path <- paths, do: %{id: path, path: path, selected: path != @unselected})
-
-  # The calendars listed, `path` among them a colleague's.
-  defp with_colleague(path \\ @unselected) do
-    for entry <- listed([path1(), path2(), @unselected]),
-        do: if(entry.id == path, do: Map.put(entry, :owner_name, "Grace"), else: entry)
-  end
-
-  defp booking(integration, path, uid \\ @booking, days_ahead \\ 30) do
-    insert_confirmed_events(integration, path, [uid])
-    meeting(integration, path, uid, days_ahead)
-  end
-
-  defp meeting(integration, path, uid, days_ahead) do
-    start_time = DateTime.add(DateTime.utc_now(:second), days_ahead, :day)
-
-    insert(:meeting,
-      calendar_integration_id: integration.id,
-      organizer_user_id: integration.user_id,
-      calendar_uid: uid,
-      provider_event_id: nil,
-      calendar_path: path,
-      status: :confirmed,
-      start_time: start_time,
-      end_time: DateTime.add(start_time, 1, :hour)
-    )
-  end
-
-  defp serve(overrides) do
-    account = account(overrides)
-    ReqTest.stub(:tymeslot_http, &CalDAVAccountStub.serve(&1, account))
-  end
-
-  defp account(overrides) do
-    stays =
-      for path <- [path1(), path2()], into: %{}, do: {path, [resource(path, "stays-#{path}")]}
-
-    resources =
-      Map.merge(stays, Map.get(overrides, :resources, %{}), fn
-        _path, _stays, [] -> []
-        _path, stays, more -> stays ++ more
-      end)
-
-    %{
-      calendars: [path1(), path2(), @unselected],
-      tokens: %{path1() => "new", path2() => "new"},
-      notify: self()
-    }
-    |> Map.merge(overrides)
-    |> Map.put(:resources, resources)
-  end
-
-  defp resource(path, uid), do: {"#{path}#{uid}.ics", future_ical(uid)}
-
-  # A client that moves an event need not keep the resource's name.
-  # The start comes from the meeting: read from the clock again, it could fall
-  # a second later, which the sync rightly reports as a changed time.
-  defp moved_to(path, meeting),
-    do: {"#{path}moved.ics", ical_at(@booking, meeting.start_time)}
-
-  defp deleted, do: %{deleted: ["#{path1()}#{@booking}.ics"]}
-
-  defp sync(integration),
-    do: perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
-
-  defp tokens(integration), do: Repo.reload!(integration).caldav_sync_tokens
-
-  defp confirmed_days_ago(integration, days) do
-    Repo.update_all(
-      from(e in ProviderCalendarEventSchema, where: e.calendar_integration_id == ^integration.id),
-      set: [synced_at: DateTime.add(DateTime.utc_now(:microsecond), -days, :day)]
-    )
-  end
-
-  defp missing_for_days(integration, days) do
-    {1, _rows} =
-      Repo.update_all(
-        from(e in ProviderCalendarEventSchema,
-          where: e.calendar_integration_id == ^integration.id and not is_nil(e.missing_since)
-        ),
-        set: [missing_since: DateTime.add(DateTime.utc_now(:microsecond), -days, :day)]
-      )
-  end
-
-  defp sync_failures(integration) do
-    Repo.one(
-      from h in IntegrationHealthStateSchema,
-        where: h.integration_type == :calendar and h.integration_id == ^integration.id,
-        select: h.consecutive_sync_failures
-    ) || 0
-  end
-
-  defp cached_uids(integration) do
-    Repo.all(
-      from e in ProviderCalendarEventSchema,
-        where: e.calendar_integration_id == ^integration.id,
-        select: e.uid,
-        order_by: e.uid
-    )
-  end
-
-  defp cached_href(integration, uid) do
-    Repo.one(
-      from e in ProviderCalendarEventSchema,
-        where: e.calendar_integration_id == ^integration.id and e.uid == ^uid,
-        select: e.provider_event_id
-    )
-  end
-
-  defp assert_cancelled(meeting) do
-    assert %{status: :cancelled, calendar_sync_status: :externally_deleted} =
-             Repo.reload!(meeting)
-
-    assert_enqueued(
-      worker: EmailWorker,
-      args: %{"action" => "send_cancellation_emails", "meeting_id" => meeting.id}
-    )
-  end
-
-  defp assert_kept(meeting, calendar_path) do
-    assert %{status: :confirmed, calendar_sync_status: nil, calendar_path: ^calendar_path} =
-             Repo.reload!(meeting)
-
-    refute_enqueued(worker: EmailWorker)
-  end
-
-  defp assert_searched(paths) do
-    for path <- paths, do: assert_received({:dav_report, ^path, @booking})
   end
 end

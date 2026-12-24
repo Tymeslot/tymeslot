@@ -91,7 +91,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   Passing `force_full_fetch?: true` skips tier handling entirely: a plain
   calendar-query REPORT runs against every configured path, then every sync
-  token is reset and the full-sync timestamp recorded.
+  token is reset and the full-sync timestamp recorded, also when a missing
+  booking's check is left outstanding.
   """
   @spec run(struct(), boolean()) :: result()
   def run(integration, force_full_fetch?) do
@@ -254,10 +255,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # path by path would leave the rest to carry the drift on. Clearing the tier
   # forces re-detection, which is otherwise one-shot and would never notice a
   # server upgrade that adds sync-collection support.
+  #
+  # A booking check left outstanding is no reason to repeat all of that at the
+  # next sweep: every event read was applied. The tokens are cleared then too,
+  # since a stored one may already be past the deletion, and only a full
+  # listing is sure to show the event missing again. A calendar without a
+  # token is read in full until its checks are settled.
   @spec forced_full_fetch(struct(), map()) :: result()
   defp forced_full_fetch(integration, client) do
     case EventFetch.fetch_paths(integration, client) do
-      :ok ->
+      result when result in [:ok, {:error, :booking_checks_outstanding}] ->
         # EventFetch has already stamped per-path state; this final write
         # takes precedence and carries the force-specific columns.
         State.put(integration,
@@ -271,7 +278,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
           paths: length(client.calendar_paths)
         )
 
-        :ok
+        result
 
       # Logged where it happened, or by the caller that acts on it.
       {:error, _reason} = error ->

@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
 
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Plug.Conn
@@ -431,6 +432,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
       |> Conn.send_resp(207, body)
     end
 
+    # A booking is cancelled by the second sync to find its event gone.
+    defp run_until_settled(integration) do
+      assert {:error, :booking_checks_outstanding} = CalDAVSync.run(integration, true)
+      freeze_clock(DateTime.add(DateTime.utc_now(), 2, :minute))
+      assert :ok = CalDAVSync.run(integration, true)
+    end
+
     defp meeting_for(integration, uid, days_ahead) do
       start_time = DateTime.add(DateTime.utc_now(:second), days_ahead, :day)
 
@@ -460,7 +468,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
         {"https://dav.example.com#{path1()}garbled%40test.ics", "not iCalendar"}
       ])
 
-      assert :ok = CalDAVSync.run(integration, true)
+      run_until_settled(integration)
 
       assert cached_uids(integration) ==
                ["a@test", "b@test", "event-from-path2@test", "garbled@test"]
@@ -494,7 +502,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCycleTest do
           end)
       ])
 
-      assert :ok = CalDAVSync.run(integration, true)
+      run_until_settled(integration)
 
       assert cached_uids(integration) ==
                Enum.sort(["a@test", "event-from-path2@test" | uids])

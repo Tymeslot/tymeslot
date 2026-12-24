@@ -23,6 +23,7 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     * `:failing`: statuses by path, for a REPORT, or for discovery
       (`:discovery`), that the server fails with.
     * `:notify`: a pid told `{:dav_report, path, uid}` of every REPORT.
+    * `:on_report`: a function of no arguments, called at every REPORT.
 
   A REPORT matches the UID as a real server's `text-match` does, as a
   substring, so that the caller's own exact match is what is tested.
@@ -62,6 +63,7 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     [_match, uid] = Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body)
 
     if pid = account[:notify], do: send(pid, {:dav_report, path, uid})
+    if on_report = account[:on_report], do: on_report.()
 
     case get_in(account, [:failing, path]) do
       nil ->

@@ -16,9 +16,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Either way, an event that also arrives in the same read is not missing, and
   a missing event linked to an upcoming booking is looked up in the rest of
-  the account before it counts as deleted (`CalDAV.MissingBookings`). A booked
-  event that arrives from another calendar than its booking names was moved
-  there, and the booking follows it.
+  the account, by two syncs a while apart, before it counts as deleted
+  (`CalDAV.MissingBookings`). A booked event that arrives from another
+  calendar than its booking names was moved there, and the booking follows it.
 
   ## Order of work
 

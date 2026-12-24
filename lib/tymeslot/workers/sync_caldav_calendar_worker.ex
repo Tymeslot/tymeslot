@@ -17,6 +17,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   upgrades a waiting job, or makes a running one run again, see
   `Tymeslot.Workers.SyncRequest`.
 
+  ## Missing bookings
+
+  A booking whose event has gone missing is cancelled only once the event has
+  stayed missing for a while (`CalDAV.MissingBookings`). So that a real
+  deletion does not wait for the next poll, a job whose first run leaves such
+  a check outstanding snoozes and runs once more, with the same args. What that
+  run leaves open is left to the poll.
+
   ## Auth errors (REQ-012)
 
   A 401 or 403 always discards the cycle, since retrying it seconds later
@@ -57,6 +65,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
+  alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -65,6 +74,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.ReauthOutcome
+  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.SyncRequest
 
   # Without one Oban lets a job run for ever. A sync is the offline queue's
@@ -116,6 +126,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # job snoozing for ever, with no alert.
   @max_circuit_open_snoozes 12
 
+  # Kept past the settling time, so that the repeat is sure to find it over.
+  @booking_check_margin_seconds 30
+
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
@@ -142,19 +155,30 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   def perform(%Oban.Job{args: args} = job) do
     force_full_fetch? = Map.get(args, "force_full_fetch", false) == true
 
-    CalendarSyncJob.run(job, &sync(&1, force_full_fetch?),
+    CalendarSyncJob.run(job, &sync(&1, job, force_full_fetch?),
       max_snoozes: @max_circuit_open_snoozes,
       exhausted_reason: "CalDAV server's circuit breaker did not close within the maximum wait"
     )
   end
 
-  defp sync(integration, force_full_fetch?) do
+  defp sync(integration, job, force_full_fetch?) do
     integration
     |> Sync.run(force_full_fetch?)
     |> tap(&record_failure(integration, &1))
     |> tap(&break_rejection_streak(integration, &1))
+    |> check_bookings_again(job)
     |> handle_sync_result(integration)
   end
+
+  # One early repeat per job: a check still outstanding after it is waiting for
+  # a server that does not answer, or for its turn among many.
+  defp check_bookings_again({:error, :booking_checks_outstanding} = result, job) do
+    if SnoozePolicy.executions(job) == 1,
+      do: {:snooze, MissingBookings.settle_seconds() + @booking_check_margin_seconds},
+      else: result
+  end
+
+  defp check_bookings_again(result, _job), do: result
 
   # Every clause below that discards is a failure no operator or user would
   # otherwise hear about, which is why the verdict they produce is fed to
@@ -165,6 +189,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # calendar was accumulating, and the badge would stay green through an
   # indefinite outage.
   defp handle_sync_result(:ok, _integration), do: :ok
+  defp handle_sync_result({:snooze, _seconds} = snooze, _integration), do: snooze
 
   # The server was read and everything it returned is cached; only whether a
   # missing booking was deleted or moved is still open, and the sync token
