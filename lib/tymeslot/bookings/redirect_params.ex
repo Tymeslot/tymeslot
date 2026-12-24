@@ -25,6 +25,10 @@ defmodule Tymeslot.Bookings.RedirectParams do
   snapshot. A value that is nil or empty is left out, and a query the
   address already carries is kept, bar a key this module sets.
 
+  An answer is cut to what fits in 500 bytes once encoded, since many servers
+  refuse an address longer than 8 KB: about 500 Latin letters, or 83 of a
+  script whose letters take six bytes each. The `data` map has it whole.
+
   ## Identifiers
 
   The meeting's `uid` is the booking's bearer secret: the cancel and
@@ -58,6 +62,7 @@ defmodule Tymeslot.Bookings.RedirectParams do
 
   # Calendly passes ten answers; a longer questionnaire keeps its first ten.
   @max_url_answers 10
+  @max_url_answer_bytes 500
 
   # Question types whose answer reads as text. A note is not a question (it
   # shows the booker a text to acknowledge) and takes no number; a question
@@ -173,7 +178,7 @@ defmodule Tymeslot.Bookings.RedirectParams do
       answers
       |> Enum.take(@max_url_answers)
       |> Enum.with_index(1)
-      |> Enum.map(fn {answer, number} -> {"answer_#{number}", answer} end)
+      |> Enum.map(fn {answer, number} -> {"answer_#{number}", cut(answer)} end)
 
     values
     |> Enum.flat_map(fn
@@ -182,6 +187,20 @@ defmodule Tymeslot.Bookings.RedirectParams do
     end)
     |> Kernel.++(answer_pairs)
     |> Enum.reject(fn {_key, value} -> blank?(value) end)
+  end
+
+  # Cut between graphemes, so no letter is left without its accent.
+  defp cut(answer) do
+    answer
+    |> String.graphemes()
+    |> Enum.reduce_while({[], 0}, fn grapheme, {kept, bytes} ->
+      case bytes + byte_size(URI.encode_www_form(grapheme)) do
+        bytes when bytes > @max_url_answer_bytes -> {:halt, {kept, bytes}}
+        bytes -> {:cont, {[kept, grapheme], bytes}}
+      end
+    end)
+    |> elem(0)
+    |> IO.iodata_to_binary()
   end
 
   # Keeps the address's own query, as written, ahead of the booking's, and

@@ -309,6 +309,28 @@ defmodule Tymeslot.Bookings.RedirectParamsTest do
       assert query(result)["answer_10"] == "a10"
       refute Map.has_key?(query(result), "answer_11")
     end
+
+    test "the address cuts a long answer by its encoded length, data keeps it whole" do
+      latin = String.duplicate("a", 501)
+      cyrillic = String.duplicate("ї", 500)
+
+      result =
+        RedirectParams.build(
+          meeting_type(),
+          meeting(),
+          booker(%{
+            custom_fields_snapshot: [
+              %{"id" => "q1", "type" => "short_text"},
+              %{"id" => "q2", "type" => "short_text"}
+            ],
+            custom_field_answers: %{"q1" => latin, "q2" => cyrillic}
+          })
+        )
+
+      assert query(result)["answer_1"] == String.duplicate("a", 500)
+      assert query(result)["answer_2"] == String.duplicate("ї", 83)
+      assert result.data.answers == [latin, cyrillic]
+    end
   end
 
   describe "without a redirect address" do
