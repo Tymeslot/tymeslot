@@ -110,6 +110,11 @@ defmodule Tymeslot.Workers.VideoSync.Target do
     Logger.info("Provider video room already gone, nothing left to update", target.log)
   end
 
+  @doc "Records that an update has reached the room."
+  @spec reached(t()) :: :ok
+  def reached(%{kind: :meeting, record: meeting}), do: VideoRoomReplacement.room_found(meeting)
+  def reached(_target), do: :ok
+
   @doc "Lets go of a room its provider no longer has."
   @spec clear(t()) :: :ok | {:error, term()}
   # The booking's join links are dead and go with the room. Its calendar event

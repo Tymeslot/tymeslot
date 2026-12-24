@@ -400,6 +400,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
         changeset =
           integration
           |> VideoIntegrationSchema.changeset(attrs)
+          |> VideoIntegrationSchema.stamp_account_change()
           |> clear_reauth()
 
         case Repo.update(changeset) do

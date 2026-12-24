@@ -137,15 +137,23 @@ defmodule Tymeslot.Emails.EmailService.IntegrationEmails do
   end
 
   @doc """
-  Asks the host of `meeting`, which moved, to look at its video meeting,
-  which the account they have connected now does not hold.
+  Asks the host `user` to look at the video meetings of `meetings`, which
+  were not found on the `provider` account they have connected.
   """
-  @spec send_video_room_out_of_reach(map()) :: {:ok, any()} | {:error, any()}
-  def send_video_room_out_of_reach(meeting) do
-    Logger.info("Sending video room out of reach notification", meeting_id: meeting.id)
+  @spec send_video_room_out_of_reach(
+          Tymeslot.Emails.EmailService.user_map(),
+          String.t(),
+          [map(), ...]
+        ) :: {:ok, any()} | {:error, any()}
+  def send_video_room_out_of_reach(user, provider, meetings) do
+    Logger.info("Sending video room out of reach notification",
+      user_id: user.id,
+      provider: provider,
+      count: length(meetings)
+    )
 
-    meeting
-    |> VideoRoomOutOfReach.render()
+    user
+    |> VideoRoomOutOfReach.render(provider, meetings)
     |> Delivery.deliver()
   end
 

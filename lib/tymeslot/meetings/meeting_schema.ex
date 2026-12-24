@@ -70,6 +70,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           attendee_video_url: String.t() | nil,
           video_room_enabled: boolean(),
           video_room_created_at: DateTime.t() | nil,
+          video_room_not_found_at: DateTime.t() | nil,
           video_room_expires_at: DateTime.t() | nil,
           reminder_time: String.t() | nil,
           default_reminder_time: String.t() | nil,
@@ -257,6 +258,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:attendee_video_url, :string)
     field(:video_room_enabled, :boolean, default: false)
     field(:video_room_created_at, :utc_datetime)
+    # Set until the host has been asked about it (`UnreachedRoomQueries`).
+    field(:video_room_not_found_at, :utc_datetime)
     field(:video_room_expires_at, :utc_datetime)
 
     # Reminder settings
@@ -461,6 +464,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :attendee_video_url,
     :video_room_enabled,
     :video_room_created_at,
+    :video_room_not_found_at,
     :video_room_expires_at,
     :reminder_time,
     :default_reminder_time,

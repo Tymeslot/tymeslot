@@ -12,12 +12,18 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   holds for a booking already under way too: its people are looking for the
   room then. One that is over or was called off is left alone.
 
-  Only the integration that made the room can say it is gone. Once that one is
-  disconnected the booking names none, and the update goes through whichever
-  the host has connected for the same provider
-  (`Tymeslot.Integrations.Video.IntegrationResolver`), perhaps on another
-  account, which answers "not found" for a room that is still there. The
-  room and its link are then kept, and the host is asked to look.
+  Only the account that made the room can say it is gone. Another one answers
+  "not found" for a room that is still there, and may be the one asked:
+
+    * once the room's integration is disconnected the booking names none, and
+      the update goes through whichever the host has connected for the same
+      provider (`Tymeslot.Integrations.Video.IntegrationResolver`);
+    * the integration may have been given another server or account since the
+      room was made
+      (`Tymeslot.Integrations.Video.VideoIntegrationSchema.stamp_account_change/1`).
+
+  The room and its link are then kept, and the host is asked to look
+  (`ask_host/1`).
   """
 
   require Logger
@@ -25,7 +31,9 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings.{MeetingQueries, MeetingSchema, MeetingState}
+  alias Tymeslot.Meetings.UnreachedRoomQueries
   alias Tymeslot.Meetings.VideoRoomAttachment
   alias Tymeslot.Repo
   alias Tymeslot.Workers.VideoRoomWorker
@@ -44,31 +52,57 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   booking as it was, for the job to try again.
   """
   @spec room_not_found(MeetingSchema.t(), pos_integer()) :: :ok | {:error, term()}
-  def room_not_found(%MeetingSchema{video_integration_id: id} = meeting, id), do: replace(meeting)
+  def room_not_found(%MeetingSchema{video_integration_id: id} = meeting, id) do
+    if made_before_account_change?(meeting), do: ask_host(meeting), else: replace(meeting)
+  end
 
-  def room_not_found(%MeetingSchema{} = meeting, _other_integration_id) do
-    if out_of_reach?(meeting) do
-      Logger.warning(
-        "Booking's video room not found on the account connected now, telling the host",
+  def room_not_found(%MeetingSchema{} = meeting, _other_integration_id), do: ask_host(meeting)
+
+  @doc """
+  Keeps the room of `meeting`, which was not found but may well exist, and has
+  the host asked to look at it. One email asks about every booking of theirs
+  in this position, since an integration given another account is so for all
+  of its rooms at once. A booking that is over, was called off or has another
+  room by now is left alone.
+  """
+  @spec ask_host(MeetingSchema.t()) :: :ok | {:error, term()}
+  def ask_host(%MeetingSchema{video_room_id: room_id} = meeting) when is_binary(room_id) do
+    if standing?(meeting) and UnreachedRoomQueries.mark(meeting.id, room_id) do
+      Logger.warning("Booking's video room not found where it was looked for, asking the host",
         meeting_id: meeting.id
       )
 
-      EmailScheduler.schedule_video_room_out_of_reach(meeting.id)
+      EmailScheduler.schedule_video_room_out_of_reach(
+        meeting.organizer_user_id,
+        meeting.video_provider
+      )
     else
       :ok
     end
   end
 
   @doc """
-  Whether `meeting` still stands and holds a room made on an integration
-  that has been disconnected since.
+  Withdraws the question to the host about the room of `meeting`, which an
+  update has just reached.
   """
-  @spec out_of_reach?(MeetingSchema.t()) :: boolean()
-  def out_of_reach?(%MeetingSchema{video_room_id: room_id, video_integration_id: nil} = meeting)
-      when is_binary(room_id),
-      do: standing?(meeting)
+  @spec room_found(MeetingSchema.t()) :: :ok
+  def room_found(%MeetingSchema{video_room_not_found_at: nil}), do: :ok
+  def room_found(%MeetingSchema{} = meeting), do: UnreachedRoomQueries.clear([meeting])
 
-  def out_of_reach?(%MeetingSchema{}), do: false
+  # A room with no time of making is older than the column recording it.
+  defp made_before_account_change?(meeting) do
+    case Video.fetch_integration_for_user(
+           meeting.video_integration_id,
+           meeting.organizer_user_id
+         ) do
+      {:ok, %{account_changed_at: %DateTime{} = changed_at}} ->
+        is_nil(meeting.video_room_created_at) or
+          not DateTime.after?(meeting.video_room_created_at, changed_at)
+
+      _never_changed_or_gone ->
+        false
+    end
+  end
 
   # The row is locked and compared, as the booking may have moved to another
   # location, or been given a newer room, since the request that found this
@@ -157,7 +191,9 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
     error
   end
 
-  defp standing?(meeting) do
+  @doc "Whether `meeting` is still to take place or under way."
+  @spec standing?(MeetingSchema.t()) :: boolean()
+  def standing?(%MeetingSchema{} = meeting) do
     not MeetingState.terminal?(meeting) and not MeetingState.released_status?(meeting.status) and
       DateTime.after?(meeting.end_time, Clock.utc_now())
   end

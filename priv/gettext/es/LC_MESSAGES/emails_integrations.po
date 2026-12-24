@@ -731,7 +731,9 @@ msgstr "Abre tu calendario y elimina el evento si todavía está ahí. Si la res
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "A video meeting to check"
-msgstr "Hay que revisar una videollamada"
+msgid_plural "%{count} video meetings to check"
+msgstr[0] "Hay que revisar una videollamada"
+msgstr[1] "Hay que revisar %{count} videollamadas"
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
@@ -745,25 +747,53 @@ msgstr "Si no funciona, envía tú otro enlace a tus asistentes."
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
-msgid "If the link works, set the meeting to the new time in %{provider}."
-msgstr "Si el enlace funciona, cambia la reunión al nuevo horario en %{provider}."
-
-#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
-#, elixir-autogen, elixir-format
 msgid "Open the booking and try its video link."
-msgstr "Abre la reserva y prueba su enlace de video."
-
-#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
-#, elixir-autogen, elixir-format
-msgid "The booking \"%{title}\" moved to a new time, but its video meeting is not on the %{provider} account you have connected now, so Tymeslot could not move it."
-msgstr "La reserva «%{title}» cambió de horario, pero su videollamada no está en la cuenta de %{provider} que tienes conectada ahora, así que Tymeslot no pudo cambiarla."
+msgid_plural "Open each booking and try its video link."
+msgstr[0] "Abre la reserva y prueba su enlace de video."
+msgstr[1] "Abre cada reserva y prueba su enlace de video."
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "The booking itself is up to date in Tymeslot. Only its video meeting needs a look."
-msgstr "La reserva en Tymeslot está al día. Solo hay que revisar su videollamada."
+msgid_plural "The bookings themselves are up to date in Tymeslot. Only their video meetings need a look."
+msgstr[0] "La reserva en Tymeslot está al día. Solo hay que revisar su videollamada."
+msgstr[1] "Las reservas en Tymeslot están al día. Solo hay que revisar sus videollamadas."
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
-msgid "The video meeting was made before you disconnected %{provider}. If it is on another account, its link still works but the meeting may show the old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
-msgstr "La videollamada se creó antes de que desconectaras %{provider}. Si está en otra cuenta, su enlace sigue funcionando, pero puede que la reunión muestre el horario anterior. Si se eliminó, el enlace que tienen tus asistentes ya no funciona. Tymeslot no puede saber cuál es el caso y no les escribió al respecto."
+msgid "%{count} more booking"
+msgid_plural "%{count} more bookings"
+msgstr[0] "%{count} reserva más"
+msgstr[1] "%{count} reservas más"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Check the video link of %{count} booking"
+msgid_plural "Check the video links of %{count} bookings"
+msgstr[0] "Revisa el enlace de video de %{count} reserva"
+msgstr[1] "Revisa los enlaces de video de %{count} reservas"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If a meeting is on another account or calendar, its link still works but the meeting may show an old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
+msgstr "Si una videollamada está en otra cuenta o en otro calendario, su enlace sigue funcionando, pero puede que la videollamada todavía muestre un horario anterior. Si se eliminó, el enlace que tienen tus asistentes ya no funciona. Tymeslot no puede saber cuál de los dos casos es y no les escribió al respecto."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "If the link works, check in %{provider} that the meeting is at the time of the booking."
+msgstr "Si el enlace funciona, comprueba en %{provider} que el horario de la videollamada coincida con el de la reserva."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Open your bookings"
+msgstr "Abrir tus reservas"
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot did not find the video meeting of the booking \"%{title}\" on the %{provider} account you have connected, so it cannot keep the meeting up to date."
+msgstr "Tymeslot no encontró la videollamada de la reserva «%{title}» en la cuenta de %{provider} que tienes conectada, así que no puede mantener la videollamada al día."
+
+#: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot did not find the video meetings of these bookings on the %{provider} account you have connected, so it cannot keep the meetings up to date:"
+msgstr "Tymeslot no encontró las videollamadas de estas reservas en la cuenta de %{provider} que tienes conectada, así que no puede mantenerlas al día:"

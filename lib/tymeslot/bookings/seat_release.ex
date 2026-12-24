@@ -476,6 +476,7 @@ defmodule Tymeslot.Bookings.SeatRelease do
       attendee_video_url: nil,
       video_room_enabled: false,
       video_room_created_at: nil,
+      video_room_not_found_at: nil,
       video_room_expires_at: nil
     ]
 

@@ -440,7 +440,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   defp handle_result(:ok, action, target, _job) when action in @removals,
     do: Target.clear(target)
 
-  defp handle_result(:ok, _action, _target, _job), do: :ok
+  defp handle_result(:ok, _action, target, _job), do: Target.reached(target)
 
   # The integration's OAuth grant lacks the scope this action needs, or the
   # provider refused the stored credentials. Only the user reconnecting can fix

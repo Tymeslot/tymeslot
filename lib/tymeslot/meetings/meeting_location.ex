@@ -27,6 +27,7 @@ defmodule Tymeslot.Meetings.MeetingLocation do
     do: %{
       video_room_id: nil,
       video_room_enabled: false,
+      video_room_not_found_at: nil,
       organizer_video_url: nil,
       attendee_video_url: nil,
       meeting_url: nil,

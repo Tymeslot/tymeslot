@@ -26,12 +26,13 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   Each send is claimed on the job (`DeliveryClaims`), so a retry writes only
   to whoever was missed.
 
-  Also here is the one email about a link that goes to the host: that of a
-  room which could not be found (`handle_video_room_out_of_reach/1`).
+  Also here is the one email about links that goes to the host: that of the
+  rooms which could not be found (`handle_video_room_out_of_reach/1`).
   """
 
   require Logger
 
+  alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Clock
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Infrastructure.Config
@@ -44,6 +45,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Recipient
+  alias Tymeslot.Meetings.UnreachedRoomQueries
   alias Tymeslot.Meetings.VideoRoomReplacement
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
@@ -57,7 +59,8 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   @slot_void "Meeting time no longer holds"
   @meeting_over "Meeting already over"
   @room_gone "Meeting no longer has a video room"
-  @room_settled "Meeting's video room no longer needs a look"
+  @room_settled "No video room needs a look any more"
+  @host_gone "Host not found"
 
   # An email job takes seconds. One still marked as running long after has
   # died with its node, and is not waited for.
@@ -66,7 +69,8 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
 
   @impl Handler
   def expected_discard?(reason),
-    do: reason in [@not_confirmed, @slot_void, @meeting_over, @room_gone, @room_settled]
+    do:
+      reason in [@not_confirmed, @slot_void, @meeting_over, @room_gone, @room_settled, @host_gone]
 
   @doc """
   Sends the link, unless the meeting has been called off, is over, or has
@@ -82,21 +86,42 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   end
 
   @doc """
-  Asks the host to look at the video meeting of a booking that moved, which
-  the account they have connected now does not hold. Dropped once the booking
-  is over or called off, or its room is no longer that one.
+  Asks the host to look at the video meetings of `provider` that were not
+  found, in one email. A booking that is over or called off by now, or whose
+  room was found or let go of since, is left out, and with none left there is
+  no email.
   """
   @spec handle_video_room_out_of_reach(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_video_room_out_of_reach(%{"meeting_id" => meeting_id}) do
-    MeetingEmails.with_meeting(meeting_id, "video room out of reach", fn meeting ->
-      if VideoRoomReplacement.out_of_reach?(meeting) do
-        with {:ok, _sent} <- Config.email_service_module().send_video_room_out_of_reach(meeting),
-             do: :ok
-      else
-        {:discard, @room_settled}
-      end
-    end)
+  def handle_video_room_out_of_reach(%{"user_id" => user_id, "provider" => provider}) do
+    marked = UnreachedRoomQueries.list(user_id, provider)
+
+    with {:ok, meetings} <- still_standing(marked),
+         {:ok, user} <- host(user_id),
+         :ok <- ask_host(user, provider, meetings) do
+      UnreachedRoomQueries.clear(marked)
+    end
+  end
+
+  defp still_standing(marked) do
+    case Enum.filter(marked, &VideoRoomReplacement.standing?/1) do
+      [] -> {:discard, @room_settled}
+      meetings -> {:ok, meetings}
+    end
+  end
+
+  defp host(user_id) do
+    case UserQueries.get_user(user_id) do
+      {:ok, user} -> {:ok, user}
+      {:error, :not_found} -> {:discard, @host_gone}
+    end
+  end
+
+  defp ask_host(user, provider, meetings) do
+    case Config.email_service_module().send_video_room_out_of_reach(user, provider, meetings) do
+      {:ok, _sent} -> :ok
+      {:error, reason} -> DeliveryOutcome.from_error(reason, "Failed to send notification")
+    end
   end
 
   # The job is inserted as the room is attached, so an email job that began

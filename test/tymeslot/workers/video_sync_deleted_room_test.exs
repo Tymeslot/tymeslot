@@ -201,22 +201,27 @@ defmodule Tymeslot.Workers.VideoSyncDeletedRoomTest do
       assert kept.meeting_url == @old_link
       refute_enqueued(worker: VideoRoomWorker)
 
-      emails = deliver_emails()
+      emails = deliver_emails(with_scheduled: true)
       assert Map.keys(emails) == [meeting.organizer_email]
       assert [email] = emails[meeting.organizer_email]
       assert email.subject =~ "Check the video link of"
-      assert email.text_body =~ "not on the Zoom account you have connected now"
+      assert email.text_body =~ "on the Zoom account you have connected"
       assert email.text_body =~ "meeting=#{meeting.id}"
     end
 
-    test "asks the host once, however often it moves in a day", %{meeting: meeting} do
-      expect(HTTPClientMock, :request, 2, fn :patch, _url, _body, _headers, _opts ->
+    test "asks the host once about moves that follow one another, and again about a later one",
+         %{meeting: meeting} do
+      expect(HTTPClientMock, :request, 3, fn :patch, _url, _body, _headers, _opts ->
         not_found()
       end)
 
       assert :ok = sync(meeting)
       assert :ok = sync(meeting)
       assert [_once] = host_jobs()
+      assert [_email] = deliver_emails(with_scheduled: true)[meeting.organizer_email]
+
+      assert :ok = sync(meeting)
+      assert [_again] = host_jobs()
     end
 
     test "drops the email once the booking is called off", %{meeting: meeting} do
@@ -226,7 +231,7 @@ defmodule Tymeslot.Workers.VideoSyncDeletedRoomTest do
 
       assert [job] = host_jobs()
 
-      assert {:discard, "Meeting's video room no longer needs a look"} =
+      assert {:discard, "No video room needs a look any more"} =
                perform_job(EmailWorker, job.args)
 
       assert received_emails() == %{}
@@ -303,8 +308,8 @@ defmodule Tymeslot.Workers.VideoSyncDeletedRoomTest do
     do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_video_room_out_of_reach"})
 
   # Runs the queued email jobs and answers what they sent, by recipient.
-  defp deliver_emails do
-    Oban.drain_queue(queue: :emails)
+  defp deliver_emails(opts \\ []) do
+    Oban.drain_queue([queue: :emails] ++ opts)
     received_emails()
   end
 

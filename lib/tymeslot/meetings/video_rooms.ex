@@ -361,7 +361,8 @@ defmodule Tymeslot.Meetings.VideoRooms do
          video_room_id: room_id,
          video_provider: provider_string(meeting_context.provider_type),
          video_room_enabled: true,
-         video_room_created_at: DateTime.utc_now()
+         video_room_created_at: DateTime.utc_now(),
+         video_room_not_found_at: nil
        })}
     end
   end

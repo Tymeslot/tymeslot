@@ -243,7 +243,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_video_room_creation_error_notification(user_id, integration_id, code),
     to: IntegrationScheduler
 
-  defdelegate schedule_video_room_out_of_reach(meeting_id), to: IntegrationScheduler
+  defdelegate schedule_video_room_out_of_reach(user_id, provider), to: IntegrationScheduler
 
   defdelegate schedule_calendars_removed_notification(user_id, integration_id, calendar_names),
     to: IntegrationScheduler

@@ -11,6 +11,9 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   # Two syncs, a quarter of an hour apart, and a margin for them to run.
   @unreadable_calendar_wait_seconds 35 * 60
 
+  # Long enough for a reconnected integration's jobs to follow one another.
+  @out_of_reach_wait_seconds 10 * 60
+
   @type entity_with_id :: %{required(:id) => pos_integer(), optional(atom()) => term()}
 
   @doc """
@@ -221,20 +224,30 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   end
 
   @doc """
-  Schedules the email asking a booking's host to look at its video meeting,
-  which the account they have connected now does not hold
-  (`Tymeslot.Meetings.VideoRoomReplacement`). Once a day for a booking at
-  most, however often it moves.
+  Schedules the email asking a host to look at the video meetings of
+  `provider` that were not found (`Tymeslot.Meetings.VideoRoomReplacement`).
+
+  The email lists them as it is sent, #{div(@out_of_reach_wait_seconds, 60)} minutes
+  after the last of them came up: an integration given another account has all
+  its bookings' rooms looked for in one run, and the host gets one email about
+  the lot.
   """
-  @spec schedule_video_room_out_of_reach(binary()) :: :ok | {:error, term()}
-  def schedule_video_room_out_of_reach(meeting_id) do
-    %{"action" => "send_video_room_out_of_reach", "meeting_id" => meeting_id}
+  @spec schedule_video_room_out_of_reach(pos_integer(), String.t()) :: :ok | {:error, term()}
+  def schedule_video_room_out_of_reach(user_id, provider) do
+    %{"action" => "send_video_room_out_of_reach", "user_id" => user_id, "provider" => provider}
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      unique: [period: 86_400, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      schedule_in: @out_of_reach_wait_seconds,
+      replace: [scheduled: [:scheduled_at]],
+      unique: [
+        period: :infinity,
+        fields: [:args, :queue],
+        keys: [:action, :user_id, :provider],
+        states: [:available, :scheduled, :retryable]
+      ]
     )
-    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.insert(user_id: user_id, provider: provider)
     |> Helpers.ok()
   end
 

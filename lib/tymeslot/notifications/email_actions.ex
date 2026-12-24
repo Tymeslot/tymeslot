@@ -219,7 +219,7 @@ defmodule Tymeslot.Notifications.EmailActions do
       {["user_id", "integration_id", "error_code"],
        {IntegrationEmails, :handle_video_room_creation_error_notification}},
     "send_video_room_out_of_reach" =>
-      {["meeting_id"], {VideoLinkEmails, :handle_video_room_out_of_reach}},
+      {["user_id", "provider"], {VideoLinkEmails, :handle_video_room_out_of_reach}},
     "send_calendars_removed_notification" =>
       {["user_id", "integration_id", "calendar_names"],
        {IntegrationEmails, :handle_calendars_removed_notification}},
