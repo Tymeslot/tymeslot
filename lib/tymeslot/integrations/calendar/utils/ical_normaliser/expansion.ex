@@ -1,4 +1,16 @@
 defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
+  # Room for 130 daily or 900 weekly series without an end in a subscribed
+  # feed, whose series are expanded furthest ahead (`Sync.booking_window/1`).
+  @max_occurrences 150_000
+
+  # Room for four CalDAV series of every working day with 200 occurrences edited
+  # one by one each, whose documents of 640 KB every occurrence is stored with,
+  # or nine with 100.
+  @max_stored_bytes 2_000_000_000
+
+  # A date as it is stored, in a row's exceptions and in its metadata.
+  @stored_date_bytes 25
+
   @moduledoc """
   Recurrence expansion for `Tymeslot.Integrations.Calendar.ICalNormaliser`:
   turns a batch as `Tymeslot.Integrations.Calendar.ICalParser` emits it into
@@ -19,17 +31,28 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       every generated occurrence and on every override (keyed by the slot its
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
 
-  The markers are internal: `marker_keys/0` lists them so a consumer can drop
-  them before anything is stored or handed on.
+  The markers are internal, and nothing that is stored or handed on carries
+  them.
+
+  ## Budget
+
+  A series is a few lines however often it repeats, and every occurrence of it
+  is an event of its own to hold and to store. A small calendar can so be
+  written to grow to any size, and one batch is bounded in both:
+
+    * its series may come to #{@max_occurrences} occurrences. The occurrences of
+      a series share all it says in memory, so each takes about the same;
+    * its events may come to #{div(@max_stored_bytes, 1_000_000_000)} GB once stored. Every row is stored with
+      all its event says, and with the whole document of its CalDAV resource.
+
+  A batch past either is refused whole as `:response_too_large`, at the series
+  that crosses it, before the rest are expanded: a shortened one would leave
+  busy hours open for booking.
   """
 
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
 
   @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix]
-
-  @doc "The marker keys `expand_all/3` may add to a raw event map."
-  @spec marker_keys() :: [atom()]
-  def marker_keys, do: @expansion_keys
 
   @doc """
   Expands `raw_events`, a batch as `ICalParser` emits it, into the events that
@@ -41,13 +64,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   so the live check and the cache agree on when a recurring event takes place.
   Each occurrence keeps the master's fields with `start_time` and `end_time`
   set to its own times (in UTC when timed); overrides and one-off events pass
-  through as they are.
+  through as they are. A batch over the budget is refused as by
+  `expand_all/3`.
   """
-  @spec expand_occurrences([map()], DateTime.t(), DateTime.t()) :: [map()]
+  @spec expand_occurrences([map()], DateTime.t(), DateTime.t()) ::
+          {:ok, [map()]} | {:error, :response_too_large}
   def expand_occurrences(raw_events, range_start, range_end) do
-    raw_events
-    |> expand_all(range_start, range_end)
-    |> Enum.map(&with_occurrence_times/1)
+    with {:ok, events} <- expand_all(raw_events, range_start, range_end),
+         do: {:ok, Enum.map(events, &with_occurrence_times/1)}
   end
 
   defp with_occurrence_times(%{_recurring: true} = raw) do
@@ -70,13 +94,62 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   generated occurrence of a series carries `_recurring`, `_occ_start`,
   `_occ_end` and `_uid_suffix`; an override carries `_uid_suffix` only; a
   one-off event passes through unmarked.
+
+  Answers `{:error, :response_too_large}` for a batch over the budget (see the
+  moduledoc).
   """
-  @spec expand_all([map()], DateTime.t(), DateTime.t()) :: [map()]
+  @spec expand_all([map()], DateTime.t(), DateTime.t()) ::
+          {:ok, [map()]} | {:error, :response_too_large}
   def expand_all(raw_events, range_start, range_end) do
+    with {:ok, expanded} <- expand_each(raw_events, range_start, range_end),
+         do: {:ok, for({raw, marks} <- expanded, mark <- marks, do: Map.merge(raw, mark))}
+  end
+
+  @doc """
+  As `expand_all/3`, with the occurrences of each event kept beside it: the
+  raw map once, and for each of its occurrences the markers to merge into it.
+  For a reader that works out what the occurrences have in common only once.
+  """
+  @spec expand_each([map()], DateTime.t(), DateTime.t()) ::
+          {:ok, [{map(), [map()]}]} | {:error, :response_too_large}
+  def expand_each(raw_events, range_start, range_end) do
     series_zones = index_series_zones(raw_events)
     overrides = index_overrides(raw_events, series_zones)
 
-    Enum.flat_map(raw_events, &expand_event(&1, range_start, range_end, overrides, series_zones))
+    within_budget(raw_events, &expand_event(&1, range_start, range_end, overrides, series_zones))
+  end
+
+  defp within_budget(raw_events, expand) do
+    expanded =
+      Enum.reduce_while(
+        raw_events,
+        {[], @max_occurrences, @max_stored_bytes},
+        fn raw, {expanded, occurrences_left, bytes_left} ->
+          marks = expand.(raw)
+          occurrences_left = occurrences_left - Enum.count(marks, &is_map_key(&1, :_recurring))
+          bytes_left = bytes_left - length(marks) * stored_bytes(raw)
+
+          if occurrences_left < 0 or bytes_left < 0,
+            do: {:halt, :over_budget},
+            else: {:cont, {[{raw, marks} | expanded], occurrences_left, bytes_left}}
+        end
+      )
+
+    case expanded do
+      :over_budget -> {:error, :response_too_large}
+      {events, _occurrences_left, _bytes_left} -> {:ok, Enum.reverse(events)}
+    end
+  end
+
+  # About what one row of `raw` takes: what the event says, in the row's columns
+  # and again in its metadata, and the document it came in.
+  defp stored_bytes(raw) do
+    {document, said} = Map.pop(raw, :raw_ical)
+    {dates, said} = Map.split(said, [:exdates, :rdates])
+    dates = dates |> Map.values() |> Enum.sum_by(&length(List.wrap(&1)))
+
+    byte_size(document || "") +
+      2 * (:erlang.external_size(said) + dates * @stored_date_bytes)
   end
 
   # A recurring event's CalDAV resource holds the master VEVENT plus one VEVENT
@@ -123,6 +196,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp override_key(raw, series_zones),
     do: occurrence_key(raw[:recurrence_id], Map.get(series_zones, raw[:uid], raw[:timezone]))
 
+  # The markers of each occurrence of `raw` in the range.
   defp expand_event(raw, range_start, range_end, overrides, series_zones) do
     rrule = raw[:rrule] || raw[:recurrence_rule]
 
@@ -134,13 +208,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         # occurrence it stands in for, and suffixing from it would file the row
         # beside that occurrence instead of over it. Its timing, summary and
         # the rest still come from its own properties.
-        [Map.put(raw, :_uid_suffix, override_key(raw, series_zones) || own_suffix(raw))]
+        [%{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)}]
 
       rrule && rrule != "" ->
         expand_series(raw, rrule, range_start, range_end, overrides)
 
       true ->
-        [raw]
+        [%{}]
     end
   end
 
@@ -163,11 +237,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       MapSet.member?(overrides, {raw[:uid], suffix})
     end)
     |> Enum.map(fn {occurrence, suffix} ->
-      raw
-      |> Map.put(:_occ_start, occurrence.start_time)
-      |> Map.put(:_occ_end, occurrence.end_time)
-      |> Map.put(:_recurring, true)
-      |> Map.put(:_uid_suffix, suffix)
+      %{
+        _occ_start: occurrence.start_time,
+        _occ_end: occurrence.end_time,
+        _recurring: true,
+        _uid_suffix: suffix
+      }
     end)
   end
 

@@ -32,8 +32,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   the destination first and deletes it at the source only once the
   destination has accepted it, so a failed create leaves the organiser where
   they started. A writer is handed the transfer (`t:transfer/0`) and answers
-  `{:error, reason}` when nothing was written, or `{:ok, written}`
-  (`t:written/0`) once the destination holds the series:
+  `{:error, reason}` when nothing was written, `{:error, {:unconfirmed,
+  reason}}` when the destination never said whether it stored the copy
+  (CalDAV only), or `{:ok, written}` (`t:written/0`) once the destination
+  holds the series:
 
     * `:uid`, the new series' iCalendar UID, which its occurrences are cached
       under once the destination is synced.
@@ -78,6 +80,10 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
 
   A writer can be handed to `move/4` as its `:writer` option, which is how
   the steps after the write are exercised on their own.
+
+  An unconfirmed copy leaves the source and its cached rows as they were. A
+  sync of the destination is requested, so that a copy it did store shows on
+  the grid, where the organiser can delete it.
 
   ## After the write
 
@@ -218,7 +224,8 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   Returns what `EventMove.move_event/3` returns for a one-off event:
   `{:ok, %{uid: uid, integration_id: id}}`, with `source: :left_behind` when
   the original could not be deleted, or `{:error, reason}` with nothing
-  written (see the moduledoc for the refusals).
+  written (see the moduledoc for the refusals), except that after
+  `{:error, {:unconfirmed, reason}}` a copy may turn up on the destination.
 
   `opts` takes `:writer`, a function of the family and the transfer that
   answers as a writer does (see *The writers*), in place of the family's
@@ -248,6 +255,13 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
              calendar_id: calendar_id
            }) do
       settle(user_id, stored, integration, written)
+    else
+      {:error, {:unconfirmed, _reason}} = unconfirmed ->
+        SeriesEdit.request_sync(integration.provider, integration.id)
+        unconfirmed
+
+      refused ->
+        refused
     end
   end
 

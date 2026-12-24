@@ -317,6 +317,12 @@ defmodule Tymeslot.Meetings do
     to: MeetingListQueries,
     as: :list_ids_for_organizer
 
+  @doc "Locks `user_id`'s active one-to-one meetings until the caller's transaction ends."
+  @spec lock_active_meetings_for_organizer(integer()) :: :ok
+  defdelegate lock_active_meetings_for_organizer(user_id),
+    to: MeetingQueries,
+    as: :lock_active_for_organizer
+
   @doc """
   How many booking requests this organiser has not yet answered, a series
   request counted once; drives the dashboard's Requests tab badge.

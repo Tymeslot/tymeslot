@@ -56,7 +56,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
         end
       end)
 
-      assert {:ok, [_first, _second], validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, document, validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, [_first, _second]} = Feed.parse(document)
       assert_received {:conditions, []}
 
       assert :not_modified = Feed.fetch_if_changed(@feed, validator)
@@ -70,11 +71,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
 
     test "takes the same body again for an unchanged feed, and another one for a changed feed" do
       stub_ics(@ics)
-      assert {:ok, _events, validator} = Feed.fetch_if_changed(@feed, nil)
+      assert {:ok, _document, validator} = Feed.fetch_if_changed(@feed, nil)
       assert :not_modified = Feed.fetch_if_changed(@feed, validator)
 
       stub_ics(String.replace(@ics, "Retro", "Review"))
-      assert {:ok, events, changed} = Feed.fetch_if_changed(@feed, validator)
+      assert {:ok, document, changed} = Feed.fetch_if_changed(@feed, validator)
+      assert {:ok, events} = Feed.parse(document)
       assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Review"]
       assert changed != validator
     end

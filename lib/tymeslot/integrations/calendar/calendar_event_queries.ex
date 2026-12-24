@@ -166,7 +166,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventQueries do
   read no busy intervals is judged against the busy rows it is about to
   replace, not against the item rows it is not touching; scoped to a
   calendar, a read answering for that calendar alone is judged against its
-  rows alone.
+  rows alone. With `synced_since` a time, only rows read from the provider
+  since then count.
   """
   @spec any_in_range?(
           integer(),
@@ -175,14 +176,42 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventQueries do
           | {:role_except_calendars, String.t(), [String.t()]}
           | nil,
           DateTime.t(),
-          DateTime.t()
+          DateTime.t(),
+          DateTime.t() | nil
         ) :: boolean()
-  def any_in_range?(calendar_integration_id, scope, range_start, range_end) do
+  def any_in_range?(calendar_integration_id, scope, range_start, range_end, synced_since \\ nil) do
     ProviderCalendarEventSchema
     |> where([e], e.calendar_integration_id == ^calendar_integration_id)
     |> where_scope(scope)
+    |> where_synced_since(synced_since)
     |> ProviderCalendarEventQueries.where_overlapping_range(range_start, range_end)
     |> Repo.exists?()
+  end
+
+  defp where_synced_since(query, nil), do: query
+  defp where_synced_since(query, since), do: where(query, [e], e.synced_at >= ^since)
+
+  @doc """
+  When the cached events among `uids` that name no zone of their own take
+  place, by uid, with the timezone they were read in.
+  """
+  @spec floating_timings(integer(), [String.t()]) :: %{
+          String.t() => %{
+            start_at: DateTime.t(),
+            end_at: DateTime.t() | nil,
+            timezone: String.t() | nil
+          }
+        }
+  def floating_timings(_calendar_integration_id, []), do: %{}
+
+  def floating_timings(calendar_integration_id, uids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid in ^uids)
+    |> where([e], not is_nil(e.start_at))
+    |> where([e], fragment("?->>'floating' = 'true'", e.provider_metadata))
+    |> select([e], {e.uid, %{start_at: e.start_at, end_at: e.end_at, timezone: e.timezone}})
+    |> Repo.all()
+    |> Map.new()
   end
 
   defp where_scope(query, nil), do: query

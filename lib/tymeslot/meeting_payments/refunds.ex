@@ -44,7 +44,7 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   # (`request_remaining_refund/2`).
   @held_by_dispute "under_dispute"
 
-  # How long the provider call of `refund_now/4` may take: someone waits on it.
+  # How long the provider call of `execute_now/1` may take: someone waits on it.
   @interactive_deadline_ms 10_000
 
   # A requested refund's safety job runs this long after the request, by
@@ -106,7 +106,8 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   refundable balance (`refundable_remaining_cents/1`). An amount over it is
   `:refund_in_progress` while other refunds are pending, else
   `:invalid_amount`. A missing charge id is no refusal here: the attempt
-  backfills it.
+  backfills it. A refusal has written nothing, so it leaves the caller's
+  transaction as it was, for the caller to commit or roll back.
 
   Raises, rolling the transaction back, when the refund or its job cannot
   be inserted: the checks above leave nothing the row's constraints refuse,
@@ -134,16 +135,15 @@ defmodule Tymeslot.MeetingPayments.Refunds do
         enqueue_now: false
       ])
 
-    Repo.transaction(fn ->
-      with {:ok, locked} <- lock(payment.id, opts[:host_user_id]),
-           :ok <- refusal(locked),
-           :ok <- requestable(locked, amount_cents, RefundQueries.pending_cents(locked.id)),
-           {:ok, refund} <- insert_request(locked, amount_cents, source, opts) do
-        refund
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    {:ok, result} =
+      Repo.transaction(fn ->
+        with {:ok, locked} <- lock(payment.id, opts[:host_user_id]),
+             :ok <- refusal(locked),
+             :ok <- requestable(locked, amount_cents, RefundQueries.pending_cents(locked.id)),
+             do: insert_request(locked, amount_cents, source, opts)
+      end)
+
+    result
   end
 
   @doc """
@@ -158,10 +158,9 @@ defmodule Tymeslot.MeetingPayments.Refunds do
   the provider, which refuses to refund a disputed charge: that is the row an attempt
   leaves when the dispute opens after the refund was recorded, so whichever
   came first, the dispute's close finds the refund was owed
-  (`Webhooks.DisputeClosed`). All of this is checked before
-  `request_refund/4`, whose refusal would abort a transaction the caller
-  holds, so `payment` must be current (as under its row lock); its pending
-  refunds are read afresh.
+  (`Webhooks.DisputeClosed`). All of this is decided from `payment`, so it
+  must be current (as under its row lock); its pending refunds are read
+  afresh.
 
   `host_user_id:`, when given, is recorded as who asked, as
   `request_refund/4` records it. `at_most:` caps the refund, in cents, for an
@@ -201,6 +200,44 @@ defmodule Tymeslot.MeetingPayments.Refunds do
         host_user_id: host_user_id,
         at_most: at_most.(payment)
       )
+    end
+  end
+
+  @doc """
+  Locks the payment `payment_id` and records a refund of whatever it has
+  left (`request_remaining_refund/3`), owed by the release of the held
+  request it paid for: nobody asked for it, so no host is recorded.
+
+  `{:ok, :none}` is a payment with nothing left to refund, or one under
+  dispute: its close refunds a request released unapproved, which it tells
+  by the meeting, so no held-back refund is recorded.
+  `{:refused, reason, cents}` is one that can no longer be refunded, with
+  what the attendee is still owed, for the caller to report once its
+  transaction has committed.
+  """
+  @spec request_release_refund(Ecto.UUID.t()) ::
+          {:ok, RefundSchema.t() | :none}
+          | {:refused, refusal(), pos_integer()}
+          | {:error, refusal()}
+  def request_release_refund(payment_id) do
+    with {:ok, payment} <- lock(payment_id, nil) do
+      case {refusal(payment), refundable_remaining_cents(payment)} do
+        {_refusal, 0} ->
+          {:ok, :none}
+
+        {:ok, _owed} ->
+          request_remaining_refund(payment, :approval_release)
+
+        {{:error, :under_dispute}, _owed} ->
+          Logger.info("Refund of a released request left to its dispute's close",
+            booking_payment_id: payment.id
+          )
+
+          {:ok, :none}
+
+        {{:error, reason}, owed} ->
+          {:refused, reason, owed}
+      end
     end
   end
 
@@ -304,8 +341,15 @@ defmodule Tymeslot.MeetingPayments.Refunds do
           attempt_result()
   def refund_now(payment, amount_cents, source, opts) do
     with {:ok, refund} <- request_refund(payment, amount_cents, source, opts),
-         do: execute(refund, deadline_ms: @interactive_deadline_ms)
+         do: execute_now(refund)
   end
+
+  @doc """
+  Makes the first attempt at a refund just recorded (`execute/2`), outside
+  any transaction, for a caller waiting on the outcome.
+  """
+  @spec execute_now(RefundSchema.t()) :: attempt_result()
+  def execute_now(refund), do: execute(refund, deadline_ms: @interactive_deadline_ms)
 
   defp lock(id, nil), do: BookingPaymentQueries.get_for_update(id)
   defp lock(id, host_user_id), do: BookingPaymentQueries.get_for_update(id, host_user_id)

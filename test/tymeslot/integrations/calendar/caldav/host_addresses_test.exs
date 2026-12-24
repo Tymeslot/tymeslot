@@ -83,13 +83,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.HostAddressesTest do
 
   describe "availability's live read" do
     test "the declined invitation is not busy" do
-      busy =
-        raw_events()
-        |> HostAddresses.mark_declined(["host@example.com"])
-        |> ICalNormaliser.expand_occurrences(~U[2026-11-01 00:00:00Z], ~U[2026-11-10 00:00:00Z])
-        |> Enum.filter(&CalendarEvent.blocking?/1)
+      assert {:ok, [_invitation | _rest] = occurrences} =
+               raw_events()
+               |> HostAddresses.mark_declined(["host@example.com"])
+               |> ICalNormaliser.expand_occurrences(
+                 ~U[2026-11-01 00:00:00Z],
+                 ~U[2026-11-10 00:00:00Z]
+               )
 
-      assert busy == []
+      assert Enum.filter(occurrences, &CalendarEvent.blocking?/1) == []
     end
   end
 

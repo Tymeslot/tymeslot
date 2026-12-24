@@ -172,6 +172,21 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert event.recurrence_exceptions == [~U[2026-11-03 09:00:00Z]]
     end
 
+    test "reads a floating time in the zone the file states for itself, before the given one" do
+      floating = ics([timed("f@x", "Floating", "20261102T100000", "20261102T110000")])
+      stated = &String.replace(floating, "PRODID:", "X-WR-TIMEZONE:#{&1}\r\nPRODID:")
+
+      assert {:ok, %{events: [event]}} =
+               IcsImport.plan(stated.("America/New_York"), "Europe/Berlin")
+
+      assert event.start_time == ~U[2026-11-02 15:00:00Z]
+      assert event.timezone == "America/New_York"
+
+      assert {:ok, %{events: [event]}} = IcsImport.plan(stated.("Mars/Olympus"), "Europe/Berlin")
+      assert event.start_time == ~U[2026-11-02 09:00:00Z]
+      assert event.timezone == "Europe/Berlin"
+    end
+
     test "leaves a UTC time alone whatever zone is given" do
       content = ics([timed("u@x", "UTC", "20261102T100000Z", "20261102T110000Z")])
 

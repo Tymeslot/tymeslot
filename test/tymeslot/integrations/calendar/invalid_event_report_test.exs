@@ -167,9 +167,10 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReportTest do
       assert payload.defaulted == 1
 
       assert payload.sample_events =~
-               "odd-duration (unreadable DURATION, kept with the default length)"
+               "odd-duration (unreadable DURATION or an end before the start, kept with the default length)"
 
-      assert payload.reasons =~ "unreadable DURATION, kept with the default length"
+      assert payload.reasons =~
+               "unreadable DURATION or an end before the start, kept with the default length"
 
       assert AlertTypes.format_message(:invalid_calendar_event, payload) =~
                "2 invalid caldav calendar event(s) skipped, 1 kept with a default duration " <>

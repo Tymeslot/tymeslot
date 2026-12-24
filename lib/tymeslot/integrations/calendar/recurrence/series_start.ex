@@ -21,7 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStart do
   master has not been read) answers `nil`.
   """
 
-  alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesSplit, as: OutlookSeriesSplit
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
@@ -110,9 +110,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStart do
 
   defp iso_date(<<y::binary-size(4), m::binary-size(2), d::binary-size(2)>>), do: "#{y}-#{m}-#{d}"
 
-  # The zone the series' master names, which its keys are wall clocks in.
-  defp series_zone(%{raw_ical: document}) when is_binary(document) do
-    with {:ok, events} <- ICalParser.parse(document),
+  # The zone the series' master is in, which its keys are wall clocks in.
+  defp series_zone(%{raw_ical: document} = row) when is_binary(document) do
+    with {:ok, events} <- FloatingTimes.parse(document, Map.get(row, :timezone)),
          %{timezone: zone} when is_binary(zone) <- Enum.find(events, &master?/1) do
       zone
     else
@@ -172,7 +172,7 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.SeriesStart do
   end
 
   defp caldav_start(%{raw_ical: document} = row) when is_binary(document) do
-    with {:ok, events} <- ICalParser.parse(document),
+    with {:ok, events} <- FloatingTimes.parse(document, Map.get(row, :timezone)),
          %{start_time: start} <- Enum.find(events, &master?/1) do
       fit(start, row)
     else

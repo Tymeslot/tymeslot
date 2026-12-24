@@ -207,6 +207,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   def failure_summary({:error, reason}), do: summarise(reason)
   def failure_summary(_result), do: "unclassified"
 
+  defp summarise({:unconfirmed, reason}), do: summarise(reason)
   defp summarise({:http_error, status, _body}), do: summarise({:http_error, status})
   defp summarise({:http_error, status}) when is_integer(status), do: "HTTP #{status}"
   defp summarise(nil), do: "unclassified"
@@ -227,6 +228,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # A breaker refusal from a nested call says nothing new about the provider,
   # and counting it would let an open breaker keep itself open.
   defp classify_error(:circuit_open), do: :ignore
+
+  # A write that may have been made, judged by what lost its answer.
+  defp classify_error({:unconfirmed, reason}), do: classify_error(reason)
 
   defp classify_error({:http_error, status, _body}), do: classify_status(status)
   defp classify_error({:http_error, status}), do: classify_status(status)

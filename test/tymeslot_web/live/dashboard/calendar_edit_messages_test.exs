@@ -59,6 +59,13 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
              "Could not move the event. It is still on its original calendar."
   end
 
+  test "a series move the new calendar did not confirm says a copy may turn up there" do
+    message = CalendarEditMessages.series_move_failed_message({:unconfirmed, :timeout})
+
+    assert message =~ "The new calendar didn't confirm the move"
+    assert message =~ "still on its original calendar"
+  end
+
   describe "create_failure_reason/1" do
     test "names Outlook's repeat refusals" do
       assert CalendarEditMessages.create_failure_reason(:rule_not_supported_by_outlook) ==

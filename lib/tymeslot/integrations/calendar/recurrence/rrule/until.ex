@@ -47,6 +47,14 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
   end
 
   @doc """
+  As `format/3`, for a floating series: the wall clock that ends `date`,
+  whichever zone the series is read in.
+  """
+  @spec format_floating(Date.t()) :: String.t()
+  def format_floating(%Date{} = date),
+    do: date |> NaiveDateTime.new!(@end_of_day) |> NaiveDateTime.to_iso8601(:basic)
+
+  @doc """
   The date the organiser picked: the date a UTC `UNTIL` falls on in
   `timezone`, or the date any other form spells. `:error` when the value
   holds no date.
@@ -88,6 +96,28 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RRule.Until do
       String.ends_with?(value, "Z") -> utc_instant(value)
       String.contains?(value, "T") -> wall_clock(value, zone)
       true -> date_end(value, zone)
+    end
+  end
+
+  @doc """
+  The `UNTIL` of a floating series, once the series is placed in `zone`.
+
+  A floating series wants a floating `UNTIL`, but many producers write one in
+  UTC, some from the wall clock of the last occurrence and some from its true
+  instant. Nothing tells the two apart, so the later is taken: the earlier
+  could end the series an occurrence short, and leave a busy hour free. Any
+  other form is returned as it is.
+  """
+  @spec place(String.t(), String.t()) :: String.t()
+  def place(value, zone) when is_binary(value) do
+    with true <- String.ends_with?(value, "Z"),
+         false <- String.ends_with?(value, @legacy_utc_end_of_day),
+         %DateTime{} = instant <- utc_instant(value),
+         %DateTime{} = wall_clock <- wall_clock(value, zone),
+         true <- DateTime.after?(wall_clock, instant) do
+      wall_clock |> DateTime.shift_zone!(@utc) |> DateTime.to_iso8601(:basic)
+    else
+      _as_written -> value
     end
   end
 

@@ -95,5 +95,15 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesPruningTest
       assert IntegrationCacheQueries.prune_inactive_integrations() == %{inactive.id => 1}
       assert Repo.get(ProviderCalendarEventSchema, kept.id)
     end
+
+    test "keeps the events of a subscription and an Exchange mailbox" do
+      for provider <- ~w(ics_url exchange) do
+        inactive = insert(:calendar_integration, provider: provider, is_active: false)
+        insert(:provider_calendar_event, calendar_integration: inactive, provider: provider)
+      end
+
+      assert IntegrationCacheQueries.prune_inactive_integrations() == %{}
+      assert Repo.aggregate(ProviderCalendarEventSchema, :count) == 2
+    end
   end
 end

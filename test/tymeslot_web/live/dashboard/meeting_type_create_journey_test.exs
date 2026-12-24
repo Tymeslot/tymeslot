@@ -57,6 +57,32 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeCreateJourneyTest do
     assert %{slug: "consult"} = created_type(user, "無料相談")
   end
 
+  test "a name whose link another type has is refused with the reason, and can be changed", %{
+    conn: conn,
+    user: user
+  } do
+    insert(:meeting_type, user: user, name: "1:1 Coaching")
+    view = open_add_form(conn)
+
+    submit_named = fn name ->
+      view
+      |> element(~s|input[name="meeting_type[name]"]|)
+      |> render_change(%{"meeting_type" => %{"name" => name}})
+
+      view
+      |> element(~s|input[name="meeting_type[duration]"]|)
+      |> render_change(%{"meeting_type" => %{"duration" => "30"}})
+
+      view |> form("form[phx-submit='create_meeting_type']") |> render_submit()
+    end
+
+    assert submit_named.("1-1 Coaching") =~ "is already the address of one of your meeting types"
+    assert created_type(user, "1-1 Coaching") == nil
+
+    submit_named.("One to one")
+    assert created_type(user, "One to one")
+  end
+
   describe "Creating a meeting type" do
     test "creates on the Details tab, then carries on in place as the editor", %{
       conn: conn,

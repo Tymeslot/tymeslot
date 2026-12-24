@@ -36,12 +36,15 @@ defmodule Tymeslot.Integrations.Shared.FailureLevelTest do
     "Token refresh failed: invalid_grant",
     # Answers that cannot be used.
     :response_too_large,
-    :unreadable_calendar_data
+    :unreadable_calendar_data,
+    # A write whose answer was lost to one of them.
+    {:unconfirmed, :service_unavailable}
   ]
 
   @unanticipated [
     :boom,
     :refused,
+    {:unconfirmed, :boom},
     nil,
     "Something broke",
     {:soap_fault, "ErrorInternal"},

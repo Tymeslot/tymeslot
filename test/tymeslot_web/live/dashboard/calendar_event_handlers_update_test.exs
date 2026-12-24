@@ -26,6 +26,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEventHandlersUpdateTest do
      "This event could not be matched to its series. Refresh your calendars and try again."},
     {:not_recurring,
      "This event could not be matched to its series. Refresh your calendars and try again."},
+    {{:unconfirmed, :service_unavailable},
+     "Your calendar didn't confirm this change, so it may or may not have been saved. It is refreshing now; please check the series before making the change again."},
     {:provider_down, "Failed to update event - changes reverted"}
   ]
 

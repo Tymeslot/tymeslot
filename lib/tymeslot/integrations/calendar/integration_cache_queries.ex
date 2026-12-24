@@ -87,6 +87,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -233,10 +235,14 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
       replaced = Map.new(rows)
 
-      {:ok, count} =
+      count =
         events_attrs
         |> Enum.map(&keep_local_fields(&1, replaced[&1.uid], local_fields))
-        |> ProviderCalendarEventQueries.upsert_batch(keep)
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
 
       drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
@@ -312,13 +318,19 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   Deletes all cached events belonging to inactive integrations, one
   integration at a time under its cache lock. Returns how many rows each
   integration that lost any lost, by id.
+
+  One whose availability is read from the cache
+  (`ProviderConfig.cached_availability?/1`) keeps its events: they are all it
+  has to block with from the moment it is switched on again until a sync has
+  got through.
   """
   @spec prune_inactive_integrations() :: %{pos_integer() => pos_integer()}
   def prune_inactive_integrations do
     prune_per_integration(
       from(e in ProviderCalendarEventSchema,
         join: i in assoc(e, :calendar_integration),
-        where: i.is_active == false
+        where: i.is_active == false,
+        where: i.provider not in ^ProviderConfig.cached_availability_provider_strings()
       )
     )
   end

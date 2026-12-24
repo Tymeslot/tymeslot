@@ -9,10 +9,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   through here.
 
   Feed URLs are supplied by the user and point at hosts we know nothing
-  about, so every request is SSRF-guarded, capped in size, and limited to two
-  redirect hops — each hop revalidated in turn, since `HTTPClient` disables
-  Req's automatic redirect following precisely so a public host cannot bounce
-  us onto an internal address, and each held to the integration port rule.
+  about, so every request is SSRF-guarded, capped in size and in time, and
+  limited to two redirect hops — each hop revalidated in turn, since
+  `HTTPClient` disables Req's automatic redirect following precisely so a
+  public host cannot bounce us onto an internal address, and each held to the
+  integration port rule.
   Where each hop points is resolved by
   `Tymeslot.Infrastructure.RedirectLocation`, shared with the other two
   subsystems that follow redirects by hand.
@@ -23,11 +24,15 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   require Logger
 
   alias Req.Response
+  alias Req.TransportError
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.RedirectLocation
+  alias Tymeslot.Infrastructure.RequestDeadline
   alias Tymeslot.Infrastructure.ResponseTooLargeError
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.Ics.FeedText
   alias Tymeslot.Security.SsrfBlockedError
 
   # Published calendars are whole-account exports with no date-range
@@ -38,12 +43,22 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   @max_redirects 2
 
+  # How long a publisher may stay silent.
+  @receive_timeout_ms 30_000
+
+  # How long reading a feed may take, every redirect included: a publisher that
+  # generates the largest feed accepted for half a minute can then send it at
+  # under 1 Mbit/s. A sync holds a slot of the queue that also writes bookings
+  # to calendars, so it cannot wait for one that only trickles. Read at
+  # runtime, so a test can lower it instead of waiting it out.
+  @default_fetch_timeout_ms 120_000
+
   @redirect_statuses [301, 302, 303, 307, 308]
 
   @typedoc """
   What tells whether a feed changed since it was last read: the publisher's
-  own validators, sent back on the next request, and a digest of the body for
-  a publisher that ignores them.
+  own validators, sent back on the next request, and a digest of the body as it
+  was sent for a publisher that ignores them.
   """
   @type validator :: %{
           etag: String.t() | nil,
@@ -84,8 +99,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   """
   @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
-    with {:ok, response} <- fetch_body(normalise_url(url), opts, @max_redirects) do
-      parse(response.body)
+    with {:ok, response} <- fetch(url, opts) do
+      parse(response)
     end
   end
 
@@ -94,30 +109,28 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   parsed, when the feed is still the one `validator` describes. The publisher
   says so with a 304, or sends the same body again.
 
-  Otherwise returns the events with the validator to pass next time. `nil`
-  reads the feed in full.
+  Otherwise returns the document, for `parse/1`, with the validator to pass
+  next time. `nil` fetches the feed in full.
   """
   @spec fetch_if_changed(String.t(), validator() | nil, keyword()) ::
-          {:ok, [map()], validator()} | :not_modified | {:error, error()}
+          {:ok, Response.t(), validator()} | :not_modified | {:error, error()}
   def fetch_if_changed(url, validator, opts \\ []) when is_binary(url) do
     opts = Keyword.put(opts, :validator, validator)
 
-    case fetch_body(normalise_url(url), opts, @max_redirects) do
-      {:ok, response} -> parse_if_changed(response, validator)
+    case fetch(url, opts) do
+      {:ok, response} -> if_changed(response, validator)
       # Only an answer to our own conditions says the feed we hold is current.
       {:error, {:http_status, 304}} when validator != nil -> :not_modified
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp parse_if_changed(response, validator) do
+  defp if_changed(response, validator) do
     current = validator(response)
 
-    if validator != nil and current.digest == validator.digest do
-      :not_modified
-    else
-      with {:ok, events} <- parse(response.body), do: {:ok, events, current}
-    end
+    if validator != nil and current.digest == validator.digest,
+      do: :not_modified,
+      else: {:ok, response, current}
   end
 
   defp validator(%Response{body: body} = response) do
@@ -139,7 +152,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   def probe(url, opts \\ []) when is_binary(url) do
     opts = Keyword.put(opts, :into, fn {:data, _chunk}, acc -> {:halt, acc} end)
 
-    with {:ok, _response} <- fetch_body(normalise_url(url), opts, @max_redirects), do: :ok
+    with {:ok, _response} <- fetch(url, opts), do: :ok
   end
 
   @doc """
@@ -282,14 +295,29 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
         "Could not reach the calendar feed. Check the URL and try again."
       )
 
+  defp fetch(url, opts) do
+    timeout_ms = AppEnv.get_env(:tymeslot, :ics_feed_timeout_ms, @default_fetch_timeout_ms)
+    opts = Keyword.put(opts, :deadline, RequestDeadline.start(timeout_ms))
+
+    fetch_body(normalise_url(url), opts, @max_redirects)
+  end
+
   defp fetch_body(_url, _opts, redirects_left) when redirects_left < 0 do
     {:error, :too_many_redirects}
   end
 
   defp fetch_body(url, opts, redirects_left) do
+    case RequestDeadline.timeouts(opts[:deadline], @receive_timeout_ms) do
+      {:ok, timeouts} -> send_request(url, opts, timeouts, redirects_left)
+      {:error, :timeout} -> {:error, {:transport, %TransportError{reason: :timeout}}}
+    end
+  end
+
+  defp send_request(url, opts, timeouts, redirects_left) do
     request_opts =
       opts
-      |> Keyword.take([:ssrf_allow_private, :receive_timeout, :into])
+      |> Keyword.take([:ssrf_allow_private, :into])
+      |> Keyword.merge(timeouts)
       |> Keyword.put(:ssrf_protect, true)
       |> Keyword.put(:max_response_bytes, @max_feed_bytes)
 
@@ -377,8 +405,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp within_size_limit(_response), do: {:error, :invalid_ics}
 
-  defp parse(body) do
-    case ICalParser.parse_document(body) do
+  @doc "The events of a feed `fetch_if_changed/3` fetched."
+  @spec parse(Response.t()) :: {:ok, [map()]} | {:error, error()}
+  def parse(%Response{body: body} = response) do
+    case body
+         |> FeedText.clean(header(response, "content-type"))
+         |> ICalParser.parse_document() do
       {:ok, events} ->
         {:ok, events}
 

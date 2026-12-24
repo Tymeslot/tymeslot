@@ -89,10 +89,18 @@ defmodule Tymeslot.CalendarGrid.CalDAVSeriesTimeZoneWriteTest do
 
     {:ok, raw_events} = ICalParser.parse(body)
 
+    {:ok, occurrences} =
+      ICalNormaliser.expand_occurrences(
+        raw_events,
+        ~U[2026-10-01 00:00:00Z],
+        ~U[2026-12-01 00:00:00Z]
+      )
+
     local_starts =
-      raw_events
-      |> ICalNormaliser.expand_occurrences(~U[2026-10-01 00:00:00Z], ~U[2026-12-01 00:00:00Z])
-      |> Enum.map(&(&1.start_time |> DateTime.shift_zone!("Europe/Berlin") |> DateTime.to_time()))
+      Enum.map(
+        occurrences,
+        &(&1.start_time |> DateTime.shift_zone!("Europe/Berlin") |> DateTime.to_time())
+      )
 
     assert length(local_starts) == 6
     assert Enum.uniq(local_starts) == [~T[09:00:00]]

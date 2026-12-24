@@ -98,6 +98,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsDisconnectTest do
       # list_pending_for_host ran), but inside the transaction the conditional
       # UPDATE finds status = 'paid' and must not overwrite it.
       StripeStub.stub(:expire_checkout_session, {:error_fixture, "invalid_request_error"})
+      StripeStub.stub(:retrieve_checkout_session, StripeFixtures.object("checkout_session_paid"))
 
       assert {:ok, %{cancelled_count: 0}} = ConnectAccountRetirement.disconnect(user)
 

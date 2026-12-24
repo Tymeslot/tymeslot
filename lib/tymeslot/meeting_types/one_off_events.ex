@@ -25,7 +25,6 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   A session planned on it again brings it back (`reopen/1`).
   """
 
-  alias Tymeslot.BookingPages
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.BookingEligibility
   alias Tymeslot.Integrations.Calendar.Management
@@ -159,7 +158,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
       fixed_dates: true,
       one_off: true,
       is_active: true,
-      slug: unique_slug(name, params.user_id, existing),
+      slug: unique_slug(name, params.user_id),
       locations: [location(params.location)],
       calendar_integration_id: Map.get(params, :calendar_integration_id),
       target_calendar_id: Map.get(params, :target_calendar_id)
@@ -190,14 +189,12 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
 
   # The host never chose this link, so one they cannot have is replaced
   # rather than refused.
-  defp unique_slug(name, user_id, existing) do
+  defp unique_slug(name, user_id) do
     slug = SlugRules.from_name(name)
-    taken = MapSet.new(existing, &SlugRules.effective/1)
 
-    if slug == "" or String.length(slug) > SlugRules.max_length() or SlugRules.reserved?(slug) or
-         MapSet.member?(taken, slug) or BookingPages.slug_in_use?(user_id, slug),
-       do: Slugs.generate_random_slug(user_id),
-       else: slug
+    if String.length(slug) > SlugRules.max_length(),
+      do: Slugs.generate_random_slug(user_id),
+      else: Slugs.slug_for_new(user_id, name) || slug
   end
 
   # The labels are the English defaults, which `LocationSelection` shows in

@@ -270,7 +270,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
     first = first |> Changeset.change(first_announced_at: nil) |> Repo.update!()
 
     # No refund is expected of Stripe: an unexpected call fails the test.
-    assert :ok = ApprovalRefunds.refund_unapproved_request(first)
+    assert {:ok, :none} = ApprovalRefunds.refund_unapproved_request(first)
     assert %{refunded_amount_cents: 0, status: :paid} = Repo.reload!(payment)
   end
 

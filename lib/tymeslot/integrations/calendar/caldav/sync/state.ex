@@ -2,8 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.State do
   @moduledoc """
   Persistence of a CalDAV integration's sync bookkeeping.
 
-  Three columns record where a sync got to: `caldav_sync_tokens` (per
+  These columns record where a sync got to: `caldav_sync_tokens` (per
   calendar path, a `DAV:sync-token` on Tier 1 or a `getctag` value on Tier 2),
+  `caldav_sync_timezone` (the owner's zone those reads were made in),
   `caldav_sync_tier`, and the `last_external_sync_at` / `last_full_sync_at`
   timestamps.
 
@@ -41,6 +42,44 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.State do
 
         %{integration | caldav_sync_tier: tier}
     end
+  end
+
+  @doc """
+  The integration as it is to be synced for an owner in `timezone`.
+
+  An event that names no zone is placed on its owner's clock, so once the
+  owner changes their timezone every such event cached takes place at another
+  time, though nothing on the server has changed and no token would ever name
+  it. Every path's token is forgotten then, and this sync reads each calendar
+  in full.
+  """
+  @spec follow_timezone(struct(), String.t()) :: struct()
+  def follow_timezone(%{caldav_sync_timezone: timezone} = integration, timezone), do: integration
+
+  def follow_timezone(integration, timezone) do
+    integration = forget_tokens_of_another_zone(integration)
+
+    case CalendarIntegrationQueries.update_sync_state(integration, %{
+           caldav_sync_timezone: timezone
+         }) do
+      {:ok, updated} ->
+        updated
+
+      {:error, changeset} ->
+        Logger.warning("Failed to persist the timezone of a CalDAV sync",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason(changeset)
+        )
+
+        integration
+    end
+  end
+
+  defp forget_tokens_of_another_zone(%{caldav_sync_timezone: nil} = integration), do: integration
+
+  defp forget_tokens_of_another_zone(integration) do
+    SyncTokenQueries.clear_caldav_sync_tokens(integration)
+    %{integration | caldav_sync_tokens: %{}}
   end
 
   @doc """

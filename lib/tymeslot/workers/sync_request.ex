@@ -40,14 +40,24 @@ defmodule Tymeslot.Workers.SyncRequest do
   Lifeline in `config/runtime.exs` only rescues it after 6 hours) and folding
   into it would otherwise swallow the request until the rescue. Such a
   request instead gets a job of its own.
+
+  ## Its place in the queue
+
+  A sync shares the `calendar_events` queue with the writes of bookings, which
+  go first at priorities 0 to 2: a booking missing from the host's calendar
+  matters more than a sync that is late. A requested sync comes next, since
+  somebody may be waiting for it, and the syncs the sweep and the webhooks
+  start come last (the sync workers' own `:priority`), however many there are.
   """
 
   alias Tymeslot.Jobs
 
+  @priority 3
+
   @replace [
-    available: [:args],
-    scheduled: [:args, :scheduled_at],
-    retryable: [:args, :scheduled_at],
+    available: [:args, :priority],
+    scheduled: [:args, :priority, :scheduled_at],
+    retryable: [:args, :priority, :scheduled_at],
     executing: [:args]
   ]
 
@@ -70,6 +80,7 @@ defmodule Tymeslot.Workers.SyncRequest do
 
     insert_unique(worker, stamped_args,
       state: "available",
+      priority: @priority,
       scheduled_at: now,
       unique: unique,
       replace: @replace

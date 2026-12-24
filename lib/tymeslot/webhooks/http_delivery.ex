@@ -12,13 +12,24 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.RedirectLocation
+  alias Tymeslot.Infrastructure.RequestDeadline
   alias Tymeslot.Security.ConnectionPinning
   alias Tymeslot.Webhooks.SsrfValidator
 
-  @delivery_timeout_ms 10_000
+  # How long a receiver may stay silent.
+  @receive_timeout_ms 10_000
+
+  # How long a whole delivery may take, every redirect included. A receiver
+  # acknowledges with a short body, so one that starts within the receive
+  # timeout is done long before this, even behind a redirect or two. The
+  # `webhooks` queue has few slots and every customer shares them, so a
+  # receiver that trickles its answer cannot be waited for. Read at runtime, so
+  # a test can lower it instead of waiting it out.
+  @default_delivery_timeout_ms 30_000
   @max_redirects 5
 
   @type response :: {:ok, integer(), term()} | {:error, atom() | term()}
@@ -28,6 +39,10 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   #{@max_redirects} redirects. The initial URL and each redirect hop are
   SSRF-validated. 301/302/303 redirects switch to GET (RFC 9110 §15.4);
   307/308 preserve the original method and body.
+
+  The delivery as a whole, redirects included, has a deadline
+  (`config :tymeslot, :webhook_delivery_timeout_ms`, 30 seconds by default),
+  past which it is `{:error, :timeout}` as for a receiver that stays silent.
 
   Every hop connects to the address its own check approved, rather than letting
   the HTTP client resolve the hostname again — see
@@ -44,11 +59,11 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   def post(url, body, headers, opts \\ []) do
     if Keyword.get(opts, :skip_initial_check, false) do
       addresses = Keyword.get(opts, :pin_addresses, [])
-      deliver_with_redirects(url, addresses, :post, body, headers, @max_redirects)
+      deliver(url, addresses, body, headers)
     else
       case SsrfValidator.check_pinned(url) do
         {:ok, addresses} ->
-          deliver_with_redirects(url, addresses, :post, body, headers, @max_redirects)
+          deliver(url, addresses, body, headers)
 
         {:error, {:unresolved, reason}} ->
           {:error, reason}
@@ -59,21 +74,36 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
     end
   end
 
+  defp deliver(url, addresses, body, headers) do
+    deadline = RequestDeadline.start(delivery_timeout_ms())
+    deliver_with_redirects(url, addresses, :post, body, headers, {@max_redirects, deadline})
+  end
+
+  defp delivery_timeout_ms,
+    do: AppEnv.get_env(:tymeslot, :webhook_delivery_timeout_ms, @default_delivery_timeout_ms)
+
   # `redirects_remaining` is a budget of redirects still followable, so it is
   # exhausted at -1, not at 0: the hop entered with 0 left is the last one this
   # module is allowed to make. See the hop-accounting note in
   # `Tymeslot.Infrastructure.RedirectLocation`, which the ICS feed fetcher and
   # the video reachability probe follow too.
-  defp deliver_with_redirects(_url, _addresses, _method, _body, _headers, redirects_remaining)
+  defp deliver_with_redirects(
+         _url,
+         _addresses,
+         _method,
+         _body,
+         _headers,
+         {redirects_remaining, _deadline}
+       )
        when redirects_remaining < 0 do
     Logger.warning("Webhook delivery exceeded max redirects")
     {:error, :too_many_redirects}
   end
 
-  defp deliver_with_redirects(url, addresses, method, body, headers, redirects_remaining) do
-    case perform_http_request(url, addresses, method, body, headers) do
+  defp deliver_with_redirects(url, addresses, method, body, headers, {_hops, deadline} = limits) do
+    case perform_http_request(url, addresses, method, body, headers, deadline) do
       {:ok, status, _body, response_headers} when status in 300..399 ->
-        follow_redirect(url, method, body, headers, response_headers, redirects_remaining, status)
+        follow_redirect(url, method, body, headers, response_headers, limits, status)
 
       {:ok, status, response_body, _headers} ->
         {:ok, status, response_body}
@@ -85,11 +115,12 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
 
   # 301/302/303 switch to GET and drop the body (RFC 9110 §15.4, matching what
   # browsers do); 307/308 preserve the original method and body.
-  defp follow_redirect(from_url, method, body, headers, response_headers, hops_left, status) do
+  defp follow_redirect(from_url, method, body, headers, response_headers, limits, status) do
     with {:ok, next_url} <- RedirectLocation.next_url(response_headers, from_url),
          {:ok, next_addresses} <- SsrfValidator.check_pinned(next_url) do
       {next_method, next_body} = redirect_method(method, body, status)
       safe_headers = sanitise_headers_for_redirect(headers, from_url, next_url)
+      {hops_left, deadline} = limits
 
       deliver_with_redirects(
         next_url,
@@ -97,7 +128,7 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
         next_method,
         next_body,
         safe_headers,
-        hops_left - 1
+        {hops_left - 1, deadline}
       )
     else
       {:error, :missing_location} ->
@@ -154,20 +185,25 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   defp normalise_port("http", nil), do: 80
   defp normalise_port(_scheme, port), do: port
 
-  defp perform_http_request(url, addresses, :post, body, headers) do
-    send_pinned(url, addresses, &Config.http_client_module().post(&1, body, headers, &2))
+  defp perform_http_request(url, addresses, :post, body, headers, deadline) do
+    send_pinned(
+      url,
+      addresses,
+      deadline,
+      &Config.http_client_module().post(&1, body, headers, &2)
+    )
   end
 
-  defp perform_http_request(url, addresses, :get, _body, headers) do
-    send_pinned(url, addresses, &Config.http_client_module().get(&1, headers, &2))
+  defp perform_http_request(url, addresses, :get, _body, headers, deadline) do
+    send_pinned(url, addresses, deadline, &Config.http_client_module().get(&1, headers, &2))
   end
 
-  defp send_pinned(url, addresses, send_request) do
-    options = [receive_timeout: @delivery_timeout_ms, redirect: false]
-
-    url
-    |> ConnectionPinning.request(addresses, options, send_request)
-    |> normalise_http_result()
+  defp send_pinned(url, addresses, deadline, send_request) do
+    with {:ok, timeouts} <- RequestDeadline.timeouts(deadline, @receive_timeout_ms) do
+      url
+      |> ConnectionPinning.request(addresses, [redirect: false] ++ timeouts, send_request)
+      |> normalise_http_result()
+    end
   end
 
   defp normalise_http_result({:ok, response}) do

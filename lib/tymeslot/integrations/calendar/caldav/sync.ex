@@ -66,6 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Integrations.Calendar.Sync, as: CalendarSync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Shared.FailureLevel
+  alias Tymeslot.Profiles
 
   @typedoc """
   `:unauthorized`, `:forbidden`, `:booking_calendar_missing` and
@@ -96,6 +97,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   """
   @spec run(struct(), boolean()) :: result()
   def run(integration, force_full_fetch?) do
+    integration =
+      State.follow_timezone(integration, Profiles.get_user_timezone(integration.user_id))
+
     client = CaldavCommon.client_for_integration(integration)
 
     # Changes queued earlier go out whatever this run finds to pull.
@@ -511,7 +515,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         outstanding
 
       {:error, reason} ->
-        Logger.error("CalDAV Tier 1 event processing failed; sync token NOT updated",
+        Logger.log(
+          FailureLevel.of(reason),
+          "CalDAV Tier 1 event processing failed; sync token NOT updated",
           calendar_integration_id: integration.id,
           calendar_path: path,
           error: LogFormat.reason(reason)

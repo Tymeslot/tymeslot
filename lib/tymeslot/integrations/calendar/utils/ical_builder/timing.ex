@@ -23,10 +23,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   way the sync's parser cleans it (`Tymeslot.Timezones.sanitize/1`, which
   also maps Windows names), because the reference is the series' master and
   its zone is the series' zone, whatever zone the row being edited carries.
-  Only a `TZID` no time zone database knows (one defined by the document's
-  own `VTIMEZONE` alone) falls back to the zone the caller resolved. A
-  reference with no `TZID` (UTC, floating or a date) has no zone, and a
-  floating wall clock is read in UTC, as the sync reads it.
+  Two references leave the zone to the caller, who has it from the cached row:
+  a `TZID` no time zone database knows (one defined by the document's own
+  `VTIMEZONE` alone), and a floating wall clock, which names none and which the
+  sync places on the clock of the calendar's owner
+  (`ICalNormaliser.FloatingTimes`), recording on the row whose that was. One
+  the caller has no zone for either is read in UTC. A UTC reference and a date
+  have no zone.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -40,24 +43,42 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   @spec date?(String.t()) :: boolean()
   def date?(reference) do
     {name_and_params, value} = ContentLines.split_value(reference)
+    type = ContentLines.parameter(name_and_params, "VALUE")
 
-    Enum.any?(params(name_and_params), &(String.upcase(&1) == "VALUE=DATE")) or
+    (is_binary(type) and String.upcase(type) == "DATE") or
       Regex.match?(~r/^\d{8}$/, String.trim(value))
   end
 
   @doc """
   The IANA zone of the series whose `DTSTART` is `reference`: its `TZID`,
-  sanitised, when a time zone database knows it, `fallback` for a `TZID`
-  only the document's `VTIMEZONE` defines, and `nil` when it has no `TZID`.
+  sanitised, when a time zone database knows it; `fallback` for a `TZID`
+  only the document's `VTIMEZONE` defines and for a floating time; and `nil`
+  for a UTC time or a date.
   """
   @spec zone(String.t(), String.t() | nil) :: String.t() | nil
   def zone(reference, fallback) do
-    {name_and_params, _value} = ContentLines.split_value(reference)
+    {name_and_params, value} = ContentLines.split_value(reference)
 
-    case Enum.find_value(params(name_and_params), &tzid/1) do
-      nil -> nil
-      tzid -> known_zone(Timezones.sanitize(tzid)) || blank_to_nil(fallback)
+    case form(reference, name_and_params, value) do
+      :floating ->
+        blank_to_nil(fallback)
+
+      _named_or_none ->
+        case ContentLines.tzid(name_and_params) do
+          nil -> nil
+          tzid -> known_zone(Timezones.sanitize(tzid)) || blank_to_nil(fallback)
+        end
     end
+  end
+
+  @doc """
+  Whether `reference`, a `DTSTART` line, is a floating wall clock: a
+  date-time with neither a `TZID` nor a `Z`.
+  """
+  @spec floating?(String.t()) :: boolean()
+  def floating?(reference) do
+    {name_and_params, value} = ContentLines.split_value(reference)
+    form(reference, name_and_params, value) == :floating
   end
 
   @doc """
@@ -73,9 +94,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
           {:ok, String.t()} | {:error, :value_type_change | :unknown_timezone}
   def line(name, value, reference, timezone) do
     {name_and_params, reference_value} = ContentLines.split_value(reference)
-    params = params(name_and_params)
-
-    form = form(reference, params, reference_value)
+    params = ContentLines.parameters(name_and_params)
+    form = form(reference, name_and_params, reference_value)
 
     with {:ok, stamp} <- stamp(value, form, zone(reference, timezone)) do
       {:ok, Enum.join([name | params], ";") <> ":" <> stamp}
@@ -115,11 +135,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
   def end_boundary(%Date{} = finish, %Date{} = start), do: exclusive_end(finish, start)
   def end_boundary(finish, _start), do: finish
 
-  defp form(reference, params, value) do
+  defp form(reference, name_and_params, value) do
     cond do
       date?(reference) -> :date
       String.ends_with?(String.trim(value), ["Z", "z"]) -> :utc
-      Enum.find_value(params, &tzid/1) -> :zoned
+      ContentLines.tzid(name_and_params) -> :zoned
       true -> :floating
     end
   end
@@ -133,7 +153,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
 
   defp stamp(%DateTime{}, :zoned, nil), do: {:error, :unknown_timezone}
   defp stamp(%DateTime{} = datetime, :zoned, zone), do: wall_clock(datetime, zone)
-  defp stamp(%DateTime{} = datetime, :floating, _zone), do: wall_clock(datetime, "Etc/UTC")
+  defp stamp(%DateTime{} = datetime, :floating, zone), do: wall_clock(datetime, zone || "Etc/UTC")
 
   defp wall_clock(datetime, zone) do
     case DateTime.shift_zone(datetime, zone) do
@@ -153,14 +173,4 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Timing do
 
   defp blank_to_nil(zone) when is_binary(zone) and zone != "", do: zone
   defp blank_to_nil(_none), do: nil
-
-  defp params(name_and_params),
-    do: name_and_params |> String.split(";") |> tl()
-
-  defp tzid(param) do
-    case String.split(param, "=", parts: 2) do
-      [key, value] -> if String.upcase(key) == "TZID", do: String.trim(value, "\"")
-      _other -> nil
-    end
-  end
 end

@@ -7,8 +7,10 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   A 401 or 403 means the feed URL has been revoked or rotated, which no
   amount of retrying will fix: the integration is flagged `needs_reauth` and
   the job discarded so the user is prompted to paste a fresh link. A feed
-  address the SSRF guard refuses is just as final: the error is recorded and
-  the job discarded. Everything else records a sync error and retries.
+  address the SSRF guard refuses is just as final, and so is a feed that is too
+  large, which would only be downloaded again to be refused again: the error is
+  recorded and the job discarded. Everything else records a sync error and
+  retries.
 
   A publisher that is unreachable or failing through every attempt ends in a
   discard rather than a failure, so its outage does not raise an admin alert;
@@ -22,6 +24,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   use Oban.Worker,
     queue: :calendar_events,
     max_attempts: 5,
+    # After every write of a booking, and after a requested sync
+    # (`Tymeslot.Workers.SyncRequest`).
+    priority: 4,
     unique: [
       # Longer than the whole retry ladder (`backoff/1`) with every fetch
       # timing out, and the snoozes of a busy node besides, so the next sweep
@@ -57,11 +62,13 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   @behaviour ExpectedJobOutcome
 
   # The integration is gone, or only its owner can fix it: by reconnecting,
-  # or by replacing a feed URL that points at a private or local address.
+  # or by replacing a feed that is too large or whose URL points at a private
+  # or local address.
   # An outage at the publisher is retried by the next sweep. A subscription
   # without a feed URL is recorded.
   @integration_gone "Integration not found"
   @blocked_url "Subscription URL blocked by SSRF protection"
+  @too_large "Calendar feed holds more than Tymeslot can process at once"
   @transient "Calendar feed unavailable; the next scheduled sweep will retry"
 
   @busy_snooze_seconds 60
@@ -74,7 +81,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@integration_gone, @blocked_url, @transient] or
+      reason in [@integration_gone, @blocked_url, @too_large, @transient] or
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
@@ -116,6 +123,10 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
 
       {:error, :busy} ->
         {:snooze, @busy_snooze_seconds}
+
+      {:error, :too_large} ->
+        record_failure(integration, :too_large)
+        {:discard, @too_large}
 
       {:error, reason} ->
         record_failure(integration, reason)

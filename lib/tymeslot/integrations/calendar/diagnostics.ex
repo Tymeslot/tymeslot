@@ -31,6 +31,7 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
   alias Tymeslot.Integrations.Calendar.Providers.{CaldavCommon, ProviderAdapter}
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Runtime.EventsRead
+  alias Tymeslot.Profiles
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
@@ -573,6 +574,7 @@ defmodule Tymeslot.Integrations.Calendar.Diagnostics do
       calendar_integration_id: integration.id,
       provider_calendar_id: integration.default_booking_calendar_id || "",
       host_addresses: HostAddresses.for_integration(integration),
+      owner_timezone: Profiles.get_user_timezone(integration.user_id),
       synced_at: DateTime.utc_now(:microsecond)
     }
 

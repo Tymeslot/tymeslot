@@ -81,14 +81,18 @@ defmodule Tymeslot.Bookings.Cancel do
   refunds). `on_cancelled` returns `{:ok, result}` or `{:error, reason}`;
   `{:error, reason}` rolls the cancellation back and is returned.
 
-  Returns `{:ok, meeting, result}`, where `result` is the callback's, or
-  `nil` for a held request, which is withdrawn without running it; or
-  `{:error, reason}` as for `execute/2`. Takes the same `opts`, and:
+  Returns `{:ok, meeting, result}`, where `result` is the callback's, or for
+  a held request, which is withdrawn without running it, that of
+  `:on_withdrawn` (`nil` without one); or `{:error, reason}` as for
+  `execute/2`. Takes the same `opts`, and:
 
     * `:guard` - a function returning `:ok` or `{:error, reason}`, run
       first in that transaction, before any row is locked: a condition the
       cancellation depends on, which may take the organiser's schedule lock.
       An error cancels nothing and is returned.
+    * `:on_withdrawn` - run in a held request's withdrawal instead, as
+      `Tymeslot.Meetings.ApprovalRelease.withdraw_settling/3` runs its
+      `settle`.
   """
   @spec execute_settling(
           Meeting.t(),
@@ -199,8 +203,7 @@ defmodule Tymeslot.Bookings.Cancel do
     acted_by = Keyword.get_lazy(opts, :acted_by, fn -> Actor.from_caller(opts[:caller]) end)
 
     if MeetingState.awaiting_approval?(meeting) do
-      with {:ok, released} <- withdraw_held_request(meeting, announce?, acted_by),
-           do: {:ok, released, nil}
+      withdraw_held_request(meeting, announce?, acted_by, opts[:on_withdrawn])
     else
       cancel_confirmed_meeting(meeting, announce?, on_cancelled, acted_by, opts)
     end
@@ -209,7 +212,7 @@ defmodule Tymeslot.Bookings.Cancel do
   defp maybe_announce(meeting, true, acted_by), do: announce(meeting, acted_by: acted_by)
   defp maybe_announce(_meeting, false, _acted_by), do: :ok
 
-  defp withdraw_held_request(meeting, announce?, acted_by) do
+  defp withdraw_held_request(meeting, announce?, acted_by, settle) do
     Logger.info("Withdrawing held booking request",
       meeting_id: meeting.id
     )
@@ -218,9 +221,9 @@ defmodule Tymeslot.Bookings.Cancel do
 
     withdrawn_by = if acted_by == :host, do: :organizer, else: :attendee
 
-    with {:ok, released} <- withdraw(meeting, withdrawn_by: withdrawn_by),
+    with {:ok, released, settled} <- withdraw(meeting, settle, withdrawn_by: withdrawn_by),
          :ok <- maybe_announce(released, announce?, acted_by) do
-      {:ok, released}
+      {:ok, released, settled}
     else
       {:error, :already_cancelled} = error ->
         error
@@ -420,8 +423,8 @@ defmodule Tymeslot.Bookings.Cancel do
 
     announce? = announces_withdrawal?(meeting)
 
-    with {:ok, released} <-
-           withdraw(meeting,
+    with {:ok, released, nil} <-
+           withdraw(meeting, nil,
              cancellation_reason: @external_cancellation_reason,
              withdrawn_by: :calendar
            ),
@@ -505,8 +508,8 @@ defmodule Tymeslot.Bookings.Cancel do
   # outcome as losing a cancellation race, so it is reported the same way and
   # the invitee is told the booking is already cancelled. A request the host
   # approved meanwhile is still live, and keeps `:not_awaiting_approval`.
-  defp withdraw(meeting, extra_changes) do
-    case Approval.withdraw(meeting, extra_changes) do
+  defp withdraw(meeting, settle, extra_changes) do
+    case Approval.withdraw_settling(meeting, settle, extra_changes) do
       {:error, :not_awaiting_approval} = error -> lost_withdrawal(meeting, error)
       result -> result
     end

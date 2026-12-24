@@ -145,6 +145,10 @@ defmodule Tymeslot.FakePaymentProvider do
   end
 
   @impl Provider
+  def cancel_revocation(account_id),
+    do: answer(:cancel_revocation, [account_id], fn _account_id -> :ok end)
+
+  @impl Provider
   def schedule_resync(account_id),
     do: answer(:schedule_resync, [account_id], fn _account_id -> {:ok, :scheduled} end)
 

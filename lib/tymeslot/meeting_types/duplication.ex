@@ -10,7 +10,9 @@ defmodule Tymeslot.MeetingTypes.Duplication do
       "<name> (copy) 2", ... that none of the owner's meeting types holds,
       since names are unique per owner;
     * the custom slug is dropped, so a private type's secret link keeps
-      reaching the source alone, and the copy's URL derives from its name;
+      reaching the source alone, and the copy's URL derives from its name, or
+      is random when another type or a booking page has that address already
+      ("Дзвінок 30 (copy)" and "Зустріч 30 (copy)" both give `30-copy`);
     * the copy starts switched off, so a half-edited duplicate never appears
       on the booking page, and is never archived.
 
@@ -24,6 +26,7 @@ defmodule Tymeslot.MeetingTypes.Duplication do
 
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.Slugs
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
 
@@ -83,10 +86,10 @@ defmodule Tymeslot.MeetingTypes.Duplication do
   # cast: `translations/1` hands them over to be checked against the copy.
   @copied_translations [:translations]
 
-  # Left out on purpose: the identity and timestamps of the row, the name and
-  # state the copy is given (`copy_attrs/1`), the slug (see the moduledoc),
-  # and `allow_video` and `video_integration_id`, which the changeset derives
-  # from the copied locations.
+  # Left out on purpose: the identity and timestamps of the row, the name, slug
+  # and state the copy is given (`copy_attrs/1`), and `allow_video` and
+  # `video_integration_id`, which the changeset derives from the copied
+  # locations.
   @not_copied [
     :id,
     :name,
@@ -116,10 +119,17 @@ defmodule Tymeslot.MeetingTypes.Duplication do
   """
   @spec copy_attrs(MeetingTypeSchema.t()) :: map()
   def copy_attrs(%MeetingTypeSchema{} = source) do
+    name = copy_name(source)
+
     source
     |> Map.take(@copied_fields)
     |> Map.merge(embed_attrs(source))
-    |> Map.merge(%{name: copy_name(source), is_active: false, is_archived: false})
+    |> Map.merge(%{
+      name: name,
+      slug: Slugs.slug_for_new(source.user_id, name),
+      is_active: false,
+      is_archived: false
+    })
   end
 
   @doc """

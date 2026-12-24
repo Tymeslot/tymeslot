@@ -64,8 +64,8 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
   end
 
   @doc """
-  Plans a file's import, reading floating times in `timezone`; `opts` are
-  `IcsImport.plan/3`'s (`:from`).
+  Plans a file's import, reading floating times in `timezone` unless the file
+  states a zone of its own; `opts` are `IcsImport.plan/3`'s (`:from`).
   """
   @spec plan(binary(), String.t(), keyword()) ::
           {:ok, IcsImport.plan()} | {:error, IcsImport.plan_error()}

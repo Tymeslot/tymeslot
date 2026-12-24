@@ -33,7 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Meeting-level reconciliation and PubSub broadcasts run **after** the
   commit, because they have observable side effects (emails, cancellation
-  workflows) that must not be rolled back. They are best-effort.
+  workflows) that must not be rolled back. They are best-effort. An event that
+  only moved because it is read on another clock (`CalDAV.FloatingRereads`) is
+  no change to the booking linked to it.
 
   ## Results
 
@@ -47,14 +49,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
+  alias Tymeslot.Integrations.Calendar.CalDAV.FloatingRereads
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Profiles
   alias Tymeslot.Repo
 
   @doc """
@@ -89,10 +94,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         calendar_path,
         opts \\ []
       ) do
-    {calendar_events, invalid_hrefs} =
-      EventProcessor.normalise_listing(events, normalisation_context(integration))
+    context = normalisation_context(integration)
 
-    unreadable = comparable_hrefs(invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, []))
+    with {:ok, calendar_events, invalid_hrefs} <-
+           LargeReads.run(events, fn -> EventProcessor.normalise_listing(events, context) end) do
+      reconcile_listing(
+        integration,
+        calendar_events,
+        comparable_hrefs(invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, [])),
+        {start_time, end_time, sync_started_at},
+        calendar_path
+      )
+    end
+  end
+
+  defp reconcile_listing(integration, calendar_events, unreadable, read, calendar_path) do
+    {start_time, end_time, sync_started_at} = read
 
     # An unreadable resource has no UID, so its rows are found by href, every
     # occurrence of a series sharing the one. A listing speaks for the UIDs
@@ -135,7 +152,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   def process_tier1(integration, events, deleted_hrefs) do
     context = normalisation_context(integration)
 
-    with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
+    with {:ok, calendar_events} <-
+           LargeReads.run(events, fn -> CalDAVProvider.normalise_events(events, context) end) do
       read_cached = fn -> refs_under(integration, deleted_hrefs) end
 
       apply_read(
@@ -278,6 +296,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       provider_calendar_id: List.first(calendar_paths),
       calendar_paths: calendar_paths,
       host_addresses: HostAddresses.for_integration(integration),
+      owner_timezone: Profiles.get_user_timezone(integration.user_id),
       synced_at: DateTime.utc_now(:microsecond)
     }
   end
@@ -334,6 +353,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     txn_result =
       Repo.transaction(fn ->
         lock_cache!(integration)
+        reread = FloatingRereads.among(integration.id, calendar_events)
         {outstanding, deleted} = split_outstanding(integration, missing, read_cached, answers)
 
         case Sync.upsert_cache(integration, calendar_events) do
@@ -346,14 +366,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
               Clock.utc_now()
             )
 
-            {outstanding, deleted}
+            {outstanding, deleted, reread}
 
           {:error, reason} ->
             Repo.rollback(reason)
         end
       end)
 
-    with {:ok, {outstanding, deleted}} <- txn_result do
+    with {:ok, {outstanding, deleted, reread}} <- txn_result do
+      # Taken as they stand first, so the reconciliation finds no change in them.
+      Sync.accept_calendar_timing(integration, reread)
       Sync.post_commit_reconciliation(integration, calendar_events)
 
       # post_commit_reconciliation is a no-op when calendar_events is empty.

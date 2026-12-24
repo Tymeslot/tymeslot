@@ -10,7 +10,7 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   alias Ecto.UUID
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
-  alias Tymeslot.MeetingTypes.SlugRules
+  alias Tymeslot.MeetingTypes.Slugs
 
   # The name and description are translated when seeded (see `templates/0`),
   # so they are stored in the sign-up's language.
@@ -49,15 +49,17 @@ defmodule Tymeslot.MeetingTypes.Defaults do
   The attributes of the default meeting type created through the changeset
   (`Tymeslot.MeetingTypes.create_default_meeting_type/1`), for a host who
   has types but none active. The name is the default's, numbered past any
-  of `taken_names`.
+  of `taken_names`, and the link its own or, when that is taken, a random one.
   """
   @spec default_attrs(integer(), MapSet.t(String.t())) :: map()
   def default_attrs(user_id, taken_names) when is_integer(user_id) do
     [template | _rest] = templates()
+    name = free_name(template.name, taken_names)
 
     Map.merge(template, %{
       user_id: user_id,
-      name: free_name(template.name, taken_names),
+      name: name,
+      slug: Slugs.slug_for_new(user_id, name),
       is_active: true,
       locations: [%{kind: :in_person, label: "In person", position: 0}],
       reminder_config: [%{value: 30, unit: "minutes"}]
@@ -75,14 +77,14 @@ defmodule Tymeslot.MeetingTypes.Defaults do
 
   # A new account has no calendar yet, so the defaults carry no booking
   # calendar. They are inserted without the changeset, so the slug a
-  # translated name may need is given here.
+  # translated name may need, or one whose address is taken, is given here.
   defp default_meeting_type_templates(user_id, now) do
     templates()
     |> Enum.with_index()
     |> Enum.map(fn {template, sort_order} ->
       Map.merge(template, %{
         user_id: user_id,
-        slug: SlugRules.slug_for_unspellable(template.name),
+        slug: Slugs.slug_for_new(user_id, template.name),
         sort_order: sort_order,
         is_active: true,
         allow_video: false,

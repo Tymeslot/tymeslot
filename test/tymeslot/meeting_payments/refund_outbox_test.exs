@@ -96,6 +96,11 @@ defmodule Tymeslot.MeetingPayments.RefundOutboxTest do
       assert {:error, :already_refunded} = Refunds.request_refund(payment, 1_000, :host, [])
     end
 
+    test "a refusal leaves the caller's transaction usable", %{payment: payment} do
+      assert {:ok, {:error, :invalid_amount}} =
+               Repo.transaction(fn -> Refunds.request_refund(payment, 5_001, :host, []) end)
+    end
+
     test "a payment under dispute is refused", %{payment: payment} do
       payment = Repo.update!(Changeset.change(payment, status: :disputed))
 

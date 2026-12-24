@@ -41,6 +41,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     refund_failure_reversed: %{category: "Payment", severity: :warning},
     refund_duplicated: %{category: "Payment", severity: :error},
     connect_revocation_failed: %{category: "Payment", severity: :error},
+    connect_revoked_while_settling: %{category: "Payment", severity: :error},
     connect_event_unmatched: %{category: "Payment", severity: :error},
     account_deletion_stalled: %{category: "Account", severity: :error},
     account_deletion_held_last_admin: %{category: "Account", severity: :warning},

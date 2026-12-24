@@ -33,6 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.RowBatches
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
@@ -90,8 +91,13 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `{range_start, range_end}` in `scope`: of a role, of a role in one
   calendar (`{:calendar, provider_calendar_id, role}`, for a read answering
   for that calendar alone), or of any role when `scope` is nil
-  (`CalendarEventQueries.any_in_range?/4`). The cache is left as it is and
+  (`CalendarEventQueries.any_in_range?/5`). The cache is left as it is and
   the cycle fails, to be retried.
+
+  Rows kept while the owner had the calendar switched off do not count until
+  a sync has completed since it was switched on: the calendar may have been
+  emptied at any time in between, and refusing that would have them block
+  until they are over.
   """
   @spec refuse_empty_over_populated(
           CalendarIntegrationSchema.t(),
@@ -104,10 +110,23 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
         ) :: :ok | {:error, :empty_feed_with_populated_cache}
   def refuse_empty_over_populated(integration, scope, events, {range_start, range_end}) do
     if events == [] and
-         CalendarEventQueries.any_in_range?(integration.id, scope, range_start, range_end),
+         CalendarEventQueries.any_in_range?(
+           integration.id,
+           scope,
+           range_start,
+           range_end,
+           unsynced_since(integration)
+         ),
        do: {:error, :empty_feed_with_populated_cache},
        else: :ok
   end
+
+  # When the calendar was switched on, if no sync has completed since.
+  defp unsynced_since(%{switched_on_at: nil}), do: nil
+  defp unsynced_since(%{switched_on_at: at, last_external_sync_at: nil}), do: at
+
+  defp unsynced_since(%{switched_on_at: at, last_external_sync_at: synced_at}),
+    do: if(DateTime.before?(synced_at, at), do: at)
 
   @doc """
   Persists a batch of normalised calendar events to the local cache and
@@ -346,8 +365,15 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
             |> Map.put(:role, role))
         )
 
-      {:ok, count} =
-        ProviderCalendarEventQueries.upsert_batch(attrs_list, unread_fields(integration))
+      keep = unread_fields(integration)
+
+      count =
+        attrs_list
+        |> RowBatches.split()
+        |> Enum.sum_by(fn batch ->
+          {:ok, count} = ProviderCalendarEventQueries.upsert_batch(batch, keep)
+          count
+        end)
 
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)

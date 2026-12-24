@@ -514,3 +514,13 @@ msgstr "Non è stato possibile aggiungere Microsoft Teams a questo evento perch�
 #, elixir-autogen, elixir-format
 msgid "The title is too long for a meeting. Keep it to 255 characters or fewer."
 msgstr "Il titolo è troppo lungo per una riunione. Usa al massimo 255 caratteri."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar didn't confirm this change, so it may or may not have been saved. It is refreshing now; please check the series before making the change again."
+msgstr "Il tuo calendario non ha confermato questa modifica, quindi potrebbe essere stata salvata oppure no. Il calendario si sta aggiornando: controlla la serie prima di ripetere la modifica."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
+msgstr "Il nuovo calendario non ha confermato lo spostamento. La serie si trova ancora nel suo calendario di origine, ma in quello nuovo potrebbe comparire una copia. In tal caso, elimina la copia prima di spostare di nuovo la serie."

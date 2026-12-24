@@ -53,6 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias Req.Response
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
@@ -171,7 +172,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   @doc "`fetch_feed/2` for a feed read before; see `Feed.fetch_if_changed/3`."
   @spec fetch_feed_if_changed(String.t() | nil, map(), Feed.validator() | nil) ::
-          {:ok, [map()], Feed.validator()} | :not_modified | {:error, Feed.error()}
+          {:ok, Response.t(), Feed.validator()} | :not_modified | {:error, Feed.error()}
   def fetch_feed_if_changed(url, subscription, validator) do
     with {:ok, url} <- require_url(url),
          do: Feed.fetch_if_changed(url, validator, feed_opts(subscription))
@@ -267,9 +268,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def convert_events(events), do: events
 
+  # Too many occurrences to read at once is, to the feed's owner, the same as a
+  # feed too large to read (`Feed.sync_error_message/1`).
   @impl Tymeslot.Integrations.Calendar.Provider
   def normalise_events(raw_events, context) do
-    ICalNormaliser.normalise_events(raw_events, context, :ics_url)
+    case ICalNormaliser.normalise_events(raw_events, context, :ics_url) do
+      {:error, :response_too_large} -> {:error, :too_large}
+      result -> result
+    end
   end
 
   # --- Private helpers ---

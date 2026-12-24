@@ -209,7 +209,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsSplitSeriesTest do
       expect_put(201)
       expect_put(412)
 
-      expect(Tymeslot.HTTPClientMock, :delete, fn _url, _headers, _opts ->
+      expect(Tymeslot.HTTPClientMock, :delete, 2, fn _url, _headers, _opts ->
         {:error, %Req.TransportError{reason: :econnrefused}}
       end)
 

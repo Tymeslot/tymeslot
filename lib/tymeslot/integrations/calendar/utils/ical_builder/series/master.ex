@@ -182,7 +182,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
   defp put_rule(items, %{recurrence_rule: rule}, zone) when is_binary(rule) do
     dtstart = ContentLines.find("DTSTART", Document.properties(items))
 
-    with {:ok, rule} <- RRule.retarget(rule, all_day: Timing.date?(dtstart), timezone: zone) do
+    form = [all_day: Timing.date?(dtstart), floating: Timing.floating?(dtstart)]
+
+    with {:ok, rule} <- RRule.retarget(rule, [timezone: zone] ++ form) do
       line = Properties.build_rrule_line(%{recurrence_rule: rule})
       {:ok, Document.replace_properties(items, ["RRULE"], line)}
     end

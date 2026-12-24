@@ -18,10 +18,12 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   An imported event keeps its title, description, location, timing,
   recurrence and free/busy flag. A floating time (one with no zone) is read
-  as a wall-clock time in the importing user's zone, and a zone the time-zone
-  database does not know is not passed on to the provider. Its organiser and attendees are dropped: an
-  import must never send invitations on someone else's behalf, and the
-  attendees of a meeting the user was invited to are not theirs to invite.
+  as a wall-clock time in the zone the file states for itself
+  (`X-WR-TIMEZONE`), or else in the importing user's, and a zone the time-zone
+  database does not know is not passed on to the provider. Its organiser and
+  attendees are dropped: an import must never send invitations on someone
+  else's behalf, and the attendees of a meeting the user was invited to are not
+  theirs to invite.
 
   A series' cancelled occurrences, and those moved by an override, are carried
   across as exclusions on the series, and each moved occurrence is written as
@@ -38,9 +40,11 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.ICalBuilder
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Timezones
+  alias Tymeslot.Utils.DateTimeUtils
 
   require Logger
 
@@ -125,7 +129,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   @doc """
   Parses an `.ics` document into the events an import would write, reading
-  any floating time as a wall-clock time in `timezone`.
+  any floating time as a wall-clock time in the zone the document states for
+  itself, or else in `timezone`.
 
   Cancelled events are left out and counted under `:cancelled`; `:series`
   counts the recurring ones among `:events`.
@@ -162,7 +167,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp build_plan(content, timezone, from) do
     with {:ok, raw_events} <- parse(content) do
       zone = if Timezones.valid?(timezone), do: timezone, else: @utc
-      raw_events = Enum.map(raw_events, &anchor_floating(&1, zone))
+
+      raw_events =
+        Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone)))
+
       {cancelled, live} = Enum.split_with(raw_events, &cancelled?/1)
       events = build_events(live, cancelled)
       {kept, left_out} = Cutoff.narrow(events, from, zone)
@@ -314,33 +322,6 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     end
   end
 
-  # The parser reads a floating time as UTC. Its wall clock is the one meant,
-  # so it is placed in `zone` instead, along with the series' exclusions, which
-  # RFC 5545 has written in the same value type as its DTSTART. The zone then
-  # stands as the series' own, so its overrides resolve in it too.
-  defp anchor_floating(%{floating: true} = raw, zone) do
-    %{
-      raw
-      | start_time: wall_clock_in(raw.start_time, zone),
-        end_time: wall_clock_in(raw.end_time, zone),
-        exdates: Enum.map(raw.exdates || [], &wall_clock_in(&1, zone)),
-        timezone: zone
-    }
-  end
-
-  defp anchor_floating(raw, _zone), do: raw
-
-  defp wall_clock_in(%DateTime{} = read_as_utc, zone) do
-    case DateTime.from_naive(DateTime.to_naive(read_as_utc), zone) do
-      {:ok, local} -> DateTime.shift_zone!(local, @utc)
-      {:ambiguous, first, _second} -> DateTime.shift_zone!(first, @utc)
-      {:gap, _before, just_after} -> DateTime.shift_zone!(just_after, @utc)
-      {:error, _reason} -> read_as_utc
-    end
-  end
-
-  defp wall_clock_in(other, _zone), do: other
-
   defp cancelled?(raw), do: String.upcase(raw[:status] || "") == "CANCELLED"
 
   # See `IcsImport.Series` for how overrides change the series they belong to.
@@ -419,8 +400,11 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
 
   defp to_datetime(%DateTime{} = at, _zone), do: at
 
-  defp to_datetime(%Date{} = date, zone),
-    do: wall_clock_in(DateTime.new!(date, ~T[00:00:00]), zone || @utc)
+  defp to_datetime(%Date{} = date, zone) do
+    date
+    |> DateTimeUtils.create_datetime_safe(~T[00:00:00], zone || @utc)
+    |> DateTime.shift_zone!(@utc)
+  end
 
   defp transparency("transparent"), do: :transparent
   defp transparency("opaque"), do: :opaque

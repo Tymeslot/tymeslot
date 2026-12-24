@@ -138,6 +138,7 @@ defmodule Tymeslot.Integrations.Stripe.RequestTest do
   describe "body_and_query/1" do
     test "a POST sends its params as the body" do
       request = Request.new(:create_refund, :post, ["refunds"], %{charge: "ch_1", amount: 500})
+
       assert {body, nil} = Request.body_and_query(request)
       assert URI.decode_query(body) == %{"amount" => "500", "charge" => "ch_1"}
     end

@@ -98,6 +98,9 @@ defmodule Tymeslot.Jobs do
   @doc "Deletes a worker's pending jobs for one user id."
   defdelegate delete_user_jobs(worker_module, user_id), to: ObanJobQueries
 
+  @doc "Deletes a worker's pending jobs for one connected Stripe account."
+  defdelegate delete_connect_account_jobs(worker_module, stripe_account_id), to: ObanJobQueries
+
   @doc """
   Queues holding jobs older than `recent_cutoff`, with their depth.
   """

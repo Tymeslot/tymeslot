@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.Provider, as: IcsProvider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
@@ -282,19 +283,21 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
         end_at: ~U[2026-08-09 10:00:00.000000Z]
       )
 
-      # A null byte in a text field: valid UTF-8, so it survives parsing and
-      # event validation, and Postgres refuses it at the insert. Stands in for
-      # any payload a third-party feed can carry that only blows up once it
+      # A UID past what the unique index on it can hold: it survives parsing
+      # and event validation, and Postgres refuses it at the insert. Stands in
+      # for any payload a third-party feed can carry that only blows up once it
       # reaches the database.
+      oversized_uid = Base.encode64(:crypto.strong_rand_bytes(9_000))
+
       stub_feed("""
       BEGIN:VCALENDAR
       VERSION:2.0
       PRODID:-//Example Corp//Publisher//EN
       BEGIN:VEVENT
-      UID:poison@example.com
+      UID:#{oversized_uid}
       DTSTART:20260810T090000Z
       DTEND:20260810T100000Z
-      SUMMARY:Poison\0event
+      SUMMARY:Poison event
       END:VEVENT
       END:VCALENDAR
       """)
@@ -450,6 +453,21 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
                "The calendar feed redirects to a port Tymeslot does not connect to. Tymeslot only follows a feed's redirects to the usual web ports."
     end
 
+    test "discards without retrying, as an expected outcome, when the feed is too large",
+         %{integration: integration} do
+      stub_feed(String.duplicate("x", Feed.max_feed_bytes() + 1))
+
+      assert {:discard, reason} =
+               perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+
+      assert SyncIcsCalendarWorker.expected_outcome?(reason)
+
+      # The owner sees why, and the streak that surfaces it counts.
+      {:ok, failed} = CalendarIntegrationQueries.get(integration.id)
+      assert failed.sync_error == "That calendar feed is too large to process."
+      assert health(integration).consecutive_sync_failures == 1
+    end
+
     test "discards when the integration no longer exists" do
       assert {:discard, _reason} =
                perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => 0})
@@ -501,7 +519,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorkerTest do
           )
         end)
 
-      assert_receive :held, 5_000
+      # Any other test reading a large document may have the slot first.
+      assert_receive :held, 30_000
       result = fun.()
       send(holder, :release)
       result

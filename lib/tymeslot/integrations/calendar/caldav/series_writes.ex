@@ -16,7 +16,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   cache holds both, else the server's copy, and on a 412 one re-read of the
   server's copy with the same rewrite applied to it (a split is made again
   whole from that copy, rather than ending it beside a tail split from the
-  stale one). Always under the `:fail` policy: `:keep_local` would force a
+  stale one). A write whose answer is lost is settled by reading the
+  resource back (`CalDAV.SeriesRewrite`); one that cannot be settled is
+  `{:error, {:unconfirmed, reason}}`: the calendar may hold the change.
+  Always under the `:fail` policy: `:keep_local` would force a
   document built on a stale copy over a concurrent change, and
   `:keep_server` would report a change as made that is not on the calendar.
   """
@@ -24,22 +27,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   alias Tymeslot.Integrations.Calendar.CalDAV.{
     Base,
     Breaker,
+    Client,
     ConditionalWrite,
     Http,
     Scheduling,
+    SeriesRewrite,
+    SeriesTiming,
     UrlBuilder
   }
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Retry
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Series
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
   alias Tymeslot.Utils.UriUtils
 
   require Logger
-
-  # The answers to a conditional write that mean the resource changed since
-  # the document it was made from was read.
-  @stale [:precondition_failed, :conditional_not_supported]
 
   @typedoc "One occurrence of the series stored at `href`, keyed as the cache keys it."
   @type occurrence :: %{
@@ -86,10 +89,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   `calendar_path` must be one of the destination's writable collections,
   else `{:error, :no_destination_calendar}` before anything is sent. A copy
   the destination refuses is `{:error, reason}` with nothing written, and
-  the original is not touched. A delete that fails otherwise once the copy
-  is made, or a stale copy that cannot be deleted again, is not an error:
-  the answer says `source: :left_behind`, the copy stays, and nothing is
-  queued.
+  the original is not touched; one it did not confirm, and may be storing
+  still, is `{:error, {:unconfirmed, reason}}`, with the original not touched
+  either. A delete that fails otherwise once the copy is made, or a stale
+  copy that cannot be deleted again, is not an error: the answer says
+  `source: :left_behind`, the copy stays, and nothing is queued.
   """
   @spec move_series(Base.client(), Base.client(), source(), String.t(), keyword()) ::
           {:ok, moved()} | {:error, term()}
@@ -196,26 +200,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
       end)
 
     case result do
-      {:ok, %Req.Response{}} -> :removed
-      {:error, reason} when reason in @stale -> {:stale, reason}
-      {:error, _reason} -> :failed
+      {:ok, %Req.Response{}} ->
+        :removed
+
+      {:error, reason} ->
+        cond do
+          SeriesRewrite.stale?(reason) -> {:stale, reason}
+          deleted_unanswered?(client, url, reason, opts) -> :removed
+          true -> :failed
+        end
     end
   end
+
+  defp deleted_unanswered?(client, url, reason, opts),
+    do:
+      ConditionalWrite.unanswered?(reason) and
+        SeriesRewrite.presence(client, url, opts) == :absent
 
   # The copy of a series whose original could not be deleted because it
   # changed since the copy was made.
   defp discard_copy(client, created, opts) do
-    result =
-      Breaker.run(client, opts, fn ->
-        Http.delete_event(
-          created.url,
-          client.username,
-          client.password,
-          Scheduling.write_opts(client, opts)
-        )
-      end)
-
-    case result do
+    case Breaker.run(client, opts, fn -> discard(client, created.url, opts) end) do
       {:ok, %Req.Response{}} ->
         :ok
 
@@ -229,13 +234,32 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     end
   end
 
+  # Deletes a resource these writes created themselves, which nobody else
+  # knows of yet, so a delete whose answer is lost is simply sent again.
+  defp discard(client, url, opts) do
+    Retry.with_backoff(
+      fn ->
+        ConditionalWrite.within_deadline(
+          opts,
+          ConditionalWrite.write_timeout(opts),
+          fn timeout ->
+            delete_opts = [timeout: timeout] ++ Scheduling.write_opts(client)
+            Http.delete_event(url, client.username, client.password, delete_opts)
+          end
+        )
+      end,
+      [log_context: Client.log_context(client)] ++ Base.retry_opts(opts)
+    )
+  end
+
   @doc "See `CalDAV.Events.delete_occurrence/4`."
   @spec delete_occurrence(Base.client(), String.t() | nil, occurrence(), keyword()) ::
           {:ok, %{document: String.t() | nil}} | {:error, term()}
   def delete_occurrence(client, calendar_path, occurrence, opts) do
     exclude = &Series.exclude_occurrence(&1, occurrence.key, occurrence.timezone)
+    edit = %{rewrite: exclude, timezone: occurrence.timezone}
 
-    case {rewrite_series(client, calendar_path, occurrence, exclude, opts), opts[:missing]} do
+    case {rewrite_series(client, calendar_path, occurrence, edit, opts), opts[:missing]} do
       {{:ok, :gone}, :error} -> {:error, :not_found}
       # The whole series is already gone, and the occurrence with it.
       {{:ok, :gone}, _missing} -> {:ok, %{document: nil}}
@@ -250,7 +274,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     mode = Scheduling.attendee_mode(client)
     override = &Series.put_override(&1, occurrence.key, changes, occurrence.timezone, mode)
 
-    case rewrite_series(client, calendar_path, occurrence, override, opts) do
+    edit = %{rewrite: override, timezone: occurrence.timezone}
+
+    case rewrite_series(client, calendar_path, occurrence, edit, opts) do
       {:ok, :gone} -> {:error, :not_found}
       result -> result
     end
@@ -261,7 +287,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
           {:ok, %{document: String.t()}} | {:error, term()}
   def update_series(client, calendar_path, %{changes: changes} = occurrence, opts) do
     mode = Scheduling.attendee_mode(client)
-    edit = &Series.edit_master(&1, occurrence.key, changes, occurrence.timezone, mode)
+    master = &Series.edit_master(&1, occurrence.key, &2, occurrence.timezone, mode)
+
+    edit = %{
+      rewrite: &master.(&1, changes),
+      settled: &master.(&1, Map.drop(changes, [:start_time, :end_time])),
+      timezone: occurrence.timezone
+    }
 
     case rewrite_series(client, calendar_path, occurrence, edit, opts) do
       {:ok, :gone} -> {:error, :not_found}
@@ -275,8 +307,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
           | {:ok, %{document: String.t()}}
           | {:error, term()}
   def split_series(client, calendar_path, %{href: href, changes: changes} = occurrence, opts) do
+    opts = ConditionalWrite.with_deadline(opts)
     mode = Scheduling.attendee_mode(client)
-    split = &Series.split(&1, occurrence.key, changes, occurrence.timezone, mode)
+    split = &split_document(&1, occurrence, changes, mode)
 
     result =
       Breaker.run(client, opts, fn ->
@@ -291,6 +324,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     end
   end
 
+  # A series that ends before the slot has nothing to split off, and its tail
+  # would be a series no client shows any occurrence of. The copy the
+  # organiser saw did reach the slot, so this one was ended since: by another
+  # client, or by an earlier split whose answer was lost.
+  defp split_document(document, occurrence, changes, mode) do
+    if SeriesTiming.ends_before?(document, occurrence.key, occurrence.timezone),
+      do: {:error, :ends_before},
+      else: Series.split(document, occurrence.key, changes, occurrence.timezone, mode)
+  end
+
   # Both halves are made from one document. A head the server refuses
   # because the series changed since that document was read has its tail
   # deleted, and the whole split is made again, once, from the server's copy:
@@ -303,13 +346,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
         {:ok, halves} ->
           head = %{occurrence | document: document, etag: etag}
 
-          case create_tail_then_truncate(client, url, head, halves, opts) do
-            {:error, reason} when retry? and reason in @stale ->
-              fresh = %{occurrence | document: nil, etag: nil}
-              split_and_write(client, url, fresh, split, opts, false)
+          result = create_tail_then_truncate(client, url, head, halves, opts)
 
-            result ->
-              result
+          if retry? and stale?(result) do
+            fresh = %{occurrence | document: nil, etag: nil}
+            split_and_write(client, url, fresh, split, opts, false)
+          else
+            result
           end
 
         :first_occurrence ->
@@ -321,62 +364,125 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     end
   end
 
+  defp stale?({:error, reason}), do: SeriesRewrite.stale?(reason)
+  defp stale?(_result), do: false
+
   # The tail is created first, so the following occurrences are never off
   # the calendar: if the head cannot be ended after it, the tail is deleted
   # again and the series stands as it was. `head` is the occurrence with the
   # document the split was made from and its ETag, which the head's write is
   # conditional on.
+  #
+  # The tail is deleted only when the server refused to end the series, or
+  # was never asked. Once the series has been ended, the tail is the only copy
+  # of the following occurrences, so while that is in doubt it stays: at worst
+  # they show twice, which the organiser can see and put right.
   defp create_tail_then_truncate(client, url, head, halves, opts) do
     tail_url = tail_url(url, halves.tail_uid)
 
-    with {:ok, tail} <- create_tail(client, tail_url, halves, opts) do
-      truncate = &Series.truncate(&1, head.key, head.timezone)
+    truncate = %{
+      rewrite: &Series.truncate(&1, head.key, head.timezone),
+      timezone: head.timezone,
+      same_copy: true
+    }
 
-      case write_rewrite(client, url, head.document, head.etag, truncate, opts) do
+    with {:ok, tail} <- create_tail(client, tail_url, halves, opts) do
+      case SeriesRewrite.write(client, url, {head.document, head.etag}, truncate, opts) do
         {:ok, %{document: document}} ->
           {:ok, %{document: document, tail: tail}}
 
+        {:error, {:unconfirmed, reason}} = unconfirmed ->
+          Logger.warning("CalDAV series split could not tell whether the series was ended",
+            tail_url: HttpLogging.loggable_url(tail_url, include_path: true),
+            reason: LogFormat.reason(reason)
+          )
+
+          unconfirmed
+
         failure ->
-          delete_tail(client, tail_url, opts)
-          failure
+          leftover(delete_tail(client, tail_url, opts), failure)
       end
     end
   end
 
+  # A tail that could not be deleted shows beside the series, so the failure
+  # is not one that left the calendar as it was. A stale series is split
+  # again, or reported as changed, whatever is left beside it.
+  defp leftover(:kept, {:error, reason} = failure),
+    do: if(stale?(failure), do: failure, else: {:error, {:unconfirmed, reason}})
+
+  defp leftover(_gone, failure), do: failure
+
   defp delete_tail(client, tail_url, opts) do
-    case Http.delete_event(
-           tail_url,
-           client.username,
-           client.password,
-           Scheduling.write_opts(client, opts)
-         ) do
+    case discard(client, tail_url, opts) do
+      {:ok, %Req.Response{status: 404}} ->
+        :absent
+
       {:ok, %Req.Response{}} ->
-        :ok
+        :deleted
 
       {:error, reason} ->
         Logger.warning("CalDAV series split left its following occurrences behind",
           tail_url: HttpLogging.loggable_url(tail_url, include_path: true),
           reason: LogFormat.reason(reason)
         )
+
+        :kept
     end
   end
 
   # The tail goes into the series' own collection, beside it.
   defp tail_url(url, uid), do: String.replace(url, ~r{[^/]*$}, "") <> uid <> ".ics"
 
+  # Created under a `UID` made for it, so whatever is found at its address
+  # after a lost answer is the tail itself.
   defp create_tail(client, tail_url, halves, opts) do
-    put_opts = Keyword.merge([operation: :create], Scheduling.write_opts(client, opts))
+    tail = %{uid: halves.tail_uid, href: UrlBuilder.href_path(tail_url), document: halves.tail}
 
-    case Http.put_event(tail_url, client.username, client.password, halves.tail, put_opts) do
-      {:ok, %Req.Response{status: status}} when status in 200..299 ->
-        {:ok,
-         %{uid: halves.tail_uid, href: UrlBuilder.href_path(tail_url), document: halves.tail}}
+    result =
+      ConditionalWrite.within_deadline(
+        ConditionalWrite.once(opts),
+        ConditionalWrite.write_timeout(opts),
+        fn timeout ->
+          put_opts =
+            [operation: :create, timeout: timeout, report_unsent: true] ++
+              Scheduling.write_opts(client)
 
-      {:ok, %Req.Response{status: status}} ->
-        {:error, {:unexpected_status, status}}
+          Http.put_event(tail_url, client.username, client.password, halves.tail, put_opts)
+        end
+      )
+
+    case result do
+      {:ok, %Req.Response{}} ->
+        {:ok, tail}
+
+      {:error, {:unsent, reason}} ->
+        {:error, reason}
 
       {:error, reason} ->
-        {:error, reason}
+        if ConditionalWrite.unanswered?(reason),
+          do: find_tail(client, tail_url, tail, reason, opts),
+          else: {:error, reason}
+    end
+  end
+
+  # A tail that is not there may be stored yet, and would then show beside the
+  # series. The original is untouched as long as its tail is not known to be
+  # there, so one that cannot be read may be deleted unseen: whatever the
+  # delete finds is a second copy of occurrences the original still has.
+  defp find_tail(client, tail_url, tail, reason, opts) do
+    case SeriesRewrite.presence(client, tail_url, opts) do
+      :present ->
+        {:ok, tail}
+
+      :absent ->
+        {:error, {:unconfirmed, reason}}
+
+      :unreadable ->
+        case delete_tail(client, tail_url, opts) do
+          :deleted -> {:error, reason}
+          _absent_or_kept -> {:error, {:unconfirmed, reason}}
+        end
     end
   end
 
@@ -394,18 +500,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     end
   end
 
-  # One rewrite of a series' resource: `fun` turns the document into the one
-  # to PUT back (`{:ok, document}`), into nothing (`:empty`, which deletes the
-  # resource), or refuses (`{:error, reason}`, and nothing is written).
-  #
   # A refusal and a missing resource are answers about this series, not about
   # the host, so they travel back through the breaker as successes and only
   # become errors out here.
-  defp rewrite_series(client, calendar_path, %{href: href} = occurrence, fun, opts) do
+  defp rewrite_series(client, calendar_path, %{href: href} = occurrence, edit, opts) do
+    opts = ConditionalWrite.with_deadline(opts)
+
     result =
       Breaker.run(client, opts, fn ->
         with {:ok, url} <- UrlBuilder.event_url(client, calendar_path, nil, href) do
-          rewrite_and_write(client, url, occurrence, fun, opts)
+          SeriesRewrite.run(client, url, occurrence, edit, opts)
         end
       end)
 
@@ -418,58 +522,4 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
   defp refusal_to_error({:ok, {:refused, reason}}), do: {:error, reason}
   defp refusal_to_error({:ok, :gone}), do: {:error, :not_found}
   defp refusal_to_error(other), do: other
-
-  defp rewrite_and_write(client, url, %{document: document, etag: etag}, fun, opts)
-       when is_binary(document) and document != "" and is_binary(etag) and etag != "" do
-    case write_rewrite(client, url, document, etag, fun, opts) do
-      {:error, reason} when reason in @stale ->
-        refresh_and_rewrite(client, url, fun, opts)
-
-      result ->
-        result
-    end
-  end
-
-  # Without a cached ETag the cached document carries no precondition, so the
-  # server's copy, which comes with one, is read instead.
-  defp rewrite_and_write(client, url, _occurrence, fun, opts),
-    do: refresh_and_rewrite(client, url, fun, opts)
-
-  # One re-read, one more PUT: a second 412 means the resource is still
-  # changing under us, and is reported rather than chased.
-  defp refresh_and_rewrite(client, url, fun, opts) do
-    case ConditionalWrite.fetch_document(client, url, opts) do
-      {:ok, document, etag} -> write_rewrite(client, url, document, etag, fun, opts)
-      {:error, reason} when reason in [:not_found, :gone] -> {:ok, :gone}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  defp write_rewrite(client, url, document, etag, fun, opts) do
-    case fun.(document) do
-      {:ok, new_document} ->
-        with :ok <- ConditionalWrite.put(client, url, new_document, etag, :fail, opts) do
-          {:ok, %{document: new_document}}
-        end
-
-      :empty ->
-        delete_resource(client, url, opts)
-
-      {:error, reason} ->
-        {:ok, {:refused, reason}}
-    end
-  end
-
-  defp delete_resource(client, url, opts) do
-    case Http.delete_event(
-           url,
-           client.username,
-           client.password,
-           Scheduling.write_opts(client, opts)
-         ) do
-      {:ok, %Req.Response{status: 404}} -> {:ok, :gone}
-      {:ok, %Req.Response{}} -> {:ok, %{document: nil}}
-      {:error, reason} -> {:error, reason}
-    end
-  end
 end

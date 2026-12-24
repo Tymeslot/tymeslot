@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   @moduledoc """
   Gathers the calendar events a sync run had to skip as malformed, and those
   it kept only by filling in a default (an iCalendar DURATION it could not
-  read, replaced by the default length), and raises one
+  read or an end before the start, replaced by the default length), and raises one
   `:invalid_calendar_event` operator alert per integration for the run.
 
   Alerting once per bad event from inside the normalise loop would make a feed
@@ -23,7 +23,8 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   deliver data only the sync workers act on. Recording into the calling
   process keeps the contract, and every normaliser runs in the process of the
   worker that called it (the CalDAV fetch tasks only fetch; normalising happens
-  back in the caller).
+  back in the caller). A subscribed feed is refreshed in a task of its own, for
+  its memory limit, and collects there (`Ics.SyncCycle.run/2`).
 
   A `record/4` outside `collect/1` is a no-op: the normaliser's own warning
   log still carries the skip. That is deliberate for the non-sync callers

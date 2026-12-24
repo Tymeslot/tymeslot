@@ -23,10 +23,11 @@ defmodule Tymeslot.BookingSeries.Approval do
   every session still held through the guarded
   `MeetingTransitionQueries.transition_from_awaiting_approval/2` in one transaction.
   A session that cannot be moved rolls back the series, so it is never left
-  half approved. Nothing external happens inside the transaction: the
-  calendar, video, refund and email work runs once it has committed, each
+  half approved. A release records the refund it owes in that transaction
+  too (`Tymeslot.Meetings.ApprovalRefunds`). Nothing external happens inside
+  it: the calendar, video and email work runs once it has committed, each
   step best-effort, in the order `Tymeslot.Meetings.Approval` uses for a
-  single request.
+  single request, and the refund is made by its own job.
 
   Only an open series request is answered here (`series_request?/1`): a
   confirmed session moved back into the gate on its own is a single
@@ -360,7 +361,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   # `changes_for` gives each held session the columns its release writes.
   defp release(series, changes_for, announce) do
     case Repo.transaction(fn -> release_in_transaction(series, changes_for) end) do
-      {:ok, released} ->
+      {:ok, {released, refund}} ->
         Logger.info("Series request released",
           series_id: series.id,
           status: hd(released).status,
@@ -368,6 +369,8 @@ defmodule Tymeslot.BookingSeries.Approval do
         )
 
         Availability.changed(series.organizer_user_id)
+
+        best_effort(series, "report release refund", fn -> ApprovalRefunds.report(refund) end)
         after_release(series, released, announce)
         {:ok, released}
 
@@ -378,11 +381,11 @@ defmodule Tymeslot.BookingSeries.Approval do
   end
 
   # Released whole, a series request has nothing left to come: it is closed
-  # with its sessions.
+  # with its sessions, and its one payment refunded with them.
   defp release_in_transaction(series, changes_for) do
     released = Enum.map(lock_held(series), &release_session(&1, changes_for.(&1)))
     :ok = SeriesCancel.close_in_transaction(series.id)
-    released
+    {released, ApprovalRefunds.refund_unapproved_series(series, released)}
   end
 
   defp release_session(meeting, changes) do
@@ -393,14 +396,10 @@ defmodule Tymeslot.BookingSeries.Approval do
   end
 
   # As for a single request: off the calendars, the video provider and the
-  # request jobs first, then the refund, then the people told. Each step is
-  # best-effort: the release has committed and cannot be undone.
+  # request jobs first, then the people told. Each step is best-effort: the
+  # release has committed and cannot be undone.
   defp after_release(series, released, announce) do
     Enum.each(released, &MeetingApproval.clear_released_request/1)
-
-    best_effort(series, "refund unapproved series", fn ->
-      ApprovalRefunds.refund_unapproved_series(series, released)
-    end)
 
     best_effort(series, "announce release", fn -> announce.(released) end)
   end

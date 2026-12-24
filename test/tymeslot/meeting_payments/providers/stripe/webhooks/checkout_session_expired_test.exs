@@ -200,7 +200,6 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
           provider_account_id: @account,
           meeting: meeting,
           status: :failed,
-          last_event_id: "disconnect",
           provider_checkout_id: "cs_FAILED_HELD"
         )
 
@@ -214,7 +213,7 @@ defmodule Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpi
 
       reloaded = Repo.reload!(bp)
       assert reloaded.status == :failed
-      assert reloaded.last_event_id == "disconnect"
+      assert reloaded.last_event_id == "evt_FAILED_HELD"
 
       assert :ok = CheckoutSessionExpired.handle(expired_event("evt_FAILED_HELD_2", object))
       refute_receive :expired, 100

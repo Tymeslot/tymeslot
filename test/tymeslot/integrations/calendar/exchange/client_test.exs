@@ -276,6 +276,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
     test "honours a per-integration request timeout" do
       expect(HTTPClientMock, :post, fn _url, _body, _headers, opts ->
         assert opts[:receive_timeout] == 5_000
+        assert opts[:request_timeout] == 5_000
 
         {:ok, %Req.Response{status: 200, body: ok_envelope()}}
       end)
