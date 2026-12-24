@@ -31,7 +31,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Shared.ReauthHandling
-  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Notifications.EmailHandlers
@@ -62,7 +61,6 @@ defmodule Tymeslot.Workers.EmailWorker do
   @headroom_deadlines 1
   @backoff_base_seconds 1
   @backoff_cap_seconds 120
-  @ambiguous_retry "ambiguous_timeout"
   # The actions that deliver admin alerts (`AdminAlertScheduler.actions/0`),
   # as a literal for use in guards.
   @admin_alert_actions ["send_admin_alert", "send_admin_alert_digest"]
@@ -203,21 +201,18 @@ defmodule Tymeslot.Workers.EmailWorker do
 
   defp execute_email_job_with_timeout(action, args, job) do
     timeout_ms = email_timeout_ms(args)
-    policy = ambiguous_timeout_policy(job)
 
     case Bounded.run(
            fn ->
              Delivery.within_job(job, fn ->
-               Delivery.with_ambiguous_timeouts(
-                 policy,
-                 fn -> EmailHandlers.execute_email_action(action, args, job) end,
-                 on_ambiguous: fn -> record_ambiguous_retry(job, action) end
-               )
+               TransactionalEmailDelivery.retrying_ambiguous_timeout_once(job, fn ->
+                 EmailHandlers.execute_email_action(action, args, job)
+               end)
              end)
            end,
            timeout_ms
          ) do
-      {:ok, {result, _ambiguous?}} ->
+      {:ok, result} ->
         handle_result(result, job)
 
       {:exit, reason} ->
@@ -232,28 +227,6 @@ defmodule Tymeslot.Workers.EmailWorker do
       :timeout ->
         handle_timeout(action, timeout_ms, job)
     end
-  end
-
-  # A send that timed out after the message may have been handed over is
-  # retried once, never more: a rare duplicate is preferred over a lost email,
-  # at most one extra copy. The first such timeout records it on
-  # the job as it happens, from inside the run, so the record stands even if
-  # the run then crashes; every later run assumes such a send delivered. The
-  # record is per job, not per copy: once one copy has had its retry, an
-  # ambiguous timeout on another copy of the same job is assumed delivered. Copies a
-  # handler claims (`DeliveryClaims`) are kept once sent or assumed sent, so
-  # none of them goes out again whatever happens after.
-  defp ambiguous_timeout_policy(%Oban.Job{id: job_id}) do
-    if DeliveryClaims.recall(job_id, @ambiguous_retry), do: :assume_delivered, else: :retry_once
-  end
-
-  defp record_ambiguous_retry(%Oban.Job{id: job_id}, action) do
-    _kept = DeliveryClaims.remember(job_id, @ambiguous_retry, "retried")
-
-    Logger.warning("Email job retrying a send that may have gone out; it will not retry it again",
-      action: action,
-      job_id: job_id
-    )
   end
 
   # An admin alert, or the daily digest of them, is the one email where a

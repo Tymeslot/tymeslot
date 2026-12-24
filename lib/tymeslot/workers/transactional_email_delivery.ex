@@ -45,6 +45,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Workers.SnoozePolicy
 
   @circuit_open_jitter_seconds 30
@@ -79,6 +80,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @slot_waits_key "slot_waits"
 
   @recipient_rejected_reason "Recipient permanently undeliverable"
+  @ambiguous_retry "ambiguous_timeout"
 
   @typedoc "An Oban `perform/1` return value."
   @type outcome :: :ok | failure()
@@ -114,6 +116,42 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
       {:error, reason} ->
         handle_failure(reason, failure_message, job, metadata)
     end
+  end
+
+  @doc """
+  Runs `fun`, the sending work of `job`, so that a send in it that timed out
+  after the message may have been handed over is retried once, never more: a
+  rare duplicate is preferred over a lost email, at most one extra copy.
+
+  The first such timeout comes back from `Tymeslot.Emails.Delivery` as
+  `{:error, {:ambiguous, reason}}` for the job to retry, and is recorded on the
+  job as it happens, so the record stands even if the run then crashes; every
+  later run assumes such a send delivered. The record is per job, not per copy:
+  once one copy has had its retry, an ambiguous timeout on another copy of the
+  same job is assumed delivered. Copies a handler claims (`DeliveryClaims`) are
+  kept once sent or assumed sent, so none of them goes out again whatever
+  happens after.
+  """
+  @spec retrying_ambiguous_timeout_once(Oban.Job.t(), (-> result)) :: result when result: term()
+  def retrying_ambiguous_timeout_once(%Oban.Job{} = job, fun) do
+    policy =
+      if DeliveryClaims.recall(job.id, @ambiguous_retry), do: :assume_delivered, else: :retry_once
+
+    {result, _ambiguous?} =
+      Delivery.with_ambiguous_timeouts(policy, fun,
+        on_ambiguous: fn -> record_ambiguous_retry(job) end
+      )
+
+    result
+  end
+
+  defp record_ambiguous_retry(%Oban.Job{id: job_id, args: args}) do
+    _kept = DeliveryClaims.remember(job_id, @ambiguous_retry, "retried")
+
+    Logger.warning("Email job retrying a send that may have gone out; it will not retry it again",
+      action: args["action"],
+      job_id: job_id
+    )
   end
 
   @doc """
