@@ -5,6 +5,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   @moduletag :emails
   @moduletag :payments
 
+  import Ecto.Query, only: [from: 2]
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
 
@@ -283,7 +284,20 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   end
 
   describe "uniqueness" do
-    test "second Oban.insert for the same booking_payment_id within 24 h is a conflict" do
+    test "a job that has waited for days still covers its payment" do
+      args = %{"booking_payment_id" => insert_payment().id}
+
+      assert {:ok, %{id: waiting}} = Oban.insert(SendBookingPaymentRefunded.new(args))
+
+      Repo.update_all(from(j in Oban.Job, where: j.id == ^waiting),
+        set: [state: "scheduled", inserted_at: DateTime.add(DateTime.utc_now(), -3, :day)]
+      )
+
+      assert {:ok, %{id: ^waiting, conflict?: true}} =
+               Oban.insert(SendBookingPaymentRefunded.new(args))
+    end
+
+    test "second Oban.insert for the same booking_payment_id is a conflict" do
       payment = insert_payment()
       args = %{"booking_payment_id" => payment.id}
 

@@ -10,6 +10,17 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
 
   require Logger
 
+  # An email a meeting sends once in its life, as what it reports ended the
+  # meeting. The job can wait a day and a half for the organiser's own email
+  # account (`Tymeslot.Workers.TransactionalEmailDelivery`), so no window is
+  # short enough to forget it; a completed one counts while Oban keeps it.
+  @once_per_meeting [
+    period: :infinity,
+    fields: [:args, :queue],
+    keys: [:action, :meeting_id],
+    states: [:suspended, :available, :scheduled, :executing, :retryable, :completed]
+  ]
+
   @doc """
   Schedules confirmation emails to be sent immediately with high priority.
   """
@@ -79,7 +90,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   swallowed by the first pair's completed job nor by one still executing.
 
   A pending pair for the same request (identical args) swallows this one,
-  so a repeated call sends nothing twice. A pending pair for an earlier
+  however long it has waited, so a repeated call sends nothing twice. A pending pair for an earlier
   request (another deadline or previous time: a reschedule sent the booking
   back into the gate while the first pair was waiting or retrying) is
   deleted first, as the nudge's is: left in place it would swallow this
@@ -102,7 +113,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
       queue: :emails,
       priority: 0,
       unique: [
-        period: 300,
+        period: :infinity,
         fields: [:args, :queue],
         keys: [:action, :meeting_id],
         states: [:suspended, :available, :scheduled, :retryable]
@@ -206,7 +217,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -223,7 +234,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -254,7 +265,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -272,7 +283,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 0,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: @once_per_meeting
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
@@ -498,13 +509,7 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      # The window matches the per-seat jobs this one dispatches to, for the
-      # same reason (see `Tymeslot.Emails.EmailScheduler.SeatScheduler.schedule_seat_email/5`).
-      unique: [
-        period: 3600,
-        fields: [:args, :queue],
-        keys: [:action, :meeting_id, :requested_at]
-      ]
+      unique: Keyword.put(@once_per_meeting, :keys, [:action, :meeting_id, :requested_at])
     )
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
