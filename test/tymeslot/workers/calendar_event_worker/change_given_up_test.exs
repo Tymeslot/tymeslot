@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Meetings.VideoRoomAttachment
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -164,6 +165,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
   # The create finds the event there, so it is as much a change as the update.
   test "so is one a create finds without knowing its id" do
     meeting = booked(provider: "caldav", provider_event_id: nil)
+    CalDAVAccountStub.stub_without_events()
 
     stub(Tymeslot.CalendarMock, :update_event, fn _id, _data, _ctx -> {:error, :not_found} end)
 

@@ -19,7 +19,7 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     * `:read_only`: those of them discovery reports the account can only
       read, by a `current-user-privilege-set` without write.
     * `:resources`: `%{path => [{href, ical}]}`, the event resources each
-      calendar holds.
+      calendar holds, each as a third element with its ETag where that matters.
     * `:failing`: statuses by path, for a REPORT, or for discovery
       (`:discovery`), that the server fails with.
     * `:notify`: a pid told `{:dav_report, path, uid}` of every REPORT.
@@ -41,6 +41,19 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
   """
 
   alias Plug.Conn
+
+  @doc """
+  An account that holds no event, for the tests of a booking whose event its
+  CalDAV calendar reports missing: nor is it in any other calendar.
+  """
+  @spec stub_without_events(term()) :: :ok
+  def stub_without_events(_context \\ nil) do
+    Mox.stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
+      answer(%{calendars: ["/calendars/host/work/"]}, method, url, body)
+    end)
+
+    :ok
+  end
 
   @spec answer(map(), atom(), String.t(), String.t()) :: {:ok, Req.Response.t()}
   def answer(account, :propfind, _url, _body) do
@@ -69,7 +82,7 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
       nil ->
         account
         |> resources(path)
-        |> Enum.filter(fn {_href, ical} -> ical =~ "UID:" <> uid end)
+        |> Enum.filter(&(elem(&1, 1) =~ "UID:" <> uid))
         |> Enum.map(&event_response/1)
         |> multistatus()
 
@@ -169,13 +182,15 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     </D:response>
     """
 
-  defp event_response({href, ical}),
+  defp event_response({href, ical}), do: event_response({href, ical, ~s("etag-1")})
+
+  defp event_response({href, ical, etag}),
     do: """
     <D:response>
       <D:href>#{href}</D:href>
       <D:propstat>
         <D:prop>
-          <D:getetag>"etag-1"</D:getetag>
+          <D:getetag>#{etag}</D:getetag>
           <C:calendar-data><![CDATA[#{ical}]]></C:calendar-data>
         </D:prop>
         <D:status>HTTP/1.1 200 OK</D:status>

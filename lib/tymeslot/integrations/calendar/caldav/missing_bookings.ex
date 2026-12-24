@@ -38,10 +38,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
   ## Whose calendar
 
-  An event found in another person's calendar may be their own copy of it: an
-  imported invitation carries the same uid. It keeps the booking, as nothing
-  proves the host's event deleted, but the booking is not pointed at it, or
-  later changes would be written to that person's calendar.
+  An event found in another person's calendar may be their own copy of it
+  (`BookedEvent`). It keeps the booking, as nothing proves the host's event
+  deleted, but the booking is not pointed at it.
 
   ## Always reaching an end
 
@@ -64,18 +63,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
 
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.CalDAV.BookedEvent
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
-  alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
-  alias Tymeslot.Integrations.Calendar.Shared.EventSearch
-  alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Meetings.ExternalCalendar
-  alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
 
   @max_lookups 20
@@ -124,13 +119,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
         %{}
 
       bookings ->
-        client = search_client(integration)
-        calendars = calendars_to_ask(integration, client)
+        client = BookedEvent.search_client(integration)
+        calendars = BookedEvent.calendars(integration, client)
         deadline = lookup_deadline()
 
-        for {meeting, refs} <- bookings, before?(deadline), into: %{} do
+        for {meeting, refs} <- bookings, BookedEvent.before?(deadline), into: %{} do
           answer =
-            case find_event(integration, client, calendars, meeting, deadline) do
+            case BookedEvent.find(
+                   integration,
+                   client,
+                   calendars,
+                   meeting.calendar_uid,
+                   deadline
+                 ) do
               {:failed, reason} -> failed(integration, meeting, refs, reason)
               :gone -> gone(integration, meeting, refs)
               found -> found
@@ -199,12 +200,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
         :ok
 
       moves ->
-        client = search_client(integration)
+        client = BookedEvent.search_client(integration)
         deadline = lookup_deadline()
 
         for {meeting, path} <- moves,
             named = {:ok, [meeting.calendar_path]},
-            find_event(integration, client, named, meeting, deadline) == :gone,
+            BookedEvent.find(integration, client, named, meeting.calendar_uid, deadline) ==
+              :gone,
             do: follow_move(integration, meeting, path)
 
         :ok
@@ -241,57 +243,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     |> Enum.filter(fn {meeting, _refs} -> meeting && CancellationCheck.cancellable?(meeting) end)
   end
 
-  # Knowing the stored calendars, discovery keeps one delegated to the account
-  # whose server does not answer, instead of leaving it out unasked.
-  defp search_client(integration) do
-    %{
-      CaldavCommon.client_for_integration(integration)
-      | known_calendars: integration.calendar_list || [],
-        owner_timezone: Profiles.get_user_timezone(integration.user_id)
-    }
-  end
-
-  # Discovered once for all the lookups. The integration's own calendars are
-  # asked too, in case the server's discovery does not list one of them. The
-  # search stops at the first calendar with the event, so other people's, which
-  # may hold a copy of it, come last.
-  defp calendars_to_ask(integration, client) do
-    with {:ok, discovered} <- CaldavCommon.searchable_calendars(client) do
-      {:ok,
-       (discovered ++ ProviderCommon.caldav_writable_paths(integration))
-       |> Enum.uniq()
-       |> Enum.sort_by(&(owner_of(integration, &1) != nil))}
-    end
-  end
-
   defp lookup_deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
-
-  defp before?(deadline), do: Clock.monotonic_ms() < deadline
-
-  # Failing to list the calendars, or finding none, says nothing about the
-  # event, and neither does a calendar not asked for want of time.
-  defp find_event(_integration, _client, {:error, reason}, _meeting, _deadline),
-    do: {:failed, reason}
-
-  defp find_event(_integration, _client, {:ok, []}, _meeting, _deadline),
-    do: {:failed, :no_writable_calendars}
-
-  defp find_event(integration, client, {:ok, paths}, meeting, deadline) do
-    event_ref = %{uid: meeting.calendar_uid, calendar_integration_id: integration.id}
-
-    answer =
-      EventSearch.first_found(paths, fn path ->
-        if before?(deadline),
-          do: CaldavCommon.find_event_in(client, [path], event_ref),
-          else: {:error, :out_of_time}
-      end)
-
-    case answer do
-      {:ok, events} -> {:found, events}
-      {:error, :not_found} -> :gone
-      {:error, reason} -> {:failed, reason}
-    end
-  end
 
   defp gone(integration, meeting, refs) do
     if missing_for?(integration, refs, @settle_seconds) do
@@ -307,7 +259,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   end
 
   defp failed(integration, meeting, refs, reason) do
-    wait = if passing?(reason), do: @give_up_after_seconds, else: @settle_seconds
+    wait = if BookedEvent.passing?(reason), do: @give_up_after_seconds, else: @settle_seconds
 
     if missing_for?(integration, refs, wait) do
       Logger.warning("Could not look up a booking's missing CalDAV event; leaving it booked",
@@ -330,14 +282,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     end
   end
 
-  # The sync has just read this account with the same credentials, so a 401, a
-  # redirect (a provider in maintenance) or an answer that cannot be read is
-  # taken for a passing one too. `@give_up_after_hours` bounds a wrong guess.
-  defp passing?(reason) when reason in [:unauthorized, :invalid_response, :out_of_time], do: true
-  defp passing?(:unreadable_calendar_data), do: true
-  defp passing?({:unexpected_status, status}) when status in 300..399, do: true
-  defp passing?(reason), do: CancellationCheck.passing_failure?(reason)
-
   # Whether an earlier sync recorded the event missing that long ago.
   defp missing_for?(integration, refs, seconds) do
     uids = Enum.map(refs, & &1.uid)
@@ -352,39 +296,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   defp found_in(events), do: Enum.find_value(events, & &1.provider_calendar_id)
 
   # Whether the event at `path` is taken for the booking's own, and the booking
-  # pointed there. Later changes to the booking are written to its
-  # `calendar_path`, which resolves only to a calendar the integration lists.
-  # The search can find the event in one it does not list, and the path is then
-  # left as it is, as for a calendar of another person's than the booking was
-  # in already.
+  # pointed there. The search can find the event in a calendar the integration
+  # does not list, or in another person's, and the path is then left as it is.
   defp follow_move(integration, meeting, path) do
-    listed = listed_calendar(integration, path)
+    calendar_id = BookedEvent.own_calendar(integration, meeting.calendar_path, path)
 
-    followed? =
-      listed != nil and
-        owner_of(integration, path) in [nil, owner_of(integration, meeting.calendar_path)]
-
-    if followed? and not UriUtils.uri_safe_match?(listed.id, meeting.calendar_path),
-      do: ExternalCalendar.record_calendar_path(meeting, listed.id)
+    if calendar_id && not UriUtils.uri_safe_match?(calendar_id, meeting.calendar_path),
+      do: ExternalCalendar.record_calendar_path(meeting, calendar_id)
 
     Logger.info("A booking's CalDAV event is in another calendar; keeping the booking",
       calendar_integration_id: integration.id,
       meeting_id: meeting.id,
       calendar_path: path,
-      followed: followed?
+      followed: calendar_id != nil
     )
 
-    followed?
-  end
-
-  defp listed_calendar(integration, path),
-    do: Enum.find(integration.calendar_list || [], &UriUtils.uri_safe_match?(&1.id, path))
-
-  # The person whose calendar `path` is, `nil` for the account's own.
-  defp owner_of(integration, path) do
-    case listed_calendar(integration, path) do
-      nil -> nil
-      listed -> CalendarEntry.owner_label(listed)
-    end
+    calendar_id != nil
   end
 end

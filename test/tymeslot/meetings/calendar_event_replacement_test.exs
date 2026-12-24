@@ -12,8 +12,10 @@ defmodule Tymeslot.Meetings.CalendarEventReplacementTest do
   alias Tymeslot.Meetings.CalendarEventReplacement
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "replace/3" do
     setup do

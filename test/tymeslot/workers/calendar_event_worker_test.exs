@@ -16,10 +16,12 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "perform/1 - create action" do
     test "successfully creates a calendar event" do

@@ -292,6 +292,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookingUpdatePatchTest do
           "PUT", _path, ["\"etag-1\""] -> {412, []}
           "PUT", _path, ["*"] -> {412, []}
           "PUT", _path, [] -> {201, []}
+          # Nor does the search for it in the account's calendars find any.
+          search, _path, _if_match when search in ["PROPFIND", "REPORT"] -> {404, []}
           _read, _path, _if_match -> {unquote(status), []}
         end)
 

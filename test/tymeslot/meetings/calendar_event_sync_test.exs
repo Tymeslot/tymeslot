@@ -16,9 +16,11 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Test.CalDAVAccountStub
   alias TymeslotWeb.Themes.Core.MeetingManagement
 
   setup :verify_on_exit!
+  setup {CalDAVAccountStub, :stub_without_events}
 
   describe "create/2" do
     test "creates a calendar event and persists the integration mapping" do

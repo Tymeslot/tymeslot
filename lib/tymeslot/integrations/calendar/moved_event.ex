@@ -6,16 +6,26 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   Such an answer does not say that the event was deleted: the host may have
   moved it to another of their calendars. Outlook gives it another id there, so
   it is looked for by its iCalendar UID (`Outlook.BookedEvent`). Google keeps
-  its id, by which the other calendars are asked (`Google.BookedEvent`). Any
-  other provider's answer is taken as it is.
+  its id, by which the other calendars are asked (`Google.BookedEvent`), and a
+  CalDAV server the UID the booking gave it (`CalDAV.BookedEvent`). Any other
+  provider's answer is taken as it is.
   """
 
+  alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.CalDAV.BookedEvent, as: CalDAVBookedEvent
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.BookedEvent, as: GoogleBookedEvent
   alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Meetings.MeetingSchema
+
+  # How long the search of a CalDAV account may go on beginning requests. The
+  # write it is made for has to end within `WriteDeadline`.
+  @caldav_search_ms :timer.seconds(30)
 
   @doc """
   Looks for the event of `meeting`, which an update or a delete has just been
@@ -23,6 +33,9 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
 
     * `{:moved, event_id, calendar_id}`: it is in another calendar, under
       `event_id` there;
+    * `{:document, event, calendar_id}`: a CalDAV server has it in that
+      calendar, as the resource `event` was read from, which need not have the
+      name the booking's UID gives it;
     * `:in_place`: it is where the booking has it after all;
     * `:gone`: it was deleted;
     * `:unknown`: its id is gone, and nothing can tell whether the event is,
@@ -33,25 +46,41 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   May call the provider, so never to be called inside a transaction.
   """
   @spec locate(MeetingSchema.t()) ::
-          {:moved, String.t(), String.t()} | :in_place | :gone | :unknown | {:error, term()}
+          {:moved, String.t(), String.t()}
+          | {:document, CalendarEvent.t(), String.t()}
+          | :in_place
+          | :gone
+          | :unknown
+          | {:error, term()}
   def locate(%MeetingSchema{provider_event_id: event_id} = meeting) do
     case integration(meeting) do
-      %{provider: "outlook"} = integration ->
-        ref = %{
-          provider_event_id: event_id,
-          ical_uid: known_uid(integration, meeting, event_id),
-          calendar_id: meeting.calendar_path || integration.default_booking_calendar_id
-        }
-
-        integration |> BookedEvent.locate(ref) |> answer(ref)
-
-      %{provider: "google"} = integration ->
-        locate_in_google(integration, meeting)
-
-      _another_provider_or_none ->
+      nil ->
         :gone
+
+      %{provider: provider} = integration when provider in ["outlook", "google"] ->
+        # An event Tymeslot has no id for was never known to be written.
+        if event_id in [nil, ""],
+          do: :gone,
+          else: locate_by_id(provider, integration, meeting)
+
+      %{provider: provider} = integration ->
+        if ProviderConfig.caldav_based?(provider),
+          do: locate_in_caldav(integration, meeting),
+          else: :gone
     end
   end
+
+  defp locate_by_id("outlook", integration, %{provider_event_id: event_id} = meeting) do
+    ref = %{
+      provider_event_id: event_id,
+      ical_uid: known_uid(integration, meeting, event_id),
+      calendar_id: meeting.calendar_path || integration.default_booking_calendar_id
+    }
+
+    integration |> BookedEvent.locate(ref) |> answer(ref)
+  end
+
+  defp locate_by_id("google", integration, meeting), do: locate_in_google(integration, meeting)
 
   defp answer({:ok, {_raw, :in_place}}, _ref), do: :in_place
   defp answer({:ok, {%{"id" => id}, {:moved, calendar_id}}}, _ref), do: {:moved, id, calendar_id}
@@ -78,6 +107,54 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
     end
   end
 
+  defp locate_in_caldav(integration, meeting) do
+    deadline = Clock.monotonic_ms() + @caldav_search_ms
+    client = CalDAVBookedEvent.search_client(integration)
+    calendars = integration |> CalDAVBookedEvent.calendars(client) |> or_known(integration)
+
+    case CalDAVBookedEvent.find(integration, client, calendars, meeting.calendar_uid, deadline) do
+      {:found, [event | _occurrences]} ->
+        case CalDAVBookedEvent.own_calendar(
+               integration,
+               meeting.calendar_path,
+               event.provider_calendar_id
+             ) do
+          nil -> :unknown
+          calendar_id -> {:document, event, calendar_id}
+        end
+
+      :gone ->
+        :gone
+
+      {:failed, reason} ->
+        if CalDAVBookedEvent.passing?(reason),
+          do: BookedEvent.search_error({:error, reason}),
+          else: {:error, :event_search_refused}
+    end
+  end
+
+  # A server that never lists its calendars leaves those the integration knows.
+  defp or_known({:ok, _paths} = listed, _integration), do: listed
+
+  defp or_known({:error, reason} = error, integration) do
+    if CalDAVBookedEvent.passing?(reason),
+      do: error,
+      else: {:ok, ProviderCommon.caldav_writable_paths(integration)}
+  end
+
+  @doc """
+  What the deletion of `meeting`'s event is told, so that a moved one is not
+  taken for deleted: Outlook looks for it itself, by its iCalendar UID, and the
+  other providers are to say that it is not there, for `locate/1` to be asked.
+  """
+  @spec delete_opts(MeetingSchema.t()) :: keyword()
+  def delete_opts(%MeetingSchema{provider_event_id: event_id} = meeting) do
+    case integration(meeting) do
+      %{provider: "outlook"} -> [ical_uid: ical_uid(meeting, event_id)]
+      _another_provider_or_none -> [missing: :error]
+    end
+  end
+
   @doc """
   The iCalendar UID by which `event_id`, an event `meeting` has or had, is
   found once it has moved. nil when it is not known, or its provider does not
@@ -85,15 +162,16 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   """
   @spec ical_uid(MeetingSchema.t(), String.t() | nil) :: String.t() | nil
   def ical_uid(%MeetingSchema{} = meeting, event_id) do
-    case integration(%{meeting | provider_event_id: event_id}) do
-      %{provider: "outlook"} = integration -> known_uid(integration, meeting, event_id)
-      _keeps_its_id_or_none -> nil
+    case integration(meeting) do
+      %{provider: "outlook"} = integration when event_id not in [nil, ""] ->
+        known_uid(integration, meeting, event_id)
+
+      _keeps_its_id_or_none ->
+        nil
     end
   end
 
-  # An event Tymeslot has no id for was never known to be written.
-  defp integration(%{provider_event_id: event_id, calendar_integration_id: id})
-       when is_binary(event_id) and event_id != "" and is_integer(id) do
+  defp integration(%{calendar_integration_id: id}) when is_integer(id) do
     case CalendarIntegrationQueries.get(id) do
       {:ok, integration} -> integration
       {:error, _reason} -> nil

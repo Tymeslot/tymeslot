@@ -249,10 +249,17 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   defp follow_or_recreate(meeting, event_data) do
     case MovedCalendarEvent.follow(meeting) do
-      {:ok, followed} -> retry_update_after_recovery(followed, event_data)
-      :gone -> handle_missing_event(meeting.id, event_data, meeting)
-      :left -> :skipped
-      {:error, _reason} = error -> error
+      {:ok, followed, address} ->
+        retry_update_after_recovery(followed, Map.merge(event_data, address))
+
+      :gone ->
+        handle_missing_event(meeting.id, event_data, meeting)
+
+      :left ->
+        :skipped
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -336,8 +343,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     # The key finds an event whose create lost its answer: the meeting was
     # never told its id. The UID finds one the host has moved.
     opts = [
-      creation_key: CalendarEventMapping.creation_key(meeting),
-      ical_uid: MovedEvent.ical_uid(meeting, meeting.provider_event_id)
+      {:creation_key, CalendarEventMapping.creation_key(meeting)}
+      | MovedEvent.delete_opts(meeting)
     ]
 
     case delete_or_follow(meeting, opts) do
@@ -359,7 +366,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   defp delete_or_follow(meeting, opts) do
     with {:error, :not_found} <- delete_event(meeting, opts) do
       case MovedCalendarEvent.to_delete(meeting) do
-        {:ok, moved} -> delete_event(moved, opts)
+        {:ok, moved, address} -> delete_event(moved, address ++ opts)
         :gone -> {:error, :not_found}
         {:error, _reason} = error -> error
       end

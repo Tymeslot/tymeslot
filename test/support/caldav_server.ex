@@ -66,6 +66,10 @@ defmodule Tymeslot.CalDAVServer do
       request(server, :get, url, nil, headers)
     end)
 
+    Mox.stub(Tymeslot.HTTPClientMock, :head, fn url, headers, _opts ->
+      request(server, :head, url, nil, headers)
+    end)
+
     Mox.stub(Tymeslot.HTTPClientMock, :put, fn url, body, headers, _opts ->
       request(server, :put, url, body, headers)
     end)
@@ -98,6 +102,32 @@ defmodule Tymeslot.CalDAVServer do
   @doc "Stores `document` at `href`, as another client would."
   @spec store(server(), String.t(), String.t()) :: :ok
   def store(server, href, document), do: Agent.update(server, &stored(&1, href, document))
+
+  @doc "Moves the resource at `from` to `to`, as another client would."
+  @spec move(server(), String.t(), String.t()) :: :ok
+  def move(server, from, to) do
+    Agent.update(server, fn state ->
+      {{document, _version}, resources} = Map.pop!(state.resources, from)
+      stored(%{state | resources: resources}, to, document)
+    end)
+  end
+
+  @doc "Deletes the resource at `href`, as another client would."
+  @spec remove(server(), String.t()) :: :ok
+  def remove(server, href),
+    do: Agent.update(server, &%{&1 | resources: Map.delete(&1.resources, href)})
+
+  @doc """
+  What the server holds now, by collection, as the `:resources` of the account
+  `Tymeslot.Test.CalDAVAccountStub` plays.
+  """
+  @spec by_collection(server()) :: %{String.t() => [{String.t(), String.t(), String.t()}]}
+  def by_collection(server) do
+    server
+    |> Agent.get(& &1.resources)
+    |> Enum.map(fn {href, {document, version}} -> {href, document, etag(version)} end)
+    |> Enum.group_by(fn {href, _document, _etag} -> Path.dirname(href) <> "/" end)
+  end
 
   @doc "The document at `href`, or `nil`."
   @spec document(server(), String.t()) :: String.t() | nil
@@ -169,9 +199,10 @@ defmodule Tymeslot.CalDAVServer do
       method == :delete ->
         {response(204), %{state | resources: Map.delete(state.resources, href)}}
 
-      method == :get ->
+      method in [:get, :head] ->
         {document, version} = current
-        {response(200, document, etag_header(state.etags, version)), state}
+        body = if method == :get, do: document, else: ""
+        {response(200, body, etag_header(state.etags, version)), state}
     end
   end
 

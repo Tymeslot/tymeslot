@@ -25,7 +25,9 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   @doc """
   Looks for the event of `meeting`, reported missing.
 
-    * `{:ok, meeting}`: it is there, and the meeting returned names it;
+    * `{:ok, meeting, address}`: it is there, and the meeting returned names
+      it. `address` is for the data of an update, which has to say which
+      document of a CalDAV calendar it is;
     * `:gone`: it was deleted, by the host or by Tymeslot itself, whose own
       deletion needs no search;
     * `:left`: nothing can tell, so the booking keeps what it has and its host
@@ -33,21 +35,24 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
     * `{:error, reason}`: the search failed, or the booking changed meanwhile,
       so it is to be tried again.
   """
-  @spec follow(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | :gone | :left | {:error, term()}
+  @spec follow(MeetingSchema.t()) ::
+          {:ok, MeetingSchema.t(), map()} | :gone | :left | {:error, term()}
   def follow(%MeetingSchema{} = meeting) do
     if CalendarEventMapping.deleted?(meeting), do: :gone, else: look_for(meeting)
   end
 
   @doc """
-  `meeting` as it would name its event where that is now, for the event of a
-  booking that expects none to be deleted there, or `:gone` when there is none
-  to delete: it was deleted, or nothing can tell where it is.
+  `meeting` as it would name its event where that is now, with what the deletion
+  is to be told besides, for the event of a booking that expects none to be
+  deleted there. `:gone` when there is none to delete: it was deleted, or
+  nothing can tell where it is.
 
   `{:error, reason}` when the search has to be made again. A calendar that
   refuses for good to be searched does not hold a deletion up: the host mostly
   deleted the event themselves, and is not to be told that it could not be.
   """
-  @spec to_delete(MeetingSchema.t()) :: {:ok, MeetingSchema.t()} | :gone | {:error, term()}
+  @spec to_delete(MeetingSchema.t()) ::
+          {:ok, MeetingSchema.t(), keyword()} | :gone | {:error, term()}
   def to_delete(%MeetingSchema{} = meeting) do
     if CalendarEventMapping.deleted?(meeting), do: :gone, else: find_to_delete(meeting)
   end
@@ -55,7 +60,10 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   defp find_to_delete(meeting) do
     case MovedEvent.locate(meeting) do
       {:moved, event_id, calendar_id} ->
-        {:ok, %{meeting | provider_event_id: event_id, calendar_path: calendar_id}}
+        {:ok, %{meeting | provider_event_id: event_id, calendar_path: calendar_id}, []}
+
+      {:document, %{provider_event_id: href}, calendar_id} ->
+        {:ok, %{meeting | calendar_path: calendar_id}, [provider_event_id: href]}
 
       {:error, :event_search_refused} ->
         Logger.warning("A calendar refused the search for a cancelled booking's event",
@@ -75,7 +83,8 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   defp look_for(meeting) do
     case MovedEvent.locate(meeting) do
       {:moved, event_id, calendar_id} -> record(meeting, event_id, calendar_id)
-      :in_place -> {:ok, meeting}
+      {:document, event, calendar_id} -> record_document(meeting, event, calendar_id)
+      :in_place -> {:ok, meeting, %{}}
       :unknown -> with :ok <- ask_host(meeting), do: :left
       answer -> answer
     end
@@ -85,17 +94,34 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   # then left on that one.
   defp record(meeting, event_id, calendar_id) do
     :ok = ExternalCalendar.record_moved_event(meeting, event_id, calendar_id)
+    followed(meeting, &(&1.provider_event_id == event_id), %{})
+  end
 
+  # The document's own address is not the booking's to keep
+  # (`CalendarEventMapping`), so this write is told it.
+  defp record_document(meeting, event, calendar_id) do
+    :ok = ExternalCalendar.record_calendar_path(meeting, calendar_id)
+
+    followed(meeting, &(&1.calendar_path == calendar_id), %{
+      provider_event_id: event.provider_event_id,
+      raw_ical: event.raw_ical,
+      etag: event.etag,
+      keep_stored_alarms: true
+    })
+  end
+
+  defp followed(meeting, on_event?, address) do
     case MeetingQueries.get_meeting(meeting.id) do
-      {:ok, %{provider_event_id: ^event_id} = followed} ->
-        Logger.info("A booking's calendar event was moved to another calendar, following it",
-          meeting_id: meeting.id
-        )
+      {:ok, current} ->
+        if on_event?.(current) do
+          Logger.info("A booking's calendar event is not where it was written, following it",
+            meeting_id: meeting.id
+          )
 
-        {:ok, followed}
-
-      {:ok, _changed} ->
-        {:error, :meeting_changed}
+          {:ok, current, address}
+        else
+          {:error, :meeting_changed}
+        end
 
       {:error, :not_found} ->
         {:error, :meeting_not_found}

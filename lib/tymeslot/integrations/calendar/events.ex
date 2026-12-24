@@ -202,7 +202,9 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   Exchange and Outlook look for the event by it when there is none at the id
   given.
   `ical_uid:` is the event's iCalendar UID, by which Outlook looks for one
-  that has moved to another calendar, where it has another id.
+  that has moved to another calendar, where it has another id. Asked with it,
+  Outlook has looked everywhere before it counts an event as deleted; for any
+  other provider the caller looks (`Tymeslot.Integrations.Calendar.MovedEvent`).
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only
