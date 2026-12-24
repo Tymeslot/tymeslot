@@ -547,15 +547,10 @@ defmodule TymeslotWeb.Dashboard.PaymentsSettingsComponent do
     |> assign_open_checkouts(user)
   end
 
-  # A settling payment is pending too, and the disconnect dialog says
-  # something else of each, so neither is counted as the other.
   defp assign_open_checkouts(socket, user) do
-    settling = BookingPayments.count_settling_payments_for_host(user.id)
-    pending = BookingPayments.count_pending_payments_for_host(user.id)
-
     assign(socket,
-      pending_payments_count: max(pending - settling, 0),
-      settling_payments_count: settling
+      pending_payments_count: BookingPayments.count_pending_payments_for_host(user.id),
+      settling_payments_count: BookingPayments.count_settling_payments_for_host(user.id)
     )
   end
 

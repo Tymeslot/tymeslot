@@ -223,6 +223,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       # The just-created meeting is expired (slot released), not left dangling
       # in awaiting_payment — so no awaiting_payment meeting remains for the host.
       assert MeetingQueries.count_awaiting_payment_for_organizer(user.id) == 0
+      assert [%{status: :failed}] = Repo.all(BookingPaymentSchema)
     end
 
     test "returns the semantic :checkout_failed atom when the connection to Stripe fails",

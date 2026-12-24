@@ -240,15 +240,21 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   @spec list_pending_for_host(integer()) :: [BookingPaymentSchema.t()]
   def list_pending_for_host(host_user_id) do
     query =
-      from b in BookingPaymentSchema,
+      from b in open_for_host(host_user_id),
         left_join: h in assoc(b, :seat_hold),
-        where:
-          b.host_user_id == ^host_user_id and
-            b.status == :pending and
-            not is_nil(b.provider_checkout_id),
         order_by: [asc_nulls_first: h.series_id, asc: b.id]
 
     Repo.all(query)
+  end
+
+  # A pending payment with no checkout id has no checkout the host's attendee
+  # could still pay.
+  defp open_for_host(host_user_id) do
+    from b in BookingPaymentSchema,
+      where:
+        b.host_user_id == ^host_user_id and
+          b.status == :pending and
+          not is_nil(b.provider_checkout_id)
   end
 
   @doc """
@@ -300,19 +306,14 @@ defmodule Tymeslot.MeetingPayments.BookingPaymentQueries do
   end
 
   @doc """
-  Returns the count of `pending` booking payments for a host.
-
-  Used by the payments dashboard to display an accurate pending count
-  regardless of the paginated window returned by `for_host/2`.
+  How many of the host's checkouts an attendee could still pay: the payments
+  `list_pending_for_host/1` lists, but for those whose checkout is finished
+  (`SettlingPaymentQueries.count_for_host/1`).
   """
   @spec count_pending_for_host(integer()) :: non_neg_integer()
   def count_pending_for_host(host_user_id) do
-    query =
-      from b in BookingPaymentSchema,
-        where: b.host_user_id == ^host_user_id and b.status == :pending,
-        select: count(b.id)
-
-    Repo.one(query)
+    query = from b in open_for_host(host_user_id), where: is_nil(b.settling_since)
+    Repo.aggregate(query, :count)
   end
 
   @doc """

@@ -12,7 +12,8 @@ defmodule Tymeslot.BookingSeries.Payment do
   once it has committed, never holding a connection across the Stripe call.
   A checkout that cannot be opened releases every session at once
   (`Checkout.expire_held_series/1`) rather than leaving them held
-  until the reconciliation sweep.
+  until the sweep of unpaid bookings
+  (`Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments`).
   """
 
   require Logger
@@ -57,7 +58,7 @@ defmodule Tymeslot.BookingSeries.Payment do
   end
 
   # Best effort, as for a single booking: a series that fails to expire is
-  # left to the reconciliation sweep.
+  # left to the sweep of unpaid bookings.
   defp release(series, reason) do
     case Checkout.expire_held_series(series) do
       {:ok, :expired, first} ->
