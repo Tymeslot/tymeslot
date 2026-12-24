@@ -316,6 +316,10 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
     :ok
   end
 
+  # Talk is switched off. The conversation cannot be reached until it is back,
+  # if it ever is, so the deletion counts as done here too.
+  defp tolerate_preserved({:error, :route_missing}, _config), do: {:error, :meeting_not_found}
+
   defp tolerate_preserved(result, config), do: lifecycle_result(result, config)
 
   # What a failure during a reschedule or cancellation means for the sync job.
@@ -328,6 +332,9 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
   # through for the breaker and the job's retry policy to judge.
   defp lifecycle_result({:ok, _data}, _config), do: :ok
   defp lifecycle_result({:error, :not_found}, _config), do: {:error, :meeting_not_found}
+  # Talk is switched off, during a server upgrade for one, which says nothing
+  # about the conversation.
+  defp lifecycle_result({:error, :route_missing}, _config), do: {:error, {:http_error, 404}}
   defp lifecycle_result({:error, :invalid_token}, _config), do: {:error, :meeting_not_found}
 
   defp lifecycle_result({:error, :unauthorized}, config) do
@@ -446,7 +453,7 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
      )}
   end
 
-  defp connection_failure(:not_found, _config) do
+  defp connection_failure(reason, _config) when reason in [:not_found, :route_missing] do
     {:unreachable,
      dgettext(
        "integrations_video",

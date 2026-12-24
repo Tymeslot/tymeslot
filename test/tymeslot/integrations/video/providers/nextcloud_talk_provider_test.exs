@@ -443,6 +443,17 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
                NextcloudTalkProvider.update_meeting_room("abc123xy", rescheduled(@config))
     end
 
+    # Which the job must not take for a deleted conversation: the booking would
+    # be given another.
+    test "does not report a conversation gone while Talk is switched off" do
+      expect(HTTPClientMock, :request, fn :put, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: failure(998, [])}}
+      end)
+
+      assert {:error, {:http_error, 404}} =
+               NextcloudTalkProvider.update_meeting_room("abc123xy", rescheduled(@config))
+    end
+
     test "keeps the moved lobby when the server refuses the rename" do
       expect(HTTPClientMock, :request, fn :put, url, _body, _headers, _opts ->
         assert url == @room_api <> "/abc123xy/webinar/lobby"
@@ -507,6 +518,15 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
     test "reports a conversation already gone as not found" do
       expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 404, body: failure(404, [])}}
+      end)
+
+      assert {:error, :meeting_not_found} =
+               NextcloudTalkProvider.delete_meeting_room("abc123xy", @config)
+    end
+
+    test "reports it as not found while Talk is switched off" do
+      expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 404, body: failure(998, [])}}
       end)
 
       assert {:error, :meeting_not_found} =
