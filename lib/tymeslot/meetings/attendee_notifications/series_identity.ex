@@ -96,22 +96,58 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   @spec entry_uid(map()) :: String.t() | nil
   def entry_uid(event) do
     row = row(event)
-    row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(filed_uid(row))
+    held_uid(row, SeriesEntries.recorded(row))
   end
 
+  # The UID an email about `row` names if it was never moved, where nothing in
+  # `recorded` says the guests hold another.
+  defp held_uid(row, recorded),
+    do: SeriesEntries.held_uid(recorded, filed_uid(row)) || own_uid(row)
+
   @doc """
-  The UID an email about `event` would name if it had never been moved: the
-  one its provider files it, or the series it opens, under.
+  The UID `event` is filed under where it is now, which its record finds it
+  by once it was moved: the series' UID for the series' first occurrence, its
+  item id on Exchange, its own uid otherwise.
+
+  Outlook gives a copied series' occurrences uids of their own, which say
+  nothing of the ones they were copied from. So an occurrence there is filed
+  under its series' UID and the slot the series put it in
+  (`Tymeslot.Integrations.Calendar.Recurrence.Occurrence.original_start/1`),
+  which the copy keeps, the way Google writes its uids.
   """
   @spec filed_uid(map()) :: String.t() | nil
   def filed_uid(event) do
     row = row(event)
+    outlook_slot_uid(row) || own_uid(row)
+  end
 
+  defp own_uid(row) do
     case first_occurrence(row) do
       {:first, series_uid, _first} -> series_uid
       _other -> exchange_item_id(row) || Map.get(row, :uid)
     end
   end
+
+  defp outlook_slot_uid(row) do
+    with "outlook" <- to_string(Map.get(row, :provider)),
+         {:other, series_uid, _first} <- first_occurrence(row) do
+      "#{series_uid}_#{slot_stamp(SeriesStart.slot_of_cached(row))}"
+    else
+      _filed_by_its_uid -> nil
+    end
+  end
+
+  defp slot_stamp(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")
+  defp slot_stamp(%DateTime{} = at), do: Calendar.strftime(at, "%Y%m%dT%H%M%SZ")
+
+  @doc """
+  `event`'s own entry as an email sends it, under `uid` at `sequence`, for
+  `SeriesEntries.record/3`.
+  """
+  @spec sent_entry(map(), String.t() | nil, non_neg_integer()) :: map()
+  def sent_entry(event, uid, sequence),
+    do:
+      event |> timing() |> Map.merge(%{uid: uid, filed_uid: filed_uid(event), sequence: sequence})
 
   defp exchange_item_id(row),
     do: if(ProviderConfig.ews?(Map.get(row, :provider)), do: Map.get(row, :provider_event_id))
@@ -134,7 +170,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
       start = shift(first, moved_by)
 
       %{
-        uid: row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(series_uid),
+        uid: row |> SeriesEntries.recorded() |> SeriesEntries.held_uid(series_uid) || series_uid,
         filed_uid: series_uid,
         start: start,
         end: shift(start, duration),
@@ -161,7 +197,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     recorded = SeriesEntries.recorded(row)
 
     [series_entry(row) | recorded ++ emailed_occurrences(row, recorded)]
-    |> others(SeriesEntries.held_uid(recorded, filed_uid(row)))
+    |> others(held_uid(row, recorded))
     |> Enum.reject(&(&1.held_by == []))
   end
 
@@ -321,7 +357,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   # The entries besides `own_uid`'s, once each: the first listed keeps its
   # timing, and the highest revision any of them was sent at is kept, since
-  # the guest holds that one, with the guests the record says hold it.
+  # the guest holds that one, with the guests the record says hold it, and the
+  # UID it is filed under where any of them knows another than its own.
   defp others(entries, own_uid) do
     kept = Enum.reject(entries, &(is_nil(&1) or &1.uid == own_uid))
     by_uid = Enum.group_by(kept, & &1.uid)
@@ -334,7 +371,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
       Map.merge(entry, %{
         sent_sequence: Enum.max(sequences, fn -> nil end),
-        held_by: Enum.find_value(same, &Map.get(&1, :held_by))
+        held_by: Enum.find_value(same, &Map.get(&1, :held_by)),
+        filed_uid: Enum.find(Enum.map(same, & &1.filed_uid), uid, &(&1 != uid))
       })
     end)
   end
@@ -377,12 +415,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   defp own_entry(row, recorded) do
     case timing(row) do
       %{start: _start, end: _end} = timing ->
-        filed_uid = filed_uid(row)
-
         [
           Map.merge(timing, %{
-            uid: SeriesEntries.held_uid(recorded, filed_uid),
-            filed_uid: filed_uid,
+            uid: held_uid(row, recorded),
+            filed_uid: filed_uid(row),
             sent_sequence: Map.get(row, :ical_sequence)
           })
         ]

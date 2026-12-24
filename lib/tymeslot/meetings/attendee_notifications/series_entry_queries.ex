@@ -184,7 +184,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   end
 
   # Each later email replaces an entry's timing and guests; its SEQUENCE only
-  # rises.
+  # rises, and where a move filed it stays.
   # A function rather than a module attribute, which would make this
   # module a compile-time dependent of the schema.
   defp keep_highest_sequence do
@@ -195,6 +195,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
           end_at: fragment("EXCLUDED.end_at"),
           start_date: fragment("EXCLUDED.start_date"),
           end_date: fragment("EXCLUDED.end_date"),
+          filed_uid: fragment("COALESCE(?, EXCLUDED.filed_uid)", e.filed_uid),
           held_by: fragment("EXCLUDED.held_by"),
           sent_sequence: fragment("GREATEST(?, EXCLUDED.sent_sequence)", e.sent_sequence),
           updated_at: fragment("EXCLUDED.updated_at")

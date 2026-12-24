@@ -12,8 +12,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   the guest holds the entry under, and the timing and `sent_sequence` what
   it was last sent at: `start_at`/`end_at` for a timed entry,
   `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is
-  the UID the provider files the event under, where a move to another calendar
-  gave it one other than `entry_uid`; nil otherwise. `held_by` lists the
+  the UID the event is filed under
+  (`Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity.filed_uid/1`),
+  where it is another than `entry_uid`; nil otherwise. `held_by` lists the
   addresses, trimmed and lower-cased, of the guests who hold the entry: none
   for one every guest it was sent to has been removed from, and nil where that
   was never recorded, so any guest of the event may.

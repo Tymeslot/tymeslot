@@ -154,13 +154,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeNotice do
 
   defp dispatch_to(recipient_emails, event, ical_uid, method, sequence, source) do
     with :ok <- schedule(recipient_emails, event, ical_uid, method, sequence, source) do
-      entry = event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-
-      SeriesEntries.record(
-        event,
-        [entry],
-        {:sent, Enum.map(recipient_emails, &Recipients.email(%{email: &1}))}
-      )
+      told = {:sent, Enum.map(recipient_emails, &Recipients.email(%{email: &1}))}
+      SeriesEntries.record(event, [SeriesIdentity.sent_entry(event, ical_uid, sequence)], told)
     end
   end
 

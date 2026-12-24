@@ -131,12 +131,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
 
   @doc """
   The UID the guests hold the entry by that is filed under `filed_uid`, among
-  the entries `recorded`: another one after a move to another calendar, and
-  `filed_uid` itself otherwise.
+  the entries `recorded`, nil when none of them is: another UID than the
+  event's own after a move to another calendar.
   """
   @spec held_uid([SeriesIdentity.entry()], String.t() | nil) :: String.t() | nil
   def held_uid(recorded, filed_uid) do
-    Enum.find_value(recorded, filed_uid, fn entry ->
+    Enum.find_value(recorded, fn entry ->
       if entry.filed_uid == filed_uid, do: entry.uid
     end)
   end

@@ -191,6 +191,31 @@ defmodule Tymeslot.CalendarGrid.MovedEventGuestEntriesTest do
       assert rising?([invited, updated])
     end
 
+    test "an Outlook occurrence emailed on its own keeps its entry", ctx do
+      source = calendar(ctx.user, "outlook")
+      destination = calendar(ctx.user, "outlook")
+      cache_rule(source, "master-o", "outlook-series")
+      occurrence = insert_outlook_occurrence(source, "outlook-second", "master-o", @second)
+      [own] = change_time(occurrence, ctx.user)
+
+      written = %{uid: "outlook-copy", id: "master-c", calendar_id: "work", source: :removed}
+      assert {:ok, _moved} = transfer(Repo.reload!(occurrence), destination, ctx.user, written)
+
+      # Outlook files each occurrence of the copy under a uid of its own; the
+      # copy keeps the slot, not the later time the occurrence was moved to.
+      cache_rule(destination, "master-c", "outlook-copy")
+      moved = insert_outlook_occurrence(destination, "outlook-copied", "master-c", @second)
+      [updated] = change_time(moved, ctx.user)
+
+      assert {"outlook-second", _sequence} = own
+      assert elem(updated, 0) == "outlook-second"
+      assert rising?([own, updated])
+
+      third = DateTime.add(@second, 7, :day)
+      other = insert_outlook_occurrence(destination, "outlook-other", "master-c", third)
+      assert [{"outlook-other", _sequence}] = change_time(other, ctx.user)
+    end
+
     test "a CalDAV occurrence emailed on its own keeps its entry", ctx do
       source = calendar(ctx.user, "caldav")
       destination = calendar(ctx.user, "caldav")
@@ -274,16 +299,18 @@ defmodule Tymeslot.CalendarGrid.MovedEventGuestEntriesTest do
     })
   end
 
-  defp insert_outlook_occurrence(integration, uid, master_id) do
+  defp insert_outlook_occurrence(integration, uid, master_id, start \\ @start) do
     insert_event(integration, %{
       uid: uid,
       provider_event_id: "#{uid}-id",
       recurring_event_id: master_id,
       recurrence_rule: "FREQ=WEEKLY;BYDAY=TU",
+      start_at: start,
+      end_at: DateTime.add(start, 1, :hour),
       provider_metadata: %{
         "type" => "occurrence",
         "seriesMasterId" => master_id,
-        "originalStart" => DateTime.to_iso8601(@start)
+        "originalStart" => DateTime.to_iso8601(start)
       }
     })
   end

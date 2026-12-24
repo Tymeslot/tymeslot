@@ -67,12 +67,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   Files the entries `held` read for a series under the series `written` to
   the integration `integration_id`: its iCalendar UID, `:uid`, and its
   master's id or its resource's href, `:id`. An occurrence is filed under its
-  series' UID and a stamp of its slot, which a copy of the series keeps.
-
-  Outlook files each occurrence under a UID of its own, which the copy's
-  cannot be told from here. An entry for one that was emailed about on its own
-  still changes with an email about every occurrence, but not with one about
-  that occurrence alone.
+  series' UID and a stamp of its slot (`SeriesIdentity.filed_uid/1`), which a
+  copy of the series keeps.
   """
   @spec carry_series(t(), pos_integer(), %{
           required(:uid) => String.t(),

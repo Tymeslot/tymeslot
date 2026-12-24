@@ -250,7 +250,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # leaves the edited occurrence in a series of its own, addressed apart
   # from the one recorded, so nothing is recorded for it.
   defp record_series_update(:all, original, updated, {ical_uid, sequence, recipients}, others) do
-    own = updated |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
+    own =
+      original
+      |> SeriesIdentity.sent_entry(ical_uid, sequence)
+      |> Map.merge(SeriesIdentity.timing(updated))
+
     SeriesEntries.record(original, [own], {:sent, recipients})
     SeriesEntries.record(original, others, :holders)
   end
@@ -487,9 +491,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         |> schedule_each(event, timing, ical_uid, method, sequence, extra)
         |> tap(fn
           :ok ->
-            entry =
-              event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-
+            entry = SeriesIdentity.sent_entry(event, ical_uid, sequence)
             told = if method == :cancel, do: :cancelled, else: :sent
             SeriesEntries.record(event, [entry], {told, Enum.map(attendees, &Recipients.email/1)})
 
