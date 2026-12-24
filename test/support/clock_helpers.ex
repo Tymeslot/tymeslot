@@ -58,6 +58,14 @@ defmodule Tymeslot.Test.ClockHelpers do
     end
   end
 
+  @doc """
+  Freezes the clock `seconds` after what it reads now, frozen or not, for a
+  test that runs something again some time later.
+  """
+  @spec advance_clock(integer()) :: :ok
+  def advance_clock(seconds),
+    do: Clock.utc_now() |> DateTime.add(seconds, :second) |> freeze_clock()
+
   @doc "Removes any frozen clock for the current process."
   @spec unfreeze_clock() :: :ok
   def unfreeze_clock do

@@ -18,6 +18,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
   import Tymeslot.CalDAVSyncTestFixtures
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.ClockHelpers
   import Tymeslot.WorkerTestHelpers, only: [insert_unhealthy_health_row: 4]
 
   alias Ecto.Changeset
@@ -276,6 +277,28 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     assert sync_failures(integration) == 1
   end
 
+  # A refused calendar is no evidence that the login is refused, nor the other
+  # way round.
+  test "the count starts again when the refusal goes from the calendar to the login and back" do
+    integration = integration(default_booking_calendar_id: @team)
+    calendar_refused = %{@team => 403}
+    login_refused = Map.new([@own, @team, @club], &{&1, 401})
+
+    for answers <- [calendar_refused, login_refused, calendar_refused] do
+      serve(answers)
+      assert {:discard, _reason} = sync(integration)
+      assert rejections(integration) == 1
+      assert {:discard, _reason} = sync(integration)
+      assert rejections(integration) == 2
+    end
+
+    refute Repo.reload!(integration).needs_reauth
+
+    assert {:discard, _reason} = sync(integration)
+
+    assert %{needs_reauth: true, reauth_cause: :calendar_refused} = Repo.reload!(integration)
+  end
+
   # The refusal lasts for as long as the share is withheld. A full fetch left
   # due over it would be repeated by every sweep.
   test "a full fetch that met a refused calendar counts as done" do
@@ -346,7 +369,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
     insert(:calendar_integration, Keyword.merge(defaults, attrs))
   end
 
+  # Each sync is a cycle of the 15-minute sweep.
   defp sync(integration, args \\ %{}) do
+    advance_clock(15 * 60)
     args = Map.put(args, "calendar_integration_id", integration.id)
     perform_job(SyncCalDavCalendarWorker, args)
   end

@@ -42,6 +42,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
+  alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateSchema
   alias Tymeslot.Integrations.Shared.IntegrationTypes
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
@@ -156,7 +157,10 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
   @doc """
   Records that a sync cycle ended with the server rejecting the stored
-  credentials, and returns how many consecutive cycles have now done so.
+  credentials, or access to the booking calendar, and returns how many
+  consecutive cycles have now done so. `:cause` says which of the two it was,
+  and a change of it starts the count again; a cycle within
+  `:apart_seconds` of the last one counted is not counted.
 
   A separate streak from the one `record_sync_failure/2` keeps, because it
   answers a narrower question: not whether the integration is syncing, but
@@ -164,13 +168,22 @@ defmodule Tymeslot.Integrations.HealthCheck do
   otherwise breaks it (`clear_credential_rejections/2`), and so does the owner
   reconnecting (`mark_user_recovered/2`).
   """
-  @spec record_credential_rejection(integration_type(), map()) :: pos_integer()
-  def record_credential_rejection(type, %{id: integration_id, user_id: user_id}) do
-    IntegrationHealthStateQueries.record_credential_rejection(type, integration_id, user_id)
+  @spec record_credential_rejection(integration_type(), map(),
+          cause: IntegrationHealthStateSchema.rejection_cause(),
+          apart_seconds: non_neg_integer()
+        ) :: pos_integer()
+  def record_credential_rejection(type, %{id: integration_id, user_id: user_id}, opts) do
+    IntegrationHealthStateQueries.record_credential_rejection(
+      type,
+      integration_id,
+      user_id,
+      Keyword.fetch!(opts, :cause),
+      Keyword.fetch!(opts, :apart_seconds)
+    )
   end
 
   @doc """
-  Breaks the streak `record_credential_rejection/2` counts. Idempotent and
+  Breaks the streak `record_credential_rejection/3` counts. Idempotent and
   safe to call when no row exists.
   """
   @spec clear_credential_rejections(integration_type(), integer()) :: :ok

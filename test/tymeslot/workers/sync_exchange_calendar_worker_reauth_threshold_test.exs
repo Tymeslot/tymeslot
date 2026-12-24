@@ -14,6 +14,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerReauthThresholdTest do
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.ExchangeSyncStubs
+  import Tymeslot.Test.ClockHelpers
 
   alias Ecto.Changeset
   alias Plug.Conn
@@ -69,7 +70,9 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorkerReauthThresholdTest do
     row.consecutive_credential_rejections
   end
 
+  # The next cycle of the 15-minute sweep.
   defp assert_discarded(integration) do
+    advance_clock(15 * 60)
     assert {:discard, reason} = run(integration)
     assert SyncExchangeCalendarWorker.expected_outcome?(reason)
   end

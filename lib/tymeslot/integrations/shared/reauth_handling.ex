@@ -151,8 +151,8 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   apply to OAuth providers.
 
   Shared by the CalDAV and Exchange sync workers, which count consecutive
-  rejected sync cycles (`Tymeslot.Workers.PasswordRejection`), and the health
-  probe, which counts consecutive hard failures. A refused write of a booking
+  rejected sync cycles some minutes apart (`Tymeslot.Workers.PasswordRejection`),
+  and the health probe, which counts consecutive hard failures. A refused write of a booking
   neither flags such a calendar nor counts.
   """
   @spec password_rejection_threshold() :: pos_integer()
