@@ -136,8 +136,10 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcome do
   defp paid_too_late?(_paid, %{status: :expired} = meeting),
     do: not MeetingState.reschedule_request_lapsed?(meeting)
 
+  # Both times are stored to the second, so a payment that came just after the
+  # cancellation can carry the same one.
   defp paid_too_late?(%{paid_at: paid_at}, %{status: :cancelled, cancelled_at: %DateTime{} = at}),
-    do: DateTime.after?(paid_at, at)
+    do: not DateTime.before?(paid_at, at)
 
   defp paid_too_late?(_paid, _meeting), do: false
 
