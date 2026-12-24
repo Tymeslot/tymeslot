@@ -63,13 +63,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
   The error a write returns when the search for its event failed with
   `failure`. A calendar that refused the search has refused neither the event
   nor the connection, so its refusal does not go by the names for which a
-  write is given up on or the owner asked to reconnect.
+  write is given up on or the owner asked to reconnect. Nor does a 404 for a
+  list the search reads, which is no answer about the event, go by the name for
+  which the event counts as gone.
   """
   @spec search_error({:error, term()} | {:error, term(), term()}) :: {:error, term()}
   def search_error({:error, reason, _message}), do: search_error({:error, reason})
 
-  def search_error({:error, refused}) when refused in [:unauthorized, :forbidden, :refused],
-    do: {:error, :event_search_refused}
+  def search_error({:error, refused})
+      when refused in [:unauthorized, :forbidden, :refused, :not_found],
+      do: {:error, :event_search_refused}
 
   def search_error({:error, _reason} = error), do: error
 

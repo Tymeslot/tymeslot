@@ -41,6 +41,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletionTest do
     assert :ok = EventDeletion.delete(integration, "primary", "event123", [])
   end
 
+  # A list Graph has none of says nothing about the event a create may have
+  # written.
+  test "is not done with while the search for a lost create finds nothing to ask", %{
+    integration: integration
+  } do
+    stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+      {:ok, %Req.Response{status: 404, body: ""}}
+    end)
+
+    assert {:error, :event_search_refused} =
+             EventDeletion.delete(integration, nil, "event123", creation_key: "meeting:1")
+  end
+
   for calendar_id <- ["primary", nil] do
     test "is :not_found when asked to say, with calendar #{inspect(calendar_id)}", %{
       integration: integration
