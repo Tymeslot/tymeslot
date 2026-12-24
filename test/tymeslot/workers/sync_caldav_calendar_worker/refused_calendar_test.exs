@@ -299,6 +299,59 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert StoredReason.translate(Repo.reload!(integration).sync_error) =~ "“Club”"
     end
 
+    for {failure, club} <- [
+          {"whose events were lost", :empty},
+          {"listed without its events' data", :withheld},
+          {"whose server broke", 503}
+        ] do
+      test "is told of beside a calendar #{failure}, and ends beside it too" do
+        integration = integration()
+        insert_confirmed_events(integration, @club, Enum.map(1..10, &"cached-#{&1}"))
+
+        serve(%{@team => 403, @club => unquote(club)})
+        assert {:discard, _reason} = sync(integration)
+
+        assert [%{args: %{"calendar_id" => @team}}] = unreadable_emails(integration)
+        assert Calendar.booking_page_health(integration.user_id) == {:calendars_refused, ["Team"]}
+
+        serve(%{@club => unquote(club)})
+        assert {:discard, _reason} = sync(integration)
+        assert Repo.reload!(integration).reads_refused_calendar_id == nil
+      end
+    end
+
+    test "is told of when it is shared as busy times only" do
+      integration = integration(calendar_list: calendar_list(%{free_busy_only: true}))
+      serve(%{@team => 403})
+
+      assert {:discard, _reason} = sync(integration)
+
+      assert [%{args: %{"calendar_id" => @team}}] = unreadable_emails(integration)
+      assert Calendar.booking_page_health(integration.user_id) == {:calendars_refused, ["Team"]}
+    end
+
+    test "is not blamed when the server refuses the login" do
+      integration = integration(calendar_list: calendar_list(%{free_busy_only: true}))
+      serve(Map.new([@own, @team, @club], &{&1, 403}))
+
+      assert {:discard, _reason} = sync(integration)
+
+      assert unreadable_emails(integration) == []
+      assert Repo.reload!(integration).reads_refused_calendar_id == nil
+    end
+
+    test "stays the one recorded while another is refused with it" do
+      integration = integration(calendar_paths: [@own, @club, @team])
+      serve(%{@team => 403})
+      assert :ok = sync(integration)
+
+      serve(%{@team => 403, @club => 403})
+      assert :ok = sync(integration)
+
+      assert Repo.reload!(integration).reads_refused_calendar_id == @team
+      assert [_one] = unreadable_emails(integration)
+    end
+
     test "stays recorded over a sync that failed" do
       integration = integration()
       serve(%{@team => 403})
@@ -459,6 +512,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
     assert {:discard, _reason} = sync(integration)
     assert sync_failures(integration) == 1
+    assert Repo.reload!(integration).reads_refused_calendar_id == @team
 
     assert StoredReason.translate(Repo.reload!(integration).sync_error) =~
              "Your booking page offers no times until it can be read again"
@@ -607,7 +661,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
 
   # A server holding one event per calendar, with CTags and, on a calendar
   # asked for its token, sync-collection. `answers` overrides a path with a
-  # status or an empty listing, and the sync-collection report with a status.
+  # status, an empty listing or one without its events' data, and the
+  # sync-collection report with a status.
   defp serve(answers) do
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
@@ -637,6 +692,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
   end
 
   defp answer("REPORT", _path, _body, :empty), do: caldav_report_xml([])
+
+  defp answer("REPORT", path, _body, :withheld),
+    do: caldav_report_xml([{"#{path}a.ics", ""}, {"#{path}b.ics", ""}])
 
   defp answer("REPORT", path, _body, _override) do
     uid = "event-#{Path.basename(path)}"

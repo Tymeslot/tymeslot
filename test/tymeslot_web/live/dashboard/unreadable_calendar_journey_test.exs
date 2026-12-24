@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Dashboard.UnreadableCalendarJourneyTest do
   alias Tymeslot.BookingTestHelpers
   alias Tymeslot.Integrations.Calendar
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
+  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.ReadRefusal
   alias Tymeslot.Onboarding
   alias Tymeslot.Repo
@@ -51,7 +52,10 @@ defmodule TymeslotWeb.Dashboard.UnreadableCalendarJourneyTest do
       )
       |> Repo.update!()
 
-    :ok = integration |> Repo.reload!() |> ReadRefusal.settle(@team)
+    :ok =
+      integration
+      |> Repo.reload!()
+      |> ReadRefusal.settle(%Reads{refused: [@team], unanswered: []})
 
     conn = conn |> init_test_session(%{}) |> log_in_user(user)
     %{conn: conn, user: user, integration: integration}

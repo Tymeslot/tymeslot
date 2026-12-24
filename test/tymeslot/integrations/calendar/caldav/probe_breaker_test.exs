@@ -104,7 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
             caldav_sync_tokens: unquote(Macro.escape(tokens))
           )
 
-        assert {:error, :circuit_open} = Sync.run(integration, false)
+        assert {{:error, :circuit_open}, _reads} = Sync.run(integration, false)
         assert requests() == []
 
         {:ok, after_sync} = CalendarIntegrationQueries.get(integration.id)
@@ -115,7 +115,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
     test "a sync that has yet to learn the server's tier does not guess one" do
       integration = integration(caldav_sync_tier: nil)
 
-      assert {:error, :circuit_open} = Sync.run(integration, false)
+      assert {{:error, :circuit_open}, _reads} = Sync.run(integration, false)
       assert requests() == []
 
       {:ok, after_sync} = CalendarIntegrationQueries.get(integration.id)
@@ -162,7 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.ProbeBreakerTest do
 
     integration = integration(caldav_sync_tier: 1, caldav_sync_tokens: %{@path => "token-1"})
 
-    assert {:error, :circuit_open} = Sync.run(integration, false)
+    assert {{:error, :circuit_open}, _reads} = Sync.run(integration, false)
     assert requests() == ["REPORT"]
 
     {:ok, after_sync} = CalendarIntegrationQueries.get(integration.id)

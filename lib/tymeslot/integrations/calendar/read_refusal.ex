@@ -3,8 +3,7 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   A calendar whose CalDAV server will not let Tymeslot read it, while the
   account's other calendars sync: usually one whose owner stopped sharing it.
 
-  The connection works, so its syncs complete and nothing is flagged. But
-  when the calendar blocks times, the booking page cannot tell when the host
+  The connection works, so nothing is flagged for reconnection. But when the calendar blocks times, the booking page cannot tell when the host
   is busy and offers none (`Runtime.EventFetcher`). The calendar is then
   recorded in `reads_refused_calendar_id`, which
   `Calendar.booking_page_health/1` reports, and its host is emailed.
@@ -15,8 +14,9 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   between to end a refusal that was only a moment's, and is dropped if one did
   (`closes_page?/2`). The scheduler sends one a day at most for a calendar, so
   the email about a second refusal within the day is scheduled by the first
-  sync after it, if the refusal lasts that long. A refusal ends with a
-  completed sync that read the calendar or found it no longer blocking.
+  sync after it, if the refusal lasts that long. A refusal ends with a sync
+  that read the calendar or found it no longer blocking, whatever became of
+  the account's other calendars in it.
 
   A calendar bookings are written to is not recorded here: its host has to
   choose another, so the integration is flagged for reconnection.
@@ -25,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ReadRefusalQueries
@@ -37,16 +38,35 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   @type integration :: CalendarIntegrationSchema.t()
 
   @doc """
-  Brings the record in step with a completed sync of `integration`, which was
-  refused `calendar_id`, or no calendar for nil. A record or email that fails
-  is left for the next sync.
+  Brings the record in step with what a sync of `integration` learnt of its
+  calendars, however that sync ended. A refusal recorded stands while the
+  server says nothing about its calendar. A record or email that fails is left
+  for the next sync.
   """
-  @spec settle(integration(), String.t() | nil) :: :ok
-  def settle(%CalendarIntegrationSchema{} = integration, calendar_id) do
-    if is_binary(calendar_id) and blocks?(integration, calendar_id),
-      do: record(integration, calendar_id),
-      else: ReadRefusalQueries.clear(integration.id)
+  @spec settle(integration(), Reads.t()) :: :ok
+  def settle(%CalendarIntegrationSchema{} = integration, %Reads{} = reads) do
+    cond do
+      closing = closing(integration, reads.refused) -> record(integration, closing)
+      recorded_among(integration, reads.unanswered) -> :ok
+      true -> ReadRefusalQueries.clear(integration.id)
+    end
   end
+
+  @doc """
+  Of the `refused` calendars, the one to tell the host of: the one recorded,
+  while it is among them, or else the first that blocks times. Nil when none
+  blocks.
+  """
+  @spec closing(integration(), [String.t()]) :: String.t() | nil
+  def closing(integration, refused) do
+    blocking = Enum.filter(refused, &blocks?(integration, &1))
+    recorded_among(integration, blocking) || List.first(blocking)
+  end
+
+  defp recorded_among(%{reads_refused_calendar_id: nil}, _paths), do: nil
+
+  defp recorded_among(%{reads_refused_calendar_id: recorded}, paths),
+    do: if(Enum.any?(paths, &UriUtils.uri_safe_match?(&1, recorded)), do: recorded)
 
   defp record(%{id: id, user_id: user_id}, calendar_id) do
     recorded =

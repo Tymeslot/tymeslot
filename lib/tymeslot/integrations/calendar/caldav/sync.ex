@@ -51,19 +51,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
-  alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
-  alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
   alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch
+  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.FreeBusyRefresh
+  alias Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.CalDAV.TierDetector
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
-  alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
-  alias Tymeslot.Integrations.Calendar.Sync, as: CalendarSync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Profiles
@@ -88,6 +86,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   @doc """
   Syncs one integration, broadcasting completion to the owner's dashboard.
 
+  Beside the result it returns which calendars the server refused
+  (`Sync.Reads`), whatever else failed: the result names one failure at most.
+
   Pending local changes are replayed *before* remote changes are fetched. That
   ordering is what preserves local edits across transient network failures: a
   subsequent pull cannot clobber a local change that has not reached the server
@@ -98,7 +99,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   token is reset and the full-sync timestamp recorded, also when a missing
   booking's check is left outstanding.
   """
-  @spec run(struct(), boolean()) :: result()
+  @spec run(struct(), boolean()) :: {result(), Reads.t()}
   def run(integration, force_full_fetch?) do
     integration =
       State.follow_timezone(integration, Profiles.get_user_timezone(integration.user_id))
@@ -110,15 +111,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
     free_busy = ProviderCommon.caldav_free_busy_paths(integration)
 
-    integration
-    |> sync_events(client, free_busy, force_full_fetch?)
-    |> first_failure(refresh_free_busy(integration, client, free_busy))
+    {events, event_reads} = sync_events(integration, client, free_busy, force_full_fetch?)
+    {busy, busy_reads} = FreeBusyRefresh.run(integration, client, free_busy)
+
+    {first_failure(events, busy), all_reads(events, event_reads, busy_reads)}
   end
+
+  # A server that refuses the login refuses every calendar with it.
+  defp all_reads({:error, reason}, event_reads, busy_reads)
+       when reason in [:unauthorized, :forbidden],
+       do: Reads.merge(event_reads, Reads.unanswered(busy_reads.refused ++ busy_reads.unanswered))
+
+  defp all_reads(_events, event_reads, busy_reads), do: Reads.merge(event_reads, busy_reads)
 
   defp sync_events(integration, client, free_busy, force_full_fetch?) do
     case syncable(client, free_busy) do
       :free_busy_only ->
-        :ok
+        {:ok, Reads.none()}
 
       client ->
         if force_full_fetch? do
@@ -141,83 +150,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   defp first_failure(events_failure, _free_busy_result), do: events_failure
 
-  # A calendar shared as busy times only has no events to mirror: its busy
-  # periods, read through the free-busy-query REPORT, are cached `busy_only`
-  # under its path so the published feed and the availability audit see what
-  # the booking page does. A well-formed answer with no periods empties them.
-  # A refused or unreadable answer (a 403 here means the share narrowed or was
-  # revoked, not that the credentials are bad) leaves the last periods in
-  # place, and is reported as this calendar's own failure rather than one
-  # reconnecting could fix. The booking page reads the calendar itself, and
-  # offers no times while it cannot (`Runtime.EventFetcher`). A 401 is
-  # the account's credentials, as on any other read, and a cache write that
-  # fails is this sync's own failure; both travel back as they are.
-  #
-  # A calendar that stopped being free/busy only (the share was widened, or
-  # it was deselected or removed) is no longer read this way, so the busy
-  # periods cached for it are dropped in the same run. The ordinary sync
-  # writes no `busy_only` rows for a CalDAV calendar, so nothing else is.
-  defp refresh_free_busy(integration, client, paths) do
-    with :ok <- clear_widened(integration, paths) do
-      read_free_busy(integration, client, paths)
-    end
-  end
-
-  defp clear_widened(integration, free_busy) do
-    case CalendarSync.drop_role_except(integration, EventRole.busy_only(), free_busy) do
-      {:ok, _count} ->
-        :ok
-
-      {:error, reason} = error ->
-        log_sync_error(integration, "free/busy cache write", reason)
-        error
-    end
-  end
-
-  defp read_free_busy(_integration, _client, []), do: :ok
-
-  defp read_free_busy(integration, client, paths) do
-    {range_start, range_end} = CalendarSync.window()
-    synced_at = DateTime.utc_now()
-
-    Enum.reduce_while(paths, :ok, fn path, outcome ->
-      case CalDAVEvents.fetch_free_busy(client, path, range_start, range_end, quiet: true) do
-        {:ok, periods} ->
-          periods
-          |> FreeBusy.to_cached_events(integration.id, path, synced_at)
-          |> then(&store_free_busy(integration, path, &1))
-          |> continue_free_busy(outcome)
-
-        {:error, :unauthorized} = error ->
-          log_sync_error(integration, "free/busy refresh", :unauthorized)
-          {:halt, error}
-
-        {:error, reason} ->
-          log_sync_error(integration, "free/busy refresh", reason)
-          {:cont, first_failure(outcome, {:error, {:free_busy_unreadable, reason}})}
-      end
-    end)
-  end
-
-  defp continue_free_busy(:ok, outcome), do: {:cont, outcome}
-  defp continue_free_busy({:error, _reason} = error, _outcome), do: {:halt, error}
-
-  defp store_free_busy(integration, path, events) do
-    case CalendarSync.full_refresh_for_calendar(
-           integration,
-           path,
-           EventRole.busy_only(),
-           events
-         ) do
-      {:ok, _count} ->
-        :ok
-
-      {:error, reason} = error ->
-        log_sync_error(integration, "free/busy cache write", reason)
-        error
-    end
-  end
-
   # The paths whose events the sync mirrors: every one but those shared as
   # busy times only. An integration with nothing else has no events to sync,
   # which is not the "no calendar selected" failure an empty list means.
@@ -234,15 +166,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         broadcast_on_success(updated, dispatch(updated, client, tier))
 
       {:error, _reason} = error ->
-        error
+        {error, Reads.unanswered(client.calendar_paths)}
     end
   end
 
-  defp broadcast_on_success(integration, result) do
+  defp broadcast_on_success(integration, {result, _reads} = outcome) do
     if applied?(result),
       do: SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
 
-    result
+    outcome
   end
 
   # Whether everything the server let the sync read was applied.
@@ -277,9 +209,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   #
   # Nor is a calendar that refuses access: every other one was read, and the
   # refusal may last for as long as its owner withholds the share.
-  @spec forced_full_fetch(struct(), map()) :: result()
+  @spec forced_full_fetch(struct(), map()) :: {result(), Reads.t()}
   defp forced_full_fetch(integration, client) do
-    result = EventFetch.fetch_paths(integration, client)
+    {result, _reads} = outcome = EventFetch.fetch_paths(integration, client)
 
     # Any other failure is logged where it happened, or by the caller that
     # acts on it.
@@ -298,7 +230,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       )
     end
 
-    result
+    outcome
   end
 
   # ---------------------------------------------------------------------------
@@ -336,11 +268,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   defp tier1(integration, client) do
     case EventFetch.each_path(integration, client, &tier1_path(integration, client, &1)) do
-      {:error, {:sync_collection_refused, reason}} ->
+      {{:error, {:sync_collection_refused, reason}}, _reads} ->
         demote_from_tier1(integration, client, reason)
 
-      result ->
-        result
+      outcome ->
+        outcome
     end
   end
 
@@ -505,8 +437,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         |> State.put_tier(tier)
         |> dispatch(client, tier)
 
-      {:error, probe_reason} when probe_reason in @final_probe_failures ->
-        {:error, probe_reason}
+      {:error, probe_reason} = error when probe_reason in @final_probe_failures ->
+        {error, Reads.unanswered(client.calendar_paths)}
 
       {:error, probe_reason} ->
         log_sync_error(integration, "Tier 1 fallback probe", probe_reason)

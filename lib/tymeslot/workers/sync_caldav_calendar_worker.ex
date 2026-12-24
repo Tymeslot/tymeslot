@@ -175,8 +175,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   defp sync(integration, job, force_full_fetch?) do
-    integration
-    |> Sync.run(force_full_fetch?)
+    {result, reads} = Sync.run(integration, force_full_fetch?)
+
+    # A blocking calendar the server refuses closes the booking page, which
+    # its host is emailed about, whatever else came of the sync.
+    ReadRefusal.settle(integration, reads)
+
+    result
     |> tap(&record_failure(integration, &1))
     |> tap(&PasswordRejection.break_streak(integration, &1))
     |> check_bookings_again(job)
@@ -201,15 +206,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # tier step: a healthy first calendar would wipe the streak a failing second
   # calendar was accumulating, and the badge would stay green through an
   # indefinite outage.
-  defp handle_sync_result(:ok, integration), do: ReadRefusal.settle(integration, nil)
+  defp handle_sync_result(:ok, _integration), do: :ok
   defp handle_sync_result({:snooze, _seconds} = snooze, _integration), do: snooze
 
   # The server was read and everything it returned is cached; only whether a
   # missing booking was deleted or moved is still open, and the sync token
   # held back makes the next cycle ask again. The connection works, so this is
   # no failure to count towards the unhealthy badge and the pause behind it.
-  defp handle_sync_result({:error, :booking_checks_outstanding}, integration),
-    do: ReadRefusal.settle(integration, nil)
+  defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
 
   # The server rejected the stored credentials. The streak of rejected cycles
   # decides whether the rejection is believed yet.
@@ -279,15 +283,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # Another calendar's share was withdrawn or narrowed. Every calendar the
   # server lets this account read was synced, so the cycle is complete but
-  # for the notice. One that blocks times closes the booking page, which its
-  # host is emailed about (`ReadRefusal`).
+  # for the notice.
   defp handle_sync_result({:error, {:calendar_refused, path}}, integration) do
     Logger.warning("CalDAV server refused access to one calendar",
       calendar_integration_id: integration.id,
       calendar_path: path
     )
-
-    ReadRefusal.settle(integration, path)
 
     refused =
       if ReadRefusal.blocks?(integration, path),
