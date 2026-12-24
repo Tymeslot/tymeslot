@@ -8,7 +8,9 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
   import Ecto.Query, only: [from: 2]
   import Swoosh.TestAssertions
   import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
+  import Tymeslot.WorkerTestHelpers, only: [running_job: 2]
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -295,6 +297,30 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefundedTest do
 
       assert {:ok, %{id: ^waiting, conflict?: true}} =
                Oban.insert(SendBookingPaymentRefunded.new(args))
+    end
+
+    test "a refund settled while the email of an earlier one is being sent gets its own" do
+      payment = insert_payment(%{refunded_amount_cents: 2000, status: :partially_refunded})
+      args = %{"booking_payment_id" => payment.id}
+      running = running_job(SendBookingPaymentRefunded, args)
+
+      # The running job reads €20.00 and is still sending as the rest settles.
+      assert :ok = SendBookingPaymentRefunded.perform(running)
+      assert_email_sent(subject: "Partial Refund Issued - €20.00")
+
+      payment
+      |> Changeset.change(
+        refunded_amount_cents: 5000,
+        refunds_made_cents: 5000,
+        status: :refunded
+      )
+      |> Repo.update!()
+
+      assert {:ok, %{conflict?: false} = second} =
+               Oban.insert(SendBookingPaymentRefunded.new(args))
+
+      assert :ok = SendBookingPaymentRefunded.perform(%{second | attempt: 1})
+      assert_email_sent(subject: "Refund Issued - €50.00")
     end
 
     test "second Oban.insert for the same booking_payment_id is a conflict" do

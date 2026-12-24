@@ -22,9 +22,11 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   took back: the attendee's bank has told them about the chargeback, and
   a payment that only a dispute repaid sends nothing.
 
-  One unfinished job covers a payment however long it waits, which can be a day
+  One waiting job covers a payment however long it waits, which can be a day
   and a half for a host's own email account: the email names the refunded total
-  as it stands when it is sent, so a refund settled meanwhile is in it.
+  as it stands when it is sent, so a refund settled meanwhile is in it. A job
+  already running covers nothing more, since it may have read the total before
+  the refund settled, so a refund settled then gets an email of its own.
 
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
@@ -36,7 +38,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
     priority: 1,
     unique: [
       keys: [:booking_payment_id],
-      states: [:available, :scheduled, :executing, :retryable, :suspended],
+      states: [:available, :scheduled, :retryable, :suspended],
       period: :infinity
     ]
 
