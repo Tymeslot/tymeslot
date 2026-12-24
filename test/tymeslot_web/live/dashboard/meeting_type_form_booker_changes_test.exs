@@ -1,8 +1,8 @@
 defmodule TymeslotWeb.Dashboard.MeetingTypeFormBookerChangesTest do
   @moduledoc """
   The toggle that lets invitees cancel and reschedule on their own. It is on
-  for every type until the host turns it off, and a group type does not show
-  it, as its participants manage their own spots.
+  for every type until the host turns it off, and a group type shows it only
+  while it is off, as its participants manage their own spots.
   """
 
   use TymeslotWeb.LiveCase, async: true
@@ -73,11 +73,46 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeFormBookerChangesTest do
 
     single = insert(:meeting_type, user: ctx.user, allow_booker_changes: false)
     refute ctx.conn |> open_form(single) |> has_element?(note)
+
+    package =
+      insert(:meeting_type,
+        user: ctx.user,
+        max_participants: 10,
+        fixed_dates: true,
+        series_mode: :package,
+        allow_booker_changes: false
+      )
+
+    view = open_form(ctx.conn, package)
+    assert has_element?(view, @toggle)
+    refute has_element?(view, note)
   end
 
   test "a group type does not show it", %{conn: conn, user: user} do
     view = open_form(conn, insert(:meeting_type, user: user, max_participants: 10))
 
     refute has_element?(view, @toggle)
+  end
+
+  # It still applies to the one-to-one bookings made before the type became a
+  # group type.
+  test "a group type with changes off can turn them back on", %{conn: conn, user: user} do
+    meeting_type =
+      insert(:meeting_type,
+        user: user,
+        max_participants: 10,
+        allow_booker_changes: false,
+        locations: [in_person_location([insert(:venue, user: user)])]
+      )
+
+    view = open_form(conn, meeting_type)
+    assert has_element?(view, "#{@toggle}:not([checked])")
+
+    view |> element(@toggle) |> render_click()
+
+    assert saved(meeting_type).allow_booker_changes == true
+    # Kept in place, so a slip can be undone.
+    assert has_element?(view, "#{@toggle}[checked]")
+    refute conn |> open_form(saved(meeting_type)) |> has_element?(@toggle)
   end
 end

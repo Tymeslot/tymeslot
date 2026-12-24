@@ -113,6 +113,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
        requires_approval: false,
        requires_email_verification: false,
        allow_booker_changes: true,
+       booker_changes_toggled: false,
        approval_window_hours: nil,
        show_as_free: false,
        redirect_url: "",
@@ -390,7 +391,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm do
   def handle_event("toggle_allow_booker_changes", _params, socket) do
     {:noreply,
      socket
-     |> assign(:allow_booker_changes, !socket.assigns.allow_booker_changes)
+     |> assign(
+       allow_booker_changes: !socket.assigns.allow_booker_changes,
+       booker_changes_toggled: true
+     )
      |> Autosave.maybe_run()}
   end
 

@@ -13,8 +13,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.BookerChangesSec
   While the type offers a series (`series`), a note says that turning it off
   leaves series bookings as they are: their sessions keep their own links.
 
-  A group type does not render it: each participant manages their own spot
-  from the links in their emails, which the setting leaves as they are.
+  Each participant of a group type manages their own spot from the links in
+  their emails, which the setting leaves as they are, so a group type renders
+  it only while it is off, for the type's one-to-one bookings it still applies
+  to. It then stays until the form is closed, so turning it on can be undone.
   """
 
   use TymeslotWeb, :html
