@@ -6,6 +6,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
 
   require Logger
 
+  alias Tymeslot.Auth.OAuth.Providers
   alias Tymeslot.Auth.UserQueries
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Config
@@ -130,10 +131,22 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   def handle_no_password_to_reset(%{"user_id" => user_id}) do
     with {:ok, user} <- fetch_user(user_id, "no-password-to-reset notice") do
       result =
-        Config.email_service_module().send_no_password_to_reset(user, UrlBuilder.sign_in_url())
+        Config.email_service_module().send_no_password_to_reset(
+          user,
+          sign_in_provider(user),
+          UrlBuilder.sign_in_url()
+        )
 
       notice_outcome(result, user, "no-password-to-reset notice")
     end
+  end
+
+  # The provider to name: the one the account was created with while it is
+  # switched on, else another one linked to it, else none. A password is no way
+  # in for these accounts (`Tymeslot.Auth.Authentication` refuses it).
+  defp sign_in_provider(user) do
+    linked = user |> Providers.linked() |> Enum.map(&Atom.to_string/1)
+    if user.provider in linked, do: user.provider, else: List.first(linked)
   end
 
   @spec handle_signup_attempt_notice(%{String.t() => term()}) ::
