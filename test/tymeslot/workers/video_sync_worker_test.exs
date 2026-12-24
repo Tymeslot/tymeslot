@@ -300,8 +300,8 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       # Silence here is the original defect: an unreachable room must be visible.
       # `LogCapture` sees the metadata the JSON formatter ships in production
       # and the test formatter's whitelist would drop.
-      assert logged =~ "no video integration can reach it"
-      assert logged =~ "reason: :no_active_integration"
+      assert logged =~ "Giving up on a provider video room nothing could reach"
+      assert logged =~ ~s(reason: ":no_active_integration")
       assert logged =~ "meeting_id: \"#{meeting.id}\""
 
       # The room the job could not reach is still identified, but by a

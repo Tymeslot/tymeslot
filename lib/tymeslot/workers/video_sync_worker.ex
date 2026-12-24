@@ -48,14 +48,14 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   not reach its provider is retried nightly by
   `Tymeslot.Workers.OrphanedVideoRoomScanWorker`, because the meeting row still
   holds the room; a released room has no row to scan. So where a delete would
-  discard an unreachable room, a release waits for the user to reconnect the
-  provider instead, whether no integration is left to reach the room with or
-  the provider refuses the one there is, snoozing a day at a time for up to two
-  weeks before it gives up loudly.
+  give up, a release snoozes a day at a time for up to two weeks before it
+  gives up loudly: when no integration is left to reach the room with, when
+  the provider refuses the one there is, and when an outage of the provider
+  outlasts the job's ordinary retries and waits.
 
   A room deleted by its provider id is in the same position, and so are the
-  update and delete of a grid event's room, which nothing queues again after a
-  reconnection. They wait out a refused integration in the same way.
+  update and delete of a grid event's room, which nothing queues again. They
+  wait in the same way.
   """
 
   use Oban.Worker,
@@ -220,7 +220,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
     case IntegrationResolver.resolve_for_meeting(released_resolvable(args)) do
       {:ok, integration_id} -> perform_action("release", target, integration_id, job)
-      {:error, reason} -> await_reconnect(target, "release", reason, job)
+      {:error, reason} -> wait_a_day(target, "release", reason, job)
     end
   end
 
@@ -307,14 +307,15 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
   defp live_integration_id(_id, _user_id), do: nil
 
-  # Nothing can reach the room until its owner reconnects the provider, and
-  # nothing but this job would touch it once they have.
-  defp await_reconnect(target, action, reason, job) do
-    case SnoozePolicy.wait_for_reconnect(job) do
+  # The room cannot be reached, for want of an integration or because its
+  # provider does not answer, and nothing but this job would touch it later.
+  defp wait_a_day(target, action, reason, job) do
+    case SnoozePolicy.wait_for_days(job) do
       {:snooze, _seconds} = snooze ->
         Logger.warning(
-          "Provider video room has no reachable integration yet, waiting",
-          target.log ++ [action: action, provider: target.provider, reason: reason]
+          "Provider video room out of reach, trying again in a day",
+          target.log ++
+            [action: action, provider: target.provider, reason: LogFormat.reason(reason)]
         )
 
         snooze
@@ -458,7 +459,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
       Discards.discard(@refusal_discards[reason])
     else
-      await_reconnect(target, action, reason, job)
+      wait_a_day(target, action, reason, job)
     end
   end
 
@@ -488,8 +489,10 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # recovers is refused instantly. Snooze past the recovery window, the same
   # policy `VideoRoomWorker` already applies, rather than burning one of this
   # job's five attempts on a call known to be refused.
-  defp handle_result({:error, :circuit_open}, _action, target, job) do
-    ErrorPolicy.to_result(:circuit_open, SnoozePolicy.executions(job), target.provider)
+  defp handle_result({:error, :circuit_open}, action, target, job) do
+    :circuit_open
+    |> ErrorPolicy.to_result(SnoozePolicy.executions(job), target.provider)
+    |> outlast(:circuit_open, action, target, job)
   end
 
   # The provider refuses this deployment's own OAuth app, which the operator
@@ -505,7 +508,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         snooze
 
       :exhausted ->
-        {:error, @operator_wait_exhausted}
+        outlast({:error, @operator_wait_exhausted}, :oauth_client_rejected, action, target, job)
     end
   end
 
@@ -516,18 +519,37 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
       # uses, which costs no attempt, until the snooze budget is spent.
       # `categorize/1` recognises each shape providers report a 429 in.
       {:error, :rate_limited} ->
-        ErrorPolicy.to_result(:rate_limited, SnoozePolicy.executions(job))
+        :rate_limited
+        |> ErrorPolicy.to_result(SnoozePolicy.executions(job))
+        |> outlast(:rate_limited, action, target, job)
 
       _other ->
         Logger.warning(
-          "Provider video sync failed, will retry",
+          "Provider video sync failed",
           target.log ++ [action: action, reason: LogFormat.reason(reason)]
         )
 
-        {:error, reason}
+        outlast({:error, reason}, reason, action, target, job)
     end
   end
 
+  # What a failure comes to for this job. One that would end it, a discard or
+  # the error of the last attempt, is waited out a day at a time when the job
+  # is all that knows of the room: an outage of an afternoon would otherwise
+  # leave the room with the provider for good.
+  defp outlast({:snooze, _seconds} = snooze, _reason, _action, _target, _job), do: snooze
+
+  defp outlast({:error, _reason} = error, _why, _action, _target, %{attempt: attempt} = job)
+       when attempt < job.max_attempts,
+       do: error
+
+  defp outlast(ending, reason, action, target, job) do
+    if redone_after_reconnect?(target, job),
+      do: ending,
+      else: wait_a_day(target, action, reason, job)
+  end
+
+  # Whether something else picks the work up when this job gives up on it.
   # A booking's room is updated by `Tymeslot.Integrations.Video.Reconnect` once
   # the integration is back, and one left undeleted is found again by the
   # nightly scans, as is a grid event's room that has outlived its event. A

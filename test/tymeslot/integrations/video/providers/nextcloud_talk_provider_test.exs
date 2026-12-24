@@ -524,12 +524,12 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProviderTest do
                NextcloudTalkProvider.delete_meeting_room("abc123xy", @config)
     end
 
-    test "reports it as not found while Talk is switched off" do
+    test "does not count it as done while Talk is switched off" do
       expect(HTTPClientMock, :request, fn :delete, _url, _body, _headers, _opts ->
         {:ok, %Req.Response{status: 404, body: failure(998, [])}}
       end)
 
-      assert {:error, :meeting_not_found} =
+      assert {:error, {:http_error, 404}} =
                NextcloudTalkProvider.delete_meeting_room("abc123xy", @config)
     end
 

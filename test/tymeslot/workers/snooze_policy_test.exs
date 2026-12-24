@@ -36,8 +36,8 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
       assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
     end
 
-    test "leaves out the waits for a reconnection, which have a bound of their own" do
-      meta = %{"snoozed" => 9, "operator_waits" => 2, "reconnect_waits" => 5}
+    test "leaves out the waits of a day, which have a bound of their own" do
+      meta = %{"snoozed" => 9, "operator_waits" => 2, "day_waits" => 5}
       assert SnoozePolicy.executions(%Job{attempt: 2, meta: meta}) == 4
     end
 
@@ -121,25 +121,25 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
-  describe "wait_for_reconnect/1" do
+  describe "wait_for_days/1" do
     test "waits a day at a time for two weeks, recording each wait, then gives up" do
       job = stored_job(%{"snoozed" => 9, "operator_waits" => 9})
 
       last =
         Enum.reduce(1..14, job, fn wait, job ->
-          assert {:snooze, 86_400} = SnoozePolicy.wait_for_reconnect(job)
+          assert {:snooze, 86_400} = SnoozePolicy.wait_for_days(job)
           stored = Repo.reload!(job)
-          assert stored.meta["reconnect_waits"] == wait
+          assert stored.meta["day_waits"] == wait
           stored
         end)
 
-      assert SnoozePolicy.wait_for_reconnect(last) == :exhausted
+      assert SnoozePolicy.wait_for_days(last) == :exhausted
       assert last.meta["operator_waits"] == 9
     end
 
     test "does not wait when the wait cannot be recorded, as it could not be bounded" do
       deleted = %Job{id: 9_000_000_000, attempt: 1, meta: %{}}
-      assert SnoozePolicy.wait_for_reconnect(deleted) == :exhausted
+      assert SnoozePolicy.wait_for_days(deleted) == :exhausted
     end
   end
 

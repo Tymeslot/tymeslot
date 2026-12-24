@@ -251,7 +251,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
         {:snooze, snooze_seconds}
 
       :exhausted ->
-        Logger.error("Video circuit breaker still open after repeated snoozes, discarding")
+        Logger.error("Video circuit breaker still open after repeated snoozes")
         {:discard, "Video provider unavailable — circuit breaker still open"}
     end
   end

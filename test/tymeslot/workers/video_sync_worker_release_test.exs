@@ -141,7 +141,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
         LogCapture.with_capture([scope: :test], fn ->
           job =
             persisted_job(VideoSyncWorker, release_args(meeting, nil, "old-room"),
-              meta: %{"snoozed" => 14, "reconnect_waits" => 14}
+              meta: %{"snoozed" => 14, "day_waits" => 14}
             )
 
           assert {:discard, "No video integration can reach the provider room"} =
@@ -152,7 +152,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerReleaseTest do
 
       logged = Enum.map_join(events, "\n", &LogCapture.dump/1)
 
-      assert logged =~ "no video integration can reach it"
+      assert logged =~ "Giving up on a provider video room nothing could reach"
       assert logged =~ "action: \"release\""
       assert logged =~ "meeting_id: \"#{meeting.id}\""
       refute logged =~ "old-room"

@@ -316,10 +316,6 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalkProvider do
     :ok
   end
 
-  # Talk is switched off. The conversation cannot be reached until it is back,
-  # if it ever is, so the deletion counts as done here too.
-  defp tolerate_preserved({:error, :route_missing}, _config), do: {:error, :meeting_not_found}
-
   defp tolerate_preserved(result, config), do: lifecycle_result(result, config)
 
   # What a failure during a reschedule or cancellation means for the sync job.

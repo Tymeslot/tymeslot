@@ -11,6 +11,7 @@ defmodule Tymeslot.Workers.VideoSync.Discards do
   and is expected only where `ErrorPolicy.expected_discard?/1` says so.
   """
 
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
 
@@ -54,13 +55,13 @@ defmodule Tymeslot.Workers.VideoSync.Discards do
   @spec unreachable(map(), String.t(), term()) :: {:discard, String.t()}
   def unreachable(target, action, reason) do
     Logger.warning(
-      "Meeting holds a provider video room but no video integration can reach it",
+      "Giving up on a provider video room nothing could reach",
       target.log ++
         [
           action: action,
           provider: target.provider,
           room_ref: Redactor.fingerprint(target.room_id),
-          reason: reason
+          reason: LogFormat.reason(reason)
         ]
     )
 
