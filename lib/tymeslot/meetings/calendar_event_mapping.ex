@@ -7,8 +7,8 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   A meeting carries the event it owns as `calendar_uid` (the CalDAV family)
   or `provider_event_id` (every other provider), together with the
   integration and calendar path it was written to. An event the meeting does
-  not end up carrying is an orphan a retry would duplicate, so it is deleted
-  again, best effort, by the identifier the create returned.
+  not end up carrying is an orphan that blocks its host's time, so it is
+  deleted again, best effort, by the identifier the create returned.
   """
 
   alias Ecto.UUID
@@ -69,14 +69,16 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def creation_key(meeting), do: "#{meeting.id}:#{event_identifier(meeting)}"
 
   @doc """
-  Persists the provider mapping after a successful create. If persistence
-  fails, the provider event already exists but the meeting doesn't carry its
-  UID/provider_event_id — so a worker retry of `create` would create a
-  DUPLICATE (server-assigned-ID providers like Google/Outlook can't detect
-  the orphan). To keep the operation idempotent we compensate by deleting the
-  just-created event before surfacing the error, leaving the retry a clean
-  slate. CalDAV PUTs are idempotent on the caller-supplied UID, so a failed
-  delete there is harmless; the compensation primarily guards Google/Outlook.
+  Persists the provider mapping after a successful create. If that fails, the
+  event exists and the meeting does not name it, so it is deleted again before
+  the error is returned.
+
+  A retry of the create would mostly find the event: at the meeting's own UID on
+  CalDAV, and by its creation key (`with_creation_key/2`) on Google, Outlook and
+  Exchange. The deletion is for when none comes, since the booking may be
+  cancelled first, and for a retry the provider does not recognise, such as
+  Outlook's for a booking that has moved. A failed deletion therefore leaves an
+  orphan only then.
   """
   @spec persist_or_compensate(MeetingSchema.t(), CreatedEvent.t()) :: :ok | {:error, term()}
   def persist_or_compensate(meeting, %CreatedEvent{} = created) do
