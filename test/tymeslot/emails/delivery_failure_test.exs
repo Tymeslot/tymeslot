@@ -139,8 +139,15 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
       assert DeliveryFailure.timeout_error?({504, "Gateway Timeout"})
     end
 
-    test "recognises Finch's transport timeout, connect or receive alike" do
-      assert DeliveryFailure.timeout_error?(%Finch.TransportError{reason: :timeout})
+    test "recognises Finch's timeout once the request may have been sent" do
+      assert DeliveryFailure.timeout_error?(%Finch.TransportError{reason: :timeout, phase: nil})
+    end
+
+    test "does not treat Finch's timeout while connecting as possibly delivered" do
+      refute DeliveryFailure.timeout_error?(%Finch.TransportError{
+               reason: :timeout,
+               phase: :connect
+             })
     end
 
     # gen_smtp reports a lost connection alike for MAIL FROM, RCPT TO and

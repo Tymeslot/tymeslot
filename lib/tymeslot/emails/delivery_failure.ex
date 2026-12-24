@@ -113,10 +113,9 @@ defmodule Tymeslot.Emails.DeliveryFailure do
       swallow every email;
     * an API adapter's transport timeout (`%Finch.TransportError{}`, or
       `%Mint.TransportError{}` from an older client), and a gateway's 504:
-      ambiguous. Finch wraps a connect timeout and a receive timeout in the
-      same struct, with nothing saying which phase failed, so a connect
-      timeout cannot be told apart and is treated as ambiguous too: under
-      the bounded retry it gets one more attempt;
+      ambiguous, except where Finch says the timeout came while connecting
+      (`phase: :connect`). Nothing had been sent by then, so that one is
+      retryable;
     * anything else, including other HTTP statuses and transport errors:
       not a timeout, so retryable.
 
@@ -128,6 +127,7 @@ defmodule Tymeslot.Emails.DeliveryFailure do
 
   def timeout_error?({:send, {:network_failure, _host, {:error, :timeout}}}), do: true
 
+  def timeout_error?(%Finch.TransportError{reason: :timeout, phase: :connect}), do: false
   def timeout_error?(%Finch.TransportError{reason: :timeout}), do: true
   def timeout_error?(%Mint.TransportError{reason: :timeout}), do: true
   def timeout_error?({504, _body}), do: true
