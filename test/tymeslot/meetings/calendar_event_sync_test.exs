@@ -196,7 +196,7 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
     end
 
     # Issue #158: the create proves the event exists, so an update that still
-    # calls it missing has failed, and the owner hears of it once retries run out.
+    # calls it missing has failed rather than succeeded.
     test "fails an update the provider still reports missing after the create found the event" do
       %{meeting: %{id: meeting_id}} = setup_calendar_scenario()
 
@@ -209,8 +209,6 @@ defmodule Tymeslot.Meetings.CalendarEventSyncTest do
       end)
 
       assert {:error, :calendar_event_not_updatable} = CalendarEventSync.update(meeting_id, 5)
-
-      assert_sync_error_enqueued(meeting_id, "calendar_event_not_updatable")
     end
 
     test "returns {:error, :meeting_not_found} for a non-existent meeting" do

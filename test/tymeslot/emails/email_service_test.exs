@@ -480,6 +480,37 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
+  describe "send_calendar_change_error/3" do
+    test "tells the organiser in their own language, in words and never a raw reason" do
+      organizer = insert(:user, locale: "de")
+
+      meeting =
+        insert(:meeting,
+          title: "Intro <Ada>",
+          organizer_user_id: organizer.id,
+          organizer_email: "sam@example.com"
+        )
+
+      for reason <- [:server_error, "{:http_error, 507}", "Calendar operation crashed: boom"] do
+        assert {:ok, _response} =
+                 EmailService.send_calendar_change_error(meeting, :update, reason)
+
+        email = next_email()
+        assert [{_name, "sam@example.com"}] = email.to
+        assert email.subject =~ "Aktion erforderlich: „Intro <Ada>“"
+        assert email.html_body =~ "Intro &lt;Ada&gt;"
+        assert email.html_body =~ "Ihr Kalender ist nicht auf dem aktuellen Stand"
+
+        for body <- [email.html_body, email.text_body] do
+          refute body =~ "507"
+          refute body =~ "boom"
+        end
+      end
+
+      assert_no_more_emails()
+    end
+  end
+
   describe "send_calendar_sync_error/2" do
     test "delivers the sync failure notice to the organiser" do
       meeting = insert(:meeting, organizer_name: "Sam Host", organizer_email: "sam@example.com")

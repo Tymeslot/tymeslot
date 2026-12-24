@@ -82,7 +82,10 @@ defmodule Tymeslot.Workers.CalendarEventWorker.FormerCalendarTest do
     assert CalendarEventWorker.expected_outcome?(@refused)
     refute flagged?(ctx)
     assert takes_bookings?(ctx)
-    refute_enqueued(worker: EmailWorker)
+
+    # Nothing is flagged, so no other email tells the host of it.
+    assert [%{args: %{"change" => "update", "error_reason" => "former_calendar_refused"}}] =
+             all_enqueued(worker: EmailWorker)
   end
 
   test "so does a refused cancellation", ctx do

@@ -141,6 +141,7 @@ msgid "MEETING DETAILS:"
 msgstr "ÚDAJE O SCHŮZCE:"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
@@ -313,11 +314,13 @@ msgstr "Čas:"
 msgid "Updated"
 msgstr "Aktualizováno"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "View Meeting Details"
 msgstr "Zobrazit údaje o schůzce"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "View meeting:"

@@ -2,7 +2,7 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   @moduledoc """
   Tells a meeting's owner that its calendar event could not be written and
   needs their attention, for the failures `Tymeslot.Meetings.CalendarEventSync`
-  gives up on.
+  and `Tymeslot.Meetings.CalendarChangeFailure` report.
 
   The operator is alerted here, where the failure is known, with the reason
   as it is; the owner's email goes out from a job, so a failed send is
@@ -30,18 +30,20 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   @doc """
   Schedules the owner's email for `meeting`, saying why in `error_reason`
   (see `CalendarSyncError.storable_reason/1`), and raises the operator alert
-  unless the owner alone can act on the reason (see the moduledoc).
+  unless the owner alone can act on the reason (see the moduledoc). `change`
+  is what the calendar did not take: the new event, or a change to it.
   """
-  @spec notify_owner(map(), term()) :: :ok | {:error, term()}
-  def notify_owner(meeting, error_reason) do
+  @spec notify_owner(map(), term(), :create | :update | :delete) :: :ok | {:error, term()}
+  def notify_owner(meeting, error_reason, change \\ :create) do
     Logger.info("Scheduling calendar sync error notification to owner",
       meeting_id: meeting.id,
+      change: change,
       error: LogFormat.reason(error_reason)
     )
 
     if error_reason not in @owner_only, do: alert_operator(meeting, error_reason)
 
-    EmailScheduler.schedule_calendar_sync_error(meeting.id, error_reason)
+    EmailScheduler.schedule_calendar_sync_error(meeting, change, error_reason)
   end
 
   defp alert_operator(meeting, error_reason) do

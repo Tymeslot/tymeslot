@@ -11,6 +11,7 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   again, best effort, by the identifier the create returned.
   """
 
+  alias Ecto.UUID
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
@@ -30,6 +31,17 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
     do: id
 
   def event_identifier(meeting), do: meeting.calendar_uid
+
+  @doc """
+  Whether the meeting is known to have an event: a provider's id for one, or an
+  external identifier in `calendar_uid` (copied from `uid` when that column was
+  added). A CalDAV event is keyed by the UID the meeting was given at booking,
+  so one that was written cannot be told from one that was not.
+  """
+  @spec recorded?(MeetingSchema.t()) :: boolean()
+  def recorded?(%{provider_event_id: id}) when is_binary(id) and byte_size(id) > 0, do: true
+  def recorded?(%{calendar_uid: nil}), do: false
+  def recorded?(%{calendar_uid: uid}), do: UUID.cast(uid) == :error
 
   @doc """
   Puts the key naming this create of the meeting's event into `event_data`,

@@ -270,6 +270,9 @@ defmodule Tymeslot.Emails.EmailService do
   defdelegate send_calendar_sync_error(meeting, error_reason), to: CalendarEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_calendar_change_error(meeting, change, error_reason), to: CalendarEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_external_booking_change(meeting, organizer_email, discrepancy),
     to: CalendarEmails
 

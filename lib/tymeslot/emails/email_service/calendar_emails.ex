@@ -8,6 +8,7 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
   alias Tymeslot.Emails.HostClock
 
   alias Tymeslot.Emails.Templates.{
+    CalendarChangeError,
     CalendarInvitation,
     CalendarSyncError,
     EventUpdateNotification,
@@ -21,11 +22,10 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
   Sends a calendar sync error notification to the calendar owner.
 
   Sent from the email job `Tymeslot.Meetings.CalendarEventSync` schedules
-  when a booking's calendar event cannot be written: at once when the
-  calendar declines the create (`:refused`, which no retry changes), and
-  otherwise once the create, or an update that cannot be applied, has spent
-  its last attempt, including a create given up on after waiting out an
-  unreachable calendar. An unauthorised write sends the integration's
+  when a new booking's calendar event cannot be written: at once when the
+  calendar declines it (`:refused`, which no retry changes), and otherwise
+  once the create has spent its last attempt, including one given up on after
+  waiting out an unreachable calendar. An unauthorised write sends the integration's
   reconnection notice instead. The operator is alerted when the job is
   scheduled, not here, so a retried send does not alert again.
   """
@@ -35,6 +35,25 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
 
     meeting
     |> CalendarSyncError.render(error_reason)
+    |> Delivery.deliver()
+  end
+
+  @doc """
+  Tells the calendar owner that the event of a booking that changed
+  (`:update`), or that no longer takes place (`:delete`), could not be brought
+  up to date, and what to do by hand. Scheduled like
+  `send_calendar_sync_error/2`, by `Tymeslot.Meetings.CalendarChangeFailure`.
+  """
+  @spec send_calendar_change_error(map(), CalendarChangeError.change(), any()) ::
+          {:ok, any()} | {:error, any()}
+  def send_calendar_change_error(meeting, change, error_reason) do
+    Logger.info("Sending calendar change error notification",
+      meeting_id: meeting.id,
+      change: change
+    )
+
+    meeting
+    |> CalendarChangeError.render(change, error_reason)
     |> Delivery.deliver()
   end
 

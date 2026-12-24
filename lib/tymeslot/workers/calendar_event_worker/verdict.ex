@@ -85,7 +85,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
 
   # The provider understood the write and declined it (a 400, 409 or 422, see
   # `ApiResponse`): the same request is declined on every attempt, so retrying
-  # only spends requests and delays the owner's email `CalendarEventSync` sends.
+  # only spends requests and delays telling the owner.
   defp settle(:refused, job) do
     Logger.error("Calendar refused the write, discarding job", action: job.args["action"])
     {:discard, "Calendar refused the request"}

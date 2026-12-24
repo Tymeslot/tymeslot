@@ -12,8 +12,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     onto the meeting, and deletion of an event whose mapping cannot be kept
     (both in `Tymeslot.Meetings.CalendarEventMapping`),
   - sending an error notification to the calendar owner on persistent create
-    failures, on an update the provider can neither apply nor recover, and on
-    an update or delete whose booked calendar has left the integration.
+    failures. A change to an existing event that is given up on is reported by
+    the worker (`Tymeslot.Meetings.CalendarChangeFailure`).
 
   Each entry point returns a result that the calling Oban worker
   (`Tymeslot.Workers.CalendarEventWorker`) maps to a retry/error outcome:
@@ -26,7 +26,6 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   the relevant query module — no raw `Repo.*` writes live here.
   """
 
-  alias Ecto.UUID
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Management, as: CalendarManagement
@@ -50,8 +49,9 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   def notify_create_abandoned(meeting_id, reason) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
-        if MeetingState.expects_calendar_event?(meeting) and not calendar_mapping?(meeting),
-          do: CalendarSyncFailure.notify_owner(meeting, reason)
+        if MeetingState.expects_calendar_event?(meeting) and
+             not CalendarEventMapping.recorded?(meeting),
+           do: CalendarSyncFailure.notify_owner(meeting, reason)
 
         :ok
 
@@ -85,7 +85,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
           MeetingState.awaiting_verification?(meeting) ->
             skip_stale_update(meeting_id)
 
-          calendar_mapping?(meeting) ->
+          CalendarEventMapping.recorded?(meeting) ->
             Logger.info("Meeting already has a calendar mapping, switching to update",
               meeting_id: meeting_id,
               provider_identifier: calendar_event_identifier(meeting)
@@ -112,13 +112,13 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   longer expects an event.
   """
   @spec update(term(), pos_integer()) :: :ok | {:error, term()}
-  def update(meeting_id, attempt) do
+  def update(meeting_id, _attempt) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
         ErrorTracking.put_context(user_id: meeting.organizer_user_id)
 
         if MeetingState.expects_calendar_event?(meeting),
-          do: update_event_for_meeting(meeting, meeting_id, attempt),
+          do: update_event_for_meeting(meeting, meeting_id),
           else: skip_stale_update(meeting_id)
 
       {:error, :not_found} ->
@@ -137,7 +137,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     :ok
   end
 
-  defp update_event_for_meeting(meeting, meeting_id, attempt) do
+  defp update_event_for_meeting(meeting, meeting_id) do
     Logger.info("Updating calendar event",
       meeting_id: meeting_id,
       provider_identifier: calendar_event_identifier(meeting)
@@ -149,9 +149,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       |> Map.merge(MeetingProvisioning.booking_event_update_fields(meeting))
 
     meeting
-    |> update_or_create_calendar_event(event_data, attempt)
+    |> update_or_create_calendar_event(event_data)
     |> settle_if_unauthorized(meeting)
-    |> report_if_calendar_unavailable(meeting)
   end
 
   # An update or delete can be refused as unauthorised as a create can
@@ -172,22 +171,6 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     do: {:error, CalendarManagement.settle_refused_write(meeting, sent_to)}
 
   def settle_if_unauthorized(result, _meeting), do: result
-
-  # The calendar the meeting was booked into has left its integration's list
-  # (`ClientManager` explains why no other calendar stands in for it), so the
-  # booking's event is not written, moved or deleted until the owner does it
-  # there. They are told now: the worker does not retry, since only the
-  # calendar coming back would change the outcome.
-  defp report_if_calendar_unavailable({:error, :booking_calendar_unavailable} = error, meeting) do
-    Logger.error("Booking calendar no longer listed, calendar event left unchanged",
-      meeting_id: meeting.id
-    )
-
-    CalendarSyncFailure.notify_owner(meeting, :booking_calendar_unavailable)
-    error
-  end
-
-  defp report_if_calendar_unavailable(result, _meeting), do: result
 
   @doc """
   Deletes the calendar event for the given meeting.
@@ -230,7 +213,6 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
           meeting
           |> delete_event_for_meeting(meeting_id)
           |> settle_if_unauthorized(meeting)
-          |> report_if_calendar_unavailable(meeting)
         end
 
       {:error, :not_found} ->
@@ -247,27 +229,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # Internal orchestration
   # ---------------------------------------------------------------------------
 
-  defp external_id?(nil), do: false
-
-  defp external_id?(uid) do
-    case UUID.cast(uid) do
-      {:ok, _uuid} -> false
-      :error -> true
-    end
-  end
-
-  defp calendar_mapping?(meeting) do
-    present_identifier?(meeting.provider_event_id) or external_id?(meeting.calendar_uid)
-  end
-
-  defp present_identifier?(identifier) when is_binary(identifier), do: byte_size(identifier) > 0
-  defp present_identifier?(_identifier), do: false
-
   defp calendar_event_identifier(meeting), do: CalendarEventMapping.event_identifier(meeting)
 
-  defp update_or_create_calendar_event(meeting, event_data, attempt) do
+  defp update_or_create_calendar_event(meeting, event_data) do
     case update_existing_event(meeting, event_data) do
-      {:error, :not_found} -> handle_missing_event(meeting.id, event_data, meeting, attempt)
+      {:error, :not_found} -> handle_missing_event(meeting.id, event_data, meeting)
       result -> result
     end
   end
@@ -292,7 +258,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     :ok
   end
 
-  defp handle_missing_event(meeting_id, event_data, meeting, attempt) do
+  defp handle_missing_event(meeting_id, event_data, meeting) do
     Logger.info("Calendar event not found, creating new one", meeting_id: meeting_id)
 
     # Created as a first create would be, with the room its calendar carries
@@ -319,7 +285,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
           meeting_id: meeting_id
         )
 
-        retry_update_after_recovery(meeting, event_data, attempt)
+        retry_update_after_recovery(meeting, event_data)
 
       error ->
         error
@@ -331,16 +297,12 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   # booking moved and its calendar event did not. It is returned as its own
   # error, so the job retries and the owner hears of it once retries run out,
   # rather than the job succeeding over an event left at the old time.
-  defp retry_update_after_recovery(meeting, event_data, attempt) do
+  defp retry_update_after_recovery(meeting, event_data) do
     case update_existing_event(meeting, event_data) do
       {:error, :not_found} ->
         Logger.error("Calendar event exists but cannot be updated",
           meeting_id: meeting.id
         )
-
-        if attempt >= 5 do
-          CalendarSyncFailure.notify_owner(meeting, :calendar_event_not_updatable)
-        end
 
         {:error, :calendar_event_not_updatable}
 
@@ -391,7 +353,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
       # `If-None-Match: *` found an event already at this meeting's own UID, so
       # it is this booking's event, written by a concurrent update job (see
-      # `handle_missing_event/4`). Retrying the create can only fail the same
+      # `handle_missing_event/3`). Retrying the create can only fail the same
       # way, and on the last attempt would email the owner a sync error for an
       # event that exists. Update it instead, from a fresh read of the meeting:
       # this job's copy may predate the video link the other job carried.
@@ -472,8 +434,17 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       {:connection_failed, _details} ->
         {:error, :connection_failed}
 
+      # The calendar the meeting was booked into has left its integration's list
+      # (`ClientManager` explains why no other calendar stands in for it). The
+      # worker does not retry, since only the calendar coming back would change
+      # the outcome, so the owner is told now.
       :booking_calendar_unavailable ->
-        report_if_calendar_unavailable({:error, error_type}, meeting)
+        Logger.error("Booking calendar no longer listed, calendar event not created",
+          meeting_id: meeting_id
+        )
+
+        CalendarSyncFailure.notify_owner(meeting, :booking_calendar_unavailable)
+        {:error, :booking_calendar_unavailable}
 
       # Declined outright, so the worker ends the job now rather than on the
       # fifth attempt, and the owner hears of it now too.

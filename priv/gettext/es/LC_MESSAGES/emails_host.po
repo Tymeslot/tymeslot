@@ -140,6 +140,7 @@ msgid "MEETING DETAILS:"
 msgstr "DATOS DE LA REUNIÓN:"
 
 #: lib/tymeslot/emails/templates/booking_approval_request.ex
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #: lib/tymeslot/emails/templates/reschedule_request_expired.ex
 #: lib/tymeslot/emails/templates/reschedule_request_unanswered.ex
@@ -311,11 +312,13 @@ msgstr "Hora:"
 msgid "Updated"
 msgstr "Actualizado"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "View Meeting Details"
 msgstr "Ver los datos de la reunión"
 
+#: lib/tymeslot/emails/templates/calendar_change_error.ex
 #: lib/tymeslot/emails/templates/external_booking_change.ex
 #, elixir-autogen, elixir-format
 msgid "View meeting:"

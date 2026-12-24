@@ -178,7 +178,7 @@ defmodule Tymeslot.Emails.EmailScheduler do
   defdelegate schedule_calendar_invitation(params), to: CalendarScheduler
   defdelegate schedule_event_update_notification(params), to: CalendarScheduler
   defdelegate schedule_external_booking_change(meeting_id, discrepancy), to: CalendarScheduler
-  defdelegate schedule_calendar_sync_error(meeting_id, error_reason), to: CalendarScheduler
+  defdelegate schedule_calendar_sync_error(meeting, change, error_reason), to: CalendarScheduler
 
   # Planned sessions
 

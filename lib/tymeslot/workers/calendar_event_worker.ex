@@ -7,7 +7,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   - Smart retry logic with progressive backoff
   - What each failure means for the job (`CalendarEventWorker.Verdict`)
   - Timeouts for CalDAV operations
-  - Error notifications to calendar owner on persistent failures
+  - Telling the calendar's owner of a write given up on, except a refused
+    create, which `CalendarEventSync` reports itself
 
   A job's five attempts span about 18 minutes: up to 90s each, with 30s, 60s,
   120s and 180s between them. Waiting for a calendar that is down spends none
@@ -31,6 +32,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.CalendarChangeFailure
   alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventReplacement
   alias Tymeslot.Meetings.CalendarEventSync
@@ -86,17 +88,18 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   #
   # None of those verdicts reaches the owner email `CalendarEventSync` sends
   # for a persistent create failure, so a create that spends its last attempt
-  # this way sends it here: otherwise the booking's calendar entry is lost
-  # with only an operator alert to show for it.
+  # this way sends it here (`tell_owner_if_given_up/3`): otherwise the booking's
+  # calendar entry is lost with only an operator alert to show for it.
   @max_recovery_snoozes 12
   @recovery_exhausted "Calendar server did not recover within the maximum wait"
 
   defp run(action, meeting_id, job, attempt) do
-    action
-    |> run_unbounded(meeting_id, job, attempt)
+    {verdict, failure} = run_unbounded(action, meeting_id, job, attempt)
+
+    verdict
     |> OutageWait.pace(job, @recovery_exhausted)
     |> bound_wait(job)
-    |> tap(&notify_if_create_abandoned(&1, action, meeting_id, job))
+    |> tap(&tell_owner_if_given_up(&1, failure, job))
   end
 
   # Every write to this provider is refused until the operator fixes the OAuth
@@ -117,17 +120,32 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     )
   end
 
-  defp notify_if_create_abandoned(
-         {:error, @recovery_exhausted},
-         "create",
-         meeting_id,
-         %Oban.Job{attempt: attempt, max_attempts: max_attempts}
-       )
-       when attempt >= max_attempts,
-       do: CalendarEventSync.notify_create_abandoned(meeting_id, @recovery_exhausted)
+  # The owner hears once of a write that will not be made: as the job ends, or
+  # as its last attempt fails. A change queued for the next CalDAV sync may
+  # still be made.
+  defp tell_owner_if_given_up(result, failure, %Oban.Job{args: args} = job) do
+    if given_up?(result, job) do
+      %{"action" => action, "meeting_id" => meeting_id} = args
 
-  defp notify_if_create_abandoned(_result, _action, _meeting_id, _job), do: :ok
+      if action == "create" and result == {:error, @recovery_exhausted},
+        do: CalendarEventSync.notify_create_abandoned(meeting_id, @recovery_exhausted)
 
+      with {:lost, reason} <- failure,
+           do: CalendarChangeFailure.report(meeting_id, action, reason)
+    end
+
+    :ok
+  end
+
+  defp given_up?({:discard, _reason}, _job), do: true
+
+  defp given_up?({:error, _reason}, %Oban.Job{attempt: attempt, max_attempts: max_attempts}),
+    do: attempt >= max_attempts
+
+  defp given_up?(_result, _job), do: false
+
+  # The verdict on the write, and what became of one that failed: `:lost` with
+  # the reason, unless it is `:queued` for the next CalDAV sync.
   defp run_unbounded(action, meeting_id, job, attempt) do
     timeout_ms = WriteDeadline.ms()
 
@@ -142,7 +160,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
           reason: LogFormat.reason(reason)
         )
 
-        {:error, "Calendar operation crashed: #{LogFormat.reason(reason)}"}
+        message = "Calendar operation crashed: #{LogFormat.reason(reason)}"
+        {{:error, message}, {:lost, message}}
 
       :timeout ->
         Logger.error("Calendar operation timed out",
@@ -153,7 +172,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
 
         # Snooze instead of error to give the server recovery time before
         # the next attempt, especially important before the final attempt.
-        {:snooze, 300}
+        {{:snooze, 300}, keep_or_lose(job, :timeout)}
     end
   end
 
@@ -239,7 +258,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     case result do
       :ok ->
         tidy_after_write(job)
-        :ok
+        {:ok, nil}
 
       {:error, reason} ->
         handle_failure(reason, nil, job)
@@ -248,16 +267,24 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         handle_failure(reason, message, job)
 
       {:discard, reason} ->
-        {:discard, reason}
+        {{:discard, reason}, nil}
 
       _unexpected ->
-        handle_unexpected_result(result)
+        Logger.error("Unexpected result from calendar job", result: result)
+        {{:error, "Unexpected result"}, {:lost, :unexpected_result}}
     end
   end
 
   defp handle_failure(reason, message, job) do
-    tag_for_offline_queue(job, reason)
-    Verdict.of(reason, job, message)
+    failure = keep_or_lose(job, reason)
+    {Verdict.of(reason, job, message), failure}
+  end
+
+  defp keep_or_lose(job, reason) do
+    case tag_for_offline_queue(job, reason) do
+      :ok -> :queued
+      :ignored -> {:lost, reason}
+    end
   end
 
   # ---------------------------------------------------------------------------
@@ -278,7 +305,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
 
       QueueWiring.tag(meeting, action_atom, event_data)
     else
-      _other -> :ok
+      _other -> :ignored
     end
   end
 
@@ -319,10 +346,4 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     do: Availability.changed(meeting.organizer_user_id)
 
   defp maybe_invalidate_availability_cache(_action, _meeting), do: :ok
-
-  # Helpers
-  defp handle_unexpected_result(result) do
-    Logger.error("Unexpected result from calendar job", result: result)
-    {:error, "Unexpected result"}
-  end
 end

@@ -174,27 +174,41 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
 
   @doc """
   Schedules the owner's notice that a booking's calendar event could not be
-  written. The job carries `error_reason` in its stored form
+  written, or that a `change` to it could not: `:create`, `:update` or
+  `:delete`. The job carries `error_reason` in its stored form
   (`CalendarSyncError.storable_reason/1`), since an arbitrary term does not
   survive the job's JSON args and a provider's error can quote credentials or
-  addresses that have no place in `oban_jobs`. Unique per meeting
-  for five minutes, so the two ways a create can be given up on cannot both
-  send it.
+  addresses that have no place in `oban_jobs`.
+
+  Unique for a day per meeting, for what the owner is asked to do by hand and
+  for the time it is about. Several writes of one booking can fail for the same
+  reason (its create, then the update adding its video link), and each would
+  ask for the event the owner was already told to enter; a later move, or a
+  cancellation, asks for something else.
   """
-  @spec schedule_calendar_sync_error(term(), term()) :: :ok | {:error, term()}
-  def schedule_calendar_sync_error(meeting_id, error_reason) do
+  @spec schedule_calendar_sync_error(map(), :create | :update | :delete, term()) ::
+          :ok | {:error, term()}
+  def schedule_calendar_sync_error(meeting, change, error_reason)
+      when change in [:create, :update, :delete] do
     %{
       "action" => "send_calendar_sync_error",
-      "meeting_id" => meeting_id,
+      "meeting_id" => meeting.id,
+      "change" => Atom.to_string(change),
+      "to_do" => by_hand(meeting, change),
       "error_reason" => CalendarSyncError.storable_reason(error_reason)
     }
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id]]
+      unique: [period: {1, :day}, fields: [:args, :queue], keys: [:action, :meeting_id, :to_do]]
     )
-    |> Helpers.insert(meeting_id: meeting_id)
+    |> Helpers.insert(meeting_id: meeting.id)
     |> Helpers.ok()
+  end
+
+  defp by_hand(meeting, change) do
+    task = if change == :delete, do: "remove", else: "enter"
+    "#{task} #{DateTime.to_iso8601(meeting.start_time)} #{DateTime.to_iso8601(meeting.end_time)}"
   end
 
   # When the last of what the email is about is over; `nil` for a series, or an
