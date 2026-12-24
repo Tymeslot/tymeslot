@@ -13,18 +13,14 @@ defmodule Tymeslot.Workers.VideoSync.InFlight do
   waits (`Tymeslot.Jobs.earlier_job_executing?/3`).
   """
 
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Jobs
   alias Tymeslot.Workers.SnoozePolicy
 
   require Logger
 
-  # Up to five waits, about a minute in all, which outlasts one request at its
-  # timeouts. Measured in executions, so a job that has already retried or
-  # snoozed waits less, and one behind a job that died with its node goes
-  # ahead rather than waiting for the row to be cleaned up.
   @wait_seconds 10
   @wait_jitter_seconds 5
-  @max_waits 6
 
   @doc """
   `{:snooze, seconds}` while an earlier job is writing to the room `job` is
@@ -34,8 +30,8 @@ defmodule Tymeslot.Workers.VideoSync.InFlight do
   def wait(%Oban.Job{id: id, attempted_at: %DateTime{}} = job) when is_integer(id) do
     with true <- Jobs.earlier_job_executing?(job.worker, same_room(job.args), job),
          {:snooze, seconds} = snooze <-
-           SnoozePolicy.snooze_or_exhaust(SnoozePolicy.executions(job),
-             max_snoozes: @max_waits,
+           SnoozePolicy.wait_in_line(job,
+             max_snoozes: max_waits() + 1,
              base_seconds: @wait_seconds,
              jitter_seconds: @wait_jitter_seconds
            ) do
@@ -52,6 +48,22 @@ defmodule Tymeslot.Workers.VideoSync.InFlight do
   # A job that was never inserted (`Oban.Testing.perform_job/3`) has no queue to
   # be behind.
   def wait(%Oban.Job{}), do: :go
+
+  @doc """
+  How many times a job waits: for as long as the slowest change can take at
+  its requests' timeouts. A job still behind another after that is behind one
+  that died with its node, and goes ahead rather than wait for the row to be
+  cleaned up.
+  """
+  @spec max_waits() :: pos_integer()
+  def max_waits, do: ceil(longest_change_ms() / 1000 / @wait_seconds)
+
+  # The slowest change is Zoom's: it refreshes an expired token, is refused
+  # all the same, refreshes once more and writes again.
+  defp longest_change_ms do
+    2 * HTTPClient.request_budget_ms(:post) +
+      2 * max(HTTPClient.request_budget_ms(:patch), HTTPClient.request_budget_ms(:delete))
+  end
 
   # The args every job for the room carries. A released room is no longer the
   # one its meeting holds, so its id names it, as it does a room no record

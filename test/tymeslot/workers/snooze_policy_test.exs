@@ -143,6 +143,26 @@ defmodule Tymeslot.Workers.SnoozePolicyTest do
     end
   end
 
+  describe "wait_in_line/2" do
+    test "counts its waits apart from every other snooze" do
+      job = stored_job(%{"snoozed" => 9})
+      opts = [max_snoozes: 3, base_seconds: 10]
+
+      assert {:snooze, 10} = SnoozePolicy.wait_in_line(job, opts)
+      assert {:snooze, 10} = job |> Repo.reload!() |> SnoozePolicy.wait_in_line(opts)
+
+      last = Repo.reload!(job)
+      assert last.meta["in_line_waits"] == 2
+      assert SnoozePolicy.wait_in_line(last, opts) == :exhausted
+
+      assert SnoozePolicy.executions(%Job{
+               attempt: 1,
+               meta: %{"snoozed" => 9, "in_line_waits" => 2}
+             }) ==
+               8
+    end
+  end
+
   describe "bound/3" do
     @opts [max_snoozes: 12, reason: "gave up"]
 

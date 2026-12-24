@@ -18,7 +18,10 @@ defmodule Tymeslot.Workers.VideoSyncWorkerInFlightTest do
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.EventVideoRoomSchema
   alias Tymeslot.HTTPClientMock
+  alias Tymeslot.Infrastructure.HTTPClient
   alias Tymeslot.Repo
+  alias Tymeslot.Workers.SnoozePolicy
+  alias Tymeslot.Workers.VideoSync.InFlight
   alias Tymeslot.Workers.VideoSyncWorker
   alias Tymeslot.ZoomOAuthHelperMock
 
@@ -99,7 +102,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerInFlightTest do
       assert {:snooze, _seconds} = VideoSyncWorker.perform(job)
     end
 
-    test "goes ahead after about a minute, as the earlier job may have died", ctx do
+    test "goes ahead once the slowest change would have ended, as the job may have died", ctx do
       meeting =
         insert_meeting_for_user(ctx.user, %{
           video_integration_id: ctx.integration.id,
@@ -115,10 +118,42 @@ defmodule Tymeslot.Workers.VideoSyncWorkerInFlightTest do
         {:ok, %Req.Response{status: 204, body: ""}}
       end)
 
-      assert {:snooze, _seconds} = VideoSyncWorker.perform(%{job | meta: %{"snoozed" => 4}})
-      assert :ok = VideoSyncWorker.perform(%{job | meta: %{"snoozed" => 5}})
+      waits = InFlight.max_waits()
+
+      # Zoom refreshes, is refused, refreshes again and repeats the change.
+      slowest =
+        2 * HTTPClient.request_budget_ms(:post) + 2 * HTTPClient.request_budget_ms(:patch)
+
+      assert waits * 10_000 >= slowest
+
+      assert {:snooze, _seconds} = VideoSyncWorker.perform(waited(job, waits - 1))
+      assert :ok = VideoSyncWorker.perform(waited(job, waits))
+    end
+
+    test "waits as long after an outage, and leaves the patience for one whole", ctx do
+      meeting =
+        insert_meeting_for_user(ctx.user, %{
+          video_integration_id: ctx.integration.id,
+          video_room_id: "111"
+        })
+
+      args = %{"meeting_id" => meeting.id, "action" => "update"}
+      running_job(VideoSyncWorker, args)
+      assert {:ok, :scheduled} = VideoSyncWorker.enqueue(meeting.id, "update")
+      job = %{started(waiting_job(args)) | meta: %{"snoozed" => 9}}
+
+      assert {:snooze, _seconds} = VideoSyncWorker.perform(job)
+
+      waited = Repo.reload!(job)
+      assert waited.meta["in_line_waits"] == 1
+
+      assert SnoozePolicy.executions(%{waited | meta: %{"snoozed" => 10, "in_line_waits" => 1}}) ==
+               SnoozePolicy.executions(%{waited | meta: %{"snoozed" => 9}})
     end
   end
+
+  defp waited(job, times),
+    do: %{job | meta: %{"snoozed" => times, "in_line_waits" => times}}
 
   defp waiting_job(args) do
     [job] = all_enqueued(worker: VideoSyncWorker, args: args)

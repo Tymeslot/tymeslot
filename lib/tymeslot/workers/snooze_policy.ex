@@ -13,11 +13,12 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   Either way the job snoozes forever unless the worker keeps the count itself.
 
   `executions/1` is that count, and it is what every snooze bound here is
-  measured against, bar the waits on a person: for the operator
-  (`wait_for_operator/2`), which run to a day and a half, and for the owner to
-  reconnect an integration (`wait_for_reconnect/1`), which run to two weeks.
-  Each is counted apart, in the job's `meta`, so it uses up none of the
-  patience meant for a server that is down, nor the other way round.
+  measured against, bar three waits: for the operator
+  (`wait_for_operator/2`), which run to a day and a half, for the owner to
+  reconnect an integration (`wait_for_reconnect/1`), which run to two weeks,
+  and behind another job (`wait_in_line/2`). Each is counted apart, in the
+  job's `meta`, so it uses up none of the patience meant for a server that is
+  down, nor the other way round.
 
   Public infrastructure: a worker in another application built on Tymeslot
   may call it to bound its own snooze loop the same way.
@@ -34,13 +35,16 @@ defmodule Tymeslot.Workers.SnoozePolicy do
   @reconnect_wait_seconds 86_400
   @reconnect_waits_key "reconnect_waits"
 
+  @in_line_waits_key "in_line_waits"
+
   @typedoc "What a caller should do with an execution: keep waiting, or stop."
   @type outcome :: {:snooze, pos_integer()} | :exhausted
 
   @doc """
   How many times Oban has handed `job` to `perform/1`: genuine attempts and
   snoozes alike, but not the runs that ended in a wait for the operator
-  (`wait_for_operator/2`) or for a reconnection (`wait_for_reconnect/1`).
+  (`wait_for_operator/2`), for a reconnection (`wait_for_reconnect/1`) or
+  behind another job (`wait_in_line/2`).
 
   This, not `job.attempt`, is what a snooze loop must measure itself against.
   It is deliberately the same number on either side of Oban 2.24: before it,
@@ -55,7 +59,7 @@ defmodule Tymeslot.Workers.SnoozePolicy do
       max(
         1,
         attempt + count(meta, "snoozed") - count(meta, @operator_waits_key) -
-          count(meta, @reconnect_waits_key)
+          count(meta, @reconnect_waits_key) - count(meta, @in_line_waits_key)
       )
 
   # Oban writes an integer, but `meta` is a JSONB map a caller may also set, so
@@ -148,6 +152,20 @@ defmodule Tymeslot.Workers.SnoozePolicy do
     [max_snoozes: @max_reconnect_waits + 1, base_seconds: @reconnect_wait_seconds]
     |> then(&snooze_or_exhaust(wait, &1))
     |> record_wait(job, @reconnect_waits_key, wait)
+  end
+
+  @doc """
+  A wait behind another job that is still at work on the same thing. Takes
+  `snooze_or_exhaust/2`'s options; counted and recorded on `job` as
+  `wait_for_operator/2` does, with the same consequences.
+  """
+  @spec wait_in_line(Oban.Job.t(), keyword()) :: outcome()
+  def wait_in_line(%Oban.Job{meta: meta} = job, opts) do
+    wait = count(meta, @in_line_waits_key) + 1
+
+    wait
+    |> snooze_or_exhaust(opts)
+    |> record_wait(job, @in_line_waits_key, wait)
   end
 
   defp record_wait(:exhausted, _job, _key, _wait), do: :exhausted
