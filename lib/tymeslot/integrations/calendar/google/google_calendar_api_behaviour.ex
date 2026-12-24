@@ -23,6 +23,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPIBehaviour do
            | :server_error
            | :authentication_error
            | :gone
+           # A create whose event id the calendar has already.
+           | :already_exists
            # A listing walked past the paginator's page cap, which means the
            # provider is repeating a page token rather than advancing it.
            | :too_many_pages, String.t()}

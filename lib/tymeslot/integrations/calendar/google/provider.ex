@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser
+  alias Tymeslot.Integrations.Calendar.Google.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Google.SeriesExceptions
   alias Tymeslot.Integrations.Calendar.Google.SeriesPatch
   alias Tymeslot.Integrations.Calendar.Google.SeriesSplit
@@ -154,7 +155,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    api_module().create_event(integration, calendar_id, event_attrs)
+    KeyedCreate.create_event(api_module(), integration, calendar_id, event_attrs)
   end
 
   @doc """

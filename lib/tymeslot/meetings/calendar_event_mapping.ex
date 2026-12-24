@@ -45,9 +45,10 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
 
   @doc """
   Puts the key naming this create of the meeting's event into `event_data`,
-  so that a provider which can replay a create (Outlook's `transactionId`)
-  answers a retry with the event an earlier attempt wrote but never heard
-  back about, rather than writing a second.
+  so that a retry is answered with the event an earlier attempt wrote but
+  never heard back about, rather than writing a second: by the provider itself
+  where it can replay a create (Outlook's `transactionId`), and for Google by
+  `Tymeslot.Integrations.Calendar.Google.KeyedCreate`.
 
   The key carries the event the new one supersedes (the meeting's own UID on
   its first create), so a deliberate re-create, after the event was deleted,

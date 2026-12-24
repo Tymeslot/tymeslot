@@ -120,6 +120,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   single follow-up GET is issued to retrieve the populated `entryPoints`. If
   the second response is still pending the original response is returned as-is
   and the caller handles the missing URL.
+
+  `{:error, :already_exists, message}` when the calendar has an event under the
+  id already, a deleted one included.
   """
   @impl CalendarAPIBehaviour
   @spec create_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
@@ -135,7 +138,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       with {:ok, created} <-
-             make_request_with_body(:post, events_path(calendar_id), token, body, params: params) do
+             make_request_with_body(:post, events_path(calendar_id), token, body,
+               params: params,
+               response_handler: &handle_create_response(&1, events_path(calendar_id))
+             ) do
         if conference_requested? and conference_pending?(created) do
           event_id = created["id"]
           fetch_event_once(token, calendar_id, event_id, created)
@@ -198,6 +204,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
       |> EventMapper.put_provenance(event_data)
 
     google_event_id = EventMapper.uuid_to_google_event_id(event_id)
+
+    # The id mapped from the UID is not the event's own when the event was
+    # created under another (`Google.KeyedCreate`).
+    body = Map.replace(body, "id", google_event_id)
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
       make_request_with_body(
@@ -572,6 +582,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
   defp handle_http_response(response, path) do
     ApiResponse.handle(response, path, label: "Google Calendar", custom: &ApiStatus.classify/1)
+  end
+
+  defp handle_create_response(response, path) do
+    ApiResponse.handle(response, path,
+      label: "Google Calendar",
+      custom: &ApiStatus.classify_create/1
+    )
   end
 
   # A colour to patch: the Google id of a palette key, `:clear` for none.
