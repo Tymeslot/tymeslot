@@ -51,7 +51,8 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   give up, a release snoozes a day at a time for up to two weeks before it
   gives up loudly: when no integration is left to reach the room with, when
   the provider refuses the one there is, and when an outage of the provider
-  outlasts the job's ordinary retries and waits.
+  outlasts the job's ordinary retries and waits
+  (`Tymeslot.Workers.VideoSync.Persistence`).
 
   A room deleted by its provider id is in the same position, and so are the
   update and delete of a grid event's room, which nothing queues again. They
@@ -77,6 +78,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   alias Tymeslot.Workers.VideoRoom.ErrorPolicy
   alias Tymeslot.Workers.VideoSync.Discards
   alias Tymeslot.Workers.VideoSync.InFlight
+  alias Tymeslot.Workers.VideoSync.Persistence
   alias Tymeslot.Workers.VideoSync.Target
 
   require Logger
@@ -221,7 +223,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
     case IntegrationResolver.resolve_for_meeting(released_resolvable(args)) do
       {:ok, integration_id} -> perform_action("release", target, integration_id, job)
-      {:error, reason} -> wait_a_day(target, "release", reason, job)
+      {:error, reason} -> Persistence.wait_a_day(target, "release", reason, job)
     end
   end
 
@@ -307,24 +309,6 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   end
 
   defp live_integration_id(_id, _user_id), do: nil
-
-  # The room cannot be reached, for want of an integration or because its
-  # provider does not answer, and nothing but this job would touch it later.
-  defp wait_a_day(target, action, reason, job) do
-    case SnoozePolicy.wait_for_days(job) do
-      {:snooze, _seconds} = snooze ->
-        Logger.warning(
-          "Provider video room out of reach, trying again in a day",
-          target.log ++
-            [action: action, provider: target.provider, reason: LogFormat.reason(reason)]
-        )
-
-        snooze
-
-      :exhausted ->
-        Discards.unreachable(target, action, reason)
-    end
-  end
 
   defp dispatch_event_room(action, room, job) when action in ["expire", "orphan"] do
     confirmed =
@@ -457,7 +441,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   # would do its work afterwards, and is discarded when something does.
   defp handle_result({:error, reason}, action, target, job)
        when reason in [:insufficient_scope, :unauthorized] do
-    if redone_after_reconnect?(target, job) do
+    if Persistence.redone_elsewhere?(target, job) do
       Logger.error(
         "Video provider refused the integration, discarding job",
         target.log ++ [action: action, reason: reason]
@@ -465,7 +449,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
 
       Discards.discard(@refusal_discards[reason])
     else
-      wait_a_day(target, action, reason, job)
+      Persistence.wait_a_day(target, action, reason, job)
     end
   end
 
@@ -498,7 +482,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
   defp handle_result({:error, :circuit_open}, action, target, job) do
     :circuit_open
     |> ErrorPolicy.to_result(SnoozePolicy.executions(job), target.provider)
-    |> outlast(:circuit_open, action, target, job)
+    |> Persistence.outlast(:circuit_open, action, target, job)
   end
 
   # The provider refuses this deployment's own OAuth app, which the operator
@@ -514,7 +498,13 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
         snooze
 
       :exhausted ->
-        outlast({:error, @operator_wait_exhausted}, :oauth_client_rejected, action, target, job)
+        Persistence.outlast(
+          {:error, @operator_wait_exhausted},
+          :oauth_client_rejected,
+          action,
+          target,
+          job
+        )
     end
   end
 
@@ -527,7 +517,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
       {:error, :rate_limited} ->
         :rate_limited
         |> ErrorPolicy.to_result(SnoozePolicy.executions(job))
-        |> outlast(:rate_limited, action, target, job)
+        |> Persistence.outlast(:rate_limited, action, target, job)
 
       _other ->
         Logger.warning(
@@ -535,36 +525,7 @@ defmodule Tymeslot.Workers.VideoSyncWorker do
           target.log ++ [action: action, reason: LogFormat.reason(reason)]
         )
 
-        outlast({:error, reason}, reason, action, target, job)
+        Persistence.outlast({:error, reason}, reason, action, target, job)
     end
   end
-
-  # What a failure comes to for this job. One that would end it, a discard or
-  # the error of the last attempt, is waited out a day at a time when the job
-  # is all that knows of the room: an outage of an afternoon would otherwise
-  # leave the room with the provider for good.
-  defp outlast({:snooze, _seconds} = snooze, _reason, _action, _target, _job), do: snooze
-
-  defp outlast({:error, _reason} = error, _why, _action, _target, %{attempt: attempt} = job)
-       when attempt < job.max_attempts,
-       do: error
-
-  defp outlast(ending, reason, action, target, job) do
-    if redone_after_reconnect?(target, job),
-      do: ending,
-      else: wait_a_day(target, action, reason, job)
-  end
-
-  # Whether something else picks the work up when this job gives up on it.
-  # A booking's room is updated by `Tymeslot.Integrations.Video.Reconnect` once
-  # the integration is back, and one left undeleted is found again by the
-  # nightly scans, as is a grid event's room that has outlived its event. A
-  # grid event's own update or delete, and a room no record holds, are known
-  # to this job alone.
-  defp redone_after_reconnect?(%{kind: :meeting}, _job), do: true
-
-  defp redone_after_reconnect?(%{kind: :event_room}, %{args: %{"action" => action}}),
-    do: action in ["expire", "orphan"]
-
-  defp redone_after_reconnect?(%{kind: kind}, _job) when kind in [:released, :room], do: false
 end
