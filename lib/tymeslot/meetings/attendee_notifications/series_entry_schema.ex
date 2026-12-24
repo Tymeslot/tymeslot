@@ -12,7 +12,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   it was last sent at: `start_at`/`end_at` for a timed entry,
   `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is
   the UID the provider files the event under, where a move to another calendar
-  gave it one other than `entry_uid`; nil otherwise.
+  gave it one other than `entry_uid`; nil otherwise. `held_by` lists the
+  addresses, trimmed and lower-cased, of the guests who hold the entry: none
+  for one every guest it was sent to has been removed from, and nil where that
+  was never recorded, so any guest of the event may.
   """
   use Ecto.Schema
 
@@ -26,6 +29,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
           series_address: String.t() | nil,
           entry_uid: String.t() | nil,
           filed_uid: String.t() | nil,
+          held_by: [String.t()] | nil,
           start_at: DateTime.t() | nil,
           end_at: DateTime.t() | nil,
           start_date: Date.t() | nil,
@@ -37,6 +41,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
     field(:series_address, :string)
     field(:entry_uid, :string)
     field(:filed_uid, :string)
+    field(:held_by, {:array, :string})
     field(:start_at, :utc_datetime_usec)
     field(:end_at, :utc_datetime_usec)
     field(:start_date, :date)
@@ -53,6 +58,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
     :series_address,
     :entry_uid,
     :filed_uid,
+    :held_by,
     :start_at,
     :end_at,
     :start_date,

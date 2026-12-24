@@ -612,32 +612,4 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
     |> Changeset.change(summary: "Weekly sync (moved room)")
     |> Repo.update!()
   end
-
-  # The UID and SEQUENCE of every VEVENT in the email's attachment, the UID
-  # without the domain every Tymeslot UID ends in.
-  defp entry_sequences(email) do
-    email
-    |> calendar_attachment()
-    |> Map.fetch!(:data)
-    |> String.split("BEGIN:VEVENT")
-    |> tl()
-    |> Enum.map(fn vevent ->
-      [_all, uid] = Regex.run(~r/\r\nUID:([^@\r]+)@/, vevent)
-      [_all, sequence] = Regex.run(~r/\r\nSEQUENCE:(\d+)\r\n/, vevent)
-      {uid, String.to_integer(sequence)}
-    end)
-  end
-
-  # The UID of every VEVENT in the email's attachment, without the domain
-  # every Tymeslot UID ends in.
-  defp entry_uids(email) do
-    email
-    |> calendar_attachment()
-    |> Map.fetch!(:data)
-    |> String.split("\r\n")
-    |> Enum.flat_map(fn
-      "UID:" <> uid -> [uid |> String.split("@") |> hd()]
-      _other -> []
-    end)
-  end
 end

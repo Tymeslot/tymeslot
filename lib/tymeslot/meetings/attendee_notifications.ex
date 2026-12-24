@@ -226,7 +226,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     case EmailScheduler.schedule_event_update_notification(params) do
       :ok ->
-        record_series_update(scope, original, updated, ical_uid, sequence, others)
+        record_series_update(scope, original, updated, {ical_uid, sequence, recipients}, others)
         {:ok, :sent}
 
       {:error, reason} ->
@@ -237,8 +237,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # An email about every occurrence changes every entry of the series the
   # guest holds besides the edited occurrence's own: the one the series'
   # invitation made, and each recorded for an occurrence emailed about on
-  # its own (`SeriesIdentity.moved_entries/2`). One about this occurrence
-  # and the following ones leaves them: the series' first is never among
+  # its own (`SeriesIdentity.moved_entries/2`), for the guests who hold it.
+  # One about this occurrence and the following ones leaves them: the series' first is never among
   # them, and the occurrences it moves are a series of their own once split.
   defp other_entries(:all, original, updated, sequence),
     do: original |> SeriesIdentity.moved_entries(updated) |> sequenced(:event_updated, sequence)
@@ -249,12 +249,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # or a cancellation, finds it once the series' rows are gone. A split
   # leaves the edited occurrence in a series of its own, addressed apart
   # from the one recorded, so nothing is recorded for it.
-  defp record_series_update(:all, original, updated, ical_uid, sequence, others) do
+  defp record_series_update(:all, original, updated, {ical_uid, sequence, recipients}, others) do
     own = updated |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-    SeriesEntries.record(original, [own | others])
+    SeriesEntries.record(original, [own], {:sent, recipients})
+    SeriesEntries.record(original, others, :holders)
   end
 
-  defp record_series_update(:following, _original, _updated, _uid, _sequence, _others), do: :ok
+  defp record_series_update(:following, _original, _updated, _own, _others), do: :ok
 
   # A cancellation of every occurrence removes every entry of the series the
   # guest holds; one of a single occurrence, that occurrence's own.
@@ -486,9 +487,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         |> schedule_each(event, timing, ical_uid, method, sequence, extra)
         |> tap(fn
           :ok ->
-            SeriesEntries.record(event, [
+            entry =
               event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
-            ])
+
+            told = if method == :cancel, do: :cancelled, else: :sent
+            SeriesEntries.record(event, [entry], {told, Enum.map(attendees, &Recipients.email/1)})
 
           _failed ->
             :ok

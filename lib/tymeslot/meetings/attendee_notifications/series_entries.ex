@@ -23,6 +23,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   which uid the event is filed under now, so that emails sent after the move
   still name the entry the guests hold (`held_uid/2`).
 
+  An email can go to one guest alone, for one date: an invitation, or a
+  removal. So the record also says which guests hold each entry (`:held_by`),
+  and an email about every occurrence changes only the entries its recipient
+  holds: a guest removed from one date does not get it back, and nobody gets a
+  date only another guest was invited to. The SEQUENCE of an entry nobody holds
+  any more is kept, as an invitation sent later has to go out above it.
+
   A single event is recorded on its own, addressed by its uid, or on
   Exchange by its item id, which it keeps when a sync gives it its iCalendar
   UID (`Tymeslot.Integrations.Calendar.Exchange.StandInQueries`). Its record
@@ -33,22 +40,61 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
 
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
+  alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+
+  @typedoc "Who an email went to, by address trimmed and lower-cased (see `record/3`)."
+  @type told :: {:sent, [String.t()]} | {:cancelled, [String.t()]} | :holders
 
   @doc """
   Records `entries`, each sent at its `:sequence`, as entries of the series
   `event` (a cached row, or the map of one) belongs to, or of `event` itself
   outside one.
+
+  `told` says who the email that sent them went to, in `event`'s name:
+  `{:sent, addresses}` now hold the entries, `{:cancelled, addresses}` no
+  longer do, and `:holders` (the default), for the entries an email about another
+  occurrence changed too, are the guests who hold each already.
   """
-  @spec record(map(), [SeriesIdentity.entry()]) :: :ok
-  def record(event, entries) do
+  @spec record(map(), [SeriesIdentity.entry()], told()) :: :ok
+  def record(event, entries, told \\ :holders) do
     with {:ok, integration_id, address} <- address(event) do
-      SeriesEntryQueries.put_all(integration_id, address, Enum.flat_map(entries, &attrs/1))
+      SeriesEntryQueries.put_all(integration_id, address, fn rows ->
+        recorded = Map.new(rows, &{&1.entry_uid, &1})
+
+        entries
+        |> Enum.map(&Map.put(&1, :held_by, held_by(told, Map.get(recorded, &1[:uid]), event)))
+        |> Enum.flat_map(&attrs/1)
+      end)
     end
 
     :ok
+  end
+
+  defp held_by(:holders, recorded, _event), do: recorded && recorded.held_by
+
+  defp held_by({:sent, addresses}, recorded, event),
+    do: Enum.uniq(holders(recorded, event) ++ addresses)
+
+  defp held_by({:cancelled, addresses}, recorded, event),
+    do: holders(recorded, event) -- addresses
+
+  # Who holds `event`'s entry before the email: whoever the record says. Where
+  # it does not say, every guest, unless nothing was ever sent to them all.
+  defp holders(%{held_by: holders}, _event) when is_list(holders), do: holders
+
+  defp holders(recorded, event) do
+    if recorded || SeriesIdentity.sent_to_all?(event), do: guests(event), else: []
+  end
+
+  defp guests(event) do
+    event
+    |> Map.get(:attendees)
+    |> List.wrap()
+    |> Enum.map(&Recipients.email/1)
+    |> Enum.reject(&is_nil/1)
   end
 
   @doc """
@@ -75,10 +121,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   def sent_sequence(_event, nil), do: nil
 
   def sent_sequence(event, uid) do
-    Enum.find_value(recorded(event), fn
-      %{uid: ^uid, sent_sequence: sequence} -> sequence
-      _other -> nil
-    end)
+    with %{sent_sequence: sequence} <- Enum.find(recorded(event), &(&1.uid == uid)), do: sequence
   end
 
   @doc """
@@ -186,7 +229,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
     [
       from
       |> timing_attrs(to)
-      |> Map.merge(%{entry_uid: uid, filed_uid: filed_uid(entry), sent_sequence: sequence(entry)})
+      |> Map.merge(%{
+        entry_uid: uid,
+        filed_uid: filed_uid(entry),
+        held_by: Map.get(entry, :held_by),
+        sent_sequence: sequence(entry)
+      })
     ]
   end
 
@@ -205,6 +253,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
     %{
       uid: row.entry_uid,
       filed_uid: row.filed_uid || row.entry_uid,
+      held_by: row.held_by,
       start: row.start_date || row.start_at,
       end: row.end_date || row.end_at,
       sent_sequence: row.sent_sequence

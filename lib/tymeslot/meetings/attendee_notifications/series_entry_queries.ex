@@ -20,22 +20,25 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   end
 
   @doc """
-  Records the entries in `attrs` for the series `address` of the
-  integration, each replacing the timing recorded for its UID. The SEQUENCE
-  recorded only ever rises: the guests who already hold the entry keep the
-  highest revision they were sent, whatever a later email to a newcomer
-  went out at.
+  Records the entries `attrs` answers for the series `address` of the
+  integration, given the entries recorded for it so far, each replacing the
+  timing and the guests recorded for its UID. The SEQUENCE recorded only ever
+  rises: the guests who already hold the entry keep the highest revision they
+  were sent, whatever a later email to a newcomer went out at.
 
-  The entries are written in UID order, whatever order they come in, so
-  that two writes to one series lock its rows in the same order and cannot
-  deadlock each other.
+  The series' entries are locked while `attrs` runs, so that two emails to
+  different guests cannot lose each other's. They are locked and written in UID
+  order, so that two writes to one series cannot deadlock each other.
   """
-  @spec put_all(integer(), String.t(), [map()]) :: :ok
-  def put_all(_integration_id, _address, []), do: :ok
-
-  def put_all(integration_id, address, attrs) do
+  @spec put_all(integer(), String.t(), ([SeriesEntrySchema.t()] -> [map()])) :: :ok
+  def put_all(integration_id, address, attrs) when is_function(attrs, 1) do
     Repo.transaction(fn ->
-      attrs
+      integration_id
+      |> series(address)
+      |> order_by([e], asc: e.entry_uid)
+      |> lock("FOR UPDATE")
+      |> Repo.all()
+      |> attrs.()
       |> Enum.sort_by(& &1.entry_uid)
       |> Enum.each(fn entry ->
         %SeriesEntrySchema{}
@@ -60,7 +63,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   def move_all({from_id, from_address}, {to_id, to_address}, attrs) do
     {:ok, :ok} =
       Repo.transaction(fn ->
-        :ok = put_all(to_id, to_address, attrs)
+        :ok = put_all(to_id, to_address, fn _recorded -> attrs end)
         delete_all(from_id, from_address)
       end)
 
@@ -166,7 +169,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     )
   end
 
-  # Each later email replaces an entry's timing; its SEQUENCE only rises.
+  # Each later email replaces an entry's timing and guests; its SEQUENCE only
+  # rises.
   # A function rather than a module attribute, which would make this
   # module a compile-time dependent of the schema.
   defp keep_highest_sequence do
@@ -177,6 +181,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
           end_at: fragment("EXCLUDED.end_at"),
           start_date: fragment("EXCLUDED.start_date"),
           end_date: fragment("EXCLUDED.end_date"),
+          held_by: fragment("EXCLUDED.held_by"),
           sent_sequence: fragment("GREATEST(?, EXCLUDED.sent_sequence)", e.sent_sequence),
           updated_at: fragment("EXCLUDED.updated_at")
         ]

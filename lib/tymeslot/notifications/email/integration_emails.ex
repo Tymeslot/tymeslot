@@ -20,6 +20,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   alias Tymeslot.Integrations.Video.RoomCreationError
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Notifications.Email.CalendarEventDetails
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
@@ -546,9 +547,11 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp deliver_event_update(attendee_emails, details, {integration_id, event_uid}, job_id) do
     results =
       Enum.map(attendee_emails, fn email ->
+        held = Map.update!(details, :other_entries, &SeriesIdentity.held_by(&1, email))
+
         result =
           DeliveryClaims.once(job_id, "attendee:#{email}", fn ->
-            Config.email_service_module().send_event_update_notification(email, details)
+            Config.email_service_module().send_event_update_notification(email, held)
           end)
 
         UndeliveredUpdates.note_delivery(integration_id, event_uid, email, result)
