@@ -77,7 +77,8 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @type outcome :: :ok | failure()
 
   @typedoc "The `t:outcome/0` of a delivery that failed."
-  @type failure :: {:error, term()} | {:snooze, pos_integer()} | {:discard, String.t()}
+  @type failure ::
+          {:error, atom() | String.t()} | {:snooze, pos_integer()} | {:discard, String.t()}
 
   @doc """
   Returns true for the discard `handle_failure/4` returns for a permanently
@@ -114,7 +115,8 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   outcome for it: snooze past a provider-side "come back later" signal or
   until the owner has a free sending slot, discard a permanently rejected
   recipient, or fall back to an ordinary retry. `failure_message` is only used
-  for that last, generic case; `metadata` is logged.
+  for that last, generic case, where it also heads the masked reason stored
+  with the job (`LogFormat.job_error/2`); `metadata` is logged.
 
   `job` bounds the snooze loops by how often it has run
   (`SnoozePolicy.executions/1`), waits for a slot excepted: those have a bound
@@ -224,7 +226,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
 
   def handle_failure(reason, failure_message, _job, metadata) do
     Logger.error(failure_message, Keyword.put(metadata, :reason, LogFormat.reason(reason)))
-    {:error, reason}
+    {:error, LogFormat.job_error(failure_message, reason)}
   end
 
   # A wait that cannot be recorded would not count towards its bound, so the

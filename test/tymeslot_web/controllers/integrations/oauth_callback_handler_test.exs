@@ -23,6 +23,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
   alias Tymeslot.Integrations.Shared.OAuth.State
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.LogCapture
   alias TymeslotWeb.Helpers.ClientIP
 
   @calendars "/dashboard/integrations?tab=calendars"
@@ -79,6 +80,21 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
 
         assert redirected_to(conn) == unquote(failure_path)
         assert Flash.get(conn.assigns.flash, :error) =~ unquote(consent_message)
+      end
+
+      test "the logged refusal names no address or tenant", %{conn: conn} do
+        LogCapture.attach(scope: :test)
+
+        get(conn, unquote(path), %{
+          "error" => "access_denied",
+          "error_description" =>
+            "AADSTS50020: jane.doe@example.com is not in tenant " <>
+              "'3f2504e0-4f89-11d3-9a0c-0305e82c3301'."
+        })
+
+        assert %{meta: meta} = LogCapture.await_log("OAuth provider returned an error")
+        assert meta.error == "access_denied"
+        assert meta.description == "AADSTS50020: j***@example.com is not in tenant '[GUID]'."
       end
 
       test "a response with neither code nor error is rejected", %{conn: conn} do

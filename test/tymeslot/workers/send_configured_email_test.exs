@@ -44,7 +44,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
     @spec flaky(term(), map()) :: Email.t()
     def flaky(address, data) do
       if Application.get_env(:tymeslot, :test_configured_notice_raises, true),
-        do: raise("template failed"),
+        do: raise("template failed for #{address}"),
         else: notice(address, data)
     end
 
@@ -336,7 +336,11 @@ defmodule Tymeslot.Workers.SendConfiguredEmailTest do
 
     [job] = all_enqueued(worker: SendConfiguredEmail)
 
-    assert_raise RuntimeError, "template failed", fn -> SendConfiguredEmail.perform(job) end
+    # Oban stores the message with the job.
+    assert_raise RuntimeError, "template failed for o***@example.com", fn ->
+      SendConfiguredEmail.perform(job)
+    end
+
     refute DeliveryClaims.claimed?(job.id, "email")
     refute_received {:email, _sent}
 

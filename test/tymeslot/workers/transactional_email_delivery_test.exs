@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Test.FailingMailerAdapter
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
@@ -157,6 +158,27 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
 
     assert {:error, :econnrefused} =
              TransactionalEmailDelivery.deliver(valid_email(), job(), "failed")
+  end
+
+  # Oban stores the returned reason with the job.
+  test "masks the recipient a mail server's refusal quotes, in the job's reason and the log" do
+    LogCapture.attach(scope: :test)
+
+    setup_config(
+      :tymeslot,
+      :test_delivery_error,
+      {:temporary_failure, "mx.example.com", "451 4.3.0 <recipient@example.com>: try again"}
+    )
+
+    assert {:error, reason} =
+             TransactionalEmailDelivery.deliver(valid_email(), job(), "Notice failed")
+
+    assert "Notice failed: {:temporary_failure, " <> detail = reason
+    assert detail =~ "451 4.3.0 <r***@example.com>: try again"
+
+    assert %{meta: %{reason: logged}} = LogCapture.await_log("Notice failed")
+    assert logged =~ "<r***@example.com>"
+    refute logged =~ "recipient@example.com"
   end
 
   test "returns :ok when the provider accepts the message" do

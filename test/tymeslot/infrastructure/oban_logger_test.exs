@@ -167,6 +167,24 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
       end
     end
 
+    test "masks the address and the credential a failure quotes" do
+      message = "550 no mailbox jane.doe@example.com, Bearer secret-token-123"
+
+      for state <- [:failure, :discard] do
+        assert {_level, %{event: "job:exception", state: ^state, error: logged}} =
+                 job_line(:exception, %{
+                   job: job(),
+                   state: state,
+                   kind: :error,
+                   reason: %RuntimeError{message: message},
+                   stacktrace: []
+                 })
+
+        assert logged ==
+                 "** (RuntimeError) 550 no mailbox j***@example.com, Bearer [REDACTED]"
+      end
+    end
+
     test "logs a discard that gave no reason at :warning" do
       assert {:warning, %{state: :discard} = line} =
                job_line(:stop, %{job: job(), state: :discard, result: :discard})
@@ -313,6 +331,17 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
 
       assert [%{level: :error} = event] = drain_plugin_events()
       assert report(event).error =~ "pruner crashed"
+    end
+
+    test "masks the address a plugin's error quotes" do
+      error = %RuntimeError{message: "row jane.doe@example.com"}
+
+      plugin_event(:stop, %{plugin: Oban.Pruner, pruned_count: 0, error: error})
+      plugin_event(:exception, %{plugin: Oban.Pruner, kind: :error, reason: error})
+
+      assert [stopped, crashed] = drain_plugin_events()
+      assert report(stopped).error == "** (RuntimeError) row j***@example.com"
+      assert report(crashed).error == "** (RuntimeError) row j***@example.com"
     end
 
     test "logs nothing for a clean run of a plugin with no output to report" do
