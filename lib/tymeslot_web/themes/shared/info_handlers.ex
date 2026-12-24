@@ -136,10 +136,11 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   Re-fetches the month availability map and, while the visitor has not moved
   past the moment collecting the slot (`Progress.at_or_before?/2`), a week
   view's week and the chosen day's times. The times are replaced in place, and
-  the chosen time is dropped only when it is no longer among them; a failed
-  read changes neither. Once the visitor has moved past that moment, the
-  booking they are completing keeps its time. A package's dates are read again
-  as a whole instead (`BookingFlow.refresh_package/1`).
+  the chosen time is dropped only when it is no longer among them, with the
+  notice of a lost slot where the details open beside the picker and close with
+  the time; a failed read changes neither. Once the visitor has moved past that
+  moment, the booking they are completing keeps its time. A package's dates are
+  read again as a whole instead (`BookingFlow.refresh_package/1`).
   """
   @spec handle_refresh_availability(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -171,13 +172,23 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
          {:ok, socket} <- reread_day(socket, date) do
       if slot_still_available?(socket.assigns[:available_slots], socket.assigns[:selected_time]),
         do: socket,
-        else: assign(socket, :selected_time, nil)
+        else: socket |> flash_closed_details() |> assign(:selected_time, nil)
     else
       _no_organiser_or_failed_read -> socket
     end
   end
 
   defp refresh_chosen_day(socket), do: socket
+
+  # Where one moment collects the time and the details, the visitor may be
+  # typing below the picker when the time goes. Elsewhere they are still
+  # looking at the times, which show that it went.
+  defp flash_closed_details(%{assigns: %{selected_time: time} = assigns} = socket)
+       when is_binary(time) do
+    if Progress.collecting_now?(assigns, :attendee), do: flash_slot_taken(socket), else: socket
+  end
+
+  defp flash_closed_details(socket), do: socket
 
   # The day's times read again in place, for a refresh the visitor did not ask
   # for. Its failure is not something they caused and must not cost them what
@@ -460,9 +471,17 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
       true ->
         socket
-        |> put_flash(:error, BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id]))
+        |> flash_slot_taken()
         |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
     end
+  end
+
+  defp flash_slot_taken(socket) do
+    put_flash(
+      socket,
+      :error,
+      BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id])
+    )
   end
 
   defp slot_still_available?(slots, time) do
@@ -614,6 +633,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   can try again, and stop listening for that meeting's payment broadcasts.
   A held group seat's `:expired` comes on its hold's topic, and ends its
   wait the same way (`Runtime.forget_payment_wait/1` forgets the hold too).
+
+  The same message ends the wait for a payment that did go through but could
+  book nothing (the booking had started, say) and is refunded, so the flash
+  says which it was.
   """
   @spec handle_payment_expired(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -632,10 +655,6 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
          Runtime.transition_to(
            socket,
            Progress.moment_for(socket.assigns.journey, :attendee),
-
-  The same message ends the wait for a payment that did go through but could
-  book nothing (the booking had started, say) and is refunded, so the flash
-  says which it was.
            %{}
          )}
 
@@ -646,6 +665,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         {:noreply, socket}
     end
   end
+
+  defp awaited_payment(%{id: hold_id}, _meeting),
+    do: BookingPayments.payment_for_seat_hold(hold_id)
+
+  defp awaited_payment(nil, meeting), do: paid_payment(meeting)
+
+  defp payment_ended_text(%{paid_at: %DateTime{}}), do: PaymentReturnComponents.too_late_text()
+
+  defp payment_ended_text(_unpaid),
+    do: dgettext("booking", "Payment was cancelled. Please try booking again.")
 
   @doc """
   Ignores a message the scheduling LiveView has no clause for.
@@ -665,16 +694,6 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
       current_state: socket.assigns[:current_state],
       organizer_user_id: socket.assigns[:organizer_user_id]
     )
-
-  defp awaited_payment(%{id: hold_id}, _meeting),
-    do: BookingPayments.payment_for_seat_hold(hold_id)
-
-  defp awaited_payment(nil, meeting), do: paid_payment(meeting)
-
-  defp payment_ended_text(%{paid_at: %DateTime{}}), do: PaymentReturnComponents.too_late_text()
-
-  defp payment_ended_text(_unpaid),
-    do: dgettext("booking", "Payment was cancelled. Please try booking again.")
 
     Logger.debug(fn ->
       "Scheduling LiveView ignoring unexpected message (full): " <>

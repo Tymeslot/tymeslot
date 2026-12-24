@@ -3,7 +3,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarRefreshTest do
   An open booking page while the host's calendar syncs: both messages a sync
   sends refresh the chosen day's times in place, on every shipped theme. The
   times stay on show, one that has become busy goes, and the visitor's
-  choice goes only with it.
+  choice goes only with it, with a notice where the details close with it.
 
   The refresh waits out a delay that gathers a burst; `run_calendar_refresh/1`
   ends the wait.
@@ -116,6 +116,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarRefreshTest do
 
       assert Page.assigns(view).selected_time == nil
       assert has_element?(view, "[data-testid='next-step'][disabled]")
+      # Still at the times, the visitor sees it go: no notice over them.
+      assert Page.assigns(view).flash == %{}
     end
 
     test "stays with the times on show when the calendar cannot be read", ctx do
@@ -143,6 +145,49 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarRefreshTest do
       run_calendar_refresh(view)
 
       assert %{current_state: :booking, selected_time: "9:00 AM"} = Page.assigns(view)
+    end
+  end
+
+  # Paper opens the details below the picker as a time is picked, so they
+  # close when the time goes, whatever was typed.
+  describe "a page that holds the details beside the times" do
+    setup %{conn: conn} do
+      open_day(conn, ThemeTestMatrix.fetch!("3"))
+    end
+
+    test "says why the details closed once the chosen time is taken", ctx do
+      %{view: view, user: user, day: day} = ctx
+      BookingDriver.pick_time(view, "9:00 AM")
+      assert has_element?(view, "form[data-fact='attendee']")
+
+      host_calendar({:ok, [busy(day, ~T[09:00:00], ~T[10:00:00])]})
+      sync_calendar(user)
+      run_calendar_refresh(view)
+
+      refute has_element?(view, "form[data-fact='attendee']")
+      assert has_element?(view, "[role='alert']", "That time was just booked. Choose another.")
+    end
+
+    test "says nothing while the chosen time is still offered", ctx do
+      %{view: view, user: user, day: day} = ctx
+      BookingDriver.pick_time(view, "9:00 AM")
+
+      host_calendar({:ok, [busy(day, ~T[10:00:00], ~T[11:00:00])]})
+      sync_calendar(user)
+      run_calendar_refresh(view)
+
+      assert has_element?(view, "form[data-fact='attendee']")
+      assert Page.assigns(view).flash == %{}
+    end
+
+    test "says nothing when a time goes that was never chosen", ctx do
+      %{view: view, user: user, day: day} = ctx
+      host_calendar({:ok, [busy(day, ~T[09:00:00], ~T[10:00:00])]})
+      sync_calendar(user)
+      run_calendar_refresh(view)
+
+      refute "9:00 AM" in shown_times(view)
+      assert Page.assigns(view).flash == %{}
     end
   end
 
