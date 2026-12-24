@@ -86,35 +86,22 @@ defmodule Tymeslot.Auth.UserSessionQueries do
   end
 
   @doc """
-  Lists the token hashes of all sessions belonging to a user.
+  Deletes all sessions of a user and returns their token hashes, in one
+  statement, so no session is deleted without being named.
 
-  Used to force-disconnect any live sockets bound to those sessions when the
-  sessions are revoked (password reset, password change, email change). The
-  socket's `live_socket_id` is derived from the token hash, so these values map
-  directly to the topics to broadcast a disconnect on.
+  The hashes are what a live socket bound to a revoked session is disconnected
+  by: its `live_socket_id` topic is derived from the token hash.
   """
-  @spec list_user_session_token_hashes(integer()) :: [String.t()]
-  def list_user_session_token_hashes(user_id) do
+  @spec delete_user_sessions(integer()) :: [String.t()]
+  def delete_user_sessions(user_id) do
     query =
       from(s in UserSessionSchema,
         where: s.user_id == ^user_id,
         select: s.token_hash
       )
 
-    Repo.all(query)
-  end
-
-  @doc """
-  Deletes all sessions for a user.
-  """
-  @spec delete_user_sessions(integer()) :: {non_neg_integer(), nil}
-  def delete_user_sessions(user_id) do
-    query =
-      from(s in UserSessionSchema,
-        where: s.user_id == ^user_id
-      )
-
-    Repo.delete_all(query)
+    {_count, hashes} = Repo.delete_all(query)
+    hashes
   end
 
   @doc """

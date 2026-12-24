@@ -82,7 +82,7 @@ defmodule Tymeslot.Auth.UserSessionQueriesTest do
   end
 
   describe "delete_user_sessions/1" do
-    test "deletes all sessions for a user" do
+    test "deletes all sessions for a user and returns their token hashes" do
       user = insert(:user)
       token1 = "token_1"
       token2 = "token_2"
@@ -95,16 +95,17 @@ defmodule Tymeslot.Auth.UserSessionQueriesTest do
       assert UserSessionQueries.get_user_by_session_token(token2)
 
       # Delete all sessions for user
-      assert {2, nil} = UserSessionQueries.delete_user_sessions(user.id)
+      assert Enum.sort(UserSessionQueries.delete_user_sessions(user.id)) ==
+               Enum.sort([Token.hash_token(token1), Token.hash_token(token2)])
 
       # Verify sessions are deleted
       assert nil == UserSessionQueries.get_user_by_session_token(token1)
       assert nil == UserSessionQueries.get_user_by_session_token(token2)
     end
 
-    test "returns 0 when user has no sessions" do
+    test "returns no hashes when the user has no sessions" do
       user = insert(:user)
-      assert {0, nil} = UserSessionQueries.delete_user_sessions(user.id)
+      assert UserSessionQueries.delete_user_sessions(user.id) == []
     end
 
     test "only deletes sessions for specified user" do
@@ -117,7 +118,7 @@ defmodule Tymeslot.Auth.UserSessionQueriesTest do
       create_session!(user2, token2)
 
       # Delete sessions for user1 only
-      assert {1, nil} = UserSessionQueries.delete_user_sessions(user1.id)
+      assert UserSessionQueries.delete_user_sessions(user1.id) == [Token.hash_token(token1)]
 
       # Verify only user1's session is deleted
       assert nil == UserSessionQueries.get_user_by_session_token(token1)
@@ -125,33 +126,7 @@ defmodule Tymeslot.Auth.UserSessionQueriesTest do
     end
 
     test "handles non-existent user" do
-      assert {0, nil} = UserSessionQueries.delete_user_sessions(999_999)
-    end
-  end
-
-  describe "list_user_session_token_hashes/1" do
-    test "returns the token hashes of all the user's sessions" do
-      user = insert(:user)
-      create_session!(user, "token_1")
-      create_session!(user, "token_2")
-
-      assert Enum.sort([Token.hash_token("token_1"), Token.hash_token("token_2")]) ==
-               Enum.sort(UserSessionQueries.list_user_session_token_hashes(user.id))
-    end
-
-    test "excludes other users' sessions" do
-      user = insert(:user)
-      other = insert(:user)
-      create_session!(user, "mine")
-      create_session!(other, "theirs")
-
-      assert [Token.hash_token("mine")] ==
-               UserSessionQueries.list_user_session_token_hashes(user.id)
-    end
-
-    test "returns an empty list when the user has no sessions" do
-      user = insert(:user)
-      assert [] == UserSessionQueries.list_user_session_token_hashes(user.id)
+      assert UserSessionQueries.delete_user_sessions(999_999) == []
     end
   end
 
