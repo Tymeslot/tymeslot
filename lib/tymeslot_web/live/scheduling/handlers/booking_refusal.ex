@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingRefusal do
 
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Bookings.Errors
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingGuards
@@ -24,16 +25,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingRefusal do
   # Refusals of the way the booking was made, which another way of booking
   # the type explains.
   @offer_refusals [:package_changed, :package_only, :series_not_offered, :series_required]
-
-  # Refusals the booking flow makes as designed; not failures worth an error log.
-  @expected_refusals [
-    :invitation_required,
-    :invitation_unavailable,
-    :package_only,
-    :slot_taken,
-    :seat_held,
-    :guests_over_sending_limit
-  ]
 
   @doc "Handles the refusal `reason`: what the page then says, and where the booker goes."
   @spec handle(Socket.t(), Errors.classified_error()) ::
@@ -75,9 +66,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingRefusal do
   defp log(:availability_unverifiable),
     do: Logger.info("Booking refused: the organiser's availability could not be verified")
 
-  defp log(reason) when reason in @expected_refusals,
-    do: Logger.info("Booking refused", reason: LogFormat.reason(reason))
-
-  defp log(reason),
-    do: Logger.error("Failed to create meeting appointment", reason: LogFormat.reason(reason))
+  # A refusal is the booking flow working as designed; only a failure is worth
+  # an error log.
+  defp log(reason) do
+    if Telemetry.refusal?(reason),
+      do: Logger.info("Booking refused", reason: LogFormat.reason(reason)),
+      else: Logger.error("Failed to create meeting appointment", reason: LogFormat.reason(reason))
+  end
 end

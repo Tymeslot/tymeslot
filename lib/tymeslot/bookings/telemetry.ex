@@ -191,6 +191,14 @@ defmodule Tymeslot.Bookings.Telemetry do
     end)
   end
 
+  @doc """
+  Whether a submission that ended with `reason` was refused, for something the
+  booker or the booking rules gave, rather than failed. A reason this module
+  does not know is a failure.
+  """
+  @spec refusal?(term()) :: boolean()
+  def refusal?(reason), do: reason_tag(reason) in @refusal_reasons
+
   defp submit_result({:ok, :payment_required, _held}),
     do: %{outcome: :payment_required, reason: :none}
 
@@ -200,10 +208,9 @@ defmodule Tymeslot.Bookings.Telemetry do
   defp submit_result({:ok, _booked}), do: accepted(:confirmed)
 
   defp submit_result({:error, reason}) do
-    reason = reason_tag(reason)
-    outcome = if reason in @failure_reasons, do: :failed, else: :refused
+    outcome = if refusal?(reason), do: :refused, else: :failed
 
-    %{outcome: outcome, reason: reason}
+    %{outcome: outcome, reason: reason_tag(reason)}
   end
 
   defp submit_result(_unexpected), do: %{outcome: :failed, reason: :other}
