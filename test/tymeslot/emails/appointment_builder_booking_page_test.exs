@@ -65,4 +65,35 @@ defmodule Tymeslot.Emails.AppointmentBuilderBookingPageTest do
 
     assert URI.parse(result.booking_url).path == "/joern-20"
   end
+
+  # The host's own page does not list a private type, so the attendee would
+  # not find it there.
+  test "it leads to a private type's own address", %{user: user} do
+    private = insert(:meeting_type, user: user, name: "Coaching", is_private: true)
+
+    result = AppointmentBuilder.from_meeting(meeting(user, meeting_type_id: private.id))
+
+    assert URI.parse(result.booking_url).path == "/joern-20/coaching"
+  end
+
+  test "it leads to the username for a type the host's page lists", %{user: user, listed: listed} do
+    result = AppointmentBuilder.from_meeting(meeting(user, meeting_type_id: listed.id))
+
+    assert URI.parse(result.booking_url).path == "/joern-20"
+  end
+
+  # Its own address refuses a guest whose invitation is spent.
+  test "it leads to the username for an invitation-only type", %{user: user} do
+    invited =
+      insert(:meeting_type,
+        user: user,
+        name: "Coaching",
+        is_private: true,
+        invitation_only: true
+      )
+
+    result = AppointmentBuilder.from_meeting(meeting(user, meeting_type_id: invited.id))
+
+    assert URI.parse(result.booking_url).path == "/joern-20"
+  end
 end
