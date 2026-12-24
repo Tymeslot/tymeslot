@@ -94,7 +94,7 @@ defmodule Tymeslot.Workers.SlackWorker do
          :ok <- MeetingNotificationJob.feature_gate(integration.user_id),
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
-         :ok <- ChatMessageJob.still_owed(args, meeting) do
+         :ok <- ChatMessageJob.still_owed(args, meeting, integration.events) do
       post_once(job, integration, meeting)
     else
       {:error, :not_found} -> {:discard, @gone}

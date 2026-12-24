@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.ChannelFanout
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias Tymeslot.Telegram.TelegramIntegrationSchema
@@ -114,6 +115,20 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       assert perform_each(cancellation) == [:ok, :ok]
     end
 
+    test "a new booking moved meanwhile, whose move is still sent", %{host: host} do
+      meeting = insert(:meeting, organizer_user: host)
+      ChannelFanout.dispatch(:meeting_created, meeting)
+      moved = update_row(meeting, start_time: DateTime.add(meeting.start_time, -1, :hour))
+      ChannelFanout.dispatch(:meeting_rescheduled, moved)
+
+      {created, move} = Enum.split_with(chat_jobs(), &(event(&1) == "meeting.created"))
+
+      assert perform_each(created) == [@overtaken, @overtaken]
+
+      expect_sends(2)
+      assert perform_each(move) == [:ok, :ok]
+    end
+
     test "a reschedule cancelled meanwhile", %{host: host} do
       meeting = insert(:meeting, organizer_user: host)
       ChannelFanout.dispatch(:meeting_rescheduled, meeting)
@@ -165,6 +180,28 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
   end
 
   describe "a message that still holds is sent" do
+    test "a booking moved meanwhile, to an integration that hears of no moves", ctx do
+      hears_only_of_new_bookings(ctx)
+      meeting = insert(:meeting, organizer_user: ctx.host)
+      ChannelFanout.dispatch(:meeting_created, meeting)
+      moved = update_row(meeting, start_time: DateTime.add(meeting.start_time, -1, :hour))
+      ChannelFanout.dispatch(:meeting_rescheduled, moved)
+
+      expect_sends(2)
+      assert perform_each(chat_jobs()) == [:ok, :ok]
+    end
+
+    # Moving a session raises no event, so its seats are heard of only here.
+    test "a seat on a session the host moved meanwhile", %{host: host} do
+      session = insert(:group_meeting, organizer_user: host)
+      seat = insert(:participant, meeting: session)
+      ChannelFanout.dispatch(:meeting_created, SeatView.at_event(session, seat))
+      update_row(session, start_time: DateTime.add(session.start_time, -1, :hour))
+
+      expect_sends(2)
+      assert perform_each(chat_jobs()) == [:ok, :ok]
+    end
+
     test "a request the host can still answer", %{host: host} do
       request = insert(:meeting, [organizer_user: host] ++ held())
       ChannelFanout.dispatch(:meeting_requested, request)
@@ -208,6 +245,11 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
       expect_sends(2)
       assert perform_each(last) == [:ok, :ok]
     end
+  end
+
+  defp hears_only_of_new_bookings(%{slack: slack, telegram: telegram}) do
+    for integration <- [slack, telegram],
+        do: update_row(integration, events: ["meeting.created"])
   end
 
   defp held do

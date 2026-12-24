@@ -104,7 +104,7 @@ defmodule Tymeslot.Workers.TelegramWorker do
          :ok <- MeetingNotificationJob.feature_gate(integration.user_id),
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]),
-         :ok <- ChatMessageJob.still_owed(args, meeting),
+         :ok <- ChatMessageJob.still_owed(args, meeting, integration.events),
          {:ok, token} <- Telegram.resolve_bot_token(integration) do
       send_once(job, integration, token, meeting)
     else

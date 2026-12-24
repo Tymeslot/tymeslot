@@ -6,7 +6,7 @@ defmodule Tymeslot.Workers.ChatMessageJob do
 
   A message is built from the meeting as it stands when the job runs, and an
   outage at the provider can keep it waiting for most of an hour. Every
-  attempt therefore asks `still_owed/2` first, so that a booking called off
+  attempt therefore asks `still_owed/3` first, so that a booking called off
   meanwhile is not announced after its cancellation.
   """
 
@@ -24,6 +24,7 @@ defmodule Tymeslot.Workers.ChatMessageJob do
   # loses a message nor counts towards switching the integration off.
   @backoff_seconds [30, 120, 600, 1_800]
 
+  @created EventTypes.to_event_type(:meeting_created)
   @rescheduled EventTypes.to_event_type(:meeting_rescheduled)
 
   @unique_keys [:integration_id, :event_type, :meeting_id, :acted_by, :moved_to]
@@ -40,7 +41,8 @@ defmodule Tymeslot.Workers.ChatMessageJob do
     * `:start_time` - when the meeting starts as the event fires. A
       reschedule keeps it as the time it moved the meeting to: a move is not
       absorbed by an earlier one still waiting, which is dropped as overtaken
-      (`still_owed/2`).
+      (`still_owed/3`). A new booking keeps it as the
+      time it was booked for.
   """
   @type opts :: [
           series: map() | nil,
@@ -61,7 +63,7 @@ defmodule Tymeslot.Workers.ChatMessageJob do
       worker,
       args
       |> put_series(opts[:series])
-      |> put_moved_to(opts[:start_time])
+      |> put_start(participant_id, opts[:start_time])
       |> Actor.put_arg(opts[:acted_by]),
       participant_id,
       @unique_keys,
@@ -72,10 +74,16 @@ defmodule Tymeslot.Workers.ChatMessageJob do
   defp put_series(args, nil), do: args
   defp put_series(args, series) when is_map(series), do: Map.put(args, "series", series)
 
-  defp put_moved_to(%{"event_type" => @rescheduled} = args, %DateTime{} = start_time),
+  defp put_start(%{"event_type" => @rescheduled} = args, _seat, %DateTime{} = start_time),
     do: Map.put(args, "moved_to", DateTime.to_iso8601(start_time))
 
-  defp put_moved_to(args, _start_time), do: args
+  # Not for a seat of a group meeting: the host moving a planned session
+  # (`Tymeslot.Meetings.SessionMove`) tells no integration, so nothing would
+  # stand in for the seat's announcement.
+  defp put_start(%{"event_type" => @created} = args, nil, %DateTime{} = start_time),
+    do: Map.put(args, "booked_for", DateTime.to_iso8601(start_time))
+
+  defp put_start(args, _seat, _start_time), do: args
 
   @doc "The retry schedule: 30 seconds, then 2, 10 and 30 minutes."
   @spec backoff(Oban.Job.t()) :: pos_integer()
@@ -83,18 +91,23 @@ defmodule Tymeslot.Workers.ChatMessageJob do
 
   @doc """
   Whether the message a job's `args` describe is still worth sending about
-  `meeting`, as it now stands: by the rules in
+  `meeting`, as it now stands, to an integration that hears
+  `subscribed_events` (wire names): by the rules in
   `Tymeslot.Notifications.Relevance`, and
+
+    * a new booking only while it starts when it was booked for, if the
+      integration also hears of moves: that message names the same new time,
+      and the two would read as two bookings;
 
     * a reschedule only while the meeting starts when that move put it: a
       later move has a message of its own;
     * a series booked only until the series is cancelled.
   """
-  @spec still_owed(map(), MeetingSchema.t()) :: :ok | {:error, :overtaken}
-  def still_owed(%{"event_type" => event_type} = args, meeting) do
+  @spec still_owed(map(), MeetingSchema.t(), [String.t()]) :: :ok | {:error, :overtaken}
+  def still_owed(%{"event_type" => event_type} = args, meeting, subscribed_events) do
     if Relevance.relevant?(Relevance.channel_event(event_type, meeting)) and
          Relevance.stands?(event_type, meeting) and
-         starts_where_moved?(args, meeting) and
+         told_by_no_move?(args, meeting, subscribed_events) and
          Automation.stands?(event_type, args["series"]) do
       :ok
     else
@@ -108,11 +121,18 @@ defmodule Tymeslot.Workers.ChatMessageJob do
     end
   end
 
-  # Jobs queued without the time are sent whatever the meeting's time is now.
-  defp starts_where_moved?(%{"moved_to" => moved_to}, meeting) do
-    {:ok, moved_to, _offset} = DateTime.from_iso8601(moved_to)
-    DateTime.compare(meeting.start_time, moved_to) == :eq
-  end
+  # Whether no later move has a message of its own for this integration. Jobs
+  # queued without the time are sent whatever the meeting's time is now.
+  defp told_by_no_move?(%{"moved_to" => moved_to}, meeting, _events),
+    do: starts_at?(meeting, moved_to)
 
-  defp starts_where_moved?(_args, _meeting), do: true
+  defp told_by_no_move?(%{"booked_for" => booked_for}, meeting, events),
+    do: @rescheduled not in events or starts_at?(meeting, booked_for)
+
+  defp told_by_no_move?(_args, _meeting, _events), do: true
+
+  defp starts_at?(meeting, iso8601) do
+    {:ok, start_time, _offset} = DateTime.from_iso8601(iso8601)
+    DateTime.compare(meeting.start_time, start_time) == :eq
+  end
 end
