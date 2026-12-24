@@ -38,6 +38,7 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
 
@@ -132,6 +133,17 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   that failed left the claim free, and a job that stopped before recording
   anything is covered too.
 
+  Nothing is announced of a meeting that has stopped standing while its room
+  was on the way, by the rule its confirmation email is dropped by as it is
+  sent (`Tymeslot.Notifications.Email.MeetingEmails`,
+  `Tymeslot.Notifications.Email.RescheduleEmails`), so that webhooks, Slack and
+  Telegram do not hear of it either. A booking is announced only while it is
+  confirmed: a cancelled one has had its cancellation, and one a move sent back
+  to the host is announced by the approval. It still is while its attendee is to
+  pick a new time, since what follows is about a booking its subscribers must
+  know of. A reschedule is not announced of a meeting that is over or whose time
+  no longer holds.
+
   A reschedule is not announced either when the meeting no longer starts when
   this reschedule put it: a later reschedule has moved it since, and has told
   the attendees about the meeting it is now.
@@ -143,20 +155,36 @@ defmodule Tymeslot.Workers.VideoRoom.Announcement do
   @spec deliver(t(), MeetingSchema.t(), boolean()) :: :ok | {:error, term()}
   def deliver(:none, _meeting, _fallback_attempted?), do: :ok
 
-  def deliver(:created, meeting, _fallback_attempted?) do
+  def deliver(announcement, meeting, fallback_attempted?) do
+    if stands?(announcement, meeting) do
+      announce(announcement, meeting, fallback_attempted?)
+    else
+      Logger.info("Meeting changed before its room existed, not announcing it",
+        meeting_id: meeting.id,
+        status: meeting.status
+      )
+    end
+  end
+
+  defp stands?(:created, meeting), do: MeetingState.confirmed?(meeting)
+
+  defp stands?({:rescheduled, _previous, _rescheduled_to, _opts}, meeting),
+    do: not (MeetingState.terminal?(meeting) or MeetingState.slot_void?(meeting))
+
+  defp announce(:created, meeting, _fallback_attempted?) do
     Logger.info("Announcing the meeting now its room exists", meeting_id: meeting.id)
 
     with {:error, reason} <- Events.announce_video_room_outcome(meeting),
          do: {:error, {:announcement_failed, reason}}
   end
 
-  def deliver({:rescheduled, _previous, _rescheduled_to, _opts}, meeting, true) do
+  defp announce({:rescheduled, _previous, _rescheduled_to, _opts}, meeting, true) do
     Logger.info("Reschedule already announced without a room, not announcing it again",
       meeting_id: meeting.id
     )
   end
 
-  def deliver({:rescheduled, previous, rescheduled_to, opts}, meeting, false) do
+  defp announce({:rescheduled, previous, rescheduled_to, opts}, meeting, false) do
     if DateTime.compare(meeting.start_time, rescheduled_to) == :eq do
       announce_reschedule(meeting, previous, opts)
     else

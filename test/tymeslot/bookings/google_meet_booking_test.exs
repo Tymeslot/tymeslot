@@ -246,7 +246,9 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     booked = Repo.get!(MeetingSchema, meeting.id)
     assert {:ok, _cancelled} = Cancel.execute(booked)
     run_calendar_jobs()
-    assert %{failure: 0, discard: 0} = Oban.drain_queue(queue: :video_rooms)
+
+    # The booking's own room job, still queued, finds it cancelled.
+    assert %{failure: 0, discard: 1} = Oban.drain_queue(queue: :video_rooms)
 
     requests = GoogleMeetFake.requests()
 

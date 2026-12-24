@@ -66,6 +66,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
     unauthorized: "Authentication failed",
     insufficient_scope: "Video integration lacks a required permission",
     meeting_not_found: "Meeting not found",
+    meeting_released: "Meeting cancelled or expired",
     invalid_configuration: "Invalid configuration",
     video_integration_missing: "Video integration missing",
     video_integration_inactive: "Video integration inactive",
@@ -79,13 +80,14 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
   }
 
   # The terminal failures that are an expected end of the job rather than a
-  # fault: the meeting is gone, or only the user can give it a video room. An
+  # fault: the meeting is gone or off, or only the user can give it a video room. An
   # integration already flagged for reconnecting is one of these: its owner
   # was told when the provider first refused it, which is the failure
   # reported (`:unauthorized`, `:insufficient_scope`); every booking after
   # that is refused here.
   @expected_terminal [
     :meeting_not_found,
+    :meeting_released,
     :video_integration_missing,
     :video_integration_inactive,
     :video_integration_needs_reauth,
@@ -150,7 +152,7 @@ defmodule Tymeslot.Workers.VideoRoom.ErrorPolicy do
 
   @doc """
   Whether a `discard_reason/1` is an expected end of the job (the meeting is
-  gone, or only the user can fix it) rather than a fault. Workers declare
+  gone or off, or only the user can fix it) rather than a fault. Workers declare
   these through `Tymeslot.Infrastructure.ExpectedJobOutcome`.
   """
   @spec expected_discard?(term()) :: boolean()

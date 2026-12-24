@@ -35,6 +35,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
   alias Tymeslot.Meetings.{
     MeetingQueries,
     MeetingSchema,
+    MeetingState,
     VideoRoomAttachment,
     VideoRoomIntegration,
     VideoRoomJoinUrls
@@ -69,6 +70,9 @@ defmodule Tymeslot.Meetings.VideoRooms do
     - {:ok, meeting} on success with video room attached
     - {:ok, meeting} if the meeting already has a room attached (idempotent)
     - {:error, :meeting_not_found} if meeting doesn't exist
+    - {:error, :meeting_released} if the meeting was cancelled or expired,
+      before the provider was asked for a room or while it was making one,
+      which is then released
     - {:error, :organizer_not_found} if organizer lookup fails
     - {:error, :video_disabled} if video provider is set to "none"
     - {:error, :video_integration_missing} if no video integration configured
@@ -106,6 +110,7 @@ defmodule Tymeslot.Meetings.VideoRooms do
 
   defp attach_video_room(meeting_id) do
     with {:ok, meeting} <- fetch_meeting(meeting_id),
+         :ok <- still_standing(meeting),
          :not_attached <- attached_status(meeting),
          {:ok, user_id} <- VideoRoomIntegration.organizer_user_id(meeting),
          {:ok, :proceed} <- should_create_video_room(meeting, user_id),
@@ -153,6 +158,9 @@ defmodule Tymeslot.Meetings.VideoRooms do
       {:error, :not_found} -> {:error, :meeting_not_found}
     end
   end
+
+  defp still_standing(%MeetingSchema{status: status}),
+    do: if(MeetingState.released_status?(status), do: {:error, :meeting_released}, else: :ok)
 
   defp attached_status(%MeetingSchema{video_room_id: nil}), do: :not_attached
   defp attached_status(%MeetingSchema{} = meeting), do: {:already_attached, meeting}

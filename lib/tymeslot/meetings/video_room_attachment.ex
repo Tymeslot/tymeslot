@@ -8,7 +8,8 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   before it, so a slow provider never holds a connection. The meeting row is
   re-locked and re-checked here, so a concurrent worker that attached a room
   first wins and this one's room is released, and a room created for a
-  location the meeting has since left is released instead of attached.
+  location the meeting has since left, or for a meeting cancelled or expired
+  meanwhile, is released instead of attached.
 
   Every way a room reaches a booking passes through here: the booking's own
   job, its recovery, the daily scan and a reconnected integration. So this is
@@ -40,7 +41,9 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   because another writer attached one first or the meeting moved to another
   location (its room is then released); `{:error, :calendar_event_pending}`
   when the room was placed on a booking calendar event the meeting has since
-  left; `{:error, reason}` when the write failed.
+  left; `{:error, :meeting_released}` when the meeting was cancelled or
+  expired since it was read (the room is then released); `{:error, reason}`
+  when the write failed.
   """
   # The room was created for the integration `meeting` named when it was read,
   # before the provider call. A reschedule can move the meeting to another
@@ -62,62 +65,74 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   @spec persist(MeetingSchema.t(), map()) ::
           {:ok, MeetingSchema.t()} | {:error, term()}
   def persist(%MeetingSchema{} = meeting, video_room_attrs) do
-    transaction_result =
-      Repo.transaction(fn ->
-        case MeetingQueries.get_meeting_for_update(meeting.id) do
-          {:ok, locked_meeting} ->
-            attach_to_locked(locked_meeting, meeting, video_room_attrs)
-
-          {:error, :not_found} ->
-            Repo.rollback(:meeting_not_found)
-        end
-      end)
-
-    case transaction_result do
-      {:ok, {:attached, updated_meeting}} ->
-        # Schedule the calendar update only once we have definitively attached the
-        # video room in this call path.
-        unless rides_booking_event?(updated_meeting),
-          do: schedule_calendar_update(updated_meeting)
-
-        {:ok, updated_meeting}
-
-      {:ok, {:location_changed, moved_meeting}} ->
-        Logger.info("Meeting changed location while its video room was created; releasing it",
-          meeting_id: moved_meeting.id
-        )
-
-        release_unattached_room(meeting, video_room_attrs)
-        {:ok, moved_meeting}
-
-      {:ok, {:calendar_event_replaced, replaced_meeting}} ->
-        Logger.info(
-          "Booking's calendar event was replaced while its video room was placed on it; placing it again",
-          meeting_id: replaced_meeting.id
-        )
-
-        {:error, :calendar_event_pending}
-
-      {:ok, {:already_attached, existing_meeting}} ->
-        release_duplicate(meeting, existing_meeting, video_room_attrs)
-        {:ok, existing_meeting}
-
-      {:error, reason} = error ->
-        # The one place a room id is logged in the clear, deliberately. The
-        # write that would have recorded it failed, so the room exists on the
-        # provider and nothing in the database points at it: without the id and
-        # URL here there is no way to find it again and delete it. Everywhere
-        # else the row is reachable by `meeting_id` and the logs carry
-        # `room_ref` instead.
-        Logger.error("Failed to persist video room attachment",
-          meeting_id: meeting.id,
-          reason: LogFormat.reason(reason),
-          orphaned_video_room_id: Map.get(video_room_attrs, :video_room_id),
-          orphaned_meeting_url: Map.get(video_room_attrs, :meeting_url)
-        )
-
-        error
+    fn ->
+      case MeetingQueries.get_meeting_for_update(meeting.id) do
+        {:ok, locked_meeting} -> attach_to_locked(locked_meeting, meeting, video_room_attrs)
+        {:error, :not_found} -> Repo.rollback(:meeting_not_found)
+      end
     end
+    |> Repo.transaction()
+    |> settle(meeting, video_room_attrs)
+  end
+
+  defp settle({:ok, {:attached, updated_meeting}}, _meeting, _attrs) do
+    # Schedule the calendar update only once we have definitively attached the
+    # video room in this call path.
+    unless rides_booking_event?(updated_meeting),
+      do: schedule_calendar_update(updated_meeting)
+
+    {:ok, updated_meeting}
+  end
+
+  defp settle({:ok, {:location_changed, moved_meeting}}, meeting, video_room_attrs) do
+    Logger.info("Meeting changed location while its video room was created; releasing it",
+      meeting_id: moved_meeting.id
+    )
+
+    release_unattached_room(meeting, video_room_attrs)
+    {:ok, moved_meeting}
+  end
+
+  defp settle({:ok, {:meeting_released, released_meeting}}, meeting, video_room_attrs) do
+    Logger.info("Meeting was released while its video room was created; releasing the room",
+      meeting_id: released_meeting.id
+    )
+
+    if releasable?(video_room_attrs, released_meeting, meeting),
+      do: release_unattached_room(meeting, video_room_attrs)
+
+    {:error, :meeting_released}
+  end
+
+  defp settle({:ok, {:calendar_event_replaced, replaced_meeting}}, _meeting, _attrs) do
+    Logger.info(
+      "Booking's calendar event was replaced while its video room was placed on it; placing it again",
+      meeting_id: replaced_meeting.id
+    )
+
+    {:error, :calendar_event_pending}
+  end
+
+  defp settle({:ok, {:already_attached, existing_meeting}}, meeting, video_room_attrs) do
+    release_duplicate(meeting, existing_meeting, video_room_attrs)
+    {:ok, existing_meeting}
+  end
+
+  defp settle({:error, reason} = error, meeting, video_room_attrs) do
+    # The one place a room id is logged in the clear, deliberately. The
+    # write that would have recorded it failed, so the room exists on the
+    # provider and nothing in the database points at it: without the id and
+    # URL here there is no way to find it again and delete it. Everywhere
+    # else the row is reachable by `meeting_id` and the logs carry
+    # `room_ref` instead.
+    Logger.error("Failed to persist video room attachment",
+      meeting_id: meeting.id,
+      reason: LogFormat.reason(reason),
+      orphaned_video_room_id: Map.get(video_room_attrs, :video_room_id),
+      orphaned_meeting_url: Map.get(video_room_attrs, :meeting_url)
+    )
+
+    error
   end
 
   # The room a losing concurrent creator made exists on the provider and
@@ -126,7 +141,7 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   # the booking's own calendar event: a room placed on that event is the
   # event, and releasing it would replace the booking's calendar entry.
   defp release_duplicate(meeting, existing_meeting, video_room_attrs) do
-    if releasable_duplicate?(video_room_attrs, existing_meeting, meeting) do
+    if releasable?(video_room_attrs, existing_meeting, meeting) do
       Logger.info("Video room already attached by a concurrent writer; releasing this one",
         meeting_id: existing_meeting.id
       )
@@ -140,14 +155,14 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     end
   end
 
-  defp releasable_duplicate?(%{video_room_id: room_id}, existing_meeting, meeting)
+  defp releasable?(%{video_room_id: room_id}, existing_meeting, meeting)
        when is_binary(room_id) do
     room_id != existing_meeting.video_room_id and
       not is_event_room(room_id, existing_meeting.provider_event_id) and
       not is_event_room(room_id, meeting.provider_event_id)
   end
 
-  defp releasable_duplicate?(_video_room_attrs, _existing_meeting, _meeting), do: false
+  defp releasable?(_video_room_attrs, _existing_meeting, _meeting), do: false
 
   # A room placed on the booking's own calendar event is already on that
   # event, which the calendar shows with its join link: a Teams meeting, or
@@ -169,7 +184,13 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     end
   end
 
-  defp attach_to_locked(
+  defp attach_to_locked(%MeetingSchema{} = locked_meeting, meeting, video_room_attrs) do
+    if MeetingState.released_status?(locked_meeting.status),
+      do: {:meeting_released, locked_meeting},
+      else: attach_to_standing(locked_meeting, meeting, video_room_attrs)
+  end
+
+  defp attach_to_standing(
          %MeetingSchema{video_room_id: nil, video_integration_id: integration_id} = locked_meeting,
          %MeetingSchema{video_integration_id: integration_id} = meeting,
          video_room_attrs
@@ -190,11 +211,11 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
     end
   end
 
-  defp attach_to_locked(%MeetingSchema{video_room_id: nil} = moved_meeting, _meeting, _attrs),
+  defp attach_to_standing(%MeetingSchema{video_room_id: nil} = moved_meeting, _meeting, _attrs),
     do: {:location_changed, moved_meeting}
 
   # Another worker won the race; keep the existing attachment.
-  defp attach_to_locked(%MeetingSchema{} = already_attached, _meeting, _attrs),
+  defp attach_to_standing(%MeetingSchema{} = already_attached, _meeting, _attrs),
     do: {:already_attached, already_attached}
 
   # The link is a new revision of the calendar entry its email carries, which

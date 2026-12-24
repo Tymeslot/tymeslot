@@ -93,6 +93,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
     {Workers.VideoRoomWorker,
      expected: [
        "Meeting not found",
+       "Meeting cancelled or expired",
        "Meeting already started",
        "Video integration missing",
        "Video integration inactive",
