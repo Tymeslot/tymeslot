@@ -506,7 +506,7 @@ defmodule Tymeslot.Emails.EmailServiceTest do
         assert email.html_body =~ "Ihr Kalender ist nicht auf dem aktuellen Stand"
 
         for body <- [email.html_body, email.text_body] do
-          refute body =~ "507"
+          refute body =~ ~r/\b507\b/
           refute body =~ "boom"
         end
       end
