@@ -206,6 +206,22 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
              meeting |> notices() |> Enum.map(& &1["change"]) |> Enum.sort()
   end
 
+  # The host may have entered the time in between by hand.
+  test "a booking moved away and back is told of each time" do
+    meeting = booked([])
+    first_time = meeting.start_time
+    fail_writes(:refused)
+
+    for hours <- [1, 0, 1], reduce: meeting do
+      meeting ->
+        meeting = move_to(meeting, DateTime.add(first_time, hours, :hour))
+        run("update", meeting)
+        meeting
+    end
+
+    assert [_moved, _moved_again, _moved_back] = notices(meeting)
+  end
+
   # The video room is written by an update of its own, which meets the same
   # calendar.
   test "a new booking refused twice is told once" do
@@ -340,14 +356,18 @@ defmodule Tymeslot.Workers.CalendarEventWorker.ChangeGivenUpTest do
     )
   end
 
-  defp move(meeting, minutes, attrs \\ []) do
-    start_time = DateTime.add(DateTime.utc_now(:second), minutes, :minute)
+  defp move(meeting, minutes, attrs \\ []),
+    do: move_to(meeting, DateTime.add(DateTime.utc_now(:second), minutes, :minute), attrs)
 
-    meeting
-    |> Changeset.change(
-      [start_time: start_time, end_time: DateTime.add(start_time, 30, :minute)] ++ attrs
-    )
-    |> Repo.update!()
+  # As a reschedule does, which makes it a new revision of the calendar entry.
+  defp move_to(meeting, start_time, attrs \\ []) do
+    changes = [
+      start_time: start_time,
+      end_time: DateTime.add(start_time, 30, :minute),
+      ical_sequence: meeting.ical_sequence + 1
+    ]
+
+    meeting |> Changeset.change(changes ++ attrs) |> Repo.update!()
   end
 
   defp fail_writes(reason) do

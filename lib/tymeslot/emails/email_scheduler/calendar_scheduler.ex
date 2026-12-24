@@ -181,8 +181,9 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   survive the job's JSON args and a provider's error can quote credentials or
   addresses that have no place in `oban_jobs`.
 
-  Unique for a day per meeting, for what the owner is asked to do by hand and
-  for the time it is about. Several writes of one booking can fail for the same
+  Unique for a day per meeting, for what the owner is asked to do by hand, for
+  the time it is about and for the booking's revision (`ical_sequence`), which
+  tells a booking moved away and back from one never moved. Several writes of one booking can fail for the same
   reason (its create, then the update adding its video link), and each would
   ask for the event the owner was already told to enter; a later move, or a
   cancellation, asks for something else.
@@ -208,7 +209,16 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   end
 
   defp by_hand(meeting, change) do
-    "#{task(change)} #{DateTime.to_iso8601(meeting.start_time)} #{DateTime.to_iso8601(meeting.end_time)}"
+    Enum.join(
+      [
+        task(change),
+        DateTime.to_iso8601(meeting.start_time),
+        DateTime.to_iso8601(meeting.end_time),
+        "revision",
+        meeting.ical_sequence
+      ],
+      " "
+    )
   end
 
   defp task(:delete), do: "remove"
