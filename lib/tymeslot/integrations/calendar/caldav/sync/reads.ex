@@ -11,8 +11,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.Reads do
   @typedoc """
   The paths of the calendars the server refused while it took the credentials
   (`refused`), and of those it said nothing about, as the sync ended first or
-  met another failure there (`unanswered`). Every other path was read, or is
-  gone.
+  was ended by another failure there (`unanswered`). Every other path was read,
+  or is gone. A calendar whose listing failed in a way that is its own (too
+  large, its events unreadable, a deletion held back, a booking still being
+  looked for) counts as read: the server let it be read.
 
   A refused calendar bookings are written to counts as `unanswered`: its owner
   is asked to choose another, which the sync's result says.
