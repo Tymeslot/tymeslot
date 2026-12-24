@@ -1,10 +1,10 @@
 defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
   @moduledoc """
   The emails telling a host what their calendar did to a booking: that the
-  booking was moved there, outside Tymeslot, or that its calendar event could
-  not be written at all.
+  booking was moved there, outside Tymeslot, that its event is gone while the
+  booking stands, or that its calendar event could not be written at all.
 
-  Both are raised by calendar sync code, which only schedules them
+  All are raised by calendar sync code, which only schedules them
   (`Tymeslot.Emails.EmailScheduler.schedule_external_booking_change/2`,
   `schedule_calendar_sync_error/2`); these handlers send them from the email
   job, so a failed send is retried rather than lost.

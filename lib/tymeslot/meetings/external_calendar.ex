@@ -54,6 +54,13 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :apply_change_to_meeting
 
   @doc """
+  Tells the host, by email, that a meeting's event is gone from their calendar
+  while the booking stands, for a sync that could not learn whether the event
+  was deleted or moved. The meeting itself is not changed.
+  """
+  defdelegate notify_event_missing(meeting), to: ExternalCalendarChanges
+
+  @doc """
   Moves a meeting's end to the one the host gave its provider event, when the
   host lengthened or shortened it without moving its start.
   """

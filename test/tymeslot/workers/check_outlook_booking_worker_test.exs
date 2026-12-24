@@ -3,7 +3,8 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   What becomes of a booking whose Outlook event is reported gone, by a change
   notification or by a delta: cancelled when the event was deleted, kept and
   followed when it was moved to another calendar, which gives it a new id, and
-  looked up again while Graph cannot say.
+  looked up again while Graph cannot say. Where it never says, the booking
+  stands and its host is told, once, that the event is gone.
 
   Only the HTTP client is stubbed, with Graph as this account sees it: `serve/1`
   answers every read from the events each calendar holds.
@@ -101,24 +102,75 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert_kept(ctx.meeting, "new", "own-projects")
       end
 
-      test "leaves the booking alone when Graph refuses the search", ctx do
+      test "keeps the booking and tells the host when Graph refuses the search", ctx do
         serve(%{}, %{"/me/calendars/own-projects/events" => answer(400, "ErrorInvalidRequest")})
         report_gone(ctx)
         assert :ok = check()
 
-        assert_kept(ctx.meeting, "old", "own-default")
+        assert_kept_and_host_told(ctx.meeting, "old", "own-default")
         assert cached(ctx.integration) == nil
       end
 
-      test "leaves the booking alone when its UID is not known", ctx do
+      test "keeps the booking and tells the host when its UID is not known", ctx do
         Repo.delete_all(ProviderCalendarEventSchema)
         serve(%{})
+        report_gone(ctx)
+        assert_kept(ctx.meeting, "old", "own-default")
 
-        assert capture_log(fn -> report_gone(ctx) end) =~ "its UID unknown"
+        assert capture_log(fn -> assert :ok = check() end) =~ "its UID unknown"
+
+        assert_kept_and_host_told(ctx.meeting, "old", "own-default")
+      end
+
+      test "tells nobody when its UID is not known but its id still answers", ctx do
+        Repo.delete_all(ProviderCalendarEventSchema)
+        serve(%{})
+        report_gone(ctx)
+
+        serve(%{"own-default" => [booked("old")]})
+        assert :ok = check()
 
         assert_kept(ctx.meeting, "old", "own-default")
-        refute_enqueued(worker: CheckOutlookBookingWorker)
       end
+    end
+  end
+
+  describe "telling the host of an event Graph refuses to look for" do
+    setup do
+      serve(%{}, %{"/me/calendars/own-projects/events" => answer(400, "ErrorInvalidRequest")})
+      serve_delta([removed("old")])
+      :ok
+    end
+
+    test "happens once when a notification and a delta both report it", ctx do
+      notify(ctx.integration, "old")
+      assert :ok = DeltaSync.fetch_and_apply(ctx.integration)
+      assert [:ok, :ok] = Enum.map(pending(), &perform/1)
+
+      assert_kept_and_host_told(ctx.meeting, "old", "own-default")
+    end
+
+    test "happens once when a delta reports it days after the first check ended", ctx do
+      notify(ctx.integration, "old")
+      assert :ok = check()
+
+      Repo.update_all(from(j in Oban.Job, where: j.worker == ^inspect(EmailWorker)),
+        set: [inserted_at: hours_ago(80)]
+      )
+
+      assert :ok = DeltaSync.fetch_and_apply(ctx.integration)
+      assert :ok = check()
+
+      assert_kept_and_host_told(ctx.meeting, "old", "own-default")
+    end
+
+    test "does not hold up the check when it cannot be queued", ctx do
+      notify(ctx.integration, "old")
+      JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
+      assert :ok = check()
+
+      assert_kept(ctx.meeting, "old", "own-default")
+      assert cached(ctx.integration) == nil
     end
   end
 
@@ -195,7 +247,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       serve(%{}, %{}, ["own-default", "own-projects"])
       assert :ok = feed_check(integration, "in-pats", "ical-pats")
 
-      assert_kept(meeting, "in-pats", "pat-cal")
+      assert_kept_and_host_told(meeting, "in-pats", "pat-cal")
     end
 
     test "does not cancel the booking when the account can write to no calendar", ctx do
@@ -219,15 +271,16 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   end
 
   describe "a lookup that only ever fails for the moment" do
-    test "is given up after three days, and the booking left alone", ctx do
+    test "is given up after three days, the booking kept and the host told", ctx do
       serve(%{}, %{"/me/calendars" => answer(503, "ServiceUnavailable")})
       notify(ctx.integration, "old")
 
       assert {:snooze, 3600} = check(attempt: 60, inserted_at: hours_ago(71))
       assert cached(ctx.integration) == {"own-default", "old"}
+      assert_kept(ctx.meeting, "old", "own-default")
 
       assert :ok = check(attempt: 60, inserted_at: hours_ago(73))
-      assert_kept(ctx.meeting, "old", "own-default")
+      assert_kept_and_host_told(ctx.meeting, "old", "own-default")
       assert cached(ctx.integration) == nil
     end
   end
@@ -241,7 +294,10 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
       notify(ctx.integration, "new")
       assert cached(ctx.integration) == {"own-default", "new"}
 
-      capture_log(fn -> notify(ctx.integration, "old") end)
+      # The check queued when the row changed hands knows the UID. The report,
+      # for which it is no longer to be had, leaves the event to that check.
+      notify(ctx.integration, "old")
+      assert [%{args: %{"uid" => @uid}}] = pending()
       assert :ok = check()
 
       assert_kept(ctx.meeting, "new", "own-projects")
@@ -341,7 +397,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     notify(ctx.integration, "old")
     assert :ok = check()
 
-    assert_kept(ctx.meeting, "old", "own-default")
+    assert_kept_and_host_told(ctx.meeting, "old", "own-default")
   end
 
   test "an event that answers again keeps its booking and its row", ctx do
@@ -559,13 +615,27 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
   end
 
   defp assert_kept(meeting, event_id, calendar_path) do
+    assert_stands(meeting, event_id, calendar_path)
+    refute_enqueued(worker: EmailWorker)
+  end
+
+  defp assert_kept_and_host_told(meeting, event_id, calendar_path) do
+    assert_stands(meeting, event_id, calendar_path)
+    assert [%{args: args}] = all_enqueued(worker: EmailWorker)
+
+    assert args == %{
+             "action" => "send_external_booking_change",
+             "meeting_id" => meeting.id,
+             "discrepancy" => "deleted"
+           }
+  end
+
+  defp assert_stands(meeting, event_id, calendar_path) do
     assert %{
              status: :confirmed,
              calendar_sync_status: nil,
              provider_event_id: ^event_id,
              calendar_path: ^calendar_path
            } = Repo.reload!(meeting)
-
-    refute_enqueued(worker: EmailWorker)
   end
 end

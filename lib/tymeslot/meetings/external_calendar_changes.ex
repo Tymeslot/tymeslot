@@ -8,8 +8,9 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   This module owns the meeting-side consequences: updating the
   `calendar_sync_status`, auto-cancelling the meeting on external deletion
   (with status revert if cancellation fails, so the next sync retries the
-  whole operation), notifying the host about external modifications, and
-  clearing that flag again once the two sides agree.
+  whole operation), notifying the host about external modifications and about
+  a missing event that could not be proved deleted, and clearing the
+  modification flag again once the two sides agree.
 
   Detection of changes stays in the Calendar context — this module never
   talks to calendar providers or the event cache.
@@ -23,6 +24,7 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings.MeetingCalendarQueries
+  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Validation.Constraints
@@ -75,6 +77,29 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   @spec apply_change_to_meeting(Meeting.t(), signal()) :: :ok | {:error, term()}
   def apply_change_to_meeting(%Meeting{} = meeting, signal) do
     apply_status_change(meeting, status_for(signal), signal, nil)
+  end
+
+  @doc """
+  Tells the host that `meeting`'s event is gone from their calendar while the
+  booking stands, for a sync that could not learn whether the event was
+  deleted or moved: only the host can say whether the meeting is off.
+
+  The meeting is read again first, since the lookups take time: one
+  cancelled, over, or awaiting a new time by now needs no notice. Nothing is
+  written to it. One event may be reported missing more than once; the
+  scheduler sends one email for all of them. A notice that cannot be scheduled
+  is logged there and changes nothing for the caller, so this always answers
+  `:ok`.
+  """
+  @spec notify_event_missing(Meeting.t()) :: :ok
+  def notify_event_missing(%Meeting{id: meeting_id}) do
+    with {:ok, meeting} <- MeetingQueries.get_meeting(meeting_id),
+         true <- MeetingState.expects_calendar_event?(meeting),
+         false <- slot_elapsed?(meeting) do
+      notify_host(meeting, :deleted)
+    else
+      _gone_over_or_expecting_no_event -> :ok
+    end
   end
 
   @doc """

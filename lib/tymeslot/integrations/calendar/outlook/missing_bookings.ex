@@ -28,7 +28,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   A booking is cancelled only when its event's id is gone, every calendar the
   account can write to answered that it has no event with the UID, and the
   booking's own calendar is still one the account reaches. Anything else
-  leaves the booking alone: see `Shared.CancellationCheck`.
+  leaves the booking standing: see `Shared.CancellationCheck`. Where that is
+  final, because Graph refuses to say, the event's UID is not known or only a
+  guest's copy is left, the host is emailed that the event is gone, to cancel
+  the booking if the meeting is off. Two reports of one event, a notification
+  and a delta say, are two checks, but one email
+  (`EmailScheduler.schedule_external_booking_change/2`).
   """
 
   require Logger
@@ -55,17 +60,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   """
   @type cause :: FeedHoldings.writer() | :replaced
 
-  @typedoc "An event to look for."
-  @type missing :: %{event_id: String.t(), uid: String.t(), cause: cause()}
+  @typedoc "An event to look for, by its id alone when its UID is not known."
+  @type missing :: %{event_id: String.t(), uid: String.t() | nil, cause: cause()}
 
   # The names a booking calendar has when it is the account's default one.
   @own_default [nil, "", "primary", "default"]
 
   @doc """
   Queues a check for each of `removals`, reported by `writer`, whose event a
-  live booking is linked to, and answers the others. A booking whose event's
-  UID is not known cannot be told moved from deleted: it is left alone, and
-  its removal is among those answered.
+  live booking is linked to, and answers the others. An event whose UID is not
+  known cannot be told moved from deleted: its check only asks whether its id
+  is gone, for the host to be told, and its removal is among those answered.
   """
   @spec hold_back(CalendarIntegrationSchema.t(), FeedHoldings.writer(), [FeedHoldings.removal()]) ::
           {:ok, [FeedHoldings.removal()]} | {:error, term()}
@@ -75,14 +80,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     uids = known_uids(integration, booked)
     {known, unknown} = Enum.split_with(booked, &is_map_key(uids, &1.provider_event_id))
 
-    for %{provider_event_id: event_id} <- unknown do
-      Logger.warning("A booking's Outlook event is gone and its UID unknown; leaving it booked",
-        calendar_integration_id: integration.id,
-        meeting_id: bookings[event_id].id
-      )
-    end
-
-    checks = Enum.map(known, &{&1.provider_event_id, uids[&1.provider_event_id]})
+    checks = Enum.map(known ++ unknown, &{&1.provider_event_id, uids[&1.provider_event_id]})
     with :ok <- queue(integration, checks, writer), do: {:ok, others ++ unknown}
   end
 
@@ -156,7 +154,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   @doc """
   Looks up the event `missing` names and settles the booking linked to it:
   cancelled when the event is gone, pointed at the event's new id and calendar
-  when it was moved, and left alone when Graph refuses to say.
+  when it was moved, and left standing, its host told, when Graph refuses to
+  say.
 
   `{:unanswered, reason}`, with nothing changed, when the lookup failed for the
   moment; with `last?: true` that counts as a refusal. `{:error, reason}` when
@@ -247,6 +246,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
     end
   end
 
+  # The id is gone, and there is no UID to search the other calendars by.
+  defp settle({:error, :unconfirmed}, integration, meeting, %{uid: nil} = missing, _last?) do
+    Logger.warning("A booking's Outlook event is gone and its UID unknown; leaving it booked",
+      calendar_integration_id: integration.id,
+      meeting_id: meeting.id
+    )
+
+    leave_booked(integration, meeting, missing)
+  end
+
   defp settle(failure, integration, meeting, missing, last?) do
     reason = failure_reason(failure)
 
@@ -267,8 +276,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
         error: LogFormat.reason(reason)
       )
 
-      drop_row(integration, missing)
+      leave_booked(integration, meeting, missing)
     end
+  end
+
+  defp leave_booked(integration, meeting, missing) do
+    with :ok <- drop_row(integration, missing),
+         do: ExternalCalendar.notify_event_missing(meeting)
   end
 
   defp failure_reason({:error, reason, _message}), do: reason
@@ -290,6 +304,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
         calendar_integration_id: integration.id,
         meeting_id: meeting.id
       )
+
+      ExternalCalendar.notify_event_missing(meeting)
     else
       record_move(integration, meeting, raw, calendar_id)
     end

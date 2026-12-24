@@ -8,7 +8,7 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   snoozing: it says nothing about the integration's sync, so it is neither a
   failed job nor recorded against the integration's health. Once the check is
   `@give_up_after_hours` old the next failed lookup is its last, and the
-  booking is left as it is.
+  booking stands, its host told that the event is gone.
   """
 
   use Oban.Worker,
@@ -42,7 +42,18 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason), do: reason == @integration_gone
 
-  @doc "Queues a check of the event `missing` names, unless one is waiting to run."
+  # A check that knows the event's UID settles what one without it can only
+  # report, so one without stands back for any other of the same event.
+  @unique_without_uid [
+    period: :infinity,
+    keys: [:calendar_integration_id, :event_id],
+    states: [:available, :scheduled, :executing, :retryable]
+  ]
+
+  @doc """
+  Queues a check of the event `missing` names, unless one is waiting to run.
+  Without a UID, any check of the event still to finish is enough.
+  """
   @spec enqueue(pos_integer(), MissingBookings.missing()) ::
           {:ok, Oban.Job.t()} | {:error, term()}
   def enqueue(integration_id, %{event_id: event_id, uid: uid, cause: cause}) do
@@ -55,9 +66,12 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorker do
       "cause" => cause,
       "calendar_id" => calendar_id
     }
-    |> new(schedule_in: @settle_seconds)
+    |> new([schedule_in: @settle_seconds] ++ unique(uid))
     |> Oban.insert()
   end
+
+  defp unique(nil), do: [unique: @unique_without_uid]
+  defp unique(_uid), do: []
 
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"calendar_integration_id" => integration_id} = args} = job) do
