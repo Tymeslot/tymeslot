@@ -316,6 +316,9 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   reschedule, whose previous time is no longer known. Not unique: every move
   is its own notice.
 
+  The notice says all a confirmation would, so one still waiting to be sent is
+  deleted: it would otherwise go out as well, if it woke first.
+
   The job also carries the time `meeting` moved to and the status the move
   left it in, so a notice overtaken by a later move, a cancellation or a
   pending reschedule request is dropped rather than sent with times it never
@@ -329,18 +332,22 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
           keyword()
         ) :: :ok | {:error, term()}
   def schedule_reschedule_emails(meeting, original, opts \\ []) do
-    %{
-      "action" => "send_reschedule_emails",
-      "meeting_id" => meeting.id,
-      "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
-      "status" => Atom.to_string(meeting.status)
-    }
-    |> maybe_put_original(original)
-    |> maybe_put_moved_by(Keyword.get(opts, :moved_by))
-    |> maybe_put_acted_by(Keyword.get(opts, :acted_by))
-    |> EmailWorker.new(queue: :emails, priority: 0)
-    |> Helpers.insert(meeting_id: meeting.id)
-    |> Helpers.ok()
+    job =
+      %{
+        "action" => "send_reschedule_emails",
+        "meeting_id" => meeting.id,
+        "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
+        "status" => Atom.to_string(meeting.status)
+      }
+      |> maybe_put_original(original)
+      |> maybe_put_moved_by(Keyword.get(opts, :moved_by))
+      |> maybe_put_acted_by(Keyword.get(opts, :acted_by))
+      |> EmailWorker.new(queue: :emails, priority: 0)
+
+    with {:ok, _scheduled} <- Helpers.insert(job, meeting_id: meeting.id) do
+      EmailJobQueries.delete_jobs_by_action("send_confirmation_emails", meeting.id)
+      :ok
+    end
   end
 
   defp maybe_put_moved_by(args, :host), do: Map.put(args, "moved_by", "host")

@@ -44,9 +44,10 @@ defmodule Tymeslot.Notifications.Events do
   the new time still gets the invitee their emails and reminders. To the
   integration channels that booking is not new, so webhooks, Telegram and
   Slack receive `meeting.rescheduled` for it instead, and `meeting.created`
-  fires once per meeting across its whole life. The emails are the same either
-  way: the confirmation is suppressed by its sent flags, and
-  `Tymeslot.Meetings.Approval` sends the reschedule notice itself.
+  fires once per meeting across its whole life. Nor is it confirmed a second
+  time: only its reminders are scheduled here, and
+  `Tymeslot.Meetings.Approval` sends the reschedule notice, which stands in
+  for a confirmation that had not gone out.
   """
   @spec meeting_created(term()) :: {:ok, term()} | {:error, term()}
   def meeting_created(meeting) do
@@ -105,7 +106,8 @@ defmodule Tymeslot.Notifications.Events do
 
     case MeetingDeliveryQueries.claim_announcement(Map.get(meeting, :id)) do
       {:ok, :first_announcement} -> announce_meeting_created(meeting, created, emails?)
-      {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, emails?)
+      # The reschedule notice tells its people (`meeting_created/1`).
+      {:ok, :re_announcement} -> announce_meeting_created(meeting, :meeting_rescheduled, false)
       :already_announced -> {already_announced(meeting), []}
     end
   end

@@ -13,8 +13,9 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
       moved from is gone by then, so these notices carry the new time alone.
 
   A notice also stands in for a confirmation that had not gone out when the
-  booking moved, and records it as sent: it says all the confirmation would,
-  which must not follow it.
+  booking moved: it says all the confirmation would, so scheduling it deletes
+  one still waiting (`EmailScheduler.schedule_reschedule_emails/3`), and
+  sending it records the booking as confirmed, so that none follows.
 
   Each copy is claimed on the job (`DeliveryClaims`), as for a cancellation:
   the organiser's and the attendee's (`ParticipantLegs`) and each guest's,
