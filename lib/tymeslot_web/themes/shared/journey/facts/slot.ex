@@ -202,7 +202,11 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Slot do
            CalendarHelpers.selection_out_of_window?(Map.put(socket.assigns, :selected_date, date)) do
       socket
       |> CalendarHelpers.anchor_on(day)
-      |> assign(month_availability_map: nil, availability_status: :not_loaded)
+      |> assign(
+        month_availability_map: nil,
+        month_availability_error: nil,
+        availability_status: :not_loaded
+      )
       |> AvailabilityHelpers.fetch_month_availability_async()
     else
       _same_month_or_unbookable -> socket

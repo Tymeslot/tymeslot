@@ -1031,3 +1031,18 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr ""
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr ""

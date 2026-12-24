@@ -64,15 +64,24 @@ defmodule Tymeslot.Webhooks.ChannelChangedTest do
       webhook = new_webhook(user)
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}
 
-      assert {:ok, %{is_active: false}} = Webhooks.toggle_webhook(user.id, webhook.id)
+      assert {:ok, %{is_active: false}} = Webhooks.set_webhook_active(user.id, webhook.id, false)
 
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                        %{channel: :webhook, change: :disabled, reason: :none}}
 
-      assert {:ok, %{is_active: true}} = Webhooks.toggle_webhook(user.id, webhook.id)
+      assert {:ok, %{is_active: true}} = Webhooks.set_webhook_active(user.id, webhook.id, true)
 
       assert_received {[:tymeslot, :automation, :channel_changed], ^ref, %{count: 1},
                        %{channel: :webhook, change: :connected, reason: :none}}
+    end
+
+    test "asking for the state it is in already reports nothing", %{user: user, ref: ref} do
+      webhook = new_webhook(user)
+      assert_received {[:tymeslot, :automation, :channel_changed], ^ref, _, %{change: :connected}}
+
+      assert {:ok, %{is_active: true}} = Webhooks.set_webhook_active(user.id, webhook.id, true)
+
+      refute_received {[:tymeslot, :automation, :channel_changed], ^ref, _, _}
     end
 
     test "deleting a webhook is removed", %{user: user, ref: ref} do

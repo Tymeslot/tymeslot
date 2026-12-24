@@ -192,7 +192,7 @@ defmodule Tymeslot.Bookings.NotificationFanoutIntegrationTest do
       assert {:ok, meeting} = Create.execute(params, form_data(), with_video_room: true)
 
       # A room that cannot be created must not cost the subscriber the booking.
-      {:ok, _inactive} = VideoIntegrationQueries.toggle_active(ctx.video_integration)
+      {:ok, _inactive} = VideoIntegrationQueries.set_active(ctx.video_integration, false)
 
       assert {:discard, _reason} =
                perform_job(

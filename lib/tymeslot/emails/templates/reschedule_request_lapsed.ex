@@ -2,7 +2,8 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
   @moduledoc """
   Tells an attendee that the host's request to pick a new time has lapsed
   unanswered (`Tymeslot.Bookings.RescheduleRequestExpiry`), so nothing is
-  booked any more, and points them at the host's booking page to book again.
+  booked any more, and points them at the page to book it again from
+  (`Tymeslot.BookingPages.rebooking_address/2`).
 
   Rendered from the meeting as its recipient sees it
   (`Tymeslot.Meetings.Recipient.as_seen_by/2`), so a group participant gets
@@ -14,9 +15,9 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
 
   import Swoosh.Email
 
+  alias Tymeslot.BookingPages
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.AttendeeView
-  alias Tymeslot.Meetings.MeetingLinks
 
   alias Tymeslot.Emails.Shared.{
     BookingRequestLocation,
@@ -35,6 +36,8 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
 
   alias Tymeslot.Meetings.CalendarText.IcsGenerator
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Profiles
+  alias Tymeslot.Utils.UrlBuilder
 
   use Gettext, backend: TymeslotWeb.Gettext
   use TymeslotWeb.Gettext.Audience, :guest
@@ -45,7 +48,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
   def render(%Meeting{} = meeting) do
     report_url = ReportLine.for_host(meeting.organizer_user_id, meeting: meeting.uid)
     locale = RecipientLocale.attendee_locale(meeting)
-    booking_page_url = MeetingLinks.booking_page_url(meeting)
+    booking_page_url = booking_page_url(meeting)
 
     Gettext.with_locale(TymeslotWeb.Gettext, locale, fn ->
       # The stored title and texts are in the organiser's language; the
@@ -103,6 +106,22 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestLapsed do
       |> ReportLine.put_text(report_url)
       |> attachment(cancellation_ics(meeting, locale))
     end)
+  end
+
+  # The application's root for a host without a username.
+  defp booking_page_url(meeting) do
+    meeting
+    |> BookingPages.rebooking_address(organizer_profile(meeting))
+    |> UrlBuilder.booking_url()
+  end
+
+  defp organizer_profile(%{organizer_user_id: nil}), do: nil
+
+  defp organizer_profile(%{organizer_user_id: user_id}) do
+    case Profiles.get_profile_by_user_id(user_id) do
+      {:ok, profile} -> profile
+      {:error, :not_found} -> nil
+    end
   end
 
   defp headline, do: dgettext("emails_booking_requests", "Reschedule Request Lapsed")

@@ -468,8 +468,9 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     with {:error, reason} <- BookingDelivery.prepare(details), do: {:error, {:sender, reason}}
   end
 
-  # A job that carries the event as the update left it describes that: it
-  # was sent for a write to a whole series, whose cached rows are gone.
+  # A job that carries the event as the update left it describes that: it was
+  # sent for a write that drops the event's cached row, one to a whole series
+  # or a move to another calendar.
   defp updated_event(%{"event" => %{} = snapshot}, _integration_id, _event_uid),
     do: CalendarEventDetails.snapshot_event(snapshot)
 

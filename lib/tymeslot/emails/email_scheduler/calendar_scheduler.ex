@@ -91,9 +91,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   `event`, the event as the update left it (string keys, ISO 8601 values),
   makes the job carry everything it says, like an invitation: the handler
   describes that instead of reading the cached event, which a write to a
-  whole series drops. Such a job is sent at once and never coalesced, since
-  the organiser confirmed that one change; `series` (`:following` or `:all`)
-  says how much of the series it changed. `ical_uid` and `other_entries`
+  whole series or a move to another calendar drops. Such a job is sent at
+  once and never coalesced, since the organiser confirmed that one change;
+  `series` (`:following` or `:all`) says how much of a series it changed,
+  and is left out for one event. `ical_uid` and `other_entries`
   are as on `schedule_calendar_invitation/1`.
 
   `event_description` is given for an Exchange event only: its notes, which
@@ -192,6 +193,8 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
 
   defp snapshot_args(%{event: %{} = event, series: series}) when series in [:following, :all],
     do: %{"event" => event, "series" => Atom.to_string(series)}
+
+  defp snapshot_args(%{event: %{} = event}), do: %{"event" => event}
 
   defp snapshot_args(_params), do: %{}
 

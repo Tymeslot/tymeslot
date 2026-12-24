@@ -199,8 +199,10 @@ defmodule TymeslotWeb.Dashboard.Automation.WebhookEventHandlers do
 
   @spec handle_toggle(map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_toggle(%{"id" => id}, socket) do
-    case Webhooks.toggle_webhook(socket.assigns.current_user.id, AutomationHelpers.parse_id(id)) do
+  def handle_toggle(%{"id" => id, "active" => active}, socket) when active in ["true", "false"] do
+    user_id = socket.assigns.current_user.id
+
+    case Webhooks.set_webhook_active(user_id, AutomationHelpers.parse_id(id), active == "true") do
       {:ok, _result} ->
         Flash.info(dgettext("dashboard_automation", "Webhook status updated"))
         {:noreply, AutomationHelpers.load_webhooks(socket)}

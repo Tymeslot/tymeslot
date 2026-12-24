@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 import { agendaGroups, lensEvents } from "../../calendar/agenda.js";
 import { renderAgenda, renderAgendaDay } from "../../calendar/render_agenda.js";
 import { normaliseEvent, parseWall } from "../../calendar/time.js";
+import { nameHoldsText } from "./accessible_name.js";
 
 const strings = {
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -75,7 +76,7 @@ test("rows carry the request flag, the free outline and an accessible name", () 
   const request = holder.querySelector('[data-event-id="booking-4"]');
   expect(request.classList.contains("is-request")).toBe(true);
   expect(request.querySelector(".cal-agenda-flag").textContent).toBe("Request");
-  expect(request.getAttribute("aria-label")).toBe("Anna Kowalski · Intro call, request waiting for your answer, Fri 16 Oct, 09:00–09:30");
+  expect(request.getAttribute("aria-label")).toBe("09:00–09:30, Anna Kowalski · Intro call, request waiting for your answer, Fri 16 Oct");
   expect(holder.querySelector('[data-event-id="event-5"]').classList.contains("is-free")).toBe(true);
   expect(holder.querySelector('[data-event-id="event-5"]').getAttribute("aria-label")).toContain("shown as free");
 });
@@ -152,4 +153,11 @@ test("the bookings lens keeps the events made in Tymeslot too", () => {
   const made = ev("event-8", "Intro call", "2026-10-15T10:00", "2026-10-15T10:30", { tymeslot: true });
   const synced = ev("event-9", "Lunch", "2026-10-15T12:00", "2026-10-15T13:00", { tymeslot: false });
   expect(lensEvents([...events, made, synced], "bookings").map((e) => e.id)).toEqual(["booking-4", "event-8"]);
+});
+
+// A request also shows its flag, which the name says in words of its own.
+test("a plain row's name holds its time and title as they are shown", () => {
+  const rows = [...draw().querySelectorAll("button[data-event-id]:not(.is-request)")];
+  expect(rows.length).toBeGreaterThan(3);
+  expect(rows.filter((row) => !nameHoldsText(row))).toEqual([]);
 });

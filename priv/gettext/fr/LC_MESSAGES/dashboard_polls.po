@@ -1031,3 +1031,18 @@ msgstr "Quitter sans enregistrer ?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Vos modifications de ce sondage ne sont pas encore enregistrées. Si vous quittez maintenant, elles seront perdues."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Vérification des conflits dans votre agenda toujours en cours…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Votre agenda n’a pas pu être vérifié : les conflits ne sont donc pas signalés."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Votre agenda n’a pas pu être vérifié : ce créneau chevauche peut-être un événement qui y figure."

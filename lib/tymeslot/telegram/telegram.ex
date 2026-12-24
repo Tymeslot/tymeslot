@@ -158,15 +158,25 @@ defmodule Tymeslot.Telegram do
     end
   end
 
-  @spec toggle_integration(TelegramIntegrationSchema.t()) ::
+  @doc """
+  Pauses or resumes an integration. One already in the state asked for is
+  returned as it is, with nothing written or reported.
+  """
+  @spec set_integration_active(TelegramIntegrationSchema.t(), boolean()) ::
           {:ok, TelegramIntegrationSchema.t()}
           | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
-  def toggle_integration(%TelegramIntegrationSchema{} = integration) do
+  def set_integration_active(
+        %TelegramIntegrationSchema{is_active: active?} = integration,
+        active?
+      ),
+      do: {:ok, integration}
+
+  def set_integration_active(%TelegramIntegrationSchema{} = integration, active?) do
     status = TelegramIntegrationSchema.derive_status(integration).status
 
     if status in [:active, :paused] do
       with :ok <- Features.check_access(integration.user_id, :automations_allowed) do
-        integration |> TelegramQueries.toggle_integration() |> ChannelReport.state()
+        integration |> TelegramQueries.set_active(active?) |> ChannelReport.state()
       end
     else
       {:error, :invalid_state}

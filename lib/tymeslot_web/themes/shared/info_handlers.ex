@@ -29,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.LiveHelpers.Mount
   alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PaymentReturnComponents
   alias TymeslotWeb.Themes.Shared.VerificationResend
@@ -211,11 +212,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_availability_ok(socket, ref, availability_map) do
     Process.demonitor(ref, [:flush])
-    finalize_availability_task(socket, ref, :loaded, availability_map)
+    finalize_availability_task(socket, ref, :loaded, availability_map, & &1)
   end
 
   @doc """
   Handles month availability fetch completion (error).
+
+  The page keeps what to tell the visitor in `:month_availability_error`,
+  worded as a failed day is, so a calendar only its host can reconnect is not
+  passed off as a slow one.
 
   There is no crash counterpart: the fetch runs in a *linked* task, so a
   task that raises takes the LiveView with it and never delivers a
@@ -229,22 +234,28 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
     # A visitor past the read limit (`SlotReads`) is no fault to log, and a
     # script would write a line per click.
-    finalize_availability_task(socket, ref, :error, nil, fn ->
+    finalize_availability_task(socket, ref, :error, nil, fn socket ->
       if reason != :rate_limited,
         do: Logger.warning("Month availability fetch failed", reason: LogFormat.reason(reason))
+
+      assign(
+        socket,
+        :month_availability_error,
+        SlotFetchingHandlerComponent.slot_fetch_error_message(socket, reason)
+      )
     end)
   end
 
   # Applies the terminal availability-task state, but only for the *current*
   # task ref — a stale ref (the user moved on before the fetch finished) is a
-  # no-op. `on_active` runs only when the ref matches, so an error warning is
-  # never emitted for a superseded fetch.
-  defp finalize_availability_task(socket, ref, status, map, on_active \\ fn -> :ok end) do
+  # no-op. `on_active` is given the socket only when the ref matches, so a
+  # superseded fetch neither logs a warning nor leaves an error on the page.
+  defp finalize_availability_task(socket, ref, status, map, on_active) do
     if ref == socket.assigns[:availability_task_ref] do
-      on_active.()
-
       socket =
         socket
+        |> assign(:month_availability_error, nil)
+        |> on_active.()
         |> assign(:month_availability_map, map)
         |> assign(:availability_status, status)
         |> assign(:availability_task, nil)
@@ -637,6 +648,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   The same message ends the wait for a payment that did go through but could
   book nothing (the booking had started, say) and is refunded, so the flash
   says which it was.
+
+  A page that found the wait again after a reconnect (`PaymentWait`) has not
+  been through the steps before it, so it arrives on the choices its URL kept
+  (`LiveHelpers.Mount.arrive/2`).
   """
   @spec handle_payment_expired(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -644,6 +659,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
     case socket.assigns do
       %{current_state: :awaiting_payment, awaiting_payment_meeting: %{} = meeting} ->
         payment = awaited_payment(socket.assigns[:awaiting_payment_hold], meeting)
+        resumed_params = socket.assigns[:resumed_payment_params]
 
         socket =
           socket
@@ -651,12 +667,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           |> assign(:submission_processed, false)
           |> put_flash(:error, payment_ended_text(payment))
 
-        {:noreply,
-         Runtime.transition_to(
-           socket,
-           Progress.moment_for(socket.assigns.journey, :attendee),
-           %{}
-         )}
+        {:noreply, return_to_attendee(socket, resumed_params)}
 
       # As with `:paid`, only the wait ends on an expiry: a broadcast repeated
       # once the page has moved on (a later booking, its confirmation) moves
@@ -675,6 +686,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp payment_ended_text(_unpaid),
     do: dgettext("booking", "Payment was cancelled. Please try booking again.")
+
+  defp return_to_attendee(socket, nil) do
+    Runtime.transition_to(
+      socket,
+      Progress.moment_for(socket.assigns.journey, :attendee),
+      %{}
+    )
+  end
+
+  defp return_to_attendee(socket, resumed_params), do: Mount.arrive(socket, resumed_params)
 
   @doc """
   Ignores a message the scheduling LiveView has no clause for.

@@ -308,6 +308,17 @@ defmodule Tymeslot.AgendaTest do
       assert Day.empty?(Agenda.day_agenda(user, "Etc/UTC"))
     end
 
+    test "a declined invitation is left out, so the next real appointment is the headline",
+         %{user: user, tomorrow: tomorrow} do
+      external_event(user, at(tomorrow, ~T[09:00:00]), summary: "Declined", status: "declined")
+      external_event(user, at(tomorrow, ~T[12:00:00]), summary: "Real")
+
+      day = Agenda.day_agenda(user, "Etc/UTC")
+
+      assert day.next.title == "Real"
+      assert titles(day) == ["Real"]
+    end
+
     test "excludes pending and cancelled bookings", %{user: user, tomorrow: tomorrow} do
       booking(user, at(tomorrow, ~T[12:00:00]), title: "Pending", status: :pending)
       booking(user, at(tomorrow, ~T[13:00:00]), title: "Cancelled", status: :cancelled)

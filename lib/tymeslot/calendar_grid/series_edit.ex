@@ -135,6 +135,7 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventEdit
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -485,6 +486,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   # write left it (`SeriesCarry`), for the sync to find.
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
     carried = SeriesCarry.plan(user_id, stored, write)
+
+    GuestUpdate.send_held_in_series(stored)
 
     with {:ok, address} <- Occurrence.series_address(stored),
          do: EventDeletion.delete_series_rows(integration_id, address)

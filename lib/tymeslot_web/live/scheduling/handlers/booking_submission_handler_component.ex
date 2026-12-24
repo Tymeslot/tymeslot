@@ -62,6 +62,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PaymentWait
   alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -626,6 +627,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> assign(:submitting, false)
       |> assign(:awaiting_payment_meeting, meeting)
       |> assign(:awaiting_payment_checkout_url, url)
+      |> PaymentWait.start()
       |> assign(:custom_fields_snapshot, Map.get(sanitized_params, "custom_fields_snapshot", []))
       |> assign(:custom_field_answers, Map.get(sanitized_params, "custom_field_answers", %{}))
       |> assign(:guest_emails, socket.assigns[:guest_emails] || [])

@@ -18,6 +18,25 @@
   .cal-skeleton-col:nth-child(n + 4) {
     display: none;
   }
+
+  /* The day headings, and the button that folds the night away again, are a
+     full 44px for a finger; the skeleton leaves the headings' room. The
+     folded strip itself is sized by the script (metricsFor in viewport.js). */
+  .cal-head {
+    height: 44px;
+  }
+
+  .cal-dayhead {
+    padding-top: 10px;
+  }
+
+  .cal-skeleton {
+    padding-top: 44px;
+  }
+
+  .cal-night.is-open {
+    height: 44px;
+  }
 }
 
 @media (width < 40rem) {

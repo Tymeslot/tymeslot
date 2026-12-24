@@ -208,9 +208,10 @@ defmodule TymeslotWeb.Dashboard.VideoSettingsComponent do
     end)
   end
 
-  def handle_event("toggle_integration", %{"id" => id}, socket) do
+  def handle_event("toggle_integration", %{"id" => id, "active" => active}, socket)
+      when active in ["true", "false"] do
     with_integration_write(socket, id, fn user_id, integration_id ->
-      case Video.toggle_integration(user_id, integration_id) do
+      case Video.set_integration_active(user_id, integration_id, active == "true") do
         {:ok, _result} ->
           Flash.info(dgettext("dashboard_video", "Integration status updated"))
           notify_parent({:integration_updated, :video})

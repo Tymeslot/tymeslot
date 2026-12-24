@@ -139,22 +139,22 @@ defmodule Tymeslot.TelegramTest do
     end
   end
 
-  describe "toggle_integration/1" do
-    test "toggles active to paused" do
+  describe "set_integration_active/2" do
+    test "switches an active integration off" do
       integration = insert(:telegram_integration, is_active: true)
-      assert {:ok, toggled} = Telegram.toggle_integration(integration)
+      assert {:ok, toggled} = Telegram.set_integration_active(integration, false)
       assert toggled.is_active == false
     end
 
-    test "toggles paused to active" do
+    test "switches a paused integration on" do
       integration = insert(:telegram_integration, is_active: false)
-      assert {:ok, toggled} = Telegram.toggle_integration(integration)
+      assert {:ok, toggled} = Telegram.set_integration_active(integration, true)
       assert toggled.is_active == true
     end
 
     test "returns error for pending_link state" do
       integration = insert(:telegram_integration, chat_id: nil)
-      assert {:error, :invalid_state} = Telegram.toggle_integration(integration)
+      assert {:error, :invalid_state} = Telegram.set_integration_active(integration, false)
     end
   end
 

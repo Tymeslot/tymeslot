@@ -75,7 +75,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PeriodLabels do
   @doc """
   What the phone header shows, on one line at 360px: `short_title/4` with
   a range's words given way to a dash ("19 – 21 Oct", "30 Oct – 1 Nov").
-  The header's accessible name keeps `short_title/4`.
+  The header's accessible name starts with the same text.
   """
   @spec compact_title(Period.view(), Date.t(), [Date.t()], String.t()) :: String.t()
   def compact_title(view, date, days, locale) when view in [:day, :month, :agenda],

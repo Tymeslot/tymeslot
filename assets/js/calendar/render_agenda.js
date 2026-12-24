@@ -54,11 +54,11 @@ function row(item, day, { strings, timeFormat, now }) {
   const time = timeText(item, strings, timeFormat);
   const flag = requestFlag(e, strings);
   const classes = ["cal-agenda-row", ...statusClasses(e, now)].join(" ");
-  const label = [e.title, flag && requestAria(e, strings), dateLabel(day, strings), time, ...statusNotes(e, strings, now)].filter(Boolean).join(", ");
+  const label = [time, e.title, flag && requestAria(e, strings), dateLabel(day, strings), ...statusNotes(e, strings, now)].filter(Boolean).join(", ");
   return (
     `<button type="button" class="${classes}" data-event-id="${escapeHtml(e.id)}" aria-label="${escapeHtml(label)}" style="--cal-ev:${colour(e.colour)}">` +
-    `<span class="cal-agenda-time">${escapeHtml(time)}</span>` +
-    `<span class="cal-agenda-swatch" aria-hidden="true"></span>` +
+    `<span class="cal-agenda-time">${escapeHtml(time)}</span> ` +
+    `<span class="cal-agenda-swatch" aria-hidden="true"></span> ` +
     `<span class="cal-agenda-title">${flag ? `<span class="cal-agenda-flag">${escapeHtml(flag)}</span> ` : ""}${escapeHtml(e.title)}</span>` +
     `<span class="cal-agenda-status" aria-hidden="true">${repliesDot(e)}${e.locked ? (strings.icons?.lock ?? "") : ""}${attentionDot(e)}</span>` +
     `</button>`

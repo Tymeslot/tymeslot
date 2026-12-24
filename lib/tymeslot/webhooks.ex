@@ -143,7 +143,8 @@ defmodule Tymeslot.Webhooks do
   defp report_removed(result), do: result
 
   @doc """
-  Pauses or resumes one of `user_id`'s webhooks.
+  Pauses or resumes one of `user_id`'s webhooks. One already in the state
+  asked for is returned as it is, with nothing written or reported.
 
   Re-enabling a webhook that was auto-disabled (i.e. `disabled_at` is set)
   resets the failure bookkeeping (`failure_count`, `disabled_at`,
@@ -151,22 +152,24 @@ defmodule Tymeslot.Webhooks do
   the auto-disable threshold, the very next failed delivery would disable the
   webhook again.
   """
-  @spec toggle_webhook(integer(), integer()) ::
+  @spec set_webhook_active(integer(), integer(), boolean()) ::
           {:ok, WebhookSchema.t()}
           | {:error, :not_found | Ecto.Changeset.t() | Features.access_error()}
-  def toggle_webhook(user_id, id) do
-    with_webhook(user_id, id, fn webhook ->
-      with :ok <- Features.check_access(user_id, :automations_allowed) do
-        case webhook do
-          %WebhookSchema{is_active: false, disabled_at: %DateTime{}} ->
-            webhook |> WebhookQueries.enable_webhook() |> report_state()
+  def set_webhook_active(user_id, id, active?) when is_boolean(active?) do
+    with_webhook(user_id, id, fn
+      %WebhookSchema{is_active: ^active?} = webhook ->
+        {:ok, webhook}
 
-          webhook ->
-            webhook |> WebhookQueries.toggle_webhook() |> report_state()
-        end
-      end
+      webhook ->
+        with :ok <- Features.check_access(user_id, :automations_allowed),
+             do: webhook |> switch(active?) |> report_state()
     end)
   end
+
+  defp switch(%WebhookSchema{disabled_at: %DateTime{}} = webhook, true),
+    do: WebhookQueries.enable_webhook(webhook)
+
+  defp switch(webhook, active?), do: WebhookQueries.set_active(webhook, active?)
 
   # A webhook that comes out of a write switched on has been connected; one
   # switched off has been disabled by its owner.

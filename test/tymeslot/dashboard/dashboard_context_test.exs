@@ -6,6 +6,7 @@ defmodule Tymeslot.Dashboard.DashboardContextTest do
   use Tymeslot.DataCase, async: true
   @moduletag :utils
 
+  alias Ecto.Adapters.SQL.Sandbox
   alias Ecto.Changeset
   alias Tymeslot.Agenda.Day
   alias Tymeslot.Dashboard.DashboardContext
@@ -247,6 +248,40 @@ defmodule Tymeslot.Dashboard.DashboardContextTest do
 
       assert_receive {:status, status}, 5_000
       assert status == DashboardContext.default_integration_status()
+    end
+
+    @tag :capture_log
+    test "reads once more when the first read fails", %{user: user} do
+      insert(:meeting_type, user: user, is_active: true)
+      test = self()
+
+      # Outside the sandbox the first read fails; the connection is granted as
+      # it does, so that only a second read can answer.
+      reader =
+        spawn(fn ->
+          receive do
+            :read ->
+              send(test, {:status, DashboardContext.get_integration_status(user.id)})
+          end
+        end)
+
+      handler = "status-read-#{inspect(reader)}"
+
+      :ok =
+        :telemetry.attach(
+          handler,
+          [:tymeslot, :repo, :query],
+          fn _event, _measurements, %{result: result}, _config ->
+            if self() == reader and match?({:error, _reason}, result),
+              do: Sandbox.allow(Repo, test, reader)
+          end,
+          nil
+        )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+      send(reader, :read)
+
+      assert_receive {:status, %{has_meeting_types: true}}, 5_000
     end
   end
 

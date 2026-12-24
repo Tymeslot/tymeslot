@@ -9,6 +9,7 @@ defmodule Tymeslot.Meetings.GuestsTest do
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.Test.TelemetryCapture
+  alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
   describe "sanitize_emails/3" do
@@ -220,6 +221,28 @@ defmodule Tymeslot.Meetings.GuestsTest do
       )
     end
 
+    test "queues an update of the calendar entry, which counts the guests", %{host: host} do
+      integration = insert(:calendar_integration, user: host)
+
+      meeting =
+        insert(:meeting,
+          organizer_user_id: host.id,
+          calendar_integration_id: integration.id,
+          start_time: ~U[2099-03-17 14:00:00Z],
+          end_time: ~U[2099-03-17 15:00:00Z]
+        )
+
+      {:ok, []} = Guests.invite_for_organizer(meeting.id, host.id, ["not an address"])
+      refute_enqueued(worker: CalendarEventWorker)
+
+      {:ok, [_guest]} = Guests.invite_for_organizer(meeting.id, host.id, ["new@example.com"])
+
+      assert_enqueued(
+        worker: CalendarEventWorker,
+        args: %{"action" => "update", "meeting_id" => meeting.id}
+      )
+    end
+
     test "refuses a meeting the user does not organise, and adds nothing", %{meeting: meeting} do
       stranger = insert(:user)
 
@@ -391,6 +414,27 @@ defmodule Tymeslot.Meetings.GuestsTest do
     test "declines via token", %{guest: guest} do
       assert {:ok, updated} = Guests.record_rsvp(guest.rsvp_token, :declined)
       assert updated.status == :declined
+    end
+
+    test "queues a calendar update only when the guest drops out or comes back" do
+      user = insert(:user)
+      integration = insert(:calendar_integration, user: user)
+
+      meeting =
+        insert(:meeting, organizer_user_id: user.id, calendar_integration_id: integration.id)
+
+      {:ok, [guest]} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
+
+      {:ok, _accepted} = Guests.record_rsvp(guest.rsvp_token, :accepted)
+      refute_enqueued(worker: CalendarEventWorker)
+
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      assert [_update] = all_enqueued(worker: CalendarEventWorker)
+    end
+
+    test "queues no calendar update for a meeting on no calendar", %{guest: guest} do
+      {:ok, _declined} = Guests.record_rsvp(guest.rsvp_token, :declined)
+      refute_enqueued(worker: CalendarEventWorker)
     end
 
     test "rejects an unknown token" do

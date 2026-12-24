@@ -2,8 +2,10 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
   @moduledoc """
   The advisory warnings under the create form's candidate-time rows
   (`PollForm`): a time inside the host's time off, and a time that clashes
-  with an event in their calendar. Neither stops a poll being saved;
-  confirmation is where both are enforced.
+  with an event in their calendar. Neither stops a poll being saved.
+  Confirmation refuses a time inside time off, but does not read the connected
+  calendars, so a calendar that could not be read is said to be unchecked
+  (`unread_notice/1`) rather than left to look clear.
 
   The rows are read as `ranges/3`, each keyed by its row, and both checks
   answer with the keys of the rows they flag.
@@ -50,20 +52,38 @@ defmodule TymeslotWeb.Dashboard.Polls.SlotWarnings do
   end
 
   @doc """
-  The keys of the `ranges` that clash with an event in `user_id`'s calendar.
-  Fetches the calendar, so the form runs it off the LiveView process; a slow
-  or failed fetch flags nothing (`SlotHealth.check_within/2`). `poll_id`, the
+  Which `ranges` clash with an event in `user_id`'s calendar, as the keys of
+  their rows, and whether the calendar went unread (a slow or failed fetch,
+  `SlotHealth.check_within/2`), in which case no row is flagged. Fetches the
+  calendar, so the form runs it off the LiveView process. `poll_id`, the
   draft's when there is one, only labels the log of a failed fetch.
   """
-  @spec conflict_keys(integer(), Ecto.UUID.t() | nil, [range()]) :: MapSet.t()
-  def conflict_keys(user_id, poll_id, ranges) do
-    %{id: poll_id, user_id: user_id, time_slots: ranges}
-    |> SlotHealth.check_within(@conflict_timeout)
-    |> Enum.flat_map(fn
-      {key, :conflict} -> [key]
-      {_key, :ok} -> []
-    end)
-    |> MapSet.new()
+  @spec calendar_check(integer(), Ecto.UUID.t() | nil, [range()]) ::
+          %{conflict_keys: MapSet.t(), unread?: boolean()}
+  def calendar_check(user_id, poll_id, ranges) do
+    health =
+      SlotHealth.check_within(
+        %{id: poll_id, user_id: user_id, time_slots: ranges},
+        @conflict_timeout
+      )
+
+    %{
+      conflict_keys: for({key, :conflict} <- health, into: MapSet.new(), do: key),
+      unread?: Enum.any?(health, &match?({_key, :unknown}, &1))
+    }
+  end
+
+  attr :rest, :global
+
+  @doc "The line said once, for all the times, when the calendar went unread."
+  @spec unread_notice(map()) :: Phoenix.LiveView.Rendered.t()
+  def unread_notice(assigns) do
+    ~H"""
+    <p class="flex items-center gap-1 text-token-xs text-amber-700" {@rest}>
+      <Icons.icon name="hero-exclamation-triangle-mini" class="w-4 h-4 shrink-0" />
+      {dgettext("dashboard_polls", "Your calendar could not be checked, so clashes are not flagged.")}
+    </p>
+    """
   end
 
   attr :key, :integer, required: true

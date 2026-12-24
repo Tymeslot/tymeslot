@@ -275,6 +275,17 @@ defmodule Tymeslot.MeetingTypesTest do
       assert Profiles.get_profile(user.id).booking_page_published_at == nil
     end
 
+    test "publishes nothing when the type is active already" do
+      user = insert(:user)
+      insert(:profile, user: user, username: "host", booking_page_published_at: nil)
+      meeting_type = insert(:meeting_type, user: user, is_active: true)
+
+      assert {:ok, _same} =
+               MeetingTypes.toggle_meeting_type_status(meeting_type, %{is_active: true})
+
+      assert Profiles.get_profile(user.id).booking_page_published_at == nil
+    end
+
     test "is a no-op when page is already published" do
       user = insert(:user)
       published_at = ~U[2024-01-01 00:00:00Z]

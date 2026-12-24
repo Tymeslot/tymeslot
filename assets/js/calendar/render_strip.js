@@ -15,7 +15,7 @@ export function renderWeekStrip({ days, date, today, events, strings }) {
       const label = interpolate(strings.open_day, { date: dateLabel(iso, strings) });
       return (
         `<button type="button" class="cal-strip-day${iso === today ? " is-today" : ""}" data-goto-day="${iso}" aria-pressed="${iso === date}" aria-label="${escapeHtml(label)}"${iso === today ? ' aria-current="date"' : ""}>` +
-        `<span class="cal-strip-name">${escapeHtml(strings.weekdays[isoWeekday(dayNumber(iso)) - 1])}</span>` +
+        `<span class="cal-strip-name">${escapeHtml(strings.weekdays[isoWeekday(dayNumber(iso)) - 1])}</span> ` +
         `<span class="cal-strip-num">${Number(iso.slice(8, 10))}</span>${dotsHtml(dayDots(events, iso))}</button>`
       );
     })

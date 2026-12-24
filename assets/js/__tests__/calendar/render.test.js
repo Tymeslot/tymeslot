@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { dateLabel, renderGrid, renderList, renderSkeleton } from "../../calendar/render.js";
 import { metricsFor } from "../../calendar/viewport.js";
 import { addDays, normaliseEvent, parseWall } from "../../calendar/time.js";
+import { nameHoldsText } from "./accessible_name.js";
 
 const strings = {
   weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -105,7 +106,7 @@ describe("renderGrid", () => {
     expect(block.textContent).toContain("11:00–12:00");
     expect(block.getAttribute("style")).toContain("--cal-ev:var(--color-calendar-tomato)");
     expect(block.getAttribute("role")).toBe("button");
-    expect(block.getAttribute("aria-label")).toBe("Design review, Wed 14 Oct, 11:00–12:00");
+    expect(block.getAttribute("aria-label")).toBe("Design review, 11:00–12:00, Wed 14 Oct");
   });
 
   test("a past event is marked past and says so, without fading", () => {
@@ -316,7 +317,7 @@ describe("renderGrid", () => {
     expect(block.classList.contains("is-request")).toBe(true);
     expect(block.classList.contains("is-expired")).toBe(false);
     expect(block.querySelector(".cal-ev-title .cal-ev-request").textContent).toBe("Request");
-    expect(block.getAttribute("aria-label")).toBe("Anna · Intro, request waiting for your answer, Thu 15 Oct, 11:00–13:00");
+    expect(block.getAttribute("aria-label")).toBe("Anna · Intro, request waiting for your answer, 11:00–13:00, Thu 15 Oct");
   });
 
   test("an expired request is marked expired, flagged so and says it was never answered", () => {
@@ -493,9 +494,55 @@ describe("renderGrid metrics", () => {
     expect(grid.querySelector(".cal-grid").getAttribute("style")).toContain("--cal-allday-row:22px");
   });
 
+  test.each([
+    ["without metrics", undefined, 28],
+    ["with phone metrics", metricsFor(true), 44],
+  ])("%s the folded night is as tall as the hours below it expect", (_name, metrics, strip) => {
+    const grid = draw({ events: call, metrics });
+    expect(grid.querySelector(".cal-grid").style.getPropertyValue("--cal-strip")).toBe(`${strip}px`);
+    const eight = [...grid.querySelectorAll(".cal-hour")].find((hour) => hour.textContent === "08:00");
+    expect(eight.style.top).toBe(`${strip + 52}px`);
+    // The 11:00 event sits four hours below the strip.
+    expect(grid.querySelector('[data-event-id="event-1"]').style.top).toBe(`${strip + 4 * 52}px`);
+  });
+
   test("with phone metrics all-day rows are 32px, and the bars are told so", () => {
     const grid = draw({ events: trip, metrics: metricsFor(true) });
     expect(grid.querySelector(".cal-allday").getAttribute("style")).toContain("repeat(1, 32px)");
     expect(grid.querySelector(".cal-grid").getAttribute("style")).toContain("--cal-allday-row:32px");
+  });
+});
+
+describe("accessible names hold the visible text", () => {
+  const failing = (grid, selector) => {
+    const found = [...grid.querySelectorAll(selector)];
+    expect(found).not.toHaveLength(0);
+    return found.filter((element) => !nameHoldsText(element)).map((element) => `${element.textContent} | ${element.getAttribute("aria-label")}`);
+  };
+
+  test("on the day headings", () => {
+    expect(failing(draw(), ".cal-dayhead")).toEqual([]);
+  });
+
+  test.each(["24h", "12h"])("on the folded night's toggle, %s clock", (time_format) => {
+    expect(failing(draw({ settings: { ...settings, time_format } }), ".cal-night")).toEqual([]);
+  });
+
+  test("on timed events, with a range, a start alone or a short row", () => {
+    const events = [
+      timed("event-1", "Design review", "2026-10-14T11:00", "2026-10-14T13:00"),
+      timed("event-2", "Standup", "2026-10-15T09:00", "2026-10-15T09:30"),
+    ];
+    for (const width of [1000, 500]) {
+      document.body.innerHTML = "";
+      const grid = draw({ events, width });
+      expect(grid.querySelector('[data-event-id="event-1"] .cal-ev-time')).not.toBeNull();
+      expect(failing(grid, ".cal-ev")).toEqual([]);
+    }
+  });
+
+  test("on the chip for events folded away", () => {
+    const five = ["a", "b", "c", "d", "e"].map((id) => timed(`event-${id}`, `Meeting ${id}`, "2026-10-14T13:00", "2026-10-14T14:00"));
+    expect(failing(draw({ events: five }), ".cal-more")).toEqual([]);
   });
 });

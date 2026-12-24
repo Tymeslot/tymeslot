@@ -4,6 +4,7 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.Bookings.CreateAdHoc
   alias Tymeslot.Meetings.Guests
@@ -115,6 +116,18 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
       assert meeting.organizer_user_id == user.id
       assert meeting.organizer_name == profile.full_name
       assert meeting.organizer_email == user.email
+    end
+
+    test "names a host who has entered no name by their username", %{
+      base_params: params,
+      user: user,
+      profile: profile
+    } do
+      user |> Changeset.change(name: nil) |> Repo.update!()
+      profile |> Changeset.change(full_name: nil) |> Repo.update!()
+
+      assert {:ok, meeting} = CreateAdHoc.execute(params)
+      assert meeting.organizer_name == "adhoc-host"
     end
 
     test "computes duration from start/end times", %{base_params: params} do

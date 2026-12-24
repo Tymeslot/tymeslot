@@ -23,6 +23,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
       job scheduled `@debounce_seconds` in the future.
     * `cancel_pending/3` — delete any scheduled/available Worker jobs for the
       given event + kind, including a legacy `:delete` job.
+    * `send_pending/2` — do the work of the jobs waiting for the given events
+      + kind now, before the rows they would read are deleted.
     * `pending?/2` — whether any scheduled/available Worker job exists for
       the given event + kind.
 
@@ -31,9 +33,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
   `RepoCallBoundary` check.
   """
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
+  alias Tymeslot.Meetings.AttendeeNotifications.ChangeNotice
   alias Tymeslot.Meetings.AttendeeNotifications.DispatcherQueries
   alias Tymeslot.Meetings.AttendeeNotifications.MembershipWorker
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
+  alias Tymeslot.Repo
 
   @debounce_seconds 120
 
@@ -120,6 +125,43 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
       DispatcherQueries.sent_for?(Worker, event_id, kind, due_at) -> {:ok, :sent}
       true -> {:ok, :none}
     end
+  end
+
+  @doc """
+  Sends what the jobs waiting for any of `events`, cached rows about to be
+  deleted, would, and completes those jobs, which would find no row to read.
+  The emails carry the event itself, so they too are independent of the row,
+  and tell of it as given: a caller whose own write has already changed the
+  row passes it as it was before.
+
+  `:ok` when nothing was waiting. An event whose update could not be sent
+  keeps its job and does not stop the others; the first such error is
+  answered.
+  """
+  @spec send_pending([ProviderCalendarEventSchema.t()], event_kind) :: :ok | {:error, term}
+  def send_pending(events, kind) when is_list(events) do
+    kind = Atom.to_string(kind)
+    waiting = DispatcherQueries.pending_event_ids(Worker, Enum.map(events, & &1.id), kind)
+
+    events
+    |> Enum.filter(&(&1.id in waiting))
+    |> Enum.map(&send_now(&1, kind))
+    |> Enum.find(:ok, &match?({:error, _reason}, &1))
+  end
+
+  defp send_now(event, kind) do
+    event = Repo.preload(event, :calendar_integration)
+    notes = ChangeNotice.read_notes(event)
+
+    sent =
+      Repo.transaction(fn ->
+        # None left to complete: the job started, or was cancelled, meanwhile.
+        with true <- DispatcherQueries.complete_pending(Worker, event.id, kind) > 0,
+             {:error, reason} <- ChangeNotice.send(event, notes, :snapshot),
+             do: Repo.rollback(reason)
+      end)
+
+    with {:ok, _sent_or_none_left} <- sent, do: :ok
   end
 
   @doc "When the waiting job for the event + kind is due, or nil when none is waiting."

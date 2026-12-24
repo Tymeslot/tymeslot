@@ -105,7 +105,7 @@ defmodule TymeslotWeb.Layouts do
 
   defp booking_organizer_name(assigns) do
     case assigns[:organizer_profile] do
-      %ProfileSchema{} = profile -> Profiles.display_name(profile) || assigns[:username_context]
+      %ProfileSchema{} = profile -> Profiles.public_name(profile) || assigns[:username_context]
       _no_organizer -> nil
     end
   end

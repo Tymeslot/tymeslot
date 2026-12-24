@@ -7,8 +7,10 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
   held (`PollLocationField`), and the candidate-slot builder (each row a `datetime-local` input in the host's timezone). A row
   whose time falls inside the host's time off, or clashes with an event in
   their calendar (`Tymeslot.Polls.SlotHealth`, checked off the LiveView
-  process whenever the times change), carries a warning; neither stops the
-  poll being created, because confirmation is where both are enforced.
+  process whenever the times change), carries a warning, and a calendar that
+  could not be read is said to be unchecked. None of it stops the poll being
+  created: the host may mean to book over an event, and confirmation refuses a
+  time inside their time off.
   The rows and those checks are kept on the socket by `CandidateTimesState`.
 
   "Save draft" keeps the poll as it stands without publishing it
@@ -86,6 +88,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
        slot_counter: 0,
        time_off_keys: MapSet.new(),
        conflict_keys: MapSet.new(),
+       calendar_unread?: false,
        checked_ranges: [],
        week_offset: 0,
        availability_window: nil,
@@ -219,6 +222,7 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
             slots={@slots}
             time_off_keys={@time_off_keys}
             conflict_keys={@conflict_keys}
+            calendar_unread?={@calendar_unread?}
             errors={error_list(@errors, :slots)}
             myself={@myself}
             week={
@@ -387,13 +391,15 @@ defmodule TymeslotWeb.Dashboard.Polls.PollForm do
   end
 
   @impl Phoenix.LiveComponent
-  def handle_async(:calendar_conflicts, {:ok, keys}, socket),
-    do: {:noreply, assign(socket, :conflict_keys, keys)}
+  def handle_async(:calendar_conflicts, {:ok, check}, socket),
+    do:
+      {:noreply,
+       assign(socket, conflict_keys: check.conflict_keys, calendar_unread?: check.unread?)}
 
-  # The check never raises; an exit is the task cut short, and an unchecked
-  # time is shown without a warning, as one whose fetch failed is.
+  # The check never raises; an exit is the task cut short, so the calendar
+  # went unread, as when its fetch fails.
   def handle_async(:calendar_conflicts, {:exit, _reason}, socket),
-    do: {:noreply, assign(socket, :conflict_keys, MapSet.new())}
+    do: {:noreply, assign(socket, conflict_keys: MapSet.new(), calendar_unread?: true)}
 
   # Unread, the grid shows the week without busy times, as the warnings
   # show a time whose check failed without one.

@@ -134,16 +134,29 @@ defmodule Tymeslot.SlackTest do
     end
   end
 
-  describe "toggle_integration/1" do
-    test "toggles active to paused" do
+  describe "set_integration_active/2" do
+    test "switches an active integration off" do
       integration = insert(:slack_integration, is_active: true)
-      assert {:ok, toggled} = Slack.toggle_integration(integration)
+      assert {:ok, toggled} = Slack.set_integration_active(integration, false)
       refute toggled.is_active
+    end
+
+    # Off is what an outdated tab asks for, and it is off already.
+    test "leaves an auto-disabled integration as it is when asked to be off" do
+      integration =
+        insert(:slack_integration,
+          is_active: false,
+          disabled_at: DateTime.utc_now(),
+          disabled_reason: "Too many failures"
+        )
+
+      assert {:ok, _integration} = Slack.set_integration_active(integration, false)
+      assert Repo.reload!(integration).disabled_reason == "Too many failures"
     end
 
     test "rejects pending_oauth integrations" do
       integration = insert(:slack_integration, app_mode: :oauth, channel_id: nil)
-      assert {:error, :invalid_state} = Slack.toggle_integration(integration)
+      assert {:error, :invalid_state} = Slack.set_integration_active(integration, false)
     end
   end
 

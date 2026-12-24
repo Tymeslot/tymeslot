@@ -250,7 +250,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfacePhoneTest do
 
       assert has_element?(lv, "#calendar-phone-title span[class~='truncate']", "14 – 16 Oct")
       refute has_element?(lv, "#calendar-phone-title span[class~='line-clamp-2']")
-      assert has_element?(lv, "#calendar-phone-title[aria-label='Choose a date, 14 to 16 Oct']")
+      assert has_element?(lv, "#calendar-phone-title[aria-label='14 – 16 Oct, choose a date']")
     end
 
     test "Today shows today's date and is named Today", %{conn: conn} do

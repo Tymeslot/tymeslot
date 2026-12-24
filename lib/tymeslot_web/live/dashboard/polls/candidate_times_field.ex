@@ -2,8 +2,9 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesField do
   @moduledoc """
   The create form's candidate times (`PollForm`): the host's week to pick
   them from (`AvailabilityWeek`), then one row per time, each a
-  `datetime-local` input with its warnings under it (`SlotWarnings`), and a
-  button for a row typed by hand. The form owns the rows and every event
+  `datetime-local` input with its warnings under it (`SlotWarnings`), a line
+  for them all when the calendar could not be read, and a button for a row
+  typed by hand. The form owns the rows and every event
   here; this only draws them.
   """
   use Phoenix.Component
@@ -17,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesField do
   attr :slots, :list, required: true
   attr :time_off_keys, :any, required: true
   attr :conflict_keys, :any, required: true
+  attr :calendar_unread?, :boolean, required: true
   attr :errors, :list, default: []
   attr :week, :map, required: true, doc: "the attributes `AvailabilityWeek.grid/1` takes"
   attr :myself, :any, required: true
@@ -70,6 +72,11 @@ defmodule TymeslotWeb.Dashboard.Polls.CandidateTimesField do
           conflict?={MapSet.member?(@conflict_keys, slot.key)}
         />
       </div>
+
+      <SlotWarnings.unread_notice
+        :if={@calendar_unread?}
+        data-testid="poll-form-calendar-unknown"
+      />
 
       <p :for={error <- @errors} class="form-error">{error}</p>
 

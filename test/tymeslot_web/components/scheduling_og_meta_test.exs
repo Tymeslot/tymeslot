@@ -60,6 +60,13 @@ defmodule TymeslotWeb.SchedulingOgMetaTest do
       assert html =~ ~s(<meta property="og:site_name" content="Tymeslot")
     end
 
+    test "names a host without a name by their username, not the page's address" do
+      profile = build(:profile, user: build(:user, name: nil), full_name: nil, username: "ada")
+      assigns = %{organizer_profile: profile, username_context: "ada/audits"}
+
+      assert Layouts.booking_og_description(assigns) =~ "Book a meeting with ada."
+    end
+
     test "builds an absolute og:url for the booking page", %{conn: conn, username: username} do
       html = conn |> get(~p"/#{username}") |> html_response(200)
 

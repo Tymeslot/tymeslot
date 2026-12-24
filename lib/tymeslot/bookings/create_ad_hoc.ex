@@ -20,6 +20,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
   alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.MeetingTypes.LocationOption
   alias Tymeslot.MeetingTypes.ReminderValidation
+  alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Repo
   alias Tymeslot.Validation.Constraints
@@ -352,7 +353,7 @@ defmodule Tymeslot.Bookings.CreateAdHoc do
 
       {:ok, profile} ->
         profile = ProfileQueries.preload_user(profile)
-        name = profile.full_name || profile.user.name || fallback_name()
+        name = Profiles.public_name(profile) || fallback_name()
         email = profile.user.email || fallback_email()
         username = profile.username
         {name, email, username}

@@ -13,6 +13,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PaymentWait
   alias TymeslotWeb.Themes.Shared.SeriesSummary
 
   # The route's own segments, which arrive in `params` beside the query.
@@ -96,8 +97,9 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   `choices_query/1` carries them on any other journey: the day and the time
   (the path says only that both are known), a timezone the visitor chose,
   the length and the moment on screen. The meeting type is the path's, so
-  it never goes as `duration`; an outcome carries no choices, and the
-  confirmation no invitation token. A visit that
+  it never goes as `duration`; the confirmation carries no choices and no
+  invitation token, and a payment wait keeps the query the booking was made
+  from (`choices_query/1`). A visit that
   came through the overview, whose route the path has left, goes as
   `via=overview`, so a reconnect keeps the way back to the meeting types
   (`LiveHelpers.Mount` honours it only for a type the overview lists).
@@ -105,19 +107,25 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   """
   @spec facts_address(map()) :: String.t() | nil
   def facts_address(assigns) do
-    if path = facts_path(assigns) do
-      query =
-        assigns
-        |> facts_query_params()
-        |> Map.drop(@choice_params)
-        |> maybe_put_query_param("minutes", chosen_length(assigns))
-        |> put_choices(assigns)
-        |> Map.delete("duration")
-        |> maybe_put_query_param("via", overview_mark(path, assigns))
-        |> drop_spent_invite(assigns)
+    if path = facts_path(assigns), do: with_query(path, facts_address_query(assigns, path))
+  end
 
-      with_query(path, query)
-    end
+  defp facts_address_query(
+         %{current_state: :awaiting_payment, payment_token: token} = assigns,
+         _path
+       )
+       when is_binary(token),
+       do: waiting_query(assigns)
+
+  defp facts_address_query(assigns, path) do
+    assigns
+    |> facts_query_params()
+    |> Map.drop(@choice_params)
+    |> maybe_put_query_param("minutes", chosen_length(assigns))
+    |> put_choices(assigns)
+    |> Map.delete("duration")
+    |> maybe_put_query_param("via", overview_mark(path, assigns))
+    |> drop_spent_invite(assigns)
   end
 
   defp overview_mark(path, assigns) do
@@ -178,7 +186,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
         do: @fact_params ++ @reschedule_params,
         else: @fact_params
 
-    Map.drop(assigns[:page_query_params] || %{}, dropped)
+    Map.drop(assigns[:page_query_params] || %{}, [PaymentWait.param() | dropped])
   end
 
   @doc "`path` with `query` appended, or `path` alone when `query` is empty."
@@ -285,16 +293,28 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   (`ChoicesInUrl`): the page's own query (an embed's parameters, a preview,
   a reschedule, the locale it arrived with), with the choices it named on
   arrival replaced by the ones made since. The confirmation drops the
-  invitation token the booking spent.
+  invitation token the booking spent. A page waiting for its payment keeps
+  the query the booking was made from, and adds the reference a reconnect
+  finds the wait by (`PaymentWait`), which no other state carries: should the
+  payment lapse meanwhile, the page lands on those choices again.
   """
   @spec choices_query(Phoenix.LiveView.Socket.t()) :: %{String.t() => String.t()}
+  def choices_query(
+        %{assigns: %{current_state: :awaiting_payment, payment_token: token}} = socket
+      )
+      when is_binary(token),
+      do: waiting_query(socket.assigns)
+
   def choices_query(socket) do
     (socket.assigns[:page_query_params] || %{})
-    |> Map.drop(@choice_params)
+    |> Map.drop([PaymentWait.param() | @choice_params])
     |> maybe_put_query_param("minutes", chosen_length(socket.assigns))
     |> put_choices(socket.assigns)
     |> drop_spent_invite(socket.assigns)
   end
+
+  defp waiting_query(assigns),
+    do: Map.put(assigns[:page_query_params] || %{}, PaymentWait.param(), assigns.payment_token)
 
   # The confirmation's address does not keep the invitation's token: the
   # booking has spent it, and an address bar is copied, shared and kept in
@@ -332,7 +352,8 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # not carried (the details form is recovered by LiveView's form recovery),
   # nor is anything on an outcome, whose choices are a booking already made:
   # carried, they would land a reload of the confirmation on the details for
-  # the slot just booked.
+  # the slot just booked. A payment wait's own URL is not built here
+  # (`waiting_query/1`).
   defp put_choices(params, assigns) do
     if assigns[:current_state] in [:confirmation, :awaiting_payment] do
       params
@@ -495,7 +516,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
     # restart names the one the page holds (`invite_param/1`).
     query =
       (socket.assigns[:page_query_params] || %{})
-      |> Map.drop(@reschedule_params ++ @slot_params)
+      |> Map.drop([PaymentWait.param() | @reschedule_params ++ @slot_params])
       |> Map.merge(invite_param(socket.assigns))
 
     if query == %{}, do: base, else: "#{base}?#{URI.encode_query(query)}"

@@ -320,9 +320,10 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
 
   @doc """
   Forgets a paid booking's payment wait: the meeting it waited on and its
-  checkout link, the seat hold a group booking waited on, and the page's
-  subscription to the payment broadcasts of either, so a repeated broadcast
-  for it cannot move a later booking.
+  checkout link, the seat hold a group booking waited on, the reference its
+  URL carried (`PaymentWait`), and the page's subscription to the payment
+  broadcasts of either, so neither a repeated broadcast for it nor a
+  reconnect can move a later booking.
   """
   @spec forget_payment_wait(Socket.t()) :: Socket.t()
   def forget_payment_wait(socket) do
@@ -341,7 +342,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
     assign(socket,
       awaiting_payment_meeting: nil,
       awaiting_payment_hold: nil,
-      awaiting_payment_checkout_url: nil
+      awaiting_payment_checkout_url: nil,
+      payment_token: nil,
+      resumed_payment_params: nil
     )
   end
 

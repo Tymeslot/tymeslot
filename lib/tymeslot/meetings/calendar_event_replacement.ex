@@ -121,9 +121,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
 
     event_data =
       meeting
-      |> CalendarEventBuilder.build_event_data(
-        attendees: Meetings.attendees_for_calendar(meeting)
-      )
+      |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> CalendarEventMapping.with_creation_key(meeting)
 
     with {:ok, created} <- CalendarEvents.create_event(event_data, meeting) do

@@ -548,3 +548,13 @@ msgstr "Ver el paquete que reservó %{name}"
 #, elixir-autogen, elixir-format
 msgid "That booking could not be found."
 msgstr "No se encontró esa reserva."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "The dates to cancel or the refund have changed since you opened this. Check them, then confirm again."
+msgstr "Las fechas por cancelar o el reembolso cambiaron desde que abriste esta ventana. Revísalos y confirma de nuevo."
+
+#: lib/tymeslot_web/components/dashboard/meetings/series_copy.ex
+#, elixir-autogen, elixir-format
+msgid "The sessions to cancel or the refund have changed since you opened this. Check them, then confirm again."
+msgstr "Las sesiones por cancelar o el reembolso cambiaron desde que abriste esta ventana. Revísalos y confirma de nuevo."

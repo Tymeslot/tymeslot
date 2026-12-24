@@ -387,7 +387,8 @@ defmodule Tymeslot.Notifications.Orchestrator do
   booking email, so a mail outage delays them rather than losing them, and
   the reschedule does not wait on the mail provider. The job carries the time
   the booking moved from, which the meeting row no longer holds, and `opts`
-  (`moved_by: :host` for a move the host made in their own calendar).
+  (`moved_by: :host` for a move the host made in their own calendar,
+  `acted_by: :host` for one they made in Tymeslot).
   """
   @spec send_reschedule_notifications(%{atom() => term()}, %{atom() => term()}, keyword()) ::
           {:ok, atom()} | {:error, term()}

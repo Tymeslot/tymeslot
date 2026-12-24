@@ -99,6 +99,19 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
 
   defp statuses, do: Enum.map(meetings(), & &1.status)
 
+  # A session cancelled behind an open dialog, as from another tab.
+  defp cancel_behind(meeting) do
+    meeting
+    |> Changeset.change(status: :cancelled, cancelled_at: DateTime.utc_now(:second))
+    |> Repo.update!()
+  end
+
+  defp ask_cancel_remaining(view) do
+    [first | _rest] = meetings()
+    open_series_modal(view, first)
+    view |> element("[data-testid=cancel-remaining-sessions]") |> render_click()
+  end
+
   defp confirm_cancel_remaining(view, params \\ %{}) do
     view |> element("[data-testid=cancel-remaining-sessions]") |> render_click()
     view |> form("#cancel-series-form", params) |> render_submit()
@@ -194,6 +207,43 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
              )
     end
 
+    test "a session cancelled behind the dialog is counted before anything is cancelled", %{
+      view: view
+    } do
+      ask_cancel_remaining(view)
+      refute has_element?(view, "#cancel-series-changed")
+
+      cancel_behind(hd(meetings()))
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert statuses() == [:cancelled, :confirmed, :confirmed, :confirmed]
+      assert has_element?(view, "#cancel-series-changed[role=alert]", "have changed")
+
+      assert has_element?(
+               view,
+               "#cancel-series-form",
+               "Cancel 3 upcoming sessions with Ada Lovelace?"
+             )
+
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert statuses() == [:cancelled, :cancelled, :cancelled, :cancelled]
+      assert render(view) =~ "3 sessions cancelled"
+    end
+
+    test "with every session cancelled behind the dialog, it says nothing is left", %{view: view} do
+      ask_cancel_remaining(view)
+      Enum.each(meetings(), &cancel_behind/1)
+
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert render(view) =~ "No session of this series is left to cancel."
+      refute has_element?(view, "#cancel-series-modal #cancel-series-form")
+
+      assert all_enqueued(worker: EmailWorker, args: %{"action" => "send_series_cancellation"}) ==
+               []
+    end
+
     test "another host's series cannot be opened", %{view: view} do
       other = insert(:booking_series, organizer_user: insert(:user))
 
@@ -270,6 +320,42 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
       assert :ok = perform_job(ExecuteRefund, args)
 
       assert %{refunded_amount_cents: 20_000, status: :refunded} = Repo.reload!(payment)
+    end
+
+    test "a refund that shrank since the dialog opened is shown before anything is cancelled", %{
+      view: view
+    } do
+      ask_cancel_remaining(view)
+      assert has_element?(view, "#cancel-series-form", "Refund the remaining sessions (€200.00).")
+
+      cancel_behind(hd(meetings()))
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert statuses() == [:cancelled, :confirmed, :confirmed, :confirmed]
+      assert all_enqueued(worker: ExecuteRefund) == []
+      assert has_element?(view, "#cancel-series-changed")
+      assert has_element?(view, "#cancel-series-form", "Refund the remaining sessions (€150.00).")
+
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert statuses() == [:cancelled, :cancelled, :cancelled, :cancelled]
+      expect_refund(15_000)
+      assert [%{args: args}] = all_enqueued(worker: ExecuteRefund)
+      assert :ok = perform_job(ExecuteRefund, args)
+    end
+
+    test "a payment disputed since the dialog opened is said before anything is cancelled", %{
+      view: view,
+      payment: payment
+    } do
+      ask_cancel_remaining(view)
+      payment |> Changeset.change(status: :disputed) |> Repo.update!()
+
+      view |> form("#cancel-series-form") |> render_submit()
+
+      assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+      assert has_element?(view, "#cancel-series-changed")
+      assert has_element?(view, "#cancel-series-form", "the payment is under dispute")
     end
 
     test "the series shows a refund still being processed", %{view: view, payment: payment} do

@@ -88,7 +88,9 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
     end
 
     test "cannot be switched off", %{intruder: intruder, integration: integration} do
-      assert {:error, :not_found} = Calendar.toggle_integration(intruder.id, integration.id)
+      assert {:error, :not_found} =
+               Calendar.set_integration_active(intruder.id, integration.id, false)
+
       assert Repo.reload!(integration).is_active
     end
 
@@ -125,6 +127,18 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
   end
 
   describe "the owner's write budget" do
+    test "is not charged by asking for the state a calendar is in already" do
+      user = insert(:user)
+      integration = insert(:calendar_integration, user: user, provider: "caldav")
+      stored = Repo.reload!(integration)
+
+      assert {:ok, %{is_active: true}} =
+               Calendar.set_integration_active(user.id, integration.id, true)
+
+      assert Repo.reload!(integration) == stored
+      assert budget_left(:integration_write, user.id) == 30
+    end
+
     test "is charged by a change made through the context" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, provider: "caldav")
@@ -132,7 +146,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
       assert {:error, :rate_limited, _message} = exhaust_write_budget(user.id)
 
       assert {:error, {:rate_limited, message}} =
-               Calendar.toggle_integration(user.id, integration.id)
+               Calendar.set_integration_active(user.id, integration.id, false)
 
       assert byte_size(message) > 0
       assert Repo.reload!(integration).is_active
@@ -142,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnerActionsTest do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, provider: "caldav")
 
-      {:ok, _toggled} = Calendar.toggle_integration(user.id, integration.id)
+      {:ok, _toggled} = Calendar.set_integration_active(user.id, integration.id, false)
 
       assert budget_left(:integration_write, user.id) == 29
     end

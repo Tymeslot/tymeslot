@@ -145,9 +145,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
     event_data =
       meeting
-      |> CalendarEventBuilder.build_event_data(
-        attendees: Meetings.attendees_for_calendar(meeting)
-      )
+      |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> Map.merge(MeetingProvisioning.booking_event_update_fields(meeting))
 
     meeting
@@ -370,9 +368,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     # it there (`MeetingProvisioning.booking_event_video_fields/1`).
     event_data =
       meeting
-      |> CalendarEventBuilder.build_event_data(
-        attendees: Meetings.attendees_for_calendar(meeting)
-      )
+      |> CalendarEventBuilder.build_event_data(Meetings.people_for_calendar(meeting))
       |> Map.merge(MeetingProvisioning.booking_event_video_fields(meeting))
       |> CalendarEventMapping.with_creation_key(meeting)
 

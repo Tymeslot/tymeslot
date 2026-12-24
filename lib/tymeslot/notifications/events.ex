@@ -374,7 +374,8 @@ defmodule Tymeslot.Notifications.Events do
   `opts` are passed on to the reschedule emails: `moved_by: :host` marks a
   move the host made in their own calendar, which the organiser's copy says
   instead of blaming the attendee. `acted_by:` (`Tymeslot.Notifications.Actor`)
-  says who moved it in the Telegram and Slack messages.
+  says who moved it in the Telegram and Slack messages, and `acted_by: :host`
+  in the organiser's copy too.
   """
   @spec meeting_rescheduled(term(), term(), keyword()) :: {:ok, term()} | {:error, term()}
   def meeting_rescheduled(updated_meeting, original_meeting, opts \\ []) do

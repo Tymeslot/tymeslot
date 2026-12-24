@@ -150,19 +150,17 @@ defmodule Tymeslot.Notifications.IntegrationQueriesTest do
       end
     end
 
-    describe "toggle_active/2 (#{provider})" do
-      test "flips is_active" do
+    describe "set_active/3 (#{provider})" do
+      test "stores the state asked for" do
         integration = insert(unquote(factory), is_active: true)
 
-        assert {:ok, toggled} =
-                 IntegrationQueries.toggle_active(unquote(schema), integration)
+        assert {:ok, off} =
+                 IntegrationQueries.set_active(unquote(schema), integration, false)
 
-        assert toggled.is_active == false
+        assert off.is_active == false
 
-        assert {:ok, toggled_again} =
-                 IntegrationQueries.toggle_active(unquote(schema), toggled)
-
-        assert toggled_again.is_active == true
+        assert {:ok, on} = IntegrationQueries.set_active(unquote(schema), off, true)
+        assert on.is_active == true
       end
     end
 

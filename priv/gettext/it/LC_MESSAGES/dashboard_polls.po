@@ -1031,3 +1031,18 @@ msgstr "Vuoi uscire senza salvare?"
 #, elixir-autogen, elixir-format
 msgid "Your changes to this poll are not saved yet. Leaving now discards them."
 msgstr "Le modifiche a questo sondaggio non sono ancora salvate. Se esci ora, andranno perse."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Still checking your calendar for conflicts…"
+msgstr "Controllo dei conflitti nel tuo calendario ancora in corso…"
+
+#: lib/tymeslot_web/live/dashboard/polls/slot_warnings.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so clashes are not flagged."
+msgstr "Impossibile controllare il tuo calendario, quindi i conflitti non vengono segnalati."
+
+#: lib/tymeslot_web/live/dashboard/polls/confirm_slot_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar could not be checked, so this time may clash with an event on it."
+msgstr "Impossibile controllare il tuo calendario, quindi questo orario potrebbe sovrapporsi a un evento in calendario."

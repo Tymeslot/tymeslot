@@ -46,6 +46,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     * `pending?/1` / `cancel_pending/2` — inspection and cancellation of the
       debounced pipeline for a provider calendar event. Both take the event,
       not its id.
+    * `send_pending/1` — sends the debounced updates of events at once,
+      before their cached rows are deleted.
 
   The debounced update path is owned by `Dispatcher`. This module does
   not itself know anything about Oban.
@@ -58,6 +60,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   alias Tymeslot.Meetings.AttendeeNotifications.ChangeSummary
   alias Tymeslot.Meetings.AttendeeNotifications.Charges
   alias Tymeslot.Meetings.AttendeeNotifications.Dispatcher
+  alias Tymeslot.Meetings.AttendeeNotifications.EventSnapshot
   alias Tymeslot.Meetings.AttendeeNotifications.IcalMethod
   alias Tymeslot.Meetings.AttendeeNotifications.Membership
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
@@ -192,7 +195,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
       before_end_date: iso_date(Map.get(original, :end_date)),
       method: method,
       sequence: sequence,
-      event: event_snapshot(updated),
+      event: EventSnapshot.to_arg(updated),
       series: scope
     }
 
@@ -256,22 +259,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
       Map.put(entry, :sequence, max(own, sequence))
     end)
-  end
-
-  # The event as the update email describes it, in the job's JSON args.
-  defp event_snapshot(event) do
-    %{
-      "uid" => Map.get(event, :uid),
-      "summary" => title_for(event),
-      "location" => Map.get(event, :location),
-      "description" => Map.get(event, :description),
-      "video_link" => video_link_for(event),
-      "all_day" => Map.get(event, :all_day) == true,
-      "start_at" => iso(start_at_for(event)),
-      "end_at" => iso(end_at_for(event)),
-      "start_date" => iso_date(Map.get(event, :start_date)),
-      "end_date" => iso_date(Map.get(event, :end_date))
-    }
   end
 
   @type membership_result :: Membership.result()
@@ -442,6 +429,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   def pending_due_at(event) do
     Dispatcher.pending_due_at(event_id(event), event_kind(event))
   end
+
+  @doc """
+  Sends the debounced updates queued for any of the cached rows `events` at
+  once. See `Dispatcher.send_pending/2`.
+  """
+  @spec send_pending([ProviderCalendarEventSchema.t()]) :: :ok | {:error, term()}
+  def send_pending(events), do: Dispatcher.send_pending(events, :provider_calendar_event)
 
   ## Internal helpers
 

@@ -14,6 +14,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendarTest do
   import Phoenix.LiveViewTest, only: [render_component: 2]
 
   alias Tymeslot.Test.ClockHelpers
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.Blocks.MonthCalendar
 
   @days [
@@ -166,10 +167,21 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.MonthCalendarTest do
   end
 
   test "says so when the month's availability could not be loaded" do
-    assert render_calendar(availability_status: :error)
-           |> Floki.find(".month-calendar__notice")
-           |> Floki.text() =~ "Calendar is loading slowly"
+    slow = render_calendar(availability_status: :error, error: "Calendar is loading slowly")
+
+    assert slow |> Floki.find(".month-calendar__notice") |> Floki.text() =~
+             "Calendar is loading slowly"
+
+    assert [_button] = Floki.find(slow, ".month-calendar__notice button")
 
     assert Floki.find(render_calendar(), ".month-calendar__notice") == []
+  end
+
+  test "offers no retry when only the host can mend the calendar" do
+    refused = BookingErrorMessage.message(:host_calendar_disconnected)
+    doc = render_calendar(availability_status: :error, error: refused)
+
+    assert doc |> Floki.find(".month-calendar__notice") |> Floki.text() =~ refused
+    assert Floki.find(doc, ".month-calendar__notice button") == []
   end
 end

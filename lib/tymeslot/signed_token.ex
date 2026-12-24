@@ -23,6 +23,7 @@ defmodule Tymeslot.SignedToken do
           | :checkout_return
           | :seat_checkout_return
           | :stripe_connect_state
+          | :payment_wait
 
   @purposes %{
     embed_session: [salt: "embed_session", max_age: 6 * 3600],
@@ -59,7 +60,11 @@ defmodule Tymeslot.SignedToken do
     # Far longer than Slack's: a host creating a new Stripe account fills in a
     # long form and may stop to find bank details. Single use is enforced by
     # the nonce on the connect_accounts row, not by this expiry.
-    stripe_connect_state: [salt: "stripe_connect_state", max_age: 24 * 3600]
+    stripe_connect_state: [salt: "stripe_connect_state", max_age: 24 * 3600],
+    # Lets an embedded booking page find its way back to the payment it waits
+    # for. An hour outlasts the half-hour checkout and leaves a page that was
+    # away while it ended time to come back for the outcome.
+    payment_wait: [salt: "embedded payment wait", max_age: 3600]
   }
 
   @doc "Signs `payload` for `purpose`."

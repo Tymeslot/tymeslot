@@ -220,7 +220,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueriesTest do
 
       assert {:ok, soft} = VideoIntegrationQueries.soft_delete(integration)
 
-      assert {:error, :not_found} = VideoIntegrationQueries.toggle_active(soft)
+      assert {:error, :not_found} = VideoIntegrationQueries.set_active(soft, true)
     end
 
     test "a reconnect via update_credentials clears deleted_at instead of resurrecting the row" do
@@ -291,7 +291,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueriesTest do
   # through, which is exactly the pair the legacy-row and account indexes
   # cover, so the reactivation raised `Ecto.ConstraintError` rather than
   # returning a refusal the dashboard can render.
-  describe "toggle_active/1 reactivation conflicts" do
+  describe "set_active/2 reactivation conflicts" do
     test "refuses to reactivate a legacy null-account row beside an active one" do
       user = insert(:user)
 
@@ -310,7 +310,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueriesTest do
           is_active: false
         )
 
-      assert {:error, :duplicate_account} = VideoIntegrationQueries.toggle_active(dormant)
+      assert {:error, :duplicate_account} = VideoIntegrationQueries.set_active(dormant, true)
     end
 
     test "refuses to reactivate an empty-account row beside an active one" do
@@ -331,7 +331,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueriesTest do
           is_active: false
         )
 
-      assert {:error, :duplicate_account} = VideoIntegrationQueries.toggle_active(dormant)
+      assert {:error, :duplicate_account} = VideoIntegrationQueries.set_active(dormant, true)
     end
 
     test "reactivates a null-account row when nothing else is active" do
@@ -345,7 +345,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueriesTest do
           is_active: false
         )
 
-      assert {:ok, reactivated} = VideoIntegrationQueries.toggle_active(dormant)
+      assert {:ok, reactivated} = VideoIntegrationQueries.set_active(dormant, true)
       assert reactivated.is_active
     end
   end

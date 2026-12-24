@@ -56,6 +56,7 @@ span.tz-picker__option-flag {
 }
 
 .calendar-error-inline svg {
+  flex-shrink: 0;
   width: var(--icon-xs);
   height: var(--icon-xs);
 }

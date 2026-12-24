@@ -9,7 +9,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [connected?: 1, push_navigate: 2]
 
   alias Tymeslot.Integrations.Calendar
@@ -35,6 +35,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   alias TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry
   alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PathHandlers
+  alias TymeslotWeb.Themes.Shared.PaymentWait
   alias TymeslotWeb.Themes.Shared.ReportLink
   alias TymeslotWeb.Themes.Shared.ReschedulePin
   alias TymeslotWeb.Themes.Shared.SchedulingInit
@@ -44,7 +45,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   @doc """
   Mounts a theme's scheduling LiveView: initial state, timezone, theme and
   organiser, owner preview, calendar subscription, and (on the connected
-  mount) the entry into the step the route names.
+  mount) the entry into the step the route names, or back into the payment
+  wait the URL refers to (`PaymentWait`).
   """
   @spec mount_scheduling_view(Phoenix.LiveView.Socket.t(), map()) ::
           Phoenix.LiveView.Socket.t()
@@ -113,13 +115,16 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
     # and a seat move with it, dropping the token; one naming another type
     # seeded the location and the carried answers from the wrong type until
     # `handle_params` pinned it.
+    #
+    # A page that was waiting for its payment goes back to the wait instead.
+    # The entry would ask the invitation again, which the waiting booking
+    # holds, and offer the slot it already has.
     socket =
       if connected?(socket) do
-        socket
-        |> load_reschedule(params["reschedule_seat_token"])
-        |> assign(:reschedule_loaded_at_mount, true)
-        |> pin_reschedule_meeting_type()
-        |> Runtime.transition_to(initial_state, params)
+        case PaymentWait.find(socket, params) do
+          {:ok, wait} -> resume_payment_wait(socket, wait, params)
+          :none -> enter(socket, initial_state, params)
+        end
       else
         socket
       end
@@ -133,6 +138,24 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
     else
       socket
     end
+  end
+
+  defp enter(socket, initial_state, params) do
+    socket
+    |> load_reschedule(params["reschedule_seat_token"])
+    |> assign(:reschedule_loaded_at_mount, true)
+    |> pin_reschedule_meeting_type()
+    |> Runtime.transition_to(initial_state, params)
+  end
+
+  # The booking's own meeting type is assigned first, so the URL's is not
+  # looked up.
+  defp resume_payment_wait(socket, wait, params) do
+    socket
+    |> StepEntry.assign_meeting_type(wait.meeting_type)
+    |> handle_param_updates(params)
+    |> resume_overview_entry(params)
+    |> PaymentWait.resume(wait)
   end
 
   @doc """
@@ -160,7 +183,9 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
 
   On the payment wait (`:awaiting_payment`) it applies nothing: a client may
   patch this socket to any URL the page serves, and only the payment webhook
-  (`:paid`, `:expired`) ends the wait. A reload is a fresh mount, not this.
+  (`:paid`, `:expired`) ends the wait. A reload is a fresh mount, not this,
+  and only a mount goes back to a wait: the reference a URL carries to one
+  (`PaymentWait`) means nothing here.
 
   Nor does it apply the page's own patch (`ChoicesInUrl`), which carries the
   choices the socket already holds: entered again, the route would send the
@@ -173,8 +198,11 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
   """
   @spec handle_scheduling_params(Phoenix.LiveView.Socket.t(), map()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_scheduling_params(%{assigns: %{current_state: :awaiting_payment}} = socket, _params),
-    do: {:noreply, socket}
+  def handle_scheduling_params(%{assigns: %{current_state: :awaiting_payment}} = socket, params) do
+    if ChoicesInUrl.own_patch?(socket, params),
+      do: {:noreply, assign(socket, :page_query_params, PathHandlers.query_params(params))},
+      else: {:noreply, socket}
+  end
 
   def handle_scheduling_params(socket, params) do
     if ChoicesInUrl.own_patch?(socket, params) do
@@ -182,6 +210,25 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.Mount do
     else
       apply_params(ChoicesInUrl.forget(socket), params)
     end
+  end
+
+  @doc """
+  Applies `params` as a visitor arriving with them: for a page mounted on a
+  payment wait (`PaymentWait.resume/2`) whose payment then lapsed. It never
+  entered the steps before the wait, so the choices its URL kept are applied
+  from the start, as on any reconnect: the meeting type is looked up again,
+  and a series or a package is read as it stands.
+  """
+  @spec arrive(Phoenix.LiveView.Socket.t(), map()) :: Phoenix.LiveView.Socket.t()
+  def arrive(socket, params) do
+    {:noreply, socket} =
+      socket
+      |> assign(meeting_type: nil, duration: nil, selected_duration: nil)
+      |> assign(selected_date: nil, selected_time: nil, custom_field_answers: %{})
+      |> Series.forget_booked()
+      |> apply_params(params)
+
+    socket
   end
 
   defp apply_params(socket, params) do

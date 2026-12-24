@@ -176,8 +176,11 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsComponent do
     end
   end
 
-  def handle_event("toggle_integration", %{"id" => id}, socket) do
-    with_owned_integration(socket, id, &Calendar.toggle_integration/2, fn
+  def handle_event("toggle_integration", %{"id" => id, "active" => active}, socket)
+      when active in ["true", "false"] do
+    write = &Calendar.set_integration_active(&1, &2, active == "true")
+
+    with_owned_integration(socket, id, write, fn
       {:ok, _result} ->
         Flash.info(dgettext("dashboard_calendar_settings", "Calendar status updated"))
         send(self(), {:integration_updated, :calendar})

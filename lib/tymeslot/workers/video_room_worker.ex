@@ -164,7 +164,7 @@ defmodule Tymeslot.Workers.VideoRoomWorker do
   `meeting.rescheduled` is raised once the room exists, or without a link if
   creation ultimately fails, and not at all if the meeting is rescheduled again
   first: that reschedule announces itself. `opts` are passed on to the
-  reschedule emails (`moved_by: :host`, see `Announcement.rescheduled/3`).
+  reschedule emails and chat messages (see `Announcement.rescheduled/3`).
   """
   @spec schedule_video_room_creation_with_reschedule_announcement(
           MeetingSchema.t(),

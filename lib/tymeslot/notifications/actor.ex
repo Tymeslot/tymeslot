@@ -1,6 +1,7 @@
 defmodule Tymeslot.Notifications.Actor do
   @moduledoc """
-  Who cancelled or moved a meeting, as the chat channels tell it.
+  Who cancelled or moved a meeting, as the chat channels tell it, and the
+  organiser's email about a move.
 
     * `:attendee` - through the booking's own links;
     * `:host` - in their dashboard, or on the booking's page while signed in;

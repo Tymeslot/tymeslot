@@ -284,8 +284,8 @@ defmodule Tymeslot.WebhooksTest do
     end
   end
 
-  describe "toggle_webhook/1" do
-    test "toggles active webhook to inactive" do
+  describe "set_webhook_active/3" do
+    test "switches an active webhook off" do
       user = insert(:user)
 
       {:ok, webhook} =
@@ -296,11 +296,11 @@ defmodule Tymeslot.WebhooksTest do
         })
 
       assert webhook.is_active == true
-      assert {:ok, toggled} = Webhooks.toggle_webhook(webhook.user_id, webhook.id)
+      assert {:ok, toggled} = Webhooks.set_webhook_active(webhook.user_id, webhook.id, false)
       assert toggled.is_active == false
     end
 
-    test "toggles inactive webhook back to active" do
+    test "switches an inactive webhook back on" do
       user = insert(:user)
 
       {:ok, webhook} =
@@ -310,16 +310,16 @@ defmodule Tymeslot.WebhooksTest do
           events: ["meeting.created"]
         })
 
-      {:ok, inactive} = Webhooks.toggle_webhook(webhook.user_id, webhook.id)
+      {:ok, inactive} = Webhooks.set_webhook_active(webhook.user_id, webhook.id, false)
       assert inactive.is_active == false
 
-      {:ok, active_again} = Webhooks.toggle_webhook(inactive.user_id, inactive.id)
+      {:ok, active_again} = Webhooks.set_webhook_active(inactive.user_id, inactive.id, true)
       assert active_again.is_active == true
     end
 
     # `record_delivery_failure/2` auto-disables past the failure threshold
     # and stamps `disabled_at`/`disabled_reason`. Re-enabling that webhook
-    # through the same toggle a manual on/off uses must reset the failure
+    # through the same switch a manual on/off uses must reset the failure
     # bookkeeping too, or the very next failed delivery immediately
     # auto-disables it again (one strike instead of a fresh threshold).
     test "re-enabling an auto-disabled webhook resets failure bookkeeping" do
@@ -342,7 +342,7 @@ defmodule Tymeslot.WebhooksTest do
       assert disabled.disabled_at
       assert disabled.disabled_reason
 
-      assert {:ok, reenabled} = Webhooks.toggle_webhook(disabled.user_id, disabled.id)
+      assert {:ok, reenabled} = Webhooks.set_webhook_active(disabled.user_id, disabled.id, true)
       assert reenabled.is_active == true
       assert reenabled.disabled_at == nil
       assert reenabled.disabled_reason == nil
@@ -478,7 +478,7 @@ defmodule Tymeslot.WebhooksTest do
   # Enable Webhook
   # ============================================================================
 
-  describe "toggle_webhook/2 on an auto-disabled webhook" do
+  describe "set_webhook_active/3 on an auto-disabled webhook" do
     test "re-enables a disabled webhook and resets failure fields" do
       user = insert(:user)
 
@@ -491,11 +491,30 @@ defmodule Tymeslot.WebhooksTest do
           disabled_reason: "Too many failures"
         )
 
-      assert {:ok, enabled} = Webhooks.toggle_webhook(webhook.user_id, webhook.id)
+      assert {:ok, enabled} = Webhooks.set_webhook_active(webhook.user_id, webhook.id, true)
       assert enabled.is_active == true
       assert enabled.failure_count == 0
       assert enabled.disabled_at == nil
       assert enabled.disabled_reason == nil
+    end
+
+    test "switched off when it is off already keeps why it was disabled" do
+      webhook =
+        insert(:webhook,
+          user: insert(:user),
+          is_active: false,
+          failure_count: 10,
+          disabled_at: DateTime.utc_now(),
+          disabled_reason: "Too many failures"
+        )
+
+      assert {:ok, _webhook} = Webhooks.set_webhook_active(webhook.user_id, webhook.id, false)
+
+      stored = Repo.reload!(webhook)
+      refute stored.is_active
+      assert stored.disabled_at
+      assert stored.disabled_reason == "Too many failures"
+      assert stored.failure_count == 10
     end
 
     test "returns :insufficient_plan when feature access is denied" do
@@ -514,7 +533,8 @@ defmodule Tymeslot.WebhooksTest do
           disabled_reason: "Too many failures"
         )
 
-      assert {:error, :insufficient_plan} = Webhooks.toggle_webhook(webhook.user_id, webhook.id)
+      assert {:error, :insufficient_plan} =
+               Webhooks.set_webhook_active(webhook.user_id, webhook.id, true)
     end
   end
 

@@ -160,7 +160,9 @@ defmodule Tymeslot.Bookings.RescheduleVideoJoinUrlsTest do
       LogCapture.attach(scope: :test)
 
       integration = create_jitsi(user, client_id: @app_id, client_secret: @secret)
-      assert {:ok, %{is_active: false}} = Video.toggle_integration(user.id, integration.id)
+
+      assert {:ok, %{is_active: false}} =
+               Video.set_integration_active(user.id, integration.id, false)
 
       meeting =
         insert_meeting(

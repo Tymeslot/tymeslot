@@ -87,9 +87,11 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
     * The series' recorded video rooms follow it to the destination
       (`EventVideoRooms.series_moved/5`), since its occurrences carry the
       join link in the description the move copied.
-    * The series' cached rows on the source are deleted
-      (`EventDeletion.delete_series_rows/2`); the cache holds nothing of the
-      new series yet. What only Tymeslot knows of the series goes with it
+    * An update held for the guests of any occurrence is sent
+      (`GuestUpdate.send_held_in_series/1`), and the series' cached rows on
+      the source are deleted (`EventDeletion.delete_series_rows/2`); the
+      cache holds nothing of the new series yet. What only Tymeslot knows of
+      the series goes with it
       (`SeriesCarry`): its video, for the destination's sync to find, and
       the organiser's colour overrides, moved to the uids its occurrences
       will be cached under there.
@@ -115,6 +117,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
   alias Tymeslot.CalendarGrid.EventDeletion
   alias Tymeslot.CalendarGrid.EventMove
   alias Tymeslot.CalendarGrid.EventVideoRooms
+  alias Tymeslot.CalendarGrid.GuestUpdate
   alias Tymeslot.CalendarGrid.SeriesCarry
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -340,6 +343,7 @@ defmodule Tymeslot.CalendarGrid.SeriesTransfer do
 
     after_move("delete the series' cached rows", context, fn ->
       {:ok, address} = Occurrence.series_address(stored)
+      :ok = GuestUpdate.send_held_in_series(stored)
       :ok = EventDeletion.delete_series_rows(source_id, address)
     end)
 

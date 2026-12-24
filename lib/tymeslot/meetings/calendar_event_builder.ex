@@ -15,8 +15,11 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   alias Tymeslot.CustomFields.AnswerRenderer
   alias Tymeslot.Emails.RecipientLocale
   alias Tymeslot.Meetings.AttendeeName
+  alias Tymeslot.Meetings.GuestSchema
+  alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingLocation
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.Reminders
   alias Tymeslot.Utils.MapKeys
@@ -42,12 +45,16 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   iCloud) inject their own ORGANIZER and fire the iTIP pipeline, which
   duplicates the invitation email Tymeslot already sends.
 
-  Accepts an `:attendees` option (a list of `%{name:, email:}`-shaped
-  entries, with `:unnamed_guests` for those they bring by number alone,
-  defaulting to `[]`) used to list group-meeting participants in
-  the description. The builder is pure: it never loads the list itself, so
-  callers looping over many meetings (calendar sync) must fetch it once per
-  meeting and pass it in.
+  Accepts two options, both `[]` by default, which the description lists and
+  counts (`Tymeslot.Meetings.people_for_calendar/1` supplies them):
+
+    * `:attendees`, a group meeting's participants: `%{name:, email:}`-shaped
+      entries, with `:unnamed_guests` for those they bring by number alone and
+      the `:participant_id` their guests carry;
+    * `:guests`, those invited by email (`Tymeslot.Meetings.GuestSchema`). One
+      who declined is neither listed nor counted.
+
+  The builder is pure: it never loads the lists itself.
 
   The event's `:uid` is the meeting's `calendar_uid`, never its `uid`: the
   `uid` is the bearer capability behind the cancel and reschedule links, and
@@ -155,7 +162,7 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   so the organiser sees what was asked at booking time alongside the rest
   of the attendee's input, without having to open the email or dashboard.
 
-  Takes the same `:attendees` option as `build_event_data/2`.
+  Takes the same options as `build_event_data/2`.
   """
   @spec build_event_description(map(), keyword()) :: String.t()
   def build_event_description(meeting, opts \\ []) do
@@ -173,7 +180,11 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
 
   defp describe(meeting, opts) do
     parts = [
-      attendee_identity_line(meeting, Keyword.get(opts, :attendees, [])),
+      attendee_identity_line(
+        meeting,
+        Keyword.get(opts, :attendees, []),
+        opts |> Keyword.get(:guests, []) |> Enum.filter(&Seats.holds_seat?/1)
+      ),
       meeting.description,
       organizer_note_section(meeting),
       attendee_message_section(meeting),
@@ -240,43 +251,55 @@ defmodule Tymeslot.Meetings.CalendarEventBuilder do
   # their calendar app; its own `attendee_*` fields are always empty. A solo
   # meeting passes no list and is described by its `attendee_*` fields. The
   # description is rebuilt on every "update" sync, so as long as the caller
-  # re-fetches the list, seat changes keep it current; this module never
-  # loads it itself.
-  defp attendee_identity_line(_meeting, attendees) when attendees != [] do
-    dgettext("emails_host", "Attendees (%{count}):", count: Enum.sum_by(attendees, &people/1)) <>
+  # re-fetches the lists, seat changes keep it current.
+  defp attendee_identity_line(_meeting, attendees, guests) when attendees != [] do
+    by_booker = Enum.group_by(guests, & &1.participant_id)
+
+    dgettext("emails_host", "Attendees (%{count}):", count: Seats.seats_taken(attendees, guests)) <>
       "\n" <>
-      Enum.map_join(attendees, "\n", &participant_line/1) <> "\n\n"
+      Enum.map_join(attendees, "\n", fn attendee ->
+        brought = Map.get(by_booker, Map.get(attendee, :participant_id), [])
+
+        identity(Map.get(attendee, :name), attendee.email) <>
+          people_suffix(Seats.seats_taken([attendee], brought)) <> guest_lines(brought)
+      end) <> "\n\n"
   end
 
-  defp attendee_identity_line(%{attendee_email: email} = meeting, _attendees)
+  # The provider may put this entry in the attendee's own calendar too (Google
+  # does), so it gives the address only of guests they brought themselves:
+  # those the host invited are counted.
+  defp attendee_identity_line(%{attendee_email: email} = meeting, _attendees, guests)
        when is_binary(email) and email != "" do
-    identity =
-      case AttendeeName.display_name(meeting) do
-        nil -> email
-        name -> "#{name} <#{email}>"
-      end
+    attendee =
+      identity(AttendeeName.display_name(meeting), email) <>
+        people_suffix(solo_people(meeting, guests))
 
-    dgettext("emails_host", "Attendee: %{attendee}", attendee: identity <> people_suffix(meeting)) <>
-      "\n\n"
+    brought = Enum.filter(guests, &(GuestSchema.inviter(&1) == :booker))
+
+    dgettext("emails_host", "Attendee: %{attendee}", attendee: attendee) <>
+      guest_lines(brought) <> "\n\n"
   end
 
-  defp attendee_identity_line(_meeting, _attendees), do: nil
+  defp attendee_identity_line(_meeting, _attendees, _guests), do: nil
 
-  defp participant_line(%{name: name, email: email} = attendee)
-       when is_binary(name) and name != "",
-       do: "#{name} <#{email}>" <> people_suffix(attendee)
-
-  defp participant_line(%{email: email} = attendee), do: email <> people_suffix(attendee)
-
-  # A booker who gave their guests as a number stands for all of them.
-  defp people(attendee), do: 1 + (Map.get(attendee, :unnamed_guests) || 0)
-
-  defp people_suffix(attendee) do
-    case people(attendee) do
-      1 -> ""
-      people -> " " <> dngettext("emails_host", "(%{count} person)", "(%{count} people)", people)
-    end
+  # The attendee of a meeting the host manages is one of its guests.
+  defp solo_people(meeting, guests) do
+    if HostManaged.managed?(meeting) and guests != [],
+      do: Seats.seats_taken([], guests),
+      else: Seats.seats_taken([meeting], guests)
   end
+
+  defp identity(name, email) when is_binary(name) and name != "", do: "#{name} <#{email}>"
+  defp identity(_no_name, email), do: email
+
+  defp guest_lines(guests),
+    do: Enum.map_join(guests, &"\n  + #{identity(Map.get(&1, :name), &1.email)}")
+
+  # A booker stands for everyone they bring.
+  defp people_suffix(1), do: ""
+
+  defp people_suffix(people),
+    do: " " <> dngettext("emails_host", "(%{count} person)", "(%{count} people)", people)
 
   # `Map.get/2`: the builder is also handed plain maps that predate the field.
   defp organizer_note_section(meeting) do

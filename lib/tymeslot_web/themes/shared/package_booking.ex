@@ -97,6 +97,7 @@ defmodule TymeslotWeb.Themes.Shared.PackageBooking do
       planned_sessions: keep_focus(sessions, assigns[:planned_sessions]),
       meeting_type: %{meeting_type | package_dates_count: length(sessions.entries)},
       month_availability_map: %{},
+      month_availability_error: nil,
       availability_status: :loaded,
       available_slots: [],
       loading_slots: false,

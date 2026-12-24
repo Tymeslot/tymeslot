@@ -164,15 +164,22 @@ defmodule Tymeslot.Slack do
     end
   end
 
-  @spec toggle_integration(SlackIntegrationSchema.t()) ::
+  @doc """
+  Pauses or resumes an integration. One already in the state asked for is
+  returned as it is, with nothing written or reported.
+  """
+  @spec set_integration_active(SlackIntegrationSchema.t(), boolean()) ::
           {:ok, SlackIntegrationSchema.t()}
           | {:error, Ecto.Changeset.t() | Features.access_error() | :invalid_state}
-  def toggle_integration(%SlackIntegrationSchema{} = integration) do
+  def set_integration_active(%SlackIntegrationSchema{is_active: active?} = integration, active?),
+    do: {:ok, integration}
+
+  def set_integration_active(%SlackIntegrationSchema{} = integration, active?) do
     status = SlackIntegrationSchema.status(integration)
 
     if status in [:active, :paused] do
       with :ok <- Features.check_access(integration.user_id, :automations_allowed),
-           do: integration |> SlackQueries.toggle_integration() |> report_state()
+           do: integration |> SlackQueries.set_active(active?) |> report_state()
     else
       {:error, :invalid_state}
     end

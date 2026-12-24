@@ -172,7 +172,7 @@ defmodule TymeslotWeb.Dashboard.Polls.SelectedPoll do
   # provider never freezes the dashboard. The panel renders immediately in a
   # "checking" state; the result names its poll, so it is applied only while
   # that poll is still selected. `SlotHealth.check_within/2` bounds the
-  # calendar fetch and degrades to all-`:ok` on timeout or failure.
+  # calendar fetch and answers all-`:unknown` on timeout or failure.
   defp request_slot_health(socket, poll) do
     socket
     |> assign(slot_health: %{}, slot_health_loading: true)

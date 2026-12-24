@@ -143,13 +143,14 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.IntegrationCardTe
   end
 
   describe "switch" do
-    test "pushes the toggle event with the record's id, under a default DOM id" do
+    test "pushes the toggle event with the record's id and the state it asks for, under a default DOM id" do
       [switch] =
         render_card() |> doc() |> LazyHTML.query("button[role='switch']") |> Enum.to_list()
 
       assert LazyHTML.attribute(switch, "id") == ["toggle-42"]
       assert LazyHTML.attribute(switch, "phx-click") == ["toggle_integration"]
       assert LazyHTML.attribute(switch, "phx-value-id") == ["42"]
+      assert LazyHTML.attribute(switch, "phx-value-active") == ["false"]
       assert LazyHTML.attribute(switch, "phx-target") == ["#hub"]
       assert LazyHTML.attribute(switch, "aria-checked") == ["true"]
       assert LazyHTML.attribute(switch, "aria-label") == ["Team Room"]
