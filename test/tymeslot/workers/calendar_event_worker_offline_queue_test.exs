@@ -17,6 +17,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
 
@@ -66,6 +67,30 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
                ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
 
       assert cache_row.sync_state == "locally_created"
+    end
+
+    # A permission given back is what the queue's replay recovers.
+    test "a create refused for good ends the job, is queued and tells the owner" do
+      %{integration: integration, meeting: meeting} =
+        setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _context ->
+        {:error, {:refused, :forbidden}}
+      end)
+
+      assert {:discard, "Calendar refused the request"} =
+               perform_job(CalendarEventWorker, %{
+                 "action" => "create",
+                 "meeting_id" => meeting.id
+               })
+
+      assert {:ok, %{sync_state: "locally_created"}} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "error_reason" => "refused"}
+      )
     end
 
     test "failed update job tags the cache row as locally_modified" do

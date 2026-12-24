@@ -14,6 +14,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   event, `CalendarEventWorker` maps it to a retry outcome — so a provider's
   `{:error, type, message}` is reduced to its type here and the message is
   logged rather than returned.
+
+  A meeting's write its calendar has declined for good fails with
+  `{:refused, reason}` where the provider has no `:refused` of its own (see
+  `Tymeslot.Integrations.Calendar.PermanentRefusal`).
   """
 
   require Logger
@@ -22,6 +26,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   alias Tymeslot.Integrations.Calendar.CalDAV.BookingDocument
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
+  alias Tymeslot.Integrations.Calendar.PermanentRefusal
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Shared.EventSearch
@@ -64,6 +69,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
         |> ProviderAdapter.create_event(event_data)
         |> log_create()
         |> name_refusing_calendar(client)
+        |> mark_refusal(client, context)
       else
         nil ->
           Logger.error("Failed to create calendar event - no calendar client available",
@@ -113,6 +119,13 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
 
   defp name_refusing_calendar(result, _client), do: result
 
+  # Only a booking's write is judged: everything else that writes an event has
+  # somebody watching it, who is told the provider's own reason.
+  defp mark_refusal(result, client, %MeetingSchema{}),
+    do: PermanentRefusal.mark(result, client.provider_type)
+
+  defp mark_refusal(result, _client, _context), do: result
+
   @doc """
   Updates an existing event by UID.
   Accepts optional context (MeetingSchema, user_id, or {integration_id, user_id}) to use specific calendar.
@@ -131,7 +144,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Updating calendar event", uid: uid)
 
       with %{} = client <- ClientManager.resolve_client(context),
-           {:written, written} <- written(write_update(client, uid, event_data, context)) do
+           {:written, written} <-
+             client
+             |> write_update(uid, event_data, context)
+             |> mark_refusal(client, context)
+             |> written() do
         Logger.info("Successfully updated calendar event", uid: uid)
         written
       else
@@ -170,7 +187,11 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       Logger.info("Deleting calendar event", uid: uid)
 
       with %{} = client <- ClientManager.resolve_client(context),
-           {:deleted, deleted} <- deleted(ProviderAdapter.delete_event(client, uid, opts)) do
+           {:deleted, deleted} <-
+             client
+             |> ProviderAdapter.delete_event(uid, opts)
+             |> mark_refusal(client, context)
+             |> deleted() do
         Logger.info("Successfully deleted calendar event", uid: uid)
         deleted
       else

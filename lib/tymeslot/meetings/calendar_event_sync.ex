@@ -478,13 +478,21 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
       # Declined outright, so the worker ends the job now rather than on the
       # fifth attempt, and the owner hears of it now too.
       :refused ->
-        Logger.error("Calendar refused the event", meeting_id: meeting_id)
-        CalendarSyncFailure.notify_owner(meeting, :refused)
+        notify_refused(meeting)
         {:error, :refused}
+
+      {:refused, _reason} = refusal ->
+        notify_refused(meeting)
+        {:error, refusal}
 
       reason ->
         retry_or_notify(reason, meeting, meeting_id, attempt)
     end
+  end
+
+  defp notify_refused(meeting) do
+    Logger.error("Calendar refused the event", meeting_id: meeting.id)
+    CalendarSyncFailure.notify_owner(meeting, :refused)
   end
 
   defp retry_or_notify(reason, meeting, meeting_id, attempt) do

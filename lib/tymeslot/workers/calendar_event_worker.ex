@@ -374,6 +374,11 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     {:discard, "Calendar refused the request"}
   end
 
+  # The same verdict on a password calendar (`Calendar.PermanentRefusal`). A
+  # CalDAV write was queued for replay above, so a permission given back
+  # still recovers it.
+  defp handle_error_result({:refused, _reason}, job), do: handle_error_result(:refused, job)
+
   defp handle_error_result(:not_found, job) do
     # Event doesn't exist, check if it's OK based on action
     action = job.args["action"]

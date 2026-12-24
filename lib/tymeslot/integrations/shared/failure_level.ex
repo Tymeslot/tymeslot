@@ -65,6 +65,8 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
   defp expected?(reason) when reason in @expected, do: true
   # A write that may have been made: it is as expected as what lost its answer.
   defp expected?({:unconfirmed, reason}), do: expected?(reason)
+  # A calendar declining a booking's write for good (`Calendar.PermanentRefusal`).
+  defp expected?({:refused, reason}), do: expected?(reason)
   defp expected?({:http_error, status, _body}) when status in [404, 410], do: true
   defp expected?({:http_error, status}) when status in [404, 410], do: true
   defp expected?({:unexpected_status, status}) when status in 300..499, do: true

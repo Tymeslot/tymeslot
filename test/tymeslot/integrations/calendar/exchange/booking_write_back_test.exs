@@ -161,6 +161,34 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     refute_enqueued(worker: EmailWorker)
   end
 
+  test "a booking the mailbox may not take is given up on at once and its host told", %{
+    meeting: meeting
+  } do
+    denied = ExchangeFixtures.failed_response("CreateItem", "ErrorAccessDenied")
+    ExchangeCase.respond_with(200, denied)
+
+    job = %{"action" => "create", "meeting_id" => meeting.id}
+    assert {:discard, "Calendar refused the request"} = perform_job(CalendarEventWorker, job)
+
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{
+        "action" => "send_calendar_sync_error",
+        "meeting_id" => meeting.id,
+        "error_reason" => "refused"
+      }
+    )
+  end
+
+  # A server that has lost its sign-in backend refuses a valid login this way.
+  test "a booking refused with a bare 403 is retried", %{meeting: meeting} do
+    ExchangeCase.respond_with(403, "Forbidden")
+
+    job = %{"action" => "create", "meeting_id" => meeting.id}
+    assert {:error, :forbidden} = perform_job(CalendarEventWorker, job, attempt: 1)
+    refute_enqueued(worker: EmailWorker)
+  end
+
   test "a reschedule updates the item the create returned", %{meeting: meeting} do
     capture_bodies(create_response())
     assert :ok = CalendarEventSync.create(meeting.id, 1)
