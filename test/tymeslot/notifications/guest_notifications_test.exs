@@ -240,6 +240,32 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
     end
   end
 
+  describe "a guest whose address is refused" do
+    for {notice, guest_fun, organizer_fun, attendee_fun} <- [
+          {"reschedule", :send_guest_reschedule, :send_reschedule_email_to_organizer,
+           :send_reschedule_email_to_attendee},
+          {"cancellation", :send_guest_cancellation, :send_cancellation_email_to_organizer,
+           :send_cancellation_email_to_attendee}
+        ] do
+      test "does not keep the #{notice} job going once everybody else was told" do
+        status = if unquote(notice) == "cancellation", do: :cancelled, else: :confirmed
+        %{meeting: meeting} = meeting_with_guests(moved(%{status: status}))
+
+        expect(EmailServiceMock, unquote(organizer_fun), fn _email, _details -> {:ok, :sent} end)
+        expect(EmailServiceMock, unquote(attendee_fun), fn _email, _details -> {:ok, :sent} end)
+
+        expect(EmailServiceMock, unquote(guest_fun), 2, fn
+          "no@example.com", _details -> {:error, {:recipient_rejected, "550 no such user"}}
+          "yes@example.com", _details -> {:ok, :sent}
+        end)
+
+        schedule(unquote(notice), meeting)
+
+        assert :ok = run_queued("send_#{unquote(notice)}_emails")
+      end
+    end
+  end
+
   # An attendee whose address the provider suppressed must not cost the
   # guests their retry: every copy is attempted, and a failure a retry can
   # fix outweighs the rejection.

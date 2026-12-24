@@ -38,7 +38,9 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   and cancellation notices, returned as `{:error, {:guest_emails_failed,
   count}}`, so the email job retries; each guest's send is claimed on the job,
   so the retry writes only to the guests who were missed. A failure the job is to
-  wait out keeps its reason, so the worker snoozes instead.
+  wait out keeps its reason, so the worker snoozes instead. An address the
+  provider refuses outright is logged and not retried
+  (`DeliveryOutcome.settled?/1`).
   """
 
   import Tymeslot.Notifications.Email.DeliveryOutcome, only: [is_wait: 1]
@@ -347,30 +349,31 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   # Its per-guest claims ensure the next run reaches only the missed guests.
   defp send_to_guests(guests_with_details, meeting_id, kind, send_fun) do
     failures =
-      Enum.reduce(guests_with_details, [], fn {guest, appointment_details}, failures ->
-        case send_fun.(guest, guest_details(appointment_details, guest)) do
-          {:ok, _result} ->
-            failures
-
-          # Already sent by an earlier run of the same job (see `notify_cancelled/3`).
-          :ok ->
-            failures
-
-          other ->
-            Logger.log(DeliveryOutcome.log_level(other), "Guest email failed",
-              email_kind: kind,
-              meeting_id: meeting_id,
-              result: LogFormat.reason(other)
-            )
-
-            [other | failures]
-        end
+      guests_with_details
+      |> Enum.map(fn {guest, appointment_details} ->
+        guest
+        |> send_fun.(guest_details(appointment_details, guest))
+        |> tap(&log_failure(&1, meeting_id, kind))
       end)
+      |> Enum.reject(&DeliveryOutcome.settled?/1)
 
     case {failures, DeliveryOutcome.first_actionable(failures)} do
       {[], _reason} -> :ok
       {_failures, reason} when is_wait(reason) -> {:error, reason}
       {failures, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
     end
+  end
+
+  defp log_failure({:ok, _result}, _meeting_id, _kind), do: :ok
+
+  # Already sent by an earlier run of the same job (see `notify_cancelled/3`).
+  defp log_failure(:ok, _meeting_id, _kind), do: :ok
+
+  defp log_failure(result, meeting_id, kind) do
+    Logger.log(DeliveryOutcome.log_level(result), "Guest email failed",
+      email_kind: kind,
+      meeting_id: meeting_id,
+      result: LogFormat.reason(result)
+    )
   end
 end
