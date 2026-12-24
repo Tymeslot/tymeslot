@@ -12,21 +12,25 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100 != 11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10||n%100>=20) ? 1 : 2);\n"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Dates"
 msgstr "Дати"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Fully booked"
 msgstr "Немає місць"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "No dates are planned at the moment."
 msgstr "Наразі жодних дат не заплановано."
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Registration closed"
 msgstr "Реєстрацію закрито"
@@ -37,11 +41,13 @@ msgid "Registration is closed."
 msgstr "Реєстрацію закрито."
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "Registration until %{datetime}"
 msgstr "Реєстрація до %{datetime}"
 
 #: lib/tymeslot_web/themes/shared/components/session_list.ex
+#: lib/tymeslot_web/themes/shared/package_parts.ex
 #, elixir-autogen, elixir-format
 msgid "This event has ended."
 msgstr "Ця подія завершилася."
@@ -55,3 +61,62 @@ msgstr "На всі дати місць немає."
 #, elixir-autogen, elixir-format
 msgid "None of the dates can be booked any more."
 msgstr "Жодну з дат більше не можна забронювати."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date"
+msgid_plural "%{count} dates"
+msgstr[0] "%{count} дата"
+msgstr[1] "%{count} дати"
+msgstr[2] "%{count} дат"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} date, booked together"
+msgid_plural "%{count} dates, booked together"
+msgstr[0] "%{count} дата, бронюється разом"
+msgstr[1] "%{count} дати, бронюються разом"
+msgstr[2] "%{count} дат, бронюються разом"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "%{price} for the %{count} date"
+msgid_plural "%{price} for all %{count} dates"
+msgstr[0] "%{price} за %{count} дату"
+msgstr[1] "%{price} за всі %{count} дати"
+msgstr[2] "%{price} за всі %{count} дат"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Already passed"
+msgstr "Уже минула"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Check the dates"
+msgstr "Перевірте дати"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Package"
+msgstr "Пакет"
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "Registration for this package is closed."
+msgstr "Реєстрацію на цей пакет закрито."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package can't be booked at the moment."
+msgstr "Цей пакет зараз не можна забронювати."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package has already started, so it can no longer be booked."
+msgstr "Цей пакет уже розпочався, тому його більше не можна забронювати."
+
+#: lib/tymeslot_web/themes/shared/package_parts.ex
+#, elixir-autogen, elixir-format
+msgid "This package is fully booked. Its dates are only booked together."
+msgstr "На цей пакет немає місць. Його дати бронюються лише разом."

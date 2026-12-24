@@ -32,6 +32,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   and a server that refused once because it was genuinely unwell gets its delta
   sync back within a day.
 
+  A server that does not answer the tier probe has not said what it supports.
+  That cycle runs as Tier 3, which is correct on any server, and the stored
+  tier is left as it was, so the next cycle asks again.
+
   ## Reporting rather than deciding
 
   Outcomes that need an operator- or owner-facing decision are *reported*, not
@@ -45,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
@@ -60,13 +65,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.Sync, as: CalendarSync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Shared.FailureLevel
 
   @typedoc """
-  `:unauthorized`, `:forbidden` and `:booking_calendar_missing` are the reasons
-  the caller is expected to interpret; anything else is a transport or server
-  failure worth retrying.
+  `:unauthorized`, `:forbidden`, `:booking_calendar_missing` and
+  `:circuit_open` are the reasons the caller is expected to interpret, and to
+  log. `:booking_checks_outstanding` is a sync that applied everything it read
+  but has yet to learn whether a missing booking was deleted or moved
+  (`CalDAV.MissingBookings`): no sync token went past it, so the next sync
+  asks again. Anything else is a transport or server failure worth retrying.
   """
   @type result :: :ok | {:error, term()}
+
+  # A tier, token or CTag probe that fails with one of these ends the sync it
+  # was for: the full fetch it would fall back to would be refused alike.
+  @final_probe_failures [:unauthorized, :forbidden, :circuit_open]
 
   @doc """
   Syncs one integration, broadcasting completion to the owner's dashboard.
@@ -78,7 +91,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
   Passing `force_full_fetch?: true` skips tier handling entirely: a plain
   calendar-query REPORT runs against every configured path, then every sync
-  token is reset and the full-sync timestamp recorded.
+  token is reset and the full-sync timestamp recorded, also when a missing
+  booking's check is left outstanding.
   """
   @spec run(struct(), boolean()) :: result()
   def run(integration, force_full_fetch?) do
@@ -109,6 +123,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   end
 
   defp first_failure(:ok, free_busy_result), do: free_busy_result
+
+  defp first_failure(
+         {:error, :booking_checks_outstanding},
+         {:error, _reason} = free_busy_failure
+       ),
+       do: free_busy_failure
+
   defp first_failure(events_failure, _free_busy_result), do: events_failure
 
   # A calendar shared as busy times only has no events to mirror: its busy
@@ -150,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     synced_at = DateTime.utc_now()
 
     Enum.reduce_while(paths, :ok, fn path, outcome ->
-      case CalDAVEvents.fetch_free_busy(client, path, range_start, range_end) do
+      case CalDAVEvents.fetch_free_busy(client, path, range_start, range_end, quiet: true) do
         {:ok, periods} ->
           periods
           |> FreeBusy.to_cached_events(integration.id, path, synced_at)
@@ -212,6 +233,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     :ok
   end
 
+  defp broadcast_on_success(integration, {:error, :booking_checks_outstanding} = outstanding) do
+    SyncBroadcast.broadcast_sync_complete(integration.user_id, integration.id)
+    outstanding
+  end
+
   defp broadcast_on_success(_integration, other), do: other
 
   # ---------------------------------------------------------------------------
@@ -229,10 +255,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # path by path would leave the rest to carry the drift on. Clearing the tier
   # forces re-detection, which is otherwise one-shot and would never notice a
   # server upgrade that adds sync-collection support.
+  #
+  # A booking check left outstanding is no reason to repeat all of that at the
+  # next sweep: every event read was applied. The tokens are cleared then too,
+  # since a stored one may already be past the deletion, and only a full
+  # listing is sure to show the event missing again. A calendar without a
+  # token is read in full until its checks are settled.
   @spec forced_full_fetch(struct(), map()) :: result()
   defp forced_full_fetch(integration, client) do
     case EventFetch.fetch_paths(integration, client) do
-      :ok ->
+      result when result in [:ok, {:error, :booking_checks_outstanding}] ->
         # EventFetch has already stamped per-path state; this final write
         # takes precedence and carries the force-specific columns.
         State.put(integration,
@@ -246,10 +278,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
           paths: length(client.calendar_paths)
         )
 
-        :ok
+        result
 
-      {:error, reason} = error ->
-        log_sync_error(integration, "forced full fetch", reason)
+      # Logged where it happened, or by the caller that acts on it.
+      {:error, _reason} = error ->
         error
     end
   end
@@ -268,8 +300,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
 
         {:ok, tier, State.put_tier(integration, tier)}
 
-      {:error, reason} ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
+
+      {:error, reason} ->
+        log_sync_error(integration, "tier detection", reason)
+        {:ok, 3, integration}
     end
   end
 
@@ -336,7 +372,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       # The token is an optimisation: without one the path still syncs in
@@ -350,11 +386,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp tier1_delta(integration, client, path, calendar_url, sync_token) do
     case SyncCollectionReport.fetch(client, calendar_url, sync_token) do
       {:ok, {events, deleted_hrefs, new_sync_token}} ->
-        Logger.info("CalDAV Tier 1 sync fetched changes",
+        changed_count = length(events)
+        deleted_count = length(deleted_hrefs)
+
+        Logger.log(
+          LogLevel.for_counts([changed_count, deleted_count]),
+          "CalDAV Tier 1 sync fetched changes",
           calendar_integration_id: integration.id,
           calendar_path: path,
-          changed_count: length(events),
-          deleted_count: length(deleted_hrefs)
+          changed_count: changed_count,
+          deleted_count: deleted_count
         )
 
         apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token)
@@ -370,12 +411,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
         State.put(integration, sync_token: {path, nil})
         tier1_initial(integration, client, path, calendar_url)
 
-      # The server named the changed resources but did not inline their
-      # calendar data, so the delta cannot be applied on its own. The token is
-      # deliberately kept: it stays valid, and the next cycle is offered the
-      # same changes again, so nothing is lost if this fetch fails.
+      # The server named the changed resources but gave their calendar data
+      # neither inline nor by href, so the delta cannot be applied. The token
+      # is deliberately kept: it stays valid, and the next cycle is offered the
+      # same changes again, so nothing is lost if this fetch fails or reads
+      # only some of the events.
       {:error, :calendar_data_withheld} ->
-        Logger.info("CalDAV sync-collection returned no event data; falling back to full fetch",
+        Logger.info("CalDAV sync-collection data unavailable; falling back to full fetch",
           calendar_integration_id: integration.id,
           calendar_path: path
         )
@@ -432,18 +474,29 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   # an otherwise capable server then costs the others their delta for a day,
   # which Tier 2's per-path CTag check keeps cheap; what it must never do is
   # fail the sync.
+  #
+  # A fallback probe the server does not answer leaves the tier as it is, and
+  # this cycle fetches in full. An open host breaker ends the cycle instead.
   defp demote_from_tier1(integration, client, reason) do
-    {:ok, tier} = TierDetector.detect_without_sync_collection(integration, client)
+    case TierDetector.detect_without_sync_collection(integration, client) do
+      {:ok, tier} ->
+        Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason(reason),
+          tier: tier
+        )
 
-    Logger.warning("CalDAV server refused sync-collection it advertised; falling back",
-      calendar_integration_id: integration.id,
-      error: LogFormat.reason(reason),
-      tier: tier
-    )
+        integration
+        |> State.put_tier(tier)
+        |> dispatch(client, tier)
 
-    integration
-    |> State.put_tier(tier)
-    |> dispatch(client, tier)
+      {:error, probe_reason} when probe_reason in @final_probe_failures ->
+        {:error, probe_reason}
+
+      {:error, probe_reason} ->
+        log_sync_error(integration, "Tier 1 fallback probe", probe_reason)
+        dispatch(integration, client, 3)
+    end
   end
 
   defp apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token) do
@@ -451,6 +504,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       :ok ->
         State.put(integration, sync_token: {path, new_sync_token})
         :ok
+
+      # A delta reports a deletion once, so the token waits for the check.
+      {:error, :booking_checks_outstanding} = outstanding ->
+        State.put(integration, [])
+        outstanding
 
       {:error, reason} ->
         Logger.error("CalDAV Tier 1 event processing failed; sync token NOT updated",
@@ -481,13 +539,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
       {:error, :not_found} ->
         :not_found
 
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      {:error, reason} when reason in @final_probe_failures ->
         {:error, reason}
 
       {:error, reason} ->
         # A CTag probe is an optimisation, not the sync itself: if it fails for
-        # any reason short of auth or a missing collection, fetching everything
-        # still produces a correct result.
+        # any other reason, fetching everything still produces a correct result.
         log_sync_error(integration, "Tier 2 CTag check", reason)
         EventFetch.fetch_path(integration, client, path, [])
     end
@@ -509,18 +566,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     end
   end
 
-  # Auth failures and a missing booking calendar are reported upwards for the
-  # caller to act on, and logging them here would double up on the log line the
-  # caller writes when it does.
+  # Auth failures, a missing booking calendar and an open host breaker are
+  # reported upwards for the caller to act on, and logging them here would
+  # double up on the log line the caller writes when it does.
   defp log_unless_actionable(_integration, _phase, reason)
-       when reason in [:unauthorized, :forbidden, :booking_calendar_missing],
+       when reason in [:unauthorized, :forbidden, :booking_calendar_missing, :circuit_open],
        do: :ok
 
   defp log_unless_actionable(integration, phase, reason),
     do: log_sync_error(integration, phase, reason)
 
   defp log_sync_error(integration, phase, reason) do
-    Logger.error("CalDAV sync failed",
+    Logger.log(FailureLevel.of(reason), "CalDAV sync failed",
       calendar_integration_id: integration.id,
       phase: phase,
       error: LogFormat.reason(reason)

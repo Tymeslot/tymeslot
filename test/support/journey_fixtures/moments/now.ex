@@ -15,6 +15,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Now do
   alias TymeslotWeb.Test.JourneyFixtures.Markup
   alias TymeslotWeb.Themes.Shared.Blocks.NextSlots
   alias TymeslotWeb.Themes.Shared.Components.ApprovalNotice
+  alias TymeslotWeb.Themes.Shared.Components.SessionList
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.StepEvents
 
@@ -63,7 +64,14 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Now do
         <ApprovalNotice.pill :if={Approval.required?(@meeting_type)} />
       </p>
     <% end %>
+    <SessionList.session_list
+      sessions={assigns[:planned_sessions]}
+      selected_date={@selected_date}
+      timezone={@user_timezone}
+      target={@myself}
+    />
     <NextSlots.next_slots
+      :if={SessionList.show_calendar?(assigns[:planned_sessions])}
       id={"#{@moment}-slots"}
       week_slots={@week_slots}
       loading={@week_slots_loading}

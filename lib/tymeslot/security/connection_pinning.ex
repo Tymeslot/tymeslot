@@ -47,9 +47,24 @@ defmodule Tymeslot.Security.ConnectionPinning do
   when none does. `Tymeslot.Infrastructure.HTTPClient` honours it rather than
   re-deriving anything from the rewritten URL. An unpinned request keeps its
   original hostname, so the client's own evaluation of it is still correct.
+
+  ## Falling back to the other address family
+
+  A pinned URL names one address, and an IP literal is only ever reached over
+  its own family, so a host with no IPv4 route cannot reach a dual-stack server
+  pinned to its IPv4 address. `request/4` therefore tries a second address, of
+  the other family, when the first connection could not be opened.
+
+  Both addresses come from the list the one SSRF verdict approved, and both
+  attempts are pinned alike: the hostname is never resolved again, which would
+  reopen the rebinding window.
+
+  Which failures allow the second attempt, and which error is reported when
+  both fail, is `Tymeslot.Infrastructure.AddressFamilyFallback`'s.
   """
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Infrastructure.AddressFamilyFallback
   alias Tymeslot.Infrastructure.ProxyConfig
 
   @type address :: :inet.ip_address()
@@ -95,11 +110,47 @@ defmodule Tymeslot.Security.ConnectionPinning do
   end
 
   @doc """
-  Applies `pin/3` to a request, returning the URL to call and the options to
-  call it with.
+  Sends a request pinned to one of `addresses`, calling `send_request` with the
+  URL and options to send it with, and returns that function's result.
 
-  Convenience for the two call sites that already hold the caller's option
-  list: an unpinnable request comes back unchanged, so neither has to branch.
+  `send_request` is called a second time, for the first approved address of the
+  other family, when the first call's connection could not be opened (see the
+  moduledoc). It is called at most twice, and only once when the request cannot
+  be pinned.
+  """
+  @spec request(String.t(), [address()], keyword(), (String.t(), keyword() -> result)) :: result
+        when result: {:ok, term()} | {:error, term()}
+  def request(url, addresses, options, send_request) do
+    case attempts(url, addresses, options) do
+      [{url, options}] ->
+        send_request.(url, options)
+
+      [{url, options}, {fallback_url, fallback_options}] ->
+        first = send_request.(url, options)
+
+        if AddressFamilyFallback.never_connected?(first) do
+          AddressFamilyFallback.reported(first, send_request.(fallback_url, fallback_options))
+        else
+          first
+        end
+    end
+  end
+
+  # The first address of each family, as the request to send to it. A request
+  # that cannot be pinned comes out the same for every address, and is one
+  # attempt.
+  defp attempts(url, [], options), do: [{url, options}]
+
+  defp attempts(url, addresses, options) do
+    addresses
+    |> Enum.uniq_by(&tuple_size/1)
+    |> Enum.map(&pin_request(url, [&1], options))
+    |> Enum.uniq()
+  end
+
+  @doc """
+  Applies `pin/3` to a request, returning the URL to call and the options to
+  call it with. An unpinnable request comes back unchanged.
 
   `:connect_options` is merged one level deeper than the rest. It is a keyword
   list several callers already populate for reasons of their own — the
@@ -125,9 +176,22 @@ defmodule Tymeslot.Security.ConnectionPinning do
     end)
   end
 
-  # Whether `host` is already an IP address rather than a name.
+  @doc """
+  The URL a request was asked for: a pinned one's hostname, carried in its
+  `connect_options`, in place of the address it connects to. Any other URL
+  comes back unchanged.
+  """
+  @spec requested_url(String.t(), keyword()) :: String.t()
+  def requested_url(url, connect_options) do
+    case Keyword.fetch(connect_options, :hostname) do
+      {:ok, hostname} -> URI.to_string(%{URI.parse(url) | host: hostname})
+      :error -> url
+    end
+  end
+
+  @doc "Whether `host`, as a URL writes it, is already an IP address rather than a name."
   @spec ip_literal?(String.t()) :: boolean()
-  defp ip_literal?(host) do
+  def ip_literal?(host) do
     unbracketed = host |> String.trim_leading("[") |> String.trim_trailing("]")
 
     case :inet.parse_address(to_charlist(unbracketed)) do

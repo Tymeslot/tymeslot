@@ -134,8 +134,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   @doc """
   Schedules the host's notice that a booking was changed in their external
   calendar (`discrepancy` is `:deleted` or `:modified`). Unique per meeting
-  and discrepancy for five minutes, so sync runs that see the same change
-  again do not tell the host twice.
+  and discrepancy, so sync runs that see the same change again do not tell the
+  host twice: for five minutes when the event was changed, as it may well be
+  changed again, and for a week when it is gone. Its loss can be reported by
+  several feeds, and each report be looked into for days before it is given up.
   """
   @spec schedule_external_booking_change(term(), :deleted | :modified) :: :ok | {:error, term()}
   def schedule_external_booking_change(meeting_id, discrepancy)
@@ -148,11 +150,20 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
     |> EmailWorker.new(
       queue: :emails,
       priority: 1,
-      unique: [period: 300, fields: [:args, :queue], keys: [:action, :meeting_id, :discrepancy]]
+      unique: [
+        period: external_change_unique_period(discrepancy),
+        fields: [:args, :queue],
+        keys: [:action, :meeting_id, :discrepancy]
+      ]
     )
     |> Helpers.insert(meeting_id: meeting_id, discrepancy: discrepancy)
     |> Helpers.ok()
   end
+
+  # A week is as long as finished jobs are kept (the pruner's `max_age` in
+  # `config/runtime.exs`), so a longer period would not hold.
+  defp external_change_unique_period(:deleted), do: {7, :days}
+  defp external_change_unique_period(:modified), do: 300
 
   @doc """
   Schedules the owner's notice that a booking's calendar event could not be

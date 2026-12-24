@@ -714,3 +714,8 @@ msgstr "Wat is er mis mee?"
 #, elixir-autogen, elixir-format
 msgid "Your report could not be sent. Please try again later."
 msgstr "Je melding kon niet worden verstuurd. Probeer het later opnieuw."
+
+#: lib/tymeslot_web/themes/core/meeting_management.ex
+#, elixir-autogen, elixir-format
+msgid "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Neem contact op met de organisator om deze boeking te annuleren of te wijzigen. Je kunt op je bevestigingsmail reageren."

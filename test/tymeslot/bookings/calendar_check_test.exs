@@ -152,7 +152,7 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
       assert {:error, :availability_unverifiable} = CalendarCheck.enforce_many(slots, @buffers)
     end
 
-    test "a transport failure is waved through by enforce_many/3", %{user: user} do
+    test "a transport failure refuses the whole set", %{user: user} do
       stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
         {:error, :network_error}
       end)
@@ -160,8 +160,7 @@ defmodule Tymeslot.Bookings.CalendarCheckTest do
       slots = [slot(user, ~U[2026-11-10 10:00:00Z]), slot(user, ~U[2026-11-17 10:00:00Z])]
 
       assert {:error, :network_error} = CalendarCheck.probe_many(slots, @buffers)
-      assert {:ok, %{busy: busy}} = CalendarCheck.enforce_many(slots, @buffers)
-      assert MapSet.size(busy) == 0
+      assert {:error, :availability_unverifiable} = CalendarCheck.enforce_many(slots, @buffers)
     end
 
     test "no slots fetch nothing", %{user: _user} do

@@ -13,6 +13,7 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   require Logger
 
   alias Tymeslot.Infrastructure.Config
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.RedirectLocation
   alias Tymeslot.Security.ConnectionPinning
   alias Tymeslot.Webhooks.SsrfValidator
@@ -100,7 +101,10 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
       )
     else
       {:error, :missing_location} ->
-        Logger.warning("Webhook redirect missing Location header", from_url: from_url)
+        Logger.warning("Webhook redirect missing Location header",
+          from_host: host_label(from_url)
+        )
+
         {:error, :redirect_missing_location}
 
       # The target did not resolve: a failed connection, retried as one.
@@ -111,13 +115,16 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
       # re-check refused. Both are a redirect we will not chase.
       {:error, reason} ->
         Logger.warning("Webhook redirect blocked by SSRF protection",
-          from_url: from_url,
+          from_host: host_label(from_url),
           reason: reason
         )
 
         {:error, :blocked_redirect}
     end
   end
+
+  # The host only: a webhook URL usually carries its secret in the path or query.
+  defp host_label(url), do: HostLabel.label(URI.parse(url).host)
 
   defp redirect_method(_method, _body, status) when status in [301, 302, 303], do: {:get, nil}
   defp redirect_method(method, body, _status), do: {method, body}
@@ -148,32 +155,37 @@ defmodule Tymeslot.Webhooks.HttpDelivery do
   defp normalise_port(_scheme, port), do: port
 
   defp perform_http_request(url, addresses, :post, body, headers) do
-    {pinned_url, opts} = pin(url, addresses)
-
-    pinned_url
-    |> Config.http_client_module().post(body, headers, opts)
-    |> normalise_http_result()
+    send_pinned(url, addresses, &Config.http_client_module().post(&1, body, headers, &2))
   end
 
   defp perform_http_request(url, addresses, :get, _body, headers) do
-    {pinned_url, opts} = pin(url, addresses)
-
-    pinned_url
-    |> Config.http_client_module().get(headers, opts)
-    |> normalise_http_result()
+    send_pinned(url, addresses, &Config.http_client_module().get(&1, headers, &2))
   end
 
-  defp pin(url, addresses) do
-    ConnectionPinning.pin_request(url, addresses,
-      receive_timeout: @delivery_timeout_ms,
-      redirect: false
-    )
+  defp send_pinned(url, addresses, send_request) do
+    options = [receive_timeout: @delivery_timeout_ms, redirect: false]
+
+    url
+    |> ConnectionPinning.request(addresses, options, send_request)
+    |> normalise_http_result()
   end
 
   defp normalise_http_result({:ok, response}) do
     {:ok, Map.get(response, :status), Map.get(response, :body), Map.get(response, :headers, %{})}
   end
 
+  defp normalise_http_result({:error, %{reason: {:tls_alert, alert}}}),
+    do: {:error, "tls_error: #{tls_cause(alert)}"}
+
   defp normalise_http_result({:error, %{reason: reason}}), do: {:error, reason}
   defp normalise_http_result({:error, reason}), do: {:error, reason}
+
+  # What the webhook's owner has to put right. The alert's name says it
+  # (`certificate_expired`, `unknown_ca`), except for a certificate issued to
+  # another host, which only the text of a general `handshake_failure` tells.
+  defp tls_cause({name, detail}) when is_atom(name) do
+    if inspect(detail) =~ "hostname_check_failed", do: "hostname_mismatch", else: name
+  end
+
+  defp tls_cause(_alert), do: "unknown"
 end

@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
 
   alias Tymeslot.Integrations.Calendar.CalDAV.{
     Base,
+    Breaker,
     Client,
     Discovery,
     Events,
@@ -53,10 +54,13 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   a last resort for the audit runner, and a server whose DAV root answers 405
   fails it while syncing perfectly.
 
+  `:max_attempts` in `opts` bounds how often a failed request is sent, as in
+  `Http.propfind/4`.
+
   Returns `{:ok, %{status: :ok}}` on success, or `{:error, reason}`.
   """
-  @spec check_connectivity(caldav_client()) :: {:ok, map()} | {:error, term()}
-  def check_connectivity(client) do
+  @spec check_connectivity(caldav_client(), keyword()) :: {:ok, map()} | {:error, term()}
+  def check_connectivity(client, opts \\ []) do
     with :ok <- validate_credentials(client) do
       path = List.first(client.calendar_paths || []) || "/"
 
@@ -66,10 +70,9 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
       # principal path.
       url = UrlBuilder.build_calendar_url(client.base_url, path)
 
-      case Http.propfind(url, client.username, client.password,
-             depth: "0",
-             timeout: 5_000
-           ) do
+      http_opts = [depth: "0", timeout: 5_000] ++ Keyword.take(opts, [:max_attempts])
+
+      case Http.propfind(url, client.username, client.password, http_opts) do
         {:ok, _response} -> {:ok, %{status: :ok}}
         {:error, reason} -> {:error, reason}
       end
@@ -81,15 +84,22 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   expected to reach.
 
   Returns `{:ok, message}` or `{:error, reason}` (reason is passed through).
+  Pass `test_opts/1` of the config under test as `opts`.
   """
   @spec test_connection(caldav_client(), keyword()) :: {:ok, String.t()} | {:error, term()}
   def test_connection(client, opts \\ []) do
     with :ok <- validate_credentials(client) do
-      case probe(client, opts) do
+      case guarded_probe(client, opts) do
         {:ok, _result} -> {:ok, success_message(client.provider)}
         {:error, reason} -> {:error, reason}
       end
     end
+  end
+
+  defp guarded_probe(client, opts) do
+    if Keyword.get(opts, :behind_breaker, false),
+      do: Breaker.run(client, [quiet: true], fn -> probe(client, opts) end),
+      else: probe(client, opts)
   end
 
   # A client carrying stored calendar paths has already been through discovery
@@ -106,8 +116,29 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   # `check_connectivity/1` must not be used there: with an empty path list it
   # falls back to probing `/`, which is exactly the request those servers
   # refuse, so new users on such a server would fail to connect at all.
-  defp probe(%{calendar_paths: [_first | _rest]} = client, _opts), do: check_connectivity(client)
+  defp probe(%{calendar_paths: [_first | _rest]} = client, opts),
+    do: check_connectivity(client, opts)
+
   defp probe(client, opts), do: Discovery.test_connection(client, opts)
+
+  @doc """
+  The `test_connection/2` options for a provider config.
+
+  A scheduled health probe (`connection_test_scope: :background`) sends each
+  request once: a retry sleeps inside the job, on a queue token refresh
+  shares, while `HealthCheck.Scheduler` runs a failed probe again by itself.
+  One lost packet costs no more than that earlier re-check, since a lone
+  transient failure leaves the integration's status alone. It also runs
+  through the host's circuit breaker: its failures count towards opening it,
+  and an open one refuses it with `{:error, :circuit_open}`. Any other test
+  keeps the retries, for the person waiting on its answer, and asks the server
+  whatever the breaker says.
+  """
+  @spec test_opts(map()) :: keyword()
+  def test_opts(%{connection_test_scope: :background}),
+    do: [max_attempts: 1, behind_breaker: true]
+
+  def test_opts(_config), do: []
 
   @doc """
   Discovers available calendars via `Discovery.discover_calendars/2`.
@@ -451,21 +482,52 @@ defmodule Tymeslot.Integrations.Calendar.Providers.CaldavCommon do
   @spec find_moved_event(caldav_client(), map()) ::
           {:ok, list()} | {:error, :not_found} | {:error, term()}
   def find_moved_event(client, %{uid: uid} = event_ref) when is_binary(uid) and uid != "" do
-    with {:ok, calendars} <- discover_calendars(client) do
-      calendars
-      |> Enum.reject(& &1.read_only)
-      |> Enum.map(& &1.path)
-      |> Enum.reject(&(&1 in [nil, ""]))
-      |> Enum.uniq()
-      |> EventSearch.first_found(fn path ->
-        with {:ok, raw_events} <- Events.find_calendar_event(client, path, uid) do
-          normalise_live(client, raw_events, path, event_ref)
-        end
-      end)
-    end
+    with {:ok, paths} <- searchable_calendars(client),
+         do: find_event_in(client, paths, event_ref)
   end
 
   def find_moved_event(_client, _event_ref), do: {:error, :unaddressable}
+
+  @doc """
+  The paths of the calendars `find_moved_event/2` asks, for a caller that
+  looks for several events and discovers the account once for all of them
+  (`find_event_in/3`). A server that answers the listing itself with a 404 is
+  `{:error, :calendars_not_listed}`, never `:not_found`, which a caller would
+  take as proof that the event is gone.
+  """
+  @spec searchable_calendars(caldav_client()) :: {:ok, [String.t()]} | {:error, term()}
+  def searchable_calendars(client) do
+    case discover_calendars(client) do
+      {:ok, calendars} ->
+        {:ok,
+         calendars
+         |> Enum.reject(& &1.read_only)
+         |> Enum.map(& &1.path)
+         |> Enum.reject(&(&1 in [nil, ""]))
+         |> Enum.uniq()}
+
+      {:error, :not_found} ->
+        {:error, :calendars_not_listed}
+
+      {:error, _reason} = error ->
+        error
+    end
+  end
+
+  @doc """
+  Looks for the event with the iCalendar UID `uid` in the calendars at
+  `paths`, answering as `find_moved_event/2` does. An event found names the
+  calendar it is in as its `provider_calendar_id`.
+  """
+  @spec find_event_in(caldav_client(), [String.t()], map()) ::
+          {:ok, list()} | {:error, :not_found} | {:error, term()}
+  def find_event_in(client, paths, %{uid: uid} = event_ref) do
+    EventSearch.first_found(paths, fn path ->
+      with {:ok, raw_events} <- Events.find_calendar_event(client, path, uid) do
+        normalise_live(client, raw_events, path, event_ref)
+      end
+    end)
+  end
 
   # A resource whose every component is cancelled holds no live event. One
   # cancelled occurrence of a live series leaves the master live.

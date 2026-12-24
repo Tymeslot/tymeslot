@@ -8,6 +8,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
+
   # What the domain's write gates refuse a move with
   # (`Tymeslot.CalendarGrid.EditGuard.write_gates/3`), worded as `refusal/1`
   # words them.
@@ -137,6 +139,10 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
       "This event has moved to another calendar in your account. Please delete it there, in your calendar app."
     )
   end
+
+  def delete_failed_message(%{reason: reason}, _notify?)
+      when reason in [:package_booked, :package_held],
+      do: ModalMeeting.refusal_message(reason)
 
   # The calendar could not tell whether the event is gone; the delete asked
   # for a sync, which drops it from the grid if it is.

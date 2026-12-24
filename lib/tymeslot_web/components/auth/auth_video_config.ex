@@ -25,12 +25,7 @@ defmodule TymeslotWeb.Components.Auth.AuthVideoConfig do
           media: "(max-width: 768px)"
         },
         %{
-          src: "/videos/background-video-low.mp4",
-          type: "video/mp4",
-          media: "(max-width: 480px)"
-        },
-        %{
-          src: "/videos/background-video-original.mp4",
+          src: "/videos/backgrounds/background-video-desktop.mp4",
           type: "video/mp4",
           media: nil
         }

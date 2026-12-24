@@ -25,7 +25,6 @@ defmodule Tymeslot.Auth.UserSchema do
           verification_token: String.t() | nil,
           verification_sent_at: DateTime.t() | nil,
           verification_token_used_at: DateTime.t() | nil,
-          signup_ip: String.t() | nil,
           reset_token_hash: String.t() | nil,
           reset_sent_at: DateTime.t() | nil,
           reset_token_used_at: DateTime.t() | nil,
@@ -71,7 +70,7 @@ defmodule Tymeslot.Auth.UserSchema do
     field(:verification_token, :string)
     field(:verification_sent_at, :utc_datetime)
     field(:verification_token_used_at, :utc_datetime)
-    field(:signup_ip, :string)
+    # Nothing sets or reads it; only rows from older versions carry one.
     field(:reset_token_hash, :string)
     field(:reset_sent_at, :utc_datetime)
     field(:reset_token_used_at, :utc_datetime)

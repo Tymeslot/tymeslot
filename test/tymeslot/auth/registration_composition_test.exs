@@ -77,7 +77,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
       assert user.email == email
       # Users go through email verification — they start unverified.
       assert is_nil(user.verified_at)
-      assert String.starts_with?(user.password_hash, "$2b$")
+      assert String.starts_with?(user.password_hash, "$argon2id$")
 
       # Profile row is written and linked to the user.
       assert %ProfileSchema{} = profile = Repo.get_by(ProfileSchema, user_id: user.id)
@@ -134,7 +134,7 @@ defmodule Tymeslot.Auth.RegistrationCompositionTest do
       # tests registering users at the same time.
       user_id = user.id
       assert_received {:user_registered, %{user_id: ^user_id} = payload}
-      assert payload == %{user_id: user_id, provider: user.provider}
+      assert payload == %{user_id: user_id, provider: user.provider, method: :password}
     end
   end
 

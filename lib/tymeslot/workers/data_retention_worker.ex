@@ -60,6 +60,7 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
   alias Tymeslot.Clock
   alias Tymeslot.FinancialRetention
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.HealthCheck.AvailabilityRefusalQueries
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.InviteeData
@@ -213,35 +214,31 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
         @retention[config_key] ||
         default_days
 
-    Logger.info("Starting retention cleanup", job: name, retention_days: retention_days)
-
     {count, _rows} = apply(module, function, [retention_days])
 
-    Logger.info("Retention cleanup completed",
+    Logger.log(LogLevel.for_counts(count), "Retention cleanup completed",
       job: name,
       deleted_count: count,
       retention_days: retention_days
     )
   end
 
+  defp log_pruned(message, count),
+    do: Logger.log(LogLevel.for_counts(count), message, deleted_count: count)
+
   # Deliberately not a `@retention_jobs` entry: those take a retention window
   # in whole days, while an abandoned link-flow stub expires after minutes and
   # owns its own TTL in `TelegramQueries`.
   defp prune_orphaned_telegram_stubs do
-    case Telegram.prune_orphaned_stubs() do
-      {count, _rows} when count > 0 ->
-        Logger.info("Pruned abandoned Telegram setup stubs", deleted_count: count)
-
-      {0, _rows} ->
-        Logger.debug("No abandoned Telegram setup stubs to prune")
-    end
+    {count, _rows} = Telegram.prune_orphaned_stubs()
+    log_pruned("Pruned abandoned Telegram setup stubs", count)
   end
 
   # Not a `@retention_jobs` entry: an unconfirmed participant's lifetime is
   # their link's, counted in hours from their first request.
   defp prune_unconfirmed_poll_participants do
     {count, _rows} = Polls.prune_unconfirmed_participants()
-    Logger.info("Pruned unconfirmed poll participants", deleted_count: count)
+    log_pruned("Pruned unconfirmed poll participants", count)
   end
 
   # Not a `@retention_jobs` entry: an extra available time lasts until its
@@ -249,21 +246,21 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
   # time still today in some timezone is never removed.
   defp prune_past_extra_availability do
     {count, _rows} = ExtraAvailability.prune_past(Date.add(Clock.utc_today(), -1))
-    Logger.info("Pruned past extra available times", deleted_count: count)
+    log_pruned("Pruned past extra available times", count)
   end
 
   # Not a `@retention_jobs` entry either: an offered time is an instant, so
   # one that has started can no longer be booked and goes at once.
   defp prune_past_offered_times do
     {count, _rows} = OfferedTimes.prune_past(Clock.utc_now())
-    Logger.info("Pruned past offered times", deleted_count: count)
+    log_pruned("Pruned past offered times", count)
   end
 
   # Not a `@retention_jobs` entry: an unfinished install has a fixed one-day
   # window, not a configurable retention.
   defp prune_orphaned_slack_stubs do
     {count, _rows} = Slack.prune_orphaned_stubs()
-    Logger.info("Pruned unfinished Slack OAuth installs", deleted_count: count)
+    log_pruned("Pruned unfinished Slack OAuth installs", count)
   end
 
   # Deliberately not a `@retention_jobs` entry either: a salt's lifetime is its
@@ -271,14 +268,14 @@ defmodule Tymeslot.Workers.DataRetentionWorker do
   # that day's visitor hashes recomputable.
   defp prune_expired_analytics_salts do
     {count, _rows} = Analytics.prune_expired_salts()
-    Logger.info("Pruned expired analytics salts", deleted_count: count)
+    log_pruned("Pruned expired analytics salts", count)
   end
 
   # Not a `@retention_jobs` entry: a flow carries its own expiry, an hour after
   # it starts, and nothing is gained by keeping a spent or abandoned verifier.
   defp prune_expired_oauth_flows do
     {count, _rows} = PendingFlow.prune_expired()
-    Logger.info("Pruned expired integration OAuth flows", deleted_count: count)
+    log_pruned("Pruned expired integration OAuth flows", count)
   end
 
   # Not a `@retention_jobs` entry: the statutory period is counted in years

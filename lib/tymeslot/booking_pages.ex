@@ -38,6 +38,7 @@ defmodule Tymeslot.BookingPages do
   alias Tymeslot.Repo
   alias Tymeslot.ThemeCustomizations
   alias Tymeslot.Themes.Catalog
+  alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
 
   @type page :: BookingPageSchema.t()
 
@@ -303,7 +304,7 @@ defmodule Tymeslot.BookingPages do
   end
 
   defp do_create(profile, attrs) do
-    broadcast_ok(
+    result =
       Repo.transaction(fn ->
         :ok = BookingPageQueries.lock_addresses(profile.id)
 
@@ -319,7 +320,11 @@ defmodule Tymeslot.BookingPages do
           {:error, error} -> Repo.rollback(error)
         end
       end)
-    )
+
+    with {:ok, page} <- result,
+         do: ThemeTelemetry.theme_selected(page.booking_theme, :booking_page)
+
+    broadcast_ok(result)
   end
 
   @doc "The details form's changeset, the slug checked as `change_new/2` checks it."
@@ -391,10 +396,11 @@ defmodule Tymeslot.BookingPages do
   @spec update_theme(page(), String.t()) ::
           {:ok, page()} | {:error, :upgrade_required} | {:error, Changeset.t()}
   def update_theme(%BookingPageSchema{} = page, theme_id) do
-    with :ok <- Access.check_profile(page.profile_id) do
-      page
-      |> BookingPageSchema.theme_changeset(theme_id)
-      |> BookingPageQueries.update()
+    with :ok <- Access.check_profile(page.profile_id),
+         {:ok, updated} = result <-
+           page |> BookingPageSchema.theme_changeset(theme_id) |> BookingPageQueries.update() do
+      ThemeTelemetry.theme_selected(updated.booking_theme, :booking_page)
+      result
     end
   end
 

@@ -29,6 +29,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   # about has cleared. Unknown error codes and unreadable dates are recorded.
   @gone "User or integration not found"
   @reauth_resolved "Integration no longer needs reauth"
+  @reminder_moot "Reauth reminder no longer applies"
   @deletion_pending "Account pending deletion"
   @room_error_cleared "Room creation error no longer recorded"
   @user_gone "User not found"
@@ -41,6 +42,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
       reason in [
         @gone,
         @reauth_resolved,
+        @reminder_moot,
         @deletion_pending,
         @room_error_cleared,
         @user_gone,
@@ -103,15 +105,47 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     with_user_and_integration(
       {user_id, integration_type, integration_id},
       "reauth notification",
-      &send_reauth_notification/3,
+      &send_reauth_notification(&1, &2, &3, :notification),
       :as_stored
     )
   end
 
+  @spec handle_integration_reauth_reminder(%{String.t() => term()}) ::
+          :ok | {:error, term()} | {:discard, String.t()}
+  def handle_integration_reauth_reminder(%{
+        "user_id" => user_id,
+        "integration_id" => integration_id,
+        "integration_type" => integration_type,
+        "flagged_at" => flagged_at
+      }) do
+    with_user_and_integration(
+      {user_id, integration_type, integration_id},
+      "reauth reminder",
+      fn user, integration, kind ->
+        if awaiting_reconnection_since?(integration, flagged_at) do
+          send_reauth_notification(user, integration, kind, :reminder)
+        else
+          {:discard, @reminder_moot}
+        end
+      end,
+      :as_stored
+    )
+  end
+
+  # Not reconnected since the flag the reminder is about, and not switched off
+  # by its owner, who then has no use for it.
+  defp awaiting_reconnection_since?(
+         %{needs_reauth: true, is_active: true, reauth_flagged_at: %DateTime{} = at},
+         flagged_at
+       ),
+       do: DateTime.to_iso8601(at) == flagged_at
+
+  defp awaiting_reconnection_since?(_integration, _flagged_at), do: false
+
   # The integration is re-read at send time rather than trusted from the job
   # args, so a user who reconnected between the flag and the send is not told
   # to reconnect something that already works.
-  defp send_reauth_notification(_user, %{needs_reauth: false} = integration, kind) do
+  defp send_reauth_notification(_user, %{needs_reauth: false} = integration, kind, _notice) do
     Logger.info("Integration no longer needs reauth, discarding notification",
       integration_id: integration.id,
       type: kind
@@ -124,7 +158,12 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   # revoking access on their way out, and every path that flags (a sync, a
   # webhook, the token refresh) ends here. A restore lands on the fix instead
   # (`AccountRestoreController`), so nothing is lost by staying quiet.
-  defp send_reauth_notification(%{deletion_scheduled_at: %DateTime{}} = user, integration, type) do
+  defp send_reauth_notification(
+         %{deletion_scheduled_at: %DateTime{}} = user,
+         integration,
+         type,
+         _notice
+       ) do
     Logger.info("Account pending deletion, discarding reauth notification",
       user_id: user.id,
       integration_id: integration.id,
@@ -134,14 +173,11 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     {:discard, @deletion_pending}
   end
 
-  defp send_reauth_notification(user, integration, kind) do
-    case Config.email_service_module().send_integration_reauth_notification(
-           user,
-           integration,
-           kind
-         ) do
+  defp send_reauth_notification(user, integration, kind, notice) do
+    case deliver_reauth_notice(notice, user, integration, kind) do
       {:ok, _result} ->
         Logger.info("Integration reauth notification sent",
+          notice: notice,
           user_id: user.id,
           integration_id: integration.id,
           type: kind
@@ -151,6 +187,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
 
       {:error, reason} ->
         Logger.error("Failed to send integration reauth notification",
+          notice: notice,
           user_id: user.id,
           integration_id: integration.id,
           error: LogFormat.reason(reason)
@@ -159,6 +196,13 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         DeliveryOutcome.from_error(reason, "Failed to send notification")
     end
   end
+
+  defp deliver_reauth_notice(:notification, user, integration, kind),
+    do:
+      Config.email_service_module().send_integration_reauth_notification(user, integration, kind)
+
+  defp deliver_reauth_notice(:reminder, user, integration, kind),
+    do: Config.email_service_module().send_integration_reauth_reminder(user, integration, kind)
 
   @spec handle_integration_paused_notification(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -350,7 +394,7 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
         {:discard, reason}
 
       {:error, reason} ->
-        Logger.error("Failed to send calendar invitation",
+        Logger.log(DeliveryOutcome.log_level(reason), "Failed to send calendar invitation",
           attendee_email: args["attendee_email"],
           error: LogFormat.reason(reason)
         )

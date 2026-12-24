@@ -345,3 +345,43 @@ msgstr "S tímto e-mailem už na tento čas čeká nedokončená platba. Dokonč
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Vaše hosty teď nelze pozvat. Chcete-li rezervovat, odeberte je prosím, nebo to zkuste znovu později."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "To change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Chcete-li tuto rezervaci změnit, kontaktujte prosím hostitele. Můžete odpovědět na potvrzovací e-mail."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
+msgstr "S tímto e-mailem už na tento balíček čeká nedokončená platba. Dokončete ji, nebo to zkuste znovu zhruba za půl hodiny."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
+msgstr "Termíny balíčku patří k sobě. Jednotlivý termín nelze přesunout ani zrušit, zrušit lze jen celý balíček."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this package have changed. Please check them before you book."
+msgstr "Termíny tohoto balíčku se změnily. Před rezervací je prosím zkontrolujte."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This package can no longer be booked: at least one of its dates is full or closed."
+msgstr "Tento balíček už nelze rezervovat: alespoň jeden z jeho termínů je plně obsazený nebo má uzavřenou registraci."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "You have already booked this package. Check your email for your booking confirmation."
+msgstr "Tento balíček už máte zarezervovaný. Potvrzení rezervace najdete ve svém e-mailu."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this meeting type are now booked together, as one package."
+msgstr "Termíny tohoto typu schůzky se teď rezervují společně, jako jeden balíček."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type is no longer booked as a package. Please choose a date and time."
+msgstr "Tento typ schůzky se už nerezervuje jako balíček. Vyberte prosím datum a čas."

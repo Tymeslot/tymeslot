@@ -56,6 +56,7 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.MeetingConflictQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHoldConversion
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -63,7 +64,11 @@ defmodule Tymeslot.Meetings.GroupScheduling do
   alias Tymeslot.Meetings.SeatWrites
   alias Tymeslot.Repo
 
-  @typedoc "One booker's request for seats at a slot."
+  @typedoc """
+  One booker's request for seats at a slot. `:participant` is the attributes
+  of the row it becomes, `:unnamed_guests` among them where the booker
+  brings guests without an address.
+  """
   @type seat_request :: %{
           required(:participant) => map(),
           required(:guest_emails) => [String.t()],
@@ -120,8 +125,11 @@ defmodule Tymeslot.Meetings.GroupScheduling do
       aborted it and cannot be retried here: it is refused as `:slot_taken`
       instead. A caller that holds the organiser's schedule lock for its
       whole transaction never meets one, as the lock taken here is the one
-      it holds (`pg_advisory_xact_lock` is re-entrant). The participant
-      attrs may carry `:series_id` and `:series_position` for such a seat.
+      it holds (`pg_advisory_xact_lock` is re-entrant). It must also have
+      asked, under that lock, whether the type still offers these sessions
+      as it books them: a package's date is not refused as `:package_only`
+      here. The participant attrs may carry `:series_id` and
+      `:series_position` for such a seat.
     * `:hold`: `%{expires_at: DateTime.t()}` to hold the seats for a booker
       who is paying for them, until `expires_at`, rather than book them. The
       booking then carries `:seat_hold` in place of `:participant` (also in
@@ -133,10 +141,12 @@ defmodule Tymeslot.Meetings.GroupScheduling do
 
   Returns `{:ok, booking}` or `{:error, :slot_full | :slot_taken |
   :time_conflict | :organizer_required | :already_booked | :seat_held |
-  :invalid_hold | Ecto.Changeset.t() | term}`; a slot without an organiser
-  is refused with `:organizer_required`, an email already seated on the
-  meeting with `:already_booked`, and one holding seats on it with
-  `:seat_held`.
+  :package_only | :invalid_hold | Ecto.Changeset.t() | term}`; a slot
+  without an organiser is refused with `:organizer_required`, an email
+  already seated on the meeting with `:already_booked`, one holding seats on
+  it with `:seat_held`, and a date of a package, which is booked only with
+  all the others (`PackageDates.check_single_seat/1`), with
+  `:package_only`.
   """
   @spec book_seat(map(), seat_request(), keyword()) ::
           {:ok, booking()}
@@ -147,11 +157,12 @@ defmodule Tymeslot.Meetings.GroupScheduling do
              | :organizer_required
              | :already_booked
              | :seat_held
+             | :package_only
              | :invalid_hold
              | Changeset.t()
              | term()}
   def book_seat(meeting_attrs, seat_request, opts \\ []) do
-    seats_requested = 1 + length(seat_request.guest_emails)
+    seats_requested = seats_requested(seat_request)
 
     hooks = %{
       on_booked: Keyword.get(opts, :on_booked, fn _booking -> {:ok, :noop} end),
@@ -182,6 +193,9 @@ defmodule Tymeslot.Meetings.GroupScheduling do
         attempt_booking(meeting_attrs, seat_request, seats_requested, hooks, retries)
     end
   end
+
+  defp seats_requested(%{participant: participant, guest_emails: guest_emails}),
+    do: 1 + Map.get(participant, :unnamed_guests, 0) + length(guest_emails)
 
   defp valid_hold?(nil), do: true
   defp valid_hold?(%{expires_at: %DateTime{}}), do: true
@@ -274,6 +288,8 @@ defmodule Tymeslot.Meetings.GroupScheduling do
             meeting_attrs.start_time
           )
 
+        :ok = check_single_seat(live_meeting, hooks)
+
         live_meeting
         |> SeatWrites.take_seat(meeting_attrs, seat_request, seats_requested, hooks)
         |> SeatWrites.run_on_booked(hooks.on_booked)
@@ -300,6 +316,14 @@ defmodule Tymeslot.Meetings.GroupScheduling do
         {:error, reason}
     end
   end
+
+  # A caller with a transaction of its own has read the type under the lock
+  # it holds.
+  defp check_single_seat(%Meeting{} = meeting, %{in_outer_transaction: false}) do
+    with {:error, reason} <- PackageDates.check_single_seat(meeting), do: Repo.rollback(reason)
+  end
+
+  defp check_single_seat(_meeting, _hooks), do: :ok
 
   # Without a second meeting to lock there is nothing to order: the target
   # row is locked by `get_live_for_update/2` as always. With one, both rows

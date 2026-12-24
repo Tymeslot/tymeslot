@@ -41,16 +41,33 @@ defmodule TymeslotWeb.AdminLiveTabsTest do
       assert html =~ ~r/href="\/admin\/email"[^>]*class="[^"]*bg-turquoise-700/
     end
 
-    test "Back to Dashboard navigates rather than patches, as it leaves this LiveView", %{
-      conn: conn
-    } do
+    test "Back to Dashboard is a plain link, as it leaves this live session", %{conn: conn} do
       {:ok, lv, _html} = live(conn, ~p"/admin/general")
 
       assert has_element?(
                lv,
-               ~s(a[href="/dashboard"][data-phx-link="redirect"]),
+               "a[href='/dashboard']:not([data-phx-link])",
                "Back to Dashboard"
              )
+    end
+  end
+
+  describe "the links to the operational dashboards" do
+    test "lead from every tab to pages that open", %{conn: conn} do
+      for path <- [
+            ~p"/admin/authentication",
+            ~p"/admin/email",
+            ~p"/admin/general",
+            ~p"/admin/users"
+          ] do
+        {:ok, lv, _html} = live(conn, path)
+
+        assert has_element?(lv, ~s(#admin-dashboards a[href="/admin/metrics"]), "Metrics")
+        assert has_element?(lv, ~s(#admin-dashboards a[href="/admin/errors"]), "Errors")
+      end
+
+      assert {:ok, _metrics, _html} = conn |> live("/admin/metrics") |> follow_redirect(conn)
+      assert {:ok, _errors, _html} = live(conn, "/admin/errors")
     end
   end
 

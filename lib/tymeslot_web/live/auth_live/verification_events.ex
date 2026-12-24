@@ -116,7 +116,11 @@ defmodule TymeslotWeb.AuthLive.VerificationEvents do
   # no bound user the domain still charges the address bucket and answers as
   # if an email went out, so the reply cannot tell anyone which case applied.
   defp attempt(socket) do
-    opts = [honeypot: socket.assigns[:honeypot_signup] == true] ++ ClientIP.request_opts(socket)
+    opts =
+      [
+        honeypot: socket.assigns[:honeypot_signup] == true,
+        browser: socket.assigns.signup_browser
+      ] ++ ClientIP.request_opts(socket)
 
     case Auth.resend_verification_email(bound_email(socket), opts) do
       :ok -> :sent

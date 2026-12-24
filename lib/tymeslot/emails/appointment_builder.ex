@@ -44,7 +44,8 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   For a `:participant` recipient this overlays their own name, email, phone,
   company, message, timezone, locale, custom-field answers, tokenised seat
   URLs and their seat's own calendar identity (UID and SEQUENCE) onto the
-  meeting before the payload is built. `:attendee` recipients see the
+  meeting before the payload is built. A date of a package has no seat URLs;
+  its `:package_url` is the page managing all the dates. `:attendee` recipients see the
   meeting unchanged. See `Recipient.as_seen_by/2`.
   """
   @spec from_meeting(MeetingSchema.t(), Recipient.t(), map() | nil) ::
@@ -55,6 +56,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     |> build(reminder_interval)
     |> with_seat_payment(recipient)
     |> with_seat_calendar(recipient)
+    |> with_package_url(meeting, recipient)
   end
 
   @doc """
@@ -118,20 +120,20 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   @doc """
   The organiser's copy of a meeting-level email about a whole group meeting
   (its reminder, its cancellation): the slot itself, named after how many
-  people are on it in the organiser's own language, with its links pointing
-  at the organiser's dashboard, since the public booking links are refused
-  for a group meeting.
+  people are on it, guests included (`Tymeslot.Meetings.Seats.seats_taken/1`),
+  in the organiser's own language, with its links pointing at the
+  organiser's dashboard, since the public booking links are refused for a
+  group meeting.
   """
-  @spec for_organizer_of_group(MeetingSchema.t(), non_neg_integer(), map() | nil) ::
+  @spec for_organizer_of_group(MeetingSchema.t(), map() | nil) ::
           Tymeslot.Emails.EmailService.appointment_details()
-  def for_organizer_of_group(%MeetingSchema{} = meeting, participant_count, reminder \\ nil) do
+  def for_organizer_of_group(%MeetingSchema{} = meeting, reminder \\ nil) do
     details = meeting |> from_meeting(reminder) |> with_original_texts()
+    people = Seats.seats_taken(meeting.id)
 
     label =
       Gettext.with_locale(TymeslotWeb.Gettext, details.organizer_locale, fn ->
-        dngettext("emails", "%{count} participant", "%{count} participants", participant_count,
-          count: participant_count
-        )
+        dngettext("emails", "%{count} participant", "%{count} participants", people)
       end)
 
     details
@@ -150,8 +152,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   into it, which the confirmation says) and `:guests` (each
   `%{name:, email:}`, the name nil where the guest gave none) set, no
   attendee to reply to, and its links pointing at the dashboard, since the
-  public booking links are refused for such a meeting. Any other meeting's
-  `details` come back unchanged.
+  public booking links are refused for such a meeting. A booking whose
+  meeting type leaves changes to the host carries no booking links either, and
+  links to itself in the dashboard instead. Any other meeting's `details` come
+  back unchanged.
   """
   @spec organizer_copy(map(), MeetingSchema.t()) :: map()
   def organizer_copy(details, %MeetingSchema{} = meeting) do
@@ -174,9 +178,16 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
         attendee_message: nil
       })
     else
-      details
+      link_to_dashboard_without_booking_links(details)
     end
   end
+
+  defp link_to_dashboard_without_booking_links(
+         %{reschedule_url: nil, cancel_url: nil, view_url: view_url} = details
+       ),
+       do: Map.put(details, :dashboard_url, view_url)
+
+  defp link_to_dashboard_without_booking_links(details), do: details
 
   @doc """
   `details` in the organiser's own wording. The payload is built for the
@@ -193,6 +204,7 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
     %{
       cancel_url: nil,
       reschedule_url: nil,
+      package_url: nil,
       view_url: nil,
       calendar_ics_url: nil,
       google_calendar_url: nil,
@@ -234,9 +246,10 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   # A group meeting's payments belong to its seats, so `build/2` finds none
   # for the meeting: a participant's details carry their own seat's payment
   # (nil for a free seat), and the organiser's seat email, built from the
-  # same recipient, carries it too.
-  defp with_seat_payment(details, %Recipient{kind: :participant, participant_id: id}),
-    do: Map.put(details, :booking_payment, BookingPayments.payment_for_participant(id))
+  # same recipient, carries it too. A package's payment is linked to its first
+  # date but paid for all of them, so no email about one date carries it.
+  defp with_seat_payment(details, %Recipient{kind: :participant, package: nil, participant_id: id}),
+       do: Map.put(details, :booking_payment, BookingPayments.payment_for_participant(id))
 
   defp with_seat_payment(details, _recipient), do: details
 
@@ -252,6 +265,12 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
   end
 
   defp with_seat_calendar(details, _recipient), do: details
+
+  defp with_package_url(details, _meeting, %Recipient{package: nil}), do: details
+
+  defp with_package_url(details, meeting, %Recipient{package: package}),
+    do:
+      Map.put(details, :package_url, MeetingLinks.series_url(package, organizer_profile(meeting)))
 
   # The organiser's chosen clock, resolved once per payload rather than per
   # template. Deliberately namespaced away from the plain `:time_format` key the
@@ -408,17 +427,25 @@ defmodule Tymeslot.Emails.AppointmentBuilder do
       attendee_message: meeting.attendee_message,
       organizer_note: meeting.organizer_note,
       attendee_phone: meeting.attendee_phone,
-      attendee_company: meeting.attendee_company
+      attendee_company: meeting.attendee_company,
+
+      # Guests booked for by number alone
+      unnamed_guests: Map.get(meeting, :unnamed_guests, 0)
     }
   end
 
   defp url_details(meeting, organizer_profile) do
-    links = MeetingLinks.for_meeting(meeting, organizer_profile)
+    links =
+      meeting
+      |> MeetingLinks.for_meeting(organizer_profile)
+      |> MeetingLinks.offered_to_booker(meeting)
+
     calendar_urls = MeetingLinks.calendar_urls(meeting, organizer_profile)
 
     %{
-      # nil when the meeting has no such link: the templates leave an action
-      # without a URL out rather than linking it to nowhere.
+      # nil when the meeting has no such link, or its meeting type leaves
+      # changes to the host: the templates leave an action without a URL out
+      # rather than linking it to nowhere.
       view_url: links.view_url,
       reschedule_url: links.reschedule_url,
       cancel_url: links.cancel_url,

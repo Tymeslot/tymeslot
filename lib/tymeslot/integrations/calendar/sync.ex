@@ -15,8 +15,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `Tymeslot.Integrations.Calendar.SyncReconciliation`; this module keeps
   delegates to it so every worker has one entry point.
 
-  It also holds the two rules every provider's sync shares: the window a
-  sync reads (`window/1`), and the refusal to let an empty read wipe a
+  It also holds the rules providers' syncs share: the window a sync reads
+  (`window/1`), or, where its cache alone decides availability,
+  `booking_window/1`, and the refusal to let an empty read wipe a
   populated cache (`refuse_empty_over_populated/4`).
   """
 
@@ -35,12 +36,19 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.SyncReconciliation
   alias Tymeslot.Meetings.ExternalCalendar
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Utils.MapKeys
+  alias Tymeslot.Validation.Constraints
 
-  # How far back and forward a sync reads, for every provider alike, so the
-  # dashboard calendar shows one range whichever calendar an event is on.
+  # How far back and forward every provider's sync reads at the least, so the
+  # dashboard calendar shows that range whichever calendar an event is on.
   @window_past_days 365
   @window_future_days 365
+
+  # Covers the rest of the last bookable day, and the day a cache may go
+  # without its far end being read again (`Ics.FeedValidators`,
+  # `Exchange.ItemCache`).
+  @spare_days 2
 
   @doc """
   The window a sync reads, around `now`: `window_past_days/0` back and as
@@ -50,6 +58,21 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   def window(now \\ Clock.utc_now()),
     do:
       {DateTime.add(now, -@window_past_days, :day), DateTime.add(now, @window_future_days, :day)}
+
+  @doc """
+  `window/1` extended to the last moment a booking can fall: the last session
+  of a series whose first one is booked as late as a host may allow.
+
+  For a provider whose availability is answered from the cache alone (a
+  subscribed feed, Exchange), where a time the sync never read is a free one.
+  """
+  @spec booking_window(DateTime.t()) :: {DateTime.t(), DateTime.t()}
+  def booking_window(now \\ Clock.utc_now()) do
+    {range_start, _range_end} = window(now)
+    _first..latest_first_session//_step = Constraints.advance_booking_days_range()
+    days_ahead = latest_first_session + SeriesSettings.span_days() + @spare_days
+    {range_start, DateTime.add(now, days_ahead, :day)}
+  end
 
   @doc "How many days back a sync reads; older rows are no longer refreshed."
   @spec window_past_days() :: pos_integer()
@@ -293,7 +316,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   Ownership is flagged here rather than in `persist_normalised_events/2`,
   because every sync path writes through this function, including the CalDAV
   reconciler, which writes under a transaction and so skips that wrapper
-  (`SyncReconciler.run_atomic_full_fetch/6` and `run_atomic_tier1/3`).
+  (`CalDAV.SyncReconciler`).
 
   The cost is one meeting lookup per batch; `flag_tymeslot_owned/2` reads
   only, so it is safe inside the caller's transaction.

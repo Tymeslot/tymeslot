@@ -14,7 +14,10 @@ defmodule Tymeslot.EmailSending.PurgeTest do
 
   import Mox
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Test.OAuthProviderStub, only: [stub_provider: 1]
 
+  alias Ecto.Changeset
+  alias Plug.Conn
   alias Tymeslot.EmailSending
   alias Tymeslot.EmailSending.{Sender, SendingIdentitySchema}
   alias Tymeslot.EmailSendingTestHelpers
@@ -74,6 +77,105 @@ defmodule Tymeslot.EmailSending.PurgeTest do
     assert_received {:email, email}
     assert email.subject == "The credentials for your custom sender were removed"
     assert email.text_body =~ "the operator of this Tymeslot instance removed"
+  end
+
+  test "purge removes a connected account's tokens and tells its owner to withdraw access" do
+    EmailSendingTestHelpers.offer_microsoft_sending()
+    connected = EmailSendingTestHelpers.saved_microsoft_identity(insert(:user), enabled: false)
+
+    assert {:ok, %{purged: 4}} = EmailSending.purge_all_credentials()
+
+    purged = Repo.get!(SendingIdentitySchema, connected.id)
+    assert %{access_token_encrypted: nil, refresh_token_encrypted: nil} = purged
+    assert %{token_expires_at: nil, tested_revision: nil, tested_at: nil} = purged
+    assert purged.provider_account_email == connected.provider_account_email
+
+    assert [%{args: %{"change" => "purged_microsoft"}} = job] =
+             all_enqueued(worker: EmailWorker, args: %{"user_id" => connected.user_id})
+
+    stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
+    assert :ok = perform_job(EmailWorker, job.args)
+    assert_received {:email, email}
+    assert email.subject == "Your Microsoft account was disconnected from sending"
+
+    assert email.text_body =~
+             "remove Tymeslot from the apps that can access your Microsoft account"
+
+    assert {:ok, %{purged: 0}} = EmailSending.purge_all_credentials()
+  end
+
+  describe "a connected Google account" do
+    setup do
+      EmailSendingTestHelpers.offer_google_sending()
+      %{connected: EmailSendingTestHelpers.saved_google_identity(insert(:user))}
+    end
+
+    test "loses its access at Google before its tokens are deleted, shared or not",
+         %{connected: connected} do
+      test_pid = self()
+
+      insert(:calendar_integration,
+        user: insert(:user),
+        provider: "google",
+        provider_account_id: connected.provider_account_id
+      )
+
+      stub_provider(%{
+        "/revoke" => fn conn ->
+          send(test_pid, {:held, Repo.reload!(connected).refresh_token_encrypted != nil})
+          Conn.send_resp(conn, 200, "")
+        end
+      })
+
+      assert {:ok, %{purged: 4, revoked: 1, revoke_failed: 0}} =
+               EmailSending.purge_all_credentials()
+
+      assert_received {:provider_request, "POST", "/revoke", %{"token" => "stored-refresh-token"},
+                       nil}
+
+      assert_received {:held, true}
+      assert %{refresh_token_encrypted: nil, enabled: false} = Repo.reload!(connected)
+    end
+
+    test "is reported to its owner, with what else has to be reconnected",
+         %{connected: connected} do
+      stub_provider(%{"/revoke" => %{}})
+      EmailSending.purge_all_credentials()
+
+      assert [%{args: %{"change" => "purged_google"}} = job] =
+               all_enqueued(worker: EmailWorker, args: %{"user_id" => connected.user_id})
+
+      stub_with(Tymeslot.EmailServiceMock, Tymeslot.Emails.EmailService)
+      assert :ok = perform_job(EmailWorker, job.args)
+      assert_received {:email, email}
+      assert email.subject == "Your Google account was disconnected from sending"
+      assert email.text_body =~ "calendars or Google Meet, reconnect those too"
+    end
+
+    test "is purged even when Google does not withdraw the access", %{connected: connected} do
+      stub_provider(%{"/revoke" => &Conn.send_resp(&1, 503, "")})
+
+      assert {:ok, %{purged: 4, revoked: 0, revoke_failed: 1}} =
+               EmailSending.purge_all_credentials()
+
+      assert Repo.reload!(connected).refresh_token_encrypted == nil
+    end
+
+    test "counts a token no key can read as access not withdrawn", %{connected: connected} do
+      connected |> Changeset.change(provider_account_id: "another-account") |> Repo.update!()
+
+      assert {:ok, %{purged: 4, revoked: 0, revoke_failed: 1}} =
+               EmailSending.purge_all_credentials()
+
+      refute_received {:provider_request, _method, _path, _params, _authorization}
+    end
+
+    test "keeps its access at Google in a rehearsal, whose tokens are the real ones" do
+      assert {:ok, %{purged: 4, revoked: 0, revoke_failed: 0}} =
+               EmailSending.purge_all_credentials(notify: false)
+
+      refute_received {:provider_request, _method, _path, _params, _authorization}
+    end
   end
 
   test "a purged identity resolves to the platform sender", %{identities: [enabled | _]} do

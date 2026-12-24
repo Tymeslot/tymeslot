@@ -2,8 +2,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliserTest do
   use Tymeslot.DataCase, async: true
   @moduletag :integrations
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
+  alias Tymeslot.Test.LogCapture
 
   @synced_at ~U[2024-03-15 12:00:00Z]
 
@@ -246,6 +248,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventNormaliserTest do
       # Only the valid event should be in the result
       assert length(events) == 1
       assert hd(events).uid == "ical-uid-1"
+    end
+
+    test "an invalid event is logged by a fingerprint of its Graph id" do
+      LogCapture.attach(scope: :test)
+      raw = build_raw_event(%{"id" => "graph-id-bad", "start" => nil, "end" => nil})
+
+      assert {:ok, []} = EventNormaliser.normalise_events([raw], @context)
+
+      log = LogCapture.await_log("Skipping invalid Outlook calendar event")
+      assert log.meta.event_id == Redactor.fingerprint("graph-id-bad")
     end
 
     test "handles empty event list" do

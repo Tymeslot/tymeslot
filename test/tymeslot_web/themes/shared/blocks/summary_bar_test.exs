@@ -37,7 +37,12 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBarTest do
   defp render_bar(overrides) do
     assigns =
       Map.merge(
-        %{journey: @journey, meeting_type: nil, user_timezone: "Etc/UTC"},
+        %{
+          journey: @journey,
+          meeting_type: nil,
+          length_label: "30 minutes",
+          user_timezone: "Etc/UTC"
+        },
         Map.new(overrides)
       )
 

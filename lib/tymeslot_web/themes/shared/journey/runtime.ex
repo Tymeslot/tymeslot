@@ -22,6 +22,13 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
        forgotten (`clear/2`), so the page moves back to them;
     5. anything else is `:unhandled`, which `SchedulingLive` logs and drops.
 
+  A fact the page collects and the booking needs that becomes known through
+  an event is reported as `Telemetry.step_completed/2`, whichever way it
+  was completed (its own event, or Next on a moment that confirms it), once
+  per page view: a fact forgotten and completed again is not counted again
+  (`:journey_reported`). A page that is not a visitor's (a demo, a preview)
+  computes and reports nothing.
+
   A theme's own `theme:<name>` events never reach this module. With
   `Navigators.Paged` only the current moment is visible, so a canonical event
   sent from another step is dropped. A page without a journey (the meeting and
@@ -53,12 +60,14 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
   alias Phoenix.LiveView.Socket
   alias Tymeslot.MeetingPayments.Checkout
   alias Tymeslot.Meetings.SeatHolds
+  alias TymeslotWeb.Live.Scheduling.Telemetry
   alias TymeslotWeb.Themes.Shared.ChoicesInUrl
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Ambient
   alias TymeslotWeb.Themes.Shared.Journey.Moment
   alias TymeslotWeb.Themes.Shared.Journey.Progress
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.ReschedulePin
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
@@ -87,7 +96,11 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
           fact_event(journey, socket, moment_key, event, data)
       end
 
-    enter_ready_after(reply)
+    changed? = reply != {:noreply, socket}
+    reply = enter_ready_after(reply)
+
+    # An event that changed nothing completes nothing, so it reports nothing.
+    if changed?, do: report_completed(reply), else: reply
   end
 
   def handle_step_event(_socket, _moment_key, _event, _data), do: :unhandled
@@ -537,6 +550,21 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
 
   defp enter_ready_after(other), do: other
 
+  defp report_completed({:noreply, socket}),
+    do: {:noreply, Telemetry.steps_completed(socket, completed(socket))}
+
+  defp report_completed(other), do: other
+
+  # The facts the page's moments collect that the booking needs and holds.
+  defp completed(%Socket{assigns: %{journey: journey} = assigns}) do
+    journey.moments
+    |> Enum.flat_map(& &1.collects)
+    |> Enum.uniq()
+    |> Enum.map(&Journey.fact!/1)
+    |> Enum.filter(&(&1.required?(assigns) and &1.known?(assigns)))
+    |> Enum.map(& &1.key())
+  end
+
   defp opened(socket), do: socket.assigns[:journey_opened] || MapSet.new()
 
   # A navigator that reveals moments by itself moves the focus to the moment
@@ -552,11 +580,22 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Runtime do
     now = settled.assigns[:current_state]
 
     if now != before and position(journey, now) > position(journey, moment_key),
-      do: {:noreply, assign(settled, :journey_focus, now)},
+      do: {:noreply, assign(settled, :journey_focus, focus_after(settled, moment_key, now))},
       else: {:noreply, settled}
   end
 
   defp after_event(other, _journey, _moment_key), do: other
+
+  # A package's dates need no answer, so the page moves straight on past
+  # them; the visitor is sent to the dates, which come before the details.
+  defp focus_after(%{assigns: %{journey: journey} = assigns}, from, now) do
+    dates = Progress.moment_for(journey, :slot)
+
+    if PackageBooking.package?(assigns) and position(journey, dates) > position(journey, from) and
+         position(journey, dates) < position(journey, now),
+       do: {:passed, dates},
+       else: now
+  end
 
   # A moment's place in the journey; an outcome comes after every moment.
   defp position(%Journey{moments: moments}, key),

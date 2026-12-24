@@ -1,8 +1,12 @@
 defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   @moduledoc "Schedules integration health and admin alert emails via Oban."
 
+  alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Workers.EmailWorker
+
+  # The reminder's copy, and the first email's, say "a week".
+  @reauth_reminder_days 7
 
   @type entity_with_id :: %{required(:id) => pos_integer(), optional(atom()) => term()}
 
@@ -75,6 +79,59 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   end
 
   @doc """
+  Schedules the one reminder that `integration` still needs reconnecting, a
+  week after it was flagged.
+
+  Carries the time of the flag, `reauth_flagged_at`, by which its handler
+  tells that the integration was reconnected in between, even if it has been
+  flagged again since: that flag has a reminder of its own.
+
+  One flag gets one reminder, however often this is called for it. A flag
+  whose week is already over, or whose time was never recorded, gets none:
+  its reminder would go out at once, long after the fact.
+  """
+  @spec schedule_integration_reauth_reminder(
+          entity_with_id(),
+          %{
+            required(:id) => pos_integer(),
+            required(:reauth_flagged_at) => DateTime.t() | nil,
+            optional(atom()) => term()
+          },
+          atom() | String.t()
+        ) :: :ok | {:error, term()}
+  def schedule_integration_reauth_reminder(_user, %{reauth_flagged_at: nil}, _type), do: :ok
+
+  def schedule_integration_reauth_reminder(user, integration, type) do
+    due_at = DateTime.add(integration.reauth_flagged_at, @reauth_reminder_days, :day)
+
+    if DateTime.after?(due_at, Clock.utc_now()),
+      do: insert_reauth_reminder(user, integration, type, due_at),
+      else: :ok
+  end
+
+  defp insert_reauth_reminder(user, integration, type, due_at) do
+    %{
+      "action" => "send_integration_reauth_reminder",
+      "user_id" => user.id,
+      "integration_id" => integration.id,
+      "integration_type" => to_string(type),
+      "flagged_at" => DateTime.to_iso8601(integration.reauth_flagged_at)
+    }
+    |> EmailWorker.new(
+      queue: :emails,
+      priority: 2,
+      scheduled_at: due_at,
+      unique: [
+        period: 30 * 24 * 60 * 60,
+        fields: [:args, :queue],
+        keys: [:action, :user_id, :integration_id, :integration_type, :flagged_at]
+      ]
+    )
+    |> Helpers.insert(user_id: user.id, integration_id: integration.id, type: type)
+    |> Helpers.ok()
+  end
+
+  @doc """
   Schedules the email telling an owner that the calendar server no longer has
   `calendar_names`, so Tymeslot has stopped using them.
 
@@ -129,9 +186,9 @@ defmodule Tymeslot.Emails.EmailScheduler.IntegrationScheduler do
   @doc """
   Schedules an integration paused notification email.
 
-  Sent once when the auto-pause worker deactivates an integration. The
+  Sent once when the auto-pause worker pauses an integration. The
   90-day uniqueness window keeps a second notification from going out for
-  the same integration within it, so one the user reactivates and that is
+  the same integration within it, so one the user resumes and that is
   paused again inside 90 days is paused without an email.
 
   `days_unhealthy` is how many whole days the integration had been failing

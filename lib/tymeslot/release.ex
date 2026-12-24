@@ -28,6 +28,7 @@ defmodule Tymeslot.Release do
   alias Tymeslot.MeetingPayments.Refunds
   alias Tymeslot.MeetingPayments.RefundSchema
   alias Tymeslot.Repo
+  alias Tymeslot.ThemeCustomizations.LowVideoSweep
 
   @doc """
   Runs every pending migration of `app`'s repos (its `:ecto_repos`), each
@@ -118,7 +119,7 @@ defmodule Tymeslot.Release do
              force: force?,
              job_at: fallback_job_at()
            ) do
-      case AccountDeletion.run_scheduled_deletion(user.id, force: force?) do
+      case AccountDeletion.run_scheduled_deletion(user.id, force: force?, trigger: :operator) do
         {:ok, outcome} when outcome in [:deleted, :already_deleted] -> {:ok, :deleted}
         {:ok, outcome} -> {:error, outcome}
         {:snooze, _seconds} -> {:error, :not_due}
@@ -176,7 +177,8 @@ defmodule Tymeslot.Release do
 
   @doc """
   Removes every stored custom sender credential and emails each affected
-  owner, for an incident in which they may have been exposed. See
+  owner, for an incident in which they may have been exposed. It withdraws
+  Google accounts' access at Google too; `notify: false` skips both. See
   `Tymeslot.EmailSending.purge_all_credentials/1` and the operator guide's
   *Incident response*.
 
@@ -187,14 +189,15 @@ defmodule Tymeslot.Release do
   them.
   """
   @spec purge_custom_sender_credentials(keyword()) ::
-          {:ok, %{purged: non_neg_integer(), notified: non_neg_integer()}}
+          {:ok, EmailSending.purge_counts()}
   def purge_custom_sender_credentials(opts \\ []) do
     ensure_running!()
 
     {:ok, counts} = result = EmailSending.purge_all_credentials(opts)
 
     IO.puts(
-      "custom sender identities purged: #{counts.purged}, owners notified: #{counts.notified}"
+      "custom sender identities purged: #{counts.purged}, owners notified: #{counts.notified}, " <>
+        "Google access withdrawn: #{counts.revoked}, not withdrawn: #{counts.revoke_failed}"
     )
 
     result
@@ -215,6 +218,31 @@ defmodule Tymeslot.Release do
   """
   @spec strip_upload_metadata() :: UploadMetadataSweep.report()
   def strip_upload_metadata, do: UploadMetadataSweep.run()
+
+  @doc """
+  Deletes the low-quality copies of uploaded theme videos that no browser
+  plays. See `Tymeslot.ThemeCustomizations.LowVideoSweep`.
+
+  The sweep runs once by itself after the upgrade that introduced it; this is
+  for running it again, for instance after restoring an old uploads backup.
+
+      bin/tymeslot rpc 'Tymeslot.Release.delete_low_quality_videos()'
+
+  Prints how many files were deleted and the space freed, which `rpc` shows
+  in the caller's terminal, and returns them.
+  """
+  @spec delete_low_quality_videos() :: LowVideoSweep.report()
+  def delete_low_quality_videos do
+    ensure_running!()
+    report = LowVideoSweep.run()
+
+    IO.puts(
+      "low-quality videos deleted: #{report.deleted}, bytes freed: #{report.freed_bytes}, " <>
+        "not deleted: #{report.failed}"
+    )
+
+    report
+  end
 
   @doc """
   Checks that outbound HTTP goes through the configured proxy, and prints a
@@ -327,13 +355,13 @@ defmodule Tymeslot.Release do
   end
 
   defp print_dispute_loss({:error, payment, reason}),
-    do: IO.puts("ERROR #{payment.id} #{payment.stripe_charge_id}: #{error_text(reason)}")
+    do: IO.puts("ERROR #{payment.id} #{payment.provider_charge_id}: #{error_text(reason)}")
 
   defp print_dispute_loss({written, payment, correction}) do
     IO.puts(
-      "#{dispute_loss_label(written)} #{payment.id} #{payment.stripe_charge_id} " <>
+      "#{dispute_loss_label(written)} #{payment.id} #{payment.provider_charge_id} " <>
         "lost #{correction.disputed_lost_cents}, refunds made " <>
-        "#{payment.stripe_refunded_cents} -> #{correction.stripe_refunded_cents}, refunded " <>
+        "#{payment.refunds_made_cents} -> #{correction.refunds_made_cents}, refunded " <>
         "#{payment.refunded_amount_cents} -> #{correction.refunded_amount_cents}"
     )
   end
@@ -441,7 +469,7 @@ defmodule Tymeslot.Release do
       "the charge's refunded total includes this refund, so it is between " <>
         "#{refund.amount_cents} and #{payment.amount_cents} (cents, Stripe's amount_refunded)"
 
-  defp refusal_text(:stripe_refund_taken, _refund, _payment, {:succeeded, stripe_id, _total}),
+  defp refusal_text(:provider_refund_taken, _refund, _payment, {:succeeded, stripe_id, _total}),
     do: "Stripe refund #{stripe_id} is already recorded on another refund"
 
   defp refusal_text(reason, _refund, _payment, _outcome), do: error_text(reason)
@@ -450,13 +478,13 @@ defmodule Tymeslot.Release do
     IO.puts(
       "#{label} refund #{refund.id} #{refund.status} (#{refund.source}): " <>
         "#{refund.amount_cents} cents, attempt #{refund.attempt}, " <>
-        "stripe refund #{refund.stripe_refund_id || "none"}, " <>
+        "stripe refund #{refund.provider_refund_id || "none"}, " <>
         "failure code #{refund.failure_code || "none"}"
     )
 
     IO.puts(
       "#{label} payment #{payment.id} #{payment.status} (#{payment.currency}): " <>
-        "refunds made #{payment.stripe_refunded_cents}, lost in dispute " <>
+        "refunds made #{payment.refunds_made_cents}, lost in dispute " <>
         "#{payment.disputed_lost_cents}, refunded #{payment.refunded_amount_cents} " <>
         "of #{payment.amount_cents}"
     )

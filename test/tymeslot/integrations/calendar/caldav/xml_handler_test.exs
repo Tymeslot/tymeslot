@@ -479,7 +479,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerTest do
 
   describe "parse_calendar_query/1" do
     test "parses two events from a calendar-query response" do
-      assert {:ok, events} = XmlHandler.parse_calendar_query(@calendar_query_xml)
+      assert {:ok, %{events: events}} = XmlHandler.parse_calendar_query(@calendar_query_xml)
 
       assert length(events) == 2
 
@@ -495,7 +495,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerTest do
     end
 
     test "each event carries the href and etag from the response" do
-      assert {:ok, events} = XmlHandler.parse_calendar_query(@calendar_query_xml)
+      assert {:ok, %{events: events}} = XmlHandler.parse_calendar_query(@calendar_query_xml)
 
       meeting = Enum.find(events, &(&1.uid == "meeting-abc@example.com"))
       assert meeting.href == "/calendars/user/personal/meeting-abc.ics"
@@ -539,7 +539,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerTest do
       </D:multistatus>
       """
 
-      assert {:ok, [master, override]} = XmlHandler.parse_calendar_query(xml)
+      assert {:ok, %{events: [master, override]}} = XmlHandler.parse_calendar_query(xml)
 
       assert master.recurrence_rule == "FREQ=WEEKLY;COUNT=3"
       assert master.recurrence_id == nil
@@ -554,7 +554,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerTest do
     end
 
     test "returns empty list when calendar has no events" do
-      assert {:ok, []} = XmlHandler.parse_calendar_query(@empty_calendar_query_xml)
+      assert {:ok, %{events: []}} = XmlHandler.parse_calendar_query(@empty_calendar_query_xml)
     end
 
     test "skips entries with invalid iCal data rather than crashing" do
@@ -593,9 +593,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerTest do
       </D:multistatus>
       """
 
-      assert {:ok, events} = XmlHandler.parse_calendar_query(xml_with_bad_ical)
+      assert {:ok, %{events: events}} = XmlHandler.parse_calendar_query(xml_with_bad_ical)
 
-      # Bad iCal entry is silently dropped; good one is returned
+      # Bad iCal entry is dropped; good one is returned
       assert length(events) == 1
       assert hd(events).uid == "good@example.com"
     end

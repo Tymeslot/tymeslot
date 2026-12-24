@@ -29,7 +29,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
@@ -39,6 +39,7 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
   alias Tymeslot.Repo
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.SeriesAnnouncementWorker
 
@@ -217,6 +218,62 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
     assert "Ada Lovelace booked 3 sessions" in subjects
     assert "Your 3 sessions with Grace Hopper are booked" in subjects
     refute Enum.any?(subjects, &(&1 =~ "Appointment"))
+  end
+
+  describe "telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :booking, :request_answered]])}
+    end
+
+    test "approving a series counts one answer, whatever its sessions", %{ref: ref} do
+      %{host: host, series: series} = book_three()
+
+      assert {:ok, [_first, _second, _third]} = SeriesApproval.approve(series, host.user)
+
+      assert_received {[:tymeslot, :booking, :request_answered], ^ref, %{count: 1},
+                       %{outcome: :approved}}
+
+      refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+    end
+
+    test "declining a series through one session counts one decline", %{ref: ref} do
+      book_three()
+
+      assert {:ok, %MeetingSchema{status: :cancelled}} =
+               Approval.decline(List.last(meetings()), "Fully booked")
+
+      assert_received {[:tymeslot, :booking, :request_answered], ^ref, %{count: 1}, metadata}
+      assert metadata == %{outcome: :declined}
+      refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+    end
+
+    test "an unanswered series counts one expiry", %{ref: ref} do
+      book_three()
+      [first | _rest] = meetings()
+      past_deadline!()
+
+      assert :ok = perform_job(ApprovalExpiryWorker, %{"meeting_id" => first.id})
+
+      assert_received {[:tymeslot, :booking, :request_answered], ^ref, %{count: 1},
+                       %{outcome: :expired}}
+
+      refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+    end
+
+    test "a series the booker withdraws is not an answer, but counts one withdrawal",
+         %{ref: ref} do
+      withdrawn_ref = TelemetryCapture.attach([[:tymeslot, :booking, :request_withdrawn]])
+      %{series: series} = book_three()
+
+      assert {:ok, _released} = SeriesApproval.withdraw(series, :attendee)
+
+      refute_received {[:tymeslot, :booking, :request_answered], ^ref, _measurements, _metadata}
+
+      assert_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, %{count: 1},
+                       %{by: :attendee}}
+
+      refute_received {[:tymeslot, :booking, :request_withdrawn], ^withdrawn_ref, _, _}
+    end
   end
 
   test "only the series' organiser may answer it" do

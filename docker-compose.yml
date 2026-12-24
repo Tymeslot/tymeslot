@@ -29,6 +29,10 @@ services:
     restart: unless-stopped
     # PORT is the listen port; it is published on the host and inside the
     # container so changing it in .env works end-to-end.
+    # With a reverse proxy on this host, publish on loopback only, as
+    # "127.0.0.1:${PORT:-4000}:${PORT:-4000}". With no proxy at all, set
+    # TRUST_PRIVATE_PEERS=false in .env. See README-Docker.md, "Publishing the
+    # port safely".
     ports:
       - "${PORT:-4000}:${PORT:-4000}"
     # Forward every variable from .env into the container. The image fills in

@@ -52,6 +52,8 @@ docker run -d \
   luka1thb/tymeslot:latest
 ```
 
+On a server reachable from the internet, put a reverse proxy in front and publish the port on the loopback address only, with `-p 127.0.0.1:4000:4000`: see [Publishing the port safely](#publishing-the-port-safely).
+
 A long `-e` list gets unwieldy. Compose reads a `.env` next to it (see below), and `docker run` has two alternatives: `--env-file ./my-env` on the host, or a `.env` file inside the `/app/data` volume, which the app reads at boot and which survives image updates because the volume does. Values passed with `-e` or `--env-file` win over that file, so it works as the defaults layer under one-off overrides. Five keys are the exception and are ignored in that file with a warning at boot: `POSTGRES_USER`, `POSTGRES_DB`, `DATABASE_URL`, `DATABASE_HOST` and `DATABASE_PORT`. They decide which database the container uses and which role the embedded cluster is created with, so they are container settings (`-e`, `--env-file` or Compose), and earlier releases never read them from that file, so a stale copy left there would otherwise point an upgraded install at an empty database or an unreachable host. `POSTGRES_PASSWORD` is honoured, and the embedded cluster's role is brought in line with it on every start. Copy [`.env.example`](.env.example) as your starting point; it documents every variable.
 
 You do not need to generate any secrets. On its first start the container creates a `SECRET_KEY_BASE` (signs sessions) and a `DATA_ENCRYPTION_KEY` (encrypts stored credentials) and keeps them on the `tymeslot_data` volume, in `/app/data/.secret_key_base` and `/app/data/.data_encryption_key`, so you can remove the container and run the same command again. Back that volume up together with the database: without the two files, stored calendar and video credentials cannot be decrypted. A value you set yourself always wins over the kept one and is not copied to the volume. To update, see [Updating a `docker run` install](#updating-a-docker-run-install).
@@ -241,7 +243,9 @@ Wait 30-60 seconds for initialization, then visit:
 
 - **URL**: `http://localhost:4000`
 
-For production deployment with SSL/HTTPS, configure your reverse proxy (Nginx, Caddy, Traefik, etc.) separately — see the [Reverse Proxy Setup](https://tymeslot.app/docs/reverse-proxy) guide for full Nginx and Caddy walkthroughs.
+For production deployment with SSL/HTTPS, configure your reverse proxy (Nginx, Caddy, Traefik, etc.) separately — see the [Reverse Proxy Setup](https://tymeslot.app/docs/reverse-proxy) guide for full Nginx and Caddy walkthroughs. With a proxy on the same host, change the port mapping to `"127.0.0.1:${PORT:-4000}:${PORT:-4000}"` so that nobody can reach the container around it: see [Publishing the port safely](#publishing-the-port-safely).
+
+Tymeslot sends its own `Content-Security-Policy` header with its pages, so let the proxy pass it through. If your proxy adds a policy of its own to every file it serves, scripts included, its `script-src` needs `'self' 'wasm-unsafe-eval'`, or no visitor passes the ALTCHA check: the check runs WebAssembly in a web worker, which follows the policy sent with its own script file. A policy added to the pages alone does not need `'wasm-unsafe-eval'`. See [Bot Protection](https://tymeslot.app/docs/bot-protection).
 
 ### 5. Becoming an admin
 
@@ -318,7 +322,7 @@ Email configuration is **required for production deployments** to enable:
 
 `EMAIL_ADAPTER` picks how mail leaves the container. Every option below is equally supported; the API adapters differ from SMTP mainly in reporting failures usefully and in not needing an outbound SMTP port.
 
-Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
+Users can send booking, poll and calendar emails from their own email server once an admin turns on **Let users send booking emails from their own email server** under Admin > Email. It is off by default, and the instance must be able to reach ports 465 and 587 outbound. The optional `CUSTOM_SENDER_ENABLED` variable (`true`, `1`, `yes` or `false`, `0`, `no`, in any case) fixes the setting instead, and the admin page then shows it greyed out. Two more settings, also off by default, let them connect an account instead: **Let users send through their Google account** (`CUSTOM_SENDER_GOOGLE_ENABLED`) for Gmail and Google Workspace, once the [Google app](#google-oauth-setup) allows sending, and **Let users send through their Microsoft account** (`CUSTOM_SENDER_MICROSOFT_ENABLED`) for Outlook.com and Microsoft 365, once the [Microsoft app](#microsoft-oauth-setup-outlook-calendar--teams) does. Both need the first setting switched on, but send over HTTPS only, not through ports 465 and 587. Users manage, test and enable their identity under dashboard Profile > Email sending. Account/security messages retain the platform sender. See [Custom email senders](docs/CUSTOM_SENDER.md) for the network requirement, provider notes, credential handling and the incident runbook.
 
 | `EMAIL_ADAPTER` | Additional variables |
 |---|---|
@@ -375,7 +379,7 @@ Swap in `sendgrid`, `mailgun` or `ahasend` with the variables from the table abo
 
 Tymeslot keys its per-IP rate limits (bookings, login, password reset, poll votes, live page connections) and its site-wide ban on the visitor's address. A source that sends five scanner probes (requests for `/.env`, `/wp-admin` and the like) in ten minutes, or trips three different rate limits, is refused on every page with `429 Too Many Requests` for ten minutes, twice as long with each repeat, up to an hour.
 
-Tymeslot reads the visitor's address from `X-Forwarded-For` and `X-Real-IP` only on a connection from a loopback or private address (a reverse proxy on the same host or Docker network) or from a range in `TRUSTED_PROXIES`. A connection from anywhere else, such as a visitor reaching a port you published straight to the internet, counts as coming from its own address, so nobody can claim someone else's address by sending those headers.
+Tymeslot reads the visitor's address from `X-Forwarded-For` and `X-Real-IP` only on a connection from a loopback or private address (a reverse proxy on the same host or Docker network) or from a range in `TRUSTED_PROXIES`. A connection from a public address outside those ranges counts as coming from that address, whatever the headers say. A port published straight to the internet needs more care, because Docker can make a visitor look like a private address: see [Publishing the port safely](#publishing-the-port-safely).
 
 Private proxy addresses in the headers are skipped automatically, but a public proxy in front of your reverse proxy, such as a CDN edge, looks like a visitor. Without `TRUSTED_PROXIES`, every visitor routed through one edge resolves to that edge's address, and they share more than its rate limits: one scanner probing your site through that edge gets the edge banned, and every real visitor behind it is refused along with the scanner. Once they open more than 600 live page connections a minute between them, further pages also load but do not respond to clicks until a retry gets through. Behind a CDN, listing its ranges is therefore required, not an optimisation.
 
@@ -392,6 +396,18 @@ TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,2400:cb00::/32
 - List only ranges that belong to your proxy provider: anything that can connect from a listed range can name an arbitrary visitor address.
 
 Details are in `.env.example`, next to `TRUST_PRIVATE_CLIENT_IPS`.
+
+### Publishing the port safely
+
+Docker does not always show the container who connected. It relays some connections to a published port through its own proxy process, and those arrive from the Docker network's gateway (`172.17.0.1` on the default bridge), a private address. This happens to IPv6 visitors when the port is published with `-p 4000:4000` and the container network has no IPv6, which is Docker's default, and to every visitor under rootless Docker's default port driver. Tymeslot cannot tell that gateway from your own reverse proxy, so it believes the `X-Forwarded-For` such a visitor sends: they can evade the rate limits by changing it, or get somebody else's address banned.
+
+Which setting closes this depends on what visitors connect to:
+
+- **A reverse proxy on the same host (recommended).** Publish the port on the loopback address, `-p 127.0.0.1:4000:4000` or `"127.0.0.1:${PORT:-4000}:${PORT:-4000}"` in Compose, so that only the proxy can reach it. Leave `TRUST_PRIVATE_PEERS` alone: the proxy's own connections also arrive from the gateway address.
+- **A reverse proxy in a container on the same Docker network.** Remove the `ports:` entry from Tymeslot. The proxy reaches it by container name, and nobody else can.
+- **The published port itself, with no proxy.** Set `TRUST_PRIVATE_PEERS=false`. Forwarded headers then count only on a connection from loopback or from a range in `TRUSTED_PROXIES`. Visitors Docker relays share the gateway's address, and so one rate-limit allowance; enabling IPv6 on the container network gives IPv6 visitors their own address back.
+
+With `TRUST_PRIVATE_PEERS=false`, a reverse proxy on a private address has to be listed in `TRUSTED_PROXIES`, or every visitor resolves to the proxy. Never list the Docker gateway there while the port is published beyond loopback: that trusts the relayed visitors again.
 
 ### HTTP Proxy Configuration
 
@@ -470,7 +486,9 @@ All outbound HTTP/HTTPS requests including:
 
 **Important**: If your proxy uses a whitelist-based access control, ensure the following domains are allowed:
 - `www.googleapis.com` (Google Calendar, Google Meet)
-- `graph.microsoft.com` (Outlook Calendar, Microsoft Teams)
+- `gmail.googleapis.com` (sending email through Google accounts)
+- `graph.microsoft.com` (Outlook Calendar, Microsoft Teams, sending email through Microsoft accounts)
+- `login.microsoftonline.com` (OAuth)
 - `oauth2.googleapis.com` (OAuth)
 - Your CalDAV server domains
 - `kmeet.infomaniak.com` (kMeet)
@@ -614,8 +632,8 @@ GITHUB_CLIENT_SECRET=
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 # GOOGLE_STATE_SECRET=       # Self-generated random string (required with Google OAuth; unset to disable)
-OUTLOOK_CLIENT_ID=           # From Azure AD App Registration (used for both Outlook & Teams)
-OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for both Outlook & Teams)
+OUTLOOK_CLIENT_ID=           # From Azure AD App Registration (used for Outlook, Teams & sending email)
+OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for Outlook, Teams & sending email)
 # OUTLOOK_STATE_SECRET=      # Self-generated random string (required with Microsoft OAuth; unset to disable)
 # Sign-in settings you can also change on the /admin settings page: a variable
 # set here takes precedence, and the admin page shows that setting greyed out.
@@ -628,7 +646,7 @@ OUTLOOK_CLIENT_SECRET=       # From Azure AD App Registration (used for both Out
 
 ### Error tracking
 
-Tymeslot records every unexpected error, process crash and failed background job in its own database, with the user id and the request, LiveView or job it happened in (request path, parameters and headers included; credentials, tokens, cookies, email addresses and the client's IP address are redacted first). Nothing leaves your server unless you enable admin alert emails. Records of an error not seen for 30 days are resolved, and deleted 30 days later.
+Tymeslot records every unexpected error, process crash and failed background job in its own database, with the user id and the request, LiveView or job it happened in (request path, parameters and headers included; credentials, tokens, cookies, email addresses and the client's IP address are redacted first). Nothing leaves your server unless you enable admin alert emails. Records of an error not seen for 30 days are resolved, and deleted 30 days later. Admins can look through them, resolve them and mute them at `/admin/errors` ([admin guide](docs/ADMIN.md#errors-dashboard)).
 
 To store nothing, set:
 
@@ -640,7 +658,7 @@ Errors are then only logged. See the `ERROR TRACKING` section of [`.env.example`
 
 ### Log retention
 
-Tymeslot writes structured JSON logs to stdout. Personal data is kept out of them: email addresses and the names, recipients and subjects of the emails it sends are redacted, and a visitor's IP address is cut down to its network (the first three parts of an IPv4 address, the first three groups of an IPv6 one) before it is written. Security events (sign-ins, rate-limit hits, lockouts) still record that network and the browser's user agent, so an operator can tell one source of traffic from another. Rate limiting and account lockout use the full address, in memory only, for the few minutes they need it.
+Tymeslot writes structured JSON logs to stdout. Personal data is kept out of them: email addresses and the names, recipients and subjects of the emails it sends are redacted, and a visitor's IP address is cut down to its network (the first three parts of an IPv4 address, the first three groups of an IPv6 one) before it is written. Security events (sign-ins, rate-limit hits, lockouts) still record that network and the browser's user agent, so an operator can tell one source of traffic from another. Every page request logs one line with its path, status, duration and user agent, and the user's id when they are signed in; links that carry a private token, such as a cancel or password reset link, are not logged. Rate limiting and account lockout use the full address, in memory only, for the few minutes they need it.
 
 How long the logs are kept is up to your container runtime: `docker logs` keeps whatever its logging driver retains, which with the default `json-file` driver is everything until the container is removed, unless you set `max-size` and `max-file` for it. Tymeslot can also write the stream to rotating, gzipped files: set `LOG_FILE_PATH` (and optionally `LOG_FILE_MAX_BYTES` and `LOG_FILE_MAX_FILES`, 10 MB and 30 files by default) as described in the `LOG FILE` section of [`.env.example`](.env.example). Those files rotate by size, not by age.
 
@@ -1012,7 +1030,7 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
 
 ### Google OAuth Setup
 
-**Used for**: Google Calendar integration, Google Meet video integration, Google login/signup
+**Used for**: Google Calendar integration, Google Meet video integration, Google login/signup, sending email through users' Google accounts
 
 1. **Create Google Cloud Project**
    - Go to [Google Cloud Console](https://console.cloud.google.com/)
@@ -1023,17 +1041,22 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
    - Enable the following APIs:
      - Google Calendar API (required for calendar sync)
      - Google Meet API (required for Meet integration)
+     - Gmail API (only to let users send booking emails through their Google account)
 
 3. **Create OAuth Credentials**
    - Go to **APIs & Services** → **Credentials**
    - Click **Create Credentials** → **OAuth 2.0 Client IDs**
    - Configure OAuth consent screen if prompted
    - Application type: **Web application**
-   - Add authorized redirect URI:
+   - Add an authorized redirect URI for each feature you use:
      ```
      https://your-domain.com/auth/google/callback
+     https://your-domain.com/auth/google/calendar/callback
+     https://your-domain.com/auth/google/video/callback
+     https://your-domain.com/auth/google/sending/callback
      ```
    - Click **Create** and copy the **Client ID** and **Client Secret**
+   - To let users send booking emails through their Google account, also add the scope `https://www.googleapis.com/auth/gmail.send` to the consent screen. It is only requested when a user connects an account for sending. Then switch the setting on under Admin > Email, or with `CUSTOM_SENDER_GOOGLE_ENABLED=true`; see [Custom email senders](docs/CUSTOM_SENDER.md#google-accounts) for Google's verification of the app.
 
 4. **Configure Environment Variables**
    ```bash
@@ -1067,9 +1090,9 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
 
 ### Microsoft OAuth Setup (Outlook Calendar & Teams)
 
-**Important**: Both Outlook Calendar and Microsoft Teams use the **same** OAuth app. Configure this once to enable both integrations.
+**Important**: Outlook Calendar, Microsoft Teams and sending booking emails through a Microsoft account all use the **same** OAuth app. Configure this once to enable them.
 
-**Used for**: Outlook Calendar integration, Microsoft Teams video integration
+**Used for**: Outlook Calendar integration, Microsoft Teams video integration, sending booking emails from users' Microsoft accounts (optional)
 
 1. **Create Azure AD App Registration**
    - Go to [Azure Portal](https://portal.azure.com/)
@@ -1092,6 +1115,10 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
      https://your-domain.com/auth/outlook/calendar/callback
      https://your-domain.com/auth/teams/video/callback
      ```
+   - To let users send booking emails through their Microsoft account, add this one too:
+     ```
+     https://your-domain.com/auth/outlook/sending/callback
+     ```
    - Under **Implicit grant and hybrid flows**, ensure **ID tokens** is checked
    - Click **Save**
 
@@ -1107,6 +1134,7 @@ Tymeslot supports multiple OAuth providers for authentication and calendar/video
      profile - View users' basic profile
      ```
    - `Calendars.ReadWrite.Shared` is only requested when a user clicks **Upgrade** on an Outlook calendar connection, to reach calendars other people share with them. Microsoft grants it to work or school accounts only, and an organisation may require an administrator to grant consent for it before its users can upgrade.
+   - To let users send booking emails through their Microsoft account, also add `Mail.Send` (Send mail as a user). It is only requested when a user connects an account for sending. Then switch the setting on under Admin > Email, or with `CUSTOM_SENDER_MICROSOFT_ENABLED=true`; see [Custom email senders](docs/CUSTOM_SENDER.md#microsoft-accounts).
    - Click **Add permissions**
    - (Optional) Click **Grant admin consent** if deploying for an organization
 

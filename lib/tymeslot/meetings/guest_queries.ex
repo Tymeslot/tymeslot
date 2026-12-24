@@ -97,6 +97,35 @@ defmodule Tymeslot.Meetings.GuestQueries do
     :ok
   end
 
+  @doc """
+  How many guests the bookings on the pages of `organizer_user_id` bring that
+  are held at `now` for their booker's email verification: guests nobody has
+  invited yet, and who will be once the booking is verified.
+  """
+  @spec count_held_for_organizer(integer(), DateTime.t()) :: non_neg_integer()
+  def count_held_for_organizer(organizer_user_id, %DateTime{} = now) do
+    now
+    |> held_for_verification()
+    |> where([meeting: m], m.organizer_user_id == ^organizer_user_id)
+    |> Repo.aggregate(:count)
+  end
+
+  @doc """
+  How many bookings held at `now` for their booker's email verification, on
+  any host's pages, bring each of `emails` as a guest. An address on none is
+  left out.
+  """
+  @spec count_held_by_email([String.t()], DateTime.t()) :: %{String.t() => pos_integer()}
+  def count_held_by_email(emails, %DateTime{} = now) when is_list(emails) do
+    now
+    |> held_for_verification()
+    |> where([g], g.email in ^emails)
+    |> group_by([g], g.email)
+    |> select([g], {g.email, count(g.id)})
+    |> Repo.all()
+    |> Map.new()
+  end
+
   @doc "Reads a guest's RSVP status as it stands now; `nil` when the guest is gone."
   @spec get_status(Guest.t()) :: Guest.status() | nil
   def get_status(%Guest{id: id}) do
@@ -305,6 +334,23 @@ defmodule Tymeslot.Meetings.GuestQueries do
       |> Guest.reminders_sent_changeset(List.wrap(guest.reminders_sent) ++ [entry])
       |> Repo.update()
     end
+  end
+
+  # The guests of bookings that can still be verified at `now`. A group
+  # booking is held seat by seat, whatever its slot's own status, so a guest
+  # brought by a participant goes by that seat alone. A booking past its
+  # deadline can no longer be verified, swept or not.
+  defp held_for_verification(now) do
+    Guest
+    |> join(:inner, [g], m in assoc(g, :meeting), as: :meeting)
+    |> join(:left, [g], p in assoc(g, :participant), as: :seat)
+    |> where(
+      [g, meeting: m, seat: p],
+      (is_nil(g.participant_id) and m.status == :awaiting_verification and
+         m.verification_deadline_at > ^now) or
+        (is_nil(p.cancelled_at) and is_nil(p.email_verified_at) and
+           p.verification_deadline_at > ^now)
+    )
   end
 
   # Keeps guests with no participant, or whose participant still holds their

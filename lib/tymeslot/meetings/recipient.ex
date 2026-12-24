@@ -14,7 +14,9 @@ defmodule Tymeslot.Meetings.Recipient do
   participant recipients the cancel and reschedule URLs are replaced with the
   participant's tokenised seat URLs, and the calendar identity
   (`calendar_uid`, `ical_sequence`) with the seat's own: each seat is its own
-  event in the participant's calendar.
+  event in the participant's calendar. A date of a package has no cancel or
+  reschedule URL, since it cannot be changed alone; `package` holds the
+  series whose page manages all of its dates.
 
   The overlay is always a `%MeetingSchema{}`, never a plain map: code
   downstream pattern-matches on the struct (`BookingRequestLocation.type/1`
@@ -22,6 +24,8 @@ defmodule Tymeslot.Meetings.Recipient do
   It is a view, not a row, and is never written back.
   """
 
+  alias Tymeslot.BookingSeries.PackageSeat
+  alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.GuestSchema
   alias Tymeslot.Meetings.MeetingSchema
@@ -40,11 +44,13 @@ defmodule Tymeslot.Meetings.Recipient do
     :timezone,
     :locale,
     :custom_field_answers,
+    :unnamed_guests,
     :participant_id,
     :management_token,
     :calendar_uid,
     :ical_sequence,
-    :notified_end_time
+    :notified_end_time,
+    :package
   ]
 
   @type t :: %__MODULE__{
@@ -57,11 +63,13 @@ defmodule Tymeslot.Meetings.Recipient do
           timezone: String.t() | nil,
           locale: String.t(),
           custom_field_answers: map(),
+          unnamed_guests: non_neg_integer(),
           participant_id: binary() | nil,
           management_token: String.t() | nil,
           calendar_uid: String.t() | nil,
           ical_sequence: non_neg_integer() | nil,
-          notified_end_time: DateTime.t() | nil
+          notified_end_time: DateTime.t() | nil,
+          package: SeriesSchema.t() | nil
         }
 
   @doc """
@@ -111,11 +119,13 @@ defmodule Tymeslot.Meetings.Recipient do
       locale:
         Locales.acceptable(participant.locale, :booking) || Locales.booking_default_locale(),
       custom_field_answers: participant.custom_field_answers || %{},
+      unnamed_guests: participant.unnamed_guests,
       participant_id: participant.id,
       management_token: participant.management_token,
       calendar_uid: ParticipantSchema.calendar_uid(participant),
       ical_sequence: ParticipantSchema.invitation_sequence(participant),
-      notified_end_time: participant.notified_end_time
+      notified_end_time: participant.notified_end_time,
+      package: PackageSeat.package(participant)
     }
   end
 
@@ -124,7 +134,8 @@ defmodule Tymeslot.Meetings.Recipient do
 
   `:attendee` recipients see the meeting unchanged. `:participant`
   recipients see their own data in the `attendee_*` fields, their
-  tokenised seat URLs in `cancel_url`/`reschedule_url`, and their seat's own
+  tokenised seat URLs in `cancel_url`/`reschedule_url` (none for a date of a
+  package), and their seat's own
   calendar identity in `calendar_uid`/`ical_sequence`.
   """
   @spec as_seen_by(MeetingSchema.t(), t()) :: MeetingSchema.t()
@@ -134,7 +145,7 @@ defmodule Tymeslot.Meetings.Recipient do
     do: struct!(meeting, overlay(recipient))
 
   defp overlay(recipient) do
-    urls = seat_urls(recipient.management_token)
+    urls = seat_urls(recipient)
 
     %{
       attendee_name: recipient.name,
@@ -145,6 +156,7 @@ defmodule Tymeslot.Meetings.Recipient do
       attendee_timezone: recipient.timezone,
       attendee_locale: recipient.locale,
       custom_field_answers: recipient.custom_field_answers,
+      unnamed_guests: recipient.unnamed_guests,
       cancel_url: urls.cancel_url,
       reschedule_url: urls.reschedule_url,
       calendar_uid: recipient.calendar_uid,
@@ -190,7 +202,9 @@ defmodule Tymeslot.Meetings.Recipient do
     do: seat_url(token, "google-calendar")
 
   # The public seat-management links carried by a participant's own emails.
-  defp seat_urls(token) when is_binary(token) do
+  defp seat_urls(%{package: %SeriesSchema{}}), do: %{cancel_url: nil, reschedule_url: nil}
+
+  defp seat_urls(%{management_token: token}) when is_binary(token) do
     %{
       cancel_url: seat_url(token, "cancel"),
       reschedule_url: seat_url(token, "reschedule")
@@ -214,6 +228,7 @@ defmodule Tymeslot.Meetings.Recipient do
         timezone: meeting.attendee_timezone,
         locale: meeting.attendee_locale,
         custom_field_answers: meeting.custom_field_answers,
+        unnamed_guests: meeting.unnamed_guests,
         notified_end_time: meeting.notified_end_time
       }
     ]

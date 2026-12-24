@@ -15,7 +15,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
   alias Tymeslot.Auth
   alias Tymeslot.Availability.Offer
   alias Tymeslot.BookingPages
-  alias Tymeslot.Bookings.{CreateGroup, Validation}
+  alias Tymeslot.Bookings.{BookerGuests, CreateGroup, Validation}
   alias Tymeslot.CustomFields
   alias Tymeslot.Invitations
   alias Tymeslot.Locales
@@ -24,6 +24,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
   alias Tymeslot.MeetingTypes.Lengths
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.SeriesAccess
+  alias Tymeslot.MeetingTypes.SeriesSettings
 
   @doc """
   The booking data for one booking at the submitted date and time: `common/2`
@@ -98,6 +99,7 @@ defmodule Tymeslot.Bookings.Create.Prepare do
       custom_fields_snapshot: Map.get(meeting_params, :custom_fields_snapshot, []),
       custom_field_answers: Map.get(meeting_params, :custom_field_answers, %{}),
       guest_emails: Map.get(meeting_params, :guest_emails, []),
+      unnamed_guests: BookerGuests.unnamed(Map.get(meeting_params, :guest_count), meeting_type),
       utm_source: Map.get(meeting_params, :utm_source),
       utm_medium: Map.get(meeting_params, :utm_medium),
       utm_campaign: Map.get(meeting_params, :utm_campaign),
@@ -108,7 +110,10 @@ defmodule Tymeslot.Bookings.Create.Prepare do
       visitor_hash: Map.get(meeting_params, :visitor_hash),
       booking_page_id:
         BookingPages.existing_id(Map.get(meeting_params, :booking_page_id), organizer_user_id),
-      invitation_id: invitation_id(meeting_type, meeting_params)
+      invitation_id: invitation_id(meeting_type, meeting_params),
+      # Booked inside an embed: a paid booking's checkout returns marked so
+      # (`Tymeslot.MeetingPayments.CheckoutSessions`).
+      checkout_from_embed: Map.get(meeting_params, :checkout_from_embed) == true
     }
   end
 
@@ -156,13 +161,19 @@ defmodule Tymeslot.Bookings.Create.Prepare do
 
   @doc """
   Whether the booking's meeting type takes a single session: a type booked
-  as a series takes none unless the host lets it (`series_required: false`);
-  a series is booked through `Tymeslot.BookingSeries`. A reschedule moves
-  one existing session and never asks.
+  as a series takes none unless the host lets it (`series_required: false`),
+  and a package never does (`:package_only`, which
+  `GroupScheduling.book_seat/3` decides again under its lock); a series is
+  booked through `Tymeslot.BookingSeries`. A reschedule moves one existing
+  session and never asks.
   """
-  @spec validate_single_allowed(map()) :: :ok | {:error, :series_required}
+  @spec validate_single_allowed(map()) :: :ok | {:error, :series_required | :package_only}
   def validate_single_allowed(%{meeting_type: %MeetingTypeSchema{} = type}) do
-    if SeriesAccess.single_allowed?(type), do: :ok, else: {:error, :series_required}
+    cond do
+      SeriesSettings.package?(type) -> {:error, :package_only}
+      SeriesAccess.single_allowed?(type) -> :ok
+      true -> {:error, :series_required}
+    end
   end
 
   def validate_single_allowed(_booking_data), do: :ok

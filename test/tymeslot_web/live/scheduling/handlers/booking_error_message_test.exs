@@ -62,6 +62,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
       "Cannot request a reschedule while the booking awaits approval",
     :managed_by_host =>
       "This meeting was arranged by a poll, so only its host can move it. If the new time doesn't suit you, reply to your invitation.",
+    :changes_by_host =>
+      "To change this booking, please contact the host. You can reply to your confirmation email.",
     :invalid_datetime => "Invalid date/time",
     :in_past => "Booking time must be in the future",
     {:too_soon, 12} => "Booking requires at least 12 hours in advance",
@@ -90,6 +92,28 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessageTest do
         assert BookingErrorMessage.message({:not_cancellable, :expired}) ==
                  "Ein abgelaufener Termin kann nicht abgesagt werden"
       end)
+    end
+  end
+
+  describe "message/1 for a package" do
+    test "each refusal has copy that never sends the booker to another time" do
+      messages =
+        for reason <- [
+              :package_changed,
+              :package_only,
+              :package_ended,
+              :package_unavailable,
+              :package_already_booked,
+              :package_payment_open
+            ],
+            do: BookingErrorMessage.message(reason)
+
+      assert hd(messages) ==
+               "The dates of this package have changed. Please check them before you book."
+
+      assert Enum.reject(messages, &(&1 =~ "package")) == []
+      assert Enum.filter(messages, &(&1 =~ ~r/another time|fewer|session/)) == []
+      assert Enum.uniq(messages) == messages
     end
   end
 

@@ -59,6 +59,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           attendee_company: String.t() | nil,
           attendee_timezone: String.t() | nil,
           attendee_locale: String.t(),
+          unnamed_guests: non_neg_integer(),
           view_url: String.t() | nil,
           reschedule_url: String.t() | nil,
           cancel_url: String.t() | nil,
@@ -183,6 +184,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # Notification-only identity snapshot. It holds no credentials and is never
     # cast or persisted; a handler shares it across all recipient views.
     field(:email_sender, :any, virtual: true)
+    # On the host's own list only: what keeps this date of a package from
+    # being cancelled (`Tymeslot.Meetings.PackageDates.put_locks/2`).
+    field(:package_lock, Ecto.Enum, values: [:booked, :held], virtual: true)
 
     # Organizer details
     field(:organizer_name, :string)
@@ -230,6 +234,9 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:attendee_company, :string)
     field(:attendee_timezone, :string)
     field(:attendee_locale, :string, default: "en")
+    # Guests the booker brings without an address. A group meeting's are on
+    # its participants. See `Tymeslot.Bookings.BookerGuests`.
+    field(:unnamed_guests, :integer, default: 0)
 
     # URLs and links. `view_url`, `reschedule_url` and `cancel_url` are a copy
     # taken at booking time and go stale when the host's username or the base
@@ -443,6 +450,7 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :attendee_company,
     :attendee_timezone,
     :attendee_locale,
+    :unnamed_guests,
     :view_url,
     :reschedule_url,
     :cancel_url,

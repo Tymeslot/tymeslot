@@ -155,19 +155,6 @@ defmodule Tymeslot.Telegram.TelegramQueries do
   end
 
   @doc """
-  Applies a state transition (enable/disable, failure bookkeeping) without
-  re-validating the organiser's settings.
-  """
-  @spec update_state(TelegramIntegrationSchema.t(), map()) ::
-          {:ok, TelegramIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_state(%TelegramIntegrationSchema{} = integration, attrs) do
-    integration
-    |> TelegramIntegrationSchema.state_transition_changeset(attrs)
-    |> IntegrationQueries.update()
-    |> maybe_derive_status()
-  end
-
-  @doc """
   Updates the link state (`chat_id`, `link_token`) of an integration that may
   have been deleted since it was loaded, returning `{:error, :not_found}`
   rather than raising in that case.
@@ -197,6 +184,16 @@ defmodule Tymeslot.Telegram.TelegramQueries do
     TelegramIntegrationSchema
     |> IntegrationQueries.toggle_active(integration)
     |> maybe_derive_status()
+  end
+
+  @doc "See `IntegrationQueries.auto_disable/3`."
+  @spec auto_disable(TelegramIntegrationSchema.t(), String.t()) ::
+          {:ok, TelegramIntegrationSchema.t(), TelegramIntegrationSchema.t() | nil}
+          | {:error, :not_found | Ecto.Changeset.t()}
+  def auto_disable(%TelegramIntegrationSchema{id: id}, reason) do
+    with {:ok, disabled, previous} <-
+           IntegrationQueries.auto_disable(TelegramIntegrationSchema, id, reason),
+         do: {:ok, TelegramIntegrationSchema.derive_status(disabled), previous}
   end
 
   @spec record_success(TelegramIntegrationSchema.t()) ::

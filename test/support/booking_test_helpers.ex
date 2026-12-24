@@ -10,6 +10,7 @@ defmodule Tymeslot.BookingTestHelpers do
   import Phoenix.LiveViewTest
   import Tymeslot.Factory
 
+  alias Plug.Conn.Query
   alias Tymeslot.Test.ClockHelpers
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.BookingDriver.Page
@@ -208,6 +209,22 @@ defmodule Tymeslot.BookingTestHelpers do
   end
 
   @doc """
+  Runs the refresh an open booking page has waiting after a calendar message
+  (`InfoHandlers.handle_calendar_events_updated/1`), without the wait that
+  gathers a burst. Fails when none is waiting.
+  """
+  @spec run_calendar_refresh(Phoenix.LiveViewTest.View.t()) :: :ok
+  def run_calendar_refresh(view) do
+    timer = Page.assigns(view)[:calendar_refresh_timer_ref]
+
+    unless is_reference(timer) and is_integer(Process.cancel_timer(timer)),
+      do: flunk("the booking page has no calendar refresh waiting")
+
+    send(view.pid, :refresh_availability)
+    Page.sync(view)
+  end
+
+  @doc """
   The URL a booking page last patched itself to, which is what its address
   bar holds and so what a reconnect mounts again from
   (`TymeslotWeb.Themes.Shared.ChoicesInUrl`). Every patch is a message to the
@@ -237,6 +254,49 @@ defmodule Tymeslot.BookingTestHelpers do
   def await_patched_url(view, accept?, timeout \\ 1_000) do
     url = assert_patch(view, timeout)
     if accept?.(url), do: url, else: await_patched_url(view, accept?, timeout)
+  end
+
+  @doc """
+  What a browser does when the socket drops while the details form is on
+  screen: the page is mounted again from the address bar, and the form the
+  old page held is sent back under the event the new page's form names for
+  it. Returns the new page.
+
+  `typed` is what the visitor typed into the form's own fields; the fields
+  posting with it from elsewhere on the page (`form="booking-form"`) are read
+  from the old page, and `tampered` overrides them.
+  """
+  @spec reconnect_booking_form(Phoenix.LiveViewTest.View.t(), map(), map()) ::
+          Phoenix.LiveViewTest.View.t()
+  def reconnect_booking_form(view, typed, tampered \\ %{}) do
+    url = last_patched_url(view)
+    held = fields_beside_booking_form(view)
+
+    {:ok, view, _html} = live(build_conn(), url)
+    form = view |> element("#booking-form") |> render() |> Floki.parse_fragment!()
+    [event] = Floki.attribute(form, "phx-auto-recover")
+    [target] = Floki.attribute(form, "phx-target")
+
+    view
+    |> with_target("[data-phx-component='#{target}']")
+    |> render_change(event, held |> Map.merge(tampered) |> Map.put("booking", typed))
+
+    Page.sync(view)
+    view
+  end
+
+  defp fields_beside_booking_form(view) do
+    view
+    |> render()
+    |> Floki.parse_document!()
+    |> Floki.find("input[form='booking-form'][name]")
+    |> Enum.map(fn input ->
+      {input |> Floki.attribute("name") |> hd(),
+       input |> Floki.attribute("value") |> List.first("")}
+    end)
+    |> Enum.reject(fn {name, _value} -> String.starts_with?(name, "booking[") end)
+    |> URI.encode_query()
+    |> Query.decode()
   end
 
   defp last_patched_url(view, last) do

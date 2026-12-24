@@ -17,8 +17,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatHolds
@@ -123,7 +123,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedTest do
       meeting = slot(ctx)
 
       {_hold, payment} =
-        held_seat(ctx, meeting, [email: "payer@example.com"], stripe_checkout_session_id: nil)
+        held_seat(ctx, meeting, [email: "payer@example.com"], provider_checkout_id: nil)
 
       event = completed_event("evt_by_reference", payment, %{"id" => "cs_never_attached"})
 

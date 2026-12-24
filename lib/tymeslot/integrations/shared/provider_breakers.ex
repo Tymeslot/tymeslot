@@ -28,8 +28,10 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
 
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.CircuitBreaker
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.ProviderConfig, as: CalendarProviderConfig
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Integrations.Video.ProviderConfig, as: VideoProviderConfig
   # Unused when `@scoped` (below) compiles the scoped branch out.
   alias Tymeslot.ProcessScope, warn: false
@@ -125,11 +127,16 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     for provider <- providers(kind) do
       name = Map.fetch!(@static_names, {kind, provider})
 
-      Supervisor.child_spec({CircuitBreaker, name: name, config: config(kind, provider)},
+      Supervisor.child_spec(
+        {CircuitBreaker,
+         name: name, config: config(kind, provider), labels: labels(kind, provider)},
         id: name
       )
     end
   end
+
+  # What every breaker of `provider` reports its state changes under.
+  defp labels(kind, provider), do: [kind: kind, provider: provider]
 
   @doc """
   The registered name of `provider`'s breaker, or of its breaker for `host`.
@@ -195,7 +202,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
       is_host(host) ->
         name = name(kind, provider, host)
         ensure_started(name, kind, provider)
-        run(name, kind, [provider: provider, host: host], fun, quiet?)
+        run(name, kind, [provider: provider, host: HostLabel.label(host)], fun, quiet?)
 
       true ->
         call(kind, provider, fun, quiet?)
@@ -223,7 +230,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
       when is_atom(provider) and is_host(host) and is_function(fun, 0) do
     name = name(kind, provider, host)
     ensure_started(name, kind, provider)
-    run(name, kind, [provider: provider, host: host], fun, false)
+    run(name, kind, [provider: provider, host: HostLabel.label(host)], fun, false)
   end
 
   @doc """
@@ -257,14 +264,35 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     :exit, _reason -> false
   end
 
-  @doc "Closes `provider`'s breaker, or its breaker for `host` (see `status/3`)."
+  @doc """
+  Closes `provider`'s breaker, or its breaker for `host` (see `status/3`).
+
+  Logged only when the breaker was not already closed: a caller resets after
+  every success, and most of those resets change nothing.
+  """
   @spec reset(kind(), atom(), String.t() | nil) :: :ok | {:error, term()}
   def reset(kind, provider, host \\ nil) do
     with {:ok, name} <- existing(kind, provider, host) do
+      tripped? = tripped?(name)
       CircuitBreaker.reset(name)
-      Logger.info("Circuit breaker reset", service: label(kind), provider: provider, host: host)
+
+      if tripped? do
+        Logger.info("Circuit breaker reset",
+          service: label(kind),
+          provider: provider,
+          host: HostLabel.label(host)
+        )
+      end
+
       :ok
     end
+  end
+
+  defp tripped?(name) do
+    CircuitBreaker.status(name).status != :closed
+  catch
+    # The breaker can idle out between `existing/3` and the read.
+    :exit, _reason -> false
   end
 
   @doc "Whether the breaker registered as `name` is running."
@@ -296,6 +324,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
          [
            name: name,
            config: config(kind, provider),
+           labels: labels(kind, provider),
            idle_timeout: CircuitBreaker.default_idle_timeout()
          ] ++ owner()}
       )
@@ -309,7 +338,7 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     else
       Logger.error("Circuit breaker not found - it should be started by supervisor",
         provider: context[:provider],
-        breaker_name: LogFormat.reason(name)
+        breaker_name: HostLabel.process_name(name)
       )
 
       {:error, :breaker_not_found}
@@ -320,8 +349,13 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
     # `breaker_exists?/1` and `CircuitBreaker.call/3` are two separate
     # messages, so the breaker can stop (idle timeout, crash) in between;
     # `GenServer.call/3` then exits with `:noproc`, which `rescue` cannot see.
-    :exit, reason -> breaker_error(reason, kind, context)
+    :exit, reason -> breaker_error(without_breaker_call(reason, name), kind, context)
   end
+
+  # The exit of a call to the breaker itself quotes the breaker's name, and
+  # with it the host.
+  defp without_breaker_call({cause, {GenServer, :call, [name | _args]}}, name), do: cause
+  defp without_breaker_call(reason, _name), do: reason
 
   defp classifier(kind, provider) do
     @kinds
@@ -357,7 +391,8 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakers do
   end
 
   defp log_failure(reason, kind, context) do
-    Logger.error(
+    Logger.log(
+      FailureLevel.of(reason),
       prefixed(context, "Operation failed"),
       [service: label(kind), error: LogFormat.reason(reason)] ++ context
     )

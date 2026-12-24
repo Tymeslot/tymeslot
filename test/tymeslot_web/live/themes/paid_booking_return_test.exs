@@ -25,11 +25,12 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
 
+  alias Ecto.Changeset
   alias Tymeslot.AppEnv
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.BookingPayments
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.Seats
@@ -45,6 +46,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
   alias TymeslotWeb.ThemeTestMatrix
 
   @session_id "cs_RETURN"
+  @too_late "Your payment arrived too late to confirm this booking. It is being refunded."
   @checkout_url "https://checkout.stripe.com/c/pay/cs_RETURN"
 
   setup :verify_on_exit!
@@ -212,7 +214,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_RETURN",
+        provider_account_id: "acct_RETURN",
         default_currency: "eur",
         charges_enabled: true
       )
@@ -234,6 +236,55 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       assert has_element?(view, "#{shell} h1", "Booking confirmed")
       assert has_element?(view, "#{shell} [data-testid='payment-paid-amount']", "Paid: €40.00")
       assert %{status: :converted} = SeatHolds.get(hold_id)
+    end
+
+    @tag :capture_log
+    test "the seat return page sends its booker on to the host's page once paid",
+         %{conn: conn, user: user, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: user.id)
+      |> Changeset.change(
+        redirect_url: "https://example.com/thanks",
+        redirect_pass_details: true
+      )
+      |> Repo.update!()
+
+      %{success_url: success_url, hold_id: hold_id} = book_seat_to_checkout(conn, profile)
+      {:ok, view, _html} = live(conn, success_url)
+      assert has_element?(view, "h1", "Confirming your payment")
+
+      payment = BookingPayments.payment_for_seat_hold(hold_id)
+      assert :ok = CheckoutSessionCompleted.handle(seat_completed_event(payment))
+
+      {url, _flash} = assert_redirect(view, 5_000)
+      %{participant_id: participant_id, meeting_id: meeting_id} = SeatHolds.get(hold_id)
+      query = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query()
+
+      assert String.starts_with?(url, "https://example.com/thanks?")
+      assert query["invitee_email"] == "pat@example.com"
+      assert query["invitee_uuid"] == participant_id
+      refute url =~ meeting_id
+      refute url =~ Repo.get!(MeetingSchema, meeting_id).uid
+
+      # Coming back to the page once the seat is booked leads there as well.
+      assert {:error, {:redirect, %{to: ^url}}} = live(conn, success_url)
+    end
+
+    @tag :capture_log
+    test "the seat return page of a checkout opened from an embed stays put",
+         %{conn: conn, user: user, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: user.id)
+      |> Changeset.change(redirect_url: "https://example.com/thanks")
+      |> Repo.update!()
+
+      %{success_url: success_url, hold_id: hold_id} = book_seat_to_checkout(conn, profile)
+      {:ok, view, _html} = live(conn, success_url <> "&from_embed=1")
+
+      payment = BookingPayments.payment_for_seat_hold(hold_id)
+      assert :ok = CheckoutSessionCompleted.handle(seat_completed_event(payment))
+
+      assert has_element?(view, "h1", "Booking confirmed")
     end
 
     @tag :capture_log
@@ -273,23 +324,47 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
       assert has_element?(view, "p", "so the seat held for you was released")
     end
 
-    test "a payment that came after the hold lapsed is refunded",
-         %{conn: conn, user: user} do
+    # A hold that lapsed before its payment, and one the payment's refusal
+    # released because the session had started.
+    for reason <- [:expired, :failed] do
+      test "a payment that could no longer book a seat released as #{reason} says it came too late",
+           %{conn: conn, user: user} do
+        view =
+          seat_return_page(conn, user, %{status: :released, released_reason: unquote(reason)}, %{
+            status: :paid,
+            paid_at: DateTime.utc_now(:second)
+          })
+
+        assert has_element?(view, "h1", "Booking not accepted")
+        assert has_element?(view, "p", @too_late)
+        refute has_element?(view, "a", "Return to booking")
+      end
+    end
+
+    test "a package paid for too late says the same", %{conn: conn, user: user} do
+      series =
+        insert(:booking_series,
+          organizer_user: user,
+          mode: :package,
+          frequency: nil,
+          interval: nil
+        )
+
       view =
-        seat_return_page(conn, user, %{status: :released, released_reason: :expired}, %{
-          status: :refunded,
-          paid_at: DateTime.utc_now(:second)
-        })
+        seat_return_page(
+          conn,
+          user,
+          %{
+            status: :released,
+            released_reason: :failed,
+            series_id: series.id,
+            series_position: 1
+          },
+          %{status: :paid, paid_at: DateTime.utc_now(:second)}
+        )
 
-      assert has_element?(view, "h1", "Your seat was released")
-
-      assert has_element?(
-               view,
-               "p",
-               "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-             )
-
-      refute has_element?(view, "a", "Return to booking")
+      assert has_element?(view, "p", @too_late)
+      refute has_element?(view, "h1", "Your package is no longer reserved")
     end
 
     test "a hold released with its cancelled session reads as cancelled",
@@ -422,8 +497,8 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
           seats: hold.seats,
           amount_cents: 2000 * hold.seats,
           host_user_id: user.id,
-          stripe_account_id: "acct_RETURN",
-          stripe_checkout_session_id: "cs_SEAT_#{hold.id}"
+          provider_account_id: "acct_RETURN",
+          provider_checkout_id: "cs_SEAT_#{hold.id}"
         },
         payment_attrs
       )
@@ -503,7 +578,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
         "object" =>
           Map.merge(
             %{
-              "id" => payment.stripe_checkout_session_id,
+              "id" => payment.provider_checkout_id,
               "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
               "metadata" => %{"seat_hold_id" => payment.seat_hold_id}
             },
@@ -531,7 +606,7 @@ defmodule TymeslotWeb.Live.Themes.PaidBookingReturnTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_RETURN",
+      provider_account_id: "acct_RETURN",
       default_currency: "usd",
       charges_enabled: true
     )

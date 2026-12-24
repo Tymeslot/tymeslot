@@ -29,8 +29,10 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
   import Mox
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Phoenix.LiveView.Socket
   alias Tymeslot.Profiles
+  alias Tymeslot.Repo
   alias Tymeslot.TestMocks
   alias TymeslotWeb.Live.Scheduling.NextAvailable
   alias TymeslotWeb.Themes.Shared.Journey
@@ -190,6 +192,116 @@ defmodule TymeslotWeb.Live.Scheduling.NextAvailableTest do
       assert state.current_year == landed_on.year
 
       assert render(view) =~ state.selected_date
+    end
+
+    @tag :capture_log
+    test "ninety days of notice opens where the bookable days begin, and searches on from there",
+         %{conn: conn, profile: profile, schedule: schedule} do
+      timezone = profile.timezone
+
+      schedule
+      |> Changeset.change(min_advance_hours: 2160, advance_booking_days: 365)
+      |> Repo.update!()
+
+      # The host is away for the two months after the notice ends, which the
+      # search only gets past if the notice itself cost it no months.
+      notice_ends = timezone |> DateTime.now!() |> DateTime.add(90, :day) |> DateTime.to_date()
+      away_until = Date.add(notice_ends, 60)
+      insert(:time_off_period, profile: profile, starts_on: notice_ends, ends_on: away_until)
+
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{timezone}")
+
+      opened = :sys.get_state(view.pid).socket.assigns
+      assert {opened.current_year, opened.current_month} == {notice_ends.year, notice_ends.month}
+
+      view |> element("button[data-testid='duration-option']") |> render_click()
+      wait_until(fn -> has_element?(view, "button[data-testid='time-slot']") end)
+
+      landed = :sys.get_state(view.pid).socket.assigns
+      assert landed.selected_date == away_until |> Date.add(1) |> Date.to_string()
+      assert landed.current_month == Date.add(away_until, 1).month
+    end
+
+    @tag :capture_log
+    test "a type with its own notice opens on its own first day, whatever its schedule asks",
+         %{conn: conn, profile: profile, user: user} do
+      insert(:meeting_type,
+        user: user,
+        duration_minutes: 60,
+        name: "Case Review",
+        is_active: true,
+        min_advance_hours: 60 * 24
+      )
+
+      timezone = profile.timezone
+      notice_ends = timezone |> DateTime.now!() |> DateTime.add(60, :day) |> DateTime.to_date()
+
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{timezone}")
+
+      view
+      |> element("button[data-testid='duration-option'][phx-value-duration='case-review']")
+      |> render_click()
+
+      wait_until(fn -> has_element?(view, "button[data-testid='time-slot']") end)
+
+      {:ok, landed_on} =
+        Date.from_iso8601(:sys.get_state(view.pid).socket.assigns.selected_date)
+
+      # The notice ends part-way through its day, whose later times may be gone.
+      assert Date.diff(landed_on, notice_ends) in 0..1
+    end
+
+    @tag :capture_log
+    test "going back from a type with long notice to one with none opens on the first free day",
+         %{conn: conn, profile: profile, user: user} do
+      insert(:meeting_type,
+        user: user,
+        duration_minutes: 60,
+        name: "Case Review",
+        is_active: true,
+        min_advance_hours: 60 * 24
+      )
+
+      timezone = profile.timezone
+      today = timezone |> DateTime.now!() |> DateTime.to_date()
+      {:ok, view, _html} = live(conn, "/#{profile.username}?timezone=#{timezone}")
+
+      land_on_type = fn slug ->
+        view
+        |> element("button[data-testid='duration-option'][phx-value-duration='#{slug}']")
+        |> render_click()
+
+        wait_until(fn -> has_element?(view, "button[data-testid='time-slot']") end)
+        Date.from_iso8601!(:sys.get_state(view.pid).socket.assigns.selected_date)
+      end
+
+      assert Date.diff(land_on_type.("case-review"), today) in 60..61
+
+      view |> element("button[phx-click='back_step']") |> render_click()
+
+      # Today's last times may be gone, which leaves tomorrow.
+      assert Date.diff(land_on_type.("quick-chat"), today) in 0..1
+    end
+
+    @tag :capture_log
+    test "a linked day the notice rules out gives way to the first bookable one",
+         %{conn: conn, profile: profile, schedule: schedule} do
+      schedule |> Changeset.change(min_advance_hours: 14 * 24) |> Repo.update!()
+      timezone = profile.timezone
+      today = timezone |> DateTime.now!() |> DateTime.to_date()
+
+      {:ok, view, _html} =
+        live(
+          conn,
+          "/#{profile.username}/quick-chat?timezone=#{timezone}&date=#{Date.add(today, 3)}"
+        )
+
+      wait_until(fn -> has_element?(view, "button[data-testid='time-slot']") end)
+
+      {:ok, landed_on} =
+        Date.from_iso8601(:sys.get_state(view.pid).socket.assigns.selected_date)
+
+      assert Date.diff(landed_on, today) in 14..15
     end
 
     @tag :capture_log

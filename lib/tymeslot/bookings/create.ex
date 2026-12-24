@@ -186,10 +186,9 @@ defmodule Tymeslot.Bookings.Create do
   end
 
   # The refusal policy lives in `CalendarCheck.enforce/3`, shared with the
-  # reschedule submit: a clash and an unreadable busy set both refuse (a clash
-  # classifies as `:slot_taken`, returning the booker to the schedule step; an
-  # unreadable busy set as `:availability_unverifiable`), while a transport
-  # failure proceeds.
+  # reschedule submit: a clash classifies as `:slot_taken`, returning the
+  # booker to the schedule step, and calendars that could not be read as
+  # `:availability_unverifiable`.
   defp validate_calendar_availability(booking_data, config) do
     case CalendarCheck.enforce(booking_data, config, calendar_check_opts(booking_data)) do
       :ok -> {:ok, :validated}
@@ -220,8 +219,7 @@ defmodule Tymeslot.Bookings.Create do
         PaidBooking.create(meeting_attrs, booking_data,
           create_meeting: &Persist.create_meeting/1,
           create_guests: &Persist.create_guests/2,
-          classify_error: &Errors.classify_creation_error(&1, booking_data),
-          on_created: &Telemetry.booking_created/0
+          classify_error: &Errors.classify_creation_error(&1, booking_data)
         )
 
       EmailVerification.required?(Map.get(booking_data, :meeting_type)) ->
@@ -266,10 +264,13 @@ defmodule Tymeslot.Bookings.Create do
   defp map_transaction_result({:ok, {meeting, pending_integrations}}, _booking_data) do
     :ok = Activation.after_commit(pending_integrations)
     Availability.changed(meeting.organizer_user_id)
-    Telemetry.booking_created()
+    Telemetry.booking_created(:one_to_one, created_gate(meeting))
     {:ok, meeting}
   end
 
   defp map_transaction_result({:error, reason}, booking_data),
     do: {:error, Errors.classify_creation_error(reason, booking_data)}
+
+  defp created_gate(%{status: :awaiting_approval}), do: :approval
+  defp created_gate(_confirmed), do: :none
 end

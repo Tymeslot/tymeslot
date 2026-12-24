@@ -19,6 +19,7 @@ defmodule TymeslotWeb.Components.Dashboard.PublicPageNotice do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Scheduling.LinkAccessPolicy
+  alias TymeslotWeb.LiveNavigation
 
   @doc "Whether the notice has something to say: the public page is not ready."
   @spec visible?(map() | nil, map() | nil) :: boolean()
@@ -73,12 +74,12 @@ defmodule TymeslotWeb.Components.Dashboard.PublicPageNotice do
             </p>
           </div>
           <.action_link
-            navigate={~p"/dashboard/integrations?tab=calendars"}
             variant={:primary}
             size={:sm}
             icon={if @repair, do: "hero-wrench-screwdriver", else: "hero-plus"}
             class="shrink-0"
             data-testid="public-page-notice-action"
+            {LiveNavigation.link_attrs(~p"/dashboard/integrations?tab=calendars")}
           >
             {if @repair,
               do: dgettext("dashboard_common", "Fix calendar connection"),

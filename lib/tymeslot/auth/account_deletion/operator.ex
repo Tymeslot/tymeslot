@@ -18,7 +18,11 @@ defmodule Tymeslot.Auth.AccountDeletion.Operator do
   self-service schedule and its waiting job, every session ends, and the
   deletion job is queued to run at once, or at the `:job_at` option when the
   caller deletes synchronously itself and keeps the job only as a retry. No
-  notice is emailed: the operator owns that conversation.
+  notice is emailed: the operator owns that conversation. The job carries the
+  `:trigger` option (`:operator` by default, `:invitation_revoked` for a
+  cancelled invitation), which is what the deletion's completion is reported
+  as. Counting the request is left to the caller, which knows whether it is
+  an operator deleting an account.
 
   A caller with its own condition or write on the account passes it as
   `:on_target`, a function of the locked account returning `{:ok, account}`
@@ -78,7 +82,10 @@ defmodule Tymeslot.Auth.AccountDeletion.Operator do
              UserQueries.mark_deletion_scheduled(target, target.deletion_requested_at || now, now),
            {_count, nil} <- Jobs.delete_user_jobs(AccountDeletionWorker, target.id),
            {:ok, _job} <-
-             AccountDeletionWorker.schedule(target.id, opts[:job_at] || now, force: force?) do
+             AccountDeletionWorker.schedule(target.id, opts[:job_at] || now,
+               force: force?,
+               trigger: Keyword.get(opts, :trigger, :operator)
+             ) do
         {pending, Session.delete_session_rows(pending.id)}
       else
         {:error, reason} -> Repo.rollback(reason)

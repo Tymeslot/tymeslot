@@ -152,6 +152,22 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   end
 
   @doc """
+  Whether the user's meeting type `id` lets bookers cancel and reschedule
+  their own bookings (`Tymeslot.MeetingTypes.BookerChanges`). True for an id
+  the user does not own or that no longer exists, the setting's default.
+  """
+  @spec allow_booker_changes?(integer(), integer()) :: boolean()
+  def allow_booker_changes?(id, user_id) do
+    query =
+      from(mt in MeetingTypeSchema,
+        where: mt.id == ^id and mt.user_id == ^user_id,
+        select: mt.allow_booker_changes
+      )
+
+    Repo.one(query) != false
+  end
+
+  @doc """
   The user's meeting types among `ids`, with their availability schedule
   preloaded. Ids the user does not own are left out.
   """
@@ -166,6 +182,22 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
       )
 
     Repo.all(query)
+  end
+
+  @doc """
+  Which of the meeting types `ids` are packages. Unscoped: for ids read from
+  meetings already scoped to their host.
+  """
+  @spec package_ids([integer()]) :: [integer()]
+  def package_ids([]), do: []
+
+  def package_ids(ids) do
+    Repo.all(
+      from(mt in MeetingTypeSchema,
+        where: mt.id in ^ids and mt.series_mode == :package,
+        select: mt.id
+      )
+    )
   end
 
   @doc """
@@ -189,19 +221,11 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   def insert_meeting_type(%Ecto.Changeset{} = changeset), do: Repo.insert(changeset)
 
   @doc """
-  Updates a meeting type.
-
-  `opts` are forwarded to `MeetingTypeSchema.changeset/3`, which takes the
-  payment-validation context (`:price_settable`, `:host_charges_enabled`,
-  `:currency_minimum_cents`).
+  Updates a meeting type from a changeset the caller has built and checked.
   """
-  @spec update_meeting_type(MeetingTypeSchema.t(), map(), keyword()) ::
+  @spec update_meeting_type(Ecto.Changeset.t()) ::
           {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_meeting_type(meeting_type, attrs, opts \\ []) do
-    meeting_type
-    |> MeetingTypeSchema.changeset(attrs, opts)
-    |> Repo.update()
-  end
+  def update_meeting_type(%Ecto.Changeset{} = changeset), do: Repo.update(changeset)
 
   @doc """
   Toggles the active status of a meeting type.
@@ -223,17 +247,6 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeQueries do
   def set_visibility(meeting_type, attrs) do
     meeting_type
     |> MeetingTypeSchema.visibility_changeset(attrs)
-    |> Repo.update()
-  end
-
-  @doc """
-  Updates a meeting type's custom booking slug using a focused changeset.
-  """
-  @spec update_slug(MeetingTypeSchema.t(), map()) ::
-          {:ok, MeetingTypeSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_slug(meeting_type, attrs) do
-    meeting_type
-    |> MeetingTypeSchema.slug_changeset(attrs)
     |> Repo.update()
   end
 

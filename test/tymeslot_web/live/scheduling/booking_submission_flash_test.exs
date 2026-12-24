@@ -37,6 +37,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   setup :verify_on_exit!
@@ -107,7 +108,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Rate Limited",
       "email" => "rate@example.com",
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     view
@@ -141,7 +142,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Mailbox Bomb",
       "email" => victim_email,
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     view
@@ -224,6 +225,89 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     end
   end
 
+  describe "telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :booking, :submission_blocked]])}
+    end
+
+    defp assert_blocked(ref, reason) do
+      assert_received {[:tymeslot, :booking, :submission_blocked], ^ref, %{count: 1}, metadata}
+      assert metadata == %{reason: reason}
+      refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
+    end
+
+    test "a submission over the per-client limit is counted as rate limited", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_booking_rate_limit(client_ip_for(view))
+
+      assert submit_booking(view, "blocked-ip@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :rate_limited)
+    end
+
+    test "a submission to an overused mailbox is counted as over the recipient limit", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_booking_recipient("blocked-mailbox@example.com")
+
+      assert submit_booking(view, "blocked-mailbox@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :recipient_limit)
+    end
+
+    test "a submission to a host whose cap is spent is counted as over the host cap", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+      saturate_host_cap(profile.user_id)
+
+      assert submit_booking(view, "blocked-host@example.com") =~ "Too many booking attempts"
+
+      assert_blocked(ref, :host_cap)
+    end
+
+    test "a submission without its bot check is counted as captcha unavailable", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      assert submit_booking(view, "blocked-captcha@example.com") =~
+               "Security verification is currently unavailable"
+
+      assert_blocked(ref, :captcha_unavailable)
+    end
+
+    test "a booking that goes through is not a blocked submission", %{
+      conn: conn,
+      profile: profile,
+      event_type: event_type,
+      ref: ref
+    } do
+      view = navigate_to_booking_form(conn, profile, event_type)
+
+      submit_booking(view, "unblocked@example.com")
+      wait_until(fn -> Repo.aggregate(MeetingSchema, :count, :id) == 1 end)
+
+      refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
+    end
+  end
+
   describe "retrying in the same session after a gate rejected the submission" do
     test "after the per-IP rate limit blocked it", %{
       conn: conn,
@@ -303,7 +387,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
            "name" => "Script Blocked",
            "email" => "retry-blocked@example.com",
            "message" => "",
-           "website" => "",
+           "feedback" => "",
            "g-recaptcha-response" => "RECAPTCHA_SCRIPT_BLOCKED"
          }}
       )
@@ -344,7 +428,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
            "name" => "Altcha Booker",
            "email" => "altcha-ok@example.com",
            "message" => "",
-           "website" => "",
+           "feedback" => "",
            "altcha" => AltchaHelpers.solved_payload()
          }}
       )
@@ -407,8 +491,16 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
     } do
       payload = AltchaHelpers.solved_payload()
 
-      assert submit_booking(view, "not-an-email", payload) =~ "Please correct the errors below."
+      LogCapture.with_capture([scope: :test], fn ->
+        assert submit_booking(view, "not-an-email", payload) =~ "Please correct the errors below."
+      end)
 
+      # The log names the field, which the message under an `email` key would
+      # not survive the metadata filter to do.
+      assert LogCapture.await_log("Form validation failed").meta.fields == "email"
+
+      assert has_element?(view, "input[name='booking[email]'][aria-invalid='true']")
+      assert_push_event(view, "focus-first-error", %{})
       refute_push_event(view, "captcha:reset", %{})
       assert :ok = Altcha.verify(payload)
       assert Repo.aggregate(MeetingSchema, :count, :id) == 0
@@ -480,7 +572,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingSubmissionFlashTest do
       "name" => "Retry Booker",
       "email" => email,
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     # The ALTCHA widget writes its hidden input on the client, so the payload

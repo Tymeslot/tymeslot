@@ -18,6 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
   alias Tymeslot.Integrations.Calendar.Orchestration.Workflows
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Integrations.Shared.OAuth.AccountMatch
+  alias Tymeslot.Integrations.Telemetry
 
   @providers %{
     "google" => %{
@@ -135,7 +136,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
         base_url: base_url
       })
 
-    create_fn = fn -> Management.insert_integration(attrs) end
+    create_fn = fn -> insert_integration(attrs) end
 
     result =
       if is_binary(account_id) do
@@ -145,6 +146,14 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
       end
 
     with {:ok, integration} <- result, do: configure_if_unlisted(integration)
+  end
+
+  # A new integration is a calendar connected, whichever way it was added.
+  defp insert_integration(attrs) do
+    with {:ok, integration} = created <- Management.insert_integration(attrs) do
+      Telemetry.connected(:calendar, integration.provider)
+      created
+    end
   end
 
   # A deactivated integration for the same account is brought back rather
@@ -177,6 +186,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistence do
   # before discovery goes to the network.
   defp reconnect(existing, token_attrs, discovery \\ :if_unlisted) do
     with {:ok, updated} <- Management.reconnect_integration(existing, token_attrs) do
+      Telemetry.reconnected(:calendar, updated.provider)
       discover(updated, discovery, scope_changed?(existing.oauth_scope, updated.oauth_scope))
     end
   end

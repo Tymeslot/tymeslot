@@ -20,10 +20,6 @@
  *     counts as `first_person` with `via: "mail"`: the keep counts, but
  *     nothing is sent until the host sends it there, so the confirmation
  *     says the mail app opened rather than "Sent".
- *
- * It also answers the server's `share_link:focus` event, sent when the host
- * presses the locked "Go to dashboard": the button takes the focus and its
- * card pulses once (not under reduced motion; that is the stylesheet's).
  */
 
 /**
@@ -55,8 +51,6 @@ export function canUseShareSheet(nav, data) {
   return nav.canShare(data) !== false
 }
 
-const PULSE_CLASS = "onboarding-keep-pulse"
-
 export const ShareLink = {
   mounted() {
     this.onClick = (event) => {
@@ -65,8 +59,6 @@ export const ShareLink = {
       this.share()
     }
     this.el.addEventListener("click", this.onClick)
-
-    this.handleEvent("share_link:focus", () => this.focusAndPulse())
   },
 
   destroyed() {
@@ -101,19 +93,6 @@ export const ShareLink = {
     link.href = mailtoHref(this.el.dataset.shareSubject || "", text, to)
     link.click()
     this.pushEvent("keep_link", { method: "first_person", via: "mail" })
-  },
-
-  focusAndPulse() {
-    this.el.focus()
-
-    const card = this.el.closest(".onboarding-keep-card")
-    if (!card) return
-
-    card.classList.remove(PULSE_CLASS)
-    // Restart the animation if it is still running from a previous press.
-    void card.offsetWidth
-    card.classList.add(PULSE_CLASS)
-    card.addEventListener("animationend", () => card.classList.remove(PULSE_CLASS), { once: true })
   }
 }
 

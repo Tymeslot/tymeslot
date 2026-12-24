@@ -12,7 +12,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
   require Logger
 
   alias Tymeslot.Auth.AccountDeletion.{ExternalCleanup, FilePurge, Hook}
-  alias Tymeslot.Auth.{Session, UserQueries, UserSchema}
+  alias Tymeslot.Auth.{Session, Telemetry, UserQueries, UserSchema}
   alias Tymeslot.FinancialRetention
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar
@@ -297,6 +297,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Purge do
     case erase_account(user, only_if_purgeable: cutoff) do
       {:ok, _deleted} ->
         Logger.info("Purged an unverified account", user_id: user.id)
+        Telemetry.account_deletion(:completed, :abandoned_signup)
         true
 
       {:error, reason} when reason in [:not_purgeable, :not_found] ->

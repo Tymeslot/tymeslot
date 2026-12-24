@@ -3,12 +3,12 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlersJourneyTest do
   The shared flow on a journey of a theme's own, whose moments have their
   own names rather than the classic steps'.
 
-  A calendar sync drops the time the visitor chose only while they have not
-  moved past the moment that collects it. A `/book` deep link whose meeting
+  A calendar refresh with no answer to go by takes nothing off the page,
+  whichever moment the visitor is on. A `/book` deep link whose meeting
   type has questions still to answer goes to the moment that asks them. And
   the page names the moment its route opens on before that moment is
-  entered. No organiser is resolved here, so the refetch a sync asks for is
-  a no-op and the deep link looks no meeting type up.
+  entered. No organiser is resolved here, so a refresh reads nothing and the
+  deep link looks no meeting type up.
   """
   use ExUnit.Case, async: true
 
@@ -54,8 +54,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlersJourneyTest do
     "position" => 0
   }
 
-  describe "a calendar sync" do
-    defp synced(current_state) do
+  describe "a calendar refresh" do
+    defp refreshed(current_state) do
       socket = %Socket{
         assigns: %{
           __changed__: %{},
@@ -68,16 +68,14 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlersJourneyTest do
         }
       }
 
-      {:noreply, socket} = InfoHandlers.handle_calendar_events_updated(socket)
+      {:noreply, socket} = InfoHandlers.handle_refresh_availability(socket)
       socket.assigns
     end
 
-    test "drops the chosen time on the moment that collects it" do
-      assert synced(:when).selected_time == nil
-    end
-
-    test "keeps the chosen time once the visitor has moved past that moment" do
-      assert synced(:you).selected_time == "9:00 AM"
+    test "that reads nothing keeps the day's times and the chosen one" do
+      for moment <- [:offer, :when, :you] do
+        assert %{available_slots: ["9:00 AM"], selected_time: "9:00 AM"} = refreshed(moment)
+      end
     end
   end
 

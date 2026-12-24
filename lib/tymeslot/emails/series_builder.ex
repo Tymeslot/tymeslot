@@ -10,11 +10,13 @@ defmodule Tymeslot.Emails.SeriesBuilder do
   cancel links are the seat's own and its calendar identity is the seat's.
 
   Each session also carries its `:position` in the series, the series'
-  `:series_count`, a `:dashboard_url` for the organiser and `:video_pending`:
-  the session's video room is wanted but has no join link yet, so the email
-  promises the link in the reminder instead.
+  `:series_count`, whether it is a date of a `:package`, a `:dashboard_url`
+  for the organiser and `:video_pending`: the session's video room is wanted
+  but has no join link yet, so the email promises the link in the reminder
+  instead.
   """
 
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Emails.AppointmentBuilder
   alias Tymeslot.Emails.RecipientLocale
@@ -46,8 +48,8 @@ defmodule Tymeslot.Emails.SeriesBuilder do
   The payload for `series` and the sessions an email is about, in series
   order (at least one).
 
-  Options: `:currency`, the currency the series was paid in. With it and
-  the series' `unit_price_cents`, the payload carries the `:total` paid for
+  Options: `:currency`, the currency the series was paid in. With it, and a
+  price on the series, the payload carries the `:total` paid for
   these sessions; without either, `:total` is nil and no amount is shown.
   `:cancelled`, the ids of those of `occurrences` already cancelled, marks
   them `cancelled: true`: listed in their place, without links or a
@@ -92,7 +94,7 @@ defmodule Tymeslot.Emails.SeriesBuilder do
       attendee_email: series.attendee_email,
       attendee_locale: RecipientLocale.attendee_locale(first),
       series_url: MeetingLinks.series_url(series, organizer_profile(series)),
-      total: total(series.unit_price_cents, Keyword.get(opts, :currency), count)
+      total: total(series, Keyword.get(opts, :currency), count)
     })
     |> Sender.copy_from(series)
   end
@@ -126,6 +128,7 @@ defmodule Tymeslot.Emails.SeriesBuilder do
     Map.merge(details, %{
       position: position,
       series_count: series.occurrences_count,
+      package: series.mode == :package,
       dashboard_url: MeetingLinks.host_view_url(meeting.id),
       video_pending: video_pending?(meeting, details)
     })
@@ -143,9 +146,12 @@ defmodule Tymeslot.Emails.SeriesBuilder do
     end
   end
 
-  defp total(unit_price_cents, currency, count)
-       when is_integer(unit_price_cents) and is_binary(currency),
-       do: %{cents: unit_price_cents * count, currency: currency}
+  defp total(_series, nil, _count), do: nil
 
-  defp total(_unit_price_cents, _currency, _count), do: nil
+  defp total(series, currency, count) do
+    case Price.total_cents(series, count) do
+      nil -> nil
+      cents -> %{cents: cents, currency: currency}
+    end
+  end
 end

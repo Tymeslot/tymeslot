@@ -451,7 +451,7 @@ defmodule Tymeslot.ContentTranslations do
   booking page's; a meeting type's name, description, questions with their
   options, and locations; a venue's.
 
-  A nil locale, a plain map (a demo persona), or a struct without
+  A nil locale, a plain map, or a struct without
   translations comes back unchanged.
   """
   @spec localise(term(), String.t() | nil) :: term()

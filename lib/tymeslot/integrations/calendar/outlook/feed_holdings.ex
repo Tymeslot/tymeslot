@@ -57,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.MissingBookings
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
@@ -126,55 +127,76 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
     refile(integration, for({event, :refile} <- decided, do: event.uid))
     record(integration, writer, decided, Keyword.get(opts, :replace, false))
+    watch_replaced(integration, decided, filed)
 
     {for({event, decision} <- decided, decision not in [:yield, :refile], do: event),
      for({event, decision} <- decided, taken?(decision), do: event.uid)}
   end
 
+  # A row about to show another event of the same meeting loses the only link
+  # from its old event's id to the UID a booking on that event is looked for by.
+  defp watch_replaced(integration, decided, filed) do
+    replaced =
+      for {event, decision} <- decided,
+          taken?(decision),
+          {_label, event_id} <- [Map.get(filed, event.uid)],
+          is_binary(event_id) and event_id != event.provider_event_id,
+          do: %{provider_event_id: event_id, uid: event.uid}
+
+    with {:error, reason} <- MissingBookings.watch(integration, replaced),
+         do: Repo.rollback(reason)
+  end
+
   @doc """
-  Applies `removals`, the events a read by `writer` reports gone: forgets
-  the copies of them `writer` yielded, hands each row it stands for to a feed
-  that yielded a copy of the same meeting, deletes the others, and
-  reconciles the meetings linked to the removed events. Answers the uids of
-  the rows that changed.
+  Applies `removals`, the events a read by `writer` reports gone, but for
+  the events of live bookings: a job looks each of those up first
+  (`Outlook.MissingBookings`), and their rows stay until it has. The others
+  are applied at once (`forget/3`). Answers the uids of the rows that changed,
+  or `{:error, reason}`, when the removals have to be reported again.
+  """
+  @spec remove(CalendarIntegrationSchema.t(), writer(), [removal()]) ::
+          {:ok, [String.t()]} | {:error, term()}
+  def remove(_integration, _writer, []), do: {:ok, []}
+
+  def remove(integration, writer, removals) do
+    with {:ok, unlinked} <- MissingBookings.hold_back(reload(integration), writer, removals),
+         do: forget(integration, writer, unlinked)
+  end
+
+  @doc """
+  Forgets the events `removals` name, which a read by `writer` reported gone:
+  forgets the copies of them `writer` yielded, hands each row it stands for to
+  a feed that yielded a copy of the same meeting, and deletes the others.
+  Leaves the meetings linked to them alone. Answers the uids of the rows that
+  changed, or `{:error, reason}` when nothing has.
 
   The copies a row may be handed to are read from Graph first, and the rows
   are then handed over or deleted under the integration cache lock, each
   only if it is still filed as it was when chosen: a feed that has taken the
   row since, with a copy of its own, keeps it.
   """
-  @spec remove(CalendarIntegrationSchema.t(), writer(), [removal()]) :: [String.t()]
-  def remove(_integration, _writer, []), do: []
+  @spec forget(CalendarIntegrationSchema.t(), writer(), [removal()]) ::
+          {:ok, [String.t()]} | {:error, term()}
+  def forget(_integration, _writer, []), do: {:ok, []}
 
-  def remove(%CalendarIntegrationSchema{} = integration, writer, removals) do
+  def forget(%CalendarIntegrationSchema{} = integration, writer, removals) do
     integration = reload(integration)
     calendar = calendar(integration, writer)
     ids = for %{provider_event_id: id} when is_binary(id) <- removals, do: id
     stood_for = stood_for(integration, writer, calendar, ids, removals)
     read = read_copies(integration, Map.keys(stood_for), [calendar])
 
-    # When the transaction fails nothing has changed, and every row is kept
-    # as it was.
-    {handed, deleted} =
-      case locked(integration, fn locked ->
+    with {:ok, {handed, deleted}} <-
+           locked(integration, fn locked ->
              forget_yielded_events(locked, calendar, ids)
              {handed, gone} = hand_over(locked, stood_for, [calendar], read)
              ProviderCalendarEventQueries.delete_by_uids(integration.id, gone)
              {handed, gone}
            end) do
-        {:ok, outcome} -> outcome
-        {:error, _reason} -> {[], []}
-      end
-
-    if handed != [], do: Sync.invalidate_cache_for_user(integration)
-    SeriesRules.forget_orphans(integration.id)
-
-    # A uid names every copy of the meeting, so a meeting is reconciled by it
-    # only when its row is gone; by the removed event's id always.
-    refs = Enum.map(removals, &if(&1.uid in deleted, do: &1, else: %{&1 | uid: nil}))
-    Sync.reconcile_deletions(integration, refs, delete_cache: false)
-
-    handed ++ deleted
+      if handed != [], do: Sync.invalidate_cache_for_user(integration)
+      SeriesRules.forget_orphans(integration.id)
+      {:ok, handed ++ deleted}
+    end
   end
 
   # The rows `removals` name that `writer` stands for, each with where it is
@@ -192,7 +214,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedHoldings do
 
   @doc """
   Hands the rows filed under `calendar_ids`, calendars no longer selected,
-  to a selected feed that yielded a copy of the same meeting, as `remove/3`
+  to a selected feed that yielded a copy of the same meeting, as `forget/3`
   hands rows over. Answers the uids of the rows handed over; the others are
   left where they are. `{:error, reason}` when the hand-over failed and
   nothing was handed: the rows other feeds hold copies of are still filed

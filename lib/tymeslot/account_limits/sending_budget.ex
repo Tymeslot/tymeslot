@@ -48,7 +48,7 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
   Nothing is refused where email is delivered: by then the action has
   succeeded and been reported, and a refusal there would silently drop it.
   A booking that waits for payment or for its booker to verify their
-  address is only checked for room as it is made (`check/2`), and spends
+  address is only checked for room as it is made (`check/3`), and spends
   the budget once it is confirmed (`spend/2`), which never refuses.
   """
 
@@ -77,6 +77,18 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
   nil for an event not known by one, about which nothing is recorded.
   """
   @type event_uid :: String.t() | nil
+
+  @typedoc """
+  Invitations not charged yet but owed should what they wait for happen:
+  how many in the account's name, and how many to each address, whoever
+  sends them. An address owed none may be left out.
+  """
+  @type held :: %{
+          account: non_neg_integer(),
+          addresses: %{String.t() => non_neg_integer()}
+        }
+
+  @nothing_held %{account: 0, addresses: %{}}
 
   @doc """
   Charges the invitations to `emails` to the account `user_id`, all or
@@ -208,10 +220,12 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
   Whether the invitations to `emails` would be charged by `charge/2` now,
   charging nothing: `:ok`, or the refusal `charge/2` would answer. For an
   action whose invitations go out only once it is confirmed, which spends
-  them then (`spend/2`).
+  them then (`spend/2`). The invitations `held` for others like it take up
+  room as if they were spent.
   """
-  @spec check(pos_integer(), [String.t()]) :: :ok | refusal()
-  def check(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
+  @spec check(pos_integer(), [String.t()], held()) :: :ok | refusal()
+  def check(user_id, emails, held \\ @nothing_held)
+      when is_integer(user_id) and user_id > 0 and is_list(emails) do
     case normalise(emails) do
       [] ->
         :ok
@@ -219,8 +233,8 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
       recipients ->
         {budget, per_address} = limits_for(user_id)
 
-        with :ok <- recipients_have_room(per_address, recipients),
-             do: account_has_room(budget, user_id, length(recipients))
+        with :ok <- recipients_have_room(per_address, recipients, held.addresses),
+             do: account_has_room(budget, user_id, length(recipients), held.account)
     end
   end
 
@@ -231,17 +245,17 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
   @spec room_for?(pos_integer(), [String.t()]) :: boolean()
   def room_for?(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
     {budget, _per_address} = limits_for(user_id)
-    account_has_room(budget, user_id, length(normalise(emails))) == :ok
+    account_has_room(budget, user_id, length(normalise(emails)), 0) == :ok
   end
 
   @doc """
   Spends the invitations to `emails` from the account `user_id`'s budget
   and from each address's own limit, without refusing: for invitations
-  going out because an action checked by `check/2` has been confirmed, and
+  going out because an action checked by `check/3` has been confirmed, and
   paid for or verified, so that they are owed whatever the budget says by
-  now. What does not fit is not charged, and is logged. `check/2` holds
-  nothing back, so the bookings checked while the budget had room may all
-  be confirmed after it is spent, and together pass it by all their guests.
+  now. What does not fit is not charged, and is logged. `check/3` charges
+  nothing, so actions it was not told of as `held` may all be confirmed
+  after the budget is spent, and together pass it by all their guests.
   """
   @spec spend(pos_integer(), [String.t()]) :: :ok
   def spend(user_id, emails) when is_integer(user_id) and user_id > 0 and is_list(emails) do
@@ -272,14 +286,16 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
   defp charge_recipients(user_id, recipients) do
     {budget, per_address} = limits_for(user_id)
 
-    with :ok <- recipients_have_room(per_address, recipients),
+    with :ok <- recipients_have_room(per_address, recipients, %{}),
          :ok <- charge_account(budget, user_id, length(recipients)) do
       Enum.each(recipients, &RateLimiter.consume(per_address, &1, 1))
     end
   end
 
-  defp recipients_have_room(per_address, recipients) do
-    case Enum.filter(recipients, &(RateLimiter.remaining(per_address, &1) == 0)) do
+  defp recipients_have_room(per_address, recipients, held) do
+    full? = &(RateLimiter.remaining(per_address, &1) <= Map.get(held, &1, 0))
+
+    case Enum.filter(recipients, full?) do
       [] -> :ok
       full -> {:error, :sending_limit, recipients_message(full)}
     end
@@ -295,8 +311,8 @@ defmodule Tymeslot.AccountLimits.SendingBudget do
     end
   end
 
-  defp account_has_room(budget, user_id, count) do
-    case RateLimiter.remaining(budget, user_id) do
+  defp account_has_room(budget, user_id, count, held) do
+    case max(RateLimiter.remaining(budget, user_id) - held, 0) do
       remaining when remaining >= count -> :ok
       remaining -> {:error, :sending_limit, refusal(budget, count, remaining)}
     end

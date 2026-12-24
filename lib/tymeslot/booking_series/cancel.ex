@@ -29,8 +29,8 @@ defmodule Tymeslot.BookingSeries.Cancel do
       has `:nothing_to_cancel`.
 
   A host cancelling a paid series refunds its one payment once: by default
-  the remaining sessions' share (`unit_price_cents` for each session
-  cancelled, capped at what remains). The refund is recorded
+  the remaining sessions' share (`Price.remaining_share_cents/3`), so the
+  dashboard can say the amount before the host confirms. The refund is recorded
   (`MeetingPayments.request_refund/4`) in the transaction that cancels the
   sessions, under the payment's row lock, so it is recorded with them or
   not at all, and its Stripe call is made by its job, never inside that
@@ -60,6 +60,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.BookingSeries.Approval
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Notifications
+  alias Tymeslot.BookingSeries.Price
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.BookingSeries.SeriesSchema
   alias Tymeslot.Clock
@@ -71,6 +72,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantSchema, as: Participant
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Repo
 
@@ -107,7 +109,9 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   Options:
 
-    * `:caller` (required) - `:attendee` or `:organizer`.
+    * `:caller` (required) - `:attendee` or `:organizer`, whose rules apply.
+    * `:acted_by` - `:host` for a signed-in host using the booker's page: held
+      to the booker's rules, and still named as the one who cancelled.
     * `:acting_user` - the organiser, who must own the series; anyone else,
       or none, gets `{:error, :not_found}` before anything is touched.
     * `:refund` - the organiser's refund of a paid series: `:remaining`
@@ -132,14 +136,20 @@ defmodule Tymeslot.BookingSeries.Cancel do
   @spec cancel_remaining(SeriesSchema.t(), keyword()) :: result()
   def cancel_remaining(%SeriesSchema{} = series, opts) do
     caller = Keyword.fetch!(opts, :caller)
+    by = if opts[:acted_by] == :host, do: :organizer, else: caller
 
     withdraw_only? = Keyword.get(opts, :expect) == :withdraw
 
     with {:ok, refund_plan} <- authorise(series, caller, opts) do
       cond do
-        series_request?(series) -> withdraw_request(series, caller, refund_plan, withdraw_only?)
-        withdraw_only? -> {:error, :not_awaiting_approval}
-        true -> cancel_all(series, caller, refund_plan)
+        series_request?(series) ->
+          withdraw_request(series, caller, by, refund_plan, withdraw_only?)
+
+        withdraw_only? ->
+          {:error, :not_awaiting_approval}
+
+        true ->
+          cancel_all(series, caller, by, refund_plan)
       end
     end
   end
@@ -258,10 +268,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
   # left of it is cancelled as any series is, unless the caller meant a
   # withdrawal only, who is told so instead (an approved, paid series must
   # never be cancelled without a refund by a click meant to withdraw).
-  defp withdraw_request(series, caller, refund_plan, withdraw_only?) do
+  defp withdraw_request(series, caller, by, refund_plan, withdraw_only?) do
     refunded_before = refunded_cents(series)
 
-    case Approval.withdraw(series, caller) do
+    case Approval.withdraw(series, by) do
       {:ok, released} ->
         {:ok, %{cancelled: released, refund: refund_since(series, refunded_before)}}
 
@@ -269,7 +279,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
         answered
 
       {:error, :not_awaiting_approval} ->
-        cancel_all(series, caller, refund_plan)
+        cancel_all(series, caller, by, refund_plan)
 
       {:error, _reason} = error ->
         error
@@ -291,11 +301,13 @@ defmodule Tymeslot.BookingSeries.Cancel do
     end
   end
 
-  defp cancel_all(series, caller, refund_plan) do
-    case Repo.transaction(fn -> cancel_in_transaction(series, caller, refund_plan) end) do
+  # `caller` is whose rules the cancellation is held to, `by` who everybody is
+  # told cancelled.
+  defp cancel_all(series, caller, by, refund_plan) do
+    case Repo.transaction(fn -> cancel_in_transaction(series, caller, by, refund_plan) end) do
       {:ok, {cancelled, refund}} ->
         Logger.info("Series cancelled", series_id: series.id, sessions: length(cancelled))
-        after_commit(cancelled)
+        after_commit(cancelled, by)
         {:ok, %{cancelled: occurrences(cancelled), refund: refund}}
 
       {:error, reason} = error ->
@@ -308,7 +320,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
     end
   end
 
-  defp cancel_in_transaction(series, caller, refund_plan) do
+  defp cancel_in_transaction(series, caller, by, refund_plan) do
     :ok = MeetingConflictQueries.lock_organizer_schedule(series.organizer_user_id)
     locked = SeriesQueries.lock(series) || Repo.rollback(:not_found)
     now = Clock.utc_now()
@@ -326,8 +338,8 @@ defmodule Tymeslot.BookingSeries.Cancel do
     cancelled_occurrences = occurrences(cancelled)
 
     with {:ok, _job} <-
-           Notifications.schedule_series_cancellation(locked, cancelled_occurrences, caller),
-         {:ok, _job} <- schedule_automation(locked, cancelled_occurrences),
+           Notifications.schedule_series_cancellation(locked, cancelled_occurrences, by),
+         {:ok, _job} <- schedule_automation(locked, cancelled_occurrences, by),
          {:ok, refund} <- schedule_refund(locked, cancelled, refund_plan) do
       {cancelled, refund}
     else
@@ -336,10 +348,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
   end
 
   # One `meeting.series_cancelled` for the host's automations, in place of
-  # a `meeting.cancelled` per session (`after_commit/1`).
-  defp schedule_automation(series, cancelled) do
+  # a `meeting.cancelled` per session (`after_commit/2`).
+  defp schedule_automation(series, cancelled, by) do
     series
-    |> Automation.cancelled_job(Enum.map(cancelled, & &1.id))
+    |> Automation.cancelled_job(Enum.map(cancelled, & &1.id), Actor.from_caller(by))
     |> Oban.insert()
   end
 
@@ -353,7 +365,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
     end
   end
 
-  # The series is closed once, by `cancel_in_transaction/3`, not by each
+  # The series is closed once, by `cancel_in_transaction/4`, not by each
   # session's cancellation.
   defp cancel_occurrence(%Meeting{} = meeting, caller) do
     case CancelMeeting.execute(meeting, caller: caller, announce: false, close_series: false) do
@@ -380,15 +392,18 @@ defmodule Tymeslot.BookingSeries.Cancel do
   @told_with_series [emails: false, integrations: false]
 
   # A one-to-one session cancelled inside this transaction left the slot
-  # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`).
-  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings) do
+  # and the count to it (`Tymeslot.Bookings.Cancel.execute/2`); a seat is
+  # counted by `CancelSeat.finish/2`.
+  defp after_commit([%Meeting{organizer_user_id: organizer_id} | _rest] = meetings, by) do
     Availability.changed(organizer_id)
-    Telemetry.bookings_cancelled(length(meetings))
+    Telemetry.booking_cancelled(Telemetry.cancelled_by(by), length(meetings))
     Enum.each(meetings, &Events.meeting_cancelled(&1, @told_with_series))
   end
 
-  defp after_commit(released_seats),
-    do: Enum.each(released_seats, &CancelSeat.finish(&1, @told_with_series))
+  defp after_commit(released_seats, by) do
+    told = [by: Telemetry.cancelled_by(by)] ++ @told_with_series
+    Enum.each(released_seats, &CancelSeat.finish(&1, told))
+  end
 
   # Refund
 
@@ -405,7 +420,7 @@ defmodule Tymeslot.BookingSeries.Cancel do
         {:ok, :none}
 
       current ->
-        share = remaining_share_cents(series, current, length(cancelled))
+        share = Price.remaining_share_cents(series, current, length(cancelled))
 
         if share > 0 and MeetingPayments.refund_outstanding?(current),
           do: insert_refund(series, current, share),
@@ -415,19 +430,6 @@ defmodule Tymeslot.BookingSeries.Cancel do
 
   defp schedule_refund(series, _cancelled, {:amount, payment, cents}),
     do: insert_refund(series, payment, cents)
-
-  @doc """
-  The host's default refund for cancelling `count` sessions of a paid
-  `series`: one session's price for each, never more than `payment` has
-  left to refund. What `cancel_remaining/2` refunds with `refund:
-  :remaining`, so the dashboard can say the amount before the host confirms.
-  """
-  @spec remaining_share_cents(SeriesSchema.t(), map(), non_neg_integer()) :: non_neg_integer()
-  def remaining_share_cents(%SeriesSchema{unit_price_cents: price}, payment, count)
-      when is_integer(price) and is_integer(count),
-      do: min(price * count, MeetingPayments.refundable_remaining_cents(payment))
-
-  def remaining_share_cents(%SeriesSchema{}, _payment, _count), do: 0
 
   @doc """
   The `:refund` option the host's choice in a cancellation form (the
@@ -476,7 +478,8 @@ defmodule Tymeslot.BookingSeries.Cancel do
   @doc """
   Whether `cancel_remaining/2` cancels `occurrence` (a meeting, or a seat
   with its meeting preloaded) when the series is not an open request: it
-  is live and still to start, and not held for the series' checkout,
+  is still to come (`MeetingState.still_to_come?/2`, so one waiting for its
+  booker to pick a new time counts), and not held for the series' checkout,
   which releases it itself. A session held for approval on its own, after
   a reschedule, is cancelled with the rest.
   """
@@ -484,14 +487,10 @@ defmodule Tymeslot.BookingSeries.Cancel do
   def cancellable?(occurrence, now),
     do: remaining?(occurrence, now) and not held_for_payment?(occurrence)
 
-  defp remaining?(%Meeting{} = meeting, now),
-    do: not MeetingState.terminal?(meeting) and upcoming?(meeting, now)
+  defp remaining?(%Meeting{} = meeting, now), do: MeetingState.still_to_come?(meeting, now)
 
   defp remaining?(%Participant{meeting: meeting} = seat, now),
     do: Participant.live?(seat) and remaining?(meeting, now)
-
-  defp upcoming?(%Meeting{start_time: start_time}, now),
-    do: DateTime.compare(start_time, now) == :gt
 
   defp held_for_payment?(%Meeting{} = meeting), do: MeetingState.awaiting_payment?(meeting)
   defp held_for_payment?(%Participant{}), do: false

@@ -55,6 +55,7 @@ defmodule Tymeslot.Application do
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.Hooks.DashboardHooks
   alias TymeslotWeb.Plugs.AdditionalDashboardPlugs
+  alias TymeslotWeb.RequestLogger
 
   # Children the test environment does without: periodic schedulers whose
   # timers would fire into unrelated tests.
@@ -84,17 +85,7 @@ defmodule Tymeslot.Application do
 
     Logger.info("Starting Tymeslot application")
 
-    # Oban's default logger handles the rare events (notifier, peer, queue,
-    # stager). Job and plugin events are owned by ObanLogger instead, so every
-    # job log line carries a correlation_id, failures surface at :warning/:error
-    # rather than being buried at :info, and routine plugin runs stay at :debug.
-    Oban.Telemetry.attach_default_logger(
-      encode: false,
-      events: [:notifier, :peer, :queue, :stager]
-    )
-
-    # Emit job and plugin logs with correlation ids and failure-aware levels.
-    ObanLogger.attach()
+    attach_event_loggers()
 
     attach_error_tracking()
 
@@ -129,7 +120,8 @@ defmodule Tymeslot.Application do
       # Bounded, so a crash storm cannot spawn one database writer per crash
       {Task.Supervisor,
        name: ErrorTracking.task_supervisor(),
-       max_children: AppEnv.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)}
+       max_children: AppEnv.get_env(:tymeslot, :error_tracking_max_concurrent_reports, 10)},
+      Tymeslot.Captcha.Altcha.Verifications
     ]
 
     # Services the request path and background jobs both rely on. One list
@@ -151,6 +143,8 @@ defmodule Tymeslot.Application do
           # Booking-analytics dashboard cache
           Tymeslot.Analytics.MetricsCache,
           Tymeslot.Integrations.Calendar.Shared.DiscoveryCache,
+          # What each subscribed feed looked like when it was last read
+          Tymeslot.Integrations.Calendar.Ics.FeedValidators,
           Tymeslot.Integrations.Calendar.Runtime.RequestCoalescer,
           # Rate limiter (sliding log in ETS)
           {Tymeslot.Security.RateLimit, clean_period: :timer.minutes(5)},
@@ -205,6 +199,23 @@ defmodule Tymeslot.Application do
         Logger.error("Failed to start Tymeslot application", reason: LogFormat.reason(reason))
         error
     end
+  end
+
+  defp attach_event_loggers do
+    # Oban's default logger handles the rare events (notifier, peer, queue,
+    # stager). Job and plugin events are owned by ObanLogger instead, so every
+    # job log line carries a correlation_id, failures surface at :warning/:error
+    # rather than being buried at :info, and routine runs stay at :debug.
+    Oban.Telemetry.attach_default_logger(
+      encode: false,
+      events: [:notifier, :peer, :queue, :stager]
+    )
+
+    # Emit job and plugin logs with correlation ids and failure-aware levels.
+    ObanLogger.attach()
+
+    # One log line per HTTP request, in place of Phoenix's two.
+    RequestLogger.attach()
   end
 
   defp attach_error_tracking do

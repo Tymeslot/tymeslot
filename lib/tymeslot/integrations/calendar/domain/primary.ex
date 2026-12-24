@@ -16,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.Primary do
   alias Tymeslot.Integrations.Calendar.Discovery
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Profiles.ProfileQueries
 
   require Logger
@@ -138,10 +139,12 @@ defmodule Tymeslot.Integrations.Calendar.Primary do
     end
   end
 
-  # A paused integration is never the calendar bookings are written to: the
-  # booking path would refuse it and fall back elsewhere, while the dashboard
-  # went on showing it as the primary.
-  defp verify_active(%CalendarIntegrationSchema{is_active: true}), do: :ok
+  # A paused integration, whether by its owner or by the system, is never the
+  # calendar bookings are written to: the booking path would refuse it and
+  # fall back elsewhere, while the dashboard went on showing it as the primary.
+  defp verify_active(%CalendarIntegrationSchema{is_active: true} = integration),
+    do: if(SystemPause.paused?(integration), do: {:error, :inactive}, else: :ok)
+
   defp verify_active(%CalendarIntegrationSchema{}), do: {:error, :inactive}
 
   defp update_profile_primary(user_id, integration_id) do

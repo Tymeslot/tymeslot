@@ -550,3 +550,48 @@ msgstr[1] "Votre intégration %{integration} échoue aux tests de connexion depu
 #, elixir-autogen, elixir-format
 msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
 msgstr "Le calendrier utilisé par cette réservation ne figure plus dans votre liste de calendriers ; Tymeslot n’y a donc ni ajouté ni modifié son événement. Ajoutez de nouveau ce calendrier, ou mettez à jour l’événement vous-même dans ce calendrier."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect required"
+msgstr "Rappel : reconnexion requise"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect your %{provider} integration"
+msgstr "Rappel : reconnectez votre intégration %{provider}"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "This notification is sent when an integration needs attention. If you have not reconnected it in a week, you will receive one reminder."
+msgstr "Cette notification est envoyée lorsqu’une intégration nécessite votre attention. Si vous ne l’avez pas reconnectée d’ici une semaine, vous recevrez un seul rappel."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration still needs reconnecting"
+msgstr "Votre intégration %{integration} doit encore être reconnectée"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
+msgstr "Votre intégration %{integration} a cessé de fonctionner il y a une semaine et doit encore être reconnectée."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr "Cliquez sur %{action} et saisissez de nouveaux identifiants, ou désactivez puis réactivez l’intégration si le problème d’origine est déjà résolu"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr "Si le lien du calendrier fonctionne à nouveau, désactivez puis réactivez l’intégration. Sinon, supprimez-la et abonnez-vous avec un nouveau lien"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot n’a pas réussi à lire votre intégration %{integration} et a donc cessé d’essayer. Votre page de réservation reste ouverte, mais seuls les événements de ce calendrier que Tymeslot connaissait déjà bloquent des créneaux. Tout ce qui y a été ajouté depuis n’est pas pris en compte, et les nouvelles réservations n’y sont pas ajoutées. Rien n’a été supprimé et vos réservations existantes ne sont pas concernées."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "Tymeslot n’a pas réussi à lire votre intégration %{integration} et a donc cessé d’essayer. Votre page de réservation ne proposera aucun créneau tant que vous n’aurez pas reconnecté cette intégration, car Tymeslot ne propose aucun horaire qu’il ne peut pas vérifier dans ce calendrier. Si vous avez un autre calendrier connecté, vous pouvez plutôt désactiver ou supprimer cette intégration. Rien n’a été supprimé et vos réservations existantes ne sont pas concernées."

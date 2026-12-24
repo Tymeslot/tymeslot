@@ -32,7 +32,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   alias Tymeslot.Integrations.Calendar.CalDAV.{Base, Http, ProxyDiscovery, UrlBuilder, XmlHandler}
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
-  alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Security.SsrfGuard
   alias Tymeslot.Security.UrlValidation
 
@@ -103,6 +102,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   chain, which verifies credentials are valid even when the guessed path is
   wrong (e.g., Zimbra).
 
+  `:max_attempts` in `opts` bounds how often each request of that chain is
+  sent, as in `Http.propfind/4`.
+
   Pure I/O: rate limiting the connection test is the caller's job
   (`Tymeslot.Integrations.Calendar.Connection.test_connection/2`, through
   `ConnectionProbe`), not this module's: that path already charges a token, so
@@ -135,7 +137,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
             # returns 207 even when the guessed path 403s, so a probe that
             # stopped at `current-user-principal` reported success on a
             # connection that could not list any calendars.
-            case discover_via_rfc4791(client) do
+            case discover_via_rfc4791(client, Keyword.take(opts, [:max_attempts])) do
               {:ok, _calendars} -> :ok
               {:error, _reason} = error -> error
             end
@@ -246,9 +248,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   #   1. PROPFIND a probe URL → current-user-principal href
   #   2. PROPFIND principal URL → calendar-home-set href
   #   3. PROPFIND calendar-home-set → calendar list
-  defp discover_via_rfc4791(client) do
-    with {:ok, principal_href} <- probe_current_user_principal(client) do
-      calendars_from_principal(client, principal_href)
+  defp discover_via_rfc4791(client, http_opts) do
+    with {:ok, principal_href} <- probe_current_user_principal(client, http_opts) do
+      calendars_from_principal(client, principal_href, http_opts)
     end
   end
 
@@ -326,18 +328,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   # therefore about where the calendars live rather than who the user is, and
   # is reported as such: a bare `:not_found` sends the account owner back to
   # re-check the credentials already known to be correct.
-  defp calendars_from_principal(client, principal_href) do
+  defp calendars_from_principal(client, principal_href, http_opts \\ []) do
     principal_url = UrlBuilder.build_calendar_url(client.base_url, principal_href)
 
     with {:ok, %Req.Response{body: home_xml}} <-
-           Http.propfind(principal_url, client.username, client.password,
-             body: XmlHandler.build_propfind_request(properties: [:calendar_home_set]),
-             depth: "0"
+           Http.propfind(
+             principal_url,
+             client.username,
+             client.password,
+             [
+               body: XmlHandler.build_propfind_request(properties: [:calendar_home_set]),
+               depth: "0"
+             ] ++ http_opts
            ),
          {:ok, home_href} <- XmlHandler.parse_calendar_home_set(home_xml),
          home_url = UrlBuilder.build_calendar_url(client.base_url, home_href),
          {:ok, %Req.Response{body: cal_xml}} <-
-           Http.propfind(home_url, client.username, client.password) do
+           Http.propfind(home_url, client.username, client.password, http_opts) do
       parse_calendar_discovery(cal_xml, client)
     else
       {:error, :not_found} ->
@@ -363,8 +370,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Discovery do
   end
 
   defp with_discovery_breaker(client, opts, fun) when is_function(fun, 0) do
-    provider = Map.get(client, :provider, :caldav)
-    host = ProviderBreakers.host_from_base_url(client.base_url)
+    {provider, host} =
+      CalendarCircuitBreaker.client_key(Map.get(client, :provider, :caldav), client.base_url)
 
     opts =
       opts

@@ -13,7 +13,6 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
   import TymeslotWeb.Themes.Shared.Components.MeetingDetails, only: [meeting_detail_rows: 1]
 
-  alias Phoenix.LiveView.JS
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias TymeslotWeb.Themes.Shared.PathHandlers
 
@@ -41,13 +40,12 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
       {dgettext("booking_manage", "We look forward to seeing you at the scheduled time.")}
     </p>
     <div class="manage-page__actions">
-      <button
-        type="button"
+      <.link
         class="manage-page__button manage-page__button--primary"
-        phx-click={JS.navigate(@booking_path)}
+        href={@booking_path}
       >
         {dgettext("booking_manage", "Done")}
-      </button>
+      </.link>
     </div>
     """
   end
@@ -113,14 +111,13 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
       )}
     </p>
     <div class="manage-page__actions">
-      <button
-        type="button"
+      <.link
         class="manage-page__button manage-page__button--primary"
-        phx-click={JS.navigate(@booking_path)}
+        href={@booking_path}
         data-testid="reschedule-choose-time"
       >
         {dgettext("booking_manage", "Choose New Time")}
-      </button>
+      </.link>
     </div>
     """
   end
@@ -147,13 +144,12 @@ defmodule TymeslotWeb.Themes.Shared.Components.MeetingPageBodies do
       {dgettext("booking_manage", "Cancellation emails have been sent to all participants.")}
     </p>
     <div class="manage-page__actions">
-      <button
-        type="button"
+      <.link
         class="manage-page__button manage-page__button--primary"
-        phx-click={JS.navigate(@booking_path)}
+        href={@booking_path}
       >
         {dgettext("booking_manage", "Schedule a New Meeting")}
-      </button>
+      </.link>
     </div>
     """
   end

@@ -17,10 +17,12 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   @moduletag sync: [:logger, :app_env, :global_state]
 
   import ExUnit.CaptureIO
+  import Tymeslot.EmailSendingTestHelpers, only: [saved_microsoft_identity: 1]
 
   alias Ecto.Changeset
   alias Tymeslot.CredentialReencryption
   alias Tymeslot.CredentialReencryption.KeyReport
+  alias Tymeslot.EmailSending.Tokens, as: SendingTokens
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Tokens
@@ -30,6 +32,7 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
   alias Tymeslot.Release.Encryption, as: ReleaseEncryption
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.ReauthOutcome
 
@@ -190,12 +193,16 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
         )
 
       put_keys("2:#{@key_2}")
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :encryption_key_missing]])
 
       assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.key_missing_discard_reason()}
 
       refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
       refute_enqueued(worker: EmailWorker)
+
+      assert_received {[:tymeslot, :integration, :encryption_key_missing], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :caldav}}
     end
 
     test "a video job discards it as an operator problem, not a reconnect" do
@@ -206,12 +213,18 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
         )
 
       put_keys("2:#{@key_2}")
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :encryption_key_missing]])
 
       assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.key_missing_discard_reason()}
 
       refute Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
       refute_enqueued(worker: EmailWorker)
+
+      assert_received {[:tymeslot, :integration, :encryption_key_missing], ^ref, %{count: 1},
+                       %{kind: :video, provider: provider}}
+
+      assert provider == :mirotalk
     end
 
     test "credentials that are corrupt rather than under a dropped key are still flagged" do
@@ -221,12 +234,33 @@ defmodule Tymeslot.Security.MissingDataKeyTest do
         |> Changeset.change(username_encrypted: <<1>> <> :crypto.strong_rand_bytes(40))
         |> Repo.update!()
 
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :integration, :encryption_key_missing],
+          [:tymeslot, :integration, :reauth_required]
+        ])
+
       # Key 1 is configured, so the value is corrupt, not under a missing key.
       assert ReauthOutcome.handle_reauth_required(integration) ==
                {:discard, ReauthHandling.discard_reason()}
 
       assert Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :caldav, cause: :credentials_undecryptable}}
+
+      refute_received {[:tymeslot, :integration, :encryption_key_missing], ^ref, _, _}
     end
+  end
+
+  test "a connected sending account asks its owner for nothing, and re-adding the key recovers it" do
+    identity = saved_microsoft_identity(insert(:user))
+
+    put_keys("2:#{@key_2}")
+    assert SendingTokens.fetch(identity) == {:error, :credentials_unavailable}
+
+    put_keys("2:#{@key_2},1:#{@key_1}")
+    assert {:ok, %{access_token: "stored-access-token"}} = SendingTokens.fetch(identity)
   end
 
   test "an OAuth flow whose verifier is under the dropped key is not found, not a crash" do

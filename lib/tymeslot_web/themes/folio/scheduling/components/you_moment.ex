@@ -32,6 +32,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.YouMoment do
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Answers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SeriesSummary
   alias TymeslotWeb.Themes.Shared.StepEvents
 
@@ -145,12 +146,14 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.YouMoment do
 
       <div class="folio-question">
         <%!-- Not in an embed: the browser refuses autofocus inside a
-              cross-origin frame and logs an error for the attempt. --%>
+              cross-origin frame and logs an error for the attempt. Nor on a
+              package's first question, which is on the page from the start:
+              the focus would skip the dates above it. --%>
         <InputRenderer.render
           definition={@definition}
           value={@value}
           myself={@myself}
-          autofocus={!assigns[:embedded]}
+          autofocus={!assigns[:embedded] and (@index > 0 or not PackageBooking.package?(assigns))}
         />
         <p :if={@error} class="folio-error" role="alert">{@error}</p>
       </div>
@@ -226,7 +229,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.YouMoment do
         >
           <GuestField.guest_field
             :if={GuestBooking.guests_allowed?(assigns)}
+            meeting_type={@meeting_type}
             guest_emails={@guest_emails}
+            guest_count={@guest_count}
             guest_input={@guest_input}
             guest_error={@guest_error}
             guests_open={@guests_open}

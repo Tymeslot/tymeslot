@@ -74,6 +74,31 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
       assert urls.reschedule == base <> "/reschedule"
     end
 
+    test "leaves out the links a booker may not use when changes are left to the host" do
+      user = insert(:user)
+      meeting_type = insert(:meeting_type, user: user, allow_booker_changes: false)
+
+      meeting =
+        insert(:meeting, organizer_user_id: user.id, meeting_type_id: meeting_type.id)
+
+      urls = PayloadBuilder.build_payload("meeting.created", meeting, "1").data.meeting.urls
+
+      assert urls.cancel == nil
+      assert urls.reschedule == nil
+      assert urls.view =~ "/dashboard/meetings?meeting=#{meeting.id}"
+
+      asked = %{
+        meeting
+        | status: :reschedule_requested,
+          reschedule_requested_at: DateTime.utc_now(:second)
+      }
+
+      urls = PayloadBuilder.build_payload("meeting.rescheduled", asked, "1").data.meeting.urls
+
+      assert urls.cancel == nil
+      assert urls.reschedule =~ "/meeting/#{meeting.uid}/reschedule"
+    end
+
     test "includes video data when video room is enabled" do
       meeting =
         build(:meeting,
@@ -323,6 +348,13 @@ defmodule Tymeslot.Webhooks.PayloadBuilderTest do
       assert guest.name == "A Colleague"
       assert guest.status == "accepted"
       assert guest.responded_at == "2026-09-01T10:00:00Z"
+    end
+
+    test "reports the number of guests booked for without an address" do
+      payload =
+        PayloadBuilder.build_payload("meeting.created", build(:meeting, unnamed_guests: 3), "t")
+
+      assert payload.data.meeting.unnamed_guests == 3
     end
 
     test "reports an empty list for a meeting booked without guests" do

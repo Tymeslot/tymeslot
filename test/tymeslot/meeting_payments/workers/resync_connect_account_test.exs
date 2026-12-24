@@ -17,7 +17,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
 
     {:ok, account} =
       ConnectAccountQueries.update(account, %{
-        stripe_account_id: stripe_account_id,
+        provider_account_id: stripe_account_id,
         status: :active,
         charges_enabled: false,
         payouts_enabled: false,
@@ -156,7 +156,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccountTest do
 
       {:ok, _account} =
         ConnectAccountQueries.update(account, %{
-          stripe_account_id: "acct_RESTAMP",
+          provider_account_id: "acct_RESTAMP",
           status: :active,
           charges_enabled: false,
           payouts_enabled: false,

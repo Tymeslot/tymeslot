@@ -255,10 +255,33 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
 
         assert [%Attachment{data: csv}] = csv_attachments(email)
         assert [header, ada_row, grace_row] = csv |> String.trim() |> String.split("\r\n")
-        assert header =~ ~s("Name","Email","Phone","Company","Guests","Message","Dietary needs")
-        assert ada_row =~ ~s("Ada Lovelace","ada@example.com","","Analytical Engines")
+
+        assert header =~
+                 ~s("Name","Email","Phone","Company","People","Guests","Message","Dietary needs")
+
+        assert ada_row =~ ~s("Ada Lovelace","ada@example.com","","Analytical Engines","2",)
         assert ada_row =~ ~s("Vegetarian")
         assert grace_row =~ ~s("Grace Hopper","grace@example.com")
+        true
+      end)
+    end
+
+    test "counts everyone a participant booked for by number", ctx do
+      insert(:participant,
+        meeting: ctx.session,
+        name: "Ada Lovelace",
+        email: "ada@example.com",
+        unnamed_guests: 3
+      )
+
+      assert :ok = after_close(ctx, fn -> run_list_job(ctx.session) end)
+
+      assert_email_sent(fn email ->
+        assert email.text_body =~ "4 of 10 spots taken"
+        assert email.text_body =~ "Booked for 4 people"
+        assert email.html_body =~ "Booked for 4 people"
+        assert [%Attachment{data: csv}] = csv_attachments(email)
+        assert csv =~ ~s("Ada Lovelace","ada@example.com","","","4","")
         true
       end)
     end
@@ -343,6 +366,7 @@ defmodule Tymeslot.Workers.RegistrationClosedEmailTest do
           company: nil,
           message: nil,
           guests: [],
+          unnamed_guests: 0,
           answers: []
         }
       ])

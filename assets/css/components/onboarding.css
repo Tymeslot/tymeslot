@@ -1010,9 +1010,32 @@
   }
 }
 
-/* Pressing the locked finish pulses the first-person card once. */
+/* While the finish waits for the link, the line above it says so and the
+   button is greyed out. It keeps the focus and its press, which leads to
+   Copy, so it is styled here rather than disabled. */
+.onboarding-finish-helper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-2);
+  margin-bottom: var(--spacing-3);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-neutral-800);
+}
+
+.onboarding-finish .action-button[aria-disabled="true"] {
+  border-color: transparent;
+  background-color: var(--color-neutral-100);
+  box-shadow: none;
+  color: var(--color-neutral-500);
+}
+
+/* Pressing the locked finish pulses the Copy button: twice, so that one is
+   still seen when the page first has to scroll to it. */
 .onboarding-keep-pulse {
-  animation: onboarding-keep-pulse 600ms ease-out;
+  animation: onboarding-keep-pulse 600ms ease-out 2;
 }
 
 @keyframes onboarding-keep-pulse {

@@ -54,6 +54,13 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :apply_change_to_meeting
 
   @doc """
+  Tells the host, by email, that a meeting's event is gone from their calendar
+  while the booking stands, for a sync that could not learn whether the event
+  was deleted or moved. The meeting itself is not changed.
+  """
+  defdelegate notify_event_missing(meeting), to: ExternalCalendarChanges
+
+  @doc """
   Moves a meeting's end to the one the host gave its provider event, when the
   host lengthened or shortened it without moving its start.
   """
@@ -73,6 +80,22 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   """
   defdelegate accept_calendar_timing(meeting, accepted_start, seen_end, snapshot_at),
     to: ExternalCalendarChanges
+
+  @doc """
+  Records the calendar a meeting's event was found in after the host moved it
+  there, so that later changes to the meeting are written to that calendar.
+  """
+  defdelegate record_calendar_path(meeting, calendar_path),
+    to: MeetingCalendarQueries,
+    as: :put_calendar_path
+
+  @doc """
+  Points a meeting at the new event id and calendar its event has after the
+  host moved it, for a provider that gives a moved event a new id.
+  """
+  defdelegate record_moved_event(meeting, event_id, calendar_path),
+    to: MeetingCalendarQueries,
+    as: :put_moved_event
 
   @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing

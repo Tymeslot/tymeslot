@@ -123,6 +123,14 @@ defmodule Tymeslot.MeetingTypes.PrivateLinksTest do
       assert MeetingTypes.effective_slug(updated) == "quick-chat"
     end
 
+    test "blank slug on a type whose name gives none becomes a random one" do
+      type = insert(:meeting_type, name: "🎉", slug: "party")
+
+      assert {:ok, %{slug: slug}} = MeetingTypes.update_slug(type, "")
+      assert slug =~ ~r/^[a-z2-7]{13}$/
+      assert Repo.reload!(type).slug == slug
+    end
+
     test "rejects a slug that collides with another type's name-derived slug" do
       user = insert(:user)
       _a = insert(:meeting_type, user: user, name: "Coffee Chat", slug: nil)

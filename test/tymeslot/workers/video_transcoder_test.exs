@@ -195,7 +195,7 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
       customization = insert_theme_customization()
 
       # What a replacement upload writes before enqueuing its own transcode.
-      put_video!(customization, @field, "uploads/test-video.mp4")
+      put_video!(customization, @field, "uploads/replacement.mp4")
 
       expect(Tymeslot.Media.TranscoderMock, :available?, fn -> true end)
 
@@ -211,6 +211,22 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
       # Marking this "failed" would report the abandoned video's fate against
       # the replacement that is still being processed.
       assert statuses(customization) == %{@field => "pending"}
+    end
+
+    test "records a field that still names the lost file as missing" do
+      customization = insert_theme_customization()
+      put_video!(customization, @field, "uploads/test-video.mp4")
+
+      expect(Tymeslot.Media.TranscoderMock, :available?, fn -> true end)
+
+      expect(Tymeslot.Media.TranscoderMock, :transcode, fn _src, _out, _opts ->
+        {:error, :source_missing}
+      end)
+
+      assert {:cancel, "Video source no longer present"} =
+               perform_job(VideoTranscoder, args(customization, "uploads/test-video.mp4"))
+
+      assert statuses(customization) == %{@field => "missing"}
     end
   end
 
@@ -251,6 +267,27 @@ defmodule Tymeslot.Workers.VideoTranscoderTest do
                  attempt: 1
                )
 
+      assert statuses(customization) == %{@field => "failed"}
+    end
+  end
+
+  describe "perform/1 - a video whose frames are too large" do
+    test "marks the video failed on the first attempt, without a retry" do
+      customization = insert_theme_customization()
+
+      expect(Tymeslot.Media.TranscoderMock, :available?, fn -> true end)
+
+      expect(Tymeslot.Media.TranscoderMock, :transcode, fn _src, _out, _opts ->
+        {:error, :frame_too_large}
+      end)
+
+      assert {:cancel, "Video frames too large to encode" = reason} =
+               perform_job(VideoTranscoder, args(customization, "uploads/test-video.mp4"),
+                 attempt: 1
+               )
+
+      # The owner's to fix, so not recorded for the operator.
+      assert VideoTranscoder.expected_outcome?(reason)
       assert statuses(customization) == %{@field => "failed"}
     end
   end

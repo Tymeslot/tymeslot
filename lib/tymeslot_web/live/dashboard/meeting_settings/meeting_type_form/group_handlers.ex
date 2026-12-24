@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupHandlers do
     Autosave,
     GroupRules,
     Init,
+    PackageHandlers,
     SessionHandlers,
     Validation
   }
@@ -35,12 +36,14 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GroupHandlers do
     # required, a location that is not fixed in advance). The
     # control renders disabled with the reason, so this only stops a stale
     # or forged event. Turning them off is refused only while planned dates
-    # hold a fixed-date type on (`SessionHandlers.dates_planned?/1`).
+    # hold a fixed-date type on (`SessionHandlers.dates_planned?/1`), and
+    # ends a package, which only a group type can be.
     turning_on? = not socket.assigns.group_bookings_enabled
 
     if (turning_on? and GroupRules.enable_blocker(socket.assigns) == nil) or
          (not turning_on? and not SessionHandlers.dates_planned?(socket.assigns)) do
       socket
+      |> PackageHandlers.clear()
       |> assign(:group_bookings_enabled, !socket.assigns.group_bookings_enabled)
       |> Validation.clear_error(:max_participants)
       |> Autosave.maybe_run()

@@ -264,6 +264,44 @@ defmodule TymeslotWeb.Dashboard.CalendarSettingsCompositionTest do
       end
     end
 
+    # The browser leaves an unticked box out, so no list arrives at all, which
+    # everywhere else means "every calendar".
+    @tag :capture_log
+    test "connecting with every calendar unticked asks for one and saves nothing",
+         %{conn: conn, user: user} do
+      stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
+        {:ok, %Req.Response{status: 207, body: @propfind_calendar_response}}
+      end)
+
+      {:ok, view, _html} = live(conn, ~p"/dashboard/integrations?tab=calendars")
+
+      view
+      |> element("button[phx-click='connect_provider'][phx-value-provider='caldav']")
+      |> render_click()
+
+      view
+      |> form("#calendar-discovery-form-caldav", %{
+        "integration" => %{
+          "name" => "My CalDAV",
+          "url" => "https://caldav.example.com",
+          "username" => "user",
+          "password" => "pass"
+        }
+      })
+      |> render_submit()
+
+      render_async(view)
+
+      html =
+        view
+        |> form("#calendar-integration-form-caldav", %{"selected_calendars" => []})
+        |> render_submit()
+
+      assert html =~ "Please select at least one calendar to sync."
+      assert has_element?(view, "#calendar-integration-form-caldav")
+      refute Repo.get_by(CalendarIntegrationSchema, user_id: user.id)
+    end
+
     @tag :capture_log
     test "the Back control returns from the config form to the provider grid",
          %{conn: conn} do

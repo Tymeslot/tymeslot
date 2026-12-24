@@ -37,7 +37,8 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
   `guests` are the people invited to the meeting through Tymeslot whose
   invitation still stands, each with the answer they gave (`status`:
   `"pending"`, `"accepted"` or `"declined"`), read by the preview
-  (`Tymeslot.CalendarGrid.GuestReplies`).
+  (`Tymeslot.CalendarGrid.GuestReplies`). `unnamed_guests` is how many more
+  the booker of a one-to-one booking brings, given only as a number.
   """
 
   @enforce_keys [:id, :meeting_id, :summary, :start_at, :end_at]
@@ -58,6 +59,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
     :move_offer,
     participants: [],
     guests: [],
+    unnamed_guests: 0,
     capacity: 1,
     planned: false,
     can_change_time: false,
@@ -92,6 +94,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvent do
           move_offer: nil | %{start_time: DateTime.t(), end_time: DateTime.t()},
           participants: [%{name: String.t() | nil, email: String.t()}],
           guests: [%{name: String.t() | nil, email: String.t(), status: String.t()}],
+          unnamed_guests: non_neg_integer(),
           capacity: pos_integer(),
           planned: boolean(),
           can_change_time: boolean(),

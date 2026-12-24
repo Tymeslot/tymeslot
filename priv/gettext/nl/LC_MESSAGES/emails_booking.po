@@ -754,3 +754,8 @@ msgstr "Je videolink: %{date} met %{name}"
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr "Je videolink staat klaar."
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr "Je pakket beheren"

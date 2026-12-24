@@ -12,6 +12,7 @@ defmodule TymeslotWeb.OutlookCalendarWebhookControllerTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimit
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
 
   describe "notification/2 - validation challenge" do
@@ -308,6 +309,60 @@ defmodule TymeslotWeb.OutlookCalendarWebhookControllerTest do
 
       assert conn.status == 202
       refute_enqueued(worker: SyncOutlookCalendarWorker)
+    end
+  end
+
+  describe "push telemetry" do
+    setup do
+      %{ref: TelemetryCapture.attach([[:tymeslot, :calendar, :push_received]])}
+    end
+
+    test "a notification that queues a sync is accepted", %{conn: conn, ref: ref} do
+      integration =
+        insert(:calendar_integration,
+          provider: "outlook",
+          graph_subscription_id: "sub-telemetry",
+          graph_client_state: "state-telemetry"
+        )
+
+      conn
+      |> put_req_header("content-type", "application/json")
+      |> post("/webhooks/outlook-calendar", %{
+        "value" => [
+          %{
+            "subscriptionId" => integration.graph_subscription_id,
+            "clientState" => integration.graph_client_state,
+            "resourceData" => %{"id" => "event-telemetry"}
+          }
+        ]
+      })
+
+      assert_received {[:tymeslot, :calendar, :push_received], ^ref, %{count: 1},
+                       %{provider: :outlook, type: :notification, result: :accepted}}
+
+      refute_received {[:tymeslot, :calendar, :push_received], ^ref, _, _}
+    end
+
+    for {path, type, ip} <- [
+          {"/webhooks/outlook-calendar", :notification, "198.51.100.41"},
+          {"/webhooks/outlook-lifecycle", :lifecycle, "198.51.100.42"}
+        ] do
+      test "a #{type} push from an address over its limit is rejected", %{conn: conn, ref: ref} do
+        for _i <- 1..1001, do: RateLimit.hit("calendar_push:#{unquote(ip)}", 60_000, 1_000)
+
+        conn =
+          conn
+          |> put_req_header("content-type", "application/json")
+          |> put_req_header("x-forwarded-for", unquote(ip))
+          |> post(unquote(path), %{"value" => []})
+
+        assert conn.status == 429
+
+        assert_received {[:tymeslot, :calendar, :push_received], ^ref, %{count: 1},
+                         %{provider: :outlook, type: unquote(type), result: :rejected}}
+
+        refute_received {[:tymeslot, :calendar, :push_received], ^ref, _, _}
+      end
     end
   end
 

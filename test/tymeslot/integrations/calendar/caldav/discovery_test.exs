@@ -1,3 +1,15 @@
+defmodule DiscoveryPublicInternalNameResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts), do: :ok
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def resolve_internal(_url, _opts),
+    do: {:error, "Plain http to an internal name must resolve to a private network address"}
+end
+
 defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryTest do
   use Tymeslot.HttpTransportCase, async: true
   @moduletag :integrations
@@ -575,16 +587,4 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.DiscoveryTest do
       assert {:error, _reason} = Discovery.test_connection(client, ip_address: "127.0.0.1")
     end
   end
-end
-
-defmodule DiscoveryPublicInternalNameResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts), do: :ok
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def resolve_internal(_url, _opts),
-    do: {:error, "Plain http to an internal name must resolve to a private network address"}
 end

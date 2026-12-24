@@ -33,6 +33,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConcurrencyTest do
   alias Tymeslot.Meetings.Scheduling
   alias Tymeslot.Meetings.SeatHolds
   alias Tymeslot.Meetings.SeatHoldSchema
+  alias Tymeslot.Meetings.Seats
   alias Tymeslot.Repo
   alias Tymeslot.Test.RaceConductor
   alias Tymeslot.TestMocks
@@ -116,6 +117,28 @@ defmodule Tymeslot.Meetings.GroupSchedulingConcurrencyTest do
 
     assert unboxed(fn -> length(ParticipantQueries.list_live_for_meeting(meeting.id)) end) ==
              @capacity
+  end
+
+  # Two bookings of two people each on three seats: either fits, not both.
+  test "bookings for several people race for the seats: never more than the slot holds", ctx do
+    slot = slot_at(ctx, 8)
+
+    results =
+      race(
+        for n <- 1..2 do
+          fn hold -> book(slot, "pair-#{n}@example.com", on_booked: hold, unnamed_guests: 1) end
+        end
+      )
+
+    assert Enum.count(results, &match?({:ok, %{created_meeting?: true}}, &1)) == 1
+    assert Enum.count(results, &match?({:error, :slot_full}, &1)) == 1
+
+    assert [meeting] =
+             unboxed(fn ->
+               Repo.all(from(m in MeetingSchema, where: m.organizer_user_id == ^ctx.user.id))
+             end)
+
+    assert unboxed(fn -> Seats.seats_taken(meeting.id) end) == 2
   end
 
   # A slot a hold creates is `:awaiting_payment`, outside the confirmed-slot
@@ -360,6 +383,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConcurrencyTest do
 
   defp book(slot, email, opts \\ []) do
     {max_participants, opts} = Keyword.pop(opts, :max_participants, @capacity)
+    {unnamed_guests, opts} = Keyword.pop(opts, :unnamed_guests, 0)
 
     GroupScheduling.book_seat(
       %{
@@ -380,6 +404,7 @@ defmodule Tymeslot.Meetings.GroupSchedulingConcurrencyTest do
           email: email,
           timezone: "Etc/UTC",
           locale: "en",
+          unnamed_guests: unnamed_guests,
           custom_field_answers: %{}
         },
         guest_emails: [],

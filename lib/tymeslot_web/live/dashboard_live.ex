@@ -37,6 +37,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias Tymeslot.MeetingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Onboarding
+  alias Tymeslot.ThemeCustomizations.VideoProcessing
   alias TymeslotWeb.Components.Dashboard.ConfirmIdentityComponent
   alias TymeslotWeb.Components.DashboardLayout
   alias TymeslotWeb.Components.Shared.PickerPreferences
@@ -55,6 +56,7 @@ defmodule TymeslotWeb.DashboardLive do
   alias TymeslotWeb.Dashboard.ScheduleSettingsComponent
   alias TymeslotWeb.Dashboard.ServiceSettingsComponent
   alias TymeslotWeb.Dashboard.TourEventHandlers
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
   alias TymeslotWeb.Helpers.PageTitles
   alias TymeslotWeb.Helpers.PaymentsAccessMessage
 
@@ -120,12 +122,13 @@ defmodule TymeslotWeb.DashboardLive do
     end
   end
 
-  # A host without payments access who still has payments to settle keeps the
-  # tab, which explains the refusal itself; only a host left without one is
-  # told here why the link landed elsewhere.
-  defp payments_tab_missing?(%{assigns: assigns}),
+  # A host without payments access keeps the tab, which explains the refusal
+  # itself, while they have payments to settle or an upgrade to be shown;
+  # only a host left without one is told here why the link landed elsewhere.
+  defp payments_tab_missing?(%{assigns: %{current_user: user, payments_allowed: allowed?}}),
     do:
-      MeetingPayments.payments_access(assigns.current_user.id, assigns.payments_allowed) == :none
+      MeetingPayments.payments_access(user.id, allowed?) == :none and
+        is_nil(FeaturePlaceholders.meeting_payments(user.id))
 
   # An error already on its way to the host (the payments controller redirects
   # here with one) says more than the refusal would, so it stays.
@@ -205,11 +208,13 @@ defmodule TymeslotWeb.DashboardLive do
   end
 
   # The Theme screen follows the owner's page changes made in other tabs, so
-  # it leaves a page deleted there at once rather than on its next edit.
+  # it leaves a page deleted there at once rather than on its next edit, and the
+  # conversion of an uploaded video, which ends long after the upload.
   defp subscribe_to_booking_pages(%{assigns: %{profile: %{id: profile_id}}} = socket, action)
        when action in @booking_page_actions do
     if connected?(socket) and !socket.assigns[:booking_pages_subscribed] do
       BookingPages.subscribe(profile_id)
+      VideoProcessing.subscribe(profile_id)
       assign(socket, :booking_pages_subscribed, true)
     else
       socket
@@ -341,6 +346,7 @@ defmodule TymeslotWeb.DashboardLive do
               custom_questions_allowed={@custom_questions_allowed}
               group_bookings_allowed={@group_bookings_allowed}
               recurring_bookings_allowed={@recurring_bookings_allowed}
+              booking_redirect_allowed={@booking_redirect_allowed}
               payments_allowed={@payments_allowed}
               automations_allowed={@automations_allowed}
               feature_placeholder_components={@feature_placeholder_components}
@@ -478,15 +484,18 @@ defmodule TymeslotWeb.DashboardLive do
   def handle_info({:patch, "/dashboard" <> _rest = path}, socket),
     do: {:noreply, push_patch(socket, to: path)}
 
-  @spec handle_info({:booking_pages_changed, integer()}, Phoenix.LiveView.Socket.t()) ::
-          {:noreply, Phoenix.LiveView.Socket.t()}
-  def handle_info({:booking_pages_changed, _profile_id}, socket) do
+  @spec handle_info(
+          {:booking_pages_changed | :theme_video_processed, integer()},
+          Phoenix.LiveView.Socket.t()
+        ) :: {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_info({event, _profile_id}, socket)
+      when event in [:booking_pages_changed, :theme_video_processed] do
     action = socket.assigns.live_action
 
     if action in @booking_page_actions do
-      send_update(ComponentDispatch.component_for_action(action, nil),
-        id: ComponentDispatch.component_id(action),
-        booking_pages_changed: true
+      send_update(
+        ComponentDispatch.component_for_action(action, nil),
+        %{event => true, id: ComponentDispatch.component_id(action)}
       )
     end
 

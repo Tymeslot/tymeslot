@@ -1,7 +1,7 @@
 defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
   @moduledoc """
-  The error path every calendar and video OAuth callback shares. Each case runs
-  against all five callback routes, so a provider cannot drift from the others
+  The error path every calendar, video and sending OAuth callback shares. Each
+  case runs against every callback route, so a provider cannot drift from the others
   unnoticed; the per-provider success paths live in the controller tests.
   """
 
@@ -27,6 +27,7 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
 
   @calendars "/dashboard/integrations?tab=calendars"
   @video "/dashboard/integrations?tab=video"
+  @sending "/dashboard/settings#email-sending-settings"
 
   # {callback path, where failures land, whether it is a Microsoft provider}
   @callbacks [
@@ -34,7 +35,9 @@ defmodule TymeslotWeb.Integrations.OAuthCallbackHandlerTest do
     {"/auth/outlook/calendar/callback", @calendars, true},
     {"/auth/google/video/callback", @video, false},
     {"/auth/teams/video/callback", @video, true},
-    {"/auth/zoom/video/callback", @video, false}
+    {"/auth/zoom/video/callback", @video, false},
+    {"/auth/google/sending/callback", @sending, false},
+    {"/auth/outlook/sending/callback", @sending, true}
   ]
 
   @state_secret "secret"

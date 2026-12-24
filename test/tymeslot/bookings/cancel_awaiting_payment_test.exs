@@ -97,8 +97,8 @@ defmodule Tymeslot.Bookings.CancelAwaitingPaymentTest do
       host_user_id: user.id,
       status: payment_status,
       paid_at: if(payment_status == :paid, do: DateTime.utc_now(:second)),
-      stripe_account_id: @account,
-      stripe_checkout_session_id: @session_id
+      provider_account_id: @account,
+      provider_checkout_id: @session_id
     )
 
     {meeting, BookingPayments.payment_for_meeting(meeting.id, user.id)}

@@ -229,6 +229,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceSyncTest do
     assert has_element?(lv, "#calendar-sync-problem-#{integration.id} a", "Reconnect")
   end
 
+  test "a paused account says so, with the way to its card and no retry", %{
+    conn: conn,
+    integration: integration
+  } do
+    integration
+    |> Changeset.change(paused_by_system_at: DateTime.utc_now(:second))
+    |> Repo.update!()
+
+    {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+    problem = "#calendar-sync-problem-#{integration.id}"
+
+    assert has_element?(lv, problem, "Work account is paused after repeated failures.")
+    assert has_element?(lv, "#{problem} a[href*='tab=calendars']", "How to resume it")
+    refute has_element?(lv, "#calendar-sync-retry-#{integration.id}")
+  end
+
   test "a write saved for later is left to the banner, not a flash", %{
     conn: conn,
     integration: integration

@@ -10,16 +10,18 @@ defmodule TymeslotWeb.OAuthController do
 
   alias Tymeslot.Auth
   alias Tymeslot.Auth.OAuth.Providers
+  alias Tymeslot.Auth.Telemetry
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Security.RedirectPath
   alias TymeslotWeb.AuthControllerHelpers
-  alias TymeslotWeb.EmailLinkConfirmHTML
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.OAuthController.InvitationResponse
+  alias TymeslotWeb.OAuthController.SignupResponse
   alias TymeslotWeb.OAuthFlow
   alias TymeslotWeb.Plugs.LocalePlug
   alias TymeslotWeb.Plugs.ReturnTo
+  alias TymeslotWeb.Plugs.SignupBrowser
 
   @type provider :: Providers.provider()
 
@@ -60,7 +62,7 @@ defmodule TymeslotWeb.OAuthController do
   defp do_provider_auth(conn, provider) do
     {updated_conn, authorize_url} =
       conn
-      |> OAuthFlow.forget_invitation()
+      |> OAuthFlow.forget_link()
       |> OAuthFlow.authorize(provider)
 
     redirect(updated_conn, external: authorize_url)
@@ -77,12 +79,13 @@ defmodule TymeslotWeb.OAuthController do
 
   # Every public entry point is rate limited by IP; the violation is logged
   # and answered the same way, so a new action cannot apply half the gate.
-  defp with_rate_limit(conn, action, on_allowed) do
+  defp with_rate_limit(conn, action, on_allowed, on_refused \\ fn -> :ok end) do
     case Auth.check_social_rate_limit(action, ClientIP.request_opts(conn)) do
       :ok ->
         on_allowed.()
 
       {:error, :rate_limited, _message} ->
+        on_refused.()
         {message, redirect_path} = rate_limited_reply(action, conn)
         AuthControllerHelpers.handle_rate_limited(conn, message, redirect_path)
     end
@@ -124,10 +127,14 @@ defmodule TymeslotWeb.OAuthController do
         # Checked again here, not only when the flow starts: a flow begun
         # before an admin switched the provider off must not still sign in.
         if social_auth_enabled?(provider_atom) do
-          with_rate_limit(conn, :callback, fn ->
-            handle_provider_callback(conn, provider_atom, code, state)
-          end)
+          with_rate_limit(
+            conn,
+            :callback,
+            fn -> handle_provider_callback(conn, provider_atom, code, state) end,
+            fn -> Telemetry.oauth_completed(provider_atom, :failure, :rate_limited) end
+          )
         else
+          Telemetry.oauth_completed(provider_atom, :failure, :provider_disabled)
           disabled_redirect(conn, provider_atom)
         end
 
@@ -136,9 +143,13 @@ defmodule TymeslotWeb.OAuthController do
     end
   end
 
-  def callback(conn, %{"provider" => provider}) do
+  # The provider sends no code when it refused the sign-in, or the visitor
+  # declined it there.
+  def callback(conn, %{"provider" => provider} = params) do
     case validate_oauth_provider(provider) do
       {:ok, provider_atom} ->
+        Telemetry.oauth_completed(provider_atom, :failure, codeless_reason(params))
+
         conn
         |> put_flash(
           :error,
@@ -164,6 +175,10 @@ defmodule TymeslotWeb.OAuthController do
     |> redirect(to: get_login_path(conn))
   end
 
+  defp codeless_reason(%{"error" => "access_denied"}), do: :access_denied
+  defp codeless_reason(%{"error" => _error}), do: :oauth_error
+  defp codeless_reason(_params), do: :incomplete_callback
+
   @doc """
   Handles OAuth completion form submission from modal.
   """
@@ -174,28 +189,36 @@ defmodule TymeslotWeb.OAuthController do
 
   # Private helper functions
 
-  # A flow started from an invitation page accepts that invitation; every
-  # other flow signs in or registers.
+  # A flow started from an emailed link accepts that invitation or finishes
+  # that sign-up; every other flow signs in or registers.
   defp handle_provider_callback(conn, provider, code, state) do
     params = %{code: code, state: state, provider: provider}
 
-    case OAuthFlow.pop_invitation(conn) do
+    case OAuthFlow.pop_link(conn) do
       {nil, conn} ->
         conn
         |> OAuthFlow.handle_oauth_callback(params)
         |> respond_to_oauth_result(get_redirect_paths(conn))
 
-      {token, conn} ->
+      {{:invitation, token}, conn} ->
         conn
         |> OAuthFlow.handle_invitation_callback(params, token)
         |> InvitationResponse.respond(token)
+
+      {{:signup, token}, conn} ->
+        conn
+        |> OAuthFlow.handle_signup_callback(params, token)
+        |> SignupResponse.respond()
     end
   end
 
   defp process_oauth_completion(conn, params) do
+    conn = SignupBrowser.call(conn, [])
     pending = get_session(conn, :pending_oauth_registration)
 
-    opts = [detected_locale: LocalePlug.detected_locale(conn)] ++ ClientIP.request_opts(conn)
+    opts =
+      [detected_locale: LocalePlug.detected_locale(conn), browser: SignupBrowser.id(conn)] ++
+        ClientIP.request_opts(conn)
 
     case Auth.complete_social_registration(pending, params, opts) do
       # An address typed into the form, taken or free: nothing was created,
@@ -246,72 +269,13 @@ defmodule TymeslotWeb.OAuthController do
     |> redirect(to: ~p"/auth/verify-email")
   end
 
-  @doc """
-  Landing page for the link that finishes a social sign-up with a typed
-  address. Renders a confirmation button only: opening the link must not
-  create the account, or a mail scanner prefetching it would.
-  """
-  @spec confirm_signup(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def confirm_signup(conn, %{"token" => token}) do
-    conn
-    |> put_layout(html: false)
-    |> put_view(html: EmailLinkConfirmHTML)
-    |> render(:confirm,
-      action: ~p"/auth/oauth/confirm/#{token}",
-      icon: "hero-envelope",
-      title: dgettext("auth_oauth", "Finish signing up"),
-      body:
-        dgettext(
-          "auth_oauth",
-          "Press the button below to confirm your email address and create your account."
-        ),
-      button: dgettext("auth_oauth", "Create my account")
-    )
-  end
-
-  @doc """
-  Finishes a social sign-up from its emailed link: creates the account,
-  verified, and signs the owner in.
-  """
-  @spec finish_signup(Plug.Conn.t(), map()) :: Plug.Conn.t()
-  def finish_signup(conn, %{"token" => token}) do
-    with_rate_limit(conn, :completion, fn ->
-      case Auth.confirm_social_signup(token, ClientIP.request_opts(conn)) do
-        {:ok, provider, user} ->
-          conn
-          |> OAuthFlow.sign_in(user, provider)
-          |> respond_to_completion()
-
-        {:error, :invalid_link} ->
-          conn
-          |> put_flash(
-            :error,
-            dgettext("auth_oauth", "This link is no longer valid. Please sign in to continue.")
-          )
-          |> redirect(to: ~p"/auth/login")
-      end
-    end)
-  end
-
-  defp respond_to_completion({:ok, authed_conn, provider}) do
-    {kept, authed_conn} = ReturnTo.pop(authed_conn)
-
-    authed_conn
-    |> put_flash(:info, get_welcome_message(provider))
-    |> redirect(to: kept || ~p"/dashboard")
-  end
-
-  defp respond_to_completion({:error, :session_failed, _provider, conn}) do
-    conn
-    |> put_flash(:error, dgettext("auth_oauth", "Failed to create session. Please try again."))
-    |> redirect(to: ~p"/auth/login")
-  end
-
   # Only an account created with an unproved email awaits verification. Neither
   # completion path creates one, but an existing one is answered as a provider
   # sign-in to it would be.
   defp respond_to_completion({:verification_required, _conn, _provider, _delivery} = result),
     do: respond_to_oauth_result(result, success_path: ~p"/dashboard", login_path: ~p"/auth/login")
+
+  defp respond_to_completion(result), do: SignupResponse.respond(result)
 
   defp completion_failed(conn, :registration_disabled, _pending) do
     conn
@@ -368,6 +332,7 @@ defmodule TymeslotWeb.OAuthController do
                 :invalid_email,
                 :disposable_email,
                 :terms_not_accepted,
+                :name_too_long,
                 :email_already_taken
               ] do
     log_completion_failure(conn, pending, "validation_failed")
@@ -428,13 +393,6 @@ defmodule TymeslotWeb.OAuthController do
       %{^section => %{^field => value}} when is_binary(value) -> String.slice(value, 0, 254)
       _missing_or_malformed -> ""
     end
-  end
-
-  @spec get_welcome_message(provider()) :: String.t()
-  defp get_welcome_message(provider) do
-    dgettext("auth_oauth", "Welcome! You've successfully signed up with %{provider}.",
-      provider: provider_name(provider)
-    )
   end
 
   @spec respond_to_oauth_result(

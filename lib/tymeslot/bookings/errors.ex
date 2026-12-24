@@ -47,6 +47,9 @@ defmodule Tymeslot.Bookings.Errors do
           | :series_required
           | :overlapping_starts
           | :invalid_count
+          | :package_changed
+          | :package_only
+          | :part_of_package
           | :guests_not_allowed_on_series
           | :guests_over_sending_limit
           | {:occurrences_unavailable, [Occurrence.t()]}
@@ -98,6 +101,8 @@ defmodule Tymeslot.Bookings.Errors do
     series_required: :series_required,
     overlapping_starts: :overlapping_starts,
     invalid_count: :invalid_count,
+    package_changed: :package_changed,
+    package_only: :package_only,
     guests_not_allowed_on_series: :guests_not_allowed_on_series,
     guests_over_sending_limit: :guests_over_sending_limit
   }
@@ -153,10 +158,10 @@ defmodule Tymeslot.Bookings.Errors do
   Classifies a failed read of the organiser's availability, as
   `classify_error/1` does, but tells a refused calendar apart from a
   transient failure: when the read was unverifiable and one of the
-  organiser's calendars is flagged `needs_reauth`
-  (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the result is
-  `:host_calendar_disconnected`. That calendar fails every read until the
-  organiser reconnects it, so the booker must not be told to try again in a
+  organiser's calendars is flagged `needs_reauth`, or paused by the system and
+  read live (`Tymeslot.Integrations.Calendar.booking_page_health/1`), the
+  result is `:host_calendar_disconnected`. That calendar fails every read
+  until the organiser reconnects it, so the booker must not be told to try again in a
   few minutes. The health is looked up only on that path, never for a read
   that succeeded or failed for another reason.
   """

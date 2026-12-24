@@ -30,6 +30,7 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
   alias Tymeslot.Integrations.Stripe.PaymentIntents
   alias Tymeslot.Integrations.Stripe.Refunds
   alias Tymeslot.Integrations.Stripe.Subscriptions
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Checkouts
   alias Tymeslot.StripeLiveFlow
   alias Tymeslot.StripeLiveReport
 
@@ -520,6 +521,10 @@ defmodule Tymeslot.Integrations.Stripe.LiveTest do
       payment_intent_data: %{metadata: %{host_user_id: 1}},
       invoice_creation: %{enabled: true},
       customer_email: "stripe-live+#{unix}@example.test",
+      # What a booking within two weeks sends. The account above has only the
+      # card capability, so this also shows whether Stripe takes the exclusion
+      # of a method the account does not have.
+      excluded_payment_method_types: Checkouts.slow_method_types(),
       client_reference_id: "live-#{unix}",
       # Stripe's minimum is 30 minutes from when the call arrives.
       expires_at: System.os_time(:second) + 31 * 60,

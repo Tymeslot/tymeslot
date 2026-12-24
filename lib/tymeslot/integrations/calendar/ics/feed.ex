@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   require Logger
 
+  alias Req.Response
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.RedirectLocation
@@ -40,15 +41,29 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   @redirect_statuses [301, 302, 303, 307, 308]
 
   @typedoc """
+  What tells whether a feed changed since it was last read: the publisher's
+  own validators, sent back on the next request, and a digest of the body for
+  a publisher that ignores them.
+  """
+  @type validator :: %{
+          etag: String.t() | nil,
+          last_modified: String.t() | nil,
+          digest: binary()
+        }
+
+  @typedoc """
   Why a feed could not be read. `:unauthorised` is the one the sync worker
   treats as terminal: a feed URL that starts refusing us is revoked or
-  rotated, and no amount of retrying brings it back.
+  rotated, and no amount of retrying brings it back. `:busy` says nothing
+  about the feed: other large calendars were being read on this node, and the
+  worker waits its turn again.
   """
   @type error ::
           :unauthorised
           | :not_found
           | :too_large
           | :invalid_ics
+          | :busy
           | :too_many_redirects
           | :missing_url
           | {:http_status, pos_integer()}
@@ -69,9 +84,62 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   """
   @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
-    with {:ok, body} <- fetch_body(normalise_url(url), opts, @max_redirects) do
-      parse(body)
+    with {:ok, response} <- fetch_body(normalise_url(url), opts, @max_redirects) do
+      parse(response.body)
     end
+  end
+
+  @doc """
+  `fetch_events/2` for a feed read before: `:not_modified`, with nothing
+  parsed, when the feed is still the one `validator` describes. The publisher
+  says so with a 304, or sends the same body again.
+
+  Otherwise returns the events with the validator to pass next time. `nil`
+  reads the feed in full.
+  """
+  @spec fetch_if_changed(String.t(), validator() | nil, keyword()) ::
+          {:ok, [map()], validator()} | :not_modified | {:error, error()}
+  def fetch_if_changed(url, validator, opts \\ []) when is_binary(url) do
+    opts = Keyword.put(opts, :validator, validator)
+
+    case fetch_body(normalise_url(url), opts, @max_redirects) do
+      {:ok, response} -> parse_if_changed(response, validator)
+      # Only an answer to our own conditions says the feed we hold is current.
+      {:error, {:http_status, 304}} when validator != nil -> :not_modified
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp parse_if_changed(response, validator) do
+    current = validator(response)
+
+    if validator != nil and current.digest == validator.digest do
+      :not_modified
+    else
+      with {:ok, events} <- parse(response.body), do: {:ok, events, current}
+    end
+  end
+
+  defp validator(%Response{body: body} = response) do
+    %{
+      etag: header(response, "etag"),
+      last_modified: header(response, "last-modified"),
+      digest: :crypto.hash(:sha256, body)
+    }
+  end
+
+  defp header(response, name), do: response |> Response.get_header(name) |> List.first()
+
+  @doc """
+  Whether the feed behind `url` answers, without reading it: the transfer
+  stops at the first chunk of the body. A GET rather than a HEAD, which some
+  publishers refuse for a feed they serve.
+  """
+  @spec probe(String.t(), keyword()) :: :ok | {:error, error()}
+  def probe(url, opts \\ []) when is_binary(url) do
+    opts = Keyword.put(opts, :into, fn {:data, _chunk}, acc -> {:halt, acc} end)
+
+    with {:ok, _response} <- fetch_body(normalise_url(url), opts, @max_redirects), do: :ok
   end
 
   @doc """
@@ -175,6 +243,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp msgid(:too_large),
     do: dgettext_noop("integrations_calendar", "That calendar feed is too large to process.")
 
+  # This node's own load, nothing about the feed.
+  defp msgid(:busy),
+    do:
+      dgettext_noop(
+        "integrations_calendar",
+        "Tymeslot is busy reading other large calendars. Please try again in a moment."
+      )
+
   defp msgid(:too_many_redirects),
     do:
       dgettext_noop(
@@ -213,17 +289,20 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   defp fetch_body(url, opts, redirects_left) do
     request_opts =
       opts
-      |> Keyword.take([:ssrf_allow_private, :receive_timeout])
+      |> Keyword.take([:ssrf_allow_private, :receive_timeout, :into])
       |> Keyword.put(:ssrf_protect, true)
       |> Keyword.put(:max_response_bytes, @max_feed_bytes)
 
     case Config.http_client_module().get(
            url,
-           [{"accept", "text/calendar, text/plain;q=0.9, */*;q=0.8"}],
+           [
+             {"accept", "text/calendar, text/plain;q=0.9, */*;q=0.8"}
+             | conditions(opts[:validator])
+           ],
            request_opts
          ) do
-      {:ok, %Req.Response{status: status, body: body, headers: headers}} ->
-        handle_response(status, body, headers, url, opts, redirects_left)
+      {:ok, %Response{} = response} ->
+        handle_response(response, url, opts, redirects_left)
 
       {:error, %ResponseTooLargeError{}} ->
         {:error, :too_large}
@@ -236,12 +315,21 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     end
   end
 
-  defp handle_response(status, body, _headers, _url, _opts, _redirects_left)
-       when status in 200..299 do
-    within_size_limit(body)
+  defp conditions(nil), do: []
+
+  defp conditions(%{etag: etag, last_modified: last_modified}) do
+    Enum.reject(
+      [{"if-none-match", etag}, {"if-modified-since", last_modified}],
+      fn {_name, value} -> is_nil(value) end
+    )
   end
 
-  defp handle_response(status, _body, headers, url, opts, redirects_left)
+  defp handle_response(%{status: status} = response, _url, _opts, _redirects_left)
+       when status in 200..299 do
+    within_size_limit(response)
+  end
+
+  defp handle_response(%{status: status, headers: headers}, url, opts, redirects_left)
        when status in @redirect_statuses do
     case next_hop(headers, url, opts) do
       {:error, {:port, _message}} -> {:error, {:blocked, :port}}
@@ -252,14 +340,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     end
   end
 
-  defp handle_response(status, _body, _headers, _url, _opts, _redirects_left)
+  defp handle_response(%{status: status}, _url, _opts, _redirects_left)
        when status in [401, 403],
        do: {:error, :unauthorised}
 
-  defp handle_response(404, _body, _headers, _url, _opts, _redirects_left),
+  defp handle_response(%{status: 404}, _url, _opts, _redirects_left),
     do: {:error, :not_found}
 
-  defp handle_response(status, _body, _headers, _url, _opts, _redirects_left),
+  defp handle_response(%{status: status}, _url, _opts, _redirects_left),
     do: {:error, {:http_status, status}}
 
   # The private-address opt-out the request ran under, when the caller set one.
@@ -279,20 +367,23 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   # The transfer itself is capped at `@max_feed_bytes` by the HTTP client, which
   # aborts at the chunk that crosses the budget. This second check costs nothing
   # and keeps the limit honest for a client that hands back a whole body anyway.
-  defp within_size_limit(body) when is_binary(body) do
+  defp within_size_limit(%{body: body} = response) when is_binary(body) do
     if byte_size(body) > @max_feed_bytes do
       {:error, :too_large}
     else
-      {:ok, body}
+      {:ok, response}
     end
   end
 
-  defp within_size_limit(_body), do: {:error, :invalid_ics}
+  defp within_size_limit(_response), do: {:error, :invalid_ics}
 
   defp parse(body) do
-    case ICalParser.parse(body) do
+    case ICalParser.parse_document(body) do
       {:ok, events} ->
         {:ok, events}
+
+      {:error, reason} when reason in [:too_large, :busy] ->
+        {:error, reason}
 
       {:error, reason} ->
         Logger.warning("Subscribed calendar feed did not parse as iCalendar",

@@ -87,7 +87,7 @@ defmodule Tymeslot.Auth.OAuth.UserRegistration do
            metadata
          ) do
       {:ok, %{user: user, created: true}} ->
-        RegistrationAnnouncement.announce(user)
+        RegistrationAnnouncement.announce(user, :oauth)
         {:ok, user}
 
       {:ok, %{user: user, created: false}} ->

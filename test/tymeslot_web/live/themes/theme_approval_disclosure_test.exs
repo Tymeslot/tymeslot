@@ -150,7 +150,7 @@ defmodule TymeslotWeb.Live.Themes.ThemeApprovalDisclosureTest do
             meeting: meeting,
             host_user_id: user.id,
             status: :pending,
-            stripe_checkout_session_id: "cs_TEST"
+            provider_checkout_id: "cs_TEST"
           )
 
         {:ok, view, html} =

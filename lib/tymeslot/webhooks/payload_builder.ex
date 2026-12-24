@@ -90,6 +90,8 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
       organizer: build_organizer_data(meeting),
       attendee: build_attendee_data(meeting),
       guests: build_guests_data(meeting),
+      # Guests booked for by number alone, so not listed in `guests`.
+      unnamed_guests: meeting.unnamed_guests,
       urls: build_urls(meeting),
       booking_page: build_booking_page_data(meeting),
       video: build_video_data(meeting),
@@ -177,8 +179,11 @@ defmodule Tymeslot.Webhooks.PayloadBuilder do
 
   defp build_booking_page_data(_meeting), do: nil
 
+  # The cancel and reschedule links are nil when the meeting type leaves
+  # changes to the host. A meeting only the host manages keeps its links,
+  # though their pages refuse it: its `managed_by_host` tells it apart.
   defp build_urls(meeting) do
-    links = MeetingLinks.for_meeting(meeting)
+    links = meeting |> MeetingLinks.for_meeting() |> MeetingLinks.offered_to_booker(meeting)
 
     %{
       view: links.view_url,

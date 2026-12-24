@@ -16,6 +16,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   alias Tymeslot.MeetingTypes.LocationSelection
   alias Tymeslot.MeetingTypes.MeetingTypeAttachment
   alias Tymeslot.MeetingTypes.PaymentValidation
+  alias Tymeslot.MeetingTypes.RedirectUrl
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.MeetingTypes.SlugRules
@@ -37,6 +38,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           show_as_free: boolean(),
           allow_video: boolean(),
           allow_guests: boolean(),
+          guest_mode: :email | :number,
           sort_order: integer(),
           reminder_config: [map()],
           payment_required: boolean(),
@@ -44,7 +46,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           max_participants: integer(),
           fixed_dates: boolean(),
           one_off: boolean(),
-          series_mode: :recurring | :flexible | nil,
+          series_mode: :recurring | :flexible | :package | nil,
           series_frequency: :daily | :weekly | :monthly | nil,
           series_interval: pos_integer(),
           series_min_occurrences: pos_integer() | nil,
@@ -55,6 +57,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           max_guests_per_booking: pos_integer() | nil,
           requires_approval: boolean(),
           requires_email_verification: boolean(),
+          allow_booker_changes: boolean(),
           approval_window_hours: pos_integer() | nil,
           is_archived: boolean(),
           max_bookings_per_day: pos_integer() | nil,
@@ -64,6 +67,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           buffer_after_minutes: non_neg_integer() | nil,
           min_advance_hours: non_neg_integer() | nil,
           advance_booking_days: pos_integer() | nil,
+          redirect_url: String.t() | nil,
+          redirect_pass_details: boolean(),
           custom_fields: [FieldDefinition.t()],
           locations: [LocationOption.t()],
           attachments: [MeetingTypeAttachment.t()],
@@ -93,6 +98,8 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:show_as_free, :boolean, default: false)
     field(:allow_video, :boolean, default: false)
     field(:allow_guests, :boolean, default: false)
+    # How a type that takes guests asks for them. See `Tymeslot.Bookings.BookerGuests`.
+    field(:guest_mode, Ecto.Enum, values: [:email, :number], default: :email)
     field(:sort_order, :integer, default: 0)
     field(:target_calendar_id, :string)
     field(:reminder_config, {:array, :map}, default: nil)
@@ -103,12 +110,18 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:fixed_dates, :boolean, default: false)
     field(:one_off, :boolean, default: false)
     # See `Tymeslot.MeetingTypes.SeriesSettings`; nil mode is no series.
-    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible])
+    field(:series_mode, Ecto.Enum, values: [:recurring, :flexible, :package])
     field(:series_frequency, Ecto.Enum, values: [:daily, :weekly, :monthly])
     field(:series_interval, :integer, default: 1)
     field(:series_min_occurrences, :integer)
     field(:series_max_occurrences, :integer)
     field(:series_required, :boolean, default: true)
+    # A package's number of dates, for the pages that list the type; nil until
+    # `Tymeslot.Meetings.PackageDates.put_counts/1` has read them.
+    field(:package_dates_count, :integer, virtual: true)
+    # The lengths of the dates a fixed-date group type still offers one by one;
+    # nil until `Tymeslot.Meetings.PlannedSessions.put_lengths/1` has read them.
+    field(:planned_lengths, {:array, :integer}, virtual: true)
     field(:show_seat_availability, :boolean, default: true)
     field(:last_spots_threshold, :integer)
     # Guests one booking may bring; nil is the public page's default (`Guests.limit_for/1`).
@@ -120,6 +133,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     # `availability_schedule_id` means "use the profile default".
     field(:requires_approval, :boolean, default: false)
     field(:requires_email_verification, :boolean, default: false)
+    # Whether the booker may cancel and reschedule from their emails and the
+    # public pages (`Tymeslot.MeetingTypes.BookerChanges`).
+    field(:allow_booker_changes, :boolean, default: true)
     field(:approval_window_hours, :integer)
     field(:is_archived, :boolean, default: false)
     field(:max_bookings_per_day, :integer)
@@ -133,6 +149,10 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     field(:buffer_after_minutes, :integer)
     field(:min_advance_hours, :integer)
     field(:advance_booking_days, :integer)
+
+    # After-booking redirect: `Tymeslot.MeetingTypes.RedirectUrl`, `Bookings.RedirectParams`.
+    field(:redirect_url, :string)
+    field(:redirect_pass_details, :boolean, default: false)
 
     belongs_to(:user, Tymeslot.Auth.UserSchema)
     belongs_to(:video_integration, Tymeslot.Integrations.Video.VideoIntegrationSchema)
@@ -221,6 +241,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       :show_as_free,
       :allow_video,
       :allow_guests,
+      :guest_mode,
       :sort_order,
       :user_id,
       :video_integration_id,
@@ -244,6 +265,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       :max_guests_per_booking,
       :requires_approval,
       :requires_email_verification,
+      :allow_booker_changes,
       :approval_window_hours,
       :is_archived,
       :max_bookings_per_day,
@@ -252,14 +274,16 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       :buffer_before_minutes,
       :buffer_after_minutes,
       :min_advance_hours,
-      :advance_booking_days
+      :advance_booking_days,
+      :redirect_url,
+      :redirect_pass_details
     ])
     |> cast_embed(:custom_fields, with: &FieldDefinition.changeset/2)
     |> cast_embed(:attachments, with: &MeetingTypeAttachment.changeset/2)
     |> cast_embed(:locations, with: &location_changeset/2)
     |> validate_locations()
     |> project_video_fields()
-    |> validate_required([:name, :duration_minutes, :user_id])
+    |> validate_required([:name, :duration_minutes, :user_id, :guest_mode])
     |> validate_length(:name, Constraints.name_length_opts())
     |> validate_length(:description, max: Constraints.description_max_length())
     |> validate_numbers()
@@ -269,6 +293,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
       message: dgettext_noop("errors", "must be one of the available icons")
     )
     |> normalize_slug()
+    |> put_slug_for_unspellable_name()
     |> validate_slug()
     |> validate_derived_slug()
     |> validate_video_integration()
@@ -278,7 +303,9 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     |> EmailVerificationRule.validate_changeset()
     |> GroupValidation.validate_changeset()
     |> SeriesSettings.validate_changeset()
+    |> RedirectUrl.validate_changeset()
     |> check_constraint(:series_mode, name: :meeting_types_series_check)
+    |> check_constraint(:guest_mode, name: :meeting_types_guest_mode_known)
     |> unique_constraint([:user_id, :name],
       error_key: :name,
       message: dgettext_noop("errors", "You already have a meeting type with this name")
@@ -385,6 +412,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
     meeting_type
     |> cast(attrs, [:slug])
     |> normalize_slug()
+    |> put_slug_for_unspellable_name()
     |> validate_slug()
     |> validate_derived_slug()
     |> unique_constraint([:user_id, :slug],
@@ -406,6 +434,20 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
           normalized -> normalized
         end
     end)
+  end
+
+  # Without a custom slug a type's address comes from its name; one whose name
+  # gives none (emoji only) gets a random slug instead, whenever its name or
+  # link is saved.
+  defp put_slug_for_unspellable_name(changeset) do
+    name = get_field(changeset, :name)
+
+    with true <- get_field(changeset, :slug) in [nil, ""] and is_binary(name),
+         slug when is_binary(slug) <- SlugRules.slug_for_unspellable(name) do
+      put_change(changeset, :slug, slug)
+    else
+      _addressed -> changeset
+    end
   end
 
   # Only on a changed duration, so a type saved before the rule keeps saving.
@@ -585,7 +627,7 @@ defmodule Tymeslot.MeetingTypes.MeetingTypeSchema do
   True when the meeting type accepts more than one participant per slot.
 
   Anything that is not a stored meeting type (`nil` before one is resolved,
-  or the plain maps a demo organiser's synthesised types are) is not a group
+  or a plain map a demo provider may describe one by) is not a group
   type: group bookings need the seat machinery behind a stored type.
   """
   @spec group?(t() | map() | nil) :: boolean()

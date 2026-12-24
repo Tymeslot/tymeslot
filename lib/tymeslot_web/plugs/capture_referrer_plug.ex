@@ -1,8 +1,12 @@
 defmodule TymeslotWeb.Plugs.CaptureReferrerPlug do
   @moduledoc """
   Captures the external HTTP `Referer` header on the initial document GET
-  for public scheduling routes and stores it in the session under
-  `"scheduling_referrer"` using first-touch semantics.
+  for public scheduling routes and stores its origin (`https://host`) in the
+  session under `"scheduling_referrer"` using first-touch semantics.
+
+  Only the origin is kept: attribution reads nothing but the host, and the
+  session is a cookie, which fails the whole response once a long address
+  pushes it past the cookie's size limit.
 
   ## Why not the WebSocket upgrade referer?
 
@@ -39,6 +43,9 @@ defmodule TymeslotWeb.Plugs.CaptureReferrerPlug do
 
   @session_key "scheduling_referrer"
 
+  # The longest a host name can be in DNS.
+  @max_host_length 253
+
   @spec init(keyword()) :: keyword()
   def init(opts), do: opts
 
@@ -54,18 +61,14 @@ defmodule TymeslotWeb.Plugs.CaptureReferrerPlug do
     end
   end
 
-  # Returns the raw referrer string only when it is cross-origin relative
-  # to the current request host, and nil otherwise.
+  # Returns the referrer's origin only when it is cross-origin relative to the
+  # current request host, and nil otherwise. The scheme is always https: a bare
+  # host would not be read back as an address.
   defp cross_origin_referrer(conn) do
-    conn
-    |> get_req_header("referer")
-    |> List.first()
-    |> parse_host()
-    |> then(fn referrer_host ->
-      if referrer_host && referrer_host != request_host(conn) do
-        List.first(get_req_header(conn, "referer"))
-      end
-    end)
+    host = conn |> get_req_header("referer") |> List.first() |> parse_host()
+
+    if host && host != request_host(conn) && String.length(host) <= @max_host_length,
+      do: URI.to_string(%URI{scheme: "https", host: host})
   end
 
   defp parse_host(nil), do: nil

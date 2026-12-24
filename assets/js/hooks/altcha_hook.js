@@ -29,7 +29,10 @@
  * The widget runs only in a secure context (HTTPS, or a loopback host). On a
  * page that is not one (plain HTTP), the hook loads nothing, holds no submit,
  * and the field posts INSECURE_CONTEXT_MARKER, which the server answers by
- * telling the visitor the form cannot be verified on this connection.
+ * telling the visitor the form cannot be verified on this connection. In a
+ * browser without WebAssembly, which the solve needs, it loads and holds
+ * nothing either and posts no payload, so the server answers with its
+ * "verification unavailable" message.
  *
  * Each payload is accepted once. The server pushes `captcha:reset` after a
  * submit that spent one without completing (a validation error, a taken slot),
@@ -41,8 +44,8 @@
  * attributes are auto, challenge, configuration, display, form, language,
  * name, theme, type and workers):
  *   - attributes `challenge`, `name`, `auto="onfocus"`, `language` (the page
- *     locale) and `configuration` (JSON: `hideLogo`, `hideFooter`), rendered
- *     by the server;
+ *     locale) and `configuration` (JSON: `hideLogo`, `hideFooter`,
+ *     `humanInteractionSignature`), rendered by the server;
  *   - methods `verify()`, `reset()` and `getState()`;
  *   - the `statechange` event, `detail.state` one of unverified, verifying,
  *     verified, expired, error (and code for code challenges, unused here);
@@ -139,6 +142,15 @@ export const AltchaHook = {
     if (globalThis.isSecureContext === false) {
       this.unavailable = true;
       this.setMarker(INSECURE_CONTEXT_MARKER);
+      return;
+    }
+
+    // The worker solves with WebAssembly, which a browser can have switched off
+    // (iOS Lockdown Mode, a policy). Posting nothing has the server say that
+    // verification is unavailable; the marker for a failed solve would have it
+    // ask for a retry that can never pass.
+    if (typeof globalThis.WebAssembly === 'undefined') {
+      this.unavailable = true;
       return;
     }
 

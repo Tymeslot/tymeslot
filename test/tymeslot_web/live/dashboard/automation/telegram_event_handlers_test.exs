@@ -1,3 +1,11 @@
+defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest.InsufficientPlanChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
+  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: :ok
+end
+
 defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
   use TymeslotWeb.ConnCase, async: true
 
@@ -410,12 +418,4 @@ defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest do
       end)
     end
   end
-end
-
-defmodule TymeslotWeb.Dashboard.Automation.TelegramEventHandlersTest.InsufficientPlanChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
-  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: :ok
 end

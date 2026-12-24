@@ -26,6 +26,7 @@ defmodule Tymeslot.Profiles do
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.FieldValidators.UsernameValidator
   alias Tymeslot.Themes.Catalog
+  alias Tymeslot.Themes.Telemetry, as: ThemeTelemetry
 
   @type user_id :: pos_integer()
   @type username :: String.t()
@@ -293,7 +294,7 @@ defmodule Tymeslot.Profiles do
   The links at the foot of the organiser's public pages: each legal link is
   the organiser's own, else the instance default (`:booking_legal_notice_url`,
   `:booking_privacy_policy_url`), else `nil`, and `report_url` is
-  `Tymeslot.AbuseReports.report_url/2`'s. Always returns all three keys; a
+  `Tymeslot.AbuseReports.page_report_url/1`'s. Always returns all three keys; a
   `nil` profile yields the defaults and no report link. Config is read at
   call time so runtime configuration takes effect.
   """
@@ -302,7 +303,7 @@ defmodule Tymeslot.Profiles do
     %{
       legal_notice_url: legal_link(profile, :legal_notice_url, :booking_legal_notice_url),
       privacy_policy_url: legal_link(profile, :privacy_policy_url, :booking_privacy_policy_url),
-      report_url: AbuseReports.report_url(profile)
+      report_url: AbuseReports.page_report_url(profile)
     }
   end
 
@@ -591,8 +592,16 @@ defmodule Tymeslot.Profiles do
   @spec update_booking_theme(profile, term()) :: result(profile)
   def update_booking_theme(%ProfileSchema{} = profile, theme_id) do
     if Catalog.valid_id?(to_string(theme_id)),
-      do: ProfileQueries.update_theme(profile, %{booking_theme: theme_id}),
+      do: select_theme(profile, theme_id),
       else: {:error, "Invalid theme ID"}
+  end
+
+  defp select_theme(profile, theme_id) do
+    with {:ok, updated} = result <-
+           ProfileQueries.update_theme(profile, %{booking_theme: theme_id}) do
+      ThemeTelemetry.theme_selected(updated.booking_theme, :profile)
+      result
+    end
   end
 
   @doc """

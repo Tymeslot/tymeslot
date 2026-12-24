@@ -149,13 +149,6 @@ msgstr[1] "De betaling is niet op tijd afgerond, dus de plekken die voor je gere
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-msgid_plural "Your payment arrived after the seats held for you were released, and the session had no room left. Your payment is being refunded."
-msgstr[0] "Je betaling kwam binnen nadat de voor je gereserveerde plek was vrijgegeven, en de sessie was inmiddels vol. Het bedrag wordt aan je terugbetaald."
-msgstr[1] "Je betaling kwam binnen nadat de voor je gereserveerde plekken waren vrijgegeven, en de sessie was inmiddels vol. Het bedrag wordt aan je terugbetaald."
-
-#: lib/tymeslot_web/themes/shared/payment_return_components.ex
-#, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
 msgstr[0] "Je plek is vrijgegeven"
@@ -174,3 +167,47 @@ msgid "This session was moved to another time, so the seat held for you was rele
 msgid_plural "This session was moved to another time, so the seats held for you were released. You can return and book again."
 msgstr[0] "Deze sessie is naar een andere tijd verplaatst, dus de voor je gereserveerde plek is vrijgegeven. Je kunt teruggaan en opnieuw boeken."
 msgstr[1] "Deze sessie is naar een andere tijd verplaatst, dus de voor je gereserveerde plekken zijn vrijgegeven. Je kunt teruggaan en opnieuw boeken."
+
+#: lib/tymeslot/meeting_payments/checkout_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "%{name}, %{count} date"
+msgid_plural "%{name}, %{count} dates"
+msgstr[0] "%{name}, %{count} datum"
+msgstr[1] "%{name}, %{count} datums"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved before your payment arrived, so the dates held for you were released. Your payment is being refunded."
+msgstr "Een datum van dit pakket is verplaatst voordat je betaling binnenkwam, dus de voor je gereserveerde datums zijn vrijgegeven. Het bedrag wordt aan je terugbetaald."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved, so the dates held for you were released. You can return and book again."
+msgstr "Een datum van dit pakket is verplaatst, dus de voor je gereserveerde datums zijn vrijgegeven. Je kunt teruggaan en opnieuw boeken."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Thank you, your package of %{count} date is confirmed."
+msgid_plural "Thank you, your package of %{count} dates is confirmed."
+msgstr[0] "Bedankt, je pakket van %{count} datum is bevestigd."
+msgstr[1] "Bedankt, je pakket van %{count} datums is bevestigd."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "The payment wasn't completed in time, so the dates held for you were released. You can return and book again."
+msgstr "De betaling is niet op tijd afgerond, dus de datums die voor je gereserveerd waren, zijn vrijgegeven. Je kunt teruggaan en opnieuw boeken."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Times in %{zone}"
+msgstr "Tijden in %{zone}"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your package is no longer reserved"
+msgstr "Je pakket is niet meer gereserveerd"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your payment arrived too late to confirm this booking. It is being refunded."
+msgstr "Je betaling kwam te laat binnen om deze boeking nog te kunnen bevestigen. Het bedrag wordt aan je terugbetaald."

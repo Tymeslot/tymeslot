@@ -13,7 +13,7 @@ defmodule Tymeslot.Auth.Validation do
   alias Tymeslot.Security.{InputProcessor, Password}
 
   # Matches the bound login applies before hashing, so a pasted megabyte
-  # cannot be used to burn bcrypt time.
+  # cannot be used to burn hashing time.
   @max_current_password_bytes 1024
 
   @type signup_params :: %{String.t() => term()}
@@ -146,7 +146,7 @@ defmodule Tymeslot.Auth.Validation do
   It is held to login's rules, not the creation policy: it must be present
   and at most #{@max_current_password_bytes} bytes. An account with no
   password (signed up through a social provider) never matches, and costs
-  the same bcrypt time as a mismatch.
+  the same hashing time as a mismatch.
   """
   @spec check_current_password(UserSchema.t(), term()) ::
           :ok | {:error, :missing_password | :invalid_password}

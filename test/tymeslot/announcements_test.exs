@@ -95,6 +95,7 @@ defmodule Tymeslot.AnnouncementsTest do
   use Tymeslot.DataCase, async: false
 
   import ExUnit.CaptureLog
+  import Tymeslot.ConfigTestHelpers
 
   @moduletag :database
   @moduletag :queries
@@ -104,6 +105,7 @@ defmodule Tymeslot.AnnouncementsTest do
   alias Tymeslot.Announcements
   alias Tymeslot.Announcements.AnnouncementQueries
   alias Tymeslot.Announcements.UserSeenAnnouncementSchema
+  alias Tymeslot.AnnouncementsAudienceTestCatalog
   alias Tymeslot.AnnouncementsTestCatalog
   alias Tymeslot.ExpiringTestCatalog
   alias Tymeslot.FuturePublishedTestCatalog
@@ -358,6 +360,37 @@ defmodule Tymeslot.AnnouncementsTest do
 
       assert Announcements.list_for(admin) == Announcements.list_for(user)
     end
+  end
+
+  describe "Announcements.list_for/1 audience" do
+    setup do
+      with_scoped_config(:tymeslot, :announcement_catalogs, [AnnouncementsAudienceTestCatalog])
+      with_scoped_config(:tymeslot, :enable_admin_ui, true)
+
+      %{inserted_at: ~N[2025-12-01 00:00:00]}
+    end
+
+    test "shows an admin the entries for instance admins", %{inserted_at: inserted_at} do
+      admin = insert(:user, is_admin: true, inserted_at: inserted_at)
+
+      assert listed_keys(admin) == ["test_for_everyone", "test_for_admins"]
+    end
+
+    test "hides the entries for instance admins from other users", %{inserted_at: inserted_at} do
+      user = insert(:user, is_admin: false, inserted_at: inserted_at)
+
+      assert listed_keys(user) == ["test_for_everyone"]
+    end
+
+    test "hides them from an admin too where the admin UI is disabled",
+         %{inserted_at: inserted_at} do
+      with_scoped_config(:tymeslot, :enable_admin_ui, false)
+      admin = insert(:user, is_admin: true, inserted_at: inserted_at)
+
+      assert listed_keys(admin) == ["test_for_everyone"]
+    end
+
+    defp listed_keys(user), do: user |> Announcements.list_for() |> Enum.map(& &1.key)
   end
 
   describe "Announcements.list_for/1 query short-circuit" do

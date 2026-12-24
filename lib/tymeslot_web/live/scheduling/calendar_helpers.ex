@@ -3,7 +3,8 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   Calendar positioning and navigation for the scheduling flow.
 
   Positions the calendar on a date (`anchor_on/2`, the one place the month and
-  week are set from a date), on the booker's today (`anchor_on_today/1`) or on
+  week are set from a date), on the first day the minimum notice leaves open
+  (`anchor_on_opening_day/1`) or on
   the day they have chosen (`anchor_on_selection/1`), or on a day on the
   booker's behalf (`land_on/2`); can tell whether the calendar is still where
   the page left it (`untouched?/1`), and which week it landed the booker on
@@ -21,23 +22,30 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   import Component, only: [assign: 2, assign: 3]
 
   @doc """
-  Opens the calendar on the booker's today: the month and the week that
-  contain it, in `:user_timezone`, the week starting on `:week_start`.
+  Opens the calendar on the first day the minimum notice (`:min_notice_hours`)
+  leaves open, which is the booker's today when there is none: the month and
+  the week that contain it, in `:user_timezone`, the week starting on
+  `:week_start`. A host who asks for weeks of notice is thus not met by weeks
+  of unavailable days, and `NextAvailable` searches from where the bookable
+  days begin.
 
-  Also records the date as `:calendar_today`, and this position, with no day
-  selected, as where the page left the calendar (see `untouched?/1`). Reads
-  the time through `Tymeslot.Clock`.
+  Never past the last day of the booking window, so a notice as long as the
+  window still opens on a month the arrows reach.
+
+  Also records the booker's today as `:calendar_today`, and this position,
+  with no day selected, as where the page left the calendar (see
+  `untouched?/1`). Reads the time through `Tymeslot.Clock`.
   """
-  @spec anchor_on_today(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
-  def anchor_on_today(socket) do
-    today = today_for(socket.assigns)
+  @spec anchor_on_opening_day(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def anchor_on_opening_day(socket) do
+    {opening_day, _last_day} = bookable_days(socket.assigns)
 
     socket
-    |> assign(:calendar_today, today)
-    |> anchor_on(today)
+    |> assign(:calendar_today, today_for(socket.assigns))
+    |> anchor_on(opening_day)
     |> assign(
       :calendar_landing,
-      Map.put(calendar_window(today, socket.assigns.week_start), :selected_date, nil)
+      Map.put(calendar_window(opening_day, socket.assigns.week_start), :selected_date, nil)
     )
   end
 
@@ -59,7 +67,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
 
   @doc """
   Whether the calendar is still where the page left it: the day selected, the
-  month and the week are exactly the ones `anchor_on_today/1` or `land_on/2`
+  month and the week are exactly the ones `anchor_on_opening_day/1` or `land_on/2`
   last set.
 
   Anything the booker does moves one of them: a click selects another day, a
@@ -134,7 +142,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   starting on the socket's `:week_start` (`:monday` or `:sunday`).
 
   Every code path that positions the calendar on a date goes through here
-  (today, a chosen or linked day, the day `NextAvailable` lands on), so the
+  (the opening day, a chosen or linked day, the day `NextAvailable` lands on), so the
   month grid and the week strips can never disagree about where they are.
   """
   @spec anchor_on(Phoenix.LiveView.Socket.t(), Date.t()) :: Phoenix.LiveView.Socket.t()
@@ -153,20 +161,20 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
   Opens the calendar for an arrival at the schedule step.
 
   A chosen day, whether linked (`?date=`) or left by an earlier visit to the
-  step, opens its own month and week when the booker can book it: from today
-  to the last day of `:booking_window_days`, both inclusive, in
-  `:user_timezone`. These are the bounds `Availability.Calculate` greys days
-  out by. A day outside them is dropped together with its time, so the calendar
-  opens on today and `NextAvailable` lands the booker on a real day, instead
-  of keeping a selection they can neither see nor book. With no day chosen this
-  is `anchor_on_today/1`.
+  step, opens its own month and week when the booker can book it: from the
+  first day the minimum notice leaves open (`:min_notice_hours`) to the last
+  day of `:booking_window_days`, both inclusive, in `:user_timezone`. These are
+  the bounds `Availability.Calculate` greys days out by. A day outside them is
+  dropped together with its time, so the calendar opens where the bookable days
+  begin and `NextAvailable` lands the booker on a real day, instead of keeping a
+  selection they cannot book. With no day chosen this is
+  `anchor_on_opening_day/1`.
   """
   @spec anchor_on_selection(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def anchor_on_selection(socket) do
-    socket = anchor_on_today(socket)
-    %{calendar_today: today} = socket.assigns
+    socket = anchor_on_opening_day(socket)
 
-    case chosen_day(socket.assigns[:selected_date], today, socket.assigns[:booking_window_days]) do
+    case chosen_day(socket.assigns) do
       {:bookable, date} -> anchor_on(socket, date)
       :none -> socket
       :out_of_window -> assign(socket, selected_date: nil, selected_time: nil)
@@ -175,21 +183,21 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
 
   @doc """
   Whether the selected day lies outside the booking window as the booker's
-  timezone, `:user_timezone`, now has it: before today there, or past the
-  window's last day. The same bounds `anchor_on_selection/1` drops a day by.
+  timezone, `:user_timezone`, now has it: before the first day the minimum
+  notice leaves open there, or past the window's last day. The same bounds
+  `anchor_on_selection/1` drops a day by.
 
   After a change of timezone a day the booker could book can be one they no
-  longer can: their today moved on to the next date. No day selected is never
-  outside the window.
+  longer can: their today moved on to the next date. Another meeting type can
+  ask for more notice or take bookings less far ahead. No day selected is
+  never outside the window.
   """
   @spec selection_out_of_window?(map()) :: boolean()
-  def selection_out_of_window?(assigns) do
-    chosen_day(assigns[:selected_date], today_for(assigns), assigns[:booking_window_days]) ==
-      :out_of_window
-  end
+  def selection_out_of_window?(assigns), do: chosen_day(assigns) == :out_of_window
 
-  defp today_for(assigns),
-    do: visitor_today(assigns[:user_timezone] || Profiles.get_default_timezone())
+  defp today_for(assigns), do: visitor_today(timezone(assigns))
+
+  defp timezone(assigns), do: assigns[:user_timezone] || Profiles.get_default_timezone()
 
   @doc """
   The date it is now in the visitor's `timezone`, read through `Tymeslot.Clock`
@@ -204,23 +212,42 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpers do
     |> DateTime.to_date()
   end
 
-  defp chosen_day(value, today, window_days) when is_binary(value) and value != "" do
+  defp chosen_day(%{selected_date: value} = assigns) when is_binary(value) and value != "" do
     case Date.from_iso8601(value) do
       {:ok, date} ->
-        if within_window?(date, today, window_days), do: {:bookable, date}, else: :out_of_window
+        if within_window?(date, bookable_days(assigns)),
+          do: {:bookable, date},
+          else: :out_of_window
 
       {:error, _reason} ->
         :out_of_window
     end
   end
 
-  defp chosen_day(_value, _today, _window_days), do: :none
+  defp chosen_day(_assigns), do: :none
 
-  # No window assigned (no organiser resolved) bounds only the past; the
-  # schedule step always has one.
-  defp within_window?(date, today, window_days) do
-    Date.compare(date, today) != :lt and
-      (not is_integer(window_days) or Date.compare(date, Date.add(today, window_days)) != :gt)
+  defp within_window?(date, {first, last}) do
+    not Date.before?(date, first) and (is_nil(last) or not Date.after?(date, last))
+  end
+
+  # The first and last date the booker can book, in their timezone. The first
+  # is where the minimum notice ends, but never past the last. No window
+  # assigned (no organiser resolved) leaves the last nil; the schedule step
+  # always has one.
+  defp bookable_days(assigns) do
+    now = DateTimeUtils.now_in_timezone(timezone(assigns))
+
+    notice_ends =
+      now |> DateTime.add(assigns[:min_notice_hours] || 0, :hour) |> DateTime.to_date()
+
+    case assigns[:booking_window_days] do
+      days when is_integer(days) ->
+        last = now |> DateTime.to_date() |> Date.add(days)
+        {Enum.min([notice_ends, last], Date), last}
+
+      _no_window ->
+        {notice_ends, nil}
+    end
   end
 
   @doc """

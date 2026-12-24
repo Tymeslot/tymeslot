@@ -32,6 +32,14 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccount do
 
   @behaviour ExpectedJobOutcome
 
+  @doc """
+  Enqueues a resync of `stripe_account_id`, unless one enqueued in the last
+  minute has yet to finish.
+  """
+  @spec enqueue(String.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue(stripe_account_id),
+    do: %{stripe_account_id: stripe_account_id} |> new() |> Oban.insert()
+
   # A deleted or disconnected account is expected: Stripe answers
   # `resource_missing` for an account it does not know and `account_invalid`
   # for one that has revoked the platform's access, and the
@@ -43,7 +51,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ResyncConnectAccount do
   @impl Oban.Worker
   def perform(%Oban.Job{args: %{"stripe_account_id" => stripe_account_id}})
       when is_binary(stripe_account_id) do
-    case ConnectAccounts.resync_from_stripe(stripe_account_id) do
+    case ConnectAccounts.resync(:stripe, stripe_account_id) do
       :ok ->
         :ok
 

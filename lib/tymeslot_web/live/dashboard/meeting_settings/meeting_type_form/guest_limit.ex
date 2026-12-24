@@ -1,7 +1,10 @@
 defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GuestLimit do
   @moduledoc """
-  The meeting-type form's limit on the guests one booking may bring
-  (`max_guests_per_booking`), shown under the guests switch: off keeps the
+  The meeting-type form's rules for the guests a booking may bring, shown
+  under the guests switch: what invitees give for them (`guest_mode`, email
+  addresses or just a number) and how many one booking may bring.
+
+  The limit (`max_guests_per_booking`): off keeps the
   public page's default (`Tymeslot.Meetings.Guests.default_booking_limit/0`),
   on takes a number in `Constraints.guests_per_booking_range/0`, fewer or
   more than that default. Held as the form's `:guest_limit` assign, `nil`
@@ -16,6 +19,18 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.GuestLimit do
   # Turning the limit on starts at a single guest, the common case for a
   # group session where each booker may bring one companion.
   @default_limit 1
+
+  @doc "Takes what invitees give for their guests; an unknown choice is ignored."
+  @spec change_mode(map(), Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
+  def change_mode(%{"mode" => "email"}, socket), do: put_mode(socket, :email)
+  def change_mode(%{"mode" => "number"}, socket), do: put_mode(socket, :number)
+  def change_mode(_params, socket), do: socket
+
+  defp put_mode(socket, mode) do
+    socket
+    |> Component.assign(:guest_mode, mode)
+    |> Autosave.maybe_run()
+  end
 
   @doc "Turns the limit on at its starting value, or off."
   @spec toggle(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()

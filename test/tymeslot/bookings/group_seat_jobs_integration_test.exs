@@ -146,14 +146,14 @@ defmodule Tymeslot.Bookings.GroupSeatJobsIntegrationTest do
                  first_id,
                  15,
                  "minutes",
-                 nil
+                 meeting.start_time
                )
 
       assert length(seat_jobs("send_seat_reminder", first_id)) == 2
     end
 
     # A second reschedule request from the host is a new email, even within
-    # the hour the per-seat jobs stay unique for; a re-run of the dispatch for
+    # the time the per-seat jobs stay unique for; a re-run of the dispatch for
     # the same request is not.
     test "a later reschedule request reaches participants again, a re-run of the same one does not",
          %{meeting_params: meeting_params} do

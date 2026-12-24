@@ -78,8 +78,8 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
 
   defp type_number(view, number) do
     view
-    |> form("#location-phone-form", %{"location_phone" => number})
-    |> render_change()
+    |> element("#location-phone-input")
+    |> render_change(%{"location_phone" => number})
   end
 
   defp confirmed?(view), do: has_element?(view, "[data-testid='confirmation-heading']")
@@ -109,6 +109,10 @@ defmodule TymeslotWeb.Live.Scheduling.SinglePhoneLocationFlowTest do
                  "[data-testid='location-error']",
                  "Enter the number we should call you on."
                )
+
+        # The focus goes to the first field marked as refused.
+        assert has_element?(view, "[data-testid='location-phone'][aria-invalid='true']")
+        assert_push_event(view, "focus-first-error", %{})
 
         refute confirmed?(view)
         assert Repo.all_by(MeetingSchema, attendee_email: "nophone@example.com") == []

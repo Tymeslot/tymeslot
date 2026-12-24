@@ -572,3 +572,41 @@ msgstr "Vous avez reçu cet e-mail sans vous y attendre ? Signalez-le : %{url}"
 #, elixir-autogen, elixir-format
 msgid "Report it"
 msgstr "Signalez-le"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} personne"
+msgstr[1] "%{count} personnes"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person, including you"
+msgid_plural "%{count} people, including you"
+msgstr[0] "%{count} personne, y compris vous"
+msgstr[1] "%{count} personnes, y compris vous"
+
+#: lib/tymeslot/emails/shared/meeting/hero.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Réservation pour"
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/booking_approval_request.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for:"
+msgstr "Réservation pour :"
+
+#: lib/tymeslot/emails/shared/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Session de groupe : vous avez %{taken} des %{count} places."
+msgstr[1] "Session de groupe : vous avez %{taken} des %{count} places."
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package:"
+msgstr "Gérer votre pack :"

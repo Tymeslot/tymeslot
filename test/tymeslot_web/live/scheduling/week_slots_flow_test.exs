@@ -21,7 +21,8 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   @moduletag :integration
 
   import Mox
-  import Tymeslot.BookingTestHelpers, only: [seed_booking_account: 3]
+  import Tymeslot.BookingTestHelpers, only: [run_calendar_refresh: 1, seed_booking_account: 3]
+  import Tymeslot.ConfigTestHelpers, only: [with_scoped_config: 3]
   import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Tymeslot.Availability.Cache
@@ -32,6 +33,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
   alias Tymeslot.Repo
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.RateLimiter.Limits
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver.Page
 
@@ -88,10 +90,9 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
     test "moving on twice before the first week arrives shows the second", %{conn: conn} do
       # A week whose middle falls in another month makes the page fetch that
       # month too, and in tests the month is read in the LiveView itself. That
-      # read waits on the host's calendar entry the held first fetch is
-      # computing, so the page would stall before the second click cancels
-      # it. From the 1st of a month, the linked week and the two after it all
-      # sit in that month.
+      # read waits for the calendar read the first fetch started, so the page
+      # would stall before the test lets it finish. From the 1st of a month, the
+      # linked week and the two after it all sit in that month.
       first_of_next_month = Clock.utc_today() |> Date.end_of_month() |> Date.add(1)
       freeze_clock(DateTime.new!(first_of_next_month, ~T[12:00:00], "Etc/UTC"))
 
@@ -102,9 +103,8 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       # The next week then reads the calendar rather than the cached events.
       Cache.invalidate_for_user(user.id)
 
-      # The first fetch waits inside the calendar read until the second click
-      # cancels it: a task killed in the middle of a database query would take
-      # the test's sandbox connection down with it.
+      # Held until both weeks have been asked for. The second click cancels the
+      # first fetch but not the read it started, which serves the second.
       test_pid = self()
 
       stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
@@ -116,14 +116,12 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       end)
 
       view |> element("[data-testid='week-grid-next']") |> render_click()
-      assert_receive {:calendar_read, first_fetch}
-      ref = Process.monitor(first_fetch)
-
-      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end -> {:ok, []} end)
+      assert_receive {:calendar_read, reader}
       view |> element("[data-testid='week-grid-next']") |> render_click()
+      send(reader, :release)
       render_async(view)
 
-      assert_receive {:DOWN, ^ref, :process, ^first_fetch, _reason}
+      refute_received {:calendar_read, _another}
       assert grid_week(view) == Date.add(week, 14)
       assert shown_slots(view) == offered(page, Date.add(week, 14), @timezone)
     end
@@ -184,6 +182,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
       # (`SyncReconciliation`).
       Cache.invalidate_for_user(user.id)
       send(view.pid, {:calendar_events_updated, user.id, []})
+      run_calendar_refresh(view)
       render_async(view)
 
       refute {day, "9:00 AM"} in shown_slots(view)
@@ -218,6 +217,45 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
       assert_received :provider_read
       refute_received :provider_read
+    end
+  end
+
+  describe "a host's calendar that is slow to answer" do
+    test "is named beside the day and the week, and logged as no error", %{conn: conn} do
+      %{view: view, user: user} = open_schedule(conn, "week-slow")
+      load_week(view)
+      select_date(view, linked_day())
+      Cache.invalidate_for_user(user.id)
+      test_pid = self()
+
+      stub(CalendarMock, :get_events_for_range_fresh, fn _user_id, _start, _end ->
+        send(test_pid, {:calendar_read, self()})
+
+        receive do
+          :release -> {:ok, []}
+        end
+      end)
+
+      with_scoped_config(:tymeslot, :visitor_calendar_wait_ms, 20)
+      LogCapture.attach(scope: :test)
+
+      change_timezone(view, "Asia/Tokyo")
+      select_date(view, Date.add(linked_day(), 1))
+
+      slow = "Calendar is loading slowly"
+      assert %{calendar_error: ^slow, week_slots_error: ^slow} = Page.assigns(view)
+
+      assert has_element?(
+               view,
+               "[data-testid='week-grid'] .week-grid__error [data-testid='retry-availability']"
+             )
+
+      assert %{level: :warning} = LogCapture.await_log("Failed to fetch available slots")
+
+      assert_received {:calendar_read, reader}
+      ref = Process.monitor(reader)
+      send(reader, :release)
+      assert_receive {:DOWN, ^ref, :process, ^reader, _reason}, 5_000
     end
   end
 
@@ -265,7 +303,12 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
              } = Page.assigns(view)
 
       RateLimiter.clear_all()
-      change_timezone(view, @timezone)
+
+      view
+      |> element("[data-testid='week-grid'] [data-testid='retry-availability']")
+      |> render_click()
+
+      render_async(view)
 
       assert shown_slots(view) != []
       assert %{availability_status: :loaded, calendar_error: nil} = Page.assigns(view)
@@ -278,6 +321,7 @@ defmodule TymeslotWeb.Live.Scheduling.WeekSlotsFlowTest do
 
       for _sync <- 1..3 do
         send(view.pid, {:calendar_events_updated, user.id, []})
+        run_calendar_refresh(view)
         render_async(view)
       end
 

@@ -18,7 +18,8 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
 
   The dashboard forwards the owner's page changes from other tabs
   (`BookingPages.subscribe/1`) as `booking_pages_changed`, which re-reads the
-  pages and leaves a page that is gone.
+  pages and leaves a page that is gone, and the end of an uploaded video's
+  conversion as `theme_video_processed`, which goes on to the open editor.
   """
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
@@ -44,6 +45,17 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
   @impl Phoenix.LiveComponent
   def update(%{booking_pages_changed: true}, socket),
     do: {:ok, assign_pages(socket, socket.assigns.params["page"])}
+
+  def update(%{theme_video_processed: true}, socket) do
+    if socket.assigns.show_customization && socket.assigns.customization_theme_id do
+      send_update(ThemeCustomizationComponent,
+        id: socket.assigns.customization_id,
+        video_processed: true
+      )
+    end
+
+    {:ok, socket}
+  end
 
   def update(assigns, socket) do
     customization_theme_id =
@@ -71,10 +83,12 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
     {:ok, socket}
   end
 
-  # The pages, the one `page_param` selects, and which of them are drafts.
+  # The pages, the one `page_param` selects, which of them are drafts, and the
+  # id of the selected page's theme editor.
   defp assign_pages(socket, page_param) do
     pages = BookingPages.list(socket.assigns.profile.id)
     selected_page = Enum.find(pages, &(to_string(&1.id) == page_param))
+    %{customization_theme_id: theme_id, customization_timestamp: timestamp} = socket.assigns
 
     socket
     |> assign(:pages, pages)
@@ -82,6 +96,10 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
     |> assign(:selected_page, selected_page)
     |> assign(:read_only, selected_page != nil and not socket.assigns.editable)
     |> assign(:page_profile, page_profile(socket.assigns.profile, selected_page))
+    |> assign(
+      :customization_id,
+      "theme-customization-#{theme_id}-#{timestamp}" <> page_suffix(selected_page)
+    )
     |> leave_missing_page(page_param, selected_page)
   end
 
@@ -121,10 +139,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettingsComponent do
             <fieldset disabled={@read_only} class="min-w-0 m-0 p-0 border-0">
               <.live_component
                 module={ThemeCustomizationComponent}
-                id={
-                  "theme-customization-#{@customization_theme_id}-#{@customization_timestamp}" <>
-                    page_suffix(@selected_page)
-                }
+                id={@customization_id}
                 profile={@page_profile}
                 theme_id={@customization_theme_id}
                 parent_component={@myself}

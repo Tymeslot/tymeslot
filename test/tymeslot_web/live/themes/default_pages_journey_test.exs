@@ -117,7 +117,7 @@ defmodule TymeslotWeb.Live.Themes.DefaultPagesJourneyTest do
   } do
     {:ok, view, _html} = live(conn, "/#{p.username}/meeting/#{m.uid}/reschedule")
 
-    assert {:error, {:live_redirect, %{to: to}}} =
+    assert {:error, {:redirect, %{to: to}}} =
              view |> element("[data-testid='reschedule-choose-time']") |> render_click()
 
     assert to == "/#{p.username}?locale=en&reschedule_meeting_uid=#{m.uid}"

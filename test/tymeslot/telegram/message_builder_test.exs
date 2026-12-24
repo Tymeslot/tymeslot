@@ -43,6 +43,74 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
     end
   end
 
+  describe "build_message/4 for a series and for a package" do
+    @booked Map.merge(@meeting, %{
+              meeting_type: "Pottery course",
+              organizer_video_url: "https://meet.example.com/host"
+            })
+
+    test "a series counts its sessions" do
+      series = %{"mode" => "recurring", "count" => 4}
+      booked = MessageBuilder.build_message("meeting.series_created", @booked, @timezone, series)
+
+      assert booked =~ "<b>New Series Booked</b>"
+      assert booked =~ "<b>John Smith</b> booked 4 sessions of <i>Pottery course</i>, starting"
+      assert booked =~ "Join the first session"
+
+      cancelled =
+        MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, series)
+
+      assert cancelled =~ "<b>Series Cancelled</b>"
+      assert cancelled =~ "'s 4 remaining sessions of <i>Pottery course</i> were cancelled"
+
+      last = Map.put(series, "sessions", [%{"position" => 4}])
+      one = MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, last)
+      assert one =~ "'s last remaining session of <i>Pottery course</i> was cancelled"
+    end
+
+    test "a package is its dates, never a series or sessions" do
+      package = %{"mode" => "package", "count" => 4}
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      booked = MessageBuilder.build_message("meeting.series_created", @booked, @timezone, package)
+
+      assert booked =~ "<b>New Package Booked</b>"
+
+      assert booked =~
+               "<b>John Smith</b> booked a package of 4 dates of <i>Pottery course</i>, starting"
+
+      assert booked =~ "Join the first date"
+
+      cancelled =
+        MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, package)
+
+      assert cancelled =~ "<b>Package Cancelled</b>"
+      assert cancelled =~ "'s 4 remaining dates of <i>Pottery course</i> were cancelled"
+
+      one = MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, last)
+      assert one =~ "'s last remaining date of <i>Pottery course</i> was cancelled"
+
+      refute Enum.join([booked, cancelled, one]) =~ ~r/series|session/i
+    end
+
+    test "a cancelled package names who cancelled it, still as dates" do
+      package = %{"mode" => "package", "count" => 4}
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      build =
+        &MessageBuilder.build_message("meeting.series_cancelled", @booked, @timezone, &1, &2)
+
+      assert build.(package, :attendee) =~
+               "<b>John Smith</b> cancelled their 4 remaining dates of <i>Pottery course</i>"
+
+      assert build.(package, :host) =~
+               "The host cancelled <b>John Smith</b>'s 4 remaining dates of <i>Pottery course</i>"
+
+      assert build.(last, :calendar) =~
+               "'s last remaining date of <i>Pottery course</i> was cancelled in the host's calendar"
+    end
+  end
+
   describe "build_message/3 for a meeting the host manages" do
     # Without a main participant, its first guest fills the attendee fields
     # under their address for a name. The host arranged, moved and cancelled
@@ -74,6 +142,55 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
 
       assert msg =~ "<b>John Smith</b> booked <i>30-minute intro call</i>"
       assert msg =~ "john@example.com"
+    end
+
+    test "an ordinary booking cancelled or moved names who did it" do
+      build = &MessageBuilder.build_message(&1, @meeting, @timezone, nil, &2)
+      title = "<i>30-minute intro call</i>"
+
+      assert build.("meeting.cancelled", :attendee) =~ "<b>John Smith</b> cancelled #{title}\n"
+
+      assert build.("meeting.cancelled", :host) =~
+               "The host cancelled #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.cancelled", :calendar) =~
+               "Cancelled in the host's calendar: #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :attendee) =~ "<b>John Smith</b> moved #{title}\n"
+
+      assert build.("meeting.rescheduled", :host) =~
+               "The host moved #{title} with <b>John Smith</b>"
+
+      assert build.("meeting.rescheduled", :calendar) =~
+               "Moved in the host's calendar: #{title} with <b>John Smith</b>"
+    end
+
+    test "the rest of a series cancelled names who did it" do
+      build =
+        &MessageBuilder.build_message(
+          "meeting.series_cancelled",
+          @meeting,
+          @timezone,
+          %{"count" => 3},
+          &1
+        )
+
+      assert build.(:attendee) =~ "<b>John Smith</b> cancelled their 3 remaining sessions"
+      assert build.(:host) =~ "The host cancelled <b>John Smith</b>'s 3 remaining sessions"
+      assert build.(:calendar) =~ "were cancelled in the host's calendar"
+      assert build.(nil) =~ ~r/<b>John Smith<\/b>'s 3 remaining sessions of .* were cancelled\n/
+    end
+
+    # A job queued without an actor, as those of an older release are.
+    test "a cancellation or move by nobody in particular does not blame the attendee" do
+      cancelled = MessageBuilder.build_message("meeting.cancelled", @meeting, @timezone)
+      moved = MessageBuilder.build_message("meeting.rescheduled", @meeting, @timezone)
+
+      assert cancelled =~ "Cancelled <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute cancelled =~ "</b> cancelled"
+
+      assert moved =~ "Moved <i>30-minute intro call</i> with <b>John Smith</b>"
+      refute moved =~ "</b> moved"
     end
 
     test "a poll-confirmed one names its guest, with the address beneath" do
@@ -225,6 +342,13 @@ defmodule Tymeslot.Telegram.MessageBuilderTest do
         assert message =~ "1 High Street, Oxford"
         assert message =~ "<b>Topic</b>: Pricing &lt;b&gt;now&lt;/b&gt;"
       end
+    end
+
+    test "says how many people a booking made for a number is for" do
+      message = &MessageBuilder.build_message("meeting.created", &1, @timezone)
+
+      assert message.(%{@meeting | unnamed_guests: 3}) =~ "\u{1F465} 4 people"
+      refute message.(@meeting) =~ "\u{1F465}"
     end
 
     test "a cancellation leaves them out" do

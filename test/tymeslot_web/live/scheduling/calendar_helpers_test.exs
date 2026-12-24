@@ -47,12 +47,14 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
     end
   end
 
-  describe "anchor_on_today/1" do
+  describe "anchor_on_opening_day/1" do
     test "opens on the visitor's date when it is already tomorrow there" do
       freeze_clock(~U[2027-01-31 12:00:00Z])
 
       socket =
-        CalendarHelpers.anchor_on_today(calendar_socket(%{user_timezone: "Pacific/Kiritimati"}))
+        CalendarHelpers.anchor_on_opening_day(
+          calendar_socket(%{user_timezone: "Pacific/Kiritimati"})
+        )
 
       assert %{
                calendar_today: ~D[2027-02-01],
@@ -66,7 +68,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
       freeze_clock(~U[2027-02-03 12:00:00Z])
 
       socket =
-        CalendarHelpers.anchor_on_today(
+        CalendarHelpers.anchor_on_opening_day(
           calendar_socket(%{user_timezone: "Etc/UTC", week_start: :sunday})
         )
 
@@ -79,7 +81,9 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
       freeze_clock(~U[2027-02-01 05:00:00Z])
 
       socket =
-        CalendarHelpers.anchor_on_today(calendar_socket(%{user_timezone: "Pacific/Pago_Pago"}))
+        CalendarHelpers.anchor_on_opening_day(
+          calendar_socket(%{user_timezone: "Pacific/Pago_Pago"})
+        )
 
       assert %{
                calendar_today: ~D[2027-01-31],
@@ -87,6 +91,61 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
                current_month: 1,
                current_week_start: ~D[2027-01-25]
              } = socket.assigns
+    end
+  end
+
+  describe "anchor_on_opening_day/1 with a minimum notice" do
+    setup do
+      freeze_clock(~U[2027-01-31 12:00:00Z])
+      :ok
+    end
+
+    test "opens on the day the notice ends, and still knows today" do
+      socket = CalendarHelpers.anchor_on_opening_day(window_socket(%{min_notice_hours: 14 * 24}))
+
+      assert %{
+               calendar_today: ~D[2027-01-31],
+               current_year: 2027,
+               current_month: 2,
+               current_week_start: ~D[2027-02-08]
+             } = socket.assigns
+
+      assert CalendarHelpers.untouched?(socket.assigns)
+    end
+
+    test "counts the notice from the hour, so a late evening opens on tomorrow" do
+      # 14:00 in Tallinn: ten hours on is midnight, the first moment of
+      # 1 February; nine is still 31 January.
+      assert %{current_month: 2} =
+               CalendarHelpers.anchor_on_opening_day(window_socket(%{min_notice_hours: 10})).assigns
+
+      assert %{current_month: 1} =
+               CalendarHelpers.anchor_on_opening_day(window_socket(%{min_notice_hours: 9})).assigns
+    end
+
+    test "never opens past the booking window" do
+      socket =
+        CalendarHelpers.anchor_on_opening_day(
+          window_socket(%{min_notice_hours: 90 * 24, booking_window_days: 7})
+        )
+
+      assert %{current_month: 2, current_week_start: ~D[2027-02-01]} = socket.assigns
+    end
+
+    test "drops a chosen day the notice rules out, and keeps the first it leaves open" do
+      dropped =
+        CalendarHelpers.anchor_on_selection(
+          window_socket(%{min_notice_hours: 14 * 24, selected_date: "2027-02-13"})
+        )
+
+      assert %{selected_date: nil, current_week_start: ~D[2027-02-08]} = dropped.assigns
+
+      kept =
+        CalendarHelpers.anchor_on_selection(
+          window_socket(%{min_notice_hours: 14 * 24, selected_date: "2027-02-14"})
+        )
+
+      assert kept.assigns.selected_date == "2027-02-14"
     end
   end
 
@@ -271,7 +330,7 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
                socket.assigns
     end
 
-    test "with no day chosen, opens on today like anchor_on_today/1" do
+    test "with no day chosen, opens on today like anchor_on_opening_day/1" do
       socket = CalendarHelpers.anchor_on_selection(window_socket(%{}))
 
       assert %{
@@ -303,7 +362,9 @@ defmodule TymeslotWeb.Live.Scheduling.CalendarHelpersTest do
   # A calendar the page opened in Tallinn. `changes` stands for what the
   # booker did afterwards.
   defp opened_in_tallinn(changes) do
-    socket = CalendarHelpers.anchor_on_today(calendar_socket(%{user_timezone: "Europe/Tallinn"}))
+    socket =
+      CalendarHelpers.anchor_on_opening_day(calendar_socket(%{user_timezone: "Europe/Tallinn"}))
+
     %{socket | assigns: Map.merge(socket.assigns, changes)}
   end
 end

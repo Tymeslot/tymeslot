@@ -47,6 +47,7 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:organizer_locale) => String.t(),
           optional(:booking_page_name) => String.t() | nil,
           optional(:organizer_note) => String.t() | nil,
+          optional(:unnamed_guests) => non_neg_integer(),
           optional(:start_time_attendee_tz) => DateTime.t(),
           optional(:start_time_owner_tz) => DateTime.t(),
           optional(:attendee_timezone) => String.t(),
@@ -54,8 +55,11 @@ defmodule Tymeslot.Emails.EmailService do
           optional(:guest_video_url) => String.t() | nil,
           optional(:reschedule_url) => String.t() | nil,
           optional(:cancel_url) => String.t() | nil,
+          optional(:package_url) => String.t() | nil,
           optional(:calendar_ics_url) => String.t() | nil,
           optional(:google_calendar_url) => String.t() | nil,
+          optional(:guest_calendar_ics_url) => String.t(),
+          optional(:guest_google_calendar_url) => String.t(),
           optional(:booking_url) => String.t(),
           optional(:meeting_url) => String.t(),
           optional(atom()) => term()
@@ -292,6 +296,10 @@ defmodule Tymeslot.Emails.EmailService do
 
   @impl Tymeslot.Emails.EmailServiceBehaviour
   defdelegate send_integration_reauth_notification(user, integration, type),
+    to: IntegrationEmails
+
+  @impl Tymeslot.Emails.EmailServiceBehaviour
+  defdelegate send_integration_reauth_reminder(user, integration, type),
     to: IntegrationEmails
 
   @impl Tymeslot.Emails.EmailServiceBehaviour

@@ -26,7 +26,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
     consecutive hard failures have accumulated; until then its rejection counts
     toward the badge like any other failure. On the fast-path the integration is
     flagged `needs_reauth: true`, which itself owns the notification (the
-    reauth email, not the unhealthy one; see `ReauthHandling.flag_and_notify/3`)
+    reauth email, not the unhealthy one; see `ReauthHandling.flag_and_notify/4`)
     on the false to true transition, which the row decides. This fast-path
     sends nothing itself.
 
@@ -198,12 +198,15 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
   # flag was rolled back because its email could not be queued).
   defp apply_permanent_auth_failure(type, integration, {:error, reason}) do
     if BreakerOutcome.permanent_credential_error?(reason) do
-      Logger.warning("Permanent auth failure detected, flagging for reauth",
-        type: type,
-        integration_id: integration.id,
-        provider: integration.provider,
-        reason: LogFormat.reason(reason)
-      )
+      # A flagged integration that is still checked fails the same way each time.
+      unless integration.needs_reauth do
+        Logger.warning("Permanent auth failure detected, flagging for reauth",
+          type: type,
+          integration_id: integration.id,
+          provider: integration.provider,
+          reason: LogFormat.reason(reason)
+        )
+      end
 
       case ReauthHandling.flag(type, integration, ReauthHandling.rejection_cause(reason)) do
         :ok -> %{integration | needs_reauth: true}

@@ -4,9 +4,11 @@ defmodule Tymeslot.Bookings.Policy do
   asked to move, whether its booker may move it at all, and whether a booking
   may bring guests.
 
-  The verdict predicates read the system clock (`Tymeslot.Clock`) and log
-  their blocked branches. The scheduling policy a booking time is checked
-  against is `Tymeslot.Availability.Schedules.booking_config/2`. The attributes a booking is written with are assembled by
+  The verdict predicates read the system clock (`Tymeslot.Clock`). They log
+  nothing, as pages ask them on every render: a refusal worth a log line is
+  logged by the caller that refuses. The scheduling policy a booking time is
+  checked against is `Tymeslot.Availability.Schedules.booking_config/2`. The
+  attributes a booking is written with are assembled by
   `Tymeslot.Bookings.MeetingAttributes`, and its links by
   `Tymeslot.Meetings.MeetingLinks`.
   """
@@ -14,8 +16,7 @@ defmodule Tymeslot.Bookings.Policy do
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.HostManaged
   alias Tymeslot.Meetings.MeetingState
-
-  require Logger
+  alias Tymeslot.MeetingTypes.BookerChanges
 
   @typedoc "A meeting record with the fields required by the policy checks."
   @type meeting_record :: %{
@@ -56,6 +57,7 @@ defmodule Tymeslot.Bookings.Policy do
   @type cancel_refusal :: :already_cancelled | {:not_cancellable, meeting_state()}
   @type reschedule_refusal :: {:not_reschedulable, meeting_state()}
   @type booker_move_refusal :: :managed_by_host
+  @type booker_change_refusal :: :changes_by_host
 
   @doc """
   Determines if a meeting can be cancelled.
@@ -103,17 +105,9 @@ defmodule Tymeslot.Bookings.Policy do
         {:error, {:not_cancellable, :held_for_series_payment}}
 
       slot_elapsing?(meeting, &meeting_is_current?/1) ->
-        Logger.info("Blocked cancellation: meeting has already started",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_cancellable, :started}}
 
       slot_elapsing?(meeting, &meeting_is_past?/1) ->
-        Logger.info("Blocked cancellation: meeting has already occurred",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_cancellable, :past}}
 
       true ->
@@ -181,17 +175,9 @@ defmodule Tymeslot.Bookings.Policy do
         {:error, {:not_reschedulable, :held_for_series_approval}}
 
       slot_elapsing?(meeting, &meeting_is_current?/1) ->
-        Logger.info("Blocked reschedule: meeting has already started",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_reschedulable, :started}}
 
       slot_elapsing?(meeting, &meeting_is_past?/1) ->
-        Logger.info("Blocked reschedule: meeting has already occurred",
-          meeting_id: Map.get(meeting, :id)
-        )
-
         {:error, {:not_reschedulable, :past}}
 
       true ->
@@ -268,6 +254,33 @@ defmodule Tymeslot.Bookings.Policy do
   @spec can_booker_move_meeting?(map()) :: :ok | {:error, booker_move_refusal()}
   def can_booker_move_meeting?(meeting) do
     if HostManaged.managed?(meeting), do: {:error, :managed_by_host}, else: :ok
+  end
+
+  @doc """
+  Whether the booker may cancel `meeting` themselves, from its public cancel
+  page. Refused with `:changes_by_host` when its meeting type has booker
+  changes turned off (`Tymeslot.MeetingTypes.BookerChanges`): the booker
+  contacts the host, who cancels from the dashboard.
+  """
+  @spec can_booker_cancel?(map()) :: :ok | {:error, booker_change_refusal()}
+  def can_booker_cancel?(meeting) do
+    if BookerChanges.allowed?(meeting), do: :ok, else: {:error, :changes_by_host}
+  end
+
+  @doc """
+  Whether the booker may move `meeting` themselves, from its public reschedule
+  page. As `can_booker_cancel?/1`, except that a meeting whose host asked for
+  a new time (`MeetingState.awaiting_new_time?/1`) may always be moved: the
+  host's request is how they hand the choice back to the booker.
+
+  Separate from `can_booker_move_meeting?/1`, which `can_request_reschedule?/1`
+  also checks: the host may still ask for a new time with booker changes off.
+  """
+  @spec can_booker_reschedule?(map()) :: :ok | {:error, booker_change_refusal()}
+  def can_booker_reschedule?(meeting) do
+    if MeetingState.awaiting_new_time?(meeting) or BookerChanges.allowed?(meeting),
+      do: :ok,
+      else: {:error, :changes_by_host}
   end
 
   @doc """

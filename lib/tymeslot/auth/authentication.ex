@@ -6,8 +6,9 @@ defmodule Tymeslot.Auth.Authentication do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Auth.ErrorFormatter
-  alias Tymeslot.Auth.{RateLimit, UserQueries, Validation, Verification}
-  alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger}
+  alias Tymeslot.Auth.{PasswordUpgrade, RateLimit, Telemetry}
+  alias Tymeslot.Auth.{UserQueries, Validation, Verification}
+  alias Tymeslot.Security.{Password, RateLimiter, SecurityLogger, ValidationLog}
 
   @doc """
   Authenticates a user with the given email and password.
@@ -16,7 +17,9 @@ defmodule Tymeslot.Auth.Authentication do
     - email: String.t() (user email)
     - password: String.t() (user password)
     - opts: Keyword list; `:ip` and `:user_agent` identify the client for
-      the rate limit, the lockout tracker and the audit trail
+      the rate limit, the lockout tracker and the audit trail, and `:browser`
+      (`Tymeslot.Auth.SignupBrowser`) is the one a verification link sent
+      from here will sign in
 
   ## Returns
     - {:ok, user, flash_info} on success
@@ -42,12 +45,25 @@ defmodule Tymeslot.Auth.Authentication do
         check_rate_limit_and_authenticate(email, password, opts)
 
       {:error, errors} ->
+        log_rejected_input(errors, opts)
         {:error, :invalid_input, errors}
     end
   end
 
   defp strip_null_bytes(email) when is_binary(email), do: String.replace(email, "\x00", "")
   defp strip_null_bytes(email), do: email
+
+  # Nothing was checked against an account, so this is not a failed login, and
+  # autofill or an empty form gets here: under its own event it counts towards
+  # neither the failed-login alert nor the lockout. The submitted values stay
+  # out of it.
+  defp log_rejected_input(errors, opts) do
+    SecurityLogger.log_security_event("login_input_rejected", %{
+      reason: ValidationLog.field_names(errors),
+      ip_address: opts[:ip],
+      user_agent: opts[:user_agent]
+    })
+  end
 
   defp check_rate_limit_and_authenticate(email, password, opts) do
     RateLimit.with_limit(
@@ -62,7 +78,7 @@ defmodule Tymeslot.Auth.Authentication do
       {:error, :not_found} ->
         # Perform a dummy hash check to prevent timing-based email enumeration.
         # Without this, an attacker can distinguish "user not found" (fast) from
-        # "wrong password" (slow bcrypt verify) by measuring response time.
+        # "wrong password" (slow hash check) by measuring response time.
         Password.no_user_verify()
 
         # Logged once, as the security event; the reason says the account
@@ -71,6 +87,8 @@ defmodule Tymeslot.Auth.Authentication do
           ip_address: opts[:ip],
           user_agent: opts[:user_agent]
         })
+
+        Telemetry.login_failed(:user_not_found)
 
         {:error, :not_found, ErrorFormatter.format_auth_error(:not_found)}
 
@@ -82,24 +100,26 @@ defmodule Tymeslot.Auth.Authentication do
   # The password is checked before anything about the account is revealed.
   # "Not verified" and "social login" are only disclosed to someone who has
   # just proved they hold the password; everyone else gets the same generic
-  # error, at the same bcrypt cost, as a wrong password on any other account.
+  # error, at the same hashing cost, as a wrong password on any other account.
   defp verify_user_password(user, password, opts) do
     if password_matches?(user, password) do
-      authorise_login(user, opts)
+      authorise_login(user, password, opts)
     else
       log_auth_attempt(user, :invalid_password, opts)
+      Telemetry.login_failed(:invalid_password)
       record_auth_attempt(user, false, opts)
       {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
     end
   end
 
-  defp authorise_login(user, opts) do
+  defp authorise_login(user, password, opts) do
     cond do
       user.provider not in [nil, "email"] ->
         # A proved password is never a failed guess, so it clears the lockout
         # counter rather than adding to it.
         record_auth_attempt(user, true, opts)
         log_auth_attempt(user, :oauth_user, opts)
+        Telemetry.login_failed(:oauth_user)
         {:error, :oauth_user, ErrorFormatter.format_auth_error(:oauth_user)}
 
       # Anyone can sign up an unverified account for an address they do not
@@ -109,17 +129,17 @@ defmodule Tymeslot.Auth.Authentication do
       # genuine owner is sent a fresh link instead, which only they can read.
       user.verified_at == nil ->
         log_auth_attempt(user, :email_not_verified, opts)
+        Telemetry.login_failed(:email_not_verified)
         record_auth_attempt(user, false, opts)
-        Verification.send_link_after_sign_in(user, opts[:ip])
+        Verification.send_link_after_sign_in(user, opts)
         {:error, :invalid_password, ErrorFormatter.format_auth_error(:invalid_password)}
 
       true ->
         record_auth_attempt(user, true, opts)
         log_auth_attempt(user, :success, opts)
+        PasswordUpgrade.upgrade(user, password)
 
-        :telemetry.execute([:tymeslot, :auth, :login_completed], %{count: 1}, %{
-          method: "password"
-        })
+        Telemetry.login_completed(:password)
 
         {:ok, user, dgettext("auth", "Login successful.")}
     end
@@ -152,6 +172,8 @@ defmodule Tymeslot.Auth.Authentication do
           ip_address: opts[:ip],
           user_agent: opts[:user_agent]
         })
+
+        Telemetry.lockout()
 
       _other ->
         :ok

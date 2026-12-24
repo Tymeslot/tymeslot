@@ -1,6 +1,8 @@
 defmodule Tymeslot.EmailSending.Transport do
   @moduledoc """
-  Sends through a user SMTP account with mandatory TLS, AUTH, and DNS pinning.
+  Sends as a user: through their SMTP account with mandatory TLS, AUTH, and
+  DNS pinning, or through a connected account over its provider's API. Both run
+  under the one send deadline and report the same failure categories.
 
   Configuration and credentials are runtime values only. The public boundary
   accepts no transport overrides. Trusted application configuration may replace
@@ -12,7 +14,9 @@ defmodule Tymeslot.EmailSending.Transport do
   alias Swoosh.Email
   alias Tymeslot.AppEnv
   alias Tymeslot.EmailSending
+  alias Tymeslot.EmailSending.AccountProvider
   alias Tymeslot.EmailSending.Destination
+  alias Tymeslot.EmailSending.MailApi
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Mailer.{SMTPAdapter, SMTPConfig, SMTPResult}
   alias Tymeslot.Security.FieldValidators.EmailValidator
@@ -27,10 +31,10 @@ defmodule Tymeslot.EmailSending.Transport do
           | :delivery_failed
           | :timeout
 
-  @type classified_error :: Destination.error() | SMTPResult.failure()
+  @type classified_error :: Destination.error() | SMTPResult.failure() | MailApi.send_error()
 
-  @doc "Sends an email using a validated, currently enabled user SMTP boundary."
-  @spec deliver(Email.t(), map()) :: {:ok, term()} | {:error, error()}
+  @doc "Sends an email using a validated, currently enabled user identity."
+  @spec deliver(Email.t(), map()) :: {:ok, term()} | {:error, error() | MailApi.send_error()}
   def deliver(email, candidate) do
     case deliver_classified(email, candidate) do
       {:error, reason} when reason in [:session_timeout, :ambiguous_timeout] -> {:error, :timeout}
@@ -44,8 +48,9 @@ defmodule Tymeslot.EmailSending.Transport do
 
   The caller applies its ambiguity policy after this function returns. A
   deadline before connection/TLS/AUTH completes is certainly unsent; after
-  session opening the transaction may have reached the relay. No raw SMTP
-  error, receipt, credential, or task exception escapes this boundary.
+  session opening the transaction may have reached the relay, as a request to
+  a provider's API may have once it starts. No raw error, receipt, credential,
+  or task exception escapes this boundary.
   """
   @spec deliver_classified(Email.t(), map()) :: {:ok, :accepted} | {:error, classified_error()}
   def deliver_classified(email, candidate) do
@@ -60,6 +65,9 @@ defmodule Tymeslot.EmailSending.Transport do
         deliver_with_deadline(email, candidate)
     end
   end
+
+  defp valid_candidate?(%{method: _account, access_token: token, fresh?: fresh?}),
+    do: is_binary(token) and token != "" and is_boolean(fresh?)
 
   defp valid_candidate?(%{
          host: host,
@@ -93,7 +101,7 @@ defmodule Tymeslot.EmailSending.Transport do
     owner = self()
     reference = make_ref()
 
-    # The SMTP task owns its socket and must die with a cancelled worker;
+    # The sending task owns its socket and must die with a cancelled worker;
     # otherwise the owner's reservation could be freed while it still sends.
     # send_safely catches raw failures, and Task.shutdown unlinks before killing
     # a deadline-exceeded task, so neither path exposes credentials to callers.
@@ -126,6 +134,27 @@ defmodule Tymeslot.EmailSending.Transport do
   end
 
   defp send_safely(email, candidate, notification) do
+    send_as(candidate, email, notification)
+  rescue
+    # Exceptions may contain credentials in their arguments. Never pass
+    # the exception or stacktrace to a job, log, or caller-facing changeset.
+    _error ->
+      Logger.warning("Custom sender transport failed unexpectedly")
+      {:error, :delivery_failed}
+  catch
+    _kind, _reason ->
+      Logger.warning("Custom sender transport terminated unexpectedly")
+      {:error, :delivery_failed}
+  end
+
+  # Nothing tells a connecting request from one the provider has received, so from
+  # its start a deadline is as ambiguous as one in an open SMTP session.
+  defp send_as(%{method: method} = token, email, {owner, reference}) do
+    send(owner, {reference, :smtp_session_opened})
+    AccountProvider.module(method).send_mail(email, token)
+  end
+
+  defp send_as(candidate, email, notification) do
     destination = AppEnv.get_env(:tymeslot, :custom_sender_destination_module, Destination)
 
     case destination.resolve(candidate.host, candidate.port) do
@@ -141,16 +170,6 @@ defmodule Tymeslot.EmailSending.Transport do
       _unexpected ->
         {:error, :delivery_failed}
     end
-  rescue
-    # Exceptions may contain SMTP credentials in their arguments. Never pass
-    # the exception or stacktrace to a job, log, or caller-facing changeset.
-    _error ->
-      Logger.warning("Custom sender transport failed unexpectedly")
-      {:error, :delivery_failed}
-  catch
-    _kind, _reason ->
-      Logger.warning("Custom sender transport terminated unexpectedly")
-      {:error, :delivery_failed}
   end
 
   # Build TLS options against the name, then replace only the network

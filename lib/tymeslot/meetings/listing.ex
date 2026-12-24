@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.Listing do
   alias Ecto.UUID
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.MeetingListQueries
+  alias Tymeslot.Meetings.PackageDates
   alias Tymeslot.Pagination.CursorPage
 
   @doc """
@@ -152,7 +153,8 @@ defmodule Tymeslot.Meetings.Listing do
     after_id = Keyword.get(opts, :after_id)
     order = Keyword.get(opts, :order, :desc)
 
-    MeetingListQueries.list_meetings_for_organizer_paginated_cursor(organizer_user_id,
+    organizer_user_id
+    |> MeetingListQueries.list_meetings_for_organizer_paginated_cursor(
       id: Keyword.get(opts, :id),
       per_page: per_page,
       status: status,
@@ -164,6 +166,7 @@ defmodule Tymeslot.Meetings.Listing do
       booking_page: Keyword.get(opts, :booking_page),
       series_sessions: Keyword.get(opts, :series_sessions, false)
     )
+    |> PackageDates.put_locks()
   end
 
   defp decode_cursor_opt(nil), do: :no_cursor

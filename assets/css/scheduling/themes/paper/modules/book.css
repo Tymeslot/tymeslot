@@ -170,13 +170,15 @@
 }
 
 /* On a wide card, once a time is picked, the part takes the picker's
-   place beside the details; "Change time" brings the picker back. */
+   place beside the details; "Change time" brings the picker back. A
+   package's dates stay above the part: they are what it books, and nothing
+   there brings them back. */
 @container scheduling (min-width: 52rem) {
-  .paper-card--booking .paper-schedule:not(.paper-schedule--week):has(> .paper-book) > .paper-picker {
+  .paper-card--booking .paper-schedule:not(.paper-schedule--week, :has(.package-dates)):has(> .paper-book) > .paper-picker {
     display: none;
   }
 
-  .paper-card--booking .paper-schedule:not(.paper-schedule--week) > .paper-book {
+  .paper-card--booking .paper-schedule:not(.paper-schedule--week, :has(.package-dates)) > .paper-book {
     margin-top: 0;
     padding-top: 0;
     border-top: 0;

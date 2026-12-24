@@ -172,12 +172,15 @@ defmodule Tymeslot.Integrations.Calendar.SingleEventFetchTest do
         "/calendars/alice/work/grid-8.ics" => {404, ""}
       })
 
-      answer_account(Map.put(ctx.account, :failing, %{discovery: 500}))
+      # A 404 to the listing is about the calendars, not about the event.
+      for status <- [500, 404] do
+        answer_account(Map.put(ctx.account, :failing, %{discovery: status}))
 
-      assert {:error, reason} =
-               Operations.fetch_event(%{uid: "grid-8"}, {ctx.integration.id, ctx.user.id})
+        assert {:error, reason} =
+                 Operations.fetch_event(%{uid: "grid-8"}, {ctx.integration.id, ctx.user.id})
 
-      refute reason == :not_found
+        refute reason == :not_found
+      end
     end
 
     test "is not not-found when a calendar of the account could not be searched", ctx do

@@ -91,7 +91,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       {:ok, _demoted} = AdminRoles.demote(admin_b, admin_a.id)
 
       # Sending any event through the now-demoted socket must be halted and redirected
-      assert {:error, {:live_redirect, %{to: redirect_to}}} =
+      assert {:error, {:redirect, %{to: redirect_to}}} =
                lv |> promote_button(target.id) |> render_click()
 
       assert redirect_to =~ "/dashboard"
@@ -112,7 +112,7 @@ defmodule TymeslotWeb.AdminLiveTest do
       # A live_patch to the users tab runs handle_params → load_data, which
       # would re-query admin-only data for the just-revoked admin unless the
       # per-params re-auth hook halts first.
-      assert {:error, {:live_redirect, %{to: redirect_to}}} =
+      assert {:error, {:redirect, %{to: redirect_to}}} =
                render_patch(lv, ~p"/admin/users")
 
       assert redirect_to =~ "/dashboard"
@@ -198,6 +198,44 @@ defmodule TymeslotWeb.AdminLiveTest do
 
       assert %{custom_sender_enabled: false} = AppSettings.get!()
       refute EmailSending.available?(user.id)
+    end
+
+    test "the Google sending setting is off until an admin turns it on", %{conn: conn} do
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_google_enabled)
+      Application.put_env(:tymeslot, :custom_sender_google_enabled, false)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/email")
+
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="custom_sender_google_enabled"][phx-value-enabled="false"][disabled]|
+             )
+
+      html = lv |> setting_tag(:custom_sender_google_enabled, "true") |> render_click()
+
+      assert %{custom_sender_google_enabled: true} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :custom_sender_google_enabled) == true
+      assert html =~ "Users can now connect a Google account for sending."
+    end
+
+    test "the Microsoft sending setting is off until an admin turns it on", %{conn: conn} do
+      restore_app_settings_env(%{})
+      unpin_setting(:custom_sender_microsoft_enabled)
+      Application.put_env(:tymeslot, :custom_sender_microsoft_enabled, false)
+
+      {:ok, lv, _html} = live(conn, ~p"/admin/email")
+
+      assert has_element?(
+               lv,
+               ~s|button[phx-value-key="custom_sender_microsoft_enabled"][phx-value-enabled="false"][disabled]|
+             )
+
+      html = lv |> setting_tag(:custom_sender_microsoft_enabled, "true") |> render_click()
+
+      assert %{custom_sender_microsoft_enabled: true} = AppSettings.get!()
+      assert Application.get_env(:tymeslot, :custom_sender_microsoft_enabled) == true
+      assert html =~ "Users can now connect a Microsoft account for sending."
     end
 
     test "the tag matching the effective value is disabled so re-clicks are no-ops", %{conn: conn} do

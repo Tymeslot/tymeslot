@@ -28,7 +28,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
 
   describe "gate/2" do
     test "returns :honeypot when the hidden field is filled, and logs it" do
-      params = %{"email" => "real@example.com", "website" => "http://bot.example"}
+      params = %{"email" => "real@example.com", "feedback" => "http://bot.example"}
 
       LogCapture.with_capture([logger_level: :info], fn ->
         assert :honeypot = SignupSecurity.gate(params, @meta)
@@ -40,8 +40,23 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
       assert meta.user_agent == "tymeslot-test/1.0"
     end
 
+    test "logs how long the form was open, never what the hidden field held" do
+      shown_at = SubmitTiming.start() - 10_000
+      params = %{"email" => "real@example.com", "feedback" => "filled-by-autofill"}
+
+      LogCapture.with_capture([logger_level: :info], fn ->
+        assert :honeypot = SignupSecurity.gate(params, [form_shown_at: shown_at] ++ @meta)
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "signup_honeypot_triggered"} = meta}}
+      assert meta.elapsed_ms in 10_000..60_000
+      # No ALTCHA check runs here, so there is nothing to say about one.
+      assert meta.altcha_payload == nil
+      refute inspect(meta) =~ "filled-by-autofill"
+    end
+
     test "treats an empty honeypot as not tripped" do
-      params = %{"email" => "real-empty-honeypot@example.com", "website" => ""}
+      params = %{"email" => "real-empty-honeypot@example.com", "feedback" => ""}
       refute SignupSecurity.gate(params, @meta) == :honeypot
     end
 
@@ -52,7 +67,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     end
 
     test "treats a non-binary honeypot value as not tripped" do
-      params = %{"email" => "real@example.com", "website" => 123}
+      params = %{"email" => "real@example.com", "feedback" => 123}
       result = SignupSecurity.gate(params, @meta)
       refute result == :honeypot
     end
@@ -208,7 +223,7 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
     end
 
     test "bot_checks: false skips reCAPTCHA and the honeypot but not the rate limit" do
-      params = %{"email" => "server-side@example.com", "website" => "filled"}
+      params = %{"email" => "server-side@example.com", "feedback" => "filled"}
       opts = [bot_checks: false] ++ @meta
 
       for _i <- 1..5, do: assert(:ok = SignupSecurity.gate(params, opts))
@@ -359,6 +374,26 @@ defmodule Tymeslot.Auth.SignupSecurityTest do
       old_captcha_cfg = Application.get_env(:tymeslot, :captcha, [])
       Application.put_env(:tymeslot, :captcha, signup_enabled: true, provider: "altcha")
       on_exit(fn -> Application.put_env(:tymeslot, :captcha, old_captcha_cfg) end)
+    end
+
+    test "a tripped honeypot logs whether an altcha payload came with it, and leaves it unspent" do
+      params = %{
+        "email" => "altcha-decoy@example.com",
+        "altcha" => AltchaHelpers.solved_payload()
+      }
+
+      LogCapture.with_capture([logger_level: :info], fn ->
+        assert :honeypot = SignupSecurity.gate(Map.put(params, "feedback", "x"), @meta)
+        assert :honeypot = SignupSecurity.gate(%{"feedback" => "x"}, @meta)
+      end)
+
+      assert_receive {:captured_log,
+                      %{meta: %{event_type: "signup_honeypot_triggered", altcha_payload: true}}}
+
+      assert_receive {:captured_log,
+                      %{meta: %{event_type: "signup_honeypot_triggered", altcha_payload: false}}}
+
+      assert :ok = SignupSecurity.gate(params, @meta)
     end
 
     test "altcha signup gate refuses a replayed payload" do

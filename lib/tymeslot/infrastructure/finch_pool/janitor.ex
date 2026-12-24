@@ -35,6 +35,7 @@ defmodule Tymeslot.Infrastructure.FinchPool.Janitor do
   use GenServer
 
   alias Finch.Pool
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   require Logger
 
@@ -318,7 +319,10 @@ defmodule Tymeslot.Infrastructure.FinchPool.Janitor do
       System.monotonic_time(:millisecond) >= deadline ->
         # The tag is a digest of the pool's options, proxy credentials
         # included, so it is not logged.
-        Logger.warning("Stopped Finch pool still registered", host: pool.host)
+        Logger.warning("Stopped Finch pool still registered",
+          host: HostLabel.label(pool.host)
+        )
+
         :draining
 
       true ->

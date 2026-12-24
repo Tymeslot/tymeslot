@@ -108,46 +108,6 @@ msgstr "Votre liste de configuration"
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
-msgid "Add a holiday on the availability page and those days stop being offered, across every schedule and every meeting type, without a blocking event in any calendar you have connected. Give the first and last day a time when you leave mid-afternoon or come back mid-morning. Bookings already in your diary keep their times, and you are shown which ones before you save. Nobody booking you sees why the days are closed."
-msgstr "Ajoutez une absence depuis la page Disponibilités et ces jours cessent d’être proposés, sur tous vos plannings et tous vos types de réunion, sans événement bloquant dans aucun calendrier connecté. Donnez une heure au premier et au dernier jour si vous partez en milieu d’après-midi ou revenez en milieu de matinée. Les réservations déjà prises gardent leur horaire, et la liste vous est montrée avant l’enregistrement. Personne ne voit pourquoi ces jours sont fermés."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Close the days you are away"
-msgstr "Fermez les jours de votre absence"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Meet on Jitsi, kMeet or Nextcloud Talk"
-msgstr "Se retrouver sur Jitsi, kMeet ou Nextcloud Talk"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Three more video providers join Zoom, Google Meet, Teams and MiroTalk in the integrations picker. Point Tymeslot at your own Jitsi or Nextcloud and every booking gets a room of its own: a Talk conversation keeps its lobby shut until the meeting starts, moves when you reschedule and is deleted when you cancel. kMeet needs no setup at all."
-msgstr "Trois fournisseurs vidéo de plus rejoignent Zoom, Google Meet, Teams et MiroTalk dans le sélecteur d’intégrations. Indiquez à Tymeslot votre propre Jitsi ou Nextcloud et chaque réservation obtient sa propre salle : une conversation Talk garde son salon d’attente fermé jusqu’au début de la réunion, se déplace quand vous reportez et est supprimée quand vous annulez. kMeet ne demande aucune configuration."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "A meeting type can now offer several places to meet: in person at an address, a video call or a phone call. The person booking picks the one that suits them, and can change it when they reschedule. Offer more than one video service and they choose which one the meeting runs on."
-msgstr "Un type de réunion peut désormais proposer plusieurs lieux : en personne à une adresse, un appel vidéo ou un appel téléphonique. La personne qui réserve choisit celui qui lui convient et peut en changer lors d’un report. Proposez plusieurs services vidéo et elle choisit celui sur lequel se tient la réunion."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Let people choose where you meet"
-msgstr "Laissez choisir où vous vous retrouvez"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Host webinars, workshops and classes"
-msgstr "Animez webinaires, ateliers et cours"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Turn any meeting type into a group session. Set how many people can join and each slot stays open until it's full, so one booking page can run your webinar, workshop, class or office hours. Everyone books themselves in, gets their own confirmation and calendar invite, and can cancel or reschedule without asking you."
-msgstr "Transformez n’importe quel type de réunion en session de groupe. Fixez le nombre de participants et chaque créneau reste ouvert jusqu’à ce qu’il soit complet, si bien qu’une seule page de réservation suffit pour votre webinaire, atelier, cours ou permanence. Chacun s’inscrit seul, reçoit sa propre confirmation et son invitation de calendrier, et peut annuler ou reporter sans vous solliciter."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
 msgid "Two new booking page themes: Folio and Paper"
 msgstr "Deux nouveaux thèmes pour la page de réservation : Folio et Paper"
 
@@ -210,3 +170,23 @@ msgstr "Faites payer vos sessions de groupe"
 #, elixir-autogen, elixir-format
 msgid "Go create your first meeting type - and let people book you."
 msgstr "Allez créer votre premier type de réunion - et laissez les autres réserver avec vous."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "A live metrics dashboard for your instance"
+msgstr "Un tableau de bord des métriques en temps réel pour votre instance"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "As an admin, you can now watch how your Tymeslot instance is doing: response and database query times, memory, background jobs, calendar syncs, bookings and more, as live charts. They start empty and fill in while the page is open. You'll find the Metrics button in Admin Settings."
+msgstr "En tant qu’administrateur, vous pouvez désormais suivre l’état de votre instance Tymeslot : temps de réponse, durée des requêtes à la base de données, mémoire, tâches en arrière-plan, synchronisations de calendrier, réservations et plus encore, sous forme de graphiques en temps réel. Vides au départ, ils se remplissent tant que la page reste ouverte. Vous trouverez le bouton Métriques dans les Paramètres d’administration."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "See the errors your instance has recorded"
+msgstr "Consultez les erreurs enregistrées par votre instance"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
+msgstr "Lorsqu’un problème survient, Tymeslot l’enregistre, et en tant qu’administrateur, vous pouvez désormais consulter ces erreurs vous-même. Les erreurs de même nature sont regroupées, avec la trace de la pile d’appels et la date de leur dernière occurrence. Marquez comme résolue une erreur que vous avez traitée, ou mettez en sourdine une erreur connue pour ne plus recevoir d’alertes à son sujet. Vous trouverez le bouton Erreurs dans les Paramètres d’administration."

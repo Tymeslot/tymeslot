@@ -13,7 +13,7 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     assert Connections.limit() == 10
     holders = for _slot <- 1..Connections.limit(), do: hold(owner_id)
 
-    assert {:error, :rate_limited} =
+    assert {:error, :no_free_slot} =
              Connections.with_owner(owner_id, fn -> send(self(), :unexpected_work) end)
 
     refute_received :unexpected_work
@@ -25,6 +25,34 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     send(holder, :release)
     assert_receive {:DOWN, ^monitor, :process, ^holder, :normal}
     assert {:ok, :released} = Connections.with_owner(owner_id, fn -> {:ok, :released} end)
+  end
+
+  test "Microsoft serves one mailbox four requests at a time, so a fifth send is refused" do
+    owner_id = System.unique_integer([:positive])
+    for _slot <- 1..4, do: hold(owner_id, :microsoft)
+
+    assert {:error, :no_free_slot} =
+             Connections.with_owner(
+               owner_id,
+               fn -> send(self(), :unexpected_work) end,
+               :microsoft
+             )
+
+    refute_received :unexpected_work
+  end
+
+  test "Google limits how fast one account sends, so a third send at a time is refused" do
+    owner_id = System.unique_integer([:positive])
+    for _slot <- 1..2, do: hold(owner_id, :google)
+
+    assert {:error, :no_free_slot} =
+             Connections.with_owner(
+               owner_id,
+               fn -> send(self(), :unexpected_work) end,
+               :google
+             )
+
+    refute_received :unexpected_work
   end
 
   test "a dead holder cannot keep an owner permanently blocked" do
@@ -89,19 +117,19 @@ defmodule Tymeslot.EmailSending.ConnectionsTest do
     refute_received :unexpected_work
   end
 
-  defp hold(owner_id) do
+  defp hold(owner_id, method \\ :smtp) do
     parent = self()
 
-    {holder, monitor} =
-      spawn_monitor(fn ->
-        Connections.with_owner(owner_id, fn ->
-          send(parent, {:reserved, self()})
+    wait = fn ->
+      send(parent, {:reserved, self()})
 
-          receive do
-            :release -> :ok
-          end
-        end)
-      end)
+      receive do
+        :release -> :ok
+      end
+    end
+
+    {holder, monitor} =
+      spawn_monitor(fn -> Connections.with_owner(owner_id, wait, method) end)
 
     on_exit(fn -> if Process.alive?(holder), do: Process.exit(holder, :kill) end)
     assert_receive {:reserved, ^holder}

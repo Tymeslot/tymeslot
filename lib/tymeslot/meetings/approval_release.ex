@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   require Logger
 
   alias Tymeslot.Availability
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Meetings.Approval
@@ -95,8 +96,8 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   `extra_changes` lets `Bookings.Cancel` record why (e.g. an external
   calendar deletion) without this module knowing about that reason itself,
   and say who withdrew it: `withdrawn_by: :calendar` for an external
-  deletion, which a series is told as the host's cancellation, and the
-  default `:attendee` otherwise.
+  deletion and `:organizer` for the host, both of which a series is told as
+  the host's cancellation, and the default `:attendee` otherwise.
   Notification is deliberately not sent from here: `Bookings.Cancel` sends
   its own ordinary cancellation email for every exit it owns, and decline/
   expire's host-facing wording would be wrong for a withdrawal.
@@ -106,16 +107,17 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     {withdrawn_by, extra_changes} = Keyword.pop(extra_changes, :withdrawn_by, :attendee)
 
     case SeriesApproval.for_session(meeting, {:withdraw, withdrawn_by, extra_changes}) do
-      :not_in_series -> withdraw_one(meeting, extra_changes)
+      :not_in_series -> withdraw_one(meeting, withdrawn_by, extra_changes)
       answered -> answered
     end
   end
 
-  defp withdraw_one(meeting, extra_changes) do
+  defp withdraw_one(meeting, withdrawn_by, extra_changes) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     changes = [status: :cancelled, cancelled_at: now] ++ extra_changes
 
     with_released_meeting(meeting, changes, fn released ->
+      Telemetry.request_withdrawn(withdrawn_by)
       clear_released_request(released)
 
       CommittedStep.run(released, "refund unapproved request", fn ->
@@ -164,6 +166,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
   # in one cannot stop the next; none of them may fail the transition, which
   # has already been committed and cannot be undone.
   defp after_release(%Meeting{status: status} = meeting) do
+    Telemetry.request_answered(answer(status))
     clear_released_request(meeting)
 
     CommittedStep.run(meeting, "refund unapproved request", fn ->
@@ -189,6 +192,9 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
 
     ProviderRelease.release_event_and_room(meeting)
   end
+
+  defp answer(:expired), do: :expired
+  defp answer(_declined), do: :declined
 
   defp announce_release(meeting, :expired), do: Events.meeting_request_expired(meeting)
   defp announce_release(meeting, _declined), do: Events.meeting_declined(meeting)

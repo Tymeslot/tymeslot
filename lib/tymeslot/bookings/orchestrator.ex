@@ -8,7 +8,17 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   @behaviour Tymeslot.Bookings.Submitter
 
-  alias Tymeslot.Bookings.{Create, Errors, Policy, Refusal, Reschedule, RescheduleSeat, Submitter}
+  alias Tymeslot.Bookings.{
+    Create,
+    Errors,
+    Policy,
+    Refusal,
+    Reschedule,
+    RescheduleSeat,
+    Submitter,
+    Telemetry
+  }
+
   alias Tymeslot.BookingSeries
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingQueries
@@ -65,22 +75,62 @@ defmodule Tymeslot.Bookings.Orchestrator do
              }}
           | {:error, Errors.classified_error()}
   def submit_booking(params, opts \\ []) do
-    %{
-      form_data: form_data,
-      meeting_params: meeting_params,
-      is_rescheduling: is_rescheduling,
-      reschedule_uid: reschedule_uid,
-      reschedule_seat_token: reschedule_seat_token,
-      organizer_user_id: organizer_user_id
-    } = normalize_params(params, opts)
+    normalized = normalize_params(params, opts)
 
+    Telemetry.submit(submission_kind(normalized), fn -> submit_normalized(normalized) end)
+  end
+
+  @doc """
+  Fetches a meeting by UID and validates it is eligible for rescheduling by
+  its booker: one its host manages is refused with `:managed_by_host`, and one
+  whose meeting type has booker changes turned off with `:changes_by_host`
+  (`Policy.can_booker_reschedule?/1`), as the reschedule it would start can
+  only be refused on submit.
+
+  The `organizer_user_id` is required. The lookup is scoped to that owner,
+  preventing IDOR pre-fill of attendee PII from the public booking form.
+  """
+  @spec get_meeting_for_reschedule(String.t(), integer()) ::
+          {:ok, Ecto.Schema.t()} | {:error, Errors.classified_error()}
+  def get_meeting_for_reschedule(meeting_uid, organizer_user_id)
+      when is_integer(organizer_user_id) do
+    with {:ok, meeting} <-
+           MeetingQueries.get_meeting_by_uid_for_attendee(meeting_uid, organizer_user_id),
+         :ok <- Policy.can_reschedule_meeting?(meeting),
+         :ok <- Policy.can_booker_move_meeting?(meeting),
+         :ok <- Policy.can_booker_reschedule?(meeting) do
+      {:ok, meeting}
+    else
+      {:error, :not_found} -> {:error, :meeting_not_found}
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  # Private functions
+
+  # What the submission asks for, from the same fields `submit_action/6`
+  # dispatches on.
+  defp submission_kind(%{reschedule_seat_token: token}) when is_binary(token), do: :reschedule
+  defp submission_kind(%{is_rescheduling: true}), do: :reschedule
+  defp submission_kind(%{meeting_params: %{series: series}}) when is_map(series), do: :series
+  defp submission_kind(_new_booking), do: :new
+
+  defp submit_normalized(%{
+         form_data: form_data,
+         meeting_params: meeting_params,
+         is_rescheduling: is_rescheduling,
+         reschedule_uid: reschedule_uid,
+         reschedule_seat_token: reschedule_seat_token,
+         organizer_user_id: organizer_user_id,
+         acted_by: acted_by
+       }) do
     case submit_action(
            reschedule_seat_token,
            is_rescheduling,
            reschedule_uid,
            meeting_params,
            form_data,
-           organizer_user_id
+           {organizer_user_id, acted_by}
          ) do
       {:ok, :payment_required, _payload} = payment_tuple ->
         payment_tuple
@@ -99,31 +149,6 @@ defmodule Tymeslot.Bookings.Orchestrator do
     end
   end
 
-  @doc """
-  Fetches a meeting by UID and validates it is eligible for rescheduling by
-  its booker: one its host manages is refused with `:managed_by_host`, as
-  the reschedule it would start can only be refused on submit.
-
-  The `organizer_user_id` is required. The lookup is scoped to that owner,
-  preventing IDOR pre-fill of attendee PII from the public booking form.
-  """
-  @spec get_meeting_for_reschedule(String.t(), integer()) ::
-          {:ok, Ecto.Schema.t()} | {:error, Errors.classified_error()}
-  def get_meeting_for_reschedule(meeting_uid, organizer_user_id)
-      when is_integer(organizer_user_id) do
-    with {:ok, meeting} <-
-           MeetingQueries.get_meeting_by_uid_for_attendee(meeting_uid, organizer_user_id),
-         :ok <- Policy.can_reschedule_meeting?(meeting),
-         :ok <- Policy.can_booker_move_meeting?(meeting) do
-      {:ok, meeting}
-    else
-      {:error, :not_found} -> {:error, :meeting_not_found}
-      {:error, reason} -> {:error, reason}
-    end
-  end
-
-  # Private functions
-
   defp normalize_params(params, opts) do
     %{
       form_data: Map.get(params, :form_data, %{}),
@@ -131,7 +156,8 @@ defmodule Tymeslot.Bookings.Orchestrator do
       is_rescheduling: Keyword.get(opts, :is_rescheduling, false),
       reschedule_uid: Keyword.get(opts, :reschedule_uid),
       reschedule_seat_token: Keyword.get(opts, :reschedule_seat_token),
-      organizer_user_id: Keyword.get(opts, :organizer_user_id)
+      organizer_user_id: Keyword.get(opts, :organizer_user_id),
+      acted_by: Keyword.get(opts, :acted_by, :attendee)
     }
   end
 
@@ -139,7 +165,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
   # reschedule link, so the submission moves their seat instead of creating
   # a booking. The token authorises the move; the page's organiser must
   # still be the seat's, since the new time was picked from their schedule.
-  defp submit_action(seat_token, _rescheduling?, _uid, meeting_params, _form_data, org_id)
+  defp submit_action(seat_token, _rescheduling?, _uid, meeting_params, _form_data, {org_id, _by})
        when is_binary(seat_token) do
     case RescheduleSeat.execute(seat_token, meeting_params, org_id) do
       {:ok, %{meeting: meeting, participant: participant}} ->
@@ -150,8 +176,8 @@ defmodule Tymeslot.Bookings.Orchestrator do
     end
   end
 
-  defp submit_action(_seat_token, true, uid, meeting_params, _form_data, org_id),
-    do: reschedule_meeting(uid, meeting_params, org_id)
+  defp submit_action(_seat_token, true, uid, meeting_params, _form_data, {org_id, acted_by}),
+    do: reschedule_meeting(uid, meeting_params, org_id, acted_by)
 
   # A series is booked as a whole; a reschedule moves one of its sessions
   # like any other meeting.
@@ -162,7 +188,7 @@ defmodule Tymeslot.Bookings.Orchestrator do
            with_video_room: meeting_params[:with_video_room] == true
          )
 
-  defp submit_action(_seat_token, false, _uid, meeting_params, form_data, _org_id),
+  defp submit_action(_seat_token, false, _uid, meeting_params, form_data, _organiser),
     do: create_meeting(meeting_params, form_data)
 
   defp create_meeting(meeting_params, sanitized_data) do
@@ -186,11 +212,11 @@ defmodule Tymeslot.Bookings.Orchestrator do
 
   defp as_booked_seat(result, _form_data), do: result
 
-  defp reschedule_meeting(_meeting_uid, _meeting_params, nil),
+  defp reschedule_meeting(_meeting_uid, _meeting_params, nil, _acted_by),
     do: {:error, :meeting_not_found}
 
-  defp reschedule_meeting(meeting_uid, meeting_params, organizer_user_id)
+  defp reschedule_meeting(meeting_uid, meeting_params, organizer_user_id, acted_by)
        when is_integer(organizer_user_id) do
-    Reschedule.execute(meeting_uid, meeting_params, organizer_user_id)
+    Reschedule.execute(meeting_uid, meeting_params, organizer_user_id, acted_by: acted_by)
   end
 end

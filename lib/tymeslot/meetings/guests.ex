@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.Guests do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.Seats
+  alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Security.FieldValidators.EmailValidator
   alias Tymeslot.Validation.AddressList
@@ -369,12 +370,19 @@ defmodule Tymeslot.Meetings.Guests do
           | {:error,
              :not_found | :meeting_closed | :full | :invalid_response | Ecto.Changeset.t()}
   def record_rsvp(token, response) when response in [:accepted, :declined] do
-    with {:ok, guest} <- get_open_invitation(token),
-         {:ok, updated} <- update_response(guest, response) do
-      broadcast_rsvp_update(updated.meeting)
-      if seat_changed?(guest, updated), do: SeatEffects.broadcast_and_invalidate(updated.meeting)
-      {:ok, updated}
-    end
+    result =
+      with {:ok, guest} <- get_open_invitation(token),
+           {:ok, updated} <- update_response(guest, response) do
+        broadcast_rsvp_update(updated.meeting)
+
+        if seat_changed?(guest, updated),
+          do: SeatEffects.broadcast_and_invalidate(updated.meeting)
+
+        {:ok, updated}
+      end
+
+    Telemetry.guest_rsvp(response, result)
+    result
   end
 
   def record_rsvp(_token, _response), do: {:error, :invalid_response}
@@ -454,6 +462,22 @@ defmodule Tymeslot.Meetings.Guests do
   @doc "Lists the guests attached to a meeting, oldest first."
   @spec list_for_meeting(binary()) :: [GuestSchema.t()]
   def list_for_meeting(meeting_id), do: GuestQueries.list_for_meeting(meeting_id)
+
+  @doc """
+  The invitations owed by bookings still held for their booker's email
+  verification, which go out once those are verified: `account`, to all the
+  guests brought to `organizer_user_id`'s bookings, and `addresses`, to each
+  of `emails` on any host's.
+  """
+  @spec held_invitations(integer(), [String.t()]) :: SendingBudget.held()
+  def held_invitations(organizer_user_id, emails) when is_integer(organizer_user_id) do
+    now = Clock.utc_now()
+
+    %{
+      account: GuestQueries.count_held_for_organizer(organizer_user_id, now),
+      addresses: GuestQueries.count_held_by_email(emails, now)
+    }
+  end
 
   @doc "The guests one participant of a group meeting brought, oldest first."
   @spec list_for_participant(binary()) :: [GuestSchema.t()]

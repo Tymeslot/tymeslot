@@ -12,8 +12,16 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     * a Microsoft Graph change notification enqueues a sync of the one event
       it names;
     * a Microsoft Graph lifecycle notification enqueues a token refresh and a
-      subscription re-registration (`reauthorizationRequired`), or only the
-      re-registration (`subscriptionRemoved`).
+      subscription re-registration (`reauthorizationRequired`), only the
+      re-registration (`subscriptionRemoved`), or a refresh of the whole
+      calendar (`missed`: Graph could not deliver some change notifications
+      and does not say which).
+
+  Each notification handled is counted as received
+  (`Telemetry.push_received/3`), `:accepted` when it led to work and
+  `:rejected` when it was dropped or its work could not be queued. The entries
+  of a Graph batch that are never looked at are not: those past the batch
+  limit, and a lifecycle batch's repeats of one subscription.
 
   Unknown, unverifiable and rate-limited notifications are dropped without
   side effects. The callers acknowledge every notification regardless of the
@@ -27,8 +35,10 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationWebhookQueries
   alias Tymeslot.Integrations.Calendar.TokenRefreshJob
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.RateLimiter
   alias Tymeslot.Security.SharedSecret
+  alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.ReregisterOutlookSubscriptionWorker
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
   alias Tymeslot.Workers.SyncOutlookCalendarWorker
@@ -54,13 +64,17 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
           :ok | {:error, :not_found | :invalid_token | :rate_limited | :enqueue_failed}
   def handle_google_notification(channel_id, channel_token)
       when is_binary(channel_id) and is_binary(channel_token) do
-    with {:ok, integration} <-
-           CalendarIntegrationWebhookQueries.get_by_google_channel_id(channel_id),
-         :ok <- verify_google_token(integration, channel_id, channel_token),
-         :ok <- check_rate_limit(integration, "Google Calendar webhook rate limited"),
-         :ok <- enqueue_google_sync(integration) do
-      touch_notification_at(integration, :last_google_notification_at)
-    end
+    result =
+      with {:ok, integration} <-
+             CalendarIntegrationWebhookQueries.get_by_google_channel_id(channel_id),
+           :ok <- verify_google_token(integration, channel_id, channel_token),
+           :ok <- check_rate_limit(integration, "Google Calendar webhook rate limited"),
+           :ok <- enqueue_google_sync(integration) do
+        touch_notification_at(integration, :last_google_notification_at)
+      end
+
+    record_push(result, :google, :notification)
+    result
   end
 
   @doc """
@@ -83,7 +97,11 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       |> Enum.uniq()
       |> load_integrations_by_subscription_id()
 
-    Enum.each(notifications, &handle_outlook_notification(&1, integrations_by_subscription_id))
+    Enum.each(notifications, fn notification ->
+      notification
+      |> handle_outlook_notification(integrations_by_subscription_id)
+      |> record_push(:outlook, :notification)
+    end)
   end
 
   @doc """
@@ -100,7 +118,9 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     notifications
     |> accepted_notifications(:outlook_lifecycle)
     |> Enum.uniq_by(& &1["subscriptionId"])
-    |> Enum.each(&handle_lifecycle_notification/1)
+    |> Enum.each(fn notification ->
+      notification |> handle_lifecycle_notification() |> record_push(:outlook, :lifecycle)
+    end)
   end
 
   # Google
@@ -150,7 +170,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp handle_outlook_notification(_notification, _integrations), do: :ok
+  defp handle_outlook_notification(_notification, _integrations), do: {:error, :malformed}
 
   defp sync_outlook_resource(integration, notification) do
     case get_in(notification, ["resourceData", "id"]) do
@@ -159,10 +179,12 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
           subscription_id: notification["subscriptionId"]
         )
 
+        {:error, :missing_resource}
+
       graph_resource_id ->
         # Only a queued sync counts as a notification received: the timestamp
-        # is what `DeadChannelAlertWorker` reads to tell a silent channel from
-        # a working one, so a run of failed inserts must not look healthy.
+        # is what `PushSilence` tells a silent channel from a working one by,
+        # so a run of failed inserts must not look healthy.
         with :ok <- enqueue_outlook_sync(integration, graph_resource_id) do
           touch_notification_at(integration, :last_outlook_notification_at)
         end
@@ -193,7 +215,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp handle_lifecycle_notification(_notification), do: :ok
+  defp handle_lifecycle_notification(_notification), do: {:error, :malformed}
 
   defp handle_lifecycle_event(integration, "reauthorizationRequired") do
     Logger.info("Outlook Graph subscription requires reauthorization",
@@ -219,11 +241,28 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     enqueue_reregistration(integration, [])
   end
 
+  # The event names no resource, so only a refresh of the calendar finds what
+  # was missed. It is not a change notification, so
+  # `last_outlook_notification_at`, which `PushSilence` reads as one, stays
+  # as it is.
+  defp handle_lifecycle_event(integration, "missed") do
+    Logger.info("Outlook Graph missed change notifications; refreshing the calendar",
+      integration_id: integration.id,
+      graph_subscription_id: integration.graph_subscription_id
+    )
+
+    integration.id
+    |> RefreshOutlookCalendarWorker.enqueue()
+    |> enqueue_result(integration, "Failed to enqueue RefreshOutlookCalendarWorker")
+  end
+
   defp handle_lifecycle_event(integration, event_type) do
     Logger.warning("Outlook lifecycle: unrecognised event type",
       integration_id: integration.id,
       lifecycle_event: event_type
     )
+
+    {:error, :unrecognised_event}
   end
 
   defp enqueue_reregistration(integration, opts) do
@@ -233,6 +272,10 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
   end
 
   # Shared
+
+  # One count per notification handled, whichever way that ended.
+  defp record_push(result, provider, type),
+    do: Telemetry.push_received(provider, type, if(result == :ok, do: :accepted, else: :rejected))
 
   # Graph sends a list of notification objects, each naming its subscription.
   # The endpoints are public, so anything else can arrive too, and every
@@ -252,6 +295,7 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
           dropped_count: length(rejected)
         )
 
+        Enum.each(rejected, fn _entry -> record_dropped(endpoint) end)
         accepted
     end
   end
@@ -261,8 +305,15 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
       endpoint: endpoint
     )
 
+    record_dropped(endpoint)
     []
   end
+
+  defp record_dropped(:outlook_notifications),
+    do: Telemetry.push_received(:outlook, :notification, :rejected)
+
+  defp record_dropped(:outlook_lifecycle),
+    do: Telemetry.push_received(:outlook, :lifecycle, :rejected)
 
   defp names_subscription?(%{"subscriptionId" => id}) when is_binary(id), do: true
   defp names_subscription?(_entry), do: false
@@ -296,19 +347,18 @@ defmodule Tymeslot.Integrations.Calendar.Webhooks do
     end
   end
 
-  defp insert_job(job, integration, failure_message) do
-    case Oban.insert(job) do
-      {:ok, _job} ->
-        :ok
+  defp insert_job(job, integration, failure_message),
+    do: job |> Oban.insert() |> enqueue_result(integration, failure_message)
 
-      {:error, reason} ->
-        Logger.error(failure_message,
-          integration_id: integration.id,
-          reason: LogFormat.reason(reason)
-        )
+  defp enqueue_result({:ok, _job}, _integration, _failure_message), do: :ok
 
-        {:error, :enqueue_failed}
-    end
+  defp enqueue_result({:error, reason}, integration, failure_message) do
+    Logger.error(failure_message,
+      integration_id: integration.id,
+      reason: LogFormat.reason(reason)
+    )
+
+    {:error, :enqueue_failed}
   end
 
   defp touch_notification_at(integration, field) do

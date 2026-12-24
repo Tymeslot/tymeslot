@@ -5,7 +5,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
   host can prepare for the session (print a list, order the catering, send
   material) without looking each booking up in the dashboard.
 
-  The payload is `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/3`
+  The payload is `Tymeslot.Emails.AppointmentBuilder.for_organizer_of_group/2`
   for the session, and the roster, one entry per live participant in
   sign-up order: their details, the guests they brought (leaving out any who
   declined) and their answers
@@ -43,6 +43,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
           company: String.t() | nil,
           message: String.t() | nil,
           guests: [%{name: String.t() | nil, email: String.t()}],
+          unnamed_guests: non_neg_integer(),
           answers: [{String.t(), String.t()}]
         }
 
@@ -102,6 +103,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
         dgettext("emails_host", "Email"),
         dgettext("emails_host", "Phone"),
         dgettext("emails_host", "Company"),
+        dgettext("emails_host", "People"),
         dgettext("emails_host", "Guests"),
         dgettext("emails_host", "Message")
       ] ++ questions
@@ -115,6 +117,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
           entry.email,
           entry.phone,
           entry.company,
+          people(entry),
           Enum.map_join(entry.guests, "; ", &guest_label/1),
           entry.message
         ] ++ Enum.map(questions, &Map.get(answers, &1))
@@ -161,7 +164,7 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
   defp seats_line(_details, []), do: nil
 
   defp seats_line(details, roster) do
-    taken = Enum.reduce(roster, 0, &(&2 + 1 + length(&1.guests)))
+    taken = Enum.sum_by(roster, &people/1)
 
     dngettext(
       "emails_host",
@@ -172,6 +175,9 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
       count: details.capacity
     )
   end
+
+  # The participant and everyone they bring, by name or by number.
+  defp people(entry), do: 1 + entry.unnamed_guests + length(entry.guests)
 
   defp roster_html([]), do: ""
 
@@ -198,7 +204,8 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
         Sanitise.sanitize_for_email(entry.email),
         entry.phone && Sanitise.sanitize_for_email(entry.phone),
         entry.company && Sanitise.sanitize_for_email(entry.company),
-        guests_line(entry.guests) && Sanitise.sanitize_for_email(guests_line(entry.guests))
+        guests_line(entry.guests) && Sanitise.sanitize_for_email(guests_line(entry.guests)),
+        people_line(entry)
       ] ++
         Enum.map(entry.answers, fn {label, value} ->
           Sanitise.sanitize_for_email("#{label}: #{value}")
@@ -220,6 +227,17 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
       dgettext("emails_host", "Guests: %{guests}",
         guests: Enum.map_join(guests, ", ", &guest_label/1)
       )
+
+  defp people_line(%{unnamed_guests: 0}), do: nil
+
+  defp people_line(%{unnamed_guests: guests}) do
+    dngettext(
+      "emails_host",
+      "Booked for %{count} person",
+      "Booked for %{count} people",
+      guests + 1
+    )
+  end
 
   defp guest_label(%{name: name, email: email}) when is_binary(name) and name != "",
     do: "#{name} <#{email}>"
@@ -253,7 +271,14 @@ defmodule Tymeslot.Emails.Templates.RegistrationClosed do
 
   defp entry_text(entry) do
     lines =
-      [entry.name, entry.email, entry.phone, entry.company, guests_line(entry.guests)] ++
+      [
+        entry.name,
+        entry.email,
+        entry.phone,
+        entry.company,
+        guests_line(entry.guests),
+        people_line(entry)
+      ] ++
         Enum.map(entry.answers, fn {label, value} -> "#{label}: #{value}" end) ++
         [
           entry.message &&

@@ -37,6 +37,7 @@ defmodule Tymeslot.Bookings.BuildParams do
     :series_position,
     custom_fields_snapshot: [],
     custom_field_answers: %{},
+    unnamed_guests: 0,
     tracking_params: %{}
   ]
 
@@ -68,6 +69,7 @@ defmodule Tymeslot.Bookings.BuildParams do
           series_position: pos_integer() | nil,
           custom_fields_snapshot: [map()],
           custom_field_answers: map(),
+          unnamed_guests: non_neg_integer(),
           tracking_params: map()
         }
 

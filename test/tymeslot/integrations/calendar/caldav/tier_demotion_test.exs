@@ -155,6 +155,33 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDemotionTest do
     end
   end
 
+  describe "a server that refuses sync-collection and does not answer the CTag probe" do
+    test "syncs in full this cycle and keeps its tier", %{integration: integration} do
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+
+        cond do
+          String.contains?(body, "sync-collection") ->
+            Conn.send_resp(conn, 500, "Internal Server Error")
+
+          String.contains?(body, "getctag") ->
+            Conn.send_resp(conn, 503, "Service Unavailable")
+
+          true ->
+            send(test_pid, {:full_fetch, conn.method})
+            respond(conn, @empty_multistatus)
+        end
+      end)
+
+      assert :ok = run_sync(integration)
+
+      assert_received {:full_fetch, "REPORT"}
+      assert stored_tier(integration) == 1
+    end
+  end
+
   describe "a server that refuses sync-collection on one calendar only" do
     test "demotes the whole integration and still syncs every calendar this cycle",
          %{integration: integration} do

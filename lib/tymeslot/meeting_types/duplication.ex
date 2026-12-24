@@ -61,8 +61,10 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     :last_spots_threshold,
     :max_guests_per_booking,
     :allow_guests,
+    :guest_mode,
     :requires_approval,
     :requires_email_verification,
+    :allow_booker_changes,
     :approval_window_hours,
     :max_bookings_per_day,
     :max_bookings_per_week,
@@ -70,7 +72,9 @@ defmodule Tymeslot.MeetingTypes.Duplication do
     :buffer_before_minutes,
     :buffer_after_minutes,
     :min_advance_hours,
-    :advance_booking_days
+    :advance_booking_days,
+    :redirect_url,
+    :redirect_pass_details
   ]
 
   @copied_embeds [:custom_fields, :attachments, :locations]

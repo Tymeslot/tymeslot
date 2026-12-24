@@ -9,6 +9,7 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   alias Tymeslot.Locales
   alias Tymeslot.Profiles.BrandNames
   alias Tymeslot.Profiles.ReservedWordFile
+  alias Tymeslot.Profiles.ServiceNames
 
   @system_words_path Path.expand("../../../priv/reserved_usernames/system_words.txt", __DIR__)
   @external_resource @system_words_path
@@ -34,16 +35,20 @@ defmodule Tymeslot.Profiles.ReservedPaths do
 
   @doc """
   Whether `username` is reserved for a reason no operator can waive: it is
-  on `list/0`, it has the shape of a regional or script locale tag (`pt-pt`,
-  `es-419`, `zh-hans`), or it lies in the namespace the configured demo
-  provider reserves for its demo pages (`Tymeslot.Demo.demo_username?/1`).
+  on `list/0`, it reads as the service's own desk (`supp0rt`, `support-team`;
+  `Tymeslot.Profiles.ServiceNames`), it has the shape of a regional or script
+  locale tag (`pt-pt`, `es-419`, `zh-hans`), or it lies in the namespace the
+  configured demo provider reserves for its demo pages
+  (`Tymeslot.Demo.demo_username?/1`).
 
   A brand name is reserved too, but an operator can grant one to its owner
   (`Tymeslot.Profiles.Usernames.grant/2`), which checks this alone.
   """
   @spec system_reserved?(String.t()) :: boolean()
   def system_reserved?(username) when is_binary(username),
-    do: username in list() or locale_tag?(username) or Demo.demo_username?(username)
+    do:
+      username in list() or ServiceNames.impersonates?(username) or locale_tag?(username) or
+        Demo.demo_username?(username)
 
   defp brand_reserved?(username),
     do:
@@ -116,7 +121,8 @@ defmodule Tymeslot.Profiles.ReservedPaths do
   # `TymeslotWeb.Plugs.RejectScannerProbesPlug` answers 404 under these, so a
   # host with one as a username would have no booking page. `cgi-bin` is in
   # `system_words.txt`.
-  defp scanner_probe_paths, do: ~w(wp-admin wp-includes wp-content phpmyadmin)
+  defp scanner_probe_paths,
+    do: ~w(wp-admin wp-includes wp-content phpmyadmin actuator solr mongo-express)
 
   defp common_paths do
     ~w(

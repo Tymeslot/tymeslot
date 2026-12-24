@@ -464,3 +464,15 @@ msgstr "Connectez un calendrier pour ajouter des événements, ou passez par « 
 #, elixir-autogen, elixir-format
 msgid "Your calendars are read-only. Connect one you can write to, or use More options to send a Tymeslot meeting."
 msgstr "Vos calendriers sont en lecture seule. Connectez-en un modifiable, ou passez par « Plus d’options » pour envoyer une réunion Tymeslot."
+
+#: lib/tymeslot_web/live/dashboard/calendar/preview.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} personne"
+msgstr[1] "%{count} personnes"
+
+#: lib/tymeslot_web/live/dashboard/calendar/rail_layers.ex
+#, elixir-autogen, elixir-format
+msgid "Your active meeting types have fixed dates, so there are no other bookable times to show."
+msgstr "Vos types de réunion actifs ont des dates fixes, il n’y a donc aucune autre plage réservable à afficher."

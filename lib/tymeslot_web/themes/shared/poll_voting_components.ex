@@ -288,7 +288,7 @@ defmodule TymeslotWeb.Themes.Shared.PollVotingComponents do
 
       <%!-- Honeypot: hidden from real users, tempting to bots. A non-empty
             value is silently rejected by the register handler. --%>
-      <.honeypot_field id="poll-website" />
+      <.honeypot_field id="poll-feedback" />
 
       <div class="poll-field">
         <label class="poll-field-label" for="poll-name">{dgettext("booking_polls", "Your name")}</label>

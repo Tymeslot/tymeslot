@@ -38,6 +38,7 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   alias Tymeslot.BookingSeries.SeriesQueries
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Notifications.Actor
 
   @behaviour ExpectedJobOutcome
 
@@ -53,12 +54,14 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
   @doc """
   The job announcing `event_type` about the series `series_id`;
   `occurrence_ids` names the sessions it concerns (all but
-  `meeting.series_created`).
+  `meeting.series_created`), and `acted_by` who cancelled them.
   """
-  @spec new_event(binary(), String.t(), [binary()] | nil) :: Oban.Job.changeset()
-  def new_event(series_id, event_type, occurrence_ids \\ nil) do
+  @spec new_event(binary(), String.t(), [binary()] | nil, Actor.t() | nil) ::
+          Oban.Job.changeset()
+  def new_event(series_id, event_type, occurrence_ids \\ nil, acted_by \\ nil) do
     %{"series_id" => series_id, "event_type" => event_type}
     |> put_occurrences(occurrence_ids)
+    |> Actor.put_arg(acted_by)
     |> new(
       unique: [period: :infinity, keys: [:series_id, :event_type], states: states(event_type)]
     )
@@ -74,7 +77,12 @@ defmodule Tymeslot.Workers.SeriesAutomationWorker do
     case SeriesQueries.get(series_id) do
       {:ok, series} ->
         DeliveryClaims.once(job, "series_automation", fn ->
-          Automation.announce(series, event_type, args["occurrence_ids"])
+          Automation.announce(
+            series,
+            event_type,
+            args["occurrence_ids"],
+            Actor.from_args(args)
+          )
         end)
 
       {:error, :not_found} ->

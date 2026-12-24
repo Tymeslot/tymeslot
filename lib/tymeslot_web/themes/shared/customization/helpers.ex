@@ -41,6 +41,10 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
   moment and outcome of a `Continuous` or `Transcript` page but the payment
   wait. Either way it is false when the organiser offers a single language.
 
+  `@show_report_link` is what a booking page passes (`Shared.ReportLink`),
+  and true on every other page (meeting management, poll voting, payment
+  returns).
+
   `@language_locales` is what the switcher lists: the supported locales the
   organiser offers (`@offered_locales`, codes; when the page has none, those
   a page without an organiser offers, `Languages.offered(nil)`).
@@ -61,6 +65,7 @@ defmodule TymeslotWeb.Themes.Shared.Customization.Helpers do
     |> assign(:has_video_background, match?(%{kind: :video}, background))
     |> assign(:language_locales, language_locales)
     |> assign(:show_language_switcher, show_language_switcher and length(language_locales) > 1)
+    |> assign_new(:show_report_link, fn -> true end)
   end
 
   defp language_locales(offered) when is_list(offered),

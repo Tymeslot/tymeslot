@@ -196,4 +196,26 @@ defmodule Tymeslot.Infrastructure.Logging.RedactorTest do
       assert Redactor.fingerprint(%{room_id: "secret"}) == "none"
     end
   end
+
+  describe "secret_name?/1" do
+    test "accepts the names redact/1 masks a value under" do
+      names = ~w(access_token apiKey signing_key webhook_secret PASSWORD invite)
+      assert Enum.reject(names, &Redactor.secret_name?/1) == []
+    end
+
+    test "refuses names that carry no secret" do
+      names = ~w(domain reason cache_key invitee_email invited_at)
+      assert Enum.filter(names, &Redactor.secret_name?/1) == []
+    end
+  end
+
+  describe "truncate/2" do
+    test "leaves a text within the limit alone" do
+      assert Redactor.truncate("four", 4) == "four"
+    end
+
+    test "cuts on a character boundary and marks the cut" do
+      assert Redactor.truncate("abé", 3) == "ab... [TRUNCATED]"
+    end
+  end
 end

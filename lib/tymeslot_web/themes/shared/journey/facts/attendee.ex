@@ -30,6 +30,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   @events [
     :validate,
+    :recover,
     :field_blur,
     :select_location,
     :select_video_provider,
@@ -40,6 +41,7 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
     :guest_input,
     :add_guest,
     :remove_guest,
+    :guest_count,
     :submit
   ]
 
@@ -85,6 +87,18 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   @impl Fact
   def handle(socket, :validate, data), do: BookingFlow.handle_form_validation(socket, data)
 
+  # The browser sending back the form it held before the page reconnected.
+  # The details go first: a guest is checked against the booker's own email.
+  def handle(socket, :recover, %{"booking" => data} = sent) do
+    {:noreply, socket} = BookingFlow.handle_form_validation(socket, data)
+
+    {:noreply,
+     socket
+     |> BookingLocation.restore(sent)
+     |> GuestBooking.restore_count(sent["guest_count"])
+     |> GuestBooking.restore_emails(sent["guest_emails"])}
+  end
+
   def handle(socket, :field_blur, field),
     do: {:noreply, OrganizerHelpers.mark_field_touched(socket, field)}
 
@@ -98,6 +112,9 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
   def handle(socket, :add_guest, data), do: {:noreply, GuestBooking.add(socket, data)}
   def handle(socket, :remove_guest, data), do: {:noreply, GuestBooking.remove(socket, data)}
 
+  def handle(socket, :guest_count, change),
+    do: {:noreply, GuestBooking.change_count(socket, change)}
+
   def handle(socket, :submit, data),
     do: BookingFlow.submit_booking(socket, data, &Runtime.transition_to/3)
 
@@ -110,7 +127,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
 
   # The attendee moment makes a fresh token each time it opens again, and
   # forgetting the attendee forgets the booking made (`meeting_uid`, or a
-  # seat's `seat_token`).
+  # seat's `seat_token`) and where it stood, which the confirmation of a paid
+  # booking reads from its meeting type instead.
   @impl Fact
   def clear(socket),
     do:
@@ -118,6 +136,8 @@ defmodule TymeslotWeb.Themes.Shared.Journey.Facts.Attendee do
         submission_token: nil,
         submission_processed: false,
         meeting_uid: nil,
+        meeting_status: nil,
+        verification_deadline_at: nil,
         seat_token: nil
       )
 

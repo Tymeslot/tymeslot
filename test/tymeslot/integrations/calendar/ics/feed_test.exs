@@ -36,6 +36,83 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
     end)
   end
 
+  describe "fetch_if_changed/3" do
+    @feed "https://feeds.example.com/calendar.ics"
+
+    test "sends the publisher's validators back and takes a 304 for an unchanged feed" do
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        conditions = for {"if-" <> _rest, _value} = header <- conn.req_headers, do: header
+        send(test_pid, {:conditions, Enum.sort(conditions)})
+
+        if conditions == [] do
+          conn
+          |> Conn.put_resp_header("etag", ~s("v1"))
+          |> Conn.put_resp_header("last-modified", "Mon, 10 Aug 2026 09:00:00 GMT")
+          |> Conn.send_resp(200, @ics)
+        else
+          Conn.send_resp(conn, 304, "")
+        end
+      end)
+
+      assert {:ok, [_first, _second], validator} = Feed.fetch_if_changed(@feed, nil)
+      assert_received {:conditions, []}
+
+      assert :not_modified = Feed.fetch_if_changed(@feed, validator)
+
+      assert_received {:conditions,
+                       [
+                         {"if-modified-since", "Mon, 10 Aug 2026 09:00:00 GMT"},
+                         {"if-none-match", ~s("v1")}
+                       ]}
+    end
+
+    test "takes the same body again for an unchanged feed, and another one for a changed feed" do
+      stub_ics(@ics)
+      assert {:ok, _events, validator} = Feed.fetch_if_changed(@feed, nil)
+      assert :not_modified = Feed.fetch_if_changed(@feed, validator)
+
+      stub_ics(String.replace(@ics, "Retro", "Review"))
+      assert {:ok, events, changed} = Feed.fetch_if_changed(@feed, validator)
+      assert Enum.map(events, & &1[:summary]) == ["Sprint planning", "Review"]
+      assert changed != validator
+    end
+
+    test "a 304 nobody asked for is a failure, not an unchanged feed" do
+      stub_ics("", 304)
+
+      assert {:error, {:http_status, 304}} = Feed.fetch_if_changed(@feed, nil)
+    end
+  end
+
+  describe "probe/2" do
+    @feed "https://feeds.example.com/calendar.ics"
+
+    test "is satisfied by an answer, whatever its body holds" do
+      stub_ics("not a calendar")
+      assert :ok = Feed.probe(@feed)
+    end
+
+    test "is satisfied by a feed past the size a sync reads" do
+      stub_ics(String.duplicate("x", Feed.max_feed_bytes() + 1))
+      assert :ok = Feed.probe(@feed)
+    end
+
+    test "reports a refused and a failing feed as a fetch does" do
+      stub_ics("", 403)
+      assert {:error, :unauthorised} = Feed.probe(@feed)
+
+      stub_ics("", 503)
+      assert {:error, {:http_status, 503}} = Feed.probe(@feed)
+    end
+
+    test "follows a redirect to the real feed location" do
+      stub_redirect_chain(2)
+      assert :ok = Feed.probe("https://feeds.example.com/hop/0")
+    end
+  end
+
   describe "fetch_events/2" do
     test "parses every VEVENT in the feed" do
       stub_ics(@ics)
@@ -74,6 +151,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       stub_ics("<html><body>Sign in to continue</body></html>")
 
       assert {:error, :invalid_ics} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
+    end
+
+    test "rejects a feed of more lines than a calendar of that size holds" do
+      stub_ics(String.replace(@ics, "SUMMARY:Retro\n", String.duplicate("X:\n", 600_000)))
+
+      assert {:error, :too_large} = Feed.fetch_events("https://feeds.example.com/calendar.ics")
     end
 
     test "rejects a feed larger than the size cap" do
@@ -201,6 +284,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedTest do
       {:not_found, "404"},
       {:invalid_ics, ".ics"},
       {:too_large, "too large"},
+      {:busy, "Tymeslot is busy"},
       {:too_many_redirects, "redirected too many"},
       {:missing_url, "Enter"},
       {{:blocked, "URL resolves to a private or local network address"}, "blocked"},

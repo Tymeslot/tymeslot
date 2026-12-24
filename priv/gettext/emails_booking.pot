@@ -754,3 +754,8 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Your video link is ready."
 msgstr ""
+
+#: lib/tymeslot/emails/shared/template_helper.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package"
+msgstr ""

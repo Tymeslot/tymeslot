@@ -9,6 +9,7 @@ defmodule Tymeslot.CaptchaTest do
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Test.AltchaHelpers
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
 
   @moduletag :security
   @moduletag :unit
@@ -95,6 +96,33 @@ defmodule Tymeslot.CaptchaTest do
       event = LogCapture.await_log("Security event")
       assert event.level == :warning
       assert event.meta[:event_type] == "captcha_insecure_context"
+    end
+
+    # A full server is the operator's problem, not a failed check: a warning
+    # of its own, and never logged or counted as a failed check.
+    test "every verification slot taken is :captcha_failed, logged as a captcha_busy warning" do
+      LogCapture.attach()
+      ref = TelemetryCapture.attach([[:tymeslot, :captcha, :verified]])
+      params = %{"altcha" => AltchaHelpers.solved_payload()}
+      blockers = AltchaHelpers.take_every_verification_slot()
+
+      try do
+        assert {:error, :captcha_failed} =
+                 Captcha.verify(:booking, params, %{ip_address: "203.0.113.9"})
+      after
+        AltchaHelpers.release_verification_slots(blockers)
+      end
+
+      event = LogCapture.await_log("Security event")
+      assert event.level == :warning
+      assert event.meta[:event_type] == "captcha_busy"
+      assert event.meta[:reason] == :busy
+      refute Enum.any?(LogCapture.drain(), &(&1.meta[:event_type] == "captcha_failed"))
+
+      assert_received {[:tymeslot, :captcha, :verified], ^ref, %{count: 1}, %{result: :busy}}
+
+      # Left unspent, so the same payload verifies once a slot is free.
+      assert :ok = Captcha.verify(:booking, params, %{})
     end
 
     test "a tampered payload is :captcha_failed" do

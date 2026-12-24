@@ -79,7 +79,8 @@ defmodule Tymeslot.Workers.SyncHealth do
     HealthCheck.mark_synced_successfully(:calendar, integration.id)
   end
 
-  # A snooze is the host's circuit breaker declining to place the call, not the
+  # A snooze for this node's own load says nothing about the integration. Any
+  # other is the host's circuit breaker declining to place the call, not the
   # remote declining to answer it — nothing was sent and nothing about this
   # integration was learnt. The breaker is keyed by provider rather than by
   # integration, so one account's outage opens it for every account on that
@@ -105,7 +106,7 @@ defmodule Tymeslot.Workers.SyncHealth do
   # Re-flagging is possible for an integration the probe keeps refusing while
   # its syncs succeed, and that is the intended reading: the owner really does
   # have a half-working calendar. Each re-flag is a false-to-true transition
-  # (`ReauthHandling.flag_and_notify/3`), so the reauth email is capped at
+  # (`ReauthHandling.flag_and_notify/4`), so the reauth email is capped at
   # one per integration per 30 days by the notification job's uniqueness
   # window, not sent per cycle.
   defp clear_reauth_flag(integration, notice) do

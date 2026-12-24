@@ -217,9 +217,12 @@ defmodule TymeslotWeb.InvitationBookingTest do
 
   @tag :capture_log
   test "preview=true alone does not open an invitation-only type", %{conn: conn} do
-    assert {:error, {:redirect, %{to: "/" <> @username, flash: %{"error" => message}}}} =
+    assert {:error, {:redirect, %{to: to, flash: %{"error" => message}}}} =
              live(conn, "/#{@username}/coaching?preview=true&timezone=#{@timezone}")
 
+    # Still claiming to be a preview, without the token that would open one.
+    assert %URI{path: "/" <> @username, query: query} = URI.parse(to)
+    refute Map.has_key?(URI.decode_query(query), "preview_token")
     assert message == InvitationMessages.message(:required)
   end
 

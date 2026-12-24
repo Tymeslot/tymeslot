@@ -45,6 +45,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
   alias TymeslotWeb.Themes.Shared.CustomQuestions.Inputs.Renderer, as: InputRenderer
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SeriesSummary
 
   # The month's selection is cleared by paging, so it is always on screen; a
@@ -83,7 +84,8 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
     assigns =
       assign(assigns,
         series_shown: series_shown,
-        can_change_time: not series_shown and time_on_screen?(assigns)
+        can_change_time:
+          not series_shown and not PackageBooking.package?(assigns) and time_on_screen?(assigns)
       )
 
     ~H"""
@@ -216,7 +218,10 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
           {question.definition["help_text"]}
         </p>
 
-        <div class={["paper-question__input", question.error && "paper-question__input--invalid"]}>
+        <div
+          class={["paper-question__input", question.error && "paper-question__input--invalid"]}
+          data-invalid={question.error != nil}
+        >
           <InputRenderer.render
             definition={question.definition}
             value={question.value}
@@ -268,7 +273,9 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Details do
     >
       <GuestField.guest_field
         :if={GuestBooking.guests_allowed?(assigns)}
+        meeting_type={@meeting_type}
         guest_emails={@guest_emails}
+        guest_count={@guest_count}
         guest_input={@guest_input}
         guest_error={@guest_error}
         guests_open={@guests_open}

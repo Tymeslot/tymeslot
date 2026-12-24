@@ -32,7 +32,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
     host = insert(:user)
 
     payment =
-      insert(:paid_booking_payment, host_user_id: host.id, stripe_account_id: "acct_RETRY_KEY")
+      insert(:paid_booking_payment, host_user_id: host.id, provider_account_id: "acct_RETRY_KEY")
 
     %{payment: payment}
   end
@@ -77,7 +77,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
       assert [_listed] = StripeStub.requests(:list_refunds)
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE", failure_code: nil} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE", failure_code: nil} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 5_000, status: :refunded} = Repo.reload!(payment)
@@ -96,7 +96,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE"} =
                RefundQueries.get(refund.id)
 
       assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
@@ -137,6 +137,64 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
       assert Enum.uniq(create_keys()) == ["tymeslot:refund:#{refund.id}:1"]
       assert %{status: :failed, failure_code: "card_declined"} = RefundQueries.get(refund.id)
       assert_enqueued(worker: SendRefundFailed, args: %{refund_id: refund.id})
+    end
+  end
+
+  describe "a refund Stripe made in a status it does not document" do
+    test "stays pending, and is adopted once Stripe reports one it does", %{payment: payment} do
+      StripeStub.expect(:create_refund, fn request ->
+        request
+        |> StripeStubResponses.refund("re_UNDOCUMENTED")
+        |> Map.put("status", "under_review")
+      end)
+
+      assert {:pending, refund} = Refunds.refund_now(payment, 2_000, :host, [])
+      assert %{status: :pending, executing_until: nil} = RefundQueries.get(refund.id)
+      assert %{refunded_amount_cents: 0} = Repo.reload!(payment)
+
+      made =
+        StripeFixtures.object("refund_with_charge", %{
+          "id" => "re_UNDOCUMENTED",
+          "amount" => 2_000,
+          "status" => "succeeded",
+          "metadata" => %{"tymeslot_refund_id" => refund.id},
+          "charge" => %{"amount_refunded" => 2_000}
+        })
+
+      StripeStub.expect(:list_refunds, StripeFixtures.list([made]))
+
+      assert :ok = perform_job(ExecuteRefund, %{refund_id: refund.id})
+
+      assert [_only_request] = StripeStub.requests(:create_refund)
+
+      assert %{status: :succeeded, provider_refund_id: "re_UNDOCUMENTED"} =
+               RefundQueries.get(refund.id)
+
+      assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
+    end
+
+    test "is reported stuck, not failed, when the last attempt still finds it so",
+         %{payment: payment} do
+      refund = insert(:booking_payment_refund, booking_payment: payment, amount_cents: 2_000)
+
+      made =
+        StripeFixtures.object("refund_with_charge", %{
+          "id" => "re_UNDOCUMENTED",
+          "amount" => 2_000,
+          "status" => "under_review",
+          "metadata" => %{"tymeslot_refund_id" => refund.id},
+          "charge" => %{"amount_refunded" => 0}
+        })
+
+      StripeStub.expect(:list_refunds, StripeFixtures.list([made]))
+
+      assert {:error, :pending} =
+               perform_job(ExecuteRefund, %{refund_id: refund.id}, attempt: 10)
+
+      assert %{status: :pending} = RefundQueries.get(refund.id)
+      refund_id = refund.id
+      assert_received {:send_alert, :refund_stuck, %{refund_id: ^refund_id}}
+      refute_received {:send_alert, :refund_failed, _payload}
     end
   end
 
@@ -216,7 +274,7 @@ defmodule Tymeslot.MeetingPayments.RefundRetryKeyTest do
 
       assert create_keys() == ["tymeslot:refund:#{refund.id}:1", "tymeslot:refund:#{refund.id}:2"]
 
-      assert %{status: :succeeded, stripe_refund_id: "re_RETRY_MADE"} =
+      assert %{status: :succeeded, provider_refund_id: "re_RETRY_MADE"} =
                RefundQueries.get(refund.id)
 
       refute_enqueued(worker: SendRefundFailed)

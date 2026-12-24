@@ -21,9 +21,9 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
       Keyword.merge(
         [
           status: :paid,
-          stripe_account_id: @account,
-          stripe_payment_intent_id: "pi_BACKFILL",
-          stripe_charge_id: nil
+          provider_account_id: @account,
+          provider_payment_id: "pi_BACKFILL",
+          provider_charge_id: nil
         ],
         attrs
       )
@@ -47,7 +47,7 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
 
       assert :ok = perform_job(BackfillCharge, args(payment))
 
-      assert Repo.reload!(payment).stripe_charge_id == "ch_new"
+      assert Repo.reload!(payment).provider_charge_id == "ch_new"
 
       assert [%{path: "/v1/payment_intents/pi_BACKFILL", headers: headers, query: query}] =
                StripeStub.requests(:retrieve_payment_intent)
@@ -57,12 +57,12 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
     end
 
     test "a payment that already has a charge id makes no Stripe call" do
-      payment = paid_payment(stripe_charge_id: "ch_KNOWN")
+      payment = paid_payment(provider_charge_id: "ch_KNOWN")
 
       assert :ok = perform_job(BackfillCharge, args(payment))
 
       assert StripeStub.requests() == []
-      assert Repo.reload!(payment).stripe_charge_id == "ch_KNOWN"
+      assert Repo.reload!(payment).provider_charge_id == "ch_KNOWN"
     end
 
     test "a payment that no longer exists is discarded" do
@@ -80,7 +80,7 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
       StripeStub.stub(:retrieve_payment_intent, intent(nil))
 
       assert {:error, :charge_not_available} = perform_job(BackfillCharge, args(payment))
-      assert Repo.reload!(payment).stripe_charge_id == nil
+      assert Repo.reload!(payment).provider_charge_id == nil
     end
 
     test "a missing intent at Stripe cancels" do
@@ -97,7 +97,7 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
     end
 
     test "a charge id the row refuses cancels the job" do
-      insert(:booking_payment, stripe_charge_id: "ch_TAKEN")
+      insert(:booking_payment, provider_charge_id: "ch_TAKEN")
       payment = paid_payment()
       StripeStub.stub(:retrieve_payment_intent, intent(%{"id" => "ch_TAKEN"}))
 
@@ -107,7 +107,7 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillChargeTest do
         end)
 
       assert log =~ "could not store the charge id"
-      assert Repo.reload!(payment).stripe_charge_id == nil
+      assert Repo.reload!(payment).provider_charge_id == nil
     end
 
     test "a timeout is retried" do

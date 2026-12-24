@@ -50,7 +50,9 @@ span.tz-picker__option-flag {
   border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2xs);
+  margin-bottom: var(--space-xs);
 }
 
 .calendar-error-inline svg {

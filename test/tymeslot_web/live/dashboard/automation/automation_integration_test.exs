@@ -1,3 +1,42 @@
+# Test helper modules for feature access checking
+defmodule TymeslotWeb.Dashboard.Automation.TestAccessChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
+  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: :ok
+end
+
+defmodule TymeslotWeb.Dashboard.Automation.TestAccessCheckerAllows do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: :ok
+  def check_access(_user_id, _feature), do: :ok
+end
+
+defmodule TymeslotWeb.Dashboard.Automation.TestAccessCheckerFails do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: {:error, atom()}
+  def check_access(_user_id, _feature), do: {:error, :checker_unavailable}
+end
+
+# Minimal HTTP client stubs for test connection UI tests.
+# These avoid Mox cross-process coordination issues in LiveView tests.
+defmodule TymeslotWeb.Dashboard.Automation.TestHTTPClientSuccess do
+  @moduledoc false
+
+  @spec post(String.t(), any(), any(), any()) :: {:ok, map()}
+  def post(_url, _body, _headers, _opts), do: {:ok, %{status: 200, body: "OK"}}
+end
+
+defmodule TymeslotWeb.Dashboard.Automation.TestHTTPClientFailure do
+  @moduledoc false
+
+  @spec post(String.t(), any(), any(), any()) :: {:ok, map()}
+  def post(_url, _body, _headers, _opts), do: {:ok, %{status: 503, body: "Service Unavailable"}}
+end
+
 defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
   use TymeslotWeb.ConnCase, async: true
   use Oban.Testing, repo: Tymeslot.Repo
@@ -559,43 +598,4 @@ defmodule TymeslotWeb.Dashboard.Automation.AutomationIntegrationTest do
       "meeting_id" => meeting.id
     }
   end
-end
-
-# Test helper modules for feature access checking
-defmodule TymeslotWeb.Dashboard.Automation.TestAccessChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
-  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: :ok
-end
-
-defmodule TymeslotWeb.Dashboard.Automation.TestAccessCheckerAllows do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: :ok
-  def check_access(_user_id, _feature), do: :ok
-end
-
-defmodule TymeslotWeb.Dashboard.Automation.TestAccessCheckerFails do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: {:error, atom()}
-  def check_access(_user_id, _feature), do: {:error, :checker_unavailable}
-end
-
-# Minimal HTTP client stubs for test connection UI tests.
-# These avoid Mox cross-process coordination issues in LiveView tests.
-defmodule TymeslotWeb.Dashboard.Automation.TestHTTPClientSuccess do
-  @moduledoc false
-
-  @spec post(String.t(), any(), any(), any()) :: {:ok, map()}
-  def post(_url, _body, _headers, _opts), do: {:ok, %{status: 200, body: "OK"}}
-end
-
-defmodule TymeslotWeb.Dashboard.Automation.TestHTTPClientFailure do
-  @moduledoc false
-
-  @spec post(String.t(), any(), any(), any()) :: {:ok, map()}
-  def post(_url, _body, _headers, _opts), do: {:ok, %{status: 503, body: "Service Unavailable"}}
 end

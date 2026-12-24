@@ -26,6 +26,7 @@ defmodule TymeslotWeb.OnboardingLive.ConnectCalendarStep do
   use TymeslotWeb.Components.CoreComponents,
     only: [action_button: 1, icon: 1, info_box: 1, input: 1, loading_button: 1]
 
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias TymeslotWeb.Components.CoreComponents.Forms
   alias TymeslotWeb.Components.Dashboard.Integrations.Calendar.SharedFormComponents
   alias TymeslotWeb.Components.Icons.ProviderIcon
@@ -143,11 +144,10 @@ defmodule TymeslotWeb.OnboardingLive.ConnectCalendarStep do
     """
   end
 
-  # Switched off, or waiting for its credentials again: either way it takes
-  # no bookings until the host reconnects it.
+  # Switched off, paused by the system, or waiting for its credentials again:
+  # in each case it takes no bookings until the host reconnects it.
   defp paused?(%{is_active: false}), do: true
-  defp paused?(%{needs_reauth: true}), do: true
-  defp paused?(_calendar), do: false
+  defp paused?(calendar), do: SystemPause.awaiting_owner?(calendar)
 
   # Google, Outlook and Apple each have a tile of their own; every other
   # CalDAV-family calendar counts as the CalDAV tile's.

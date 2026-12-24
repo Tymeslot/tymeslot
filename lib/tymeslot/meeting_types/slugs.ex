@@ -14,6 +14,7 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   alias Tymeslot.BookingPages
   alias Tymeslot.MeetingTypes.GroupAccess
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
   alias Tymeslot.MeetingTypes.PaymentAccess
   alias Tymeslot.MeetingTypes.SlugRules
   alias Tymeslot.Repo
@@ -70,7 +71,7 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   def generate_random_slug(user_id) do
     taken = taken_slugs(user_id, nil)
 
-    Enum.find(Stream.repeatedly(&random_slug_token/0), fn slug ->
+    Enum.find(Stream.repeatedly(&SlugRules.random/0), fn slug ->
       not MapSet.member?(taken, slug)
     end)
   end
@@ -96,7 +97,8 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   @doc """
   Sets (or clears) a meeting type's custom booking slug.
 
-  Pass `nil` or a blank string to revert to the name-derived slug. Changing the
+  Pass `nil` or a blank string to revert to the name-derived slug, or to a
+  random one when the name gives none. Changing the
   slug invalidates any link previously shared for this type, so callers must
   confirm intent before calling this. Returns `{:error, :slug_taken}` when the
   slug collides with another of the user's meeting types or with one of their
@@ -106,11 +108,12 @@ defmodule Tymeslot.MeetingTypes.Slugs do
           {:ok, Ecto.Schema.t()} | {:error, :slug_taken | Ecto.Changeset.t()}
   def update_slug(meeting_type, slug) do
     attrs = %{slug: normalize_slug(slug)}
+    changeset = MeetingTypeSchema.slug_changeset(meeting_type, attrs)
 
     with :ok <- gate_slug_available(meeting_type.user_id, attrs, meeting_type.id) do
       Repo.transaction(fn ->
-        with :ok <- claim(meeting_type, %{meeting_type | slug: attrs.slug}),
-             {:ok, updated} <- MeetingTypeQueries.update_slug(meeting_type, attrs) do
+        with :ok <- claim(meeting_type, Changeset.apply_changes(changeset)),
+             {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
           updated
         else
           {:error, :taken_by_page} -> Repo.rollback(:slug_taken)
@@ -160,10 +163,6 @@ defmodule Tymeslot.MeetingTypes.Slugs do
   # Built at call time so it follows the caller's locale.
   defp page_clash_message,
     do: dgettext("errors", "is already the address of one of your booking pages")
-
-  defp random_slug_token do
-    8 |> :crypto.strong_rand_bytes() |> Base.encode32(case: :lower, padding: false)
-  end
 
   # Effective slugs already taken by the user's other meeting types (optionally
   # excluding one, so a type doesn't conflict with itself on update).

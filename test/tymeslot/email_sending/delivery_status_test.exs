@@ -64,7 +64,8 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
     for code <-
           ~w(authentication_failed tls_required dns_failed invalid_destination
              credentials_unavailable invalid_settings not_tested session_timeout
-             ambiguous_timeout delivery_failed) do
+             ambiguous_timeout delivery_failed reconnect_required provider_unavailable
+             sending_limit_reached) do
       assert DeliveryStatus.sanitize(code) == code
     end
 
@@ -140,6 +141,7 @@ defmodule Tymeslot.EmailSending.DeliveryStatusTest do
           {:error, :recipient_rejected},
           {:error, {:recipient_rejected, %{reason: "raw-relay-password-secret"}}},
           {:error, :rate_limited},
+          {:error, :no_free_slot},
           {:error, :circuit_open},
           {:error, :breaker_unavailable},
           {:error, :connection_unavailable},

@@ -27,12 +27,16 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
 
   alias Tymeslot.Bookings.Orchestrator
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
+  alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -61,7 +65,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -123,7 +127,7 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
       assert payment.amount_cents == 5000
       assert payment.application_fee_cents == 25
       assert payment.currency == "eur"
-      assert payment.stripe_checkout_session_id == "cs_TEST"
+      assert payment.provider_checkout_id == "cs_TEST"
 
       refute_enqueued(worker: EmailWorker)
       refute_enqueued(worker: VideoRoomWorker)
@@ -251,5 +255,162 @@ defmodule Tymeslot.Bookings.OrchestratorPaidBookingTest do
 
       assert MeetingQueries.count_awaiting_payment_for_organizer(user.id) == 0
     end
+  end
+
+  describe "submit_booking/2 telemetry" do
+    setup %{user: user, meeting_type: meeting_type} do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :submit, :stop],
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking, :cancelled]
+        ])
+
+      params = %{
+        form_data: %{
+          "name" => "Attendee",
+          "email" => "attendee@example.com",
+          "message" => ""
+        },
+        meeting_params: %{
+          date: Date.add(Date.utc_today(), 1),
+          time: "14:00",
+          duration: "30min",
+          user_timezone: "Europe/Berlin",
+          organizer_user_id: user.id,
+          meeting_type_id: meeting_type.id
+        }
+      }
+
+      %{ref: ref, params: params}
+    end
+
+    test "a booking sent to checkout is a payment_required submission, counted once paid", %{
+      ref: ref,
+      params: params
+    } do
+      payment = open_checkout(params)
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, %{duration: duration},
+                       metadata}
+
+      assert is_integer(duration)
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{submission: :new, outcome: :payment_required, reason: :none}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+
+      event = checkout_event("checkout.session.completed", payment, "paid")
+      assert :ok = CheckoutSessionCompleted.handle(event)
+      assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :one_to_one, gate: :payment}}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a checkout that expires is counted neither as created nor as cancelled", %{
+      ref: ref,
+      params: params
+    } do
+      payment = open_checkout(params)
+      event = checkout_event("checkout.session.expired", payment, "unpaid")
+
+      assert :ok = CheckoutSessionExpired.handle(event)
+
+      assert Repo.get!(MeetingSchema, payment.meeting_id).status == :expired
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "a payment landing after its checkout expired is counted once, when it books", %{
+      ref: ref,
+      params: params
+    } do
+      payment = open_checkout(params)
+
+      assert :ok =
+               CheckoutSessionExpired.handle(
+                 checkout_event("checkout.session.expired", payment, "unpaid")
+               )
+
+      assert :ok =
+               CheckoutSessionCompleted.handle(
+                 checkout_event("checkout.session.completed", payment, "paid")
+               )
+
+      assert Repo.get!(MeetingSchema, payment.meeting_id).status == :confirmed
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :one_to_one, gate: :payment}}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a host who cannot accept charges is a failed submission, counted as nothing", %{
+      ref: ref,
+      user: user,
+      params: params
+    } do
+      ConnectAccountRetirement.disconnect(user)
+
+      assert {:error, :payments_unavailable} = Orchestrator.submit_booking(params)
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{submission: :new, outcome: :failed, reason: :payments_unavailable}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a checkout that cannot be opened is a failed submission, counted as nothing", %{
+      ref: ref,
+      params: params
+    } do
+      StripeStub.expect(:create_checkout_session, 1, {:error_fixture, "api_error"})
+
+      assert {:error, :checkout_failed} = Orchestrator.submit_booking(params)
+
+      assert_received {[:tymeslot, :booking, :submit, :stop], ^ref, _measurements, metadata}
+
+      assert Map.delete(metadata, :telemetry_span_context) ==
+               %{submission: :new, outcome: :failed, reason: :checkout_failed}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+  end
+
+  # Submits the booking as far as its open checkout, and returns its payment.
+  defp open_checkout(params) do
+    StripeStub.expect(:create_checkout_session, 1, fn _request ->
+      StripeFixtures.object("checkout_session_payment", %{
+        "id" => "cs_TEST",
+        "url" => "https://checkout.stripe.com/cs_TEST"
+      })
+    end)
+
+    assert {:ok, :payment_required, %{meeting: meeting}} = Orchestrator.submit_booking(params)
+    Repo.get_by!(BookingPaymentSchema, meeting_id: meeting.id)
+  end
+
+  defp checkout_event(type, payment, payment_status) do
+    %{
+      "id" => "evt_#{type}",
+      "account" => "acct_HOST",
+      "type" => type,
+      "data" => %{
+        "object" => %{
+          "id" => payment.provider_checkout_id,
+          "client_reference_id" => payment.meeting_id,
+          "payment_intent" => "pi_TEST",
+          "payment_status" => payment_status,
+          "amount_total" => payment.amount_cents,
+          "currency" => payment.currency
+        }
+      }
+    }
   end
 end

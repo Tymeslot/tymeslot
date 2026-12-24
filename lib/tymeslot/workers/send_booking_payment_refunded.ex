@@ -18,7 +18,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   queue.
 
   The email names the refunds made at Stripe
-  (`MeetingPayments.stripe_refunded_cents/1`), never what a lost dispute
+  (`MeetingPayments.refunds_made_cents/1`), never what a lost dispute
   took back: the attendee's bank has told them about the chargeback, and
   a payment that only a dispute repaid sends nothing.
 
@@ -55,8 +55,8 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.Meetings.BookingTitle
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Repo
-  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -72,7 +72,10 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_booking_payment_refunded", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
     case BookingPayments.get_payment(booking_payment_id) do
       nil ->
         Logger.warning("Refund email skipped — booking_payment not found",
@@ -82,7 +85,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         {:discard, @payment_gone}
 
       %BookingPaymentSchema{} = payment ->
-        if MeetingPayments.stripe_refunded_cents(payment) > 0 do
+        if MeetingPayments.refunds_made_cents(payment) > 0 do
           send_email(payment, job)
         else
           Logger.info("Refund email skipped — no refund recorded on booking_payment",
@@ -94,7 +97,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
     end
   end
 
-  def perform(%Oban.Job{args: args}) do
+  defp run(%Oban.Job{args: args}) do
     Logger.error("SendBookingPaymentRefunded missing booking_payment_id",
       args: LogFormat.reason(args)
     )
@@ -116,9 +119,8 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         {:discard, "missing attendee_email"}
 
       {:error, reason} ->
-        TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed",
-          booking_payment_id: payment.id,
-          executions: SnoozePolicy.executions(job)
+        TransactionalEmailDelivery.handle_failure(reason, "Refund sender resolution failed", job,
+          booking_payment_id: payment.id
         )
     end
   end
@@ -157,7 +159,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   defp build_context(%BookingPaymentSchema{} = payment) do
     # A series payment is named after its first session.
     meeting = payment |> BookingPayments.meetings_for_payment() |> List.first()
-    refunded = MeetingPayments.stripe_refunded_cents(payment)
+    refunded = MeetingPayments.refunds_made_cents(payment)
     locale = booker_locale(payment, meeting)
 
     context = %RefundContext{

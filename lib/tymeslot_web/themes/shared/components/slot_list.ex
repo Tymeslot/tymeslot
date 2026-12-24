@@ -41,6 +41,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
   use Phoenix.Component
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias Tymeslot.Themes.Catalog
   alias TymeslotWeb.Components.MeetingUtils
   alias TymeslotWeb.Themes.Shared.Components.SeatBadge
@@ -144,7 +146,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.SlotList do
             <% end %>
           <% @calendar_error -> %>
             <%= if @error == [] do %>
-              <div class="slot-list__error">{@calendar_error}</div>
+              <div class="slot-list__error">
+                {@calendar_error}
+                <.retry_availability target={@target} message={@calendar_error} />
+              </div>
             <% else %>
               {render_slot(@error, @calendar_error)}
             <% end %>

@@ -13,6 +13,9 @@ defmodule Tymeslot.Test.SuiteConfig do
   alias Tymeslot.Test.HtmlFailureFormatter
   alias Tymeslot.Test.LogCapture
 
+  # See `separate_job_ids!/0`.
+  @first_enqueued_job_id 1_000_000_000_000
+
   # Slow/external suites are opt-in — run them explicitly with `--include`
   # (or `--only`), e.g. `mix test --only e2e`.
   @default_exclude_tags [
@@ -209,6 +212,27 @@ defmodule Tymeslot.Test.SuiteConfig do
   @spec discard_committed_jobs!() :: :ok
   def discard_committed_jobs! do
     {_count, _rows} = Repo.delete_all(Job)
+    :ok
+  end
+
+  @doc """
+  Starts the ids of enqueued Oban jobs far above any id
+  `Oban.Testing.perform_job/3` makes up.
+
+  A performed job has no row, only an id from `System.unique_integer/1`. That
+  counter and the table's sequence cover the same small numbers, so without
+  the gap a worker that rereads its own row by id
+  (`Tymeslot.Workers.SyncRequest.rerun_if_requested/2`) now and then finds
+  another job's. The sequence never moves back, so concurrent runs on one
+  database are safe.
+  """
+  @spec separate_job_ids!() :: :ok
+  def separate_job_ids! do
+    Repo.query!(
+      "SELECT setval('oban_jobs_id_seq', GREATEST(last_value, $1)) FROM oban_jobs_id_seq",
+      [@first_enqueued_job_id]
+    )
+
     :ok
   end
 

@@ -280,7 +280,7 @@ defmodule TymeslotWeb.Live.Scheduling.OwnerPreviewBookingTest do
       "name" => "Preview Booker",
       "email" => email,
       "message" => "",
-      "website" => ""
+      "feedback" => ""
     }
 
     view

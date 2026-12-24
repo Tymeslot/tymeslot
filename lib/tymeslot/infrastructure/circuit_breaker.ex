@@ -36,6 +36,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   require Logger
   alias Tymeslot.Infrastructure.BreakerOutcome
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Metrics
 
@@ -100,7 +101,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       :half_open_started_at,
       :incident_started_at,
       :idle_timeout,
-      :owner_ref
+      :owner_ref,
+      labels: %{}
     ]
   end
 
@@ -119,6 +121,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   - `:owner` - a process whose exit stops the breaker and drops its persisted
     snapshot, for a breaker that only serves that process (a test's own, see
     `Tymeslot.Integrations.Shared.ProviderBreakers`).
+  - `:labels` - `kind` and `provider` atoms (both `:other` by default) that
+    every `state_change` event of this breaker carries, so a dashboard can say
+    what the breaker guards without the breaker's name, which can hold a host.
   """
   @spec start_link(keyword()) :: GenServer.on_start()
   def start_link(opts) do
@@ -126,8 +131,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     config = Keyword.get(opts, :config, %{})
     idle_timeout = Keyword.get(opts, :idle_timeout, :infinity)
     owner = Keyword.get(opts, :owner)
+    labels = opts |> Keyword.get(:labels, []) |> Map.new()
 
-    GenServer.start_link(__MODULE__, {name, config, idle_timeout, owner}, name: name)
+    GenServer.start_link(__MODULE__, {name, config, idle_timeout, owner, labels}, name: name)
   end
 
   @doc """
@@ -184,7 +190,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   catch
     kind, reason ->
       Logger.error("Circuit breaker caught a non-local exit",
-        name: breaker_name,
+        name: HostLabel.process_name(breaker_name),
         kind: kind,
         reason: LogFormat.reason(reason)
       )
@@ -228,7 +234,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   # Server Callbacks
 
   @impl GenServer
-  def init({name, user_config, idle_timeout, owner}) do
+  def init({name, user_config, idle_timeout, owner, labels}) do
     config = Map.merge(@default_config, user_config)
 
     base_state = %State{
@@ -245,7 +251,8 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       half_open_started_at: nil,
       incident_started_at: nil,
       idle_timeout: idle_timeout,
-      owner_ref: owner && Process.monitor(owner)
+      owner_ref: owner && Process.monitor(owner),
+      labels: Map.take(labels, [:kind, :provider])
     }
 
     state = restore_state(name, base_state)
@@ -286,7 +293,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   @impl GenServer
   def handle_cast(:reset, state) do
-    Logger.info("Circuit breaker reset", name: state.name)
+    Logger.debug("Circuit breaker reset", name: HostLabel.process_name(state.name))
 
     new_state = %{
       state
@@ -319,8 +326,11 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
         {:allow, maybe_reset_window(state, now)}
 
       :half_open ->
-        Logger.info("Circuit breaker transitioning to half-open", name: state.name)
-        Metrics.track_circuit_breaker_state(state.name, :open, :half_open)
+        Logger.info("Circuit breaker transitioning to half-open",
+          name: HostLabel.process_name(state.name)
+        )
+
+        track_state(state, :open, :half_open)
         {:allow, %{start_half_open_round(state, now) | status: :half_open}}
 
       :probe ->
@@ -331,7 +341,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
       # again.
       :new_round ->
         Logger.warning("Circuit breaker half-open round stalled, probing again",
-          name: state.name
+          name: HostLabel.process_name(state.name)
         )
 
         {:allow, start_half_open_round(state, now)}
@@ -388,13 +398,13 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
     if new_state.failure_count >= new_state.config.failure_threshold do
       Logger.error("Circuit breaker opening - threshold exceeded",
-        name: state.name,
+        name: HostLabel.process_name(state.name),
         failures: new_state.failure_count,
         threshold: new_state.config.failure_threshold
       )
 
       new_state = %{new_state | incident_started_at: DateTime.utc_now()}
-      Metrics.track_circuit_breaker_state(state.name, :closed, :open, opening_detail(new_state))
+      track_state(state, :closed, :open, opening_detail(new_state))
 
       %{new_state | status: :open, last_failure_time: now}
     else
@@ -406,8 +416,11 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     successes = state.half_open_successes + 1
 
     if successes >= state.config.half_open_requests do
-      Logger.info("Circuit breaker closing - successful recovery", name: state.name)
-      Metrics.track_circuit_breaker_state(state.name, :half_open, :closed)
+      Logger.info("Circuit breaker closing - successful recovery",
+        name: HostLabel.process_name(state.name)
+      )
+
+      track_state(state, :half_open, :closed)
 
       %{
         state
@@ -427,10 +440,10 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   defp record_outcome(:failure, %State{status: :half_open} = state) do
     Logger.warning("Circuit breaker returning to open - half-open test failed",
-      name: state.name
+      name: HostLabel.process_name(state.name)
     )
 
-    Metrics.track_circuit_breaker_state(state.name, :half_open, :open, opening_detail(state))
+    track_state(state, :half_open, :open, opening_detail(state))
 
     %{
       state
@@ -445,6 +458,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
   # A probe granted before the circuit re-opened, reporting in afterwards. The
   # transition it would have caused has already happened.
   defp record_outcome(_outcome, %State{status: :open} = state), do: state
+
+  defp track_state(%State{name: name, labels: labels}, old_state, new_state, detail \\ %{}),
+    do: Metrics.track_circuit_breaker_state(name, old_state, new_state, Map.merge(detail, labels))
 
   # Why the last failing call failed, kept so that the alert raised when the
   # circuit opens can say what the provider was doing. Summarised in the
@@ -576,7 +592,9 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
 
   @impl GenServer
   def handle_info(:timeout, state) do
-    Logger.info("Circuit breaker stopping due to inactivity", name: state.name)
+    Logger.info("Circuit breaker stopping due to inactivity",
+      name: HostLabel.process_name(state.name)
+    )
 
     # Only reachable when this breaker was started with a finite
     # `:idle_timeout` (the dynamically started per-host breakers). `restart:
@@ -599,7 +617,7 @@ defmodule Tymeslot.Infrastructure.CircuitBreaker do
     # No reply is routed here, because protected work runs in the caller; a
     # stray message must not take the breaker down.
     Logger.debug("Circuit breaker received unexpected message",
-      name: state.name,
+      name: HostLabel.process_name(state.name),
       message: LogFormat.reason(msg)
     )
 

@@ -117,7 +117,6 @@ defmodule Tymeslot.Infrastructure.Logging.MetadataRedactor do
     ip_address
     client_ip
     remote_ip
-    signup_ip
     x-forwarded-for
     x_forwarded_for
     x-real-ip

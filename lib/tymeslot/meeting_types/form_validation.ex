@@ -5,8 +5,9 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   Two different questions, both of which must be answered server-side because
   the form can be forged:
 
-    * **May this host make this change?** Custom questions, group bookings
-      and paid meeting types sit behind feature flags. Core's default checker allows everything,
+    * **May this host make this change?** Custom questions, group bookings,
+      series, the redirect after booking and paid meeting types sit behind
+      feature flags. Core's default checker allows everything,
       so self-hosters are unaffected; the managed overlay narrows them.
 
     * **Do the referenced records exist, still work, and belong to this host?**
@@ -35,6 +36,9 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingTypes.LocationKind
+  alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.MeetingTypes.RedirectAccess
+  alias Tymeslot.MeetingTypes.RedirectUrl
   alias Tymeslot.MeetingTypes.SeriesAccess
   alias Tymeslot.Profiles
   alias Tymeslot.Utils.UriUtils
@@ -55,6 +59,7 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
           | :custom_questions_not_allowed
           | :group_bookings_not_allowed
           | :recurring_bookings_not_allowed
+          | :booking_redirect_not_allowed
           | :meeting_payments_not_allowed
           | :meeting_payments_disabled
           | atom()
@@ -62,15 +67,18 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   @doc """
   Runs every precondition against the attributes about to be written.
 
-  `current_max_participants` is the participant limit stored before this
-  write: 1 when creating. Only a write raising the limit above both it and 1
-  needs group-bookings access.
+  `current` is the meeting type as stored before this write, `nil` when
+  creating: a gated feature it already uses may be kept without access, so
+  only a write that turns one on, or extends it, needs the access.
   """
-  @spec check(integer(), map(), pos_integer(), atom() | nil) :: :ok | {:error, error()}
-  def check(user_id, attrs, current_max_participants \\ 1, current_series_mode \\ nil) do
+  @spec check(integer(), map(), MeetingTypeSchema.t() | nil) :: :ok | {:error, error()}
+  def check(user_id, attrs, current \\ nil) do
+    current = current || %MeetingTypeSchema{}
+
     with :ok <- gate_custom_fields(user_id, attrs),
-         :ok <- gate_group_bookings(user_id, attrs, current_max_participants),
-         :ok <- gate_series(user_id, attrs, current_series_mode),
+         :ok <- gate_group_bookings(user_id, attrs, current.max_participants || 1),
+         :ok <- gate_series(user_id, attrs, current.series_mode),
+         :ok <- gate_redirect(user_id, attrs, current),
          :ok <- gate_payment(user_id, attrs),
          :ok <- validate_availability_schedule(attrs, user_id),
          :ok <- validate_video_integration(attrs, user_id),
@@ -254,8 +262,11 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
 
   # Switching a series on needs access; changing the settings of a series that
   # is already on, or switching it off, never does, so a host who lost access
-  # keeps what they set up.
-  defp gate_series(user_id, %{series_mode: mode}, nil) when mode != nil do
+  # keeps what they set up. A package is a way to book a group type's dates,
+  # which group bookings already gates, so it never needs this access, and
+  # turning one into a recurring or flexible series is switching a series on.
+  defp gate_series(user_id, %{series_mode: mode}, current)
+       when mode not in [nil, :package] and current in [nil, :package] do
     case Features.check_access(user_id, SeriesAccess.feature()) do
       :ok -> :ok
       {:error, :feature_access_checker_failed} = error -> error
@@ -264,6 +275,32 @@ defmodule Tymeslot.MeetingTypes.FormValidation do
   end
 
   defp gate_series(_user_id, _attrs, _current), do: :ok
+
+  # Setting or changing the redirect address, or starting to pass the
+  # booking's details on, needs access; keeping what is stored, clearing the
+  # address or passing less never does, as for a series.
+  defp gate_redirect(user_id, attrs, current) do
+    if new_redirect_url?(attrs, current) or starts_passing_details?(attrs, current) do
+      case Features.check_access(user_id, RedirectAccess.feature()) do
+        :ok -> :ok
+        {:error, :feature_access_checker_failed} = error -> error
+        {:error, _denied} -> {:error, :booking_redirect_not_allowed}
+      end
+    else
+      :ok
+    end
+  end
+
+  # The address arrives as typed, so it is compared in its stored form.
+  defp new_redirect_url?(%{redirect_url: url}, current) when is_binary(url),
+    do: RedirectUrl.check(url) not in [{:ok, nil}, {:ok, current.redirect_url}]
+
+  defp new_redirect_url?(_attrs, _current), do: false
+
+  defp starts_passing_details?(%{redirect_pass_details: true}, current),
+    do: current.redirect_pass_details != true
+
+  defp starts_passing_details?(_attrs, _current), do: false
 
   # Mirrors `Features.meeting_payments_allowed?/1`'s yes/no decision
   # (`:stripe_required` counts as allowed: the host has the plan but no

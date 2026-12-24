@@ -24,6 +24,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Profiles.ProfileSchema
   alias Tymeslot.Security.{RateLimiter, SecurityLogger}
 
   @type provider :: Providers.provider()
@@ -56,6 +57,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
           | :invalid_email
           | :disposable_email
           | :terms_not_accepted
+          | :name_too_long
           | :email_already_taken
           | Ecto.Changeset.t()
           | term()
@@ -123,7 +125,7 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   @spec admit(map(), provider(), keyword()) :: admission()
   def admit(%{verified_at: nil} = user, provider, opts) do
     delivery =
-      case Verification.send_verification_email(user, opts[:ip]) do
+      case Verification.send_verification_email(user, opts) do
         {:ok, _user} -> :sent
         {:error, :rate_limited, _message} -> :rate_limited
         {:error, _reason} -> :failed
@@ -132,7 +134,11 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     audit(
       provider,
       false,
-      %{email: Map.get(user, :email), error_reason: "email_not_verified"},
+      %{
+        user_id: Map.get(user, :id),
+        email: Map.get(user, :email),
+        error_reason: "email_not_verified"
+      },
       opts
     )
 
@@ -181,14 +187,53 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   defp oauth_limit(:completion, ip), do: RateLimiter.check(:oauth_completion, ip)
 
   @doc """
-  Finishes a social sign-up from its emailed confirmation link: creates the
-  account, verified, and returns it for signing in; see
-  `Tymeslot.Auth.OAuth.SignupConfirmation.confirm/2`. `opts` carries the
-  client, recorded on the registration broadcast.
+  What the reader of a social sign-up's emailed link must do to finish it;
+  see `Tymeslot.Auth.OAuth.SignupConfirmation.next_step/2`. `opts` carries the
+  id of their `:browser`.
+  """
+  @spec signup_next_step(String.t(), keyword()) ::
+          {:ok, provider(), :confirm | :sign_in} | {:error, :invalid_link}
+  def signup_next_step(token, opts), do: SignupConfirmation.next_step(token, opts[:browser])
+
+  @doc """
+  Finishes a social sign-up from its emailed link in the browser it was
+  started in: creates the account, verified, and returns it for signing in.
+  Any other browser is `{:error, :not_holder}`; see
+  `Tymeslot.Auth.OAuth.SignupConfirmation.confirm/3`. `opts` carries the
+  client, recorded on the registration broadcast, and the id of its
+  `:browser`.
   """
   @spec confirm_signup(String.t(), keyword()) ::
-          {:ok, provider(), map()} | {:error, :invalid_link}
-  def confirm_signup(token, opts), do: SignupConfirmation.confirm(token, signup_metadata(opts))
+          {:ok, provider(), map()} | {:error, :invalid_link | :not_holder}
+  def confirm_signup(token, opts),
+    do: SignupConfirmation.confirm(token, {:browser, opts[:browser]}, signup_metadata(opts))
+
+  @doc """
+  As `confirm_signup/2`, in any browser, for a reader who has just signed in
+  with the provider again: exchanges the callback's code and finishes the
+  sign-up only if it was started with that very identity. Refusals are
+  audited.
+  """
+  @spec confirm_signup_with_provider(
+          String.t(),
+          provider(),
+          String.t(),
+          String.t(),
+          String.t(),
+          keyword()
+        ) ::
+          {:ok, provider(), map()}
+          | {:error, :invalid_link | :not_holder | :oauth_error | :general_error}
+  def confirm_signup_with_provider(token, provider, code, code_verifier, callback_url, opts) do
+    with {:ok, identity} <- identify(provider, code, code_verifier, callback_url, opts) do
+      holder = {:identity, provider, identity.provider_uid}
+
+      with {:error, reason} <- SignupConfirmation.confirm(token, holder, signup_metadata(opts)) do
+        audit(provider, false, %{error_reason: "signup_#{reason}"}, opts)
+        {:error, reason}
+      end
+    end
+  end
 
   # The registration broadcast's metadata for a social sign-up by the client
   # in `opts`. `terms_accepted` is added where the account is created.
@@ -248,11 +293,17 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     %{
       provider: to_string(provider),
       email: identity.email || "",
-      name: identity.name || "",
+      name: fit_name(identity.name || ""),
       email_from_provider: identity.email_from_provider == true,
       provider_uid: identity.provider_uid,
       created_at: DateTime.to_unix(Clock.utc_now())
     }
+  end
+
+  # The visitor cannot correct the provider's name on the form, so one too long
+  # to store is cut rather than refused.
+  defp fit_name(name) do
+    name |> String.codepoints() |> Enum.take(ProfileSchema.full_name_max_length()) |> Enum.join()
   end
 
   @doc """
@@ -275,7 +326,9 @@ defmodule Tymeslot.Auth.SocialAuthentication do
   `opts` carries the client (`:ip`, `:user_agent`); a created account's
   registration broadcast records it, with the source and whether the terms
   were accepted. Its `:detected_locale`, the language the visitor's browser or
-  session asked for, is recorded on the account.
+  session asked for, is recorded on the account. Its `:browser` is the id of
+  the browser an emailed link finishes the sign-up in
+  (`Tymeslot.Auth.SignupBrowser`).
   """
   @spec complete_registration(map() | nil, map(), keyword()) ::
           {:ok, provider(), map(), :created | :existing}
@@ -293,15 +346,18 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
       case UserRegistration.find_existing_user(provider, oauth_data) do
         {:ok, user} -> {:ok, provider, user, :existing}
-        {:error, _not_found_or_taken} -> register(provider, oauth_data, params, metadata)
+        {:error, _not_found_or_taken} -> register(provider, oauth_data, params, metadata, opts)
       end
     end
   end
 
-  defp register(provider, oauth_data, params, metadata) do
+  defp register(provider, oauth_data, params, metadata, opts) do
     metadata = Map.put(metadata, :terms_accepted, oauth_data.terms_accepted)
 
-    with :ok <- UserRegistration.validate_completion_data(oauth_data) do
+    profile_params = profile_params(params)
+
+    with :ok <- UserRegistration.validate_completion_data(oauth_data),
+         :ok <- check_name_length(profile_params) do
       case taken_account(oauth_data) do
         {:typed, existing} ->
           {:ok, provider, :check_email,
@@ -309,13 +365,13 @@ defmodule Tymeslot.Auth.SocialAuthentication do
 
         :typed_free ->
           {:ok, provider, :check_email,
-           SignupConfirmation.request(provider, oauth_data, profile_params(params), metadata[:ip])}
+           SignupConfirmation.request(provider, oauth_data, profile_params, opts)}
 
         {:vouched, _existing} ->
           {:error, :email_already_taken}
 
         :vouched_free ->
-          create(provider, oauth_data, params, metadata)
+          create(provider, oauth_data, profile_params, metadata)
       end
     end
   end
@@ -335,9 +391,9 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     end
   end
 
-  defp create(provider, oauth_data, params, metadata) do
+  defp create(provider, oauth_data, profile_params, metadata) do
     with {:ok, user} <-
-           UserRegistration.create_oauth_user(provider, oauth_data, profile_params(params),
+           UserRegistration.create_oauth_user(provider, oauth_data, profile_params,
              metadata: metadata
            ) do
       {:ok, provider, user, :created}
@@ -385,7 +441,20 @@ defmodule Tymeslot.Auth.SocialAuthentication do
     }
   end
 
-  defp profile_params(params), do: %{full_name: get_in(params, ["profile", "full_name"])}
+  defp profile_params(%{"profile" => %{"full_name" => name}}) when is_binary(name),
+    do: %{full_name: String.trim(name)}
+
+  defp profile_params(_no_name), do: %{full_name: nil}
+
+  # Checked while the form can still show the error: past this point the name
+  # travels in an emailed link's token, whose refusal could not name the cause.
+  defp check_name_length(%{full_name: name}) when is_binary(name) do
+    if length(String.codepoints(name)) <= ProfileSchema.full_name_max_length(),
+      do: :ok,
+      else: {:error, :name_too_long}
+  end
+
+  defp check_name_length(_no_name), do: :ok
 
   defp user_queries_module do
     Config.user_queries_module()

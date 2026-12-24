@@ -18,7 +18,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.FailAndExpire
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionAsyncPaymentFailed
   alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.SeatHoldSchema
@@ -46,8 +46,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
     insert(:booking_payment, %{
       meeting_id: meeting.id,
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_TEST",
       amount_cents: 5000,
       refunded_amount_cents: 0,
       application_fee_cents: 0,
@@ -95,21 +95,17 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
       insert(:booking_payment,
         meeting_id: meeting.id,
-        stripe_account_id: "acct_TEST",
+        provider_account_id: "acct_TEST",
         status: :pending,
         paid_at: nil
       )
 
       assert :ok =
-               FailAndExpire.handle(
-                 %{
-                   "id" => "evt_async_failed",
-                   "account" => "acct_TEST",
-                   "data" => %{"object" => %{"client_reference_id" => meeting.id}}
-                 },
-                 "checkout.session.async_payment_failed",
-                 :async_payment_failed
-               )
+               CheckoutSessionAsyncPaymentFailed.handle(%{
+                 "id" => "evt_async_failed",
+                 "account" => "acct_TEST",
+                 "data" => %{"object" => %{"client_reference_id" => meeting.id}}
+               })
 
       assert outcome(meeting) == :failed
     end
@@ -217,6 +213,47 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
 
       assert outcome(meeting) == :expired
     end
+
+    test "a payment refused once it came is too late, a held request's included" do
+      now = DateTime.utc_now(:second)
+
+      for attrs <- [%{}, %{approval_requested_at: DateTime.add(now, -1, :hour)}] do
+        meeting = insert(:meeting, Map.put(attrs, :status, :expired))
+        insert(:booking_payment, meeting_id: meeting.id, status: :refunded, paid_at: now)
+
+        assert outcome(meeting) == :too_late
+      end
+    end
+
+    test "a payment that came after its booking was cancelled is too late" do
+      now = DateTime.utc_now(:second)
+
+      meeting =
+        insert(:meeting, status: :cancelled, cancelled_at: DateTime.add(now, -1, :minute))
+
+      insert(:booking_payment, meeting_id: meeting.id, status: :paid, paid_at: now)
+
+      assert outcome(meeting) == :too_late
+    end
+
+    # It was booked and paid for first, and nothing refunds it by itself.
+    test "a confirmed booking whose reschedule request lapsed is not too late" do
+      now = DateTime.utc_now(:second)
+
+      meeting =
+        insert(:meeting,
+          status: :expired,
+          reschedule_requested_at: DateTime.add(now, -8, :day)
+        )
+
+      insert(:booking_payment,
+        meeting_id: meeting.id,
+        status: :paid,
+        paid_at: DateTime.add(now, -9, :day)
+      )
+
+      assert outcome(meeting) == :cancelled
+    end
   end
 
   # A seat's outcome is its hold's: the shared meeting says nothing about
@@ -266,10 +303,13 @@ defmodule Tymeslot.MeetingPayments.CheckoutOutcomeTest do
              }) == :failed
     end
 
-    # Its payment came after the hold had gone and found no room: refunded.
-    test "a released hold whose payment completed late is expired" do
-      assert seat_outcome(%{status: :released, released_reason: :expired}, paid()) == :expired
-      assert seat_outcome(%{status: :released, released_reason: :failed}, paid()) == :expired
+    # Released by the refusal of its payment (`:failed`), or before it came.
+    test "a released hold that was paid for is too late" do
+      assert seat_outcome(%{status: :released, released_reason: :failed}, paid()) == :too_late
+      assert seat_outcome(%{status: :released, released_reason: :expired}, paid()) == :too_late
+
+      assert seat_outcome(%{status: :released, released_reason: :meeting_cancelled}, paid()) ==
+               :too_late
     end
 
     test "any other release is expired" do

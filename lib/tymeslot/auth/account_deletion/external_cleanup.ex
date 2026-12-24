@@ -7,10 +7,11 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanup do
     * calendars: stop Google push channels, delete Microsoft Graph
       subscriptions, revoke Google grants;
     * video: revoke Google Meet and Zoom grants;
+    * email sending: revoke the grant of a connected Google account;
     * Slack: revoke bot tokens;
     * payments: expire pending Stripe Checkout sessions and close the
-      Connect account record (`MeetingPayments.disconnect/1`, which sends no
-      email or webhook).
+      Connect account record (`MeetingPayments.disconnect/2`, which sends no
+      email or webhook, and is not counted as the host disconnecting).
 
   Calendar events and video rooms of future meetings are deliberately left
   alone: the meeting may still take place between host and guest. Each step
@@ -19,6 +20,7 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanup do
   """
 
   alias Tymeslot.Auth.UserSchema
+  alias Tymeslot.EmailSending
   alias Tymeslot.Infrastructure.BestEffort
   alias Tymeslot.Integrations.Calendar.AccountCleanup, as: CalendarCleanup
   alias Tymeslot.Integrations.Video.AccountCleanup, as: VideoCleanup
@@ -30,8 +32,9 @@ defmodule Tymeslot.Auth.AccountDeletion.ExternalCleanup do
     steps = [
       calendars: fn -> CalendarCleanup.run(user_id) end,
       video: fn -> VideoCleanup.run(user_id) end,
+      email_sending: fn -> EmailSending.revoke_grant_for_deleted_account(user_id) end,
       slack: fn -> Slack.revoke_tokens_for_user(user_id) end,
-      payments: fn -> MeetingPayments.disconnect(%{id: user_id}) end
+      payments: fn -> MeetingPayments.disconnect(%{id: user_id}, report: false) end
     ]
 
     Enum.each(steps, fn {step, fun} -> run_step(step, user_id, fun) end)

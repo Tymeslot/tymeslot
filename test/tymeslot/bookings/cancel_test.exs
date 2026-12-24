@@ -18,7 +18,6 @@ defmodule Tymeslot.Bookings.CancelTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
-  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SendBookingPaymentRefunded
@@ -36,31 +35,6 @@ defmodule Tymeslot.Bookings.CancelTest do
 
   # A grant without the update scope; the factory's Zoom holds all three.
   @zoom_scope "meeting:write:meeting meeting:delete:meeting"
-
-  describe "telemetry" do
-    test "counts a cancellation once it has committed" do
-      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
-      %{user: user} = create_user_with_profile()
-      meeting = insert_meeting_for_user(user, %{start_offset: 3600, duration: 3600})
-
-      assert {:ok, _cancelled} = Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
-
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-    end
-
-    test "does not count a meeting that was already cancelled" do
-      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
-      %{user: user} = create_user_with_profile()
-
-      meeting =
-        insert_meeting_for_user(user, %{status: :cancelled, start_offset: 3600, duration: 3600})
-
-      assert {:error, :already_cancelled} =
-               Cancel.execute(Repo.get_by!(MeetingSchema, uid: meeting.uid))
-
-      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
-    end
-  end
 
   describe "execute/1 with meeting UID" do
     test "successfully cancels a future meeting" do
@@ -249,7 +223,7 @@ defmodule Tymeslot.Bookings.CancelTest do
       payment = BookingPaymentQueries.by_meeting_id(meeting.id)
 
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == payment.stripe_charge_id
+        assert request.form["charge"] == payment.provider_charge_id
         assert request.form["amount"] == "5000"
         StripeStubResponses.refund(request, "re_withdrawn")
       end)
@@ -390,7 +364,7 @@ defmodule Tymeslot.Bookings.CancelTest do
       payment = BookingPaymentQueries.by_meeting_id(meeting.id)
 
       StripeStub.expect(:create_refund, 1, fn request ->
-        assert request.form["charge"] == payment.stripe_charge_id
+        assert request.form["charge"] == payment.provider_charge_id
         assert request.form["amount"] == "5000"
         StripeStubResponses.refund(request, "re_external")
       end)
@@ -610,8 +584,8 @@ defmodule Tymeslot.Bookings.CancelTest do
 
     insert(:booking_payment, %{
       meeting_id: meeting.id,
-      stripe_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_TEST_#{System.unique_integer([:positive])}",
+      provider_account_id: "acct_TEST",
       amount_cents: 5000,
       refunded_amount_cents: 0,
       application_fee_cents: 0,

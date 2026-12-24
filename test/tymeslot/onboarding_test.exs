@@ -11,6 +11,7 @@ defmodule Tymeslot.OnboardingTest do
   alias Tymeslot.Availability.Schedules
   alias Tymeslot.Availability.WeeklySchedule
   alias Tymeslot.Onboarding
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
 
   describe "get_or_create_profile/1" do
@@ -349,6 +350,54 @@ defmodule Tymeslot.OnboardingTest do
 
       {:ok, second} = Onboarding.dismiss_dashboard_setup(first)
       assert second.dashboard_setup_dismissed_at == first.dashboard_setup_dismissed_at
+    end
+  end
+
+  describe "dashboard setup telemetry" do
+    @dashboard_setup [:tymeslot, :onboarding, :dashboard_setup]
+
+    test "the tour is counted once, when it is first seen" do
+      ref = TelemetryCapture.attach([@dashboard_setup])
+      user = insert(:user, dashboard_tour_seen_at: nil)
+
+      {:ok, seen} = Onboarding.mark_dashboard_tour_seen(user)
+      assert_received {@dashboard_setup, ^ref, %{count: 1}, %{item: :tour, action: :seen}}
+
+      {:ok, _again} = Onboarding.mark_dashboard_tour_seen(seen)
+      refute_received {@dashboard_setup, ^ref, _measurements, _metadata}
+    end
+
+    test "a checklist item is counted as ticked, then as unticked" do
+      ref = TelemetryCapture.attach([@dashboard_setup])
+      user = insert(:user)
+
+      {:ok, ticked} = Onboarding.toggle_dashboard_setup_item(user, "avatar")
+      assert_received {@dashboard_setup, ^ref, %{count: 1}, %{item: "avatar", action: :ticked}}
+
+      {:ok, _unticked} = Onboarding.toggle_dashboard_setup_item(ticked, "avatar")
+      assert_received {@dashboard_setup, ^ref, %{count: 1}, %{item: "avatar", action: :unticked}}
+    end
+
+    test "an item that is not ticked by hand counts nothing" do
+      ref = TelemetryCapture.attach([@dashboard_setup])
+
+      assert {:error, :unknown_item} =
+               Onboarding.toggle_dashboard_setup_item(insert(:user), "calendar")
+
+      refute_received {@dashboard_setup, ^ref, _measurements, _metadata}
+    end
+
+    test "dismissing the checklist is counted once" do
+      ref = TelemetryCapture.attach([@dashboard_setup])
+      user = insert(:user, dashboard_setup_dismissed_at: nil)
+
+      {:ok, dismissed} = Onboarding.dismiss_dashboard_setup(user)
+
+      assert_received {@dashboard_setup, ^ref, %{count: 1},
+                       %{item: :checklist, action: :dismissed}}
+
+      {:ok, _again} = Onboarding.dismiss_dashboard_setup(dismissed)
+      refute_received {@dashboard_setup, ^ref, _measurements, _metadata}
     end
   end
 end

@@ -511,3 +511,8 @@ msgstr "Server odmítl API klíč. Upravte tuto integraci a zadejte nový API kl
 #, elixir-autogen, elixir-format
 msgid "Microsoft does not grant personal accounts the permission for shared calendars. Your calendar stays connected as before."
 msgstr "Microsoft neuděluje osobním účtům oprávnění ke sdíleným kalendářům. Váš kalendář zůstává připojený jako dosud."
+
+#: lib/tymeslot_web/live/dashboard/integrations_hub_component.ex
+#, elixir-autogen, elixir-format
+msgid "%{name} is paused after repeated failures."
+msgstr "Integrace %{name} je po opakovaných chybách pozastavena."

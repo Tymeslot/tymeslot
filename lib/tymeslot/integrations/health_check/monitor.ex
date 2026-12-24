@@ -141,8 +141,10 @@ defmodule Tymeslot.Integrations.HealthCheck.Monitor do
   Infomaniak did, 500ing every incremental REPORT for a CalDAV integration for
   eleven days while the collection answered everything else — and in that state
   the probe is honestly, uselessly healthy. Once the streak reaches
-  `sync_failure_threshold/0` the row is forced `:unhealthy` so the badge, the
-  48-hour notification and the auto-pause sweep all see the outage.
+  `sync_failure_threshold/0` the row is forced `:unhealthy` so the badge and
+  the 48-hour notification see the outage. `HealthCheck.AutoPause` leaves a
+  calendar read live alone while its probe passes, as that one was, since its
+  booking page does not depend on the sync.
 
   The streak is cleared by `IntegrationHealthStateQueries.clear_sync_failures/2`,
   which a successful sync reaches through
@@ -306,6 +308,15 @@ defmodule Tymeslot.Integrations.HealthCheck.Monitor do
         became_unhealthy_at: became_unhealthy_at
     }
   end
+
+  @doc """
+  Whether the probe itself is failing, as opposed to an integration held
+  `:unhealthy` by a streak of failed syncs, or still recovering, while its
+  probe passes: any passing probe zeroes `failures`.
+  """
+  @spec probe_failing?(%{:failures => non_neg_integer(), optional(atom()) => term()}) ::
+          boolean()
+  def probe_failing?(%{failures: failures}), do: failures >= @failure_threshold
 
   @doc """
   Determines the health status from the failure and success counts and the

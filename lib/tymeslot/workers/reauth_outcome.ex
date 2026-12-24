@@ -20,6 +20,7 @@ defmodule Tymeslot.Workers.ReauthOutcome do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
 
   @gone "Integration no longer exists"
@@ -54,7 +55,8 @@ defmodule Tymeslot.Workers.ReauthOutcome do
   Flags a calendar integration for reconnection for a failure only its owner
   can resolve, such as a deleted booking calendar or credentials the provider
   now rejects, and discards the job with `discard_reason`, the
-  operator-facing reason recorded on it.
+  operator-facing reason recorded on it. `cause` says which of those it was,
+  for the count of reconnection flags.
 
   `message` is the explanation shown on the dashboard and in the owner's
   reconnection email, passed as its untranslated msgid (mark it with
@@ -63,10 +65,19 @@ defmodule Tymeslot.Workers.ReauthOutcome do
   the viewer's locale. Re-flagging an integration already awaiting
   reconnection sends no further email.
   """
-  @spec flag_for_reconnection(CalendarIntegrationSchema.t(), String.t(), String.t()) ::
-          {:discard, String.t()} | {:error, String.t()}
-  def flag_for_reconnection(%CalendarIntegrationSchema{} = integration, message, discard_reason) do
-    case ReauthHandling.flag_and_notify(:calendar, integration, message) do
+  @spec flag_for_reconnection(
+          CalendarIntegrationSchema.t(),
+          String.t(),
+          String.t(),
+          Telemetry.reauth_cause()
+        ) :: {:discard, String.t()} | {:error, String.t()}
+  def flag_for_reconnection(
+        %CalendarIntegrationSchema{} = integration,
+        message,
+        discard_reason,
+        cause
+      ) do
+    case ReauthHandling.flag_and_notify(:calendar, integration, message, cause) do
       {:ok, _updated} -> {:discard, discard_reason}
       {:error, :not_found} -> {:discard, @gone}
       {:error, :notification_failed} -> {:error, "Failed to flag integration: #{discard_reason}"}

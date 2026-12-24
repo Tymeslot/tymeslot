@@ -369,6 +369,24 @@ defmodule Tymeslot.Media.ImageMetadataTest do
       assert :ok = ImageMetadata.strip(png, Path.join(tmp_dir, "stored.png"), ".png")
     end
 
+    # Frames of a single pixel stay far below the pixel bounds however many
+    # there are, and each costs time.
+    @tag :tmp_dir
+    test "refuses an animation of more than 5,000 frames", %{tmp_dir: tmp_dir} do
+      for {extension, animation} <- [{".gif", &gif_of/1}, {".webp", &webp_of/1}] do
+        source = Path.join(tmp_dir, "animation#{extension}")
+        dest = Path.join(tmp_dir, "stored#{extension}")
+
+        File.write!(source, animation.(5_000))
+        assert ImageMetadata.strip(source, dest, extension) == :ok, extension
+
+        File.write!(source, animation.(5_001))
+
+        assert ImageMetadata.strip(source, dest, extension) == {:error, :invalid_image_format},
+               extension
+      end
+    end
+
     @tag :tmp_dir
     test "waits for a strip already running on this node", %{tmp_dir: tmp_dir} do
       source = MediaFixtures.path("gps.png")
@@ -391,6 +409,36 @@ defmodule Tymeslot.Media.ImageMetadataTest do
       assert_receive {:stripped, :ok}, 5_000
       assert File.exists?(dest)
     end
+  end
+
+  # A GIF of `count` frames of one pixel each.
+  defp gif_of(count) do
+    frame = <<0x2C, 0::32, 1::little-16, 1::little-16, 0, 2, 2, 0x44, 1, 0>>
+
+    <<"GIF89a", 1::little-16, 1::little-16, 0x80, 0, 0, 0, 0, 0, 255, 255, 255>> <>
+      String.duplicate(frame, count) <> ";"
+  end
+
+  # An animated WebP of `count` frames of one pixel each.
+  defp webp_of(count) do
+    {:ok, pixel} = Operation.black(1, 1, bands: 3)
+    {:ok, still} = VipsImage.write_to_buffer(pixel, ".webp", lossless: true, keep: [])
+    <<"RIFF", _size::32, "WEBP", image::binary>> = still
+
+    # Offset, size less one and duration, 24 bits each, then the flags.
+    frame = webp_chunk("ANMF", <<0::24, 0::24, 0::24, 0::24, 10::little-24, 0, image::binary>>)
+
+    body =
+      "WEBP" <>
+        webp_chunk("VP8X", <<0x02, 0::24, 0::24, 0::24>>) <>
+        webp_chunk("ANIM", <<0::48>>) <> String.duplicate(frame, count)
+
+    <<"RIFF", byte_size(body)::little-32, body::binary>>
+  end
+
+  defp webp_chunk(fourcc, data) do
+    padding = String.duplicate(<<0>>, rem(byte_size(data), 2))
+    <<fourcc::binary, byte_size(data)::little-32, data::binary, padding::binary>>
   end
 
   describe "metadata?/1" do

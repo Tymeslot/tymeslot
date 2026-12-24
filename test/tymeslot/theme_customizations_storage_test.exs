@@ -150,6 +150,17 @@ defmodule Tymeslot.ThemeCustomizationsStorageTest do
       refute stored =~ "location.ISO6709"
     end
 
+    test "store_asset/4 refuses a video built of more elements than a video holds" do
+      crafted =
+        temp_file(
+          <<0x1A45DFA3::32, 0x80, 0x18538067::32, 0x01FFFFFFFFFFFFFF::64>> <>
+            String.duplicate(<<0xBF, 0x80>>, 20_001)
+        )
+
+      assert Storage.store_asset(:video, 1, "1", %{path: crafted, filename: "clip.webm"}) ==
+               {:error, :invalid_video_format}
+    end
+
     test "store_asset/4 refuses a video container whose metadata cannot be stripped" do
       # AVI passes the magic-byte check but is neither MP4 nor WebM.
       avi = temp_file("RIFF" <> <<100::little-32>> <> "AVI LIST")

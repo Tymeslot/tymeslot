@@ -831,3 +831,13 @@ msgstr "Nie udało się zapisać koloru. Spróbuj ponownie."
 #, elixir-autogen, elixir-format
 msgid "Colour of %{calendar}"
 msgstr "Kolor kalendarza %{calendar}"
+
+#: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
+#, elixir-autogen, elixir-format
+msgid "%{account} is paused after repeated failures. Its events may be out of date."
+msgstr "Konto %{account} jest wstrzymane po powtarzających się błędach. Jego wydarzenia mogą być nieaktualne."
+
+#: lib/tymeslot_web/live/dashboard/calendar/sync_banner.ex
+#, elixir-autogen, elixir-format
+msgid "How to resume it"
+msgstr "Jak je wznowić"

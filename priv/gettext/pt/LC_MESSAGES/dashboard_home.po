@@ -30,8 +30,8 @@ msgstr "%{minutes}min livres"
 #, elixir-autogen, elixir-format
 msgid "+%{count} more"
 msgid_plural "+%{count} more"
-msgstr[0] "+%{count} a mais"
-msgstr[1] "+%{count} a mais"
+msgstr[0] "e mais %{count}"
+msgstr[1] "e mais %{count}"
 
 #: lib/tymeslot_web/live/dashboard/dashboard_overview/source_pill.ex
 #, elixir-autogen, elixir-format

@@ -11,6 +11,8 @@ defmodule Tymeslot.AgendaTest do
   alias Tymeslot.Agenda.Day
   alias Tymeslot.Agenda.Entry
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Meetings.GuestSchema
+  alias Tymeslot.Repo
   alias Tymeslot.Utils.DateTimeUtils
 
   setup do
@@ -127,6 +129,36 @@ defmodule Tymeslot.AgendaTest do
       ])
 
       assert [%{who: "2 participants"}] = entries(Agenda.day_agenda(user, "Etc/UTC"))
+    end
+
+    test "a group meeting with one booker adds the guests they bring", %{
+      user: user,
+      tomorrow: tomorrow
+    } do
+      meeting = group_booking(user, at(tomorrow, ~T[12:00:00]), [])
+      insert(:participant, meeting: meeting, name: "Ada", unnamed_guests: 3)
+
+      assert [%{who: "Ada +3"}] = entries(Agenda.day_agenda(user, "Etc/UTC"))
+    end
+
+    test "a group meeting with several bookers counts everyone coming", %{
+      user: user,
+      tomorrow: tomorrow
+    } do
+      meeting = group_booking(user, at(tomorrow, ~T[12:00:00]), [{"Ada", true}])
+      ben = insert(:participant, meeting: meeting, name: "Ben", unnamed_guests: 3)
+
+      for {email, status} <- [{"coming@example.com", :pending}, {"not@example.com", :declined}] do
+        Repo.insert!(%GuestSchema{
+          meeting_id: meeting.id,
+          participant_id: ben.id,
+          email: email,
+          status: status,
+          invited_by: :booker
+        })
+      end
+
+      assert [%{who: "6 participants"}] = entries(Agenda.day_agenda(user, "Etc/UTC"))
     end
 
     test "a solo booking still names its attendee", %{user: user, tomorrow: tomorrow} do

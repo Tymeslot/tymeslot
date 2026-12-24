@@ -2,6 +2,8 @@ defmodule TymeslotWeb.Helpers.ClientIPTrustedProxiesTest do
   use ExUnit.Case, async: true
   @moduletag :utils
 
+  import Tymeslot.ConfigTestHelpers
+
   alias TymeslotWeb.Helpers.ClientIP
 
   @headers_opt [headers: ~w[x-forwarded-for x-real-ip]]
@@ -144,6 +146,65 @@ defmodule TymeslotWeb.Helpers.ClientIPTrustedProxiesTest do
 
     test "the proxies list is empty by default" do
       assert ClientIP.remote_ip_proxies() == []
+    end
+  end
+
+  # Docker's userland proxy relays a visitor's connection from the bridge
+  # gateway, with whatever forwarded headers the visitor sent.
+  describe "a private peer with :trust_private_peers" do
+    @forged [{"x-forwarded-for", "203.0.113.9"}, {"x-real-ip", "203.0.113.9"}]
+    @gateway {172, 17, 0, 1}
+    @mapped_gateway {0, 0, 0, 0, 0, 0xFFFF, 0xAC11, 0x0001}
+
+    defp from_peer(address, headers \\ @forged) do
+      info = %{peer_data: %{address: address, port: 0, ssl_cert: nil}, x_headers: headers}
+
+      {ClientIP.trusted_forwarder?(address),
+       ClientIP.get_from_mount(mock_socket(connect_info: info)),
+       ClientIP.get_from_transport(info)}
+    end
+
+    test "on, may name the visitor on every path" do
+      with_scoped_config(:tymeslot, :trust_private_peers, true)
+
+      assert from_peer(@gateway) == {true, "203.0.113.9", "203.0.113.9"}
+      assert from_peer(@mapped_gateway) == {true, "203.0.113.9", "203.0.113.9"}
+    end
+
+    test "off, keeps its own address on every path" do
+      with_scoped_config(:tymeslot, trust_private_peers: false, trusted_proxies: [])
+
+      assert from_peer(@gateway) == {false, "172.17.0.1", "172.17.0.1"}
+      assert from_peer(@mapped_gateway) == {false, "172.17.0.1", "172.17.0.1"}
+      assert from_peer({10, 0, 0, 1}) == {false, "10.0.0.1", "10.0.0.1"}
+      assert from_peer({192, 168, 1, 1}) == {false, "192.168.1.1", "192.168.1.1"}
+      assert from_peer({0xFD00, 0, 0, 0, 0, 0, 0, 1}) == {false, "fd00::1", "fd00::1"}
+    end
+
+    test "off, still lets a loopback peer forward" do
+      with_scoped_config(:tymeslot, trust_private_peers: false, trusted_proxies: [])
+
+      for loopback <- [
+            {127, 0, 0, 1},
+            {0, 0, 0, 0, 0, 0, 0, 1},
+            {0, 0, 0, 0, 0, 0xFFFF, 0x7F00, 0x0001}
+          ] do
+        assert from_peer(loopback) == {true, "203.0.113.9", "203.0.113.9"}, inspect(loopback)
+      end
+    end
+
+    test "off, lets a private proxy listed in :trusted_proxies forward" do
+      with_scoped_config(:tymeslot, trust_private_peers: false, trusted_proxies: ["172.18.0.5"])
+
+      assert from_peer({172, 18, 0, 5}) == {true, "203.0.113.9", "203.0.113.9"}
+      assert from_peer({172, 18, 0, 1}) == {false, "172.18.0.1", "172.18.0.1"}
+    end
+
+    test "off, a private forwarded address is still skipped as a hop" do
+      with_scoped_config(:tymeslot, trust_private_peers: false, trusted_proxies: [])
+      headers = [{"x-forwarded-for", "203.0.113.9, 10.0.0.7"}]
+
+      assert from_peer({127, 0, 0, 1}, headers) == {true, "203.0.113.9", "203.0.113.9"}
     end
   end
 end

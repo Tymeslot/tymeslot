@@ -44,7 +44,16 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
 
   # The widget's own logo and its English "Protected by ALTCHA" footer stay
   # off: neither is translatable, and the label already says what it does.
-  @altcha_configuration Jason.encode!(%{hideLogo: true, hideFooter: true})
+  # The interaction signature, on by default in the widget, records the
+  # visitor's pointer, scroll, touch and focus activity across the page, which
+  # the proof of work does not use. The recording starts as the widget mounts
+  # and a later change does not stop it, so it is turned off here rather than
+  # by the hook.
+  @altcha_configuration Jason.encode!(%{
+                          hideLogo: true,
+                          hideFooter: true,
+                          humanInteractionSignature: false
+                        })
 
   @doc """
   The provider's token field for `form`, or nothing when no check runs there.
@@ -84,7 +93,7 @@ defmodule TymeslotWeb.Themes.Shared.SecurityFields do
       phx-hook="Altcha"
       data-altcha-src={~p"/assets/altcha.js"}
       data-altcha-css={~p"/assets/altcha.css"}
-      data-altcha-worker-src={~p"/assets/altcha-pbkdf2-worker.js"}
+      data-altcha-worker-src={~p"/assets/altcha-argon2id-worker.js"}
       data-altcha-strings={altcha_strings(@form)}
     >
       <altcha-widget

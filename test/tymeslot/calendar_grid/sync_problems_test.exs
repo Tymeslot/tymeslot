@@ -35,6 +35,15 @@ defmodule Tymeslot.CalendarGrid.SyncProblemsTest do
            ]
   end
 
+  test "an account the system paused says so, even one to sign in to again" do
+    paused = Map.put(@work, :paused_by_system_at, ~U[2026-12-23 02:00:00Z])
+
+    for account <- [paused, %{paused | needs_reauth: true}] do
+      assert [%{integration_id: 1, kind: :paused}] =
+               SyncProblems.list([account, @home], [], MapSet.new([1]))
+    end
+  end
+
   test "changes waiting on an account that has not failed are named as waiting" do
     assert [%{integration_id: 2, kind: :waiting, pending: ["Gym"]}] =
              SyncProblems.list([@work, @home], [pending(2, "Gym")], MapSet.new())

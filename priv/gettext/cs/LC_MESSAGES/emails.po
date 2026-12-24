@@ -581,3 +581,44 @@ msgstr "Přišel vám tento e-mail nečekaně? Nahlásit: %{url}"
 #, elixir-autogen, elixir-format
 msgid "Report it"
 msgstr "Nahlásit"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} osobu"
+msgstr[1] "%{count} osoby"
+msgstr[2] "%{count} osob"
+
+#: lib/tymeslot/emails/shared/formatting.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person, including you"
+msgid_plural "%{count} people, including you"
+msgstr[0] "%{count} osobu včetně vás"
+msgstr[1] "%{count} osoby včetně vás"
+msgstr[2] "%{count} osob včetně vás"
+
+#: lib/tymeslot/emails/shared/meeting/hero.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Rezervace pro"
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/booking_approval_request.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for:"
+msgstr "Rezervace pro:"
+
+#: lib/tymeslot/emails/shared/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Skupinové setkání: máte %{taken} z %{count} místa."
+msgstr[1] "Skupinové setkání: máte %{taken} ze %{count} míst."
+msgstr[2] "Skupinové setkání: máte %{taken} z %{count} míst."
+
+#: lib/tymeslot/emails/shared/text_body_helper.ex
+#: lib/tymeslot/emails/templates/appointment_cancellation.ex
+#, elixir-autogen, elixir-format
+msgid "Manage your package:"
+msgstr "Spravovat balíček:"

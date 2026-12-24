@@ -42,12 +42,13 @@ config/prod.secret.exs
 
 # Phoenix specific
 # Compiled asset bundles and digester output; source assets (videos, images,
-# icons) are tracked. The 32-? glob matches Phoenix's hex-hash digest copies.
+# icons) are tracked. The last glob spells out the 32 hex digits of a phx.digest
+# copy: 32 `?` would also match a source file whose name is merely that long.
 priv/static/assets/
 priv/static/cache_manifest.json
 priv/static/**/*.gz
 priv/static/**/*.zst
-priv/static/**/*-????????????????????????????????.*
+priv/static/**/*-[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f].*
 # Built embed script from assets.deploy (source is in assets/js/embed.js)
 priv/static/embed.js
 # Legacy theme CSS superseded by tailwind quill/rhythm builds in assets/

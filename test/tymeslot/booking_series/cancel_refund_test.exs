@@ -22,13 +22,14 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
 
   alias Ecto.Changeset
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.Sessions
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeRefunded
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundQueries
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeRefunded
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.PaidSeriesTestHelpers, as: Paid
@@ -188,6 +189,18 @@ defmodule Tymeslot.BookingSeries.CancelRefundTest do
       # A rerun of the settled refund asks Stripe for nothing more.
       assert :ok = run_refund_job(attempt: 2)
       assert Repo.reload!(payment).refunded_amount_cents == 15_000
+    end
+
+    test "the default refund covers a session awaiting a new time", %{host: host, series: series} do
+      pay(series, 4)
+      [past, waiting | _rest] = meetings()
+      into_the_past!(past)
+      awaiting_new_time!(waiting)
+
+      assert %{upcoming: 3, remaining_refund_cents: 15_000} = Sessions.for_organizer(series)
+
+      assert {:ok, %{cancelled: [_second, _third, _fourth], refund: {:scheduled, 15_000}}} =
+               cancel_as_host(series, host)
     end
 
     test "the default refund is capped at what an earlier refund left", %{

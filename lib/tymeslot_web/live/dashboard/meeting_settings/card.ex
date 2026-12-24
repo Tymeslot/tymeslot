@@ -18,6 +18,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
   alias TymeslotWeb.Components.Icons.ProviderIcon
   alias TymeslotWeb.Components.UI.StatusSwitch
   alias TymeslotWeb.Dashboard.DashboardFormat
+  alias TymeslotWeb.Themes.Shared.PackageParts
 
   @doc """
   Renders a meeting type card with status toggle and action buttons.
@@ -177,19 +178,9 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
             {@type.description}
           </p>
           <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-token-xs text-tymeslot-600">
-            <span class="flex items-center shrink-0">
+            <span class="flex items-center shrink-0" data-testid="meeting-type-length">
               <Icons.icon name="hero-clock" class="w-3.5 h-3.5 mr-1" />
-              <%= case Lengths.offered(@type) do %>
-                <% [_single] -> %>
-                  {dgettext("dashboard_meeting_types", "%{minutes} min",
-                    minutes: @type.duration_minutes
-                  )}
-                <% offered -> %>
-                  {dgettext("dashboard_meeting_types", "%{min}–%{max} min",
-                    min: List.first(offered),
-                    max: List.last(offered)
-                  )}
-              <% end %>
+              {length_label(@type)}
             </span>
             <%= if paid?(@type) do %>
               <span class="flex items-center shrink-0 font-medium text-green-600">
@@ -379,8 +370,31 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.Card do
   defp invitation_only?(%{invitation_only: true}), do: true
   defp invitation_only?(_type), do: false
 
-  # A group type waits for a session open for registration; a one-to-one
-  # type for an offered time a booker can pick now.
+  defp length_label(%{series_mode: :package} = type), do: PackageParts.length_label(type)
+
+  defp length_label(type) do
+    case Lengths.offered(type) do
+      [_single] ->
+        dgettext("dashboard_meeting_types", "%{minutes} min", minutes: type.duration_minutes)
+
+      offered ->
+        dgettext("dashboard_meeting_types", "%{min}–%{max} min",
+          min: List.first(offered),
+          max: List.last(offered)
+        )
+    end
+  end
+
+  # A group type waits for a session open for registration, a package for all
+  # of its dates to be; a one-to-one type for an offered time a booker can
+  # pick now.
+  defp no_open_dates_reason(%{series_mode: :package}) do
+    dgettext(
+      "dashboard_meeting_types",
+      "Not on your booking page until the package has at least two dates, all of them still to come, open for registration and with a seat left."
+    )
+  end
+
   defp no_open_dates_reason(%{max_participants: max}) when is_integer(max) and max > 1 do
     dgettext(
       "dashboard_meeting_types",

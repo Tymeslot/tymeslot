@@ -4,6 +4,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Integrations.Calendar
+  alias Tymeslot.Integrations.Calendar.SystemPause
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Video
   alias Tymeslot.MeetingPayments
@@ -11,6 +12,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
   alias TymeslotWeb.Dashboard.CalendarSettingsComponent
   alias TymeslotWeb.Dashboard.PaymentsSettingsComponent
   alias TymeslotWeb.Dashboard.VideoSettingsComponent
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
 
   @impl Phoenix.LiveComponent
   def update(assigns, socket) do
@@ -21,6 +23,8 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
     socket = assign(socket, assigns)
     user_id = socket.assigns.current_user.id
     payments_access = MeetingPayments.payments_access(user_id, payments_allowed?)
+    payments_placeholder = payments_placeholder(payments_access, user_id)
+    payments_tab? = payments_access != :none or payments_placeholder != nil
 
     calendars = Calendar.list_integrations(user_id)
     videos = Video.list_integrations(user_id)
@@ -35,7 +39,7 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
     {:ok,
      socket
-     |> assign(:tabs, build_tabs(calendars, videos, attention, payments_access))
+     |> assign(:tabs, build_tabs(calendars, videos, attention, payments_tab?))
      |> assign(:attention, attention)
      # Handed down to the active tab's child component so it can reuse this
      # data instead of re-querying it in its own `update/2` — see the
@@ -46,7 +50,8 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
      |> assign(:stuck_changes, stuck_changes)
      |> assign(:connect_account, connect_account)
      |> assign(:payments_access, payments_access)
-     |> assign(:active_tab, parse_tab(assigns[:params], payments_access))}
+     |> assign(:payments_placeholder, payments_placeholder)
+     |> assign(:active_tab, parse_tab(assigns[:params], payments_tab?))}
   end
 
   # ── Summary data loading ──────────────────────────────────────────
@@ -55,6 +60,11 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
   defp load_connect_account(_payments_access, user_id),
     do: MeetingPayments.get_connect_account_for_user(user_id)
+
+  # A host with no payments screen of their own is shown what an upgrade would
+  # give them, where the deployment has registered something to show.
+  defp payments_placeholder(:none, user_id), do: FeaturePlaceholders.meeting_payments(user_id)
+  defp payments_placeholder(_payments_access, _user_id), do: nil
 
   # The account's onboarding and currency problems are about taking
   # payments, which a host settling up without access cannot do, so only
@@ -72,16 +82,16 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
   # ── Tabs ──────────────────────────────────────────────────────────
 
-  defp build_tabs(calendars, videos, attention, payments_access) do
+  defp build_tabs(calendars, videos, attention, payments_tab?) do
     [
       tab(:calendars, dgettext("dashboard_integrations", "Calendars"), calendars, attention),
       tab(:video, dgettext("dashboard_integrations", "Video"), videos, attention)
-    ] ++ payments_tab(payments_access, attention)
+    ] ++ payments_tab(payments_tab?, attention)
   end
 
-  defp payments_tab(:none, _attention), do: []
+  defp payments_tab(false, _attention), do: []
 
-  defp payments_tab(_payments_access, attention),
+  defp payments_tab(true, attention),
     do: [tab(:payments, dgettext("dashboard_integrations", "Payments"), nil, attention)]
 
   # Each tab is a link to its own URL, carrying a count of what is connected
@@ -208,9 +218,26 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
       :ok ->
         stuck_attention(Map.get(stuck_changes, integration.id), integration, tab)
 
-      _paused ->
-        []
+      :paused ->
+        paused_attention(integration, tab)
     end
+  end
+
+  # One the owner switched off themselves is no news to them; one the system
+  # paused is, until they act on it.
+  defp paused_attention(integration, tab) do
+    if SystemPause.paused?(integration),
+      do: [
+        %{
+          tab: tab,
+          severity: :warning,
+          message:
+            dgettext("dashboard_integrations", "%{name} is paused after repeated failures.",
+              name: integration.name
+            )
+        }
+      ],
+      else: []
   end
 
   # CalDAV changes made in Tymeslot that the server kept refusing are no
@@ -351,12 +378,12 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
 
   # `?tab=payments` is only honoured when the host has a payments tab;
   # otherwise it falls back to calendars rather than rendering a gated tab.
-  defp parse_tab(%{"tab" => "payments"}, :none), do: :calendars
+  defp parse_tab(%{"tab" => "payments"}, false), do: :calendars
 
-  defp parse_tab(%{"tab" => tab}, _payments_access) when tab in @tab_params,
+  defp parse_tab(%{"tab" => tab}, _payments_tab?) when tab in @tab_params,
     do: String.to_existing_atom(tab)
 
-  defp parse_tab(_params, _payments_access), do: :calendars
+  defp parse_tab(_params, _payments_tab?), do: :calendars
 
   @impl Phoenix.LiveComponent
   def render(assigns) do
@@ -411,7 +438,14 @@ defmodule TymeslotWeb.Dashboard.IntegrationsHubComponent do
             health_states={@health_states.video}
           />
           <.live_component
-            :if={@active_tab == :payments}
+            :if={@active_tab == :payments and @payments_placeholder != nil}
+            module={@payments_placeholder}
+            id="payments-upgrade"
+            feature={:meeting_payments}
+            current_user={@current_user}
+          />
+          <.live_component
+            :if={@active_tab == :payments and @payments_placeholder == nil}
             module={PaymentsSettingsComponent}
             id="payments-settings"
             current_user={@current_user}

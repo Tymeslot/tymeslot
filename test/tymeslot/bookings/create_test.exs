@@ -53,10 +53,6 @@ defmodule Tymeslot.Bookings.CreateTest do
     MockCalendar.set_response({:ok, events})
   end
 
-  defp set_calendar_error(error_type) do
-    MockCalendar.set_response({:error, error_type})
-  end
-
   defp set_calendar_empty do
     MockCalendar.set_response({:ok, []})
   end
@@ -222,55 +218,6 @@ defmodule Tymeslot.Bookings.CreateTest do
       assert meeting.uid =~ @uuid_v4
     end
 
-    test "succeeds when calendar check times out (transport error)", %{
-      meeting_params: meeting_params,
-      form_data: form_data
-    } do
-      # Mock calendar timeout/network error
-      set_calendar_error(:timeout)
-
-      # Should succeed despite calendar error - booking proceeds
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
-      assert meeting.uid =~ @uuid_v4
-      assert meeting.attendee_name == "Test Attendee"
-    end
-
-    test "succeeds when calendar check returns network error", %{
-      meeting_params: meeting_params,
-      form_data: form_data
-    } do
-      # Mock calendar network error
-      set_calendar_error(:network_error)
-
-      # Should succeed despite calendar error
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
-      assert meeting.uid =~ @uuid_v4
-    end
-
-    test "succeeds when calendar check returns connection error", %{
-      meeting_params: meeting_params,
-      form_data: form_data
-    } do
-      # Mock calendar connection error
-      set_calendar_error(:connection_failed)
-
-      # Should succeed despite calendar error
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
-      assert meeting.uid =~ @uuid_v4
-    end
-
-    test "succeeds when calendar check returns server error", %{
-      meeting_params: meeting_params,
-      form_data: form_data
-    } do
-      # Mock calendar server error
-      set_calendar_error(:server_error)
-
-      # Should succeed despite calendar error
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data)
-      assert meeting.uid =~ @uuid_v4
-    end
-
     test "inherits calendar and video settings from meeting type", %{
       user: user,
       form_data: form_data
@@ -423,18 +370,6 @@ defmodule Tymeslot.Bookings.CreateTest do
       setup_booking_test()
     end
 
-    test "succeeds when calendar check times out", %{
-      meeting_params: meeting_params,
-      form_data: form_data
-    } do
-      # Mock calendar timeout
-      set_calendar_error(:timeout)
-
-      # Should succeed despite calendar error
-      assert {:ok, meeting} = Create.execute(meeting_params, form_data, with_video_room: true)
-      assert meeting.uid =~ @uuid_v4
-    end
-
     test "refuses when calendar check detects conflict", %{
       meeting_params: meeting_params,
       form_data: form_data
@@ -475,7 +410,7 @@ defmodule Tymeslot.Bookings.CreateTest do
       on_exit(fn -> :telemetry.detach("test-booking-created") end)
 
       assert {:ok, _meeting} = Create.execute(meeting_params, form_data)
-      assert_received {:telemetry, %{count: 1}, %{}}
+      assert_received {:telemetry, %{count: 1}, %{kind: :one_to_one, gate: :none}}
     end
   end
 

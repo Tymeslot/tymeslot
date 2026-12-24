@@ -10,6 +10,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
 
   @moduledoc """
@@ -76,12 +77,12 @@ defmodule TymeslotWeb.BookingHoneypotTest do
     %{user: user, profile: profile, event_type: event_type}
   end
 
-  defp honeypot_booking_form(view, website_value) do
+  defp honeypot_booking_form(view, hidden_value) do
     params = %{
       "name" => "Honeypot Bot",
       "email" => "bot@example.com",
       "message" => "I am a bot",
-      "website" => website_value
+      "feedback" => hidden_value
     }
 
     view
@@ -89,7 +90,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
     |> render_submit()
   end
 
-  test "honeypot submission with filled website field is dropped", %{
+  test "honeypot submission with filled hidden field is dropped", %{
     conn: conn,
     profile: profile,
     event_type: event_type
@@ -107,6 +108,25 @@ defmodule TymeslotWeb.BookingHoneypotTest do
 
     # Should NOT create a meeting
     assert Repo.aggregate(MeetingSchema, :count, :id) == 0
+  end
+
+  test "a honeypot submission is counted as blocked, though the booker is shown success", %{
+    conn: conn,
+    profile: profile,
+    event_type: event_type
+  } do
+    ref = TelemetryCapture.attach([[:tymeslot, :booking, :submission_blocked]])
+    view = navigate_to_booking_form(conn, profile, event_type)
+
+    honeypot_booking_form(view, "http://bot.example")
+
+    # The step component relays the submit to the LiveView as a message, so it
+    # may still be unhandled when `render_submit/1` returns; a render waits for it.
+    render(view)
+
+    assert_received {[:tymeslot, :booking, :submission_blocked], ^ref, %{count: 1}, metadata}
+    assert metadata == %{reason: :honeypot}
+    refute_received {[:tymeslot, :booking, :submission_blocked], ^ref, _measurements, _metadata}
   end
 
   test "honeypot submission with whitespace-only value is dropped", %{
@@ -134,7 +154,7 @@ defmodule TymeslotWeb.BookingHoneypotTest do
       "name" => "John Doe",
       "email" => "john@example.com",
       "message" => "Looking forward to meeting",
-      "website" => ""
+      "feedback" => ""
     }
 
     view

@@ -54,7 +54,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
         button_text: dgettext("emails_booking", "Join Meeting"))
       end}
 
-      #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Need to change plans?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel"), url: Map.get(appointment_details, :cancel_url), style: :danger}])}
+      #{MeetingComponents.actions_section(@intent, dgettext("emails_booking", "Need to change plans?"), [%{text: dgettext("emails_booking", "Reschedule"), url: Map.get(appointment_details, :reschedule_url), style: :secondary}, %{text: dgettext("emails_booking", "Cancel"), url: Map.get(appointment_details, :cancel_url), style: :danger}, TemplateHelper.package_action(appointment_details)])}
 
       #{Text.centered_text(dgettext("emails_booking", "See you %{time_until}!", time_until: appointment_details.time_until_friendly || dgettext("emails_booking", "soon")), padding: "18px 0 0 0", font_size: "15px")}
       """
@@ -235,11 +235,12 @@ defmodule Tymeslot.Emails.Templates.AppointmentReminder do
   end
 
   # Every action the payload has a link for; the bar leaves out the rest. A
-  # group meeting's reminder (`AppointmentBuilder.for_organizer_of_group/3`)
+  # group meeting's reminder (`AppointmentBuilder.for_organizer_of_group/2`)
   # and a meeting the host manages (`AppointmentBuilder.organizer_copy/2`)
   # carry only the dashboard link, since the public links to reschedule or
   # cancel are refused for both; a one-to-one booking carries those two and
-  # no dashboard link.
+  # no dashboard link, or only the dashboard link when its meeting type leaves
+  # changes to the host.
   defp organizer_actions(appointment_details) do
     [
       %{

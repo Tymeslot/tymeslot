@@ -34,9 +34,12 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
   alias TymeslotWeb.Themes.Shared.Components.TimezonePicker
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PackageParts
   alias TymeslotWeb.Themes.Shared.StepEvents
 
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @impl Phoenix.LiveComponent
   defdelegate update(assigns, socket), to: StepEvents
@@ -61,6 +64,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
     assigns =
       assign(assigns,
         days: days,
+        package: PackageBooking.package?(assigns),
         month_notice: month_notice(days, assigns),
         prev_month_label: month_label(assigns.current_year, assigns.current_month, -1),
         next_month_label: month_label(assigns.current_year, assigns.current_month, 1)
@@ -80,9 +84,11 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
           focus={assigns[:journey_focus]}
           class="folio-section__title"
         >
-          {dpgettext("booking_voice", "folio", "When suits you?")}
+          {if @package,
+            do: PackageParts.heading(),
+            else: dpgettext("booking_voice", "folio", "When suits you?")}
         </JourneyComponents.moment_heading>
-        <p :if={@booking_window_days} class="folio-muted">
+        <p :if={@booking_window_days && not @package} class="folio-muted">
           {dgettext("booking", "Bookings available up to %{advance}",
             advance: LocalizationHelpers.format_advance_booking_days(@booking_window_days)
           )}
@@ -119,6 +125,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
 
       <SessionList.session_list
         sessions={assigns[:planned_sessions]}
+        meeting_type={@meeting_type}
+        currency={assigns[:host_currency]}
+        locale={assigns[:locale]}
         selected_date={@selected_date}
         timezone={@user_timezone}
         target={@myself}
@@ -172,6 +181,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.WhenMoment do
 
         <p :if={@availability_status == :error} class="folio-calendar__notice" role="status">
           {dgettext("booking", "Calendar is loading slowly")}
+          <.retry_availability target={@myself} />
         </p>
 
         <div

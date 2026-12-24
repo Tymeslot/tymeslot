@@ -16,8 +16,8 @@ defmodule Tymeslot.Meetings.CancellationGroupDisputeTest do
   import Tymeslot.GroupCancellationTestHelpers
 
   alias Tymeslot.MeetingPayments.BookingPayments
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
   alias Tymeslot.MeetingPayments.RefundQueries
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeDisputeClosed
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Repo
@@ -36,7 +36,7 @@ defmodule Tymeslot.Meetings.CancellationGroupDisputeTest do
   end
 
   defp disputed_seat(ctx, email, charge_id) do
-    paid_seat(ctx, email, status: :disputed, stripe_charge_id: charge_id)
+    paid_seat(ctx, email, status: :disputed, provider_charge_id: charge_id)
   end
 
   defp close_dispute(charge_id, dispute_status, amount) do

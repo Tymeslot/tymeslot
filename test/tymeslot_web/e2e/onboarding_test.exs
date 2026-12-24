@@ -168,8 +168,11 @@ defmodule TymeslotWeb.E2E.OnboardingTest do
       |> assert_has(~s(#onboarding-finish[aria-disabled="true"]))
       |> assert_fits()
       |> press_locked("#onboarding-finish")
-      |> assert_has("#onboarding-finish-helper", text: "Send or keep your link first")
+      |> assert_has("#onboarding-finish-helper",
+        text: "To go to your dashboard, copy or send your link first"
+      )
       |> assert_has("#onboarding-step-heading-ready")
+      |> assert_has("#onboarding-keep-copy:focus")
 
     assert Repo.get!(UserSchema, user.id).onboarding_completed_at == nil
 

@@ -62,11 +62,16 @@ defmodule Tymeslot.Integrations.Calendar.LifecycleCacheInvalidationTest do
     refute still_cached?.()
   end
 
-  test "pausing and switching a calendar back on each drop the cached events", %{user: user} do
+  test "pausing a calendar, switching it off and on each drop the cached events",
+       %{user: user} do
     {:ok, integration} = Management.insert_integration(caldav_attrs(user))
 
     still_cached? = warm(user.id)
-    assert {:ok, %{is_active: false}} = Management.pause_integration(integration)
+    assert {:ok, %{is_active: true}} = Management.pause_integration(integration)
+    refute still_cached?.()
+
+    still_cached? = warm(user.id)
+    assert {:ok, %{is_active: false}} = Calendar.toggle_integration(user.id, integration.id)
     refute still_cached?.()
 
     still_cached? = warm(user.id)

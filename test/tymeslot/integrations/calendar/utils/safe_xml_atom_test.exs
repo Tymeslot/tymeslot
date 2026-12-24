@@ -35,7 +35,9 @@ defmodule Tymeslot.Integrations.Calendar.Utils.SafeXmlAtomTest do
   end
 
   test "a CalDAV calendar-query response creates no atoms from its names" do
-    assert_no_atom_growth(fn body -> {:ok, []} = XmlHandler.parse_calendar_query(body) end)
+    assert_no_atom_growth(fn body ->
+      {:ok, %{events: []}} = XmlHandler.parse_calendar_query(body)
+    end)
   end
 
   test "a CalDAV discovery response creates no atoms from its names" do
@@ -44,7 +46,8 @@ defmodule Tymeslot.Integrations.Calendar.Utils.SafeXmlAtomTest do
 
   test "a CalDAV sync-collection response creates no atoms from its names" do
     assert_no_atom_growth(fn body ->
-      {:ok, {[], [], nil}} = SyncCollectionReport.parse_response(body)
+      {:ok, {[], [], nil}} =
+        SyncCollectionReport.parse_response(body, "https://dav.example.com/cal/")
     end)
   end
 

@@ -108,6 +108,7 @@ defmodule Tymeslot.Emails.Templates.RescheduleRequestExpired do
       location: meeting.location,
       location_type: BookingRequestLocation.type(meeting),
       meeting_type: meeting.meeting_type || dgettext("emails_host", "Meeting"),
+      unnamed_guests: meeting.unnamed_guests,
       time_format: clock.time_format,
       audience: :host
     }

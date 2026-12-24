@@ -18,17 +18,17 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   `next_step` (overview); `select_length`, `next_step`, `back_step` (length);
   `select_date`, `select_time`, `toggle_hour`, `change_timezone`,
   `search_timezone`, `toggle_timezone_dropdown`, `close_timezone_dropdown`,
-  `prev_month`, `next_month`, `prev_week`, `next_week`, `load_week`, `select_slot`, `first_available_week`, `back_step`,
-  `next_step` (schedule); `series_set_count`, `series_single` (just the
+  `prev_month`, `next_month`, `prev_week`, `next_week`, `load_week`, `select_slot`, `first_available_week`,
+  `retry_availability`, `back_step`, `next_step` (schedule); `series_set_count`, `series_single` (just the
   slot picked, then the way on, relayed as `series_single` and `next_step`),
   `series_as_series`, `series_add_start`, `series_remove_start`,
   `series_retry`, `series_picker_open`, `series_picker_close`,
   `series_picker_week`, `series_picker_day`, `series_picker_retry`,
   `next_step`, `back_step`
-  (series); `validate`, `field_blur`, `submit`, `back_step`,
+  (series); `validate`, `recover`, `field_blur`, `submit`, `back_step`,
   `select_location`, `select_video_provider`, `select_venue`,
   `location_phone_change`, `toggle_guests`, `close_guests`, `guest_input_change`, `add_guest`,
-  `remove_guest` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
+  `remove_guest`, `change_guest_count` (booking); `answer`, `multi_toggle`, `next_step`, `back_step`
   (questions, relayed by `Shared.CustomQuestions.Events`); `schedule_another`
   (confirmation).
 
@@ -56,7 +56,13 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   # the location picker has an answer the LiveView will accept. An incomplete
   # one is refused without changing any assign this component renders, so a
   # flag set here would have nothing to clear it again.
-  def handle_event("submit", %{"booking" => booking_params}, socket) do
+  #
+  # The phone number posts with the form and goes first: a submit cancels the
+  # number field's own debounced change, so Enter pressed right after typing
+  # would otherwise book with what the page held before.
+  def handle_event("submit", %{"booking" => booking_params} = params, socket) do
+    socket = relay_phone(socket, params["location_phone"])
+
     socket
     |> assign(:submitting, BookingLocation.complete?(socket.assigns))
     |> relay(:submit, booking_params)
@@ -95,6 +101,13 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
         {:noreply, socket}
     end
   end
+
+  defp relay_phone(socket, phone) when is_binary(phone) do
+    {:noreply, socket} = relay(socket, :location_phone, phone)
+    assign(socket, :location_phone, phone)
+  end
+
+  defp relay_phone(socket, _not_asked), do: socket
 
   defp relay(socket, name, data) do
     send(self(), {:step_event, moment(socket.assigns), name, data})
@@ -159,7 +172,11 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("load_week", _params), do: {:load_week, nil}
   defp message("select_slot", %{"date" => date, "time" => time}), do: {:select_slot, {date, time}}
   defp message("first_available_week", _params), do: {:first_available_week, nil}
+  defp message("retry_availability", _params), do: {:retry_availability, nil}
   defp message("validate", %{"booking" => booking_params}), do: {:validate, booking_params}
+
+  defp message("recover", %{"booking" => _booking_params} = params), do: {:recover, params}
+
   defp message("field_blur", %{"field" => field}), do: {:field_blur, field}
   defp message("select_location", %{"id" => id}), do: {:select_location, id}
   defp message("select_video_provider", %{"id" => id}), do: {:select_video_provider, id}
@@ -173,6 +190,8 @@ defmodule TymeslotWeb.Themes.Shared.StepEvents do
   defp message("guest_input_change", params), do: {:guest_input, params["guest_email"] || ""}
   defp message("add_guest", params), do: {:add_guest, params["guest_email"] || ""}
   defp message("remove_guest", %{"email" => email}), do: {:remove_guest, email}
+  defp message("change_guest_count", %{"change" => "1"}), do: {:guest_count, 1}
+  defp message("change_guest_count", %{"change" => "-1"}), do: {:guest_count, -1}
   defp message("schedule_another", _params), do: {:schedule_another, nil}
   defp message("series_set_count", %{"count" => count}), do: {:series_set_count, count}
   defp message("series_as_series", _params), do: {:series_as_series, nil}

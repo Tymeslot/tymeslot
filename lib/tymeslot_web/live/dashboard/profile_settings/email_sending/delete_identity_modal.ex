@@ -12,30 +12,58 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSending.DeleteIdentityModal
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Phoenix.LiveView.JS
+  alias Tymeslot.EmailSending.AccountProvider
 
+  attr :method, :atom, required: true, doc: "the saved identity's method"
   attr :myself, :any, required: true
 
   @spec delete_identity_modal(map()) :: Phoenix.LiveView.Rendered.t()
   def delete_identity_modal(assigns) do
+    assigns = assign(assigns, :copy, copy(assigns.method))
+
     ~H"""
     <.confirm_modal
       id="smtp-delete-modal"
       show={true}
-      title={dgettext("dashboard_email_sending", "Delete this SMTP identity?")}
+      title={@copy.title}
       icon="hero-trash"
-      confirm_label={dgettext("dashboard_email_sending", "Delete identity and credentials")}
-      cancel_label={dgettext("dashboard_email_sending", "Keep identity")}
+      confirm_label={@copy.confirm}
+      cancel_label={@copy.cancel}
       on_cancel={JS.push("cancel_delete_smtp", target: @myself)}
       on_confirm={JS.push("delete_smtp", target: @myself)}
       data-testid="smtp-delete-confirm"
     >
-      <p>
-        {dgettext(
-          "dashboard_email_sending",
-          "This removes the saved credentials. Scheduling emails will use the platform sender."
-        )}
-      </p>
+      <p>{@copy.body}</p>
     </.confirm_modal>
     """
+  end
+
+  defp copy(:smtp) do
+    %{
+      title: dgettext("dashboard_email_sending", "Delete this SMTP identity?"),
+      confirm: dgettext("dashboard_email_sending", "Delete identity and credentials"),
+      cancel: dgettext("dashboard_email_sending", "Keep identity"),
+      body:
+        dgettext(
+          "dashboard_email_sending",
+          "This removes the saved credentials. Scheduling emails will use the platform sender."
+        )
+    }
+  end
+
+  defp copy(method) do
+    %{
+      title:
+        dgettext("dashboard_email_sending", "Disconnect this %{provider} account?",
+          provider: AccountProvider.name(method)
+        ),
+      confirm: dgettext("dashboard_email_sending", "Disconnect account"),
+      cancel: dgettext("dashboard_email_sending", "Keep it connected"),
+      body:
+        dgettext(
+          "dashboard_email_sending",
+          "Tymeslot deletes its access to the account, and scheduling emails will use the platform sender. Calendar and video connections are not affected."
+        )
+    }
   end
 end

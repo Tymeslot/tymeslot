@@ -64,7 +64,9 @@ defmodule Tymeslot.Emails.Shared.Meeting.Hero do
           #{hero_date(date_line)}
           #{hero_time(time_line)}
           #{hero_divider()}
-          #{hero_meta_grid(title_row, duration, location, location_note)}
+          #{title_row}
+          #{people_row(details)}
+          #{hero_meta_grid(duration, location, location_note)}
         </mj-column>
       </mj-section>
       """)
@@ -148,9 +150,21 @@ defmodule Tymeslot.Emails.Shared.Meeting.Hero do
 
   defp title_row(_details), do: ""
 
-  defp hero_meta_grid(title_row, duration, location, location_note) do
+  defp people_row(details) do
+    case Formatting.booked_for(details) do
+      nil ->
+        ""
+
+      people ->
+        hero_meta_row(dgettext("emails", "Booked for"), people,
+          border_bottom: true,
+          padding_top: "12px"
+        )
+    end
+  end
+
+  defp hero_meta_grid(duration, location, location_note) do
     """
-    #{title_row}
     <mj-table padding="0">
       <tr>
         <td style="vertical-align: top; padding: 12px 12px 0 0; width: 50%;">
@@ -186,7 +200,7 @@ defmodule Tymeslot.Emails.Shared.Meeting.Hero do
     """
     <mj-table padding="0" css-class="email-hairline-table">
       <tr class="email-hairline-row">
-        <td class="email-hairline-row" style="padding: 0 0 12px 0; #{border}">
+        <td class="email-hairline-row" style="padding: #{Keyword.get(opts, :padding_top, "0")} 0 12px 0; #{border}">
           #{hero_meta_label(label)}
           <div class="email-ink" style="font-size: 15px; font-weight: 600; color: #{Styles.ink()}; line-height: 1.4;">#{safe_value}</div>
           #{hero_meta_note(Keyword.get(opts, :note))}

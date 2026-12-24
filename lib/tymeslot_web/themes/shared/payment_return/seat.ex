@@ -25,6 +25,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   alias Phoenix.Component
   alias Phoenix.LiveView
   alias Phoenix.PubSub
+  alias Tymeslot.BookingSeries
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Checkout
@@ -34,6 +35,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Themes.Shared.PaymentReturn
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
 
   @type ctx :: %{
           hold: SeatHoldSchema.t(),
@@ -42,7 +44,8 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
           profile: ProfileSchema.t()
         }
 
-  @type outcome :: :loading | :confirmed | :expired | :cancelled | :failed | :moved
+  @type outcome ::
+          :loading | :confirmed | :expired | :too_late | :cancelled | :failed | :moved
 
   @doc """
   The hold `seat_hold_id`, its meeting, its payment and the organiser's
@@ -79,18 +82,21 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
   (`SeatHolds.topic/1`) once its id is a UUID, before reading anything, so
   a `{:paid, _}` or `:expired` landing between the two is not missed, then
   authorises the visitor (`authorize/3`) and assigns the page's state
-  (`assign_state/2`), the organiser's customisation and profile. A visitor who fails any check
-  is sent home with a generic flash (`PaymentReturn.reject/1`). The dead
-  render reads only the page's language.
+  (`assign_state/2`), the organiser's customisation and profile. A visitor
+  who fails any check is sent home with a generic flash
+  (`PaymentReturn.reject/1`), and one whose seat is already booked goes on to
+  the host's page, if the type has one (`PaymentReturn.HostRedirect`). The
+  dead render reads only the page's language.
   """
   @spec mount_processing(map(), LiveView.Socket.t(), String.t()) :: {:ok, LiveView.Socket.t()}
   def mount_processing(%{"seat_hold_id" => hold_id} = params, socket, theme_slug) do
     socket =
-      PaymentReturn.assign_language_switcher(
-        socket,
+      socket
+      |> PaymentReturn.assign_language_switcher(
         PaymentReturn.page_path(theme_slug, "payment-processing", ["seat", hold_id]),
-        Map.take(params, ["session_id"])
+        Map.take(params, ["session_id", "from_embed"])
       )
+      |> Component.assign(:from_embed, params["from_embed"] == "1")
 
     if LiveView.connected?(socket) do
       with {:ok, hold_id} <- UUID.cast(hold_id),
@@ -107,30 +113,31 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
           )
           |> assign_state(hold, payment)
 
-        {:ok, socket}
+        {:ok, HostRedirect.redirect_when_booked(socket, socket.assigns.outcome)}
       else
         _invalid_or_refused -> {:ok, PaymentReturn.reject(socket)}
       end
     else
-      socket =
-        socket
-        |> assign_dead_render_language(hold_id, theme_slug)
-        |> PaymentReturn.no_customization()
-        |> PaymentReturn.no_organizer()
-        |> Component.assign(
-          loading: true,
-          seat_hold: nil,
-          meeting: nil,
-          payment: nil,
-          outcome: :loading,
-          series_count: nil,
-          rebook_path: nil,
-          invitation_held: false,
-          invitation_withheld: false
-        )
-
-      {:ok, socket}
+      {:ok, socket |> assign_dead_render_language(hold_id, theme_slug) |> assign_loading()}
     end
+  end
+
+  defp assign_loading(socket) do
+    socket
+    |> PaymentReturn.no_customization()
+    |> PaymentReturn.no_organizer()
+    |> Component.assign(
+      loading: true,
+      seat_hold: nil,
+      meeting: nil,
+      payment: nil,
+      outcome: :loading,
+      series_count: nil,
+      package_dates: nil,
+      rebook_path: nil,
+      invitation_held: false,
+      invitation_withheld: false
+    )
   end
 
   @doc """
@@ -203,10 +210,22 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn.Seat do
       meeting: shown_meeting(hold, socket.assigns.hold_meeting),
       outcome: outcome(false, hold, payment),
       series_count: nil,
+      package_dates: package_dates(hold),
       invitation_held: false,
       invitation_withheld: false
     )
   end
+
+  # The lead hold of a package stands for every date; they are the booker's
+  # once it became a seat.
+  defp package_dates(%SeatHoldSchema{status: :converted, series_id: id}) when is_binary(id) do
+    case BookingSeries.get_booked(id) do
+      {:ok, %{meetings: meetings}} -> meetings
+      {:error, :not_found} -> nil
+    end
+  end
+
+  defp package_dates(_hold), do: nil
 
   defp shown_meeting(%SeatHoldSchema{status: :converted, participant_id: id} = hold, meeting)
        when is_binary(id) do

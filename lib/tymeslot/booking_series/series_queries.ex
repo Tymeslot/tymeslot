@@ -107,6 +107,10 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
     |> Repo.update()
   end
 
+  @doc "Clears `cancelled_at` on the series (`SeriesSchema.reopen_changeset/1`)."
+  @spec reopen(Series.t()) :: {:ok, Series.t()} | {:error, Changeset.t()}
+  def reopen(%Series{} = series), do: series |> Series.reopen_changeset() |> Repo.update()
+
   @doc "The meetings of a one-to-one series, in `series_position` order."
   @spec list_meetings(Series.t() | binary()) :: [Meeting.t()]
   def list_meetings(%Series{id: id}), do: list_meetings(id)
@@ -151,8 +155,8 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
 
   @doc """
   Lists the occurrences of a series by `series_position`: `Meeting` structs
-  for one-to-one types, `Participant` structs (meeting preloaded) for group
-  types.
+  for one-to-one types, `Participant` structs (meeting and series preloaded)
+  for group types.
 
   A seat moved to another session is cancelled and replaced by a new seat
   in the same position (`Tymeslot.Bookings.RescheduleSeat`), so a position
@@ -169,7 +173,7 @@ defmodule Tymeslot.BookingSeries.SeriesQueries do
     seats =
       Participant
       |> where([p], p.series_id == ^id)
-      |> preload(:meeting)
+      |> preload([:meeting, :series])
       |> Repo.all()
       |> Enum.group_by(& &1.series_position)
       |> Enum.map(fn {_position, seats} -> current_seat(seats) end)

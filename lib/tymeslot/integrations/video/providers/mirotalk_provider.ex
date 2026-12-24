@@ -14,7 +14,6 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
 
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.HTTPClient
-  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Shared.ApiResponse
   alias Tymeslot.Integrations.Shared.ProviderConfigHelper
@@ -32,8 +31,14 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
   `:invalid_api_key` is the server explicitly rejecting the credential (HTTP
   401); `:unreachable` covers everything else, where the server could not be
   reached or did not answer as a MiroTalk API, which points at the base URL.
+
+  A scheduled health probe (`connection_test_scope: :background`) reports a
+  404 as `{:http_error, 404, message}` instead, so that
+  `HealthCheck.ErrorAnalysis` counts it as permanent: nothing but a corrected
+  base URL makes that path exist.
   """
-  @type test_failure :: {:invalid_api_key | :unreachable, String.t()}
+  @type test_failure ::
+          {:invalid_api_key | :unreachable, String.t()} | {:http_error, 404, String.t()}
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
   def connection_test_bucket, do: :mirotalk
@@ -83,7 +88,8 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
   """
   @spec perform_connection_test(%{
           required(:api_key) => String.t(),
-          required(:base_url) => String.t()
+          required(:base_url) => String.t(),
+          optional(atom()) => any()
         }) ::
           {:ok, String.t()} | {:error, test_failure()}
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
@@ -93,7 +99,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     api_key = Map.get(config, :api_key)
 
     case validate_base_url(base_url) do
-      :ok -> test_api_connection(base_url, api_key)
+      :ok -> test_api_connection(base_url, api_key, Map.get(config, :connection_test_scope))
       {:error, message} -> {:error, {:unreachable, message}}
     end
   end
@@ -110,16 +116,16 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     )
   end
 
-  defp test_api_connection(base_url, api_key) do
+  defp test_api_connection(base_url, api_key, scope) do
     headers = build_api_headers(api_key)
     options = [timeout: 5_000] ++ SsrfOptions.request_options()
 
     # Always try HTTPS first; if it fails due to network/connection, fall back to HTTP
-    handle_api_response(
-      HttpHelpers.try_https_then_http(base_url, "/api/v1/meeting", fn url ->
-        Config.http_client_module().post(url, "", headers, options)
-      end)
-    )
+    base_url
+    |> HttpHelpers.try_https_then_http("/api/v1/meeting", fn url ->
+      Config.http_client_module().post(url, "", headers, options)
+    end)
+    |> handle_api_response(scope)
   end
 
   defp build_api_headers(api_key) do
@@ -130,27 +136,27 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
     ]
   end
 
-  defp handle_api_response({:error, error}), do: handle_http_error(error)
+  defp handle_api_response({:error, error}, _scope), do: handle_http_error(error)
 
   # Every status is either named below or reported as unexpected, so no
   # status counts as success: a connection test answers with a sentence for
   # the organiser, never a decoded body.
-  defp handle_api_response(response) do
+  defp handle_api_response(response, scope) do
     response
     |> ApiResponse.handle_tagged(
       label: "MiroTalk",
-      custom: &connection_status/1,
+      custom: &connection_status(&1, scope),
       success: [],
       log_level: :warning
     )
     |> connection_result()
   end
 
-  defp connection_status({:ok, %{status: 200}}) do
+  defp connection_status({:ok, %{status: 200}}, _scope) do
     {:ok, dgettext("integrations_video", "Connection successful - API key is valid")}
   end
 
-  defp connection_status({:ok, %{status: 401, body: body}}) do
+  defp connection_status({:ok, %{status: 401, body: body}}, _scope) do
     handle_auth_error(
       body,
       dgettext("integrations_video", "Authentication failed - Please check your API key")
@@ -159,7 +165,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
 
   # A 403 is not the server calling the key invalid — a reverse proxy in front
   # of the wrong base URL answers the same way — so it stays on `:unreachable`.
-  defp connection_status({:ok, %{status: 403}}) do
+  defp connection_status({:ok, %{status: 403}}, _scope) do
     {:error,
      {:unreachable,
       dgettext(
@@ -168,16 +174,19 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
       )}}
   end
 
-  defp connection_status({:ok, %{status: 404}}) do
-    {:error,
-     {:unreachable,
+  defp connection_status({:ok, %{status: 404}}, scope) do
+    message =
       dgettext(
         "integrations_video",
         "API endpoint not found - Please verify the base URL is correct"
-      )}}
+      )
+
+    if scope == :background,
+      do: {:error, {:http_error, 404, message}},
+      else: {:error, {:unreachable, message}}
   end
 
-  defp connection_status({:ok, %{status: 406}}) do
+  defp connection_status({:ok, %{status: 406}}, _scope) do
     {:error,
      {:unreachable,
       dgettext(
@@ -186,7 +195,10 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
       )}}
   end
 
-  defp connection_status(_response), do: :default
+  defp connection_status(_response, _scope), do: :default
+
+  # `connection_status/2`'s own answer to a background probe.
+  defp connection_result({:error, {:http_error, 404, _message}} = result), do: result
 
   defp connection_result({:error, {:http_error, status, _message}}) when status >= 500 do
     {:error,
@@ -328,7 +340,7 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
   def room_creation_budget_ms, do: HTTPClient.request_budget_ms(:post) * 2
 
   @impl Tymeslot.Integrations.Video.Providers.ProviderBehaviour
-  def create_join_url(room_data, participant_name, participant_email, role, meeting_time) do
+  def create_join_url(room_data, participant_name, participant_email, role, _meeting_time) do
     room_id = room_data.room_id
     config = room_data.provider_config
 
@@ -338,36 +350,16 @@ defmodule Tymeslot.Integrations.Video.Providers.MiroTalkProvider do
       # URL's last path segment.
       room_name = extract_room_id(room_id)
 
-      # We prefer using the MiroTalk API to generate the join URL.
-      # This ensures the token is generated by the server itself and is guaranteed to be valid.
-      case JoinUrlBuilder.create_join_url_via_api(
-             config,
-             room_name,
-             participant_name,
-             participant_email,
-             role
-           ) do
-        {:ok, join_url} ->
-          {:ok, join_url}
-
-        {:error, reason} ->
-          Logger.warning(
-            "Failed to create join URL via MiroTalk API, falling back to manual generation",
-            reason: LogFormat.reason(reason)
-          )
-
-          # Fallback to manual generation if API fails
-          join_url =
-            JoinUrlBuilder.create_secure_direct_join_url(
-              config,
-              room_name,
-              participant_name,
-              role,
-              meeting_time
-            )
-
-          {:ok, join_url}
-      end
+      # Only the server can mint a valid token: it signs them with a key of its
+      # own, not the API key. On an error the caller falls back to the room's
+      # plain address.
+      JoinUrlBuilder.create_join_url_via_api(
+        config,
+        room_name,
+        participant_name,
+        participant_email,
+        role
+      )
     else
       {:error, :invalid_parameters}
     end

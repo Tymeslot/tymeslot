@@ -16,6 +16,8 @@ defmodule Tymeslot.Bookings.CreateApprovalTest do
   @moduletag :bookings
 
   alias Tymeslot.Bookings.Create
+  alias Tymeslot.MeetingTypes
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.VideoRoomWorker
@@ -79,6 +81,27 @@ defmodule Tymeslot.Bookings.CreateApprovalTest do
 
       assert {:ok, meeting} = book(user, form_data, meeting_type)
       assert meeting.status == :awaiting_approval
+    end
+
+    # The host's calendar is read after the type was found active and before
+    # the meeting is built, so switching the type off there lands in between.
+    test "is still held, under its type, when the type is switched off as it is booked", %{
+      user: user,
+      form_data: form_data
+    } do
+      meeting_type = insert(:meeting_type, user: user, requires_approval: true)
+
+      Mox.stub(Tymeslot.CalendarMock, :get_events_for_range_fresh, fn _user, _from, _to ->
+        {:ok, _off} =
+          MeetingTypes.toggle_meeting_type_status(meeting_type, %{is_active: false})
+
+        {:ok, []}
+      end)
+
+      assert {:ok, meeting} = book(user, form_data, meeting_type)
+      refute Repo.reload!(meeting_type).is_active
+      assert meeting.status == :awaiting_approval
+      assert meeting.meeting_type_id == meeting_type.id
     end
 
     test "stamps the clock the host is answering against", %{user: user, form_data: form_data} do
@@ -185,6 +208,29 @@ defmodule Tymeslot.Bookings.CreateApprovalTest do
       assert {:ok, _meeting} = book(user, form_data, meeting_type)
 
       refute_enqueued(worker: VideoRoomWorker)
+    end
+  end
+
+  describe "telemetry" do
+    test "a held booking is counted once, gated by approval", %{user: user, form_data: form_data} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+      meeting_type = insert(:meeting_type, user: user, requires_approval: true)
+
+      assert {:ok, %{status: :awaiting_approval}} = book(user, form_data, meeting_type)
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1}, metadata}
+      assert metadata == %{kind: :one_to_one, gate: :approval}
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "an ungated booking is counted once with no gate", %{user: user, form_data: form_data} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :created]])
+      meeting_type = insert(:meeting_type, user: user, requires_approval: false)
+
+      assert {:ok, %{status: :confirmed}} = book(user, form_data, meeting_type)
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1}, metadata}
+      assert metadata == %{kind: :one_to_one, gate: :none}
     end
   end
 

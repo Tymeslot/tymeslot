@@ -32,9 +32,12 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
     {:schedule, "select_slot", %{"date" => "2027-01-05", "time" => "10:00 AM"},
      {:select_slot, {"2027-01-05", "10:00 AM"}}},
     {:schedule, "first_available_week", %{}, {:first_available_week, nil}},
+    {:schedule, "retry_availability", %{}, {:retry_availability, nil}},
     {:schedule, "back_step", %{}, {:back_step, nil}},
     {:schedule, "next_step", %{}, {:next_step, nil}},
     {:booking, "validate", %{"booking" => %{"name" => "A"}}, {:validate, %{"name" => "A"}}},
+    {:booking, "recover", %{"booking" => %{"name" => "A"}, "guest_count" => "2"},
+     {:recover, %{"booking" => %{"name" => "A"}, "guest_count" => "2"}}},
     {:booking, "field_blur", %{"field" => "email"}, {:field_blur, "email"}},
     {:booking, "back_step", %{}, {:back_step, nil}},
     {:booking, "select_location", %{"id" => "loc-1"}, {:select_location, "loc-1"}},
@@ -46,6 +49,8 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
     {:booking, "guest_input_change", %{"guest_email" => "a@b.c"}, {:guest_input, "a@b.c"}},
     {:booking, "add_guest", %{"guest_email" => "a@b.c"}, {:add_guest, "a@b.c"}},
     {:booking, "remove_guest", %{"email" => "a@b.c"}, {:remove_guest, "a@b.c"}},
+    {:booking, "change_guest_count", %{"change" => "1"}, {:guest_count, 1}},
+    {:booking, "change_guest_count", %{"change" => "-1"}, {:guest_count, -1}},
     {:confirmation, "schedule_another", %{}, {:schedule_another, nil}}
   ]
 
@@ -92,6 +97,7 @@ defmodule TymeslotWeb.Themes.Shared.StepEventsTest do
 
     assert socket.assigns.submitting
     assert_received {:step_event, :booking, :submit, %{"name" => "A"}}
+    refute_received {:step_event, :booking, :location_phone, _phone}
   end
 
   test "ignores an event outside the canonical set rather than crashing" do

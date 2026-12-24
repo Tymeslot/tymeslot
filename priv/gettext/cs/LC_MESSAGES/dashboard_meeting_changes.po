@@ -1,0 +1,32 @@
+## "msgid"s in this file come from POT (.pot) files.
+###
+### Do not add, change, or remove "msgid"s manually here as
+### they're tied to the ones in the corresponding POT file
+### (with the same domain).
+###
+### Use "mix gettext.extract --merge" or "mix gettext.merge"
+### to merge POT files into PO files.
+msgid ""
+msgstr ""
+"Language: cs\n"
+"Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Changes by invitees"
+msgstr "Změny ze strany pozvaných"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "Let invitees cancel and reschedule on their own"
+msgstr "Povolit pozvaným, aby rezervaci sami zrušili nebo přesunuli"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "When this is off, their emails leave out the cancel and reschedule links, and those pages ask them to contact you instead. You can still cancel, or ask them to pick a new time, from your dashboard."
+msgstr "Když je tato volba vypnutá, jejich e-maily neobsahují odkazy pro zrušení a přesunutí a tyto stránky je požádají, aby vás kontaktovali. Z nástěnky můžete rezervaci dál zrušit nebo je požádat o výběr nového termínu."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/booker_changes_section.ex
+#, elixir-autogen, elixir-format
+msgid "This applies to single bookings only. Invitees who book a series can still cancel and reschedule its sessions on their own."
+msgstr "Toto nastavení platí jen pro jednotlivé rezervace. Pozvaní, kteří si rezervují sérii, mohou její termíny i nadále sami rušit a přesouvat."

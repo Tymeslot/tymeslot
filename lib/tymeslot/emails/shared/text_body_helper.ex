@@ -29,11 +29,19 @@ defmodule Tymeslot.Emails.Shared.TextBodyHelper do
         format_location_line(meeting_details),
         Formatting.location_note(meeting_details),
         format_title_line(meeting_details),
+        format_people_line(meeting_details),
         Formatting.booked_through(meeting_details)
       ]
       |> Enum.filter(& &1)
       |> Enum.join("\n")
     end)
+  end
+
+  defp format_people_line(meeting_details) do
+    case Formatting.booked_for(meeting_details) do
+      nil -> nil
+      people -> "#{dgettext("emails", "Booked for:")} #{people}"
+    end
   end
 
   @doc """
@@ -84,6 +92,8 @@ defmodule Tymeslot.Emails.Shared.TextBodyHelper do
         for {label, url} <- [
               {dgettext("emails", "Reschedule:"), Map.get(appointment_details, :reschedule_url)},
               {dgettext("emails", "Cancel:"), Map.get(appointment_details, :cancel_url)},
+              {dgettext("emails", "Manage your package:"),
+               Map.get(appointment_details, :package_url)},
               {dgettext("emails", "Open in dashboard:"),
                Map.get(appointment_details, :dashboard_url)}
             ],

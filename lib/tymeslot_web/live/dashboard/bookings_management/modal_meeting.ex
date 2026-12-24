@@ -8,6 +8,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
   before the action's policy check runs.
   """
 
+  use Gettext, backend: TymeslotWeb.Gettext
+
   alias Ecto.UUID
   alias Tymeslot.Meetings
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
@@ -17,7 +19,8 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
   action on it. Refuses a malformed id with `:validation_failed`, a meeting
   the host does not own with `:not_found`, and one the policy refuses with
   `:policy_blocked` and the policy's reason. A group meeting arrives with its
-  live participants, since its modals and flashes speak of them.
+  live participants and their guests, since its modals and flashes speak of
+  them.
   """
   @spec fetch(integer(), map(), (Meetings.MeetingSchema.t() -> :ok | {:error, term()})) ::
           {:ok, Meetings.MeetingSchema.t()}
@@ -38,12 +41,26 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting do
 
   @doc "The copy shown to the host for a `:policy_blocked` reason from `fetch/3`."
   @spec refusal_message(term()) :: String.t()
+  def refusal_message(:package_booked) do
+    dgettext(
+      "dashboard_bookings_cancel",
+      "This date belongs to a package people have booked. Move it, or cancel each booking."
+    )
+  end
+
+  def refusal_message(:package_held) do
+    dgettext(
+      "dashboard_bookings_cancel",
+      "Someone is booking the package this date belongs to right now. Move it, or try again later."
+    )
+  end
+
   def refusal_message(reason), do: BookingErrorMessage.message(reason)
 
   defp fetch_meeting_for_organizer(id, user_id) do
     with {:ok, meeting} <- Meetings.get_meeting_for_organizer(id, user_id) do
       if Meetings.group?(meeting),
-        do: {:ok, Meetings.with_live_participants(meeting)},
+        do: {:ok, Meetings.with_live_people(meeting)},
         else: {:ok, meeting}
     end
   end

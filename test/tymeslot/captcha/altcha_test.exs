@@ -9,6 +9,7 @@ defmodule Tymeslot.Captcha.AltchaTest do
   alias Altcha.V2
   alias Tymeslot.AppSettings
   alias Tymeslot.Captcha.Altcha
+  alias Tymeslot.Captcha.Altcha.Verifications
   alias Tymeslot.Captcha.SpentChallengeSchema
 
   describe "verify/1" do
@@ -76,9 +77,26 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
     end
 
-    test "a validly signed challenge with the wrong solution is invalid" do
-      assert {:error, :invalid} = Altcha.verify(payload_with(tamper_solution: true))
+    # One challenge must not buy a second Argon2id derivation, so a wrong
+    # solution spends it: neither the same payload nor the right solution is
+    # checked afterwards.
+    test "a wrong solution is invalid and spends the challenge" do
+      solved = solved_payload()
+      wrong = with_derived_key(solved, String.duplicate("0", 64))
+
+      assert {:error, :invalid} = Altcha.verify(wrong)
+      assert {:error, :replayed} = Altcha.verify(wrong)
+      assert {:error, :replayed} = Altcha.verify(solved)
+    end
+
+    test "a claimed key without the required prefix is refused before the challenge is spent" do
+      solved = solved_payload()
+
+      assert {:error, :invalid} =
+               Altcha.verify(with_derived_key(solved, String.duplicate("f", 64)))
+
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+      assert :ok = Altcha.verify(solved)
     end
 
     test "numbers that sign the same as integers but are floats are refused, not a crash" do
@@ -95,12 +113,42 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
     end
 
-    # A memory-hard parameter (Scrypt/Argon2id) would make the visitor's
-    # browser allocate that much per worker; the server issues none, so a
-    # signed challenge carrying one is not ours to accept.
-    test "a validly signed challenge carrying a memory cost is invalid" do
-      assert {:error, :invalid} = Altcha.verify(payload_with(memory_cost: 65_536))
+    test "the helper's own challenge, at the issued memory cost and lanes, verifies" do
+      assert :ok = Altcha.verify(payload_with([]))
+    end
+
+    # Verifying derives at the challenge's memory cost, so only the one the
+    # server issues is accepted, whatever else was signed and solved.
+    test "a validly signed, solved challenge at another memory cost or lane count is invalid" do
+      assert {:error, :invalid} = Altcha.verify(payload_with(memory_cost: 16))
+
+      # Two lanes need at least 16 KiB.
+      with_memory_cost(16, fn ->
+        assert {:error, :invalid} = Altcha.verify(payload_with(parallelism: 2))
+      end)
+
       assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+    end
+
+    test "a challenge whose signed memory cost no longer matches the configured one is invalid" do
+      payload = solved_payload()
+
+      with_memory_cost(16, fn ->
+        assert {:error, :invalid} = Altcha.verify(payload)
+      end)
+
+      assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+    end
+
+    test "with every verification slot taken, a payload is busy and stays unspent" do
+      payload = solved_payload()
+      blockers = take_every_verification_slot()
+
+      assert {:error, :busy} = Altcha.verify(payload)
+      assert Repo.aggregate(SpentChallengeSchema, :count) == 0
+
+      release_verification_slots(blockers)
+      assert :ok = Altcha.verify(payload)
     end
 
     test "well-formed JSON of the wrong shape is invalid, not a crash" do
@@ -112,6 +160,34 @@ defmodule Tymeslot.Captcha.AltchaTest do
           ] do
         assert {:error, :invalid} = Altcha.verify(Base.encode64(json))
       end
+    end
+  end
+
+  describe "derive_key/3" do
+    # The vendored widget worker (assets/vendor/altcha/argon2id-worker.js),
+    # run on this challenge, stops at counter 38 with this key: the server must
+    # reject every counter before it and derive the same key at it, or no
+    # visitor's solution would verify.
+    test "solves a challenge exactly as the widget's worker does" do
+      parameters = %V2.ChallengeParameters{
+        algorithm: "ARGON2ID",
+        nonce: "000102030405060708090a0b0c0d0e0f",
+        salt: "f0e0d0c0b0a090807060504030201000",
+        cost: 2,
+        memory_cost: 64,
+        parallelism: 1,
+        key_length: 32,
+        key_prefix: "0"
+      }
+
+      # A test vector from the worker, not a credential.
+      widget_output = "0e5596f6e0f150846da7b293424b0f4080aceef3b77e3fae55918a3da82da659"
+
+      assert %V2.Solution{counter: 38, derived_key: ^widget_output} =
+               V2.solve_challenge(%V2.SolveChallengeOptions{
+                 challenge: %V2.Challenge{parameters: parameters},
+                 derive_key_fn: &Altcha.derive_key/3
+               })
     end
   end
 
@@ -155,16 +231,52 @@ defmodule Tymeslot.Captcha.AltchaTest do
       assert Altcha.create_challenge().parameters.cost == 11
     end
 
-    # Solving costs the visitor's device CPU only: PBKDF2 has no memory
-    # parameter, so the widget's memory use is its workers' own, which it
-    # caps itself (at most four on a device reporting 4 GB or less, halved and
-    # retried on an out-of-memory error).
-    test "issues PBKDF2 challenges with no memory or parallelism cost" do
+    test "issues Argon2id challenges at the configured memory cost, one lane, one hex digit" do
       parameters = Altcha.create_challenge().parameters
 
-      assert parameters.algorithm == "PBKDF2/SHA-256"
-      assert parameters.memory_cost == nil
-      assert parameters.parallelism == nil
+      assert parameters.algorithm == "ARGON2ID"
+      assert parameters.memory_cost == 8
+      assert parameters.parallelism == 1
+      assert parameters.key_prefix == "0"
+
+      with_memory_cost(65_536, fn ->
+        assert Altcha.create_challenge().parameters.memory_cost == 65_536
+      end)
+    end
+
+    test "a memory cost that is not a power of two of at least 8 KiB raises" do
+      for bad <- [12_000, 4, 0, "16384"] do
+        with_memory_cost(bad, fn ->
+          assert_raise ArgumentError, ~r/memory_cost/, fn -> Altcha.create_challenge() end
+        end)
+      end
+    end
+
+    test "a verification slot count that is not a positive integer raises" do
+      for bad <- [0, -1, 2.0, "12", :infinity] do
+        with_altcha_setting(:max_concurrent_verifications, bad, fn ->
+          assert_raise ArgumentError, ~r/max_concurrent_verifications/, fn ->
+            Altcha.max_concurrent_verifications()
+          end
+        end)
+      end
+    end
+
+    # The supervisor starts with the application, so a bad setting stops the
+    # node at boot instead of failing every challenge once it serves.
+    test "the verification supervisor refuses to start on a bad memory cost or slot count" do
+      with_memory_cost(12_000, fn ->
+        assert_raise ArgumentError, ~r/memory_cost/, fn -> Verifications.child_spec([]) end
+      end)
+
+      with_altcha_setting(:max_concurrent_verifications, 0, fn ->
+        assert_raise ArgumentError, ~r/max_concurrent_verifications/, fn ->
+          Verifications.child_spec([])
+        end
+      end)
+
+      assert %{start: {Task.Supervisor, :start_link, [opts]}} = Verifications.child_spec([])
+      assert opts[:max_children] == 64
     end
 
     test "the challenge expires in the documented lifetime" do
@@ -183,7 +295,7 @@ defmodule Tymeslot.Captcha.AltchaTest do
     Application.delete_env(:tymeslot, Altcha)
 
     assert {Altcha.cost("low"), Altcha.cost("standard"), Altcha.cost("high")} ==
-             {2_500, 5_000, 15_000}
+             {1, 2, 3}
   end
 
   test "cost/1 reads an atom preset like its string, and prices anything else as standard" do
@@ -191,9 +303,9 @@ defmodule Tymeslot.Captcha.AltchaTest do
     on_exit(fn -> Application.put_env(:tymeslot, Altcha, original) end)
     Application.delete_env(:tymeslot, Altcha)
 
-    assert Altcha.cost(:high) == 15_000
-    assert Altcha.cost("extreme") == 5_000
-    assert Altcha.cost(nil) == 5_000
+    assert Altcha.cost(:high) == 3
+    assert Altcha.cost("extreme") == 2
+    assert Altcha.cost(nil) == 2
   end
 
   describe "secret_key_base handling" do
@@ -222,6 +334,22 @@ defmodule Tymeslot.Captcha.AltchaTest do
       )
 
       assert {:error, :invalid} = Altcha.verify(payload)
+    end
+  end
+
+  defp with_derived_key(payload, key),
+    do: rewrite(payload, &put_in(&1, ["solution", "derivedKey"], key))
+
+  defp with_memory_cost(kib, fun), do: with_altcha_setting(:memory_cost, kib, fun)
+
+  defp with_altcha_setting(key, value, fun) do
+    original = Application.get_env(:tymeslot, Altcha)
+    Application.put_env(:tymeslot, Altcha, Keyword.put(original, key, value))
+
+    try do
+      fun.()
+    after
+      Application.put_env(:tymeslot, Altcha, original)
     end
   end
 end

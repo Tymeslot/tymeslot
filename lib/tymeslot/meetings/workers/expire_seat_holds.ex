@@ -40,6 +40,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
@@ -66,7 +67,9 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
         Map.update!(acc, settle(hold), &(&1 + 1))
       end)
 
-    Logger.info("ExpireSeatHolds sweep complete",
+    Logger.log(
+      LogLevel.for_counts(Map.values(result)),
+      "ExpireSeatHolds sweep complete",
       released: result.released,
       reconciled: result.reconciled,
       skipped: result.skipped,
@@ -84,7 +87,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
   defp settle_payment(
          _hold,
-         %BookingPaymentSchema{status: :pending, stripe_checkout_session_id: id} = payment
+         %BookingPaymentSchema{status: :pending, provider_checkout_id: id} = payment
        )
        when is_binary(id),
        do: reconcile_tally(CheckoutReconciliation.reconcile(payment))
@@ -93,7 +96,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
 
   defp settle_payment(hold, %BookingPaymentSchema{
          status: :pending,
-         stripe_checkout_session_id: nil
+         provider_checkout_id: nil
        }),
        do: release(hold)
 
@@ -104,7 +107,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHolds do
   # completion handler books the seat or refunds it.
   defp settle_payment(
          _hold,
-         %BookingPaymentSchema{status: :disputed, paid_at: nil, stripe_checkout_session_id: id} =
+         %BookingPaymentSchema{status: :disputed, paid_at: nil, provider_checkout_id: id} =
            payment
        )
        when is_binary(id),

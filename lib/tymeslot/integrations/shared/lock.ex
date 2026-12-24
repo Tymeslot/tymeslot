@@ -10,8 +10,9 @@ defmodule Tymeslot.Integrations.Shared.Lock do
   prevent. Holders are monitored, so a crashed one frees its lock.
 
   A holder that hangs without crashing therefore keeps its key for good, so
-  callers must bound their own work under the lock (`Media.ImageMetadata.strip/3`,
-  whose one global key every caller shares, is the sharpest case).
+  callers must bound their own work under the lock. The callers of
+  `with_slot/3` are the sharpest case, since each kind of work has one key
+  that every caller on the node shares.
   """
 
   use GenServer
@@ -52,6 +53,24 @@ defmodule Tymeslot.Integrations.Shared.Lock do
 
   def with_lock(key, fun, opts) when is_function(fun) and is_list(opts) do
     do_with_lock(key, fun, opts)
+  end
+
+  @doc """
+  Runs `fun` as the only holder of `key` on this node, for work whose memory
+  or processor cost is to be paid once at a time rather than once per caller.
+
+  Waits up to `wait_ms` for its turn, then gives up with `{:error, :busy}`.
+  Outside a running application (a Mix task, a release `eval`) there is no
+  lock manager, and nothing else in the VM to wait for, so `fun` just runs.
+  """
+  @spec with_slot(any(), non_neg_integer(), (-> result)) :: result | {:error, :busy}
+        when result: any()
+  def with_slot(key, wait_ms, fun) when is_function(fun, 0) do
+    case with_lock(key, fun, mode: :blocking, timeout: wait_ms) do
+      {:error, :lock_timeout} -> {:error, :busy}
+      {:error, :lock_manager_not_started} -> fun.()
+      result -> result
+    end
   end
 
   defp do_with_lock(key, fun, opts) do

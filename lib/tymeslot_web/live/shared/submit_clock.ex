@@ -36,6 +36,10 @@ defmodule TymeslotWeb.Live.Shared.SubmitClock do
   defp rejoin?(%{"_mounts" => mounts}) when is_integer(mounts), do: mounts > 0
   defp rejoin?(_connect_params), do: false
 
+  @doc "Whether the LiveView rejoined after a dropped connection, as `on_mount/4` noted."
+  @spec rejoined?(socket()) :: boolean()
+  def rejoined?(socket), do: socket.assigns[@rejoined] == true
+
   @doc """
   Starts the clock: the form has just appeared. Takes no reading on the static
   render, whose process ends with the response, nor in a rejoined LiveView.
@@ -47,7 +51,7 @@ defmodule TymeslotWeb.Live.Shared.SubmitClock do
   """
   @spec start(socket()) :: socket()
   def start(socket) do
-    if connected?(socket) and socket.assigns[@rejoined] != true and is_nil(shown_at(socket)),
+    if connected?(socket) and not rejoined?(socket) and is_nil(shown_at(socket)),
       do: assign(socket, @reading, SubmitTiming.start()),
       else: socket
   end

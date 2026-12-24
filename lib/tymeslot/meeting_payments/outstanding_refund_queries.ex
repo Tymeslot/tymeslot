@@ -113,7 +113,7 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
   # owed in full whatever became of the session. A moved seat is not
   # one: its payment points at the live participant it became. A paid
   # booking ends expired when its payment completed after the slot was taken
-  # (`CheckoutSessionCompleted`), or when a paid request lapsed unapproved
+  # (`Webhooks.CheckoutCompleted`), or when a paid request lapsed unapproved
   # (`Meetings.Approval`); both owe a full refund and refund it on their own,
   # so a row here is one whose refund has not gone through yet. A confirmed
   # booking also ends expired when a move nobody answered lapses
@@ -146,6 +146,7 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
       as: :participant,
       on: p.id == b.participant_id,
       where: is_nil(b.series_id) or not exists(series_sessions_going_ahead()),
+      where: is_nil(p.series_id) or not exists(package_dates_going_ahead()),
       where:
         m.status in ^MeetingState.released() or not is_nil(p.cancelled_at) or
           (b.seat_payment and is_nil(b.participant_id))
@@ -159,6 +160,19 @@ defmodule Tymeslot.MeetingPayments.OutstandingRefundQueries do
   defp series_sessions_going_ahead do
     MeetingState.where_not_released(
       from(m in MeetingSchema, where: m.series_id == parent_as(:payment).series_id)
+    )
+  end
+
+  # The same for a package, whose payment is linked to its seat on the first
+  # date alone: a date goes ahead, or did, while its seat is not given up and
+  # its session not released.
+  defp package_dates_going_ahead do
+    MeetingState.where_not_released(
+      from(m in MeetingSchema,
+        join: seat in ParticipantSchema,
+        on: seat.meeting_id == m.id,
+        where: seat.series_id == parent_as(:participant).series_id and is_nil(seat.cancelled_at)
+      )
     )
   end
 end

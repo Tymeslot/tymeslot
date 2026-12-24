@@ -205,3 +205,8 @@ msgstr "al instante"
 #, elixir-autogen, elixir-format
 msgid "min"
 msgstr "min"
+
+#: lib/tymeslot_web/live/dashboard/availability/closed_window_warning.ex
+#, elixir-autogen, elixir-format
+msgid "No times can be booked: the minimum notice is as long as the booking window or longer. Shorten the notice or let people book further ahead."
+msgstr "No se puede reservar ninguna franja horaria: la antelación mínima es igual o superior a la antelación máxima. Reduce la antelación mínima o permite reservar con más antelación."

@@ -32,11 +32,11 @@ defmodule Tymeslot.Workers.EmailWorker do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Notifications.EmailActions
   alias Tymeslot.Notifications.EmailHandlers
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Polls.PollSchema
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.Bounded
   alias Tymeslot.Workers.EmailWorker.AdminAlertScheduler
-  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.TransactionalEmailDelivery
   require Logger
 
@@ -52,7 +52,8 @@ defmodule Tymeslot.Workers.EmailWorker do
   # Most job args do not say how many, so the larger limit is allowed for.
   # Calendar updates carry an unbounded attendee list: budget each entry there
   # instead of truncating their delivery window to a poll's participant limit.
-  # Each send includes a bounded SMTP status write after transport acceptance.
+  # Each send includes a bounded status write after transport acceptance, and
+  # the token refresh a connected account may need before it.
   # `:email_timeout_ms` overrides it (e.g. lowered in tests).
   @sends_beyond_guests 2
   @headroom_deadlines 1
@@ -96,7 +97,11 @@ defmodule Tymeslot.Workers.EmailWorker do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: %{"action" => action} = args, attempt: attempt} = job) do
+  def perform(%Oban.Job{args: args} = job) do
+    Telemetry.track_email_job(job, args["action"], fn -> run(job) end)
+  end
+
+  defp run(%Oban.Job{args: %{"action" => action} = args, attempt: attempt} = job) do
     # `user_id` in the args is already Logger metadata and error context:
     # `Tymeslot.Infrastructure.ObanLogger` sets it at job start.
     Logger.metadata(job_id: job.id, attempt: attempt)
@@ -113,7 +118,7 @@ defmodule Tymeslot.Workers.EmailWorker do
     end
   end
 
-  def perform(%Oban.Job{args: args, attempt: attempt} = job) do
+  defp run(%Oban.Job{args: args, attempt: attempt} = job) do
     Logger.metadata(job_id: job.id, attempt: attempt)
 
     Logger.error("EmailWorker job missing action parameter",
@@ -144,25 +149,17 @@ defmodule Tymeslot.Workers.EmailWorker do
     end
   end
 
-  # `:rate_limited`, `:circuit_open`, and `{:recipient_rejected, _}` all mean
-  # something other than an ordinary retry, and mean the same thing for every
-  # email job — the policy for them lives once in `TransactionalEmailDelivery`
-  # and is shared with the Stripe-triggered workers that deliver outside this
-  # worker entirely. `failure_message` is unused by those three cases.
-  defp handle_email_error(:rate_limited, %Oban.Job{} = job) do
-    TransactionalEmailDelivery.handle_failure(:rate_limited, "",
-      executions: SnoozePolicy.executions(job)
-    )
-  end
+  # These reasons all mean something other than an ordinary retry, and mean the
+  # same thing for every email job: the policy for them lives once in
+  # `TransactionalEmailDelivery` and is shared with the Stripe-triggered workers
+  # that deliver outside this worker entirely. `failure_message` is unused by
+  # them.
+  defp handle_email_error(reason, job)
+       when reason in [:circuit_open, :rate_limited, :no_free_slot],
+       do: TransactionalEmailDelivery.handle_failure(reason, "", job)
 
-  defp handle_email_error(:circuit_open, %Oban.Job{} = job) do
-    TransactionalEmailDelivery.handle_failure(:circuit_open, "",
-      executions: SnoozePolicy.executions(job)
-    )
-  end
-
-  defp handle_email_error({:recipient_rejected, reason}, %{args: args}) do
-    TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "",
+  defp handle_email_error({:recipient_rejected, reason}, %{args: args} = job) do
+    TransactionalEmailDelivery.handle_failure({:recipient_rejected, reason}, "", job,
       action: args["action"],
       meeting_id: args["meeting_id"]
     )

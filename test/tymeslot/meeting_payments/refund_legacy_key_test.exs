@@ -24,7 +24,10 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeStubResponses
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendBookingPaymentRefunded
+
+  @refund_event [:tymeslot, :meeting_payments, :refund]
 
   setup :capture_scoped_admin_alerts
 
@@ -32,7 +35,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
     host = insert(:user)
 
     payment =
-      insert(:paid_booking_payment, host_user_id: host.id, stripe_account_id: "acct_OUTBOX")
+      insert(:paid_booking_payment, host_user_id: host.id, provider_account_id: "acct_OUTBOX")
 
     %{host: host, payment: payment}
   end
@@ -111,7 +114,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       assert StripeStub.requests(:list_refunds) == []
       keys = Enum.map(StripeStub.requests(:create_refund), & &1.headers["idempotency-key"])
       assert Enum.uniq(keys) == [key]
-      assert %{status: :succeeded, stripe_refund_id: "re_LEGACY"} = RefundQueries.get(refund.id)
+      assert %{status: :succeeded, provider_refund_id: "re_LEGACY"} = RefundQueries.get(refund.id)
       assert %{refunded_amount_cents: 2_000} = Repo.reload!(payment)
     end
 
@@ -130,7 +133,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       made = legacy_refund("re_MADE_SINCE", payment, DateTime.add(since, 60, :second))
       StripeStub.expect(:list_refunds, StripeFixtures.list([made]))
 
-      assert {:ok, %{stripe_refund_id: "re_MADE_SINCE"}} = Refunds.execute(refund, [])
+      assert {:ok, %{provider_refund_id: "re_MADE_SINCE"}} = Refunds.execute(refund, [])
       assert StripeStub.requests(:create_refund) == []
     end
 
@@ -150,7 +153,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       StripeStub.expect(:list_refunds, StripeFixtures.list([older]))
       StripeStub.expect(:create_refund, StripeStubResponses.refund("re_FRESH"))
 
-      assert {:ok, %{stripe_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
+      assert {:ok, %{provider_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
     end
 
     test "once Stripe may have dropped the key, a refund already on a row is not adopted",
@@ -161,7 +164,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
         booking_payment: payment,
         amount_cents: 2_000,
         status: :succeeded,
-        stripe_refund_id: "re_RECORDED"
+        provider_refund_id: "re_RECORDED"
       )
 
       refund =
@@ -176,7 +179,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       StripeStub.expect(:list_refunds, StripeFixtures.list([recorded]))
       StripeStub.expect(:create_refund, StripeStubResponses.refund("re_FRESH"))
 
-      assert {:ok, %{stripe_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
+      assert {:ok, %{provider_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
     end
 
     test "once Stripe may have dropped the key, with nothing to adopt, is made under the attempt's key",
@@ -192,7 +195,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       StripeStub.expect(:list_refunds, StripeFixtures.list([]))
       StripeStub.expect(:create_refund, StripeStubResponses.refund("re_FRESH"))
 
-      assert {:ok, %{stripe_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
+      assert {:ok, %{provider_refund_id: "re_FRESH"}} = Refunds.execute(refund, [])
 
       assert [%{form: form, headers: headers}] = StripeStub.requests(:create_refund)
       assert headers["idempotency-key"] == "tymeslot:refund:#{refund.id}:1"
@@ -207,7 +210,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
           Changeset.change(payment,
             status: :partially_refunded,
             refunded_amount_cents: 2_000,
-            stripe_refunded_cents: 2_000
+            refunds_made_cents: 2_000
           )
         )
 
@@ -229,18 +232,28 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
         |> Map.merge(%{"status" => "failed", "charge" => %{"amount_refunded" => 0}})
       )
 
+      ref = TelemetryCapture.attach([@refund_event])
+
       assert {:error, :refund_failed} = Refunds.execute(refund, [])
+
+      # Two rows record it, the legacy refund and the request that found it
+      # ended, but one refund failed.
+      assert_received {@refund_event, ^ref, %{count: 1}, %{result: :failed}}
+      refute_received {@refund_event, ^ref, _measurements, _metadata}
+      refund_id = refund.id
+      assert_received {:send_alert, :refund_failed, %{refund_id: ^refund_id}}
+      refute_received {:send_alert, :refund_failed, _context}
 
       assert [%{path: retrieve_path}] = StripeStub.requests(:retrieve_refund)
       assert retrieve_path =~ "re_LEGACY"
 
-      assert %{status: :failed, failure_code: "refund_failed", stripe_refund_id: nil} =
+      assert %{status: :failed, failure_code: "refund_failed", provider_refund_id: nil} =
                RefundQueries.get(refund.id)
 
       assert %{source: :legacy, status: :failed, amount_cents: 2_000} =
-               RefundQueries.by_stripe_refund_id("re_LEGACY")
+               RefundQueries.by_provider_refund_id("re_LEGACY")
 
-      assert %{stripe_refunded_cents: 0, refunded_amount_cents: 0} = Repo.reload!(payment)
+      assert %{refunds_made_cents: 0, refunded_amount_cents: 0} = Repo.reload!(payment)
       refute_enqueued(worker: SendBookingPaymentRefunded)
     end
 
@@ -252,11 +265,11 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
         source: :legacy,
         status: :failed,
         failure_code: "refund_failed",
-        stripe_refund_id: "re_LEGACY",
+        provider_refund_id: "re_LEGACY",
         settled_at: DateTime.utc_now(:second)
       )
 
-      payment = Repo.update!(Changeset.change(payment, stripe_refunded_cents: 0))
+      payment = Repo.update!(Changeset.change(payment, refunds_made_cents: 0))
 
       refund =
         insert(:booking_payment_refund,
@@ -276,8 +289,8 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
       )
 
       assert {:error, :refund_failed} = Refunds.execute(refund, [])
-      assert %{status: :failed, stripe_refund_id: nil} = RefundQueries.get(refund.id)
-      assert %{stripe_refunded_cents: 0} = Repo.reload!(payment)
+      assert %{status: :failed, provider_refund_id: nil} = RefundQueries.get(refund.id)
+      assert %{refunds_made_cents: 0} = Repo.reload!(payment)
     end
 
     test "a failed read of the replayed refund leaves the row pending",
@@ -307,7 +320,7 @@ defmodule Tymeslot.MeetingPayments.RefundLegacyKeyTest do
         source: :legacy,
         status: :failed,
         failure_code: "refund_failed",
-        stripe_refund_id: "re_MADE_SINCE",
+        provider_refund_id: "re_MADE_SINCE",
         settled_at: DateTime.utc_now(:second)
       )
 

@@ -82,7 +82,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
           "created" => now,
           "data" => %{
             "object" => %{
-              "id" => account.stripe_account_id,
+              "id" => account.provider_account_id,
               "created" => now,
               "charges_enabled" => "not-a-boolean"
             }
@@ -163,12 +163,12 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
       bp =
         insert(:booking_payment,
           meeting: meeting,
-          stripe_account_id: "acct_BLIP_HOST",
+          provider_account_id: "acct_BLIP_HOST",
           status: :paid,
           amount_cents: 5000,
           refunded_amount_cents: 0,
-          stripe_charge_id: nil,
-          stripe_payment_intent_id: nil
+          provider_charge_id: nil,
+          provider_payment_id: nil
         )
 
       payload =
@@ -238,7 +238,7 @@ defmodule TymeslotWeb.StripeConnectWebhookTest do
           "id" => unique_event_id("evt_DEAUTH"),
           "type" => "account.application.deauthorized",
           "created" => System.os_time(:second),
-          "account" => account.stripe_account_id,
+          "account" => account.provider_account_id,
           "data" => %{
             "object" => %{"id" => "ca_PLATFORM", "object" => "application", "name" => "Tymeslot"}
           }

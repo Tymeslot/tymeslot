@@ -1,40 +1,56 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   @moduledoc """
-  Deletion reconciliation and event processing for CalDAV sync workers.
+  Applies what a CalDAV sync read to the cache, and to the bookings linked to
+  it.
 
-  Handles three concerns that sit between raw CalDAV protocol operations and
-  the provider-agnostic `Sync` module:
+  Handles two kinds of read:
 
-  1. **Safe event processing** — normalises raw CalDAV events, persists them
-     via `Sync.persist_normalised_events/2`, and processes any deletion hrefs
-     from a Tier 1 sync-collection response.
+  1. **A sync-collection delta** (Tier 1, `process_tier1/3`), which names the
+     removed resources by href.
 
-  2. **Href-based deletions** (Tier 1) — processes explicit deletion signals
-     from sync-collection responses where the server reports removed resources
-     by href.
+  2. **A full listing** (Tier 2/3, `process_full_fetch/7`), which implies a
+     deletion by absence: a cached event inside the sync window that the
+     listing leaves out. An event the server still lists but whose data could
+     not be read, or is not valid, has not disappeared, and keeps its cached
+     row.
 
-  3. **UID-based deletion detection** (Tier 2/3 full fetch) — compares
-     fetched event UIDs against the local cache to identify events that have
-     disappeared from the server within the sync time window.
+  Either way, an event that also arrives in the same read is not missing, and
+  a missing event linked to an upcoming booking is looked up in the rest of
+  the account, by two syncs a while apart, before it counts as deleted
+  (`CalDAV.MissingBookings`). A booked event that arrives from another
+  calendar than its booking names was moved there, and the booking follows it.
 
-  ## Atomicity
+  ## Order of work
 
-  `process_full_fetch/6` and `process_tier1/3` wrap the cache-level writes
-  (upsert + delete) in a single `Repo.transaction`. A crash, exception, or
-  error return mid-way rolls the whole batch back, so the cache can never
-  observe a partial sync.
+  The missing events are determined and looked up first, because the lookups
+  are network calls and the transaction holds the integration's cache lock.
 
-  Meeting-level reconciliation (`Sync.reconcile/4`) and PubSub broadcasts
-  run **outside** the transaction, because they have observable side
-  effects (emails, cancellation workflows) that must not be rolled back.
-  The transaction returns the list of actions to run post-commit; those
-  actions are then executed best-effort.
+  The cache writes (upsert and delete) then run in a single
+  `Repo.transaction`. A crash, exception, or error return mid-way rolls the
+  whole batch back, so the cache can never observe a partial sync. An event
+  whose check is outstanding keeps its row, and the rest of the batch is
+  applied all the same.
+
+  Meeting-level reconciliation and PubSub broadcasts run **after** the
+  commit, because they have observable side effects (emails, cancellation
+  workflows) that must not be rolled back. They are best-effort.
+
+  ## Results
+
+  Both functions return `:ok`, or `{:error, reason}` with nothing written,
+  except for `{:error, :booking_checks_outstanding}`: the batch is applied,
+  but some booking's check is still to be made again, so the caller must not
+  advance the sync token.
   """
 
   require Logger
 
+  alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
+  alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.Provider, as: CalDAVProvider
+  alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -42,21 +58,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Repo
 
   @doc """
-  Atomically reconciles a Tier 2/3 full-fetch response.
+  Reconciles a Tier 2/3 full-fetch response.
 
-  Wraps cache upsert AND deletion detection in a single `Repo.transaction`:
+  Cached events in the sync window that the listing leaves out are deleted,
+  unless the deletion circuit breaker refuses the batch, in which case nothing
+  is written at all and the result is `{:error, :suspicious_bulk_deletion}`.
+  See the moduledoc for the order of work and the results.
 
-  1. Normalises raw events
-  2. Reads cached UIDs in the sync window, before the batch touches them (inside tx)
-  3. Upserts the batch (inside tx)
-  4. Deletes cache rows for UIDs missing from the server response, unless the
-     deletion circuit breaker refuses the batch (inside tx)
-  5. Commits
-  6. Post-commit: broadcasts, runs meeting-time-change reconciliation,
-     runs deletion reconciliation (may send emails; must not roll back)
+  Options:
 
-  Returns `:ok` on success. On `{:error, reason}` the transaction has
-  already rolled back — the cache is untouched and no side effects fire.
+    * `:unreadable_hrefs` — the hrefs of resources the server listed but whose
+      data could not be read. Cached rows under one of them are left as they
+      are, neither deleted nor counted by the circuit breaker.
   """
   @spec process_full_fetch(
           map(),
@@ -64,7 +77,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
           DateTime.t(),
           DateTime.t(),
           DateTime.t(),
-          String.t()
+          String.t(),
+          keyword()
         ) :: :ok | {:error, term()}
   def process_full_fetch(
         integration,
@@ -72,35 +86,64 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         start_time,
         end_time,
         sync_started_at,
-        calendar_path
+        calendar_path,
+        opts \\ []
       ) do
-    context = normalisation_context(integration)
+    {calendar_events, invalid_hrefs} =
+      EventProcessor.normalise_listing(events, normalisation_context(integration))
 
-    with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
-      run_atomic_full_fetch(
-        integration,
-        calendar_events,
-        start_time,
-        end_time,
-        sync_started_at,
-        calendar_path
-      )
+    unreadable = comparable_hrefs(invalid_hrefs ++ Keyword.get(opts, :unreadable_hrefs, []))
+
+    # An unreadable resource has no UID, so its rows are found by href, every
+    # occurrence of a series sharing the one. A listing speaks for the UIDs
+    # alone: other occurrences may still stand under a missing one's href.
+    read_cached = fn ->
+      for {uid, href} <-
+            ProviderCalendarEventQueries.list_refs_in_range(
+              integration.id,
+              start_time,
+              end_time,
+              sync_started_at,
+              calendar_path
+            ),
+          UrlBuilder.comparable_href(href) not in unreadable,
+          do: %{uid: uid, provider_event_id: nil}
+    end
+
+    cached = read_cached.()
+    missing = missing(cached, calendar_events)
+
+    case deletion_verdict(integration, cached, missing, calendar_events, sync_started_at) do
+      # The next cycle re-evaluates against a fresh fetch. The worker discards
+      # rather than retrying: a retry within this cycle would refuse alike.
+      :refuse ->
+        log_suspicious_deletion(integration, cached, missing, calendar_path)
+        {:error, :suspicious_bulk_deletion}
+
+      verdict ->
+        log_deletions(verdict, integration, missing, calendar_path)
+        apply_read(integration, calendar_events, missing, read_cached)
     end
   end
 
   @doc """
-  Atomically reconciles a Tier 1 sync-collection response.
-
-  Wraps cache upsert AND href-based cache deletion in a single
-  `Repo.transaction`. Returns `:ok` or `{:error, reason}`. See
-  `process_full_fetch/6` for the post-commit contract.
+  Reconciles a Tier 1 sync-collection response: the changed events, and the
+  hrefs of the resources the server reports deleted. See the moduledoc for the
+  order of work and the results.
   """
   @spec process_tier1(map(), list(map()), list(String.t())) :: :ok | {:error, term()}
   def process_tier1(integration, events, deleted_hrefs) do
     context = normalisation_context(integration)
 
     with {:ok, calendar_events} <- CalDAVProvider.normalise_events(events, context) do
-      run_atomic_tier1(integration, calendar_events, deleted_hrefs)
+      read_cached = fn -> refs_under(integration, deleted_hrefs) end
+
+      apply_read(
+        integration,
+        calendar_events,
+        missing(read_cached.(), calendar_events),
+        read_cached
+      )
     end
   end
 
@@ -143,26 +186,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   # Classifies a deletion batch. `:proceed_after_grace` is `:proceed` that the
   # circuit breaker held back until the absence was corroborated over time; it
   # is distinguished only so the release can be logged.
-  @spec deletion_verdict(map(), [String.t()], [String.t()], MapSet.t(), DateTime.t()) ::
-          :nothing_to_delete | :proceed | :proceed_after_grace | :refuse
-  defp deletion_verdict(integration, cached_uids, missing_uids, fetched_uids, sync_started_at) do
+  @spec deletion_verdict(
+          map(),
+          [MissingBookings.ref()],
+          [MissingBookings.ref()],
+          [CalendarEvent.t()],
+          DateTime.t()
+        ) :: :nothing_to_delete | :proceed | :proceed_after_grace | :refuse
+  defp deletion_verdict(integration, cached, missing, calendar_events, sync_started_at) do
     cond do
-      missing_uids == [] -> :nothing_to_delete
-      not suspicious_deletion?(cached_uids, missing_uids, fetched_uids) -> :proceed
-      absent_beyond_grace?(integration, missing_uids, sync_started_at) -> :proceed_after_grace
+      missing == [] -> :nothing_to_delete
+      not suspicious_deletion?(cached, missing, calendar_events) -> :proceed
+      absent_beyond_grace?(integration, missing, sync_started_at) -> :proceed_after_grace
       true -> :refuse
     end
   end
 
-  defp suspicious_deletion?(cached_uids, missing_uids, fetched_uids) do
-    cached_count = length(cached_uids)
+  # Nothing fetched over a populated cache, or too large a share of it missing.
+  defp suspicious_deletion?(_cached, _missing, []), do: true
 
-    remote_empty_but_cache_populated?(cached_count, MapSet.size(fetched_uids)) or
-      over_delete_ratio?(cached_count, length(missing_uids))
-  end
-
-  defp remote_empty_but_cache_populated?(cached_count, 0) when cached_count > 0, do: true
-  defp remote_empty_but_cache_populated?(_cached_count, _fetched_count), do: false
+  defp suspicious_deletion?(cached, missing, _calendar_events),
+    do: over_delete_ratio?(length(cached), length(missing))
 
   defp over_delete_ratio?(cached_count, missing_count)
        when cached_count >= @bulk_delete_min_cache,
@@ -172,12 +216,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   # True once *every* missing row has gone unconfirmed for longer than the grace
   # period; the newest of them decides. Measured against `sync_started_at`, the
-  # same reference `list_uids_in_range/5` uses to pick these rows, so the whole
+  # same reference `list_refs_in_range/5` uses to pick these rows, so the whole
   # comparison runs off one clock.
-  defp absent_beyond_grace?(integration, missing_uids, sync_started_at) do
+  defp absent_beyond_grace?(integration, missing, sync_started_at) do
     cutoff = DateTime.add(sync_started_at, -@bulk_delete_grace_hours, :hour)
 
-    case ProviderCalendarEventQueries.max_synced_at_for_uids(integration.id, missing_uids) do
+    case ProviderCalendarEventQueries.max_synced_at_for_uids(integration.id, uids(missing)) do
       nil -> false
       last_confirmed_at -> DateTime.before?(last_confirmed_at, cutoff)
     end
@@ -185,13 +229,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   # Logged at :warning, not :error — the refusal is expected, self-resolving,
   # and needs no operator action, so it must not read as a page.
-  defp log_suspicious_deletion(integration, cached_uids, missing_uids, calendar_path) do
+  defp log_suspicious_deletion(integration, cached, missing, calendar_path) do
     Logger.warning(
       "CalDAV full fetch would delete a suspicious share of the cache; refusing to reconcile deletions",
       calendar_integration_id: integration.id,
       calendar_path: calendar_path,
-      cached_count: length(cached_uids),
-      missing_count: length(missing_uids),
+      cached_count: length(cached),
+      missing_count: length(missing),
       grace_hours: @bulk_delete_grace_hours
     )
   end
@@ -199,20 +243,22 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   # A release is worth an operator-visible line at :warning: real cancellations
   # and participant emails follow from it, after a batch that looked suspicious.
   # An ordinary deletion is routine and stays at :info.
-  defp log_deletions_proceeding(:proceed_after_grace, integration, missing_uids, calendar_path) do
+  defp log_deletions(:nothing_to_delete, _integration, _missing, _calendar_path), do: :ok
+
+  defp log_deletions(:proceed_after_grace, integration, missing, calendar_path) do
     Logger.warning(
       "CalDAV deletion circuit breaker released after grace period; reconciling deletions",
       calendar_integration_id: integration.id,
       calendar_path: calendar_path,
-      missing_count: length(missing_uids),
+      missing_count: length(missing),
       grace_hours: @bulk_delete_grace_hours
     )
   end
 
-  defp log_deletions_proceeding(:proceed, integration, missing_uids, _calendar_path) do
+  defp log_deletions(:proceed, integration, missing, _calendar_path) do
     Logger.info("CalDAV full fetch detected missing events",
       calendar_integration_id: integration.id,
-      missing_count: length(missing_uids)
+      missing_count: length(missing)
     )
   end
 
@@ -247,160 +293,102 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     end
   end
 
-  # Runs the cache upsert + deletion detection + cache delete under a single
-  # transaction and returns {calendar_events, deleted_uids}. On post-commit,
-  # runs side-effect reconciliation with the returned tuple.
-  defp run_atomic_full_fetch(
-         integration,
-         calendar_events,
-         start_time,
-         end_time,
-         sync_started_at,
-         calendar_path
-       ) do
-    txn_result =
-      Repo.transaction(fn ->
-        lock_cache!(integration)
+  # The cached rows under any of `hrefs`, by their uid and href. Rows and
+  # server may spell one href differently, so the comparison is made here.
+  defp refs_under(_integration, []), do: []
 
-        # Read before the upsert: it stamps every returned row with a
-        # `synced_at` later than `sync_started_at`, so a read after it would
-        # see only the rows the server left out, and the circuit breaker would
-        # measure every deletion as the whole cache.
-        cached_uids =
-          ProviderCalendarEventQueries.list_uids_in_range(
-            integration.id,
-            start_time,
-            end_time,
-            sync_started_at,
-            calendar_path
-          )
+  defp refs_under(integration, hrefs) do
+    hrefs = comparable_hrefs(hrefs)
 
-        case Sync.upsert_cache(integration, calendar_events) do
-          {:ok, _count} ->
-            compute_and_delete_missing_uids(
-              integration,
-              calendar_events,
-              cached_uids,
-              sync_started_at,
-              calendar_path
-            )
-
-          {:error, reason} ->
-            Repo.rollback(reason)
-        end
-      end)
-
-    case txn_result do
-      {:ok, deleted_uids} ->
-        Sync.post_commit_reconciliation(integration, calendar_events)
-
-        # post_commit_reconciliation is a no-op when calendar_events is empty.
-        # Ensure the cache is invalidated even when the sync only deleted events.
-        if calendar_events == [] and deleted_uids != [] do
-          Sync.invalidate_cache_for_user(integration)
-        end
-
-        reconcile_missing_uids(integration, deleted_uids)
-        :ok
-
-      {:error, reason} ->
-        {:error, reason}
-    end
+    for {uid, href} <- ProviderCalendarEventQueries.list_refs(integration.id),
+        UrlBuilder.comparable_href(href) in hrefs,
+        do: %{uid: uid, provider_event_id: href}
   end
 
-  defp run_atomic_tier1(integration, calendar_events, deleted_hrefs) do
-    txn_result =
-      Repo.transaction(fn ->
-        lock_cache!(integration)
+  defp comparable_hrefs(hrefs), do: MapSet.new(hrefs, &UrlBuilder.comparable_href/1)
 
-        case Sync.upsert_cache(integration, calendar_events) do
-          {:ok, _count} ->
-            ProviderCalendarEventQueries.delete_by_provider_event_ids(
-              integration.id,
-              deleted_hrefs
-            )
-
-            deleted_hrefs
-
-          {:error, reason} ->
-            Repo.rollback(reason)
-        end
-      end)
-
-    case txn_result do
-      {:ok, hrefs} ->
-        Sync.post_commit_reconciliation(integration, calendar_events)
-
-        # As in `run_atomic_full_fetch/6`: invalidate the cache when the sync
-        # only deleted events.
-        if calendar_events == [] and hrefs != [] do
-          Sync.invalidate_cache_for_user(integration)
-        end
-
-        reconcile_deleted_hrefs(integration, hrefs)
-        :ok
-
-      {:error, reason} ->
-        {:error, reason}
-    end
-  end
-
-  # Inside the transaction: compute which of `cached_uids` (the window's rows
-  # as they stood before this fetch was upserted) the server response no
-  # longer contains, and delete them. Returns the list of deleted UIDs so the
-  # caller can reconcile them after commit.
-  defp compute_and_delete_missing_uids(
-         integration,
-         calendar_events,
-         cached_uids,
-         sync_started_at,
-         calendar_path
-       ) do
-    # A row under a series' bare UID whose occurrences came back is not
-    # missing: the server only ever returns the occurrences. A synced
-    # stand-in goes in `Sync.upsert_cache/2`; one that stays holds a queued
-    # edit or delete and waits for the queue. Pruning it would lose that
-    # change and, through `Sync.reconcile_deletions/3`, cancel a booking
-    # linked to it by its UID.
-    fetched_uids =
+  # The cached refs whose event does not arrive in the same read.
+  #
+  # A client may delete a resource and recreate it under another name, and a
+  # delta then holds both. A row under a series' bare UID whose occurrences
+  # came back is not missing either: the server only ever returns the
+  # occurrences. A synced stand-in goes in `Sync.upsert_cache/2`; one that
+  # stays holds a queued edit or delete and waits for the queue. Pruning it
+  # would lose that change and could cancel a booking linked to it by its UID.
+  defp missing(cached, calendar_events) do
+    arrived =
       calendar_events
       |> MapSet.new(fn %CalendarEvent{uid: uid} -> uid end)
       |> MapSet.union(Sync.series_uids(calendar_events))
 
-    missing_uids = Enum.reject(cached_uids, &MapSet.member?(fetched_uids, &1))
+    Enum.reject(cached, &(&1.uid in arrived))
+  end
 
-    case deletion_verdict(integration, cached_uids, missing_uids, fetched_uids, sync_started_at) do
-      :nothing_to_delete ->
-        []
+  defp uids(refs), do: Enum.map(refs, & &1.uid)
 
-      :refuse ->
-        # Roll the whole batch back: the cache is left untouched and the sync
-        # token is not advanced, so the next cycle re-evaluates against a fresh
-        # fetch. The worker discards rather than retrying — a retry within this
-        # cycle would refuse identically.
-        log_suspicious_deletion(integration, cached_uids, missing_uids, calendar_path)
-        Repo.rollback(:suspicious_bulk_deletion)
+  # Looks up the bookings among `missing`, then writes the cache in one
+  # transaction, then acts on the bookings.
+  defp apply_read(integration, calendar_events, missing, read_cached) do
+    answers = MissingBookings.look_up(integration, missing)
 
-      verdict ->
-        log_deletions_proceeding(verdict, integration, missing_uids, calendar_path)
-        ProviderCalendarEventQueries.delete_by_uids(integration.id, missing_uids)
-        missing_uids
+    txn_result =
+      Repo.transaction(fn ->
+        lock_cache!(integration)
+        {outstanding, deleted} = split_outstanding(integration, missing, read_cached, answers)
+
+        case Sync.upsert_cache(integration, calendar_events) do
+          {:ok, _count} ->
+            ProviderCalendarEventQueries.delete_by_uids(integration.id, uids(deleted))
+
+            ProviderCalendarEventQueries.mark_missing(
+              integration.id,
+              uids(outstanding),
+              Clock.utc_now()
+            )
+
+            {outstanding, deleted}
+
+          {:error, reason} ->
+            Repo.rollback(reason)
+        end
+      end)
+
+    with {:ok, {outstanding, deleted}} <- txn_result do
+      Sync.post_commit_reconciliation(integration, calendar_events)
+
+      # post_commit_reconciliation is a no-op when calendar_events is empty.
+      # Ensure the cache is invalidated even when the sync only deleted events.
+      if calendar_events == [] and deleted != [] do
+        Sync.invalidate_cache_for_user(integration)
+      end
+
+      MissingBookings.settle(integration, deleted, answers)
+      MissingBookings.follow_arrivals(integration, calendar_events)
+      report_outstanding(integration, outstanding)
     end
   end
 
-  # Post-commit side effects for full-fetch deletions. The cache rows were
-  # already deleted inside the transaction.
-  defp reconcile_missing_uids(integration, missing_uids) do
-    Sync.reconcile_deletions(integration, uid_refs(missing_uids), delete_cache: false)
+  # The lookups took time, so the rows are read again under the lock. One no
+  # longer among them was written meanwhile, and one that turned up since is
+  # left to a later sync, as nothing has been looked up for it.
+  defp split_outstanding(_integration, [], _read_cached, _answers), do: {[], []}
+
+  defp split_outstanding(integration, missing, read_cached, answers) do
+    missing_uids = MapSet.new(missing, & &1.uid)
+    still_missing = Enum.filter(read_cached.(), &(&1.uid in missing_uids))
+    outstanding = MissingBookings.outstanding(integration, still_missing, answers)
+
+    {outstanding, still_missing -- outstanding}
   end
 
-  # Post-commit side effects for Tier 1 href-based deletions. The cache rows
-  # were already deleted inside the transaction.
-  defp reconcile_deleted_hrefs(integration, hrefs) do
-    Sync.reconcile_deletions(integration, href_refs(hrefs), delete_cache: false)
+  defp report_outstanding(_integration, []), do: :ok
+
+  defp report_outstanding(integration, outstanding) do
+    Logger.info("CalDAV sync left missing booked events to be checked by the next one",
+      calendar_integration_id: integration.id,
+      outstanding_count: length(outstanding)
+    )
+
+    {:error, :booking_checks_outstanding}
   end
-
-  defp uid_refs(uids), do: Enum.map(uids, &%{provider_event_id: nil, uid: &1})
-
-  defp href_refs(hrefs), do: Enum.map(hrefs, &%{provider_event_id: &1, uid: nil})
 end

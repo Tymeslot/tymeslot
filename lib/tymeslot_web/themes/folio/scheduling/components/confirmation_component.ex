@@ -14,7 +14,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Folio.Components.Masthead
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
   alias TymeslotWeb.Themes.Shared.Components.LocationField
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.SeriesSummary
@@ -77,7 +78,10 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
 
         <VerificationNotice.resend :if={!@follow_ups} state={assigns[:verification_resend]} />
 
-        <GroupSession.confirmation_line meeting_type={@meeting_type} />
+        <GroupSession.confirmation_line
+          meeting_type={@meeting_type}
+          spots={GuestBooking.spots(assigns)}
+        />
 
         <section class="folio-details" aria-labelledby="folio-details-heading">
           <h2 id="folio-details-heading" class="folio-eyebrow">
@@ -120,12 +124,10 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
                 {LocalizationHelpers.format_zone_label(@selected_date, @selected_time, @user_timezone)}
               </dd>
             </div>
-            <div class="folio-details__row">
+            <div :if={not SeriesSettings.package?(@meeting_type)} class="folio-details__row">
               <dt>{dgettext("booking_confirmation", "Duration")}</dt>
               <dd>
-                {dgettext("booking_confirmation", "%{minutes} min",
-                  minutes: Offer.duration_minutes(@meeting_type, @duration)
-                )}
+                {BookingText.length_badge(assigns)}
               </dd>
             </div>
             <div :if={@organizer_profile} class="folio-details__row">
@@ -146,9 +148,9 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
                 />
               </dd>
             </div>
-            <div :if={@guest_emails not in [nil, []]} class="folio-details__row">
-              <dt>{dgettext("booking_confirmation", "Guests")}</dt>
-              <dd>{Enum.join(@guest_emails, ", ")}</dd>
+            <div :if={guests = GuestBooking.summary(assigns)} class="folio-details__row">
+              <dt>{guests.label}</dt>
+              <dd>{guests.text}</dd>
             </div>
           </dl>
           <p class="folio-muted">
@@ -197,7 +199,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.ConfirmationComponent d
           </button>
         </div>
 
-        <p :if={@follow_ups} class="folio-muted folio-confirmation__help">
+        <p :if={ConfirmationText.change_note?(assigns)} class="folio-muted folio-confirmation__help">
           {if @pending,
             do:
               dgettext(

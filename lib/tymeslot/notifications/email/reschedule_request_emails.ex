@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
@@ -130,7 +131,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
         :ok
 
       {:error, reason} ->
-        Logger.error("Failed to send reschedule request email",
+        Logger.log(DeliveryOutcome.log_level(reason), "Failed to send reschedule request email",
           meeting_id: meeting.id,
           error: LogFormat.reason(reason)
         )
@@ -200,7 +201,9 @@ defmodule Tymeslot.Notifications.Email.RescheduleRequestEmails do
   defp send_result({:ok, _sent}, _email, _meeting), do: :ok
 
   defp send_result({:error, reason}, email, meeting) do
-    Logger.error("Failed to send lapsed reschedule request email",
+    Logger.log(
+      DeliveryOutcome.log_level(reason),
+      "Failed to send lapsed reschedule request email",
       email_action: email,
       meeting_id: meeting.id,
       error: LogFormat.reason(reason)

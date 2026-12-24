@@ -452,6 +452,7 @@ defmodule Tymeslot.Integrations.Video.Providers.TeamsProvider do
     NeedsReauth.flag(config,
       label: "Teams",
       event: "teams_token_revoked",
+      cause: :expired_grant,
       message:
         dgettext_noop(
           "integrations_video",

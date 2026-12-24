@@ -33,6 +33,7 @@ msgstr "Orari disponibili"
 msgid "Bookings available up to %{advance}"
 msgstr "Prenotazioni disponibili fino a %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
@@ -703,6 +704,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Impossibile aprire questo passaggio. Riprova."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Riprova"
@@ -991,3 +993,51 @@ msgstr "Questo modulo di prenotazione non può eseguire qui la verifica di sicur
 #, elixir-autogen, elixir-format
 msgid "Report this page"
 msgstr "Segnala questa pagina"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "How many people are coming?"
+msgstr "Quante persone verranno?"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you"
+msgstr "Contando anche te"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you, up to %{count} person"
+msgid_plural "Including you, up to %{count} people"
+msgstr[0] "Contando anche te, fino a %{count} persona"
+msgstr[1] "Contando anche te, fino a %{count} persone"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person fewer"
+msgstr "Una persona in meno"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person more"
+msgstr "Una persona in più"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This booking can only be for %{count} person."
+msgid_plural "This booking can be for up to %{count} people."
+msgstr[0] "Puoi prenotare solo per %{count} persona."
+msgstr[1] "Puoi prenotare per un massimo di %{count} persone."
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This time only has room for %{count} person, so the number was lowered."
+msgid_plural "This time only has room for %{count} people, so the number was lowered."
+msgstr[0] "Questo orario ha posto solo per %{count} persona, quindi il numero è stato ridotto."
+msgstr[1] "Questo orario ha posto solo per %{count} persone, quindi il numero è stato ridotto."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Sessione di gruppo: hai %{taken} posti su %{count}."
+msgstr[1] "Sessione di gruppo: hai %{taken} posti su %{count}."

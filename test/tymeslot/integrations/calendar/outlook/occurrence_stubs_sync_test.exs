@@ -15,6 +15,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
   import ExUnit.CaptureLog
   import Mox
 
+  alias Ecto.Changeset
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI, as: OutlookAPI
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
@@ -23,6 +25,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.Test.LogCapture
 
   # The breaker is a GenServer, so stubs must be visible from its process.
   setup :set_mox_global
@@ -109,13 +112,101 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
         masters: %{"master-1" => {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}}
       )
 
-      log =
-        capture_log(fn ->
-          assert :ok = DeltaSync.fetch_and_apply(integration)
-        end)
+      capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
 
       assert %{summary: nil, all_day: false} = cached(integration, "occ-1")
-      assert log =~ "Could not read an Outlook series master"
+    end
+
+    test "names every master it could not read on one line, without its id",
+         %{integration: %{id: integration_id} = integration} do
+      gone = {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}
+
+      serve(
+        delta: [
+          stub("occ-1", "2026-11-09"),
+          Map.put(stub("occ-2", "2026-11-10"), "seriesMasterId", "master-2")
+        ],
+        masters: %{"master-1" => gone, "master-2" => gone}
+      )
+
+      LogCapture.attach(scope: :test)
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+
+      assert [%{level: :warning, meta: meta}] =
+               Enum.filter(
+                 LogCapture.drain(),
+                 &(LogCapture.message_text(&1.msg) =~ "Could not read Outlook series masters")
+               )
+
+      assert %{calendar_integration_id: ^integration_id, unread_masters: unread} = meta
+
+      assert Enum.sort(unread) ==
+               Enum.sort(
+                 for id <- ["master-1", "master-2"], do: "#{Redactor.fingerprint(id)}: :gone"
+               )
+    end
+
+    test "asks once a day for a master Graph no longer has, and not as an error",
+         %{integration: integration} do
+      gone = %{"master-1" => {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}}
+      serve(delta: [stub("occ-1", "2026-11-09")], masters: gone)
+
+      log = capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
+
+      assert master_reads() == ["master-1"]
+      assert log =~ "Could not read Outlook series masters"
+      refute log =~ "Operation failed"
+
+      serve(delta: [], masters: gone)
+      log = capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
+
+      assert master_reads() == []
+      refute log =~ "Could not read Outlook series masters"
+
+      age_stored_rule(integration, "master-1")
+      capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
+      assert master_reads() == ["master-1"]
+    end
+
+    test "reads a master known to be gone when the delta lists a stub of it again",
+         %{integration: integration} do
+      serve(
+        delta: [stub("occ-1", "2026-11-09")],
+        masters: %{"master-1" => {404, %{"error" => %{"code" => "ErrorItemNotFound"}}}}
+      )
+
+      capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
+      assert master_reads() == ["master-1"]
+
+      serve(delta: [stub("occ-1", "2026-11-09")], masters: %{"master-1" => all_day_master()})
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+
+      assert master_reads() == ["master-1"]
+      assert %{summary: "Holiday"} = cached(integration, "occ-1")
+      assert %{gone_at: nil} = stored_rule(integration, "master-1")
+    end
+
+    # Both leave the series without a rule, but only a master that is gone
+    # has nothing to complete the stub from.
+    test "still reads the master of a cached stub that has no rule but exists",
+         %{integration: integration} do
+      serve(delta: [stub("occ-1", "2026-11-09")], masters: %{"master-1" => throttled()})
+      capture_log(fn -> assert :ok = DeltaSync.fetch_and_apply(integration) end)
+      assert master_reads() == ["master-1"]
+
+      {:ok, _row} =
+        SeriesRuleQueries.put(integration.id, "master-1", %{
+          rule: nil,
+          master_start: nil,
+          fetched_at: DateTime.utc_now(:second)
+        })
+
+      single = all_day_master() |> Map.delete("recurrence") |> Map.put("type", "singleInstance")
+      serve(delta: [], masters: %{"master-1" => single})
+      assert :ok = DeltaSync.fetch_and_apply(integration)
+
+      assert master_reads() == ["master-1"]
+      assert %{summary: "Holiday"} = cached(integration, "occ-1")
     end
 
     test "completes a stub a throttled master read left as it came on the next sweep",
@@ -277,6 +368,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubsSyncTest do
 
   defp stored_rule(integration, master_id) do
     Map.get(SeriesRuleQueries.list_by_master(integration.id, [master_id]), master_id)
+  end
+
+  defp age_stored_rule(integration, master_id) do
+    a_day_ago = DateTime.add(DateTime.utc_now(:second), -25, :hour)
+
+    integration
+    |> stored_rule(master_id)
+    |> Changeset.change(fetched_at: a_day_ago, gone_at: a_day_ago)
+    |> Repo.update!()
   end
 
   # A stub has no `iCalUId`, so it is cached under its Graph id.

@@ -41,7 +41,7 @@ defmodule TymeslotWeb.Dashboard.UnsupportedCurrencyJourneyTest do
   defp legacy_account(user, currency) do
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_legacy_#{currency}",
+      provider_account_id: "acct_legacy_#{currency}",
       default_currency: currency,
       charges_enabled: true,
       payouts_enabled: true,

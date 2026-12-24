@@ -165,7 +165,7 @@ defmodule Tymeslot.Integrations.Calendar.Nextcloud.Provider do
         provider: :nextcloud
       )
 
-    case CaldavCommon.test_connection(client) do
+    case CaldavCommon.test_connection(client, CaldavCommon.test_opts(integration)) do
       {:ok, _message} ->
         {:ok, dgettext("integrations_calendar", "Nextcloud connection successful")}
 

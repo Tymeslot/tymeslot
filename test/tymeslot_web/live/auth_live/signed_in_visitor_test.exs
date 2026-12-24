@@ -20,9 +20,10 @@ defmodule TymeslotWeb.AuthLive.SignedInVisitorTest do
     UserSchema,
     UserSessionQueries,
     UserSessionSchema,
-    UserTokenQueries
+    Verification
   }
 
+  alias TymeslotWeb.Plugs.SignupBrowser
   alias TymeslotWeb.UserAuth
 
   alias Tymeslot.Repo
@@ -117,7 +118,7 @@ defmodule TymeslotWeb.AuthLive.SignedInVisitorTest do
           "email" => email,
           "password" => "ValidPassword123!",
           "terms_accepted" => "true",
-          "website" => ""
+          "feedback" => ""
         },
         "_csrf_token" => csrf_token
       })
@@ -132,13 +133,13 @@ defmodule TymeslotWeb.AuthLive.SignedInVisitorTest do
       conn: conn,
       token: old_token
     } do
-      verification_token = "verify-#{System.unique_integer([:positive])}"
-      newcomer = insert(:user, verified_at: nil, signup_ip: "127.0.0.1")
+      conn = get(conn, ~p"/auth/verify-email")
+      newcomer = insert(:user, verified_at: nil)
 
-      {:ok, _newcomer} =
-        UserTokenQueries.set_verification_token(newcomer, verification_token, "127.0.0.1")
+      {:ok, _newcomer, verification_token} =
+        Verification.issue_verification_token(newcomer.id, SignupBrowser.id(conn))
 
-      conn = post(conn, ~p"/auth/verify-complete/#{verification_token}")
+      conn = conn |> recycle() |> post(~p"/auth/verify-complete/#{verification_token}")
 
       assert redirected_to(conn) == "/dashboard"
       new_token = get_session(conn, :user_token)

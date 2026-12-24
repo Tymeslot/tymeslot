@@ -4,7 +4,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
 
   Oban's own `attach_default_logger/1` has two shortcomings for our needs:
 
-    * it logs every event — including `job:exception` — at a single level
+    * it logs every event, `job:exception` included, at a single level
       (`:info` by default), so failures and discards are buried among routine
       job logs; and
     * it cannot guarantee a `correlation_id` is attached, because `:telemetry`
@@ -16,9 +16,21 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
   meta by `Tymeslot.Infrastructure.ObanEngine`, or a fresh one), and the
   `user_id` the job's args or meta name, as Logger metadata and error context
   (so every subsequent log line in the job process, and any exception it
-  raises, is traceable, including the start line itself) and emits each
-  event, logging `job:exception` at `:warning` while the job can still retry and at
-  `:error` once it reaches a terminal state.
+  raises, is traceable, including the start line itself).
+
+  Jobs run by the thousand every hour, so the level says whether a run is worth
+  reading about:
+
+    * `:debug` for every start, and for a success within five seconds;
+    * `:info` for a slower success and for a snooze;
+    * `:warning` for a job its worker discarded or cancelled, with the reason it
+      gave, and for a failure that will be retried;
+    * `:error` for a failure on the last attempt.
+
+  A line carries the job's id, worker, queue and attempt, and the crontab
+  expression of a scheduled one. The rest of the job's meta stays out of it: the
+  correlation id and the user are Logger metadata already, and Oban's
+  `cron_name` is a hash that appears nowhere in the crontab.
 
   Plugin events are owned here for the same reason: the default logger would log
   them all at one level. Cron, Pruner and Lifeline each report a routine run
@@ -32,6 +44,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
 
   alias Tymeslot.Infrastructure.CorrelationId
   alias Tymeslot.Infrastructure.ErrorTracking
+  alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.ObanEngine
 
   require Logger
@@ -53,7 +66,10 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
   # and verification URLs with live tokens) and PII (recipient emails), and the
   # metadata redactor cannot reach into the log message. Args are queryable in
   # the oban_jobs table via the logged job id when needed.
-  @detail_keys [:attempt, :id, :max_attempts, :meta, :queue, :tags, :worker]
+  @detail_keys [:attempt, :id, :max_attempts, :queue, :worker]
+
+  # In microseconds, like the durations on the lines.
+  @slow_job_duration 5_000_000
 
   @doc """
   Attaches the telemetry handler for Oban job and plugin events. Call once during
@@ -92,7 +108,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
     :ok
   end
 
-  defp do_handle(:start, measurements, metadata) do
+  defp do_handle(:start, _measurements, metadata) do
     context = job_context(metadata[:job])
     CorrelationId.put_in_process(context[:correlation_id])
 
@@ -103,17 +119,24 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
     # giving up.
     ErrorTracker.set_context(max_attempts_context(metadata[:job]))
 
-    log_job_event(:info, "job:start", metadata, %{
-      system_time: Map.get(measurements, :system_time)
-    })
+    log_job_event(:debug, "job:start", metadata, %{})
   end
 
   defp do_handle(:stop, measurements, metadata) do
-    log_job_event(:info, "job:stop", metadata, %{
-      duration: convert(measurements[:duration]),
+    duration = convert(measurements[:duration])
+
+    details = %{
+      duration: duration,
       queue_time: convert(measurements[:queue_time]),
       state: metadata[:state]
-    })
+    }
+
+    log_job_event(
+      stop_level(metadata[:state], duration),
+      "job:stop",
+      metadata,
+      Map.merge(details, given_reason(metadata[:result]))
+    )
   end
 
   defp do_handle(:exception, measurements, metadata) do
@@ -187,6 +210,15 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
 
   defp max_attempts_context(_job), do: %{}
 
+  defp stop_level(state, _duration) when state in [:discard, :cancelled], do: :warning
+  defp stop_level(:success, duration) when duration < @slow_job_duration, do: :debug
+  defp stop_level(_state, _duration), do: :info
+
+  defp given_reason({outcome, reason}) when outcome in [:discard, :cancel],
+    do: %{reason: LogFormat.reason(reason)}
+
+  defp given_reason(_result), do: %{}
+
   # A job that can still retry logs at :warning; a terminal failure (discarded,
   # cancelled) logs at :error so it stands out and can be alerted on.
   defp exception_level(:failure), do: :warning
@@ -196,16 +228,20 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
     Logger.log(
       level,
       fn ->
-        metadata
-        |> Map.get(:job, %{})
+        job = Map.get(metadata, :job, %{})
+
+        job
         |> Map.take(@detail_keys)
+        |> Map.merge(schedule(job))
         |> Map.merge(extra)
         |> Map.put(:event, event)
-        |> Map.put(:source, "oban")
       end,
       domain: [:oban]
     )
   end
+
+  defp schedule(%{meta: %{"cron_expr" => expression}}), do: %{cron_expr: expression}
+  defp schedule(_job), do: %{}
 
   defp log_plugin_event(level, event, plugin, details) do
     Logger.log(
@@ -213,7 +249,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
       fn ->
         details
         |> Map.reject(fn {_key, value} -> is_nil(value) end)
-        |> Map.merge(%{event: event, plugin: inspect(plugin), source: "oban"})
+        |> Map.merge(%{event: event, plugin: inspect(plugin)})
       end,
       domain: [:oban]
     )

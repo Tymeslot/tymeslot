@@ -37,6 +37,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.SlotReads
+  alias TymeslotWeb.Live.Scheduling.Telemetry
+  alias TymeslotWeb.Themes.Shared.PackageBooking
 
   @doc """
   Fetches available slots for a given date and timezone.
@@ -67,8 +69,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
         ) :: {:ok, Phoenix.LiveView.Socket.t()} | {:error, Phoenix.LiveView.Socket.t()}
   def fetch_available_slots(socket, date, _duration, timezone) do
     case SlotReads.charge(socket, :day) do
-      {:ok, socket} -> read_slots(socket, date, timezone)
-      {:error, socket} -> {:error, assign_failure(socket, :rate_limited)}
+      {:ok, socket} ->
+        read_slots(socket, date, timezone)
+
+      {:error, socket} ->
+        Telemetry.slots_loaded(socket, :day, {:error, :rate_limited})
+        {:error, assign_failure(socket, :rate_limited)}
     end
   end
 
@@ -91,7 +97,10 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
     # date pick — the one case that must reset it, since the open hour would
     # describe a grid that no longer applies — resets it at the point the
     # booker makes that choice, in `Journey.Facts.Slot`'s `select_date/2`.
-    case Offer.slots_for_date(request, date, duration_to_fetch) do
+    outcome = Offer.slots_for_date(request, date, duration_to_fetch)
+    Telemetry.slots_loaded(socket, :day, outcome)
+
+    case outcome do
       {:ok, slots} ->
         socket =
           socket
@@ -106,10 +115,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
         {:ok, socket}
 
       {:error, reason} ->
-        Logger.error("Failed to fetch available slots", reason: LogFormat.reason(reason))
+        Logger.log(failure_level(reason), "Failed to fetch available slots",
+          reason: LogFormat.reason(reason)
+        )
+
         {:error, assign_failure(socket, reason)}
     end
   end
+
+  # A slow calendar server is a wait that ended as designed, not a fault.
+  defp failure_level(:calendar_slow), do: :warning
+  defp failure_level(_reason), do: :error
 
   # The message names no provider or parser: this is the most
   # conversion-critical screen in the product, and a booker can act on "try
@@ -138,11 +154,15 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   @spec maybe_reload_slots(Phoenix.LiveView.Socket.t()) ::
           {:ok, Phoenix.LiveView.Socket.t()}
   def maybe_reload_slots(socket) do
-    case socket.assigns[:selected_date] do
-      nil ->
+    # A package's day has no times to choose from (`PackageBooking`).
+    case {PackageBooking.package?(socket.assigns), socket.assigns[:selected_date]} do
+      {true, _date} ->
         {:ok, socket}
 
-      selected_date ->
+      {false, nil} ->
+        {:ok, socket}
+
+      {false, selected_date} ->
         duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
         timezone = socket.assigns[:user_timezone]
 
@@ -187,12 +207,16 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.SlotFetchingHandlerComponent do
   # submit shows for the same failure: every date would fail the same way, so
   # the booker is told to come back rather than to keep picking dates. One
   # whose credentials were refused will not come back by itself, so its
-  # message promises nothing.
+  # message promises nothing. One that is only slow is usually read by the next
+  # try, so it is worded as the month's notice is, without sending them away.
   @doc """
   The booker-facing message for a failed availability read on the page of the
   organiser `socket` holds. Shared by the day's slot fetch and the week view.
   """
   @spec slot_fetch_error_message(Phoenix.LiveView.Socket.t(), term()) :: String.t()
+  def slot_fetch_error_message(_socket, :calendar_slow),
+    do: dgettext("booking", "Calendar is loading slowly")
+
   def slot_fetch_error_message(socket, reason) do
     case Errors.classify_availability_error(reason, socket.assigns[:organizer_user_id]) do
       unreadable when unreadable in [:availability_unverifiable, :host_calendar_disconnected] ->

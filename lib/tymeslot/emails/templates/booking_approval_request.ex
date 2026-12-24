@@ -244,11 +244,19 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
       location: meeting.location,
       location_type: BookingRequestLocation.type(meeting),
       meeting_type: meeting.meeting_type || dgettext("emails_host", "Meeting"),
+      unnamed_guests: meeting.unnamed_guests,
       timezone: host_time.time_zone,
       time_format: clock.time_format,
       audience: :host,
       booking_page_name: BookedThrough.name(meeting)
     }
+  end
+
+  defp people_line(details) do
+    case Formatting.booked_for(details) do
+      nil -> ""
+      people -> "\n" <> dgettext("emails", "Booked for:") <> " " <> people
+    end
   end
 
   defp booked_through_line(details) do
@@ -316,7 +324,7 @@ defmodule Tymeslot.Emails.Templates.BookingApprovalRequest do
     #{dgettext("emails_host", "Time:")} #{Formatting.format_time(details.start_time, locale, details.time_format)}
     #{dgettext("emails_host", "Duration:")} #{Formatting.format_duration(details.duration, locale)}
     #{dgettext("emails_host", "Location:")} #{Formatting.format_location(details)}#{TextBodyHelper.location_note_line(details)}
-    #{dgettext("emails_host", "Timezone:")} #{details.timezone}#{booked_through_line(details)}
+    #{dgettext("emails_host", "Timezone:")} #{details.timezone}#{people_line(details)}#{booked_through_line(details)}
     #{previous || ""}
 
     #{attendee_time_sentence(meeting, attendee_time, clock, locale)}

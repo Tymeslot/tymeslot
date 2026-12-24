@@ -94,6 +94,7 @@ defmodule Tymeslot.Meetings.Approval do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
   alias Tymeslot.Bookings.CalendarJobs
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -203,7 +204,7 @@ defmodule Tymeslot.Meetings.Approval do
   The paid path needs this: a booking on a gated type is stamped with its
   deadline at submission, but the host is only asked once Stripe confirms the
   money cleared, so the clock restarts at the webhook
-  (`MeetingPayments.Webhooks.CheckoutSessionCompleted`). The window itself
+  (`MeetingPayments.Webhooks.CheckoutCompleted`). The window itself
   must survive that restart, and it is read back off the row rather than from
   the meeting type for the same reason the gate decision is: the type's
   `approval_window_hours` can be edited, or the type archived, while a Checkout
@@ -276,6 +277,7 @@ defmodule Tymeslot.Meetings.Approval do
       {:ok, {confirmed, pending}} ->
         Logger.info("Booking request approved", meeting_id: confirmed.id)
         Availability.changed(confirmed.organizer_user_id)
+        Telemetry.request_answered(:approved)
         activate_confirmed(confirmed, pending)
 
         {:ok, confirmed}

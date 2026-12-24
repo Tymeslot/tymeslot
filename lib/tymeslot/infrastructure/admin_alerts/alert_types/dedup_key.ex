@@ -50,7 +50,9 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
     # `Tymeslot.AbuseReports.Alerting` already bundles reports into at most
     # one alert an hour, and each carries only reports no alert has carried:
     # none is a repeat, so the key is the bundle's first report.
-    abuse_report_received: {:first_report_id, "unknown"}
+    abuse_report_received: {:first_report_id, "unknown"},
+    # Raised for every refused report: one digest entry per host, counting them.
+    abuse_report_page_limited: {:user_id, "unknown"}
   }
 
   @doc """
@@ -170,6 +172,14 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes.DedupKey do
       queue_names,
       Map.get(metadata, :band)
     ])
+  end
+
+  # Reported by every run while it lasts, so key on the integrations: an
+  # unchanged set alerts once per window, and one that gains or loses a
+  # channel alerts again.
+  def dedup_key(:calendar_channels_silent, metadata) do
+    ids = metadata |> Map.get(:calendar_integration_ids, []) |> Enum.sort() |> Enum.join(",")
+    "calendar_channels_silent:#{ids}"
   end
 
   # Every sweep that discards jobs is its own incident, but two sweeps that

@@ -16,8 +16,9 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
-  alias Tymeslot.Bookings.CreateGroup
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Meetings.MeetingLinks
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Shared.Components.SubmitPrice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
@@ -35,21 +36,36 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   def booked_count(_assigns), do: nil
 
-  @doc "\"4 sessions, first on <the first session>\", for the booking form."
+  @doc """
+  "4 sessions, first on <the first session>", or "4 dates, first on ..." for
+  a package, for the booking form.
+  """
   @spec summary_line(map(), pos_integer()) :: String.t()
   def summary_line(assigns, count) do
-    dngettext(
-      "booking_series",
-      "%{count} session, first on %{date}",
-      "%{count} sessions, first on %{date}",
-      count,
-      date:
-        LocalizationHelpers.format_booking_datetime(
-          assigns.selected_date,
-          assigns.selected_time,
-          assigns.user_timezone
+    date =
+      LocalizationHelpers.format_booking_datetime(
+        assigns.selected_date,
+        assigns.selected_time,
+        assigns.user_timezone
+      )
+
+    if SeriesSettings.package?(assigns.meeting_type),
+      do:
+        dngettext(
+          "booking_series",
+          "%{count} date, first on %{date}",
+          "%{count} dates, first on %{date}",
+          count,
+          date: date
+        ),
+      else:
+        dngettext(
+          "booking_series",
+          "%{count} session, first on %{date}",
+          "%{count} sessions, first on %{date}",
+          count,
+          date: date
         )
-    )
   end
 
   @doc """
@@ -81,14 +97,17 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   @doc """
   The seats the booking form books: the booker's, and one for each guest
-  added, counted as the booking will be charged
-  (`CreateGroup.seats_for/3`), so a guest the booking would drop (the
+  they bring, counted as the booking will be charged
+  (`Tymeslot.Bookings.BookerGuests`), so a guest the booking would drop (the
   booker's own address, one past the type's limit) is not priced.
   """
   @spec seats(map()) :: pos_integer()
-  def seats(assigns),
-    do:
-      CreateGroup.seats_for(assigns[:guest_emails], booker_email(assigns), assigns[:meeting_type])
+  def seats(assigns) do
+    assigns
+    |> Map.take([:guest_emails, :guest_count])
+    |> BookerGuests.resolve(booker_email(assigns), assigns[:meeting_type])
+    |> BookerGuests.people()
+  end
 
   defp booker_email(%{form: %{params: %{"email" => email}}}) when is_binary(email), do: email
   defp booker_email(_assigns), do: nil
@@ -150,12 +169,21 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
 
   @doc """
   The confirmation's headline for a series: "4 sessions booked", or "Your
-  request for 4 sessions has been sent" while the host decides.
+  request for 4 sessions has been sent" while the host decides; for a
+  package, "Your package of 4 dates is booked".
   """
   @spec headline(map(), pos_integer()) :: String.t()
   def headline(assigns, count) do
-    case ConfirmationText.status(assigns) do
-      :held ->
+    cond do
+      SeriesSettings.package?(assigns[:meeting_type]) ->
+        dngettext(
+          "booking_series",
+          "Your package of %{count} date is booked",
+          "Your package of %{count} dates is booked",
+          count
+        )
+
+      ConfirmationText.status(assigns) == :held ->
         dngettext(
           "booking_series",
           "Your request for %{count} session has been sent",
@@ -163,7 +191,7 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
           count
         )
 
-      _booked ->
+      true ->
         dngettext("booking_series", "%{count} session booked", "%{count} sessions booked", count)
     end
   end
@@ -195,15 +223,14 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
   @doc """
   The confirmation's sessions: the length and the zone, every booked
   session with its own links (`SeriesParts.booked_list/1`), then the link
-  to manage the whole series.
+  to manage the whole series. A package's dates have no links of their own.
   """
   @spec booked(map()) :: Phoenix.LiveView.Rendered.t()
   def booked(assigns) do
     assigns =
-      assign(
-        assigns,
-        :manage_url,
-        MeetingLinks.series_url(assigns.series, assigns.organizer_profile)
+      assign(assigns,
+        manage_url: MeetingLinks.series_url(assigns.series, assigns.organizer_profile),
+        package: match?(%{mode: :package}, assigns.series)
       )
 
     ~H"""
@@ -218,10 +245,13 @@ defmodule TymeslotWeb.Themes.Shared.SeriesSummary do
         meetings={@meetings}
         timezone={@timezone}
         organizer_profile={@organizer_profile}
+        package={@package}
       />
       <a :if={@manage_url} href={@manage_url} class="series-manage-link" data-testid="series-manage">
         <.icon name="hero-squares-2x2-mini" class="series-manage-icon" />
-        {dgettext("booking_series", "Manage all sessions")}
+        {if @package,
+          do: dgettext("booking_series", "Manage your package"),
+          else: dgettext("booking_series", "Manage all sessions")}
       </a>
     </div>
     """

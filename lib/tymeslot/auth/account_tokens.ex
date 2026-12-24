@@ -16,7 +16,7 @@ defmodule Tymeslot.Auth.AccountTokens do
       email changes
   """
 
-  alias Tymeslot.Auth.{UserSchema, UserTokenQueries}
+  alias Tymeslot.Auth.{SignupBrowser, UserSchema, UserTokenQueries}
   alias Tymeslot.Clock
   alias Tymeslot.Security.Token
 
@@ -46,15 +46,16 @@ defmodule Tymeslot.Auth.AccountTokens do
   Mints a token for `user` and persists its hash, replacing any earlier token
   of the same purpose.
 
-  `attrs` carries what a purpose needs besides the token: `:ip_address` for
-  verification (recorded as the signup IP), `:new_email` for an email change.
+  `attrs` carries what a purpose needs besides the token: `:browser` for
+  verification (the id of the browser asking for the link, see
+  `Tymeslot.Auth.SignupBrowser`), `:new_email` for an email change.
 
   Returns the updated user and the raw token to put in the emailed link.
   """
   @spec issue(purpose(), UserSchema.t(), map()) ::
           {:ok, UserSchema.t(), String.t()} | {:error, Ecto.Changeset.t()}
   def issue(purpose, %UserSchema{} = user, attrs \\ %{}) do
-    token = Token.generate()
+    token = mint(purpose, attrs)
 
     case persist(purpose, user, token, attrs) do
       {:ok, updated_user} -> {:ok, updated_user, token}
@@ -62,11 +63,14 @@ defmodule Tymeslot.Auth.AccountTokens do
     end
   end
 
+  defp mint(:verification, attrs), do: SignupBrowser.bind(Token.generate(), attrs[:browser])
+  defp mint(_purpose, _attrs), do: Token.generate()
+
   defp persist(:reset, user, token, _attrs),
     do: UserTokenQueries.set_reset_token(user, token)
 
-  defp persist(:verification, user, token, attrs),
-    do: UserTokenQueries.set_verification_token(user, token, Map.get(attrs, :ip_address))
+  defp persist(:verification, user, token, _attrs),
+    do: UserTokenQueries.set_verification_token(user, token)
 
   defp persist(:email_change, user, token, %{new_email: new_email}),
     do: UserTokenQueries.request_email_change(user, new_email, token)

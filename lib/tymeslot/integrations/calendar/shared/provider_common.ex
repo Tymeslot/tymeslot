@@ -177,11 +177,12 @@ defmodule Tymeslot.Integrations.Calendar.Shared.ProviderCommon do
         provider: normalize_provider(integration.provider)
       )
 
-    case CaldavCommon.test_connection(client) do
+    case CaldavCommon.test_connection(client, CaldavCommon.test_opts(integration)) do
       {:ok, _response} ->
         {:ok, success_msg}
 
-      {:error, :unauthorized} = refused ->
+      # Reasons a caller acts on, so they stay reasons.
+      {:error, reason} = refused when reason in [:unauthorized, :circuit_open] ->
         refused
 
       {:error, :forbidden} ->

@@ -112,6 +112,13 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectoryTest do
     test "is empty for a provider that takes no writes" do
       assert CalendarDirectory.writable_calendars(@feed) == []
     end
+
+    test "is empty while the account waits for its owner" do
+      for waiting <- [%{paused_by_system_at: ~U[2026-12-23 02:00:00Z]}, %{needs_reauth: true}] do
+        assert {waiting, CalendarDirectory.writable_calendars(Map.merge(@google, waiting))} ==
+                 {waiting, []}
+      end
+    end
   end
 
   describe "choices/1" do
@@ -121,6 +128,14 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectoryTest do
       assert CalendarDirectory.choices(accounts) == [
                %{key: "1:work", name: "Work", account: "Work account", colour: "calendar-tomato"}
              ]
+    end
+
+    test "leaves out an account the system paused, which still shows as writable" do
+      paused = Map.put(@google, :paused_by_system_at, ~U[2026-12-23 02:00:00Z])
+      accounts = CalendarDirectory.accounts([paused], %{}, %{}, [], MapSet.new())
+
+      assert [%{read_only: false}] = accounts
+      assert CalendarDirectory.choices(accounts) == []
     end
   end
 
@@ -135,6 +150,12 @@ defmodule Tymeslot.CalendarGrid.CalendarDirectoryTest do
         })
 
       assert CalendarDirectory.default_calendar([with_booking]) == "1:team"
+    end
+
+    test "passes over an account the system paused" do
+      paused = Map.merge(@google, %{id: 3, paused_by_system_at: ~U[2026-12-23 02:00:00Z]})
+
+      assert CalendarDirectory.default_calendar([paused, @google]) == "1:work"
     end
 
     test "is nil when nothing can be written to" do

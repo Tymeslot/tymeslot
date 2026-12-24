@@ -47,7 +47,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
 
     insert(:connect_account,
       user: host.user,
-      stripe_account_id: account(),
+      provider_account_id: account(),
       default_currency: "eur",
       charges_enabled: true
     )
@@ -92,7 +92,7 @@ defmodule Tymeslot.PaidSeriesTestHelpers do
 
       result ||
         StripeFixtures.object("checkout_session_payment", %{
-          "id" => session_id(),
+          "id" => session_id,
           "url" => "https://checkout.stripe.com/" <> session_id,
           "payment_intent" => "pi_SERIES"
         })

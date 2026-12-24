@@ -79,7 +79,46 @@ defmodule Tymeslot.CredentialReencryptionRotationTest do
              {:ok, "smtp-secret"}
 
     assert CredentialReencryption.key_report().tables["user_sending_identities"] ==
-             %{username_encrypted: %{2 => 1}, password_encrypted: %{2 => 1}}
+             %{
+               username_encrypted: %{2 => 1},
+               password_encrypted: %{2 => 1},
+               access_token_encrypted: %{},
+               refresh_token_encrypted: %{}
+             }
+  end
+
+  test "the sweep re-encrypts a connected account's tokens beside SMTP identities" do
+    user = insert(:user)
+    identity = EmailSendingTestHelpers.saved_microsoft_identity(user)
+
+    EmailSendingTestHelpers.saved_smtp_settings(insert(:user), %{
+      "host" => "smtp.example.com",
+      "username" => "smtp-login",
+      "password" => "smtp-secret",
+      "from_address" => "bookings@example.com",
+      "from_name" => "Bookings"
+    })
+
+    put_keys(data_encryption_key: @key_1, data_encryption_keys: "2:#{@key_2},1:#{@key_1}")
+
+    assert {:ok, %{tables: %{"user_sending_identities" => stats}}} = CredentialReencryption.run()
+    assert %{migrated_values: 4, unrecoverable: 0} = stats
+
+    swept = Repo.get!(SendingIdentitySchema, identity.id)
+    account = "#{user.id}:microsoft:microsoft-account-#{user.id}"
+
+    assert Encryption.key_version(
+             swept.access_token_encrypted,
+             "user_sending_identities:access_token:#{account}"
+           ) == {:ok, 2}
+
+    assert Encryption.key_version(
+             swept.refresh_token_encrypted,
+             "user_sending_identities:refresh_token:#{account}"
+           ) == {:ok, 2}
+
+    assert SendingIdentitySchema.decrypt_token(swept, :refresh_token) ==
+             {:ok, "stored-refresh-token"}
   end
 
   test "the key report counts bound credentials under a dropped key by that key's id" do
@@ -99,7 +138,12 @@ defmodule Tymeslot.CredentialReencryptionRotationTest do
     report = CredentialReencryption.key_report()
 
     assert report.tables["user_sending_identities"] ==
-             %{username_encrypted: %{1 => 1}, password_encrypted: %{1 => 1}}
+             %{
+               username_encrypted: %{1 => 1},
+               password_encrypted: %{1 => 1},
+               access_token_encrypted: %{},
+               refresh_token_encrypted: %{}
+             }
 
     assert report.missing_keys[1]["user_sending_identities.password_encrypted"] == 1
   end

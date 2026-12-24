@@ -47,7 +47,7 @@ defmodule TymeslotWeb.Live.Themes.RhythmMeetingTest do
       ThemeMeetingTestCases.assert_meeting_details_rendered(view, meeting, "John Doe", 30)
 
       # Check for the action button
-      assert has_element?(view, "button", "Go to Calendar")
+      assert has_element?(view, "a", "Go to Calendar")
     end
 
     # The assertions live in the shared ThemeMeetingTestCases helper, which the

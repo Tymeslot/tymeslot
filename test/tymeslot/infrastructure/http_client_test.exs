@@ -54,16 +54,17 @@ defmodule Tymeslot.Infrastructure.HTTPClientTest do
     # Only the part under test is left non-zero.
     @no_wait [pool_timeout: 0, connect_options: [timeout: 0], request_timeout: 0]
 
-    test "adds the pool checkout, the connect and the response timeouts" do
+    test "adds the pool checkout and the connect, once per address family, to the response" do
       assert HTTPClient.request_budget_ms(:post,
                pool_timeout: 1_000,
                connect_options: [timeout: 2_000],
                request_timeout: 3_000
-             ) == 6_000
+             ) == 9_000
     end
 
     test "waits for a pool checkout as long as Finch does by default" do
-      assert HTTPClient.request_budget_ms(:post, Keyword.delete(@no_wait, :pool_timeout)) == 5_000
+      assert HTTPClient.request_budget_ms(:post, Keyword.delete(@no_wait, :pool_timeout)) ==
+               2 * 5_000
     end
 
     test "connects as long as the shared pool does unless the request says otherwise" do
@@ -73,7 +74,7 @@ defmodule Tymeslot.Infrastructure.HTTPClientTest do
         |> get_in([:transport_opts, :timeout])
 
       assert HTTPClient.request_budget_ms(:post, Keyword.delete(@no_wait, :connect_options)) ==
-               pool_connect
+               2 * pool_connect
     end
 
     test "counts the receive timeout for the response when nothing caps the whole response" do

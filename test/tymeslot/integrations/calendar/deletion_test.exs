@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.DeletionTest do
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.TelemetryCapture
 
   defp insert_subscription(user) do
     insert(:calendar_integration,
@@ -102,6 +103,24 @@ defmodule Tymeslot.Integrations.Calendar.DeletionTest do
       result = Deletion.delete_with_primary_reassignment(user.id, 99_999)
 
       assert {:error, :not_found} = result
+    end
+
+    test "reports the removed calendar as disconnected, by provider", %{user: user} do
+      integration = insert(:calendar_integration, user: user, provider: "caldav")
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :disconnected]])
+
+      assert {:ok, _outcome} = Deletion.delete_with_primary_reassignment(user.id, integration.id)
+
+      assert_received {[:tymeslot, :integration, :disconnected], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :caldav}}
+    end
+
+    test "reports nothing when there was nothing to remove", %{user: user} do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :disconnected]])
+
+      assert {:error, :not_found} = Deletion.delete_with_primary_reassignment(user.id, 99_999)
+
+      refute_received {[:tymeslot, :integration, :disconnected], ^ref, _, _}
     end
 
     test "prevents deletion of integration belonging to different user", %{user: user} do

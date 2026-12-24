@@ -34,7 +34,9 @@ defmodule Tymeslot.Workers.SlackWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.Recipients
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Slack
   alias Tymeslot.Slack.{API, MessageBuilder, SlackIntegrationSchema, SlackQueries}
   alias Tymeslot.Workers.MeetingNotificationJob
@@ -59,17 +61,21 @@ defmodule Tymeslot.Workers.SlackWorker do
         reason in @auto_disable_errors
 
   @impl Oban.Worker
-  def perform(
-        %Oban.Job{
-          args:
-            %{
-              "integration_id" => integration_id,
-              "event_type" => event_type,
-              "meeting_id" => meeting_id
-            } = args,
-          attempt: attempt
-        } = job
-      ) do
+  def perform(%Oban.Job{args: args} = job) do
+    Telemetry.track_automation_delivery(job, :slack, args["event_type"], fn -> run(job) end)
+  end
+
+  defp run(
+         %Oban.Job{
+           args:
+             %{
+               "integration_id" => integration_id,
+               "event_type" => event_type,
+               "meeting_id" => meeting_id
+             } = args,
+           attempt: attempt
+         } = job
+       ) do
     Logger.metadata(job_id: job.id, attempt: attempt)
 
     with {:ok, integration} <- SlackQueries.get_integration(integration_id),
@@ -78,7 +84,15 @@ defmodule Tymeslot.Workers.SlackWorker do
          :ok <- check_active(integration),
          {:ok, meeting} <- MeetingNotificationJob.load_meeting(meeting_id, args["participant_id"]) do
       timezone = Recipients.get_organizer_timezone(meeting)
-      blocks = MessageBuilder.build_blocks(event_type, meeting, timezone, args["series"])
+
+      blocks =
+        MessageBuilder.build_blocks(
+          event_type,
+          meeting,
+          timezone,
+          args["series"],
+          Actor.from_args(args)
+        )
 
       DeliveryClaims.once(job, "slack_message", fn ->
         result = deliver(integration, blocks)
@@ -93,7 +107,7 @@ defmodule Tymeslot.Workers.SlackWorker do
     end
   end
 
-  def perform(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
+  defp run(%Oban.Job{id: job_id, args: args, attempt: attempt}) do
     Logger.metadata(job_id: job_id, attempt: attempt)
 
     Logger.error("SlackWorker job missing required parameters",
@@ -114,28 +128,38 @@ defmodule Tymeslot.Workers.SlackWorker do
   `series` is the event's `series` object
   (`Tymeslot.BookingSeries.Automation`), stored with the job for the
   message of a series event.
+
+  `acted_by` is who cancelled or moved the meeting, for the message to say
+  so. It is part of the uniqueness key: a move by the host is not absorbed
+  by one of the attendee's still waiting to be sent.
   """
-  @spec schedule_delivery(integer(), String.t(), binary(), binary() | nil, map() | nil) ::
-          :ok | {:error, term()}
+  @spec schedule_delivery(
+          integer(),
+          String.t(),
+          binary(),
+          binary() | nil,
+          map() | nil,
+          Actor.t() | nil
+        ) :: :ok | {:error, term()}
   def schedule_delivery(
         integration_id,
         event_type,
         meeting_id,
         participant_id \\ nil,
-        series \\ nil
+        series \\ nil,
+        acted_by \\ nil
       ) do
     MeetingNotificationJob.schedule(
       __MODULE__,
-      put_series(
-        %{
-          "integration_id" => integration_id,
-          "event_type" => event_type,
-          "meeting_id" => meeting_id
-        },
-        series
-      ),
+      %{
+        "integration_id" => integration_id,
+        "event_type" => event_type,
+        "meeting_id" => meeting_id
+      }
+      |> put_series(series)
+      |> Actor.put_arg(acted_by),
       participant_id,
-      [:integration_id, :event_type, :meeting_id],
+      [:integration_id, :event_type, :meeting_id, :acted_by],
       queue: :slack_messages
     )
   end

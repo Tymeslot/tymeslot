@@ -171,6 +171,7 @@ msgid "Password / App Password"
 msgstr "Mot de passe / mot de passe d’application"
 
 #: lib/tymeslot_web/components/dashboard/integrations/calendar/caldav_reconnect_modal.ex
+#: lib/tymeslot_web/live/dashboard/calendar_settings/config_view_component.ex
 #, elixir-autogen, elixir-format
 msgid "Please select at least one calendar to sync."
 msgstr "Veuillez sélectionner au moins un calendrier à synchroniser."

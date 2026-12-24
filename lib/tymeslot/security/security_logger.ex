@@ -10,8 +10,9 @@ defmodule Tymeslot.Security.SecurityLogger do
   1. **Logger**, always. `log_security_event/2` forwards a fixed, canonical
      allowlist of flat keys and nothing else: `event_type`, `user_id`,
      `email_masked`, `ip_address`, `user_agent`, `session_hash`, `provider`,
-     `lockout_type`, `limit_type`, `reason`. This is the log line an operator reads, and
-     the allowlist is what keeps an event builder from widening it by accident.
+     `lockout_type`, `limit_type`, `reason`, `elapsed_ms`, `altcha_payload`. This is
+     the log line an operator reads, and the allowlist is what keeps an event
+     builder from widening it by accident.
   2. **An external monitoring webhook**, only when the operator opts in by
      setting `config :tymeslot, :security_monitoring_enabled, true` *and*
      `:security_monitoring_webhook`. It receives the same canonical keys plus
@@ -19,8 +20,8 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   No shipped configuration sets `:security_monitoring_enabled`, so out of the
   box it is `false`, the webhook never fires, and the `additional_data` map the
-  builders below assemble (`error_reason`, `oauth_state_valid`,
-  `sessions_invalidated`, `failed_attempts`, `login_method`, …) reaches nothing.
+  builders below assemble (`oauth_state_valid`, `sessions_invalidated`,
+  `failed_attempts`, `login_method`, …) reaches nothing.
   **That is the intended default, not an oversight.** Those fields are the
   richer detail an operator unlocks by pointing this at their own monitoring
   system; until they do, the canonical allowlist is the whole story, and the
@@ -122,11 +123,9 @@ defmodule Tymeslot.Security.SecurityLogger do
   defp sanitize_metadata(_invalid), do: %{}
 
   defp sanitize_metadata_value(:ip, value) when is_binary(value) do
-    # Basic IP validation - only log if it looks like a valid IP
-    if Regex.match?(~r/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/, value) do
-      value
-    else
-      nil
+    case :inet.parse_strict_address(String.to_charlist(value)) do
+      {:ok, _address} -> value
+      {:error, :einval} -> nil
     end
   end
 
@@ -153,12 +152,12 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   Both sinks are derived from the same canonical detail map, so a key
   visible in the Logger line (`user_id`, `email_masked`, `ip_address`,
-  `user_agent`, `session_hash`, `provider`, `lockout_type`, `limit_type`) is
-  never silently missing from the webhook payload. Raw identifiers are
-  deliberately not among them — an event that needs to name an account puts
-  it under `:email` so it is masked first. Anything an event builder
-  assembles beyond the canonical set is carried to the webhook only, under
-  `:additional_data`.
+  `user_agent`, `session_hash`, `provider`, `lockout_type`, `limit_type`,
+  `reason`, `elapsed_ms`, `altcha_payload`) is never silently missing from the
+  webhook payload. Raw identifiers are deliberately not among them — an event
+  that needs to name an account puts it under `:email` so it is masked first.
+  Anything an event builder assembles beyond the canonical set is carried to
+  the webhook only, under `:additional_data`.
 
   The Logger line is written at `level`, `:info` unless the caller says
   otherwise. Each event chooses its level deliberately, so alerting keyed on
@@ -177,7 +176,9 @@ defmodule Tymeslot.Security.SecurityLogger do
       provider: sanitize_provider(details[:provider]),
       lockout_type: details[:lockout_type],
       limit_type: details[:limit_type],
-      reason: details[:reason]
+      reason: details[:reason],
+      elapsed_ms: details[:elapsed_ms],
+      altcha_payload: details[:altcha_payload]
     }
 
     Logger.log(level, "Security event", [event_type: event_type] ++ Map.to_list(canonical))
@@ -386,6 +387,11 @@ defmodule Tymeslot.Security.SecurityLogger do
 
   @doc """
   Logs social authentication events.
+
+  `details[:error_reason]` says why a sign-in failed and is logged as `reason`,
+  so it must be a fixed string chosen in code, never a provider's response or a
+  message written for the user. `details[:user_id]` names the account, where
+  one is known.
   """
   @spec log_social_auth_event(String.t(), boolean(), event_metadata()) :: :ok
   def log_social_auth_event(provider, success, details) do
@@ -397,12 +403,13 @@ defmodule Tymeslot.Security.SecurityLogger do
     event_details = %{
       provider: provider,
       success: success,
+      user_id: details[:user_id],
       email: details[:email],
+      reason: details[:error_reason],
       ip_address: details[:ip_address],
       user_agent: details[:user_agent],
       additional_data: %{
-        oauth_state_valid: details[:oauth_state_valid],
-        error_reason: details[:error_reason]
+        oauth_state_valid: details[:oauth_state_valid]
       }
     }
 

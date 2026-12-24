@@ -186,23 +186,20 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchTest do
       assert Enum.any?(events, fn e -> e["id"] == "cal3-1" end)
     end
 
-    test "deduplicates events by id" do
-      # Create a mock that returns duplicate events
-      defmodule DuplicateAPI do
+    test "keeps the busy copy of an event another calendar declined" do
+      defmodule DeclinedCopyAPI do
         @spec list_events(any(), any(), any(), any()) :: {:ok, list()}
-        def list_events(_integration, _calendar_id, _start_time, _end_time) do
-          {:ok,
-           [
-             %{"id" => "duplicate-1", "summary" => "Event 1"},
-             %{"id" => "duplicate-2", "summary" => "Event 2"}
-           ]}
-        end
+        def list_events(_integration, "team", _start_time, _end_time),
+          do: {:ok, [%{"id" => "shared", "status" => "declined"}]}
+
+        def list_events(_integration, "work", _start_time, _end_time),
+          do: {:ok, [%{"id" => "shared", "status" => "confirmed"}]}
       end
 
       integration = %{
         calendar_list: [
-          %{"id" => "cal1", "selected" => true},
-          %{"id" => "cal2", "selected" => true}
+          %{"id" => "team", "selected" => true},
+          %{"id" => "work", "selected" => true}
         ]
       }
 
@@ -214,12 +211,10 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetchTest do
                  integration,
                  start_time,
                  end_time,
-                 DuplicateAPI
+                 DeclinedCopyAPI
                )
 
-      # Should deduplicate events with same id
-      ids = Enum.map(events, fn e -> e["id"] end)
-      assert length(ids) == length(Enum.uniq(ids))
+      assert Enum.map(events, & &1["status"]) == ["declined", "confirmed"]
     end
 
     test "returns error when all selected calendars fail" do

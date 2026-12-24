@@ -13,7 +13,8 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
   On a group type the series is one booker's seats in shared sessions,
   opened from that booker's entry in a session's participants: its sessions
   are listed with their status but no actions of their own, which on the
-  shared session would act on everyone in it.
+  shared session would act on everyone in it. A booked package is opened the
+  same way, as a package with dates (`SeriesCopy`) and without a rhythm.
   """
 
   use Phoenix.Component
@@ -27,6 +28,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
   alias TymeslotWeb.Components.CoreComponents.Modal
   alias TymeslotWeb.Components.Dashboard.Meetings.Helpers
   alias TymeslotWeb.Components.Dashboard.Meetings.MeetingStatusBadge
+  alias TymeslotWeb.Components.Dashboard.Meetings.SeriesCopy
 
   import TymeslotWeb.Components.PaymentHelpers, only: [format_amount: 2]
 
@@ -48,10 +50,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
     >
       <:header>
         {if @overview,
-          do:
-            dgettext("dashboard_booking_series", "Series with %{name}",
-              name: @overview.series.attendee_name
-            )}
+          do: SeriesCopy.text(:title, @overview.series, name: @overview.series.attendee_name)}
       </:header>
       <:subtitle :if={@overview}>{type_name(@overview.series)}</:subtitle>
 
@@ -71,6 +70,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
             </a>
           </Containers.detail_line>
           <Containers.detail_line
+            :if={not SeriesCopy.package?(@overview.series)}
             variant={:tile}
             icon="hero-arrow-path"
             label={dgettext("dashboard_booking_series", "Rhythm")}
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
           >
             <div class="flex-1 min-w-0">
               <p class="text-token-xs font-bold uppercase tracking-wide text-tymeslot-400">
-                {dgettext("dashboard_booking_series", "Session %{position} of %{count}",
+                {SeriesCopy.text(:position, @overview.series,
                   position: session.position,
                   count: @overview.series.occurrences_count
                 )}
@@ -163,7 +163,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
             phx-click={JS.push("series:ask_cancel", target: @target)}
             data-testid="cancel-remaining-sessions"
           >
-            {dgettext("dashboard_booking_series", "Cancel remaining sessions")}
+            {SeriesCopy.text(:cancel_remaining, @overview.series)}
           </Buttons.action_button>
         </div>
       </:footer>
@@ -228,7 +228,7 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.SeriesModal do
   # The refunds made, and apart from them what a lost dispute took back.
   defp refunded_so_far(payment) do
     refunded_so_far(
-      MeetingPayments.stripe_refunded_cents(payment),
+      MeetingPayments.refunds_made_cents(payment),
       payment.disputed_lost_cents,
       payment.currency
     )

@@ -72,7 +72,7 @@ defmodule TymeslotWeb.Themes.Paper.Scheduling.Wrapper do
           owner_preview={@owner_preview}
           {Map.take(assigns, [:demo_mode])}
         />
-        <LegalLinks.footer links={@legal_links} />
+        <LegalLinks.footer links={@legal_links} report={@show_report_link} />
       </div>
     </ThemeShell.theme_shell>
     """

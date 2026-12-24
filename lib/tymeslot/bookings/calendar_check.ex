@@ -12,9 +12,16 @@ defmodule Tymeslot.Bookings.CalendarCheck do
 
   `probe/3` reports what the calendars said and leaves the decision to the
   caller. `enforce/3` adds the refusal policy both submits share: a genuine
-  clash and an incompletely readable busy set are refused, while a transport
-  failure is logged and waved through. `probe_many/3` and `enforce_many/3`
-  answer the same for the sessions of a series from a single fetch.
+  clash is refused, and so is a slot nothing could be read about, whatever
+  the reason. `probe_many/3` and `enforce_many/3` answer the same for the
+  sessions of a series from a single fetch.
+
+  ## An unread calendar is not an empty one
+
+  The grid the booker chose from was drawn from cached events, so it is no
+  evidence that the slot is still free. A calendar that is down, hangs past
+  the deadline or crashes its adapter therefore refuses the booking alike:
+  confirming it would double-book the host over anything added since.
 
   ## The meeting being moved is not a conflict with itself
 
@@ -46,6 +53,7 @@ defmodule Tymeslot.Bookings.CalendarCheck do
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability
   alias Tymeslot.Availability.Bookability
   alias Tymeslot.Availability.Calculate
@@ -56,26 +64,12 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   alias Tymeslot.Integrations.HealthCheck.Alerting
   alias Tymeslot.Meetings.ExternalCalendar
 
-  # Availability was already checked when the slots were displayed, so a slow
-  # calendar must not hold the submit open: past this, the booking proceeds on
-  # what the display path knew.
-  @fetch_timeout_ms 5_000
-
-  # A series reads up to a year of calendar in one fetch, which a provider
-  # can take longer to page through than a single slot's few days.
-  @range_threshold_days 31
-  @range_fetch_timeout_ms 10_000
-
-  # Distinct from a transport error: the fetch DID reach the calendar layer,
-  # which reported that it could not read every selected calendar. The busy set
-  # is therefore incomplete, and proceeding would skip the conflict check
-  # entirely, strictly worse than checking against a partial set, because a
-  # clash sitting in a calendar that did respond would be missed too.
-  #
-  # A fetch that crashed (a provider adapter raising past its own handling)
-  # joins them: nothing was read, and nothing says the slot is free, so the
-  # booking is refused rather than confirmed on no evidence at all.
-  @unverifiable_reasons [:some_calendars_unavailable, :all_calendars_unavailable, :fetch_crashed]
+  # How long a submit waits for the calendars. A booking is refused past it, so
+  # it leaves room for a slow server that does answer: a CalDAV server without
+  # a time-range index reads every event in the collection to answer. The
+  # booker is waiting on the button meanwhile, so it stays well short of the
+  # providers' own timeouts.
+  @default_fetch_timeout_ms 10_000
 
   @typedoc """
   The slot to check. Any map carrying the two instants and the organiser
@@ -105,9 +99,13 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   Reads the organiser's calendars afresh and reports whether `slot` is free.
 
   Returns `:ok`, `{:error, :slot_unavailable}` for a clash,
-  `{:error, :fetch_crashed}` when the fetch itself crashed, and the calendar
+  `{:error, :fetch_crashed}` when the fetch itself crashed,
+  `{:error, :timeout}` when it outlasted the deadline, and the calendar
   layer's own reason for everything else, so a caller can tell a clash from
   an unreachable provider. Most callers want `enforce/3` instead.
+
+  The deadline is `config :tymeslot, :calendar_check_timeout_ms`, by default
+  #{@default_fetch_timeout_ms} ms.
 
   The fetch runs in an unlinked task, so a provider adapter that raises is
   reported here as `:fetch_crashed` instead of taking the caller (the
@@ -127,7 +125,7 @@ defmodule Tymeslot.Bookings.CalendarCheck do
       when is_integer(organizer_user_id) do
     range = fetch_range(slot, Calculate.config_buffers(config))
 
-    with {:ok, blocking} <- fetch_blocking(organizer_user_id, range, @fetch_timeout_ms, opts) do
+    with {:ok, blocking} <- fetch_blocking(organizer_user_id, range, opts) do
       slot
       |> check_slot(blocking, config)
       |> tap(&invalidate_on_clash(&1, organizer_user_id))
@@ -144,24 +142,17 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   @doc """
   `probe/3` with the refusal policy both submits share applied.
 
-  A clash refuses with `:slot_unavailable`, and a busy set we could not read in
-  full refuses with `:availability_unverifiable`, which the booker is told to
-  try again later, since every other slot would be refused the same way. A fetch that crashed counts as unreadable. A
-  transport or timeout failure is logged and returns `:ok`: the slot was
-  already validated against the display path, and an unreachable provider
-  must not take the booking page down with it.
+  A clash refuses with `:slot_unavailable`. Calendars that could not be read
+  in full, for any reason, refuse with `:availability_unverifiable`, which the
+  booker is told to try again later, since every other slot would be refused
+  the same way; the refusal is logged and counted for `HealthCheck.Alerting`.
 
   Takes the same options as `probe/3`.
   """
   @spec enforce(slot(), map(), keyword()) :: :ok | {:error, enforce_reason()}
   def enforce(slot, config, opts \\ []) do
-    case probe(slot, config, opts) do
-      :ok ->
-        :ok
-
-      {:error, reason} ->
-        with :proceed <- police(reason, Map.get(slot, :organizer_user_id), false), do: :ok
-    end
+    with {:error, reason} <- probe(slot, config, opts),
+         do: refuse(reason, Map.get(slot, :organizer_user_id))
   end
 
   @doc """
@@ -170,9 +161,7 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   then each slot weighed exactly as `probe/3` weighs one.
 
   Returns `{:ok, %{busy: starts}}`, the set of slot starts that clash, or the
-  same errors as `probe/3`. A range wider than #{@range_threshold_days} days
-  waits #{@range_fetch_timeout_ms} ms for the providers rather than
-  #{@fetch_timeout_ms}. Every slot must belong to the same organiser.
+  same errors as `probe/3`. Every slot must belong to the same organiser.
 
   Takes the same options as `probe/3`.
   """
@@ -192,13 +181,7 @@ defmodule Tymeslot.Bookings.CalendarCheck do
       |> Enum.unzip()
       |> then(fn {starts, ends} -> {Enum.min(starts, Date), Enum.max(ends, Date)} end)
 
-    timeout =
-      if Date.diff(end_date, start_date) > @range_threshold_days,
-        do: @range_fetch_timeout_ms,
-        else: @fetch_timeout_ms
-
-    with {:ok, blocking} <-
-           fetch_blocking(organizer_user_id, {start_date, end_date}, timeout, opts) do
+    with {:ok, blocking} <- fetch_blocking(organizer_user_id, {start_date, end_date}, opts) do
       busy =
         for slot <- slots, check_slot(slot, blocking, config) != :ok, into: MapSet.new() do
           slot.start_datetime
@@ -211,85 +194,47 @@ defmodule Tymeslot.Bookings.CalendarCheck do
   def probe_many(_slots, _config, _opts), do: {:error, :organizer_required}
 
   @doc """
-  `probe_many/3` with `enforce/3`'s refusal policy: an unreadable busy set
-  refuses the whole set with `:availability_unverifiable`, and a transport
-  failure is logged and reads as nothing busy.
+  `probe_many/3` with `enforce/3`'s refusal policy: calendars that could not
+  be read in full refuse the whole set with `:availability_unverifiable`.
 
-  Takes the same options as `probe/3`, plus `strict_calendar: true`, which
-  refuses a transport failure or a timeout with `:availability_unverifiable`
-  too. Booking a series writes many sessions at once, often months of them,
-  so it must not book them over clashes nobody could read; a single booking
-  and a preview keep the lenient default.
+  Takes the same options as `probe/3`.
   """
   @spec enforce_many([slot()], map(), keyword()) ::
           {:ok, %{busy: MapSet.t(DateTime.t())}}
           | {:error, :organizer_required | :availability_unverifiable}
   def enforce_many(slots, config, opts \\ []) do
-    organizer_user_id =
-      case slots do
-        [first | _rest] -> Map.get(first, :organizer_user_id)
-        [] -> nil
-      end
-
-    case probe_many(slots, config, opts) do
-      {:ok, _busy} = ok ->
-        ok
-
-      {:error, reason} ->
-        strict? = Keyword.get(opts, :strict_calendar, false)
-
-        with :proceed <- police(reason, organizer_user_id, strict?),
-             do: {:ok, %{busy: MapSet.new()}}
-    end
+    with {:error, reason} <- probe_many(slots, config, opts),
+         do: refuse(reason, slots |> hd() |> Map.get(:organizer_user_id))
   end
 
-  # The refusal policy `enforce/3` and `enforce_many/3` share: the error a
-  # probe failure refuses with, or `:proceed` for a transport failure, which
-  # each caller answers with its own nothing-busy result. A strict caller
-  # refuses a transport failure too.
-  defp police(reason, _organizer_user_id, _strict?)
+  # The refusal policy `enforce/3` and `enforce_many/3` share. Anything but a
+  # clash means the calendars were not read in full.
+  defp refuse(reason, _organizer_user_id)
        when reason in [:organizer_required, :slot_unavailable],
        do: {:error, reason}
 
-  defp police(reason, organizer_user_id, _strict?) when reason in @unverifiable_reasons do
+  defp refuse(reason, organizer_user_id) do
     Logger.warning("Calendar availability could not be verified, refusing booking",
       reason: LogFormat.reason(reason),
       organizer_user_id: organizer_user_id
     )
 
-    {:error, :availability_unverifiable}
-  end
-
-  defp police(reason, organizer_user_id, true) do
-    Logger.warning("Calendar availability check failed, refusing booking",
-      reason: LogFormat.reason(reason),
-      organizer_user_id: organizer_user_id
-    )
+    Alerting.track_availability({:error, reason}, organizer_user_id)
 
     {:error, :availability_unverifiable}
-  end
-
-  defp police(reason, organizer_user_id, false) do
-    Logger.warning("Calendar availability check failed, proceeding with booking",
-      reason: LogFormat.reason(reason),
-      organizer_user_id: organizer_user_id
-    )
-
-    :proceed
   end
 
   # One fresh read of the organiser's calendars over `{start_date, end_date}`,
   # less the mirrors of the meetings `opts[:exclude]` names. The fetch runs in
   # an unlinked task, so a provider adapter that raises is reported as
-  # `:fetch_crashed` instead of taking the caller down with it. A read refused
-  # because the calendars could not all be read turns the booker away, so it
-  # is counted for `HealthCheck.Alerting`.
-  defp fetch_blocking(organizer_user_id, {start_date, end_date}, timeout_ms, opts) do
+  # `:fetch_crashed` instead of taking the caller down with it.
+  defp fetch_blocking(organizer_user_id, {start_date, end_date}, opts) do
+    timeout_ms =
+      AppEnv.get_env(:tymeslot, :calendar_check_timeout_ms, @default_fetch_timeout_ms)
+
     fetch =
       Tasks.async_nolink(Tymeslot.TaskSupervisor, fn ->
-        organizer_user_id
-        |> CalendarEvents.get_events_for_range_fresh(start_date, end_date)
-        |> Alerting.track_availability(organizer_user_id)
+        CalendarEvents.get_events_for_range_fresh(organizer_user_id, start_date, end_date)
       end)
 
     case Task.yield(fetch, timeout_ms) || Task.shutdown(fetch) do

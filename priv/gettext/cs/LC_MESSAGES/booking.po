@@ -33,6 +33,7 @@ msgstr "Volné termíny"
 msgid "Bookings available up to %{advance}"
 msgstr "Rezervace lze vytvořit %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
@@ -709,6 +710,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Tento krok se nepodařilo otevřít. Zkuste to prosím znovu."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Zkusit znovu"
@@ -999,3 +1001,55 @@ msgstr "Tento rezervační formulář zde nemůže provést bezpečnostní ově�
 #, elixir-autogen, elixir-format
 msgid "Report this page"
 msgstr "Nahlásit tuto stránku"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "How many people are coming?"
+msgstr "Kolik lidí přijde?"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you"
+msgstr "Včetně vás"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you, up to %{count} person"
+msgid_plural "Including you, up to %{count} people"
+msgstr[0] "Včetně vás, nejvýše %{count} osoba"
+msgstr[1] "Včetně vás, nejvýše %{count} osoby"
+msgstr[2] "Včetně vás, nejvýše %{count} osob"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person fewer"
+msgstr "O osobu méně"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person more"
+msgstr "O osobu více"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This booking can only be for %{count} person."
+msgid_plural "This booking can be for up to %{count} people."
+msgstr[0] "Tato rezervace může být jen pro %{count} osobu."
+msgstr[1] "Tato rezervace může být nejvýše pro %{count} osoby."
+msgstr[2] "Tato rezervace může být nejvýše pro %{count} osob."
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This time only has room for %{count} person, so the number was lowered."
+msgid_plural "This time only has room for %{count} people, so the number was lowered."
+msgstr[0] "Na tento čas je místo jen pro %{count} osobu, proto byl počet snížen."
+msgstr[1] "Na tento čas je místo jen pro %{count} osoby, proto byl počet snížen."
+msgstr[2] "Na tento čas je místo jen pro %{count} osob, proto byl počet snížen."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Skupinové setkání: máte %{taken} z %{count} místa."
+msgstr[1] "Skupinové setkání: máte %{taken} ze %{count} míst."
+msgstr[2] "Skupinové setkání: máte %{taken} z %{count} míst."

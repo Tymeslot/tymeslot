@@ -3,8 +3,9 @@ defmodule Tymeslot.Emails.Delivery do
   Email delivery infrastructure — sender selection, circuit breakers, and validation.
 
   `Tymeslot.Emails.EmailService` builds a `Swoosh.Email` and delegates to
-  `deliver/2`. A resolved scheduling sender selects the owner's SMTP account;
-  other messages use the configured platform mailer.
+  `deliver/2`. A resolved scheduling sender selects the owner's own transport,
+  their SMTP server or their connected account; other messages use the
+  configured platform mailer.
 
   Only an email job sends: `deliver/2` refuses an email sent anywhere but
   inside `within_job/2`, which each email worker wraps its work in (see
@@ -19,7 +20,16 @@ defmodule Tymeslot.Emails.Delivery do
   alias Tymeslot.Emails.DeliveryOutsideJobError
   alias Tymeslot.Emails.Shared.Sanitise
   alias Tymeslot.EmailSending
-  alias Tymeslot.EmailSending.{Breakers, Connections, DeliveryStatus, Sender, Transport}
+
+  alias Tymeslot.EmailSending.{
+    Breakers,
+    Connections,
+    Credentials,
+    DeliveryStatus,
+    Sender,
+    Transport
+  }
+
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Infrastructure.ErrorTracking
@@ -69,8 +79,10 @@ defmodule Tymeslot.Emails.Delivery do
 
   `sender:` selects a resolved scheduling identity. A custom sender uses its own
   configuration-revision breaker and rechecks credentials before connecting.
-  Scheduling and test sends share a ten-connection-per-owner cap on each node;
-  contention returns `{:error, :rate_limited}` without changing breaker state.
+  Scheduling and test sends share a per-owner connection cap on each node;
+  contention returns `{:error, :no_free_slot}` before the breaker is reached,
+  while `{:error, :rate_limited}` is a refusal by the provider, which the
+  breaker ignores.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
   """
@@ -88,25 +100,29 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, _opts) do
     with :ok <- check_sender_identity(email, sender) do
-      Connections.with_owner(sender.owner_id, fn ->
-        case EmailSending.delivery_credentials(sender) do
-          {:ok, credentials} ->
-            sender
-            |> Breakers.call(
-              fn ->
-                result = Transport.deliver_classified(email, credentials)
-                EmailSending.record_delivery_outcome(sender, result)
-                user_delivery_result(result, email)
-              end,
-              classify: &classify_outcome/1
-            )
-            |> delivery_result()
+      Connections.with_owner(
+        sender.owner_id,
+        fn ->
+          case EmailSending.delivery_credentials(sender) do
+            {:ok, credentials} ->
+              sender
+              |> Breakers.call(
+                fn ->
+                  result = Transport.deliver_classified(email, credentials)
+                  EmailSending.record_delivery_outcome(sender, result)
+                  user_delivery_result(result, email)
+                end,
+                classify: &classify_outcome/1
+              )
+              |> delivery_result()
 
-          {:error, _reason} = error ->
-            EmailSending.record_delivery_outcome(sender, error)
-            error
-        end
-      end)
+            {:error, _reason} = error ->
+              EmailSending.record_delivery_outcome(sender, error)
+              error
+          end
+        end,
+        sender.method
+      )
     end
   end
 
@@ -137,6 +153,11 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp user_delivery_result({:error, :recipient_rejected}, email),
     do: handle_delivery_error(:permanent, email, :recipient_rejected)
+
+  # Recorded for the owner by now. To the job it is one more rate limit to wait
+  # out, and the provider that answered it is working.
+  defp user_delivery_result({:error, :sending_limit_reached}, _email),
+    do: {:error, :rate_limited}
 
   defp user_delivery_result(result, email), do: handle_delivery_result(result, email)
 
@@ -227,6 +248,11 @@ defmodule Tymeslot.Emails.Delivery do
   # via `classify/1` before it gets here, so that triage is reused directly
   # instead of guessing again from the raw reason.
   defp classify_outcome({:error, {:recipient_rejected, _reason}}), do: :ignore
+  # An answer from a working provider: one mailbox sending too fast, or a token
+  # the next attempt replaces. Opening the breaker would hold back, for
+  # minutes, email that a retry can deliver in seconds.
+  defp classify_outcome({:error, :rate_limited}), do: :ignore
+  defp classify_outcome({:error, :access_token_rejected}), do: :ignore
   defp classify_outcome({:error, _reason}), do: :failure
   # An ambiguous timeout is reported to the caller as `:assumed_delivered` or,
   # under `with_ambiguous_timeouts(:retry_once, _)`, as `{:error, {:ambiguous, _}}`
@@ -266,9 +292,14 @@ defmodule Tymeslot.Emails.Delivery do
     AppEnv.get_env(:tymeslot, :email_send_deadline_ms, @default_send_deadline_ms)
   end
 
-  @doc "The worker budget for one transport attempt and its bounded SMTP status write."
+  @doc """
+  The worker budget for one email: loading the sender's credentials, which may
+  refresh a connected account's token, one transport attempt, and its bounded
+  status write.
+  """
   @spec send_budget_ms() :: pos_integer()
-  def send_budget_ms, do: send_deadline_ms() + DeliveryStatus.write_deadline_ms()
+  def send_budget_ms,
+    do: Credentials.budget_ms() + send_deadline_ms() + DeliveryStatus.write_deadline_ms()
 
   # AhaSend answers 202 Accepted with a body its adapter cannot always parse,
   # which reaches here as an error: the provider has taken the message.

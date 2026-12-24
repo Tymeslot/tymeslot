@@ -75,7 +75,8 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
     opts =
       [
         form_shown_at: SubmitClock.shown_at(socket),
-        detected_locale: LocalePlug.detected_locale(socket)
+        detected_locale: LocalePlug.detected_locale(socket),
+        browser: socket.assigns.signup_browser
       ] ++ ClientIP.request_opts(socket)
 
     case Auth.register_user(user_params, opts) do
@@ -117,11 +118,13 @@ defmodule TymeslotWeb.AuthLive.SignupEvents do
   defp refuse(socket, errors, :before_check), do: SecurityHelper.set_errors(socket, errors)
 
   # A new account and a taken address are answered identically; only the
-  # binding differs, and it never leaves this process.
+  # binding differs, and it never leaves this process. Someone decoyed earlier
+  # may have started again from the verify-email screen, so the flag is cleared.
   defp answer_signup(socket, message, user_params, pending) do
     socket
     |> to_verify_email(:verify_email, message, user_params)
     |> bind_pending_verification(pending)
+    |> assign(:honeypot_signup, false)
   end
 
   # The install's first account on an instance that discards email is created

@@ -51,13 +51,21 @@ defmodule TymeslotWeb.LiveSocket do
 
   Sockets bypass `TymeslotWeb.Plugs.RejectBannedSourcePlug`, so a source
   `Tymeslot.Security.Ban` has banned is refused here: at connect, and on its
-  next frame if the ban came while it held a connection.
+  next frame if the ban came while it held a connection. `Ban` logs those
+  refusals itself, as `ban_enforced` security events, at most once a minute for
+  each ban.
+
+  ## Logging
+
+  Phoenix writes a line for every connect, accepted or refused, with the
+  client's parameters and nothing to tell whose it is. It is a debug line here:
+  the refusals that matter are the security events above.
 
   The size of a frame is bounded where the sockets are declared, in
   `TymeslotWeb.Endpoint`.
   """
 
-  use Phoenix.LiveView.Socket
+  use Phoenix.LiveView.Socket, log: :debug
 
   alias Phoenix.Socket
   alias Tymeslot.Security.Ban
@@ -71,7 +79,7 @@ defmodule TymeslotWeb.LiveSocket do
   def connect(_params, socket, connect_info) do
     ip = ClientIP.get_from_transport(connect_info)
 
-    with :ok <- Ban.check(ip, %{user_agent: connect_info[:user_agent]}),
+    with :ok <- Ban.check(ip, %{user_agent: connect_info[:user_agent], surface: :live_socket}),
          :ok <- RateLimiter.consume(:live_socket_connects, ip, 1) do
       {:ok, Socket.assign(socket, :client_ip, ip)}
     else
@@ -93,7 +101,7 @@ defmodule TymeslotWeb.LiveSocket do
   @spec handle_in({binary(), keyword()}, {map(), Phoenix.Socket.t()}) ::
           {:ok, tuple()} | {:reply, atom(), tuple(), tuple()} | {:stop, term(), tuple()}
   def handle_in({payload, opts} = message, {_transport_state, socket} = state) do
-    with :ok <- Ban.check(socket.assigns.client_ip),
+    with :ok <- Ban.check(socket.assigns.client_ip, %{surface: :live_socket}),
          :ok <- charge(opts[:opcode], payload) do
       super(message, state)
     else

@@ -201,13 +201,13 @@ defmodule TymeslotWeb.Components.CoreComponentsTooltipTest do
       doc =
         render_doc(fn assigns ->
           ~H"""
-          <Buttons.action_button id="finish" aria-disabled="true" phx-click="finish_locked">
+          <Buttons.action_button id="finish" aria-disabled="true" phx-click="explain_finish">
             Finish
           </Buttons.action_button>
           """
         end)
 
-      assert attr_of(doc, "#finish", "phx-click") == ["finish_locked"]
+      assert attr_of(doc, "#finish", "phx-click") == ["explain_finish"]
       assert attr_of(doc, "#finish", "aria-disabled") == ["true"]
     end
 

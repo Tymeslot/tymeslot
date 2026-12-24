@@ -4,7 +4,7 @@ defmodule Tymeslot.MixProject do
   def project do
     [
       app: :tymeslot,
-      version: "1.62.0",
+      version: "1.66.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
@@ -126,11 +126,16 @@ defmodule Tymeslot.MixProject do
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
       {:altcha, "~> 2.3"},
+      # Argon2id password hashing (`Tymeslot.Security.Password`) and key
+      # derivation for ALTCHA's memory-hard challenges
+      # (`Tymeslot.Captcha.Altcha`), which the library leaves to the caller.
+      {:argon2_elixir, "~> 5.0"},
       {:joken, "~> 2.6"},
       {:bandit, "~> 1.8"},
       {:tz, "~> 0.28"},
       # QR codes are drawn server-side (booking-link email, onboarding).
       {:eqrcode, "~> 0.2"},
+      # Verifies the password hashes that predate Argon2id.
       {:bcrypt_elixir, "~> 4.0"},
       {:mox, "~> 1.0", only: :test},
       {:meck, "~> 1.1", only: :test},

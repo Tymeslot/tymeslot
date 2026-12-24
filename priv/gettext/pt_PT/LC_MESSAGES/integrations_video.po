@@ -207,11 +207,6 @@ msgstr "O acesso ao Google Meet foi revogado. Volte a ligar a sua conta do Googl
 msgid "Google Meet connected successfully!"
 msgstr "Google Meet ligado!"
 
-#: lib/tymeslot/integrations/video/providers/google_meet_provider.ex
-#, elixir-autogen, elixir-format
-msgid "HTTP %{status} (see logs for details)"
-msgstr "HTTP %{status} (consulte os registos para mais detalhes)"
-
 #: lib/tymeslot/integrations/video/provider_config.ex
 #, elixir-autogen, elixir-format
 msgid "Infomaniak's hosted video meetings, Swiss-based"
@@ -221,11 +216,6 @@ msgstr "Reuniões por vídeo alojadas pela Infomaniak, com sede na Suíça"
 #, elixir-autogen, elixir-format
 msgid "Invalid API key - Authentication failed"
 msgstr "Chave de API inválida: a autenticação falhou"
-
-#: lib/tymeslot/integrations/video/providers/google_meet_provider.ex
-#, elixir-autogen, elixir-format
-msgid "Invalid JSON response from Google Calendar API"
-msgstr "Resposta JSON inválida da API do Google Calendar"
 
 #: lib/tymeslot/integrations/video/providers/custom_provider.ex
 #: lib/tymeslot/integrations/video/providers/jitsi_provider.ex

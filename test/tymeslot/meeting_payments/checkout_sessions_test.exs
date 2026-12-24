@@ -8,6 +8,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
   alias Ecto.Changeset
   alias Ecto.UUID
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Stripe.Error, as: StripeError
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
@@ -18,6 +19,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
   alias Tymeslot.SignedToken
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
+  alias Tymeslot.Test.ClockHelpers
   alias Tymeslot.Themes.Catalog
   alias TymeslotWeb.Endpoint
 
@@ -38,7 +40,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: "acct_HOST",
+      provider_account_id: "acct_HOST",
       default_currency: "eur",
       charges_enabled: true
     )
@@ -107,11 +109,12 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       assert bp.host_email == user.email
       assert bp.meeting_type_name == "Consult"
       assert bp.booking_theme_id == "1"
-      assert bp.stripe_account_id == "acct_HOST"
-      assert bp.stripe_checkout_session_id == "cs_TEST"
+      assert bp.provider == :stripe
+      assert bp.provider_account_id == "acct_HOST"
+      assert bp.provider_checkout_id == "cs_TEST"
       # Captured at creation so charge-based webhooks have a join key before the
       # checkout.session.completed handler backfills the charge id.
-      assert bp.stripe_payment_intent_id == "pi_TEST"
+      assert bp.provider_payment_id == "pi_TEST"
       assert bp.status == :pending
     end
 
@@ -263,7 +266,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       # session id — exactly the shape the ReconcileAwaitingPayments sweeper
       # treats as stale and cleans up. The pre-Stripe insert is the deliberate
       # trade-off for not holding a pooled DB connection across the network call.
-      assert %{status: :pending, stripe_checkout_session_id: nil} =
+      assert %{status: :pending, provider_checkout_id: nil} =
                BookingPaymentQueries.by_meeting_id(meeting.id)
     end
 
@@ -285,21 +288,6 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
                CheckoutSessions.create_session_for_booking(meeting)
 
       refute BookingPaymentQueries.by_meeting_id(meeting.id)
-    end
-
-    test "stripe_locale/1 maps known locales and falls back to auto" do
-      assert CheckoutSessions.stripe_locale(nil) == "auto"
-      assert CheckoutSessions.stripe_locale("uk") == "auto"
-      assert CheckoutSessions.stripe_locale("en") == "en"
-      assert CheckoutSessions.stripe_locale("de") == "de"
-      assert CheckoutSessions.stripe_locale("fr") == "fr"
-      assert CheckoutSessions.stripe_locale("it") == "it"
-      assert CheckoutSessions.stripe_locale("cs") == "cs"
-      assert CheckoutSessions.stripe_locale("pl") == "pl"
-      assert CheckoutSessions.stripe_locale("pt") == "pt-BR"
-      assert CheckoutSessions.stripe_locale("pt_PT") == "pt"
-      assert CheckoutSessions.stripe_locale("es") == "es"
-      assert CheckoutSessions.stripe_locale("nl") == "nl"
     end
   end
 
@@ -370,6 +358,40 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
 
       assert [%{"quantity" => "2"}] = line_items
       assert_in_delta String.to_integer(expires_at), System.os_time(:second) + 30 * 60, 5
+    end
+  end
+
+  describe "payment methods that take days to settle" do
+    @slow_methods ~w(acss_debit au_becs_debit bacs_debit nz_bank_account sepa_debit
+                     us_bank_account boleto konbini multibanco oxxo pay_by_bank)
+
+    setup do
+      now = ~U[2027-03-01 09:00:00Z]
+      ClockHelpers.freeze_clock(now)
+      two_weeks = DateTime.add(now, 14, :day)
+
+      %{two_weeks: two_weeks, later: DateTime.add(two_weeks, 1, :minute)}
+    end
+
+    test "are left out of the checkout of a meeting within 14 days", ctx do
+      assert excluded_for_booking(ctx, ctx.two_weeks) == @slow_methods
+    end
+
+    test "are offered for a meeting more than 14 days away", ctx do
+      assert excluded_for_booking(ctx, ctx.later) == nil
+    end
+
+    test "are left out for a series whose first session alone is within 14 days", ctx do
+      assert excluded_for_series(ctx, ctx.two_weeks) == @slow_methods
+    end
+
+    test "are offered for a series starting more than 14 days away", ctx do
+      assert excluded_for_series(ctx, ctx.later) == nil
+    end
+
+    test "are left out for a group seat within 14 days, and offered for a later one", ctx do
+      assert excluded_for_seat(ctx, ctx.two_weeks) == @slow_methods
+      assert excluded_for_seat(ctx, ctx.later) == nil
     end
   end
 
@@ -465,8 +487,8 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       insert(:booking_payment,
         meeting: meeting,
         host_user_id: user.id,
-        stripe_account_id: "acct_HOST",
-        stripe_checkout_session_id: "cs_OPEN"
+        provider_account_id: "acct_HOST",
+        provider_checkout_id: "cs_OPEN"
       )
 
       StripeStub.expect(
@@ -492,7 +514,7 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
       insert(:booking_payment,
         meeting: meeting,
         host_user_id: user.id,
-        stripe_checkout_session_id: "cs_DONE"
+        provider_checkout_id: "cs_DONE"
       )
 
       StripeStub.expect(
@@ -515,11 +537,86 @@ defmodule Tymeslot.MeetingPayments.CheckoutSessionsTest do
         meeting: meeting,
         host_user_id: user.id,
         status: :paid,
-        stripe_checkout_session_id: "cs_PAID"
+        provider_checkout_id: "cs_PAID"
       )
 
       # No Stripe stub: any request fails the test.
       assert :ok = CheckoutSessions.abandon_checkout(meeting.id)
     end
+  end
+
+  defp excluded_for_booking(ctx, start_time) do
+    meeting = held_meeting(ctx, start_time)
+    excluded(fn -> CheckoutSessions.create_session_for_booking(meeting) end)
+  end
+
+  defp excluded_for_series(ctx, start_time) do
+    series =
+      insert(:booking_series,
+        organizer_user: nil,
+        organizer_user_id: ctx.user.id,
+        unit_price_cents: 5000
+      )
+
+    for position <- 1..2 do
+      held_meeting(ctx, DateTime.add(start_time, 7 * (position - 1), :day),
+        series_id: series.id,
+        series_position: position
+      )
+    end
+
+    excluded(fn -> CheckoutSessions.create_session_for_series(series) end)
+  end
+
+  defp excluded_for_seat(ctx, start_time) do
+    meeting =
+      insert(:group_meeting,
+        organizer_user_id: ctx.user.id,
+        meeting_type_ref: ctx.meeting_type,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 30, :minute),
+        capacity: 4,
+        status: :awaiting_payment
+      )
+
+    hold =
+      insert(:seat_hold,
+        meeting: meeting,
+        email: "seat@example.com",
+        expires_at: DateTime.add(Clock.utc_now(), 35, :minute)
+      )
+
+    excluded(fn -> CheckoutSessions.create_session_for_seat_hold(hold) end)
+  end
+
+  defp held_meeting(ctx, start_time, attrs \\ []) do
+    insert(
+      :meeting,
+      [
+        organizer_user_id: ctx.user.id,
+        meeting_type_ref: ctx.meeting_type,
+        start_time: start_time,
+        end_time: DateTime.add(start_time, 30, :minute),
+        status: :awaiting_payment
+      ] ++ attrs
+    )
+  end
+
+  # The methods the checkout `open` sends asks Stripe to leave out, nil when
+  # it asks for none.
+  defp excluded(open) do
+    session_id = "cs_EXCLUDED_#{System.unique_integer([:positive])}"
+
+    StripeStub.expect(
+      :create_checkout_session,
+      StripeFixtures.object("checkout_session_payment", %{
+        "id" => session_id,
+        "url" => "https://checkout.stripe.com/#{session_id}"
+      })
+    )
+
+    assert {:ok, _result} = open.()
+    %{form: form} = :create_checkout_session |> StripeStub.requests() |> List.last()
+    form["excluded_payment_method_types"]
   end
 end

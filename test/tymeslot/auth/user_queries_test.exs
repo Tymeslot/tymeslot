@@ -110,6 +110,28 @@ defmodule Tymeslot.Auth.UserQueriesTest do
     end
   end
 
+  describe "replace_password_hash/3" do
+    test "swaps the hash the caller read, without touching updated_at" do
+      user = insert(:user, password_hash: "old", updated_at: ~U[2026-01-01 00:00:00Z])
+
+      assert :ok == UserQueries.replace_password_hash(user.id, "old", "new")
+
+      reloaded = Repo.reload!(user)
+      assert reloaded.password_hash == "new"
+      assert reloaded.updated_at == user.updated_at
+    end
+
+    test "leaves a password changed meanwhile, and other accounts, alone" do
+      user = insert(:user, password_hash: "changed meanwhile")
+      other = insert(:user, password_hash: "old")
+
+      assert :ok == UserQueries.replace_password_hash(user.id, "old", "new")
+
+      assert Repo.reload!(user).password_hash == "changed meanwhile"
+      assert Repo.reload!(other).password_hash == "old"
+    end
+  end
+
   describe "touch_last_active_at/1" do
     test "stamps last_active_at for the user" do
       user = insert(:user)

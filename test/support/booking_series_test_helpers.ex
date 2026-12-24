@@ -130,4 +130,22 @@ defmodule Tymeslot.BookingSeriesTestHelpers do
     |> Changeset.change(start_time: start, end_time: DateTime.add(start, 30, :minute))
     |> Repo.update!()
   end
+
+  @doc """
+  Moves a session to yesterday, its host having asked for a new time
+  `days_ago` days ago: open for seven days, lapsed after.
+  """
+  @spec awaiting_new_time!(MeetingSchema.t(), pos_integer()) :: MeetingSchema.t()
+  def awaiting_new_time!(meeting, days_ago \\ 2) do
+    now = DateTime.utc_now(:second)
+    start = DateTime.add(now, -1, :day)
+
+    meeting
+    |> Changeset.change(
+      start_time: start,
+      end_time: DateTime.add(start, 30, :minute),
+      reschedule_requested_at: DateTime.add(now, -days_ago, :day)
+    )
+    |> Repo.update!()
+  end
 end

@@ -1,3 +1,11 @@
+defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest.InsufficientPlanChecker do
+  @moduledoc false
+
+  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
+  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
+  def check_access(_user_id, _feature), do: :ok
+end
+
 defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
   use TymeslotWeb.ConnCase, async: true
 
@@ -456,12 +464,4 @@ defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest do
       assert Slack.list_integrations(user.id) == []
     end
   end
-end
-
-defmodule TymeslotWeb.Dashboard.Automation.SlackEventHandlersTest.InsufficientPlanChecker do
-  @moduledoc false
-
-  @spec check_access(any(), atom()) :: :ok | {:error, :insufficient_plan}
-  def check_access(_user_id, :automations_allowed), do: {:error, :insufficient_plan}
-  def check_access(_user_id, _feature), do: :ok
 end

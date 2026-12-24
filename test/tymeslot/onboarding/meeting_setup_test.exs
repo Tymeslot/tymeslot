@@ -96,6 +96,23 @@ defmodule Tymeslot.Onboarding.MeetingSetupTest do
                })
     end
 
+    test "a name in any script leaves the meeting with an address", %{meeting_type: type} do
+      attrs = %{duration_minutes: 30, location: nil}
+
+      assert {:ok, saved} = MeetingSetup.save(type, Map.put(attrs, :name, "Консультація"))
+      assert MeetingTypes.effective_slug(saved) == "konsultatsiia"
+
+      assert {:ok, saved} = MeetingSetup.save(saved, Map.put(attrs, :name, "🎉"))
+      slug = MeetingTypes.effective_slug(saved)
+      assert slug =~ ~r/^[a-z2-7]{13}$/
+
+      # The next save keeps the link it was given.
+      assert {:ok, saved} =
+               MeetingSetup.save(saved, %{name: "🎉", duration_minutes: 45, location: nil})
+
+      assert MeetingTypes.effective_slug(saved) == slug
+    end
+
     test "a save keeps the cached calendar events", %{user: user, meeting_type: meeting_type} do
       key = Cache.booking_window_events_key(user.id)
       {:ok, [:cached]} = Cache.get_or_compute_events(key, fn -> {:ok, [:cached]} end)

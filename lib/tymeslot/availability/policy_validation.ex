@@ -11,7 +11,7 @@ defmodule Tymeslot.Availability.PolicyValidation do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Security.{SecurityLogger, UniversalSanitizer}
+  alias Tymeslot.Security.{UniversalSanitizer, ValidationLog}
   alias Tymeslot.Validation.Constraints
 
   @type field ::
@@ -41,11 +41,10 @@ defmodule Tymeslot.Availability.PolicyValidation do
              metadata: metadata
            ),
          {:ok, value} <- check_range(field, sanitized) do
-      log(field, "success", metadata, value: value)
       {:ok, value}
     else
       {:error, message} ->
-        log(field, "failure", metadata, error: message)
+        ValidationLog.failed(:booking_policy, %{field => message})
         {:error, message}
     end
   end
@@ -95,18 +94,4 @@ defmodule Tymeslot.Availability.PolicyValidation do
 
   defp label(:min_advance_hours),
     do: dgettext("dashboard_availability_policy", "Minimum advance hours")
-
-  defp log(field, outcome, metadata, details) do
-    SecurityLogger.log_security_event(
-      "#{field}_validation_#{outcome}",
-      Map.merge(
-        %{
-          ip_address: metadata[:ip],
-          user_agent: metadata[:user_agent],
-          user_id: metadata[:user_id]
-        },
-        Map.new(details)
-      )
-    )
-  end
 end

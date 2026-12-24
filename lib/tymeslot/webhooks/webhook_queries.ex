@@ -161,17 +161,13 @@ defmodule Tymeslot.Webhooks.WebhookQueries do
   end
 
   @doc """
-  Disables a webhook with a reason.
+  Disables a webhook with a reason; see `IntegrationQueries.auto_disable/3`.
   """
   @spec disable_webhook(WebhookSchema.t(), String.t()) ::
-          {:ok, WebhookSchema.t()} | {:error, Ecto.Changeset.t()}
-  def disable_webhook(%WebhookSchema{} = webhook, reason) do
-    update_state(webhook, %{
-      is_active: false,
-      disabled_at: DateTime.utc_now(),
-      disabled_reason: reason
-    })
-  end
+          {:ok, WebhookSchema.t(), WebhookSchema.t() | nil}
+          | {:error, :not_found | Ecto.Changeset.t()}
+  def disable_webhook(%WebhookSchema{id: id}, reason),
+    do: IntegrationQueries.auto_disable(WebhookSchema, id, reason)
 
   @doc """
   Re-enables a disabled webhook (resets failure count).

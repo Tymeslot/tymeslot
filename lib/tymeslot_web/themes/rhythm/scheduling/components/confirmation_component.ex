@@ -6,12 +6,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
   use TymeslotWeb, :live_component
   use Gettext, backend: TymeslotWeb.Gettext
 
-  alias Tymeslot.Availability.Offer
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Shared.ApprovalDisplay
   alias TymeslotWeb.Themes.Shared.BookingLocation
   alias TymeslotWeb.Themes.Shared.BookingText
-  alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.ApprovalNotice
   alias TymeslotWeb.Themes.Shared.Components.CustomAnswers
   alias TymeslotWeb.Themes.Shared.Components.GroupSession
@@ -19,6 +17,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
   alias TymeslotWeb.Themes.Shared.Components.MeetingPrice
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.SeriesSummary
@@ -84,7 +83,10 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   state={assigns[:verification_resend]}
                 />
 
-                <GroupSession.confirmation_line meeting_type={@meeting_type} />
+                <GroupSession.confirmation_line
+                  meeting_type={@meeting_type}
+                  spots={GuestBooking.spots(assigns)}
+                />
               </div>
 
               <div class="meeting-ticket">
@@ -96,14 +98,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                     {dgettext("booking_confirmation", "Meeting Details")}
                   </span>
                   <span class="ticket-badge">
-                    {dgettext("booking_confirmation", "%{minutes} min",
-                      minutes:
-                        Offer.duration_minutes(
-                          @meeting_type,
-                          @duration,
-                          ChosenLength.minutes(assigns)
-                        )
-                    )}
+                    {BookingText.length_badge(assigns)}
                   </span>
                 </div>
 
@@ -202,13 +197,13 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                     </div>
                   </div>
 
-                  <div :if={@guest_emails not in [nil, []]} class="ticket-row">
+                  <div :if={guests = GuestBooking.summary(assigns)} class="ticket-row">
                     <div class="ticket-icon">
                       <.icon name="hero-user-group" class="hero-icon hero-icon--md" />
                     </div>
                     <div class="ticket-info">
-                      <span class="ticket-value">{Enum.join(@guest_emails, ", ")}</span>
-                      <span class="ticket-sublabel">{dgettext("booking_confirmation", "Guests")}</span>
+                      <span class="ticket-value">{guests.text}</span>
+                      <span class="ticket-sublabel">{guests.label}</span>
                     </div>
                   </div>
                 </div>
@@ -261,7 +256,7 @@ defmodule TymeslotWeb.Themes.Rhythm.Scheduling.Components.ConfirmationComponent 
                   {dgettext("booking_confirmation", "Schedule Another Meeting")}
                 </button>
 
-                <p :if={@follow_ups} class="help-text">
+                <p :if={ConfirmationText.change_note?(assigns)} class="help-text">
                   {if ApprovalDisplay.awaiting_approval?(assigns),
                     do:
                       dgettext(

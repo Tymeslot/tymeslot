@@ -3,6 +3,8 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
 
   @moduletag :emails
 
+  import ExUnit.CaptureLog
+
   alias Tymeslot.Notifications.Email.DeliveryOutcome
 
   describe "from_error/2" do
@@ -11,9 +13,11 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
                {:error, :circuit_open}
     end
 
-    test "preserves sender contention for the worker's bounded snooze policy" do
-      assert DeliveryOutcome.from_error(:rate_limited, "Failed to send") ==
-               {:error, :rate_limited}
+    for reason <- [:rate_limited, :no_free_slot] do
+      test "preserves #{reason} for the worker's bounded snooze policy" do
+        assert DeliveryOutcome.from_error(unquote(reason), "Failed to send") ==
+                 {:error, unquote(reason)}
+      end
     end
 
     test "preserves {:recipient_rejected, _} instead of flattening it to the message" do
@@ -27,18 +31,40 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcomeTest do
     end
   end
 
-  test "rate limits survive mixed recipient outcomes and combined handler legs" do
-    outcomes = [{:ok, :sent}, {:error, {:recipient_rejected, :gone}}, {:error, :rate_limited}]
+  for reason <- [:rate_limited, :no_free_slot] do
+    test "#{reason} survives mixed recipient outcomes and combined handler legs" do
+      outcomes = [
+        {:ok, :sent},
+        {:error, {:recipient_rejected, :gone}},
+        {:error, "Failed"},
+        {:error, unquote(reason)}
+      ]
 
-    assert DeliveryOutcome.first_actionable(outcomes) == :rate_limited
-    assert DeliveryOutcome.from_results("cancellation", [], outcomes) == {:error, :rate_limited}
+      assert DeliveryOutcome.first_actionable(outcomes) == unquote(reason)
 
-    assert DeliveryOutcome.combine("cancellation", [], [:ok, {:error, :rate_limited}]) ==
-             {:error, :rate_limited}
+      assert DeliveryOutcome.from_results("cancellation", [], outcomes) ==
+               {:error, unquote(reason)}
+
+      assert DeliveryOutcome.combine("cancellation", [], [:ok, {:error, unquote(reason)}]) ==
+               {:error, unquote(reason)}
+    end
   end
 
-  test "an open circuit takes precedence over connection contention" do
-    assert DeliveryOutcome.first_actionable([{:error, :rate_limited}, {:error, :circuit_open}]) ==
-             :circuit_open
+  test "the longest wait takes precedence: an open circuit, a rate limit, a sending slot" do
+    slot = {:error, :no_free_slot}
+    limit = {:error, :rate_limited}
+    circuit = {:error, :circuit_open}
+
+    assert DeliveryOutcome.first_actionable([slot, limit, circuit]) == :circuit_open
+    assert DeliveryOutcome.first_actionable([slot, limit]) == :rate_limited
+  end
+
+  test "only failures that are all waits for a slot are logged as expected" do
+    log = fn results ->
+      capture_log(fn -> DeliveryOutcome.from_results("reminder", [], results) end)
+    end
+
+    refute log.([{:ok, :sent}, {:error, :no_free_slot}]) =~ "[warning]"
+    assert log.([{:error, :no_free_slot}, {:error, "Failed"}]) =~ "[warning]"
   end
 end

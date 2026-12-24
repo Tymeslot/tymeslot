@@ -6,6 +6,7 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
   import Ecto.Query
   alias Ecto.Changeset
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
@@ -48,6 +49,18 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
     |> exclude_deleted()
     |> where([v], v.is_active == true)
   end
+
+  @doc """
+  The query for every active integration a scheduled check can learn something
+  about, which is all of them: see `CalendarIntegrationQueries.probeable_query/0`
+  for the kind that has exceptions.
+  """
+  @spec probeable_query() :: Ecto.Query.t()
+  def probeable_query, do: active_query()
+
+  @doc "The query for every integration the auto-pause may pause: `probeable_query/0`."
+  @spec pausable_query() :: Ecto.Query.t()
+  def pausable_query, do: probeable_query()
 
   @doc """
   Gets every active integration for `provider`, across all users.
@@ -407,12 +420,18 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
 
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
-  `newly_flagged?` true. `{:error, :not_found}` when the row is gone.
+  `newly_flagged?` true. `{:error, :not_found}` when the row is gone. The cause
+  is taken for the sake of `CalendarIntegrationQueries.flag_needs_reauth/3`'s
+  signature and not recorded: no video query depends on it.
   """
-  @spec flag_needs_reauth(VideoIntegrationSchema.t(), String.t()) ::
+  @spec flag_needs_reauth(VideoIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
           {:ok, VideoIntegrationSchema.t(), newly_flagged? :: boolean()}
           | {:error, :not_found}
-  def flag_needs_reauth(%VideoIntegrationSchema{id: id} = integration, message) do
+  def flag_needs_reauth(
+        %VideoIntegrationSchema{id: id} = integration,
+        message,
+        _cause \\ :other
+      ) do
     row = where(VideoIntegrationSchema, id: ^id)
 
     flag = [
@@ -500,6 +519,24 @@ defmodule Tymeslot.Integrations.Video.VideoIntegrationQueries do
     VideoIntegrationSchema
     |> where([v], v.provider == ^provider and v.provider_account_id == ^provider_account_id)
     |> where([v], v.user_id != ^user_id)
+    |> where([v], not is_nil(v.refresh_token_encrypted) or not is_nil(v.access_token_encrypted))
+    |> Repo.exists?()
+  end
+
+  @doc """
+  Whether `user_id`'s own integrations of `provider` hold a token on the
+  external account `provider_account_id`, or may: one that never recorded its
+  account counts.
+  """
+  @spec account_held_by_owner?(String.t(), String.t(), integer()) :: boolean()
+  def account_held_by_owner?(provider, provider_account_id, user_id)
+      when is_binary(provider) and is_binary(provider_account_id) and is_integer(user_id) do
+    VideoIntegrationSchema
+    |> where([v], v.provider == ^provider and v.user_id == ^user_id)
+    |> where(
+      [v],
+      v.provider_account_id == ^provider_account_id or is_nil(v.provider_account_id)
+    )
     |> where([v], not is_nil(v.refresh_token_encrypted) or not is_nil(v.access_token_encrypted))
     |> Repo.exists?()
   end

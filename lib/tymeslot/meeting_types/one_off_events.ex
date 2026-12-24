@@ -31,7 +31,7 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Meetings.PlannedSessions
   alias Tymeslot.MeetingTypes
-  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs}
+  alias Tymeslot.MeetingTypes.{FormValidation, MeetingTypeQueries, SlugRules, Slugs, Telemetry}
   alias Tymeslot.Repo
   alias Tymeslot.Utils.TextLength
   alias Tymeslot.Validation.Constraints
@@ -71,19 +71,30 @@ defmodule Tymeslot.MeetingTypes.OneOffEvents do
 
     with :ok <- check_bookable_calendar(user_id),
          :ok <- FormValidation.check(user_id, attrs) do
-      Repo.transaction(fn ->
-        with {:ok, meeting_type} <- MeetingTypes.create_meeting_type(attrs),
-             {:ok, session} <-
-               PlannedSessions.add(meeting_type, user_id, params.starts_at,
-                 registration_closes_at: Map.get(params, :registration_closes_at)
-               ) do
-          %{meeting_type: meeting_type, session: session}
-        else
-          {:error, reason} -> Repo.rollback(reason)
-        end
-      end)
+      result =
+        Repo.transaction(fn ->
+          with {:ok, meeting_type} <- MeetingTypes.create_meeting_type(attrs),
+               {:ok, session} <-
+                 PlannedSessions.add(meeting_type, user_id, params.starts_at,
+                   registration_closes_at: Map.get(params, :registration_closes_at)
+                 ) do
+            %{meeting_type: meeting_type, session: session}
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
+        end)
+
+      report_created(result)
+      result
     end
   end
+
+  # Once the type and its session are committed together; the type alone is
+  # not reported by `MeetingTypes.create_meeting_type/2`.
+  defp report_created({:ok, %{meeting_type: meeting_type}}),
+    do: Telemetry.changed(:created, meeting_type)
+
+  defp report_created({:error, _reason}), do: :ok
 
   defp check_bookable_calendar(user_id) do
     bookable =

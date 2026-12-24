@@ -32,6 +32,32 @@ defmodule Tymeslot.Media.Transcoder do
   # lifeline allows a job before it runs it again (`ObanRescue`).
   @variant_timeout_ceiling :timer.minutes(70)
 
+  # The largest frame ffmpeg may decode, in pixels: 8K (7680x4320) and no
+  # more. A decoder holds many whole frames at once, so memory follows the
+  # frame size and not the file size: a 424 KB clip of 12000x12000 frames
+  # takes over 7 GB. Enforced by the decoder itself, on every frame, rather
+  # than by trusting the size the container states.
+  @max_frame_pixels 36_000_000
+
+  # Each decoding thread holds frames of its own, and ffmpeg starts one per
+  # core unless told otherwise.
+  @decoder_threads 4
+
+  @input_limits [
+    "-max_pixels",
+    Integer.to_string(@max_frame_pixels),
+    "-threads",
+    Integer.to_string(@decoder_threads)
+  ]
+
+  # What ffmpeg writes when a frame is over `-max_pixels`.
+  @frame_too_large "exceeds specified max pixel count"
+
+  # The widest variant, as a multiple of its height: enough for any screen
+  # (32:9 is 3.6). The encoder's memory follows the size of the output, which
+  # the height alone does not bound.
+  @max_aspect_ratio 4
+
   # Reading the source's length takes ffmpeg a moment; a probe that takes
   # longer is not going to answer.
   @probe_timeout :timer.seconds(30)
@@ -60,14 +86,6 @@ defmodule Tymeslot.Media.Transcoder do
       codec: "libx264",
       type: "video/mp4",
       media: "(max-width: 1023px)"
-    },
-    %{
-      suffix: "-low.mp4",
-      format: "mp4",
-      max_height: 480,
-      codec: "libx264",
-      type: "video/mp4",
-      media: "(max-width: 480px)"
     }
   ]
 
@@ -105,7 +123,10 @@ defmodule Tymeslot.Media.Transcoder do
   # (`Duration: 00:13:02.40`), and exits non-zero. Read from ffmpeg itself
   # rather than ffprobe, so the transcoder needs no second executable.
   defp source_duration_ms(source_path) do
-    case run_ffmpeg_bounded(["-nostdin", "-hide_banner", "-i", source_path], @probe_timeout) do
+    case run_ffmpeg_bounded(
+           ["-nostdin", "-hide_banner"] ++ @input_limits ++ ["-i", source_path],
+           @probe_timeout
+         ) do
       {:exit, _status, output} -> parse_duration_ms(output)
       _timeout_or_not_found -> nil
     end
@@ -256,22 +277,33 @@ defmodule Tymeslot.Media.Transcoder do
   # can fix and which nobody should be alerted about — from a genuine encode
   # failure.
   defp transcode_failure(source_path, output_path, output, exit_code) do
-    if File.exists?(source_path) do
-      Logger.error("ffmpeg transcode failed",
-        exit_code: exit_code,
-        source: source_path,
-        output_path: output_path,
-        ffmpeg_output: ffmpeg_error_excerpt(output)
-      )
+    cond do
+      not File.exists?(source_path) ->
+        Logger.info("Video source removed while transcoding, abandoning variant",
+          source: source_path,
+          output_path: output_path
+        )
 
-      {:error, "ffmpeg exited with status #{exit_code}"}
-    else
-      Logger.info("Video source removed while transcoding, abandoning variant",
-        source: source_path,
-        output_path: output_path
-      )
+        {:error, :source_missing}
 
-      {:error, :source_missing}
+      output =~ @frame_too_large ->
+        Logger.warning("Video frames are too large to transcode",
+          max_pixels: @max_frame_pixels,
+          source: source_path,
+          output_path: output_path
+        )
+
+        {:error, :frame_too_large}
+
+      true ->
+        Logger.error("ffmpeg transcode failed",
+          exit_code: exit_code,
+          source: source_path,
+          output_path: output_path,
+          ffmpeg_output: ffmpeg_error_excerpt(output)
+        )
+
+        {:error, "ffmpeg exited with status #{exit_code}"}
     end
   end
 
@@ -290,17 +322,10 @@ defmodule Tymeslot.Media.Transcoder do
     # capture time the upload was stripped of.
     # `-nostdin`: nothing is ever typed at it, and an ffmpeg that reads stdin
     # can stop to wait for input that never comes.
-    base_args = [
-      "-nostdin",
-      "-i",
-      source,
-      "-y",
-      "-an",
-      "-map_metadata",
-      "-1",
-      "-map_chapters",
-      "-1"
-    ]
+    base_args =
+      ["-nostdin"] ++
+        @input_limits ++
+        ["-i", source, "-y", "-an", "-map_metadata", "-1", "-map_chapters", "-1"]
 
     codec_args =
       case format do
@@ -311,7 +336,15 @@ defmodule Tymeslot.Media.Transcoder do
           ["-c:v", codec, "-preset", "medium", "-crf", "23", "-movflags", "+faststart"]
       end
 
-    scale_args = ["-vf", "scale=-2:'min(#{max_height},ih)'"]
+    # Shrinks the frame to fit within the box, never enlarging it, to even
+    # sides, which H.264 requires.
+    max_width = max_height * @max_aspect_ratio
+
+    scale_args = [
+      "-vf",
+      "scale='min(#{max_width},iw)':'min(#{max_height},ih)'" <>
+        ":force_original_aspect_ratio=decrease:force_divisible_by=2"
+    ]
 
     base_args ++ codec_args ++ scale_args ++ [output]
   end

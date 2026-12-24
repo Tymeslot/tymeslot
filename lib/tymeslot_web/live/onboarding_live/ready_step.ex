@@ -30,7 +30,10 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
   real page and wants another theme need not finish first.
 
   "Go to dashboard" stays locked (`aria-disabled`, still focusable) until a
-  keep action, and then only navigates. A page that is not live (no
+  keep action, and then only navigates. While it is locked it looks it, the
+  line above it says what opens it, and Copy is the step's one primary
+  button; pressing the locked button moves the focus to Copy, which pulses
+  (`show_way_on/0`). A page that is not live (no
   bookable calendar any more) cannot be kept, so its actions grey out and
   finishing stays open.
 
@@ -44,6 +47,7 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
   use TymeslotWeb.Components.CoreComponents,
     only: [action_button: 1, glass_morphism_card: 1, icon: 1, info_box: 1, input: 1]
 
+  alias Phoenix.LiveView.JS
   alias Tymeslot.Security.FieldValidators.EmailValidator
 
   @name_max_length 60
@@ -155,11 +159,12 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
         </p>
         <.action_button
           id="onboarding-keep-copy"
-          variant={:secondary}
+          variant={if @finish_locked, do: :primary, else: :secondary}
           size={:sm}
           icon={if @kept_method == "copy", do: "hero-check-circle-mini", else: "hero-link"}
           class="shrink-0 min-h-10"
           disabled={@actions_off}
+          aria-describedby={@finish_locked && "onboarding-finish-helper"}
           phx-hook="CopyOnClick"
           phx-click="keep_link"
           phx-value-method="copy"
@@ -217,7 +222,7 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
 
       <.glass_morphism_card
         id="onboarding-first-person"
-        class="onboarding-keep-card p-5 lg:p-4 space-y-4 lg:space-y-3"
+        class="p-5 lg:p-4 space-y-4 lg:space-y-3"
       >
         <%!-- The question names the pair; each field is named by what it
              asks for, and from lg they sit side by side. --%>
@@ -261,6 +266,7 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
         <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
           <.action_button
             id="onboarding-send-link"
+            variant={:secondary}
             icon="hero-paper-airplane"
             class="w-full sm:w-auto"
             disabled={@actions_off}
@@ -411,6 +417,12 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
       </p>
 
       <div class="onboarding-finish">
+        <p :if={@finish_locked} id="onboarding-finish-helper" class="onboarding-finish-helper">
+          <.icon name="hero-lock-closed-mini" class="w-5 h-5 shrink-0" />
+          <span>
+            {dgettext("onboarding_wizard", "To go to your dashboard, copy or send your link first")}
+          </span>
+        </p>
         <div class="flex items-center gap-2">
           <.action_button
             id="onboarding-back"
@@ -426,22 +438,28 @@ defmodule TymeslotWeb.OnboardingLive.ReadyStep do
             class="flex-1"
             aria-disabled={@finish_locked && "true"}
             aria-describedby={@finish_locked && "onboarding-finish-helper"}
-            phx-click={if @finish_locked, do: "finish_locked", else: "next_step"}
+            phx-click={if @finish_locked, do: show_way_on(), else: "next_step"}
           >
             {dgettext("onboarding_wizard", "Go to dashboard")}
-            <.icon name="hero-arrow-right-mini" class="w-5 h-5 shrink-0" />
+            <.icon
+              :if={!@finish_locked}
+              name="hero-arrow-right-mini"
+              class="w-5 h-5 shrink-0"
+            />
           </.action_button>
         </div>
-        <p
-          :if={@finish_locked}
-          id="onboarding-finish-helper"
-          class="mt-2 text-center text-token-sm text-tymeslot-500"
-        >
-          {dgettext("onboarding_wizard", "Send or keep your link first")}
-        </p>
       </div>
     </div>
     """
+  end
+
+  # What pressing the locked "Go to dashboard" does: the focus goes to Copy,
+  # which scrolls it into view, and Copy pulses. The time is the animation's
+  # whole length (`.onboarding-keep-pulse`).
+  defp show_way_on do
+    %JS{}
+    |> JS.focus(to: "#onboarding-keep-copy")
+    |> JS.transition("onboarding-keep-pulse", to: "#onboarding-keep-copy", time: 1200)
   end
 
   # A keep button's label, which gives way to its confirmation once that

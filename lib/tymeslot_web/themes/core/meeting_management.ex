@@ -34,6 +34,11 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
   `Tymeslot.Bookings.Reschedule` refuse to act on for a visitor. Each
   participant manages their own spot from the links in their emails.
 
+  A meeting whose meeting type leaves changes to the host is refused with
+  `{:error, :changes_by_host}` (`Policy.can_booker_cancel?/1`,
+  `Policy.can_booker_reschedule?/1`), once its status and time allow the
+  action at all.
+
   `{:error, :not_found}` when the organiser has no meeting with that uid.
   """
   @spec validate_and_load_meeting(String.t(), atom(), integer()) ::
@@ -41,6 +46,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
           | {:error,
              Policy.cancel_refusal()
              | Policy.reschedule_refusal()
+             | Policy.booker_change_refusal()
              | :group_meeting
              | :managed_by_host
              | :not_found}
@@ -75,12 +81,25 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
     )
   end
 
+  @doc """
+  What a visitor is told when they open the cancel or reschedule page of a
+  meeting whose meeting type leaves changes to the host.
+  """
+  @spec changes_by_host_message() :: String.t()
+  def changes_by_host_message do
+    dgettext(
+      "booking_manage",
+      "To cancel or change this booking, please contact the host. You can reply to your confirmation email."
+    )
+  end
+
   # Validates whether the given action is permitted for the meeting.
   @spec validate_meeting_action(map(), atom()) ::
           :ok
           | {:error,
              Policy.cancel_refusal()
              | Policy.reschedule_refusal()
+             | Policy.booker_change_refusal()
              | :group_meeting
              | :managed_by_host}
   defp validate_meeting_action(meeting, action) when action in [:cancel, :reschedule] do
@@ -95,12 +114,15 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
     :ok
   end
 
+  # The meeting's own state first: a booking already cancelled or past says
+  # so, whoever may change it.
   defp permitted(meeting, :cancel) do
-    Policy.can_cancel_meeting?(meeting)
+    with :ok <- Policy.can_cancel_meeting?(meeting), do: Policy.can_booker_cancel?(meeting)
   end
 
   defp permitted(meeting, :reschedule) do
-    Policy.can_reschedule_meeting?(meeting)
+    with :ok <- Policy.can_reschedule_meeting?(meeting),
+         do: Policy.can_booker_reschedule?(meeting)
   end
 
   @doc "Handles cancel_meeting and keep_meeting events."
@@ -115,7 +137,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
         RateLimiter.check(:meeting_cancel, client_ip),
         socket,
         fn ->
-          case Meetings.cancel_meeting(meeting) do
+          case Meetings.cancel_meeting(meeting, acted_by: acted_by(socket, meeting)) do
             {:ok, _result} ->
               cancel_confirmed_url = build_cancel_confirmed_url(socket, meeting)
               {:noreply, redirect(socket, to: cancel_confirmed_url)}
@@ -151,6 +173,17 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
     end
   end
 
+  @doc """
+  Who acts on `booking` (a meeting or a series) through its own page: its
+  organiser when signed in, whose reminder email carries the link too, else
+  the attendee.
+  """
+  @spec acted_by(Phoenix.LiveView.Socket.t(), map()) :: :host | :attendee
+  def acted_by(%{assigns: %{viewer_user_id: id}}, %{organizer_user_id: id}) when is_integer(id),
+    do: :host
+
+  def acted_by(_socket, _booking), do: :attendee
+
   @doc "Assigns action-specific data to the socket (e.g. duration for reschedule)."
   @spec assign_action_specific_data(Phoenix.LiveView.Socket.t(), atom(), map(), map()) ::
           Phoenix.LiveView.Socket.t()
@@ -168,6 +201,7 @@ defmodule TymeslotWeb.Themes.Core.MeetingManagement do
   # A refusal reason is a code that must never reach the visitor as it stands.
   defp cancel_error_message(:group_meeting_not_cancellable), do: group_meeting_message()
   defp cancel_error_message(:managed_by_host), do: managed_by_host_message()
+  defp cancel_error_message(:changes_by_host), do: changes_by_host_message()
 
   # The page was loaded while the meeting was live, and someone else (the
   # host, or this attendee in another tab) cancelled it since.

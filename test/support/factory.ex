@@ -4,6 +4,7 @@ defmodule Tymeslot.Factory do
   """
 
   use ExMachina.Ecto, repo: Tymeslot.Repo
+  use Tymeslot.Factory.ErrorTrackingFactories
   use Tymeslot.Factory.IntegrationDeliveryFactories
   use Tymeslot.Factory.MeetingPaymentFactories
   use Tymeslot.Factory.PollFactories
@@ -35,7 +36,7 @@ defmodule Tymeslot.Factory do
   alias Tymeslot.Venues.VenueSchema
 
   # Every factory user carries the same password, so hashing it per insert buys
-  # nothing: bcrypt is deliberately slow, and the suite builds users in the
+  # nothing: hashing is deliberately slow, and the suite builds users in the
   # thousands. Hashing once at compile time keeps `verify_password/2` working
   # against "Password123!" while dropping the per-insert cost to a map lookup.
   @default_password "Password123!"

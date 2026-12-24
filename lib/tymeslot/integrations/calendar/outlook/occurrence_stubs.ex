@@ -27,12 +27,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   wrong until its series changed. It is recoverable: the cached row keeps
   the stub as Graph gave it (`provider_metadata`), still without the fields
   a completed one carries, so the next delta sweep finds it
-  (`unresolved/2`) and tries again (`complete/3`).
+  (`unresolved/3`) and tries again (`complete/4`).
+
+  A master Graph no longer has will not come back, so for such a stub it is
+  asked for once a day at most (`SeriesRules.known_gone/2`). A stub the read
+  itself lists is news about the series, and always has its master read.
   """
 
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
@@ -65,12 +70,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
   @spec complete([map()], CalendarIntegrationSchema.t(), String.t(), [map()]) ::
           {[map()], reads()}
   def complete(raw_events, %CalendarIntegrationSchema{} = integration, calendar_id, retry \\ []) do
-    case Enum.filter(raw_events, &stub?/1) ++ retry do
+    listed = Enum.filter(raw_events, &stub?/1)
+
+    case master_ids(listed) ++ retried_master_ids(integration, retry) do
       [] ->
         {raw_events, %{}}
 
-      stubs ->
-        {masters, reads} = masters(raw_events, stubs, {integration, calendar_id})
+      master_ids ->
+        {masters, reads} = masters(raw_events, master_ids, {integration, calendar_id})
+        log_unread(integration, reads)
 
         retried =
           retry
@@ -115,15 +123,21 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
     end
   end
 
-  # The masters the read listed, and a read of each other one a stub names
+  defp master_ids(stubs), do: stubs |> Enum.map(& &1["seriesMasterId"]) |> Enum.uniq()
+
+  defp retried_master_ids(integration, retry) do
+    ids = master_ids(retry)
+    ids -- SeriesRules.known_gone(integration.id, ids)
+  end
+
+  # The masters the read listed, and a read of each other one of `master_ids`
   # until a read fails (every later one would fail alike, and spend the
   # budget); with what each read found.
-  defp masters(raw_events, stubs, {integration, calendar_id}) do
+  defp masters(raw_events, master_ids, {integration, calendar_id}) do
     listed =
       for %{"type" => "seriesMaster", "id" => id} = raw <- raw_events, into: %{}, do: {id, raw}
 
-    stubs
-    |> Enum.map(& &1["seriesMasterId"])
+    master_ids
     |> Enum.uniq()
     |> Enum.reject(&Map.has_key?(listed, &1))
     |> Enum.reduce_while({listed, %{}}, fn master_id, {masters, reads} ->
@@ -134,22 +148,35 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.OccurrenceStubs do
             Map.put(reads, master_id, {:ok, SeriesMaster.found(master)})}}
 
         :gone ->
-          log_unread(integration, :gone)
           {:cont, {masters, Map.put(reads, master_id, :gone)}}
 
         {:stop, reason} ->
-          log_unread(integration, reason)
           {:halt, {masters, Map.put(reads, master_id, {:stop, reason})}}
       end
     end)
   end
 
-  defp log_unread(integration, reason) do
-    Logger.warning("Could not read an Outlook series master to complete its occurrences",
-      calendar_integration_id: integration.id,
-      error: LogFormat.reason(reason)
-    )
+  # One line for the run, however many masters are gone. A master's id is the
+  # owner's event in Graph, so it is logged as a fingerprint.
+  defp log_unread(integration, reads) do
+    case Enum.flat_map(reads, &unread/1) do
+      [] ->
+        :ok
+
+      unread ->
+        Logger.warning("Could not read Outlook series masters to complete their occurrences",
+          calendar_integration_id: integration.id,
+          unread_masters: unread
+        )
+    end
   end
+
+  defp unread({_master_id, {:ok, _found}}), do: []
+  defp unread({master_id, :gone}), do: [unread_label(master_id, :gone)]
+  defp unread({master_id, {:stop, reason}}), do: [unread_label(master_id, reason)]
+
+  defp unread_label(master_id, reason),
+    do: "#{Redactor.fingerprint(master_id)}: #{LogFormat.reason(reason)}"
 
   defp read_master(integration, calendar_id, master_id) do
     SeriesRules.charged_read(integration.id, fn ->

@@ -74,7 +74,8 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
 
   @doc """
   The active integrations of `kind` whose next health check is due at `now`:
-  never checked, or checked longer ago than their backoff. An account waiting
+  never checked, or checked longer ago than their backoff, among those a check
+  can learn something about (each kind's `probeable_query/0`). An account waiting
   to be deleted is left out, as the sync sweep leaves it out, so a leaving
   owner is not emailed about an integration they may already have revoked.
 
@@ -91,7 +92,7 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
 
     Repo.all(
       from(s in IntegrationHealthStateSchema,
-        join: i in subquery(IntegrationTypes.queries(kind).active_query()),
+        join: i in subquery(IntegrationTypes.queries(kind).probeable_query()),
         on: i.id == s.integration_id,
         join: u in UserSchema,
         on: u.id == i.user_id,
@@ -372,6 +373,10 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
       mixed in. Catches "token revoked, server is gone, nothing transient is
       happening" cases much earlier than the calendar trigger.
 
+  Only integrations each kind's `pausable_query/0` allows are listed, which
+  leaves out those no longer checked: their health is as old as their last
+  check, and their owner has been asked to act already.
+
   Used by `Tymeslot.Integrations.HealthCheck.AutoPause`. Both triggers carry
   the same outcome (pause + notify) but the pause logs which one fired.
   """
@@ -379,14 +384,14 @@ defmodule Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries do
           [IntegrationHealthStateSchema.t()]
   def list_pausable(type, %DateTime{} = calendar_cutoff, hard_failure_count)
       when is_integer(hard_failure_count) and hard_failure_count >= 0 do
-    active_ids = active_integration_ids_subquery(type)
+    pausable_ids = select(IntegrationTypes.queries(type).pausable_query(), [i], i.id)
 
     IntegrationHealthStateSchema
     |> where(
       [s],
       s.integration_type == ^type and
         s.status == :unhealthy and
-        s.integration_id in subquery(active_ids) and
+        s.integration_id in subquery(pausable_ids) and
         ((not is_nil(s.became_unhealthy_at) and s.became_unhealthy_at < ^calendar_cutoff) or
            s.consecutive_hard_failures >= ^hard_failure_count)
     )

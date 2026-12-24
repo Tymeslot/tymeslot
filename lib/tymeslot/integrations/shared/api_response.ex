@@ -10,8 +10,8 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   Centralising that envelope is a safety property rather than a tidiness one.
   The generic fallback is the only place a raw provider body is logged, so it
   is the only place redaction can be forgotten. A provider that handles its own
-  statuses inline would have to remember `Redactor.redact_and_truncate/1` every
-  time; routing through here means it cannot be skipped.
+  statuses inline would have to remember `ProviderBody` every time; routing
+  through here means it cannot be skipped.
 
   Two result contracts share that fallback:
 
@@ -43,6 +43,7 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.Logging.ProviderBody
   alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Infrastructure.Retry
   alias Tymeslot.Integrations.Calendar.HTTP
@@ -295,15 +296,44 @@ defmodule Tymeslot.Integrations.Shared.ApiResponse do
   defp unrecognised_status_reason(status) when status in 400..499, do: :refused
   defp unrecognised_status_reason(_status), do: :network_error
 
-  # The only place an unrecognised provider body is logged, and so the only
-  # one that has to redact.
+  # A body is free text that can name a mailbox or a server, so the line
+  # carries the provider's error code and message, or the start of a body that
+  # has neither; the rest is logged at debug.
   defp log_unmodelled(level, label, status, body) do
-    Logger.log(level, "Provider API error",
+    Logger.log(
+      level,
+      "Provider API error",
+      [provider: label, status: status] ++ error_summary(body)
+    )
+
+    Logger.debug("Provider API error body",
       provider: label,
       status: status,
-      body: Redactor.redact_and_truncate(body)
+      body: ProviderBody.redact(body)
     )
   end
+
+  defp error_summary(body) do
+    with {:ok, decoded} <- decode_tagged(body),
+         {code, message} <- error_code_and_message(decoded) do
+      for {key, value} <- [error_code: code, error_message: message],
+          value != nil,
+          do: {key, ProviderBody.excerpt(value)}
+    else
+      _no_error_object -> [body: ProviderBody.excerpt(body)]
+    end
+  end
+
+  # Google puts the name of the error in `status` and repeats the HTTP status
+  # in `code`; Graph names it in `code`.
+  defp error_code_and_message(%{"error" => %{"status" => status} = error}),
+    do: {status, error["message"]}
+
+  defp error_code_and_message(%{"error" => %{"code" => code} = error}),
+    do: {code, error["message"]}
+
+  defp error_code_and_message(%{"error" => %{"message" => message}}), do: {nil, message}
+  defp error_code_and_message(_decoded), do: nil
 
   defp decode_body(""), do: {:ok, %{}}
 

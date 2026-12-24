@@ -23,14 +23,15 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
   import Tymeslot.JourneyFixtureHelpers, only: [seed_organiser: 3]
+  import Tymeslot.Test.ClockHelpers, only: [freeze_clock: 1]
 
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Tymeslot.CalendarMock
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.Checkout
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.SeatHolds
@@ -41,12 +42,14 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
   alias Tymeslot.StripeFixtures
   alias Tymeslot.StripeStub
   alias Tymeslot.StripeWebhookFixtures
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias TymeslotWeb.BookingDriver
   alias TymeslotWeb.ThemeTestMatrix
 
   @account "acct_GROUP"
   @submit_price "[data-testid='submit-price']"
+  @step [:tymeslot, :booking_flow, :step_completed]
   @checkout_url "https://checkout.stripe.com/c/pay/cs_GROUP"
 
   setup :verify_on_exit!
@@ -83,6 +86,23 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
     describe "#{theme.name}" do
       setup do
         %{profile: seed_group_organiser(unquote(theme.id), "group-#{unquote(theme.slug)}")}
+      end
+
+      test "the submit shows the total for the number of people picked",
+           %{conn: conn, profile: profile} do
+        MeetingTypeSchema
+        |> Repo.get_by!(user_id: profile.user_id, payment_required: true)
+        |> Changeset.change(guest_mode: :number)
+        |> Repo.update!()
+
+        view = open_form(conn, "/#{profile.username}?timezone=UTC")
+
+        for _guest <- 1..2 do
+          view |> element("[data-testid='guest-count-more']") |> render_click()
+          _drained = :sys.get_state(view.pid)
+        end
+
+        assert has_element?(view, @submit_price, "€60.00 for 3 seats")
       end
 
       test "the submit shows the total for the booker and their guests",
@@ -150,10 +170,12 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       expect_checkout("cs_GROUP")
       view = open_form(conn, "/#{profile.username}?timezone=UTC")
       add_guest(view, "friend@example.com")
+      TelemetryCapture.attach([@step])
 
       submit(view)
 
       assert_redirect(view, @checkout_url, 5_000)
+      assert_received {@step, _ref, %{count: 1}, %{fact: :attendee, embedded: false}}
 
       assert [%SeatHoldSchema{status: :held, seats: 2, email: "pat@example.com"}] =
                Repo.all(SeatHoldSchema)
@@ -202,7 +224,9 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
     @tag :capture_log
     test "an embedded paid seat confirms in the iframe when payment lands",
          %{conn: conn, profile: profile} do
+      TelemetryCapture.attach([@step])
       {view, hold} = submit_embedded(conn, profile, "cs_GROUP_PAID")
+      assert_received {@step, _ref, %{count: 1}, %{fact: :attendee, embedded: true}}
       assert %SeatHoldSchema{seats: 2, name: "Pay Pat", email: "pat@example.com"} = hold
       topic = SeatHolds.topic(hold.id)
       assert subscribed?(view, topic)
@@ -218,6 +242,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       {:seat, token} = Meetings.booker_calendar(seat)
 
       assert has_element?(view, "[data-testid='confirmation-heading']")
+      refute_received {@step, _ref, _measurements, %{fact: :attendee}}
       assert has_element?(view, "a[href='/seat/#{token}/calendar.ics']")
       assert has_element?(view, "[data-testid='confirmation-paid']", "€40.00")
       assert has_element?(view, "[data-testid='confirmation-location']", "Main Hall")
@@ -225,6 +250,36 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       assert render(view) =~ "pat@example.com"
       refute has_element?(view, "[data-testid='awaiting-payment']")
       refute subscribed?(view, topic)
+    end
+
+    @tag :capture_log
+    test "a paid seat tells the embedding page about the booker's own seat",
+         %{conn: conn, profile: profile} do
+      MeetingTypeSchema
+      |> Repo.get_by!(user_id: profile.user_id)
+      |> Changeset.change(
+        redirect_url: "https://example.com/thanks",
+        redirect_pass_details: true
+      )
+      |> Repo.update!()
+
+      {view, hold} = submit_embedded(conn, profile, "cs_GROUP_REDIRECT")
+
+      # The tab the checkout returns to leaves the redirect to this page.
+      assert [%{form: form}] = StripeStub.requests(:create_checkout_session)
+      assert form["success_url"] =~ "/payment-processing/seat/#{hold.id}?from_embed=1&session_id="
+      refute_push_event(view, "booking_success", _payload, 50)
+
+      payment = Repo.get_by!(BookingPaymentSchema, seat_hold_id: hold.id)
+      assert :ok = CheckoutSessionCompleted.handle(completed_event(payment))
+
+      assert_push_event(view, "booking_success", %{redirect_url: url, data: data}, 5_000)
+      %SeatHoldSchema{participant_id: participant_id} = SeatHolds.get(hold.id)
+
+      assert String.starts_with?(url, "https://example.com/thanks?")
+      assert data.eventTypeName == "Group Class"
+      assert data.inviteeEmail == "pat@example.com"
+      assert data.inviteeUuid == participant_id
     end
 
     # A repeated broadcast (PubSub redelivery, a second webhook) finds the
@@ -280,6 +335,24 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
       refute subscribed?(view, Checkout.payment_topic(hold.meeting_id))
     end
 
+    @tag :capture_log
+    test "an embedded seat paid for after its session started is told of the refund",
+         %{conn: conn, profile: profile} do
+      {view, hold} = submit_embedded(conn, profile, "cs_GROUP_STARTED")
+      payment = Repo.get_by!(BookingPaymentSchema, seat_hold_id: hold.id)
+      freeze_clock(DateTime.add(hold.start_time, 6, :minute))
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event(payment))
+
+      rendered = render(view)
+
+      assert rendered =~
+               "Your payment arrived too late to confirm this booking. It is being refunded."
+
+      refute rendered =~ "Payment was cancelled"
+      refute has_element?(view, "[data-testid='awaiting-payment']")
+    end
+
     # A seat's wait ends only on its hold's own message: a bare `:paid`
     # names no seat, and the group meeting has no attendee to confirm.
     @tag :capture_log
@@ -315,7 +388,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
 
     insert(:connect_account,
       user: user,
-      stripe_account_id: @account,
+      provider_account_id: @account,
       default_currency: "eur",
       charges_enabled: true
     )
@@ -420,7 +493,7 @@ defmodule TymeslotWeb.Live.Scheduling.PaidGroupBookingTest do
         session,
         Map.merge(
           %{
-            "id" => payment.stripe_checkout_session_id,
+            "id" => payment.provider_checkout_id,
             "client_reference_id" => "seat_hold:" <> payment.seat_hold_id,
             "metadata" => %{"seat_hold_id" => payment.seat_hold_id}
           },

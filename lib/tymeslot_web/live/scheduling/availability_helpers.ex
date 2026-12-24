@@ -17,10 +17,12 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   alias TymeslotWeb.Live.Scheduling.SlotReads
   alias TymeslotWeb.Themes.Shared.ChosenLength
   alias TymeslotWeb.Themes.Shared.Components.SessionList
+  alias TymeslotWeb.Themes.Shared.PackageBooking
 
   require Logger
 
   import Component, only: [assign: 3]
+  import Phoenix.LiveView, only: [connected?: 1]
 
   @doc """
   The `Tymeslot.Availability.Offer` request for what this page is showing.
@@ -58,30 +60,44 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   def perform_availability_fetch(socket) do
     start_time = System.monotonic_time()
 
-    socket =
-      socket
-      |> assign(:month_availability_map, :loading)
-      |> assign(:availability_status, :loading)
-      |> assign(:availability_fetch_start_time, start_time)
+    socket
+    |> assign_loading()
+    |> assign(:availability_fetch_start_time, start_time)
+    |> start_availability_task()
+  end
 
-    start_availability_task(socket)
+  defp assign_loading(socket) do
+    socket
+    |> assign(:month_availability_map, :loading)
+    |> assign(:availability_status, :loading)
   end
 
   @doc """
   Safely initiates an asynchronous month availability fetch if all requirements are met.
   Cancels any existing fetch task before starting a new one (see
   `ensure_month_availability/1` for the exception).
+
+  The page's first render, before the browser connects, shows the month
+  loading and starts nothing: its process ends with the response, so nobody
+  would receive the answer, and the connected page asks for itself.
+
+  A package has no month to fetch: its dates are read instead
+  (`PackageBooking.load/1`).
   """
   @spec fetch_month_availability_async(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def fetch_month_availability_async(socket) do
+    if PackageBooking.package?(socket.assigns),
+      do: socket |> maybe_cancel_existing_task() |> PackageBooking.load(),
+      else: fetch_month(socket)
+  end
+
+  defp fetch_month(socket) do
     socket = assign_planned_sessions(socket)
 
-    if can_fetch_availability?(socket) do
-      socket
-      |> maybe_cancel_existing_task()
-      |> perform_availability_fetch()
-    else
-      socket
+    cond do
+      !can_fetch_availability?(socket) -> socket
+      connected?(socket) -> socket |> maybe_cancel_existing_task() |> perform_availability_fetch()
+      true -> assign_loading(socket)
     end
   end
 
@@ -173,10 +189,11 @@ defmodule TymeslotWeb.Live.Scheduling.AvailabilityHelpers do
   # back into the task path.
   #
   # `Task.async/1` links, so the task's lifetime is exactly the
-  # LiveView's: a booker who closes the tab cannot leave a calendar fetch
-  # running behind them. The cost is that a fetch which raises takes the
-  # page down with it rather than arriving as a `:DOWN`, which is why
-  # `InfoHandlers` has no `:DOWN` handler.
+  # LiveView's: a booker who closes the tab leaves no month being worked out
+  # behind them, only the calendar read it may be waiting for, which fills a
+  # cache every visitor shares (`Offer.HostCalendar`). The cost is that a
+  # fetch which raises takes the page down with it rather than arriving as a
+  # `:DOWN`, which is why `InfoHandlers` has no `:DOWN` handler.
   defp start_availability_task(socket) do
     # Build the request and the range up front so the closure captures plain
     # values, never the socket.

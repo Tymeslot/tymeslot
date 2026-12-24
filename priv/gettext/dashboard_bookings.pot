@@ -801,3 +801,20 @@ msgstr[1] ""
 #, elixir-autogen, elixir-format
 msgid "%{amount} refunded"
 msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr ""
+
+#: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} paid for the package"
+msgstr ""

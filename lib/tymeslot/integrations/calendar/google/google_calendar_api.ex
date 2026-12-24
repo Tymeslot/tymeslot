@@ -29,6 +29,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
   @base_url "https://www.googleapis.com/calendar/v3"
 
+  # The largest page Google serves, and how many of them are read before the
+  # list is refused as endless.
+  @calendar_list_page_size 250
+  @max_calendar_list_pages 20
+
   @type calendar_event :: %{
           id: String.t(),
           summary: String.t() | nil,
@@ -42,16 +47,33 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
   @type api_error :: CalendarAPIBehaviour.api_error()
 
   @doc """
-  Lists all accessible calendars for the authenticated user.
+  Lists all accessible calendars for the authenticated user, every page of
+  the list. A page that fails fails the whole read: a calendar missing from
+  the list is taken for deleted and deselected.
   """
   @impl CalendarAPIBehaviour
   @spec list_calendars(CalendarIntegrationSchema.t()) :: {:ok, [map()]} | api_error()
   def list_calendars(%CalendarIntegrationSchema{} = integration) do
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      with {:ok, response} <- make_request(:get, "/users/me/calendarList", token) do
-        {:ok, response["items"] || []}
-      end
+      calendar_list_page(token, nil, [], 1)
     end)
+  end
+
+  defp calendar_list_page(_token, _page_token, _acc, page) when page > @max_calendar_list_pages,
+    do: {:error, :too_many_pages, "Calendar list exceeded #{@max_calendar_list_pages} pages"}
+
+  defp calendar_list_page(token, page_token, acc, page) do
+    params = %{"maxResults" => Integer.to_string(@calendar_list_page_size)}
+    params = if page_token, do: Map.put(params, "pageToken", page_token), else: params
+
+    with {:ok, response} <- make_request(:get, "/users/me/calendarList", token, params) do
+      acc = [response["items"] || [] | acc]
+
+      case response["nextPageToken"] do
+        nil -> {:ok, acc |> Enum.reverse() |> Enum.concat()}
+        next_page -> calendar_list_page(token, next_page, acc, page + 1)
+      end
+    end
   end
 
   @doc """
@@ -409,7 +431,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
 
   Returns `{:ok, %{events: [...], next_sync_token: token}}` on success,
   `{:error, :gone, message}` when the sync token has expired (HTTP 410),
-  or another error tuple on failure.
+  or another error tuple on failure. Logging a failure is the caller's, here
+  and in `bootstrap_sync/1`.
   """
   @impl CalendarAPIBehaviour
   @spec list_events_incremental(CalendarIntegrationSchema.t()) ::
@@ -434,7 +457,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
       EventListing.fetch_all(
         token,
         calendar_id,
-        %{"syncToken" => sync_token, "singleEvents" => "true"}
+        %{"syncToken" => sync_token, "singleEvents" => "true"},
+        quiet: true
       )
     end)
   end
@@ -463,7 +487,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarAPI do
     }
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      EventListing.fetch_all(token, calendar_id, base)
+      EventListing.fetch_all(token, calendar_id, base, quiet: true)
     end)
   end
 

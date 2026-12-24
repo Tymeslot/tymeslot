@@ -219,30 +219,35 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.ConfigViewComponent do
     )
   end
 
+  # A browser sends no list when every box is unticked, and the context reads
+  # a missing list as "all calendars", so an empty choice is refused here.
+  defp create_integration(provider, user_id, params, full_params, socket) do
+    case {Map.get(full_params, "selected_calendars"), socket.assigns.discovered_calendars} do
+      {[_first | _rest] = calendars, discovered} ->
+        selection = Calendar.prepare_selection_params(calendars, discovered)
+        create_caldav(provider, user_id, SanitizeMerge.merge(params, selection), socket)
+
+      {_none_ticked, [_first | _rest]} ->
+        {:error, {:form_errors, %{generic: [no_calendar_ticked_message()]}}}
+
+      {_no_list, _nothing_discovered} ->
+        create_caldav(provider, user_id, params, socket)
+    end
+  end
+
   # The provider sent is the normalised one, never the raw form value, so the
   # context decides on a provider this form actually offers.
-  defp create_integration(provider, user_id, params, full_params, socket) do
-    params = Map.put(params, "provider", Atom.to_string(provider))
-
-    processed_params =
-      case Map.get(full_params, "selected_calendars") do
-        calendars when is_list(calendars) ->
-          selection =
-            Calendar.prepare_selection_params(calendars, socket.assigns.discovered_calendars)
-
-          SanitizeMerge.merge(params, selection)
-
-        _other ->
-          params
-      end
-
+  defp create_caldav(provider, user_id, params, socket) do
     Calendar.create_integration_with_validation(
       user_id,
-      processed_params,
+      Map.put(params, "provider", Atom.to_string(provider)),
       metadata: socket.assigns.security_metadata,
       session_token: session_token(socket)
     )
   end
+
+  defp no_calendar_ticked_message,
+    do: dgettext("dashboard_calendar_providers", "Please select at least one calendar to sync.")
 
   # The feed probe behind `add_subscription` can take up to a few network
   # round trips, so it runs off the socket's process via `start_async/3`

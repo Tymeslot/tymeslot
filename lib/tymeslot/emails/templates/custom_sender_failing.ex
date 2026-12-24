@@ -1,8 +1,8 @@
 defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
   @moduledoc """
-  Tells an organiser that their own email server stopped sending their booking
-  emails. A failing custom sender has no fallback to the platform sender, so
-  until the owner acts their guests receive nothing.
+  Tells an organiser that their own email server or connected account stopped
+  sending their booking emails. A failing custom sender has no fallback to the
+  platform sender, so until the owner acts their guests receive nothing.
 
   The reason is one of `Tymeslot.EmailSending.DeliveryStatus`'s fixed codes,
   rendered as a short phrase. Host names, usernames and relay replies never
@@ -33,7 +33,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
 
   @intent :cancelled
 
-  # One phrase per fixed status code, completing "through your email server (...)".
+  # One phrase per fixed status code, completing "through your email provider (...)".
   @reasons %{
     "authentication_failed" =>
       dgettext_noop("emails_account", "the server refused the username or password"),
@@ -43,13 +43,19 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
     "invalid_destination" =>
       dgettext_noop("emails_account", "the server's address is not a public mail server"),
     "credentials_unavailable" =>
-      dgettext_noop("emails_account", "the saved username or password could not be read"),
+      dgettext_noop("emails_account", "the saved sign-in details could not be read"),
     "invalid_settings" => dgettext_noop("emails_account", "the saved settings are not valid"),
     "not_tested" => dgettext_noop("emails_account", "the saved settings have not been tested"),
     "session_timeout" => dgettext_noop("emails_account", "the server did not respond in time"),
     "ambiguous_timeout" =>
       dgettext_noop("emails_account", "the server stopped responding while sending"),
-    "delivery_failed" => dgettext_noop("emails_account", "the server refused the message")
+    "delivery_failed" => dgettext_noop("emails_account", "the server refused the message"),
+    "reconnect_required" =>
+      dgettext_noop("emails_account", "your provider no longer accepts Tymeslot's access"),
+    "provider_unavailable" =>
+      dgettext_noop("emails_account", "your provider is not accepting messages at the moment"),
+    "sending_limit_reached" =>
+      dgettext_noop("emails_account", "your account has reached its provider's sending limit")
   }
 
   @doc """
@@ -75,7 +81,7 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
       body:
         dgettext(
           "emails_account",
-          "Tymeslot could not send your booking emails through your email server (%{reason}).",
+          "Tymeslot could not send your booking emails through your email provider (%{reason}).",
           reason: reason(category)
         ),
       impact:
@@ -83,13 +89,23 @@ defmodule Tymeslot.Emails.Templates.CustomSenderFailing do
           "emails_account",
           "Until this is fixed, your guests will not receive confirmations, reminders or cancellations."
         ),
-      fix:
-        dgettext(
-          "emails_account",
-          "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
-        ),
+      fix: fix(category),
       button: dgettext("emails_account", "Open email sending settings")
     }
+  end
+
+  defp fix("reconnect_required") do
+    dgettext(
+      "emails_account",
+      "Open Profile > Email sending and connect your account again, or switch custom sending off to use Tymeslot's sender."
+    )
+  end
+
+  defp fix(_category) do
+    dgettext(
+      "emails_account",
+      "Open Profile > Email sending to fix it, or switch custom sending off to use Tymeslot's sender."
+    )
   end
 
   defp reason(category) do

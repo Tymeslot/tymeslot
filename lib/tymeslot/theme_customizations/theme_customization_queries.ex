@@ -50,6 +50,10 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
     Repo.all(query)
   end
 
+  @doc "Every customization of the install, the booking pages' included."
+  @spec list_all() :: [ThemeCustomizationSchema.t()]
+  def list_all, do: Repo.all(ThemeCustomizationSchema)
+
   @doc """
   Deletes a booking page's customizations and returns them as they stood when
   deleted.
@@ -141,7 +145,7 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
     Repo.get_by(ProfileSchema, user_id: user_id)
   end
 
-  @video_processing_states ~w(pending completed failed)
+  @video_processing_states ~w(pending completed failed missing)
 
   @doc """
   Records the processing state of the video in the asset field `field`
@@ -189,12 +193,13 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
   the customisation no longer exists.
   """
   @spec update_video_processing_status_for(integer(), String.t(), String.t(), String.t()) ::
-          :ok | {:error, :replaced}
+          {:ok, ThemeCustomizationSchema.t()} | {:error, :replaced}
   def update_video_processing_status_for(id, field, video_path, status)
       when is_binary(field) and is_binary(video_path) and status in @video_processing_states do
     query =
       from(c in ThemeCustomizationSchema,
         where: c.id == ^id and fragment("?->>?", c.settings, ^field) == ^video_path,
+        select: c,
         update: [
           set: [
             video_processing_status:
@@ -210,8 +215,8 @@ defmodule Tymeslot.ThemeCustomizations.ThemeCustomizationQueries do
       )
 
     case Repo.update_all(query, []) do
-      {1, _rows} -> :ok
-      {0, _rows} -> {:error, :replaced}
+      {1, [customization]} -> {:ok, customization}
+      {0, []} -> {:error, :replaced}
     end
   end
 end

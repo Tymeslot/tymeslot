@@ -1,7 +1,7 @@
 defmodule Tymeslot.EmailSending.Settings do
   @moduledoc """
-  The public SMTP settings view. Neither plaintext nor encrypted credentials
-  leave the domain through ordinary settings reads.
+  The public view of a sending identity. Neither plaintext nor encrypted
+  credentials or tokens leave the domain through ordinary settings reads.
   """
 
   alias Tymeslot.EmailSending.DeliveryStatus
@@ -21,6 +21,7 @@ defmodule Tymeslot.EmailSending.Settings do
     :tested_at,
     :last_error,
     :last_failed_at,
+    method: :smtp,
     enabled: false,
     credentials_configured: false
   ]
@@ -30,6 +31,7 @@ defmodule Tymeslot.EmailSending.Settings do
   def from_schema(%SendingIdentitySchema{} = settings) do
     %__MODULE__{
       id: settings.id,
+      method: settings.method,
       host: settings.host,
       port: settings.port,
       security: settings.security,
@@ -41,10 +43,15 @@ defmodule Tymeslot.EmailSending.Settings do
       last_error: DeliveryStatus.sanitize(settings.last_error),
       last_failed_at: settings.last_failed_at,
       enabled: settings.enabled,
-      credentials_configured:
-        is_binary(settings.username_encrypted) and is_binary(settings.password_encrypted)
+      credentials_configured: credentials_configured?(settings)
     }
   end
+
+  defp credentials_configured?(%{method: :smtp} = settings),
+    do: is_binary(settings.username_encrypted) and is_binary(settings.password_encrypted)
+
+  defp credentials_configured?(settings),
+    do: is_binary(settings.access_token_encrypted) and is_binary(settings.refresh_token_encrypted)
 
   @doc "Identifies both the saved record and its revision for stale-form protection."
   @spec version(t()) :: version()

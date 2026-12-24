@@ -23,7 +23,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
   alias Tymeslot.MeetingPayments.ChargeBackfill
   alias Tymeslot.MeetingPayments.CheckoutSessions
   alias Tymeslot.MeetingPayments.ConnectAccountRetirement
-  alias Tymeslot.MeetingPayments.ConnectAccounts
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Onboarding
   alias Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Profiles
@@ -40,7 +40,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
 
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_HTTP_HOST",
+        provider_account_id: "acct_HTTP_HOST",
         default_currency: "eur",
         charges_enabled: true
       )
@@ -71,8 +71,8 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
                CheckoutSessions.create_session_for_booking(meeting)
 
       assert url == session["url"]
-      assert payment.stripe_checkout_session_id == session["id"]
-      assert payment.stripe_payment_intent_id == "pi_AT_CREATE"
+      assert payment.provider_checkout_id == session["id"]
+      assert payment.provider_payment_id == "pi_AT_CREATE"
 
       assert [%{method: :post, path: "/v1/checkout/sessions", headers: headers, form: form}] =
                StripeStub.requests(:create_checkout_session)
@@ -87,14 +87,14 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
 
     test "expiring a session on disconnect goes to the host's account" do
       user = insert(:user)
-      insert(:connect_account, user: user, stripe_account_id: "acct_DISCONNECT")
+      insert(:connect_account, user: user, provider_account_id: "acct_DISCONNECT")
       meeting = insert(:meeting, status: :awaiting_payment, organizer_user_id: user.id)
 
       insert(:booking_payment,
         host_user_id: user.id,
         meeting: meeting,
-        stripe_account_id: "acct_DISCONNECT",
-        stripe_checkout_session_id: "cs_HTTP_OPEN",
+        provider_account_id: "acct_DISCONNECT",
+        provider_checkout_id: "cs_HTTP_OPEN",
         status: :pending
       )
 
@@ -140,9 +140,9 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
         })
       )
 
-      assert {:ok, account} = ConnectAccounts.complete_oauth_callback(user, "ac_CODE", state)
+      assert {:ok, account} = Onboarding.complete_oauth_callback(user, "ac_CODE", state)
 
-      assert account.stripe_account_id == "acct_OAUTH"
+      assert account.provider_account_id == "acct_OAUTH"
       assert account.default_currency == "eur"
 
       assert [%{method: :get, path: "/v1/account", headers: headers}] =
@@ -156,8 +156,8 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
     test "the charge id is backfilled from the expanded latest charge" do
       payment =
         insert(:booking_payment,
-          stripe_account_id: "acct_BACKFILL",
-          stripe_payment_intent_id: "pi_test1",
+          provider_account_id: "acct_BACKFILL",
+          provider_payment_id: "pi_test1",
           status: :paid
         )
 
@@ -168,8 +168,10 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
         })
       )
 
-      assert {:ok, %{stripe_charge_id: "ch_REAL"}} = ChargeBackfill.backfill(payment, "pi_test1")
-      assert BookingPaymentQueries.get(payment.id).stripe_charge_id == "ch_REAL"
+      assert {:ok, %{provider_charge_id: "ch_REAL"}} =
+               ChargeBackfill.backfill(payment, "pi_test1")
+
+      assert BookingPaymentQueries.get(payment.id).provider_charge_id == "ch_REAL"
 
       assert [
                %{
@@ -189,8 +191,9 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
       charge = StripeFixtures.object("charge", %{"id" => "ch_1"})
       StripeStub.expect(:retrieve_charge, charge)
 
-      assert BookingPayments.retrieve_charge_receipt_url("ch_1", "acct_1") ==
-               {:ok, charge["receipt_url"]}
+      payment = build(:booking_payment, provider_charge_id: "ch_1", provider_account_id: "acct_1")
+
+      assert BookingPayments.retrieve_receipt_url(payment) == {:ok, charge["receipt_url"]}
 
       assert [%{method: :get, path: "/v1/charges/ch_1", headers: headers}] =
                StripeStub.requests(:retrieve_charge)
@@ -204,8 +207,8 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
       payment =
         insert(:paid_booking_payment,
           meeting: insert(:meeting),
-          stripe_account_id: "acct_REFUND",
-          stripe_charge_id: "ch_test1"
+          provider_account_id: "acct_REFUND",
+          provider_charge_id: "ch_test1"
         )
 
       # The charge's total also holds a 500 refund made outside Tymeslot,
@@ -255,8 +258,8 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
         insert(:booking_payment,
           meeting: meeting,
           status: :pending,
-          stripe_account_id: "acct_RECONCILE",
-          stripe_checkout_session_id: "cs_STALE"
+          provider_account_id: "acct_RECONCILE",
+          provider_checkout_id: "cs_STALE"
         )
 
       stale = DateTime.utc_now() |> DateTime.add(-2, :hour) |> DateTime.truncate(:second)
@@ -290,7 +293,7 @@ defmodule Tymeslot.MeetingPayments.ConnectHttpTest do
 
       assert {:ok, %{reconciled: 1}} = perform_job(ReconcileAwaitingPayments, %{})
 
-      assert %{status: :paid, stripe_payment_intent_id: "pi_RECONCILED"} =
+      assert %{status: :paid, provider_payment_id: "pi_RECONCILED"} =
                BookingPaymentQueries.get(payment.id)
 
       assert {:ok, %{status: :confirmed}} = MeetingQueries.get_meeting(meeting.id)

@@ -34,6 +34,7 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.Meetings.Workers.EmailVerificationSweepWorker
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -318,6 +319,66 @@ defmodule Tymeslot.Meetings.EmailVerificationSeatsTest do
 
       assert slot_id == slot.id
       assert_nothing_started()
+    end
+  end
+
+  describe "telemetry" do
+    setup do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking, :email_verification]
+        ])
+
+      %{ref: ref}
+    end
+
+    test "a verified seat is counted as a group seat booked past the email gate", ctx do
+      ref = ctx.ref
+      slot = slot(ctx, :awaiting_verification)
+      seat = held_seat(slot, "first@example.com")
+
+      assert {:ok, :verified, _slot} = EmailVerification.verify_seat(seat)
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :group_seat, gate: :email_verification}}
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                       %{outcome: :verified}}
+    end
+
+    test "an expired seat is counted as expired and not as booked", ctx do
+      ref = ctx.ref
+      slot = slot(ctx, :awaiting_verification)
+      seat = held_seat(slot, "first@example.com")
+
+      assert {:ok, _expired} = EmailVerification.expire_seat(seat)
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                       %{outcome: :expired}}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a seat the booker disowns is not counted as expired", ctx do
+      ref = ctx.ref
+      slot = slot(ctx, :awaiting_verification)
+      seat = held_seat(slot, "first@example.com")
+
+      assert {:ok, _released} = EmailVerification.release_seat(seat)
+
+      refute_received {[:tymeslot, :booking, :email_verification], ^ref, _measurements, _metadata}
+    end
+
+    test "a resent seat email is counted", ctx do
+      ref = ctx.ref
+      slot = slot(ctx, :awaiting_verification)
+      seat = held_seat(slot, "first@example.com")
+
+      assert {:ok, _counted} = EmailVerification.resend_seat(seat)
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                       %{outcome: :resent}}
     end
   end
 

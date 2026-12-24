@@ -28,6 +28,15 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Live.Shared.RateLimit
 
+  # The events `panel.telemetry/3` names, and the refusal of an edit.
+  @events [
+    :option_changed,
+    :background_changed,
+    :color_scheme_changed,
+    :palette_seed_changed,
+    :rate_limited
+  ]
+
   @typedoc "Customization applied to the theme"
   @type customization_t :: Tymeslot.ThemeCustomizations.ThemeCustomizationSchema.t()
 
@@ -52,15 +61,15 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   def update(%{consume_upload: field}, socket),
     do: {:ok, AssetUploads.consume(socket, field)}
 
+  # An uploaded video's conversion ended after the page was drawn.
+  def update(%{video_processed: true}, socket) do
+    %{profile: profile, theme_id: theme_id} = socket.assigns
+    {:ok, assign(socket, :customization, read_customization(profile, theme_id))}
+  end
+
   def update(assigns, socket) do
     theme_id = assigns[:theme_id] || Catalog.default_id()
-
-    %{customization: customization} =
-      ThemeCustomizations.initialize_customization(
-        ThemeCustomizations.scope_for(assigns.profile),
-        theme_id
-      )
-
+    customization = read_customization(assigns.profile, theme_id)
     option_groups = ThemeCustomizations.option_groups(theme_id)
     panels = Map.new(option_groups, &{&1.key, Panels.for_group(theme_id, &1)})
 
@@ -134,6 +143,16 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
 
   # Private functions
 
+  defp read_customization(profile, theme_id) do
+    %{customization: customization} =
+      ThemeCustomizations.initialize_customization(
+        ThemeCustomizations.scope_for(profile),
+        theme_id
+      )
+
+    customization
+  end
+
   defp with_group(socket, option, fun) do
     case Enum.find(socket.assigns.option_groups, &(Atom.to_string(&1.key) == option)) do
       nil -> {:noreply, socket}
@@ -153,9 +172,9 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
 
   defp set_option(socket, group, field, value) do
     panel = socket.assigns.panels[group.key]
-    {event, action, metadata} = panel.telemetry(group, field, value)
+    event = panel.telemetry(group, field, value)
 
-    with_customization_limit(socket, action, fn ->
+    with_customization_limit(socket, fn ->
       case ThemeCustomizations.apply_option(
              ThemeCustomizations.scope_for(socket.assigns.profile),
              socket.assigns.theme_id,
@@ -163,7 +182,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
              %{"field" => field, "value" => value}
            ) do
         {:ok, updated} ->
-          emit_telemetry(event, socket, metadata)
+          emit_telemetry(event, socket)
           ui = panel.ui(group, updated, socket.assigns.panel_ui[group.key])
 
           {:noreply,
@@ -181,33 +200,29 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationComponent do
   defp put_panel_ui(socket, group, ui),
     do: update(socket, :panel_ui, &Map.put(&1, group.key, ui))
 
-  # Every theme edit shares one limit; a refusal is also counted per action.
-  @spec with_customization_limit(Socket.t(), String.t(), (-> {:noreply, Socket.t()})) ::
+  # Every theme edit shares one limit; a refusal is also counted.
+  @spec with_customization_limit(Socket.t(), (-> {:noreply, Socket.t()})) ::
           {:noreply, Socket.t()}
-  defp with_customization_limit(socket, action, operation) do
+  defp with_customization_limit(socket, operation) do
     check = RateLimiter.check(:theme_customization, socket.assigns.profile.user_id)
 
     if match?({:error, :rate_limited, _message}, check),
-      do: emit_telemetry(:rate_limited, socket, %{action: action})
+      do: emit_telemetry(:rate_limited, socket)
 
     RateLimit.with_rate_limit(check, socket, operation)
   end
 
-  # Emit telemetry events for monitoring and metrics
-  # SECURITY: Telemetry handlers must be properly secured as these events include user_id and profile_id
-  @spec emit_telemetry(atom(), Socket.t(), map()) :: :ok
-  defp emit_telemetry(event_name, socket, metadata) do
+  # The only metadata is the theme: what the host chose, typed or picked, and
+  # who they are, never leave this component. A panel naming an event outside
+  # `@events` counts as a plain option change rather than crashing a saved edit.
+  @spec emit_telemetry(atom(), Socket.t()) :: :ok
+  defp emit_telemetry(event_name, socket) do
+    event_name = if event_name in @events, do: event_name, else: :option_changed
+
     :telemetry.execute(
       [:tymeslot, :theme_customization, event_name],
       %{count: 1},
-      Map.merge(
-        %{
-          user_id: socket.assigns.profile.user_id,
-          profile_id: socket.assigns.profile.id,
-          theme_id: socket.assigns.theme_id
-        },
-        metadata
-      )
+      %{theme_id: socket.assigns.theme_id}
     )
   end
 end

@@ -21,6 +21,8 @@ defmodule TymeslotWeb.EndpointTest do
             ["auth", "invitation", "secret-token", "github"],
             ["email-change", "secret-token"],
             ["guest", "secret-token", "accept"],
+            ["guest", "secret-token", "calendar.ics"],
+            ["guest", "secret-token", "google-calendar"],
             ["seat", "secret-token", "cancel"],
             ["seat", "secret-token", "reschedule"],
             ["seat", "secret-token", "calendar.ics"],

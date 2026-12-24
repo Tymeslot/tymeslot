@@ -1,9 +1,10 @@
 defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   @moduledoc """
   Tells an organiser that the custom sender for their booking emails was
-  changed. Saving sending settings asks for no re-authentication, so this
-  email is how an owner learns about a change made from a session that was
-  not theirs.
+  changed. Switching the sender off or deleting it asks for no recent sign-in,
+  and one is no proof that it was the owner who saved, connected or switched on
+  a sender. This email is how they learn of a change made from a session that
+  was not theirs.
 
   It names only what kind of change was made and when, in the owner's own
   timezone: never a host, username, password or From address. It is built with
@@ -11,9 +12,10 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
 
   Each change the owner can make is one whole sentence, so that it translates
   as one, followed by "if this was you". A new kind of such change is one more
-  row in `@sentences`. `"purged"` is the exception: the instance's operator
-  removed the stored credentials, so the owner did not make it and is asked
-  to act instead (`EmailSending.purge_all_credentials/1`).
+  row in `@sentences`. `"purged"`, `"purged_google"` and `"purged_microsoft"`
+  are the exception: the instance's operator removed the stored credentials, or
+  the stored access to a connected account, so the owner did not make it and is
+  asked to act instead (`EmailSending.purge_all_credentials/1`).
 
   Rendered in the recipient's locale.
   """
@@ -67,15 +69,20 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
   }
 
   @owner_changes Map.keys(@sentences)
-  @changes ["purged" | @owner_changes]
+  @operator_changes ["purged", "purged_google", "purged_microsoft"]
+  @changes @operator_changes ++ @owner_changes
 
   @doc "Every change this email can describe, as stored in its job's args."
   @spec changes() :: [String.t()]
   def changes, do: @changes
 
-  @doc "The changes an owner makes to their own sender: every change but `\"purged\"`."
+  @doc "The changes an owner makes to their own sender."
   @spec owner_changes() :: [String.t()]
   def owner_changes, do: @owner_changes
+
+  @doc "The changes the instance's operator makes to every sender at once."
+  @spec operator_changes() :: [String.t()]
+  def operator_changes, do: @operator_changes
 
   @doc """
   The email, addressed and rendered in the recipient's locale, saying that
@@ -119,6 +126,26 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
     }
   end
 
+  defp copy(_user, "purged_google", _changed_at) do
+    purged_account(
+      "Google",
+      dgettext(
+        "emails_account",
+        "Tymeslot also asked Google to withdraw that access. This ends every connection between Tymeslot and the same Google account, so if you use it for calendars or Google Meet, reconnect those too, then connect it again for sending. To be safe, check in your Google account that Tymeslot no longer has access before you reconnect."
+      )
+    )
+  end
+
+  defp copy(_user, "purged_microsoft", _changed_at) do
+    purged_account(
+      "Microsoft",
+      dgettext(
+        "emails_account",
+        "To be safe, remove Tymeslot from the apps that can access your Microsoft account, then connect it again. If you use the same account for calendars or Teams meetings in Tymeslot, reconnect those too."
+      )
+    )
+  end
+
   defp copy(user, change, changed_at) do
     date =
       HostClock.format_datetime(changed_at, user.id, Gettext.get_locale(TymeslotWeb.Gettext))
@@ -137,6 +164,29 @@ defmodule Tymeslot.Emails.Templates.CustomSenderChanged do
           "emails_account",
           "If it wasn't, delete the custom sender under Profile > Email sending, change your Tymeslot password, and revoke the email password or app access you used."
         ),
+      button: dgettext("emails_account", "Open email sending settings")
+    }
+  end
+
+  defp purged_account(provider, callout) do
+    %{
+      subject:
+        dgettext("emails_account", "Your %{provider} account was disconnected from sending",
+          provider: provider
+        ),
+      lead: [
+        dgettext(
+          "emails_account",
+          "As a security precaution, the operator of this Tymeslot instance removed its stored access to the %{provider} account that sends your booking emails.",
+          provider: provider
+        ),
+        dgettext(
+          "emails_account",
+          "Your booking emails are being sent by Tymeslot's sender for now."
+        )
+      ],
+      callout_title: dgettext("emails_account", "What to do"),
+      callout: callout,
       button: dgettext("emails_account", "Open email sending settings")
     }
   end

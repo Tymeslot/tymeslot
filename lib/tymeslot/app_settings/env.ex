@@ -61,6 +61,8 @@ defmodule Tymeslot.AppSettings.Env do
   def default_for(:admin_alert_email), do: nil
   def default_for(:meeting_payments_enabled), do: false
   def default_for(:custom_sender_enabled), do: false
+  def default_for(:custom_sender_google_enabled), do: false
+  def default_for(:custom_sender_microsoft_enabled), do: false
   def default_for(:booking_analytics_enabled), do: false
 
   # Email branding. A nil accent and logo mean "use what ships"; the brand

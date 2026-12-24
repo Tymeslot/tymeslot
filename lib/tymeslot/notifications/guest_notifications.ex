@@ -39,11 +39,16 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
   @type result ::
           :ok
-          | {:error, {:guest_emails_failed, pos_integer()} | :circuit_open | :rate_limited}
+          | {:error,
+             {:guest_emails_failed, pos_integer()}
+             | :circuit_open
+             | :rate_limited
+             | :no_free_slot}
 
   require Logger
 
   alias Tymeslot.Emails.AppointmentBuilder
+  alias Tymeslot.Emails.Shared.JoinUrl
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GuestQueries
@@ -267,14 +272,15 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     :attendee_message,
     :attendee_phone,
     :attendee_company,
+    :unnamed_guests,
     :custom_field_answers,
     :custom_fields_snapshot
   ]
 
   @doc """
   The appointment details for one guest: the shared payload, less the booker's
-  private details, plus the guest's name, personal RSVP links, and who invited
-  them (`:guest_invited_by`, `:booker` or `:organizer`), which decides whom
+  private details, plus the guest's name, personal RSVP and calendar links, and
+  who invited them (`:guest_invited_by`, `:booker` or `:organizer`), which decides whom
   their emails name.
 
   Every guest email, and the calendar entry attached to it, is rendered from
@@ -289,6 +295,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   @spec guest_details(map(), map()) :: map()
   def guest_details(appointment_details, guest) do
     urls = MeetingLinks.guest_rsvp_urls(guest.rsvp_token)
+    calendar_urls = MeetingLinks.guest_calendar_urls(guest.rsvp_token)
 
     appointment_details
     |> Map.drop(@booker_private_keys)
@@ -296,7 +303,22 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     |> Map.put(:guest_name, guest.name || guest.email)
     |> Map.put(:guest_accept_url, urls.accept_url)
     |> Map.put(:guest_decline_url, urls.decline_url)
+    |> Map.put(:guest_calendar_ics_url, calendar_urls.calendar_ics_url)
+    |> Map.put(:guest_google_calendar_url, calendar_urls.google_calendar_url)
     |> Map.put(:guest_invited_by, GuestSchema.inviter(guest))
+  end
+
+  @doc """
+  The details a guest's calendar entry is built from outside an email, when
+  they add it from a link: `guest_details/2` over the guest's own view of the
+  meeting, with the guests' join link as the meeting's, as the entry attached
+  to their emails has it. `guest` has `:meeting` and `:participant` preloaded.
+  """
+  @spec calendar_details(GuestSchema.t()) :: map()
+  def calendar_details(%GuestSchema{meeting: %MeetingSchema{} = meeting} = guest) do
+    details = meeting |> view(guest) |> AppointmentBuilder.from_meeting() |> guest_details(guest)
+
+    Map.put(details, :meeting_url, JoinUrl.for(:guest, details))
   end
 
   defp put_inviting_participant(details, %{participant: %ParticipantSchema{} = participant}),
@@ -310,6 +332,9 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   defp ever_confirmed?(%{first_announced_at: %DateTime{}}), do: true
   defp ever_confirmed?(%MeetingSchema{} = meeting), do: MeetingSchema.group?(meeting)
   defp ever_confirmed?(_meeting), do: false
+
+  # The refusals a job waits out by snoozing.
+  @come_back_later [:circuit_open, :rate_limited, :no_free_slot]
 
   # Every guest is tried, whatever became of the others. Returns
   # `{:error, {:guest_emails_failed, count}}` for ordinary failures, preserving
@@ -327,7 +352,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
             failures
 
           other ->
-            Logger.error("Guest email failed",
+            Logger.log(DeliveryOutcome.log_level(other), "Guest email failed",
               email_kind: kind,
               meeting_id: meeting_id,
               result: LogFormat.reason(other)
@@ -339,7 +364,7 @@ defmodule Tymeslot.Notifications.GuestNotifications do
 
     case {failures, DeliveryOutcome.first_actionable(failures)} do
       {[], _reason} -> :ok
-      {_failures, reason} when reason in [:circuit_open, :rate_limited] -> {:error, reason}
+      {_failures, reason} when reason in @come_back_later -> {:error, reason}
       {failures, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
     end
   end

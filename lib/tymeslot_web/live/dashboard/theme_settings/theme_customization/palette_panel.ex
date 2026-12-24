@@ -216,16 +216,14 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomization.PalettePanel do
 
   def handle_ui(_event, _params, _group, _ui, _customization), do: :ignore
 
-  # The seed and the scheme each keep their own event name and rate-limit
-  # label rather than the generic `:option_changed`, although both fields are
-  # written through `theme:set_option`, so telemetry consumers and rate-limit
-  # buckets keep telling a seed apart from a scheme.
+  # The seed and the scheme each report their own event name rather than the
+  # generic `:option_changed`, although both fields are written through
+  # `theme:set_option`, so telemetry consumers can tell a seed apart from a
+  # scheme.
   @impl Panel
-  def telemetry(_group, "seed", value),
-    do: {:palette_seed_changed, "palette_seed", %{seed: value}}
+  def telemetry(_group, "seed", _value), do: :palette_seed_changed
 
-  def telemetry(_group, _field, value),
-    do: {:color_scheme_changed, "color_scheme", %{scheme_id: value}}
+  def telemetry(_group, _field, _value), do: :color_scheme_changed
 
   # The ground a scheme card's dots sit on: the scheme's own background, so a
   # dark scheme reads dark.

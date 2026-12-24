@@ -126,7 +126,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
           :telemetry.execute(
             [:tymeslot, :dashboard, :meetings, :filter],
             %{},
-            %{user_id: user_id, filter: validated_filter}
+            %{filter: validated_filter}
           )
 
           {:noreply,
@@ -165,7 +165,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
     do: SeriesActions.handle_event(event, params, socket, &load_meetings/1)
 
   def handle_event("show_cancel_modal", %{"id" => _meeting_id} = params, socket),
-    do: {:noreply, Cancellation.show(socket, params, &Policy.can_cancel_meeting?/1)}
+    do: {:noreply, Cancellation.show(socket, params, &Cancellation.check_allowed/1)}
 
   def handle_event("hide_cancel_modal", _params, socket),
     do: {:noreply, Cancellation.hide(socket)}
@@ -234,7 +234,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
     :telemetry.execute(
       [:tymeslot, :dashboard, :meetings, :load_more, :start],
       %{},
-      %{user_id: current_user.id, filter: filter, after: after_cursor}
+      %{filter: filter}
     )
 
     case Meetings.list_user_meetings_by_filter(current_user.id, filter,
@@ -251,7 +251,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
         :telemetry.execute(
           [:tymeslot, :dashboard, :meetings, :load_more, :stop],
           %{items: length(page.items)},
-          %{user_id: current_user.id, filter: filter, has_more: page.has_more}
+          %{filter: filter, has_more: page.has_more}
         )
 
         {:noreply,
@@ -268,7 +268,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
         :telemetry.execute(
           [:tymeslot, :dashboard, :meetings, :load_more, :error],
           %{},
-          %{user_id: current_user.id, filter: filter, after: after_cursor}
+          %{filter: filter}
         )
 
         Flash.error(dgettext("dashboard_bookings", "Failed to load more meetings"))
@@ -480,7 +480,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
     :telemetry.execute(
       [:tymeslot, :dashboard, :meetings, :load, :start],
       %{},
-      %{user_id: current_user.id, filter: filter}
+      %{filter: filter}
     )
 
     case fetch_page(socket.assigns.focus, current_user.id, filter,
@@ -491,7 +491,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
         :telemetry.execute(
           [:tymeslot, :dashboard, :meetings, :load, :stop],
           %{items: length(page.items)},
-          %{user_id: current_user.id, filter: filter}
+          %{filter: filter}
         )
 
         socket
@@ -507,7 +507,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagementComponent do
         :telemetry.execute(
           [:tymeslot, :dashboard, :meetings, :load, :error],
           %{},
-          %{user_id: current_user.id, filter: filter}
+          %{filter: filter}
         )
 
         Flash.error(dgettext("dashboard_bookings", "Failed to load meetings"))

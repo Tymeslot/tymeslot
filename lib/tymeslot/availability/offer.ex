@@ -36,6 +36,7 @@ defmodule Tymeslot.Availability.Offer do
   }
 
   alias Tymeslot.Availability.Offer.{HostCalendar, Moving, Range, Request}
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Demo
   alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.Lengths
@@ -110,7 +111,11 @@ defmodule Tymeslot.Availability.Offer do
   """
   @spec slots_for_date(request(), String.t(), String.t() | integer() | nil) ::
           {:ok, [term()]} | {:error, any()}
-  def slots_for_date(%{profile: %{user_id: user_id} = profile} = request, date_string, duration) do
+  def slots_for_date(request, date_string, duration) do
+    timed(:date, request, fn -> date_slots(request, date_string, duration) end)
+  end
+
+  defp date_slots(%{profile: %{user_id: user_id} = profile} = request, date_string, duration) do
     with {:ok, date} <- Date.from_iso8601(date_string) do
       cond do
         FixedDates.sessions?(request[:meeting_type]) ->
@@ -152,6 +157,10 @@ defmodule Tymeslot.Availability.Offer do
   @spec slots_for_range(request(), Date.t(), Date.t(), String.t() | integer() | nil) ::
           {:ok, %{String.t() => [term()]}} | {:error, any()}
   def slots_for_range(request, %Date{} = start_date, %Date{} = end_date, duration) do
+    timed(:range, request, fn -> range_slots(request, start_date, end_date, duration) end)
+  end
+
+  defp range_slots(request, start_date, end_date, duration) do
     if FixedDates.sessions?(request[:meeting_type]) do
       with :ok <- Range.check_range(start_date, end_date) do
         {:ok,
@@ -194,6 +203,10 @@ defmodule Tymeslot.Availability.Offer do
           String.t() | integer() | nil
         ) :: {:ok, BusyIntervals.range_view()} | {:error, any()}
   def slots_and_busy_for_range(request, %Date{} = start_date, %Date{} = end_date, duration) do
+    timed(:week, request, fn -> slots_and_busy(request, start_date, end_date, duration) end)
+  end
+
+  defp slots_and_busy(request, start_date, end_date, duration) do
     with :ok <- Range.check_range(start_date, end_date) do
       if Request.demo?(request) do
         with {:ok, slots} <-
@@ -231,7 +244,11 @@ defmodule Tymeslot.Availability.Offer do
           Date.t(),
           String.t() | integer() | nil
         ) :: {:ok, %{Date.t() => [DateTime.t()]}} | {:error, any()}
-  defdelegate starts_in_range(request, start_date, end_date, duration), to: Range
+  def starts_in_range(request, start_date, end_date, duration) do
+    timed(:starts, request, fn ->
+      Range.starts_in_range(request, start_date, end_date, duration)
+    end)
+  end
 
   @doc """
   Which days in `start_date..end_date` (inclusive) have at least one free
@@ -243,12 +260,16 @@ defmodule Tymeslot.Availability.Offer do
   """
   @spec days_in_range(request(), Date.t(), Date.t(), pos_integer() | nil) ::
           {:ok, %{String.t() => boolean()}} | {:error, any()}
-  def days_in_range(
-        %{profile: %{user_id: user_id} = profile} = request,
-        start_date,
-        end_date,
-        duration_minutes
-      ) do
+  def days_in_range(request, start_date, end_date, duration_minutes) do
+    timed(:days, request, fn -> month_days(request, start_date, end_date, duration_minutes) end)
+  end
+
+  defp month_days(
+         %{profile: %{user_id: user_id} = profile} = request,
+         start_date,
+         end_date,
+         duration_minutes
+       ) do
     cond do
       FixedDates.sessions?(request[:meeting_type]) ->
         {:ok,
@@ -310,6 +331,19 @@ defmodule Tymeslot.Availability.Offer do
           pos_integer() | nil
         ) :: map()
   defdelegate config(schedule, meeting_type, limit_checker, duration_minutes), to: Request
+
+  # Where the answer to `entry` comes from, as `Telemetry.compute/3` tags it.
+  # A week is always the schedule's (a fixed-date type's sessions are only in
+  # the range), and starts are never a demo's.
+  defp timed(entry, request, fun), do: Telemetry.compute(entry, source(request, entry), fun)
+
+  defp source(request, entry) do
+    cond do
+      entry != :week and FixedDates.sessions?(request[:meeting_type]) -> :sessions
+      entry != :starts and Request.demo?(request) -> :demo
+      true -> :schedule
+    end
+  end
 
   defp free_slots(%{profile: %{user_id: user_id} = profile} = request, date, duration) do
     request = Moving.with_reach(request)

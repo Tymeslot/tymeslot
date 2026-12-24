@@ -101,9 +101,17 @@ defmodule Tymeslot.Integrations.Calendar.Google.PushChannel do
         # it only after the new one is stored leaves no gap in which Google
         # pushes to a channel the webhook would reject.
         stop_push_channel(integration)
-        {:ok, updated}
+        keep_or_replace(updated, calendar_id, webhook_base_url)
       end
     end)
+  end
+
+  # Bookings can move to another calendar while Google answers. The channel just
+  # stored then watches the one they left, and another takes its place.
+  defp keep_or_replace(updated, watched_id, webhook_base_url) do
+    if Defaults.booking_calendar_id(updated) == watched_id,
+      do: {:ok, updated},
+      else: do_register_push_channel(updated, webhook_base_url)
   end
 
   defp stop_channel(token, channel_id, resource_id) do

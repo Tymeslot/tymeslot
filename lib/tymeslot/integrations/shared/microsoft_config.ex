@@ -1,8 +1,8 @@
 defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   @moduledoc """
   Microsoft identity platform configuration for the Microsoft Graph
-  integrations (Outlook calendar and Teams): client credentials, state
-  secret, endpoints, and the scope each requests.
+  integrations (Outlook calendar, Teams and sending email): client
+  credentials, state secret, endpoints, and the scope each requests.
 
   Credentials are read through `Tymeslot.Integrations.Shared.OAuthConfig`
   (`:outlook_oauth` config, else `OUTLOOK_CLIENT_ID`,
@@ -29,6 +29,11 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   # administrator to approve it would otherwise block every connection and
   # reconnection.
   @calendar_scope "#{@scope} https://graph.microsoft.com/Calendars.ReadWrite.Shared"
+
+  # Sending email is consented to on its own: a calendar connection never asks
+  # for it, and this one never asks for calendars. `User.Read` gives the
+  # account's address, which the email is sent from.
+  @sending_scope "https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/User.Read offline_access"
 
   @doc "The client id; raises when it is not configured."
   @spec client_id!() :: String.t()
@@ -66,6 +71,10 @@ defmodule Tymeslot.Integrations.Shared.MicrosoftConfig do
   """
   @spec calendar_scope() :: String.t()
   def calendar_scope, do: @calendar_scope
+
+  @doc "The scope a sending connection requests: to send as the account, and read who it is."
+  @spec sending_scope() :: String.t()
+  def sending_scope, do: @sending_scope
 
   @doc """
   The static Tenant ID used by Microsoft to identify all personal/consumer accounts.

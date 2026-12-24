@@ -26,6 +26,7 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
   import Bitwise
 
   alias Tymeslot.Media.VideoMetadata
+  alias Tymeslot.Media.VideoMetadata.Walk
 
   @segment 0x18538067
   @info 0x1549A966
@@ -49,28 +50,35 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
   @max_header_bytes 12
 
   @doc """
-  Returns the patches that remove the metadata from a file of `size` bytes, or
-  `{:error, :malformed}` when its elements do not exactly fill it.
+  Returns the patches that remove the metadata from a file of `size` bytes,
+  `{:error, :malformed}` when its elements do not exactly fill it, or
+  `{:error, :too_many_elements}` when it is over the bounds of
+  `Tymeslot.Media.VideoMetadata.Walk`.
   """
   @spec patches(VideoMetadata.reader(), non_neg_integer()) ::
-          {:ok, [VideoMetadata.patch()]} | {:error, :malformed | term()}
-  def patches(read, size), do: scan(read, 0, size, [])
+          {:ok, [VideoMetadata.patch()]} | {:error, :malformed | :too_many_elements | term()}
+  def patches(read, size), do: scan(read, 0, size, Walk.new())
 
-  defp scan(_read, position, size, patches) when position == size, do: {:ok, patches}
+  defp scan(_read, position, size, walk) when position == size, do: {:ok, walk.patches}
 
-  defp scan(read, position, size, patches) do
-    with {:ok, id, header_length, data_size} <- element_header(read, position, size) do
+  defp scan(read, position, size, walk) do
+    with {:ok, walk} <- Walk.step(walk),
+         {:ok, id, header_length, data_size} <- element_header(read, position, size) do
       payload = position + header_length
 
       case element_action(id, data_size) do
         :descend ->
-          scan(read, payload, size, patches)
+          scan(read, payload, size, walk)
 
         :neutralise ->
-          scan(read, payload + data_size, size, void(position, payload + data_size, patches))
+          element_end = payload + data_size
+
+          with {:ok, walk} <- Walk.remove(walk, void(position, element_end)) do
+            scan(read, element_end, size, walk)
+          end
 
         :skip ->
-          scan(read, payload + data_size, size, patches)
+          scan(read, payload + data_size, size, walk)
 
         :malformed ->
           {:error, :malformed}
@@ -140,11 +148,11 @@ defmodule Tymeslot.Media.VideoMetadata.Webm do
   # A Void element covering exactly `start..element_end`: the one-byte Void ID,
   # then a size written in the fewest bytes that make the lengths add up, then
   # zeros.
-  defp void(start, element_end, patches) do
+  defp void(start, element_end) do
     total = element_end - start
     header = <<@void>> <> void_size(total)
 
-    [{start, header}, {start + byte_size(header), {:zeros, total - byte_size(header)}} | patches]
+    [{start, header}, {start + byte_size(header), {:zeros, total - byte_size(header)}}]
   end
 
   defp void_size(total) do

@@ -97,11 +97,6 @@ msgstr "Duración (minutos)"
 msgid "Duration must be a valid number"
 msgstr "La duración debe ser un número válido"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest is emailed a confirmation with their own link to accept or decline. You'll see every guest's response on your dashboard."
-msgstr "Cada invitado recibe por correo una confirmación con su propio enlace para aceptar o rechazar. Verás la respuesta de cada invitado en tu panel."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/lengths_field.ex
 #, elixir-autogen, elixir-format
 msgid "Enter a duration between %{min} and %{max} minutes"
@@ -117,20 +112,10 @@ msgstr "Escribe un precio válido para este tipo de reunión"
 msgid "Failed to save meeting type"
 msgstr "No se pudo guardar el tipo de reunión"
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests"
-msgstr "Invitados"
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_components.ex
 #, elixir-autogen, elixir-format
 msgid "Icon"
 msgstr "Icono"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Let invitees add up to %{max_guests} guests to this meeting"
-msgstr "Permitir que quien reserve agregue hasta %{max_guests} invitados a esta reunión"
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/creation.ex
 #, elixir-autogen, elixir-format
@@ -767,16 +752,6 @@ msgstr[1] "El número aparece cuando quedan %{count} lugares o menos."
 msgid "Times are marked green, amber or red, labelled \"Plenty left\", \"Filling up\" or \"Almost full\"."
 msgstr "Los horarios se marcan en verde, ámbar o rojo, con las etiquetas «Muchos lugares libres», «Se está llenando» o «Casi sin lugares»."
 
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Guests per booking"
-msgstr "Invitados por reserva"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Each guest takes one of the time's seats, as the booker does."
-msgstr "Cada invitado ocupa uno de los lugares del horario, igual que la persona que reserva."
-
 #: lib/tymeslot_web/live/dashboard/meeting_settings/components/booking_limit_fields.ex
 #, elixir-autogen, elixir-format
 msgid "Weeks start on Monday, as set in Calendar Settings."
@@ -856,18 +831,6 @@ msgstr "Mostrar en %{address}"
 #, elixir-autogen, elixir-format
 msgid "Choose a username on your Profile page first: your booking pages' addresses are built from it, so this meeting type can't be booked until you have one."
 msgstr "Primero elige un nombre de usuario en la página Perfil: las direcciones de tus páginas de reservas se crean a partir de él, así que hasta entonces este tipo de reunión no se puede reservar."
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Set the guests per booking"
-msgstr "Definir los invitados por reserva"
-
-#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/guests_section.ex
-#, elixir-autogen, elixir-format
-msgid "Without a number of your own, each booking may bring up to %{count} guest. Set one to allow fewer, or up to %{max}."
-msgid_plural "Without a number of your own, each booking may bring up to %{count} guests. Set one to allow fewer, or up to %{max}."
-msgstr[0] "Sin un número propio, cada reserva puede incluir hasta %{count} invitado. Define menos o hasta %{max}."
-msgstr[1] "Sin un número propio, cada reserva puede incluir hasta %{count} invitados. Define menos o hasta %{max}."
 
 #: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/visibility_section.ex
 #, elixir-autogen, elixir-format
@@ -1015,3 +978,48 @@ msgstr "Llave de tuercas: reuniones técnicas"
 #, elixir-autogen, elixir-format
 msgid "Meeting payments are not included in your current plan."
 msgstr "Los pagos de reuniones no están incluidos en tu plan actual."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Include booking info like invitee name, email, and event time in the redirect URL"
+msgstr "Incluir en la URL de redirección datos de la reserva como el nombre y el correo del invitado y la hora de la reunión"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Pass event details to your redirected page"
+msgstr "Pasar los detalles de la reserva a tu página de redirección"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Redirect URL"
+msgstr "URL de redirección"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Redirect after booking"
+msgstr "Redirección tras la reserva"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Send invitees to this page after they book instead of showing the confirmation. Leave blank to show the confirmation."
+msgstr "Envía a los invitados a esta página después de reservar en lugar de mostrar la confirmación. Déjalo en blanco para mostrar la confirmación."
+
+#: lib/tymeslot_web/helpers/context_errors.ex
+#, elixir-autogen, elixir-format
+msgid "Redirecting after booking is not included in your current plan."
+msgstr "La redirección tras la reserva no está incluida en tu plan actual."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "Remove redirect"
+msgstr "Quitar la redirección"
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "The redirect is paused: invitees see the confirmation until you upgrade."
+msgstr "La redirección está en pausa: los invitados verán la confirmación hasta que mejores tu plan."
+
+#: lib/tymeslot_web/live/dashboard/meeting_settings/meeting_type_form/redirect_section.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type asks invitees to confirm their email, so they are told to check their inbox and are not redirected."
+msgstr "Este tipo de reunión pide a los invitados que confirmen su correo, así que se les indica que revisen su bandeja de entrada y no se les redirige."

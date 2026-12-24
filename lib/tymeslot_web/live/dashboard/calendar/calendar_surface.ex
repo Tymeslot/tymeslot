@@ -352,7 +352,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
           syncing_ids={@syncing_ids}
           problem_ids={@problem_ids}
           reauth_ids={@reauth_ids}
-          bookable={LayerChoices.rail(@preferences, @bookable_types)}
+          bookable={LayerChoices.rail(@preferences, @bookable_types, @bookable_empty_reason)}
           colours={calendar_colours(assigns)}
           timezone={@timezone}
           target={@myself}
@@ -398,7 +398,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurface do
         syncing_ids={@syncing_ids}
         problem_ids={@problem_ids}
         reauth_ids={@reauth_ids}
-        bookable={LayerChoices.rail(@preferences, @bookable_types)}
+        bookable={LayerChoices.rail(@preferences, @bookable_types, @bookable_empty_reason)}
         colours={calendar_colours(assigns)}
         preferences={@preferences}
         desktop_permission={@desktop_permission}

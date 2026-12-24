@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendar
   alias Tymeslot.Integrations.Calendar.Shared.PathUtils
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Security.EncryptedString
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Security.SsrfGuard
@@ -55,11 +56,13 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           default_booking_calendar_id: String.t() | nil,
           verify_ssl: boolean(),
           is_active: boolean(),
+          paused_by_system_at: DateTime.t() | nil,
           all_events_busy: boolean(),
           use_for_contacts: boolean(),
           redirect_port_rule_exempt: boolean(),
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
+          reauth_cause: Telemetry.reauth_cause() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -75,6 +78,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           graph_client_state: String.t() | nil,
           graph_delta_link: String.t() | nil,
           last_outlook_notification_at: DateTime.t() | nil,
+          push_channel_registered_at: DateTime.t() | nil,
+          unannounced_change_seen_at: DateTime.t() | nil,
           caldav_sync_tier: integer() | nil,
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
@@ -115,6 +120,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # drop the column on the apparent grounds that nothing reads it.
     field(:verify_ssl, :boolean, default: true)
     field(:is_active, :boolean, default: true)
+    # When the system gave up on reading this calendar, until its owner
+    # reconnects it or switches it off; see `SystemPause`. The row stays
+    # active meanwhile. Never cast.
+    field(:paused_by_system_at, :utc_datetime)
     # A subscription (`ics_url`) whose events all block availability, even
     # those its feed marks free: holiday feeds mark every event that way. Read
     # by `Ics.Provider.list_events/2` and by `FreeBusy`, which reads the event
@@ -134,6 +143,27 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # place when the flag clears, so a flag raised and resolved within the
     # hour still counts towards the rate `HealthCheck.Alerting` watches.
     field(:reauth_flagged_at, :utc_datetime)
+
+    # Why it is flagged, the values of `t:Telemetry.reauth_cause/0`; nil while
+    # it is not, and for an integration flagged before causes were recorded
+    # until it is next flagged. Written by the flagging queries and never cast.
+    field(:reauth_cause, Ecto.Enum,
+      values: [
+        :credentials_undecryptable,
+        :expired_grant,
+        :rejected_credentials,
+        :refused_api_key,
+        :rejected_subscription_url,
+        :calendar_gone,
+        :calendar_disabled,
+        :no_calendar,
+        :no_mailbox,
+        :missing_scope,
+        :write_unauthorized,
+        :other
+      ]
+    )
+
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)
     # The Microsoft tenant of an Outlook account (the id token's `tid`); nil
@@ -180,6 +210,16 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     field(:graph_delta_link, :string)
     field(:graph_calendar_feeds, :map, default: %{})
     field(:last_outlook_notification_at, :utc_datetime)
+
+    # When the stored Google channel or Outlook subscription was created, which
+    # renewing a subscription does not move; nil for one stored before this was
+    # recorded.
+    field(:push_channel_registered_at, :utc_datetime)
+
+    # When a sync first found a change that the Google channel or Outlook
+    # subscription had not announced; nil while it announces them
+    # (`PushSilence`).
+    field(:unannounced_change_seen_at, :utc_datetime)
 
     # CalDAV sync fields
     field(:caldav_sync_tier, :integer)
@@ -243,6 +283,22 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     end
   end
 
+  @doc """
+  Whether the integration is a Google calendar awaiting reconnection because
+  its grant is gone. Nothing asks Google about one again
+  (`CalendarIntegrationQueries.without_expired_google_grants/1`), so nothing
+  but its owner can end it, and they are reminded once.
+  """
+  @spec expired_google_grant?(map()) :: boolean()
+  def expired_google_grant?(%{
+        provider: "google",
+        needs_reauth: true,
+        reauth_cause: :expired_grant
+      }),
+      do: true
+
+  def expired_google_grant?(_integration), do: false
+
   @doc false
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(calendar_integration, attrs) do
@@ -276,6 +332,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     |> update_change(:delegated_mailboxes, &DelegatedMailboxes.normalise/1)
     |> update_change(:base_url, &PathUtils.normalize_base_url/1)
     |> prune_caldav_sync_tokens()
+    |> restart_google_sync()
     |> validate_required([:name, :provider, :user_id])
     # The column is a varchar(255); provider-supplied names (an Outlook mailbox,
     # a CalDAV collection title) are not length-checked anywhere upstream, so
@@ -318,6 +375,23 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
       message: dgettext_noop("errors", "an integration for this provider already exists")
     )
   end
+
+  # Google issues a sync token and a push channel for one calendar, the one
+  # bookings go to, so neither outlives a change of it. Without its token the
+  # next sync reads the new calendar in full. The channel still runs at Google
+  # and has to be stopped there, so it stays on record, but counts as expired:
+  # `PushSilence` expects nothing more of it, and
+  # `Tymeslot.Workers.RenewWebhookChannelsWorker` replaces it. No other
+  # provider's integration has either.
+  defp restart_google_sync(%{changes: %{default_booking_calendar_id: _moved}} = changeset) do
+    changeset = put_change(changeset, :google_sync_token, nil)
+
+    if get_field(changeset, :google_channel_id),
+      do: put_change(changeset, :google_channel_expires_at, DateTime.utc_now(:second)),
+      else: changeset
+  end
+
+  defp restart_google_sync(changeset), do: changeset
 
   # Checked whenever the list, the provider or the account address changes, so
   # moving either of the latter cannot leave a list that now breaks a rule.
@@ -406,7 +480,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   end
 
   @doc """
-  Changeset for flipping `is_active`.
+  Changeset for flipping `is_active`, which ends a pause by the system
+  (`SystemPause`) either way.
 
   Carries the same uniqueness declarations as `changeset/2`, because both
   partial indexes are predicated on `is_active = true`: reactivating a row moves
@@ -417,7 +492,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
   @spec activation_changeset(t(), boolean()) :: Ecto.Changeset.t()
   def activation_changeset(%__MODULE__{} = integration, is_active) do
     integration
-    |> change(%{is_active: is_active})
+    |> change(%{is_active: is_active, paused_by_system_at: nil})
     |> unique_constraint([:user_id, :provider, :provider_account_id],
       name: @account_index,
       message: dgettext_noop("errors", "an integration for this account already exists")

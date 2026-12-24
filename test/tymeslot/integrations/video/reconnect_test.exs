@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Video.ReconnectTest do
   alias Tymeslot.Integrations.Video.Reconnect
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.IntegrationHealthWorker
   alias Tymeslot.Workers.VideoRoomWorker
   alias Tymeslot.Workers.VideoSyncWorker
@@ -109,6 +110,19 @@ defmodule Tymeslot.Integrations.Video.ReconnectTest do
       assert video_health(user, integration.id).status == :unhealthy
       refute_enqueued(worker: IntegrationHealthWorker)
     end
+  end
+
+  test "a saved reconnect is reported, a refused one is not", %{user: user} do
+    integration = insert(:video_integration, user: user, provider: "zoom", needs_reauth: true)
+    ref = TelemetryCapture.attach([[:tymeslot, :integration, :reconnected]])
+
+    assert {:error, %Changeset{}} = Reconnect.save(integration, %{name: nil})
+    refute_received {[:tymeslot, :integration, :reconnected], ^ref, _, _}
+
+    assert {:ok, _updated} = Reconnect.save(integration, %{access_token: "new-token"})
+
+    assert_received {[:tymeslot, :integration, :reconnected], ^ref, %{count: 1},
+                     %{kind: :video, provider: :zoom}}
   end
 
   test "queues nothing for an integration that was not flagged", %{user: user} do

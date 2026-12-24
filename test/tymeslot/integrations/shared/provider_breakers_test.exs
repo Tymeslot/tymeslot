@@ -6,9 +6,11 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
   import ExUnit.CaptureLog
 
   alias Tymeslot.Infrastructure.CircuitBreaker
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Video.CircuitBreaker, as: VideoCircuitBreaker
+  alias Tymeslot.Test.LogCapture
 
   @registry Tymeslot.Infrastructure.CircuitBreakerRegistry
 
@@ -98,6 +100,30 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
         assert %{status: :closed} = ProviderBreakers.status(@kind, @host_provider, host)
       end
 
+      test "report a tripped breaker by kind and provider, never by its host" do
+        host = unique_host()
+        id = {:breaker_labels, make_ref()}
+        parent = self()
+
+        :telemetry.attach(
+          id,
+          [:tymeslot, :circuit_breaker, :state_change],
+          fn _event, _measurements, metadata, _config ->
+            if inspect(metadata.breaker) =~ host, do: send(parent, {:state_change, metadata})
+          end,
+          nil
+        )
+
+        on_exit(fn -> :telemetry.detach(id) end)
+
+        trip(@kind, @host_provider, host)
+
+        assert_receive {:state_change, metadata}
+
+        assert %{kind: @kind, provider: @host_provider, old_state: :closed, new_state: :open} =
+                 metadata
+      end
+
       test "report a host breaker that was never started as not found" do
         assert {:error, :breaker_not_found} =
                  ProviderBreakers.status(@kind, @host_provider, unique_host())
@@ -169,6 +195,64 @@ defmodule Tymeslot.Integrations.Shared.ProviderBreakersTest do
 
       assert {:ok, :ran} =
                ProviderBreakers.call_with_host(:video, :mirotalk, host, fn -> {:ok, :ran} end)
+    end
+  end
+
+  describe "log lines of a host breaker" do
+    # Captured from every process: the breaker logs from its own. The host is
+    # this test's alone, so no other test's line can carry it.
+    test "carry the host's fingerprint, never the host" do
+      LogCapture.attach()
+      host = unique_host()
+      fingerprint = Redactor.fingerprint(host)
+
+      trip(:calendar, :caldav, host)
+
+      assert {:error, :circuit_open} =
+               ProviderBreakers.call_with_host(:calendar, :caldav, host, fn -> {:ok, :ran} end)
+
+      # Answered after the breaker has logged its opening.
+      ProviderBreakers.status(:calendar, :caldav, host)
+      lines = LogCapture.drain()
+
+      assert Enum.filter(lines, &(LogCapture.dump(&1) =~ host)) == []
+
+      named = for line <- lines, LogCapture.dump(line) =~ fingerprint, do: line
+      messages = Enum.map(named, &LogCapture.message_text(&1.msg))
+
+      for message <- [
+            "Host operation failed",
+            "Host circuit breaker open",
+            "Circuit breaker opening - threshold exceeded",
+            "Circuit breaker state changed"
+          ] do
+        assert message in messages
+      end
+    end
+
+    test "leave the host out of the exit of a breaker that died" do
+      host = unique_host()
+      {:via, Registry, {@registry, key}} = ProviderBreakers.name(:calendar, :caldav, host)
+      test_pid = self()
+
+      spawn(fn ->
+        {:ok, _pid} = Registry.register(@registry, key, nil)
+        send(test_pid, :registered)
+
+        receive do
+          {:"$gen_call", _from, _request} -> exit(:boom)
+        end
+      end)
+
+      assert_receive :registered
+      LogCapture.attach(scope: :test)
+
+      assert {:error, :circuit_breaker_error} =
+               ProviderBreakers.call_with_host(:calendar, :caldav, host, fn -> {:ok, :ran} end)
+
+      event = LogCapture.await_log("Host circuit breaker error")
+      assert event.meta.error == ":boom"
+      assert event.meta.host == Redactor.fingerprint(host)
     end
   end
 

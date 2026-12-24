@@ -26,10 +26,10 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
 
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.Checkout
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.ChargeDisputeClosed
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.ChargeDisputeClosed
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ApprovalRefunds
   alias Tymeslot.Meetings.MeetingSchema
@@ -162,7 +162,7 @@ defmodule Tymeslot.BookingSeries.PaidSeriesEdgesTest do
     |> Repo.reload!()
     |> Changeset.change(
       status: :disputed,
-      stripe_charge_id: "ch_SERIES",
+      provider_charge_id: "ch_SERIES",
       paid_at: DateTime.utc_now(:second)
     )
     |> Repo.update!()

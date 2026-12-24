@@ -5,6 +5,7 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoomTest do
 
   import Mox
 
+  alias Tymeslot.Infrastructure.Logging.Redactor
   alias Tymeslot.Integrations.Video.Providers.LinkRoom
   alias Tymeslot.Integrations.Video.TemplateConfig
 
@@ -219,6 +220,17 @@ defmodule Tymeslot.Integrations.Video.Providers.LinkRoomTest do
                LinkRoom.build_room("https://meet.example.com", "meeting-42")
 
       assert LinkRoom.slug_from_url(url) == room_id
+    end
+  end
+
+  describe "mask_url/1" do
+    test "keeps the scheme and the host's fingerprint, never the host or the room" do
+      assert LinkRoom.mask_url("https://meet.jane-doe.example/secret-room") ==
+               "https://#{Redactor.fingerprint("meet.jane-doe.example")}/..."
+    end
+
+    test "masks anything that is not a string" do
+      assert LinkRoom.mask_url(nil) == "none"
     end
   end
 

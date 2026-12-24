@@ -12,6 +12,8 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderTest do
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
   alias Tymeslot.Repo
 
+  @meet_scope "https://www.googleapis.com/auth/meetings.space.created"
+
   setup :verify_on_exit!
 
   describe "config_schema/0" do
@@ -69,76 +71,76 @@ defmodule Tymeslot.Integrations.Video.Providers.GoogleMeetProviderTest do
     end
   end
 
-  describe "test_connection/1" do
-    test "returns success when API calls succeed" do
-      config = %{
-        access_token: "valid_token",
-        refresh_token: "refresh_token",
-        token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
-      }
+  # Only the token endpoint is stubbed: `HTTPClientMock` has no expectation
+  # here, so a test that called an API with a scope of its own would raise.
+  describe "perform_connection_test/1" do
+    test "passes for a grant holding the Meet scope and no Calendar one" do
+      expect_refresh({:ok, "openid " <> @meet_scope})
 
-      expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"items" => []})}}
-      end)
-
-      assert {:ok, message} = GoogleMeetProvider.perform_connection_test(config)
-      assert String.contains?(message, "successful")
+      assert {:ok, "Google Meet connected successfully!"} =
+               GoogleMeetProvider.perform_connection_test(valid_token_config())
     end
 
-    test "returns error when API call fails" do
-      config = %{
-        access_token: "invalid_token",
-        refresh_token: "refresh_token",
-        token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
-      }
+    test "asks Google about a token that has not expired, and stores the answer" do
+      integration =
+        insert(:video_integration,
+          provider: "google_meet",
+          token_expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour)
+        )
 
-      expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 401, body: "Unauthorized"}}
-      end)
+      expect_refresh({:ok, @meet_scope})
 
-      assert {:error, message} = GoogleMeetProvider.perform_connection_test(config)
-      assert String.contains?(message, "Connection test failed")
+      assert {:ok, _message} =
+               GoogleMeetProvider.perform_connection_test(stored_config(integration))
+
+      stored = Repo.get!(VideoIntegrationSchema, integration.id)
+      assert VideoIntegrationSchema.decrypt_credentials(stored).access_token == "new_token"
+      assert stored.oauth_scope == @meet_scope
     end
 
-    test "returns error when API returns malformed JSON in connection test" do
-      config = valid_token_config()
+    test "asks for a reconnect when the grant lacks the Meet scope" do
+      integration = insert(:video_integration, provider: "google_meet")
 
-      expect(HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: "not json"}}
-      end)
+      expect_refresh({:ok, "openid https://www.googleapis.com/auth/calendar"})
 
-      assert {:error, message} = GoogleMeetProvider.perform_connection_test(config)
-      assert message =~ "Invalid JSON"
+      assert {:error, "Google Meet was connected without permission" <> _rest} =
+               GoogleMeetProvider.perform_connection_test(stored_config(integration))
+
+      assert Repo.get!(VideoIntegrationSchema, integration.id).needs_reauth
     end
 
-    test "refreshes token if expired during connection test" do
-      expires_at = DateTime.add(DateTime.utc_now(), -3600, :second)
-      new_expires_at = DateTime.add(DateTime.utc_now(), 3600, :second)
+    test "does not judge a grant whose scopes nobody names" do
+      expect_refresh({:ok, nil})
 
-      config = %{
-        access_token: "expired_token",
-        refresh_token: "refresh_token",
-        token_expires_at: expires_at,
-        oauth_scope: "scope"
-      }
+      assert {:ok, _message} =
+               GoogleMeetProvider.perform_connection_test(valid_token_config())
+    end
 
-      expect(GoogleOAuthHelperMock, :refresh_access_token, fn "refresh_token", "scope", _opts ->
+    test "fails when Google has revoked the grant, whatever the stored expiry says" do
+      expect_refresh({:error, "Token refresh failed: invalid_grant"})
+
+      assert {:error, "Connection test failed: Token refresh failed: invalid_grant"} =
+               GoogleMeetProvider.perform_connection_test(valid_token_config())
+    end
+  end
+
+  defp stored_config(integration) do
+    decrypted = VideoIntegrationSchema.decrypt_credentials(integration)
+    GoogleMeetProvider.build_config(integration, decrypted, [])
+  end
+
+  defp expect_refresh(answer) do
+    expect(GoogleOAuthHelperMock, :refresh_access_token, fn _refresh_token, _scope, _opts ->
+      with {:ok, scope} <- answer do
         {:ok,
          %{
            access_token: "new_token",
-           refresh_token: "new_refresh_token",
-           expires_at: new_expires_at,
-           scope: "scope"
+           refresh_token: "refresh_token",
+           expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour),
+           scope: scope
          }}
-      end)
-
-      expect(HTTPClientMock, :request, fn :get, _url, _body, headers, _opts ->
-        assert {"Authorization", "Bearer new_token"} in headers
-        {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"items" => []})}}
-      end)
-
-      assert {:ok, _result} = GoogleMeetProvider.perform_connection_test(config)
-    end
+      end
+    end)
   end
 
   describe "create_join_url/5" do

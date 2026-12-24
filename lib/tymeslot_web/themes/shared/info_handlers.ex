@@ -4,11 +4,12 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   """
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Phoenix.Component, only: [assign: 3]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [put_flash: 3]
   require Logger
 
   alias Phoenix.LiveView.Socket
+  alias Tymeslot.BookingSeries
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
@@ -22,11 +23,14 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   alias TymeslotWeb.Live.Scheduling.WeekSlots
   alias TymeslotWeb.Themes.Shared.BookingFlow
   alias TymeslotWeb.Themes.Shared.BookingLocation
+  alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
+  alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PaymentReturnComponents
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   @doc """
@@ -43,6 +47,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   def route({:calendar_sync_complete, _user_id, _integration_id}, socket),
     do: handle_calendar_events_updated(socket)
+
+  def route(:refresh_availability, socket), do: handle_refresh_availability(socket)
 
   # The organiser's dashboard calendar hears these on the same topic; a
   # booking page has nothing to redraw for either.
@@ -95,30 +101,106 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def route(:expired, socket), do: handle_payment_expired(socket)
   def route(_message, _socket), do: :unhandled
 
-  @doc """
-  Handles calendar events updated via PubSub.
+  # One sync broadcasts several messages (a cache update per batch of events,
+  # then its completion), and a day's read can hold the page for as long as a
+  # slow calendar is waited for. So the first message only starts this wait,
+  # and the refresh at its end reads once for all that arrived meanwhile.
+  @calendar_refresh_delay_ms Application.compile_env(
+                               :tymeslot,
+                               :calendar_refresh_delay_ms,
+                               1_000
+                             )
 
-  Re-fetches the month availability map and a week view's week, and clears any
-  cached slot data so the scheduling page reflects the latest calendar state.
-  The chosen time is dropped only while the visitor has not moved past the
-  moment collecting the slot (`Progress.at_or_before?/2`); once they have,
-  the booking they are completing keeps it.
+  @doc """
+  Handles the host's calendar having changed or finished a sync, via PubSub.
+
+  Schedules one refresh (`handle_refresh_availability/1`) and lets any message
+  arriving before it runs share it. A message arriving once it has started
+  schedules the next, so the last change is always read.
   """
   @spec handle_calendar_events_updated(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_calendar_events_updated(socket) do
-    {:noreply, SlotReads.uncharged(socket, &refresh_availability/1)}
+    if socket.assigns[:calendar_refresh_timer_ref] do
+      {:noreply, socket}
+    else
+      ref = Process.send_after(self(), :refresh_availability, @calendar_refresh_delay_ms)
+      {:noreply, assign(socket, :calendar_refresh_timer_ref, ref)}
+    end
   end
 
+  @doc """
+  Refreshes what the page offers after the host's calendar changed, for the
+  moment and the day the visitor is on when it runs.
+
+  Re-fetches the month availability map and, while the visitor has not moved
+  past the moment collecting the slot (`Progress.at_or_before?/2`), a week
+  view's week and the chosen day's times. The times are replaced in place, and
+  the chosen time is dropped only when it is no longer among them, with the
+  notice of a lost slot where the details open beside the picker and close with
+  the time; a failed read changes neither. Once the visitor has moved past that
+  moment, the booking they are completing keeps its time. A package's dates are
+  read again as a whole instead (`BookingFlow.refresh_package/1`).
+  """
+  @spec handle_refresh_availability(Phoenix.LiveView.Socket.t()) ::
+          {:noreply, Phoenix.LiveView.Socket.t()}
+  def handle_refresh_availability(socket) do
+    refresh =
+      if PackageBooking.package?(socket.assigns),
+        do: &BookingFlow.refresh_package/1,
+        else: &refresh_availability/1
+
+    {:noreply,
+     socket
+     |> assign(:calendar_refresh_timer_ref, nil)
+     |> SlotReads.uncharged(refresh)}
+  end
+
+  # The day comes last: the month and the week are read in tasks of their own,
+  # which run while it holds the page.
   defp refresh_availability(socket) do
-    if Progress.at_or_before?(socket.assigns, :slot) do
-      socket
-      |> assign(:available_slots, nil)
-      |> assign(:selected_time, nil)
-      |> AvailabilityHelpers.fetch_month_availability_async()
-      |> WeekSlots.refetch()
+    socket = AvailabilityHelpers.fetch_month_availability_async(socket)
+
+    if Progress.at_or_before?(socket.assigns, :slot),
+      do: socket |> WeekSlots.refetch() |> refresh_chosen_day(),
+      else: socket
+  end
+
+  defp refresh_chosen_day(%{assigns: %{selected_date: date}} = socket)
+       when is_binary(date) and date != "" do
+    with true <- is_map(socket.assigns[:organizer_profile]),
+         {:ok, socket} <- reread_day(socket, date) do
+      if slot_still_available?(socket.assigns[:available_slots], socket.assigns[:selected_time]),
+        do: socket,
+        else: socket |> flash_closed_details() |> assign(:selected_time, nil)
     else
-      AvailabilityHelpers.fetch_month_availability_async(socket)
+      _no_organiser_or_failed_read -> socket
+    end
+  end
+
+  defp refresh_chosen_day(socket), do: socket
+
+  # Where one moment collects the time and the details, the visitor may be
+  # typing below the picker when the time goes. Elsewhere they are still
+  # looking at the times, which show that it went.
+  defp flash_closed_details(%{assigns: %{selected_time: time} = assigns} = socket)
+       when is_binary(time) do
+    if Progress.collecting_now?(assigns, :attendee), do: flash_slot_taken(socket), else: socket
+  end
+
+  defp flash_closed_details(socket), do: socket
+
+  # The day's times read again in place, for a refresh the visitor did not ask
+  # for. Its failure is not something they caused and must not cost them what
+  # they already have, so it answers `:error` rather than the socket the
+  # shared fetch wiped the list of and gave an alarming banner.
+  defp reread_day(socket, date) do
+    duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
+    timezone = socket.assigns[:user_timezone]
+
+    case SlotFetchingHandlerComponent.fetch_available_slots(socket, date, duration, timezone) do
+      {:ok, socket} -> {:ok, socket}
+      {:error, _failed_socket} -> :error
     end
   end
 
@@ -296,7 +378,8 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   and updates them in place, never clearing the visitor's selection, unless
   the selected slot has filled up, in which case the visitor goes back to the
   moment collecting the slot with the same flash and recovery as a lost
-  submit race.
+  submit race. A package's dates are read again as a whole
+  (`BookingFlow.refresh_package/1`).
 
   Only while the booker is on the moment collecting the slot or a later one:
   on an outcome the "missing" slot is very likely the one this booker just
@@ -307,10 +390,22 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   def handle_seat_update(socket, meeting_type_id) do
     with %{id: ^meeting_type_id} <- socket.assigns[:meeting_type],
          true <- slot_moment_reached?(socket.assigns),
-         date when is_binary(date) <- socket.assigns[:selected_date] do
-      debounce_or_refresh_seats(socket, meeting_type_id, date)
+         refresh when is_function(refresh) <- seat_refresh(socket.assigns) do
+      debounce_or_refresh_seats(socket, meeting_type_id, refresh)
     else
       _other -> {:noreply, socket}
+    end
+  end
+
+  # A package shows the seats of all its dates, whichever is selected; any
+  # other type those of the day on screen.
+  defp seat_refresh(assigns) do
+    date = assigns[:selected_date]
+
+    cond do
+      PackageBooking.package?(assigns) -> &BookingFlow.refresh_package/1
+      is_binary(date) -> &refresh_seats_for_date(&1, date)
+      true -> nil
     end
   end
 
@@ -322,7 +417,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
   defp slot_moment_reached?(_assigns), do: false
 
-  defp debounce_or_refresh_seats(socket, meeting_type_id, date) do
+  defp debounce_or_refresh_seats(socket, meeting_type_id, refresh) do
     now = System.monotonic_time(:millisecond)
     last_refreshed_at = socket.assigns[:seat_update_refreshed_at]
 
@@ -334,7 +429,7 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         |> assign(:seat_update_refreshed_at, now)
         |> assign(:seat_update_timer_ref, nil)
 
-      {:noreply, SlotReads.uncharged(socket, &refresh_seats_for_date(&1, date))}
+      {:noreply, SlotReads.uncharged(socket, refresh)}
     end
   end
 
@@ -351,22 +446,15 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   end
 
   defp refresh_seats_for_date(socket, date) do
-    duration = socket.assigns[:duration] || socket.assigns[:selected_duration]
-    timezone = socket.assigns[:user_timezone]
-
-    case SlotFetchingHandlerComponent.fetch_available_slots(socket, date, duration, timezone) do
+    case reread_day(socket, date) do
       {:ok, updated_socket} ->
         updated_socket
         |> WeekSlots.refetch()
         |> apply_refreshed_seats()
 
-      # A passive background refresh failing is not something the booker
-      # caused and must not cost them what they already have: restore the
-      # slot list and suppress the error the shared fetch just assigned,
-      # rather than propagating a wiped list and an alarming banner. Their
-      # selection stands until a successful refresh (or the submit-time
-      # check) says otherwise.
-      {:error, _failed_socket} ->
+      # The booker's selection stands until a successful refresh (or the
+      # submit-time check) says otherwise.
+      :error ->
         socket
     end
   end
@@ -383,9 +471,17 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
 
       true ->
         socket
-        |> put_flash(:error, BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id]))
+        |> flash_slot_taken()
         |> BookingFlow.return_to_schedule_for_new_slot(&Runtime.transition_to/3)
     end
+  end
+
+  defp flash_slot_taken(socket) do
+    put_flash(
+      socket,
+      :error,
+      BookingErrorMessage.voiced(:slot_taken, socket.assigns[:theme_id])
+    )
   end
 
   defp slot_still_available?(slots, time) do
@@ -400,7 +496,10 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   The booker iframe subscribed to `meeting_payment:<meeting_id>` when it
   pushed Stripe Checkout to a new tab; when the webhook confirms the
   payment we flip the iframe directly to the theme's `:confirmation`
-  view so the attendee never sees Stripe inside the host's page.
+  view so the attendee never sees Stripe inside the host's page, and tell
+  the embedding page about the booking (`BookingSuccess`). A group seat's
+  payment has a message of its own (`handle_seat_payment_paid/2`), so the
+  meeting's attendee is the booker here.
   """
   @spec handle_payment_paid(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
@@ -421,8 +520,13 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
           |> assign(:email, meeting.attendee_email)
           |> assign(:paid_payment, paid_payment(meeting))
           |> Runtime.forget_payment_wait()
+          |> BookingSuccess.prepare(meeting, %{
+            name: meeting.attendee_name,
+            email: meeting.attendee_email
+          })
 
-        {:noreply, Runtime.transition_to(socket, :confirmation, %{})}
+        {:noreply,
+         socket |> Runtime.transition_to(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
       # Only the wait ends on a payment: a broadcast repeated once the page
       # has moved on (the confirmation, a booking started again) moves
@@ -451,28 +555,51 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   participant gone by the time the page asks) is logged, and the booker
   still reaches the confirmation, without the seat's calendar file and at
   the held meeting's location, rather than waiting on a payment that has
-  already gone through. Only the wait for a seat moves: a broadcast once
-  the page has moved on changes nothing.
+  already gone through; the embedding page is then told nothing, as only
+  the seat names the booking (`BookingSuccess`). Only the wait for a seat
+  moves: a broadcast once the page has moved on changes nothing.
   """
   @spec handle_seat_payment_paid(Socket.t(), binary()) :: {:noreply, Socket.t()}
   def handle_seat_payment_paid(socket, participant_id) do
     case socket.assigns do
       %{current_state: :awaiting_payment, awaiting_payment_hold: %{} = hold} ->
+        seat = SeatView.for_participant(participant_id)
+
         socket =
           socket
-          |> assign_paid_seat(SeatView.for_participant(participant_id), participant_id)
+          |> assign_paid_seat(seat, participant_id)
           |> assign(:meeting_uid, nil)
           |> assign(:name, hold.name)
           |> assign(:email, hold.email)
           |> assign(:paid_payment, BookingPayments.payment_for_participant(participant_id))
+          |> assign_paid_package(hold)
           |> Runtime.forget_payment_wait()
+          |> BookingSuccess.prepare(booked_seat(seat), %{name: hold.name, email: hold.email})
 
-        {:noreply, Runtime.transition_to(socket, :confirmation, %{})}
+        {:noreply,
+         socket |> Runtime.transition_to(:confirmation, %{}) |> BookingSuccess.dispatch()}
 
       _not_waiting_for_a_seat ->
         {:noreply, socket}
     end
   end
+
+  defp booked_seat({:ok, seat}), do: seat
+  defp booked_seat({:error, :not_found}), do: nil
+
+  # The first date's hold stands for a whole package, whose confirmation
+  # lists every date.
+  defp assign_paid_package(socket, %{series_id: series_id}) when is_binary(series_id) do
+    case BookingSeries.get_booked(series_id) do
+      {:ok, %{series: series, meetings: meetings}} ->
+        assign(socket, series: series, series_meetings: meetings)
+
+      {:error, :not_found} ->
+        socket
+    end
+  end
+
+  defp assign_paid_package(socket, _single_seat), do: socket
 
   defp assign_paid_seat(socket, {:ok, seat}, _participant_id) do
     socket
@@ -506,20 +633,23 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
   can try again, and stop listening for that meeting's payment broadcasts.
   A held group seat's `:expired` comes on its hold's topic, and ends its
   wait the same way (`Runtime.forget_payment_wait/1` forgets the hold too).
+
+  The same message ends the wait for a payment that did go through but could
+  book nothing (the booking had started, say) and is refunded, so the flash
+  says which it was.
   """
   @spec handle_payment_expired(Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_payment_expired(socket) do
     case socket.assigns do
-      %{current_state: :awaiting_payment, awaiting_payment_meeting: %{}} ->
+      %{current_state: :awaiting_payment, awaiting_payment_meeting: %{} = meeting} ->
+        payment = awaited_payment(socket.assigns[:awaiting_payment_hold], meeting)
+
         socket =
           socket
           |> Runtime.forget_payment_wait()
           |> assign(:submission_processed, false)
-          |> put_flash(
-            :error,
-            dgettext("booking", "Payment was cancelled. Please try booking again.")
-          )
+          |> put_flash(:error, payment_ended_text(payment))
 
         {:noreply,
          Runtime.transition_to(
@@ -535,6 +665,16 @@ defmodule TymeslotWeb.Themes.Shared.InfoHandlers do
         {:noreply, socket}
     end
   end
+
+  defp awaited_payment(%{id: hold_id}, _meeting),
+    do: BookingPayments.payment_for_seat_hold(hold_id)
+
+  defp awaited_payment(nil, meeting), do: paid_payment(meeting)
+
+  defp payment_ended_text(%{paid_at: %DateTime{}}), do: PaymentReturnComponents.too_late_text()
+
+  defp payment_ended_text(_unpaid),
+    do: dgettext("booking", "Payment was cancelled. Please try booking again.")
 
   @doc """
   Ignores a message the scheduling LiveView has no clause for.

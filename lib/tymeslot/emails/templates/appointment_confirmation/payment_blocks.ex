@@ -84,7 +84,7 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation.PaymentBlocks do
           %{
             amount: Formatting.format_currency(amount, currency),
             paid_at: format_paid_at(bp, appointment_details),
-            reference: Map.get(bp, :stripe_charge_id),
+            reference: Map.get(bp, :provider_charge_id),
             receipt_url: web_url(receipt_url_for(bp))
           },
           seats_of(bp)
@@ -339,10 +339,12 @@ defmodule Tymeslot.Emails.Templates.AppointmentConfirmation.PaymentBlocks do
 
   defp format_paid_at(_bp, _appointment_details), do: nil
 
-  defp receipt_url_for(%{stripe_charge_id: charge_id, stripe_account_id: account_id})
+  defp receipt_url_for(
+         %{provider_charge_id: charge_id, provider_account_id: account_id} = payment
+       )
        when is_binary(charge_id) and charge_id != "" and is_binary(account_id) and
               account_id != "" do
-    case BookingPayments.retrieve_charge_receipt_url(charge_id, account_id) do
+    case BookingPayments.retrieve_receipt_url(payment) do
       {:ok, url} ->
         url
 

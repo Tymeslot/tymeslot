@@ -105,46 +105,6 @@ msgstr "A sua lista de primeiros passos"
 
 #: lib/tymeslot/announcements/catalog.ex
 #, elixir-autogen, elixir-format
-msgid "Add a holiday on the availability page and those days stop being offered, across every schedule and every meeting type, without a blocking event in any calendar you have connected. Give the first and last day a time when you leave mid-afternoon or come back mid-morning. Bookings already in your diary keep their times, and you are shown which ones before you save. Nobody booking you sees why the days are closed."
-msgstr "Adicione uma ausência na página de disponibilidade e esses dias deixam de ser oferecidos, em todos os horários e em todos os tipos de reunião, sem necessidade de um evento de bloqueio em nenhum calendário ligado. Indique uma hora para o primeiro e o último dia se sair a meio da tarde ou regressar a meio da manhã. As marcações que já estão na sua agenda mantêm as respetivas horas e, antes de guardar, vê quais são. Quem marca consigo não vê o motivo pelo qual os dias estão fechados."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Close the days you are away"
-msgstr "Feche os dias em que está ausente"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Meet on Jitsi, kMeet or Nextcloud Talk"
-msgstr "Reuniões no Jitsi, no kMeet ou no Nextcloud Talk"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Three more video providers join Zoom, Google Meet, Teams and MiroTalk in the integrations picker. Point Tymeslot at your own Jitsi or Nextcloud and every booking gets a room of its own: a Talk conversation keeps its lobby shut until the meeting starts, moves when you reschedule and is deleted when you cancel. kMeet needs no setup at all."
-msgstr "Mais três fornecedores de vídeo juntam-se ao Zoom, ao Google Meet, ao Teams e ao MiroTalk na lista de integrações. Aponte o Tymeslot para o seu próprio Jitsi ou Nextcloud e cada marcação ganha uma sala própria: uma conversa do Talk mantém a sala de espera fechada até a reunião começar, acompanha a remarcação e é eliminada quando cancelar. O kMeet não precisa de qualquer configuração."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "A meeting type can now offer several places to meet: in person at an address, a video call or a phone call. The person booking picks the one that suits them, and can change it when they reschedule. Offer more than one video service and they choose which one the meeting runs on."
-msgstr "Agora um tipo de reunião pode oferecer vários locais de encontro: presencialmente numa morada, numa videochamada ou numa chamada telefónica. Quem marca escolhe o que for mais conveniente e pode alterá-lo ao remarcar. Ofereça mais do que um serviço de vídeo e a pessoa escolhe em qual deles a reunião decorre."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Let people choose where you meet"
-msgstr "Deixe que as pessoas escolham onde se encontram"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Host webinars, workshops and classes"
-msgstr "Organize webinars, workshops e aulas"
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
-msgid "Turn any meeting type into a group session. Set how many people can join and each slot stays open until it's full, so one booking page can run your webinar, workshop, class or office hours. Everyone books themselves in, gets their own confirmation and calendar invite, and can cancel or reschedule without asking you."
-msgstr "Transforme qualquer tipo de reunião numa sessão de grupo. Defina quantas pessoas podem participar e cada hora continua disponível até ficar cheia, pelo que uma única página de marcação pode servir o seu webinar, workshop, aula ou horário de atendimento. Cada pessoa faz a sua própria marcação, recebe a sua confirmação e o convite no calendário e pode cancelar ou remarcar sem precisar de falar consigo."
-
-#: lib/tymeslot/announcements/catalog.ex
-#, elixir-autogen, elixir-format
 msgid "Two new booking page themes: Folio and Paper"
 msgstr "Dois novos temas para a página de marcação: Folio e Paper"
 
@@ -207,3 +167,23 @@ msgstr "Cobre pelas suas sessões de grupo"
 #, elixir-autogen, elixir-format
 msgid "Go create your first meeting type - and let people book you."
 msgstr "Crie o seu primeiro tipo de reunião e deixe que as pessoas marquem consigo."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "A live metrics dashboard for your instance"
+msgstr "Um painel de métricas em tempo real para a sua instância"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "As an admin, you can now watch how your Tymeslot instance is doing: response and database query times, memory, background jobs, calendar syncs, bookings and more, as live charts. They start empty and fill in while the page is open. You'll find the Metrics button in Admin Settings."
+msgstr "Com acesso de administração, pode agora acompanhar o estado da sua instância do Tymeslot: tempos de resposta e de consulta à base de dados, memória, tarefas em segundo plano, sincronizações de calendários, marcações e mais, em gráficos em tempo real. Os gráficos começam vazios e vão sendo preenchidos enquanto a página estiver aberta. O botão Métricas está nas Definições de administrador."
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "See the errors your instance has recorded"
+msgstr "Veja os erros que a sua instância registou"
+
+#: lib/tymeslot/announcements/catalog.ex
+#, elixir-autogen, elixir-format
+msgid "When something goes wrong, Tymeslot records it, and as an admin you can now look through those errors yourself. Errors of the same kind are grouped, with a stack trace and when each last happened. Resolve one you have dealt with, or mute a known one to stop its alerts. You'll find the Errors button in Admin Settings."
+msgstr "Quando algo corre mal, o Tymeslot regista o erro e, com acesso de administração, pode agora consultar esses erros diretamente. Os erros do mesmo tipo aparecem agrupados, com o rastreio da pilha e a data da última ocorrência de cada um. Assinale como resolvido um erro que já tratou ou silencie um que já conhece para deixar de receber os respetivos alertas. O botão Erros está nas Definições de administrador."

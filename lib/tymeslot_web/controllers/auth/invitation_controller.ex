@@ -89,7 +89,7 @@ defmodule TymeslotWeb.InvitationController do
     with {:ok, provider} <- enabled_provider(slug),
          {:ok, _user} <- Invitations.fetch(token),
          :ok <- Auth.check_social_rate_limit(:initiation, ClientIP.request_opts(conn)) do
-      {conn, authorize_url} = OAuthFlow.authorize_invitation(conn, provider, token)
+      {conn, authorize_url} = OAuthFlow.authorize_link(conn, provider, {:invitation, token})
       leave_for(conn, authorize_url)
     else
       {:error, :provider_unavailable} ->

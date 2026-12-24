@@ -35,11 +35,8 @@ defmodule TymeslotWeb.Dashboard.PaymentsHandlers do
 
     if connected?(socket) and returning? do
       case MeetingPayments.get_connect_account_for_user(socket.assigns.current_user.id) do
-        %{stripe_account_id: stripe_account_id} when is_binary(stripe_account_id) ->
-          MeetingPayments.enqueue_resync_for_account(stripe_account_id)
-
-        _missing ->
-          :noop
+        nil -> :noop
+        account -> MeetingPayments.enqueue_resync_for_account(account)
       end
     end
 

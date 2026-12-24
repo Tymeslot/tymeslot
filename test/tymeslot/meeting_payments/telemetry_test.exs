@@ -4,10 +4,25 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
   @moduletag :payments
   @moduletag :integration
 
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionExpired
   alias Tymeslot.MeetingPayments.Telemetry, as: PaymentsTelemetry
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionExpired
   alias Tymeslot.Test.TelemetryCapture
+
+  describe "connect/2" do
+    test "a refusal reason outside the set the connect code returns is reported as other" do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting_payments, :connect]])
+
+      assert :ok = PaymentsTelemetry.connect(:refused, {:unexpected, "detail"})
+      assert :ok = PaymentsTelemetry.connect(:refused, :already_connected)
+
+      assert_received {[:tymeslot, :meeting_payments, :connect], ^ref, %{count: 1},
+                       %{stage: :refused, reason: :other}}
+
+      assert_received {[:tymeslot, :meeting_payments, :connect], ^ref, %{count: 1},
+                       %{stage: :refused, reason: :already_connected}}
+    end
+  end
 
   describe "emit_status_changed/3" do
     test "emits a telemetry event when from and to differ" do
@@ -34,10 +49,10 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_TEL_OK"
+          provider_checkout_id: "cs_TEL_OK"
         )
 
       TelemetryCapture.attach([PaymentsTelemetry.webhook_event() ++ [:stop]])
@@ -68,11 +83,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
           currency: "eur",
-          stripe_checkout_session_id: "cs_TEL_ANALYTICS"
+          provider_checkout_id: "cs_TEL_ANALYTICS"
         )
 
       ref =
@@ -114,11 +129,11 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :failed,
           currency: "usd",
-          stripe_checkout_session_id: "cs_TEL_RECOVERED"
+          provider_checkout_id: "cs_TEL_RECOVERED"
         )
 
       ref =
@@ -151,16 +166,52 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
       refute Map.has_key?(metadata, :amount)
     end
 
+    test "a payment in a currency outside the allowlist is reported as other" do
+      meeting = insert(:meeting, status: :awaiting_payment)
+
+      _bp =
+        insert(:booking_payment,
+          provider_account_id: "acct_TEL_HOST",
+          meeting: meeting,
+          status: :pending,
+          currency: "jpy",
+          provider_checkout_id: "cs_TEL_JPY"
+        )
+
+      ref =
+        TelemetryCapture.attach([[:tymeslot, :meeting_payments, :booking_payment, :succeeded]])
+
+      event = %{
+        "id" => "evt_TEL_JPY",
+        "account" => "acct_TEL_HOST",
+        "data" => %{
+          "object" => %{
+            "id" => "cs_TEL_JPY",
+            "client_reference_id" => meeting.id,
+            "payment_intent" => "pi_TEL_JPY",
+            "payment_status" => "paid",
+            "amount_total" => 5000,
+            "currency" => "jpy"
+          }
+        }
+      }
+
+      assert :ok = CheckoutSessionCompleted.handle(event)
+
+      assert_received {[:tymeslot, :meeting_payments, :booking_payment, :succeeded], ^ref,
+                       %{count: 1}, %{currency: "other", has_video: false}}
+    end
+
     test "emits :idempotent_replay processed metadata on a replay" do
       meeting = insert(:meeting, status: :awaiting_payment)
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :paid,
           paid_at: DateTime.utc_now(:second),
-          stripe_checkout_session_id: "cs_TEL_REPLAY",
+          provider_checkout_id: "cs_TEL_REPLAY",
           last_event_id: "evt_TEL_REPLAY"
         )
 
@@ -200,10 +251,10 @@ defmodule Tymeslot.MeetingPayments.TelemetryTest do
 
       _bp =
         insert(:booking_payment,
-          stripe_account_id: "acct_TEL_HOST",
+          provider_account_id: "acct_TEL_HOST",
           meeting: meeting,
           status: :pending,
-          stripe_checkout_session_id: "cs_STATUS"
+          provider_checkout_id: "cs_STATUS"
         )
 
       TelemetryCapture.attach([PaymentsTelemetry.status_changed_event()])

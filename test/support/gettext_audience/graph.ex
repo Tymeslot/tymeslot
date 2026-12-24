@@ -123,12 +123,14 @@ defmodule Tymeslot.GettextAudience.Graph do
   # module literals and called back through the behaviour. Their callbacks are
   # read from each behaviour's `@callback` declarations. Besides the booking
   # journey's own: the field validators a form picks by field type, the
-  # booking submitter the booking form picks, and the demo provider
-  # `Tymeslot.Demo` reads from config with `Tymeslot.Demo.NoOp` as default.
+  # booking submitter the booking form picks, the payment provider a checkout
+  # opens with, and the demo provider `Tymeslot.Demo` reads from config with
+  # `Tymeslot.Demo.NoOp` as default.
   @literal_behaviours [
     Tymeslot.Bookings.Submitter,
     Tymeslot.Demo.Behaviour,
     Tymeslot.Integrations.Calendar.CalendarBehaviour,
+    Tymeslot.MeetingPayments.Provider,
     Tymeslot.Security.FieldValidators.DefinitionValidator,
     Tymeslot.Security.FieldValidators.FieldValidator,
     Tymeslot.Security.RateLimiter.Limits.Area,
@@ -142,7 +144,10 @@ defmodule Tymeslot.GettextAudience.Graph do
   # the reason. `unclassified_literals/2` reports any app behaviour on neither
   # this map nor `@literal_behaviours`.
   @unfollowed_behaviours %{
+    Tymeslot.AbuseReports.PageLinkPolicy => "a page link policy answers a boolean, never text",
     Tymeslot.Branding.Policy => "a branding policy answers a boolean, never text",
+    Tymeslot.EmailSending.AccountProvider =>
+      "a connected account's OAuth details and mail API; its errors are atoms, never text",
     Tymeslot.Features.CheckerBehaviour =>
       "a feature-access check answers :ok or an error atom, never text",
     Tymeslot.Infrastructure.ExpectedJobOutcome =>

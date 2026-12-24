@@ -18,8 +18,14 @@ defmodule Tymeslot.Mailer.SMTPResultTest do
     end
   end
 
+  test "a recipient the adapter refused to send to is a permanent failure" do
+    assert SMTPResult.permanent_rejection?(:invalid_recipient)
+    assert SMTPResult.classify(:invalid_recipient) == :recipient_rejected
+  end
+
   test "sender, relay and temporary failures remain retryable" do
     reasons = [
+      {:invalid_address, "sender@example.com\r\nsecret"},
       {:send, {:permanent_failure, ~c"relay", "553 5.7.1 Sender not permitted secret"}},
       {:send, {:permanent_failure, ~c"relay", "550 Rejected secret"}},
       {:send, {:permanent_failure, ~c"relay", "550 5.1.11 Unrecognized status secret"}},

@@ -284,9 +284,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.IcsImport do
     end
   end
 
+  # Every plan parses the whole file, so each one counts towards the limit.
+  defp plan_file(socket, opts) do
+    case RateLimiter.check(:calendar_ics_read, socket.assigns.current_user.id) do
+      :ok -> start_plan(socket, opts)
+      _refused -> to_choose(socket, %{error: IcsImportFlow.start_error(:rate_limited)})
+    end
+  end
+
   # Only the file is read in `read/1`; parsing a large one takes seconds, so
   # it is planned in an async task and `async/3` takes the result.
-  defp plan_file(%{assigns: %{ics_import: %{content: content}}} = socket, opts) do
+  defp start_plan(%{assigns: %{ics_import: %{content: content}}} = socket, opts) do
     timezone = socket.assigns.timezone
     # A later file of the same name must not take this one's plan.
     ref = make_ref()

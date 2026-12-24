@@ -7,7 +7,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   link was issued, applies the changes to the local cache (upserts changed
   events, deletes removed ones, reconciles bookings), persists the new delta
   link returned by the API, and broadcasts the cache update so connected
-  dashboards refresh.
+  dashboards refresh. A booking whose event was removed is left to
+  `Outlook.MissingBookings`, which first looks for the event elsewhere.
 
   The bootstrap path (no delta link present yet) is handled by the sync
   cycle via `GraphSubscription.bootstrap_sync/2` — this module is the
@@ -26,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   alias Tymeslot.Integrations.Calendar.Outlook.Paging
   alias Tymeslot.Integrations.Calendar.Outlook.Provider, as: OutlookProvider
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
@@ -120,6 +122,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   defp obsolete_delta_link?(url) when is_binary(url), do: String.contains?(url, "/events/delta")
 
   defp handle_fetch_result({:ok, {:ok, events, new_delta_link}}, {integration, feed}, read_at) do
+    # The subscription watches the default calendar alone.
+    if feed == :default,
+      do: PushSilence.observe(integration, Enum.map(events, & &1["lastModifiedDateTime"]))
+
     apply_delta({integration, feed}, events, new_delta_link, read_at)
   end
 
@@ -207,21 +213,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
     {calendar_events, master_reads} =
       read_changed({integration, feed}, changed, Enum.map(events, & &1["id"]), read_at)
 
-    removed_uids = remove(integration, feed, removal_refs(removed))
-
-    :ok =
-      SeriesRules.refresh(integration.id, calendar_events, SeriesMaster.reader(integration),
-        changed: true,
-        already_read: master_reads
-      )
-
     # Writes through `Sync.upsert_cache/2` rather than straight to the queries
     # module so this path gets ownership flagging like every other. A booking
     # Tymeslot wrote to an Outlook calendar carries a bare UUID uid, which the
     # payload-level `tymeslot_origin?/1` check cannot recognise, so without
     # this the delta sweep cached every one of them as server-owned. Only the
     # copies whose rows this feed stands for are written (`FeedHoldings`).
-    with {:ok, written} <- FeedHoldings.write(integration, feed, calendar_events),
+    #
+    # The link is stored last, since the delta reports a removal only once:
+    # one that failed to apply, or whose booking could not be handed to
+    # `Outlook.MissingBookings`, has to be read again.
+    with {:ok, removed_uids} <- remove(integration, feed, removal_refs(removed)),
+         :ok <- refresh_series_rules(integration, calendar_events, master_reads),
+         {:ok, written} <- FeedHoldings.write(integration, feed, calendar_events),
          :ok <- reconcile_and_announce(integration, written, removed_uids),
          :ok <- persist_delta_link({integration, feed}, new_delta_link) do
       :ok
@@ -236,6 +240,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
         # for the next sweep, so it stays alertable.
         failed(feed, :hard, {:error, reason})
     end
+  end
+
+  defp refresh_series_rules(integration, calendar_events, master_reads) do
+    SeriesRules.refresh(integration.id, calendar_events, SeriesMaster.reader(integration),
+      changed: true,
+      already_read: master_reads
+    )
   end
 
   # The changed events as this feed's calendar holds them, with the stubs an
@@ -272,10 +283,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
   # A removal frees time whether or not a row stood for it: the booking page
   # reads the calendars live, and its availability is cached too.
   defp remove(integration, feed, refs) do
-    case FeedHoldings.remove(integration, feed, refs) do
-      [] -> Enum.map(refs, &(&1.uid || &1.provider_event_id))
-      changed -> changed
-    end
+    with {:ok, []} <- FeedHoldings.remove(integration, feed, refs),
+         do: {:ok, Enum.map(refs, &(&1.uid || &1.provider_event_id))}
   end
 
   defp removal_refs(removed) do
@@ -284,8 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
         do: %{provider_event_id: event["id"], uid: event["iCalUId"]}
   end
 
-  # `FeedHoldings.remove/3` has already reconciled the meetings; the freed
-  # times still have to reach availability and the open grids.
+  # The freed times have to reach availability and the open grids.
   defp announce_removed(_integration, []), do: :ok
 
   defp announce_removed(integration, removed_uids) do

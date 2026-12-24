@@ -13,6 +13,10 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   A publisher that is unreachable or failing through every attempt ends in a
   discard rather than a failure, so its outage does not raise an admin alert;
   see `give_up_or_retry/2`.
+
+  A feed whose turn to be parsed did not come (`:busy`, this node's own load)
+  is snoozed: neither the publisher nor the owner is at fault, so nothing is
+  recorded against the integration unless the wait runs out.
   """
 
   use Oban.Worker,
@@ -20,7 +24,8 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
     max_attempts: 5,
     unique: [
       # Longer than the whole retry ladder (`backoff/1`) with every fetch
-      # timing out, so the next sweep folds into a refresh still retrying.
+      # timing out, and the snoozes of a busy node besides, so the next sweep
+      # folds into a refresh still retrying.
       period: 1800,
       keys: [:calendar_integration_id],
       states: [:available, :scheduled, :executing, :retryable, :suspended]
@@ -59,6 +64,10 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   @blocked_url "Subscription URL blocked by SSRF protection"
   @transient "Calendar feed unavailable; the next scheduled sweep will retry"
 
+  @busy_snooze_seconds 60
+  # With the half minute each run waits for its turn, about ten minutes.
+  @max_busy_snoozes 8
+
   # The statuses below 500 that also mean "try again later".
   @retry_later_statuses [408, 425, 429]
 
@@ -75,10 +84,17 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   def backoff(%Oban.Job{attempt: attempt}), do: Backoff.ladder(attempt, [30, 90, 240, 480])
 
   @impl Oban.Worker
-  def perform(%Oban.Job{} = job), do: CalendarSyncJob.run(job, &sync(&1, job))
+  def perform(%Oban.Job{} = job) do
+    CalendarSyncJob.run(job, &sync(&1, job),
+      max_snoozes: @max_busy_snoozes,
+      exhausted_reason: "Too busy with other large calendars to read this feed"
+    )
+  end
 
   defp sync(integration, job) do
-    case SyncCycle.run(integration) do
+    # A requested refresh (`enqueue/1`) reads the feed in full: its owner asks
+    # because something looks missing.
+    case SyncCycle.run(integration, full: is_map_key(job.args, "requested_at")) do
       :ok ->
         :ok
 
@@ -97,6 +113,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
       {:error, {:blocked, _reason} = blocked} ->
         CalendarIntegrationQueries.mark_sync_error(integration, Feed.sync_error_message(blocked))
         {:discard, @blocked_url}
+
+      {:error, :busy} ->
+        {:snooze, @busy_snooze_seconds}
 
       {:error, reason} ->
         record_failure(integration, reason)

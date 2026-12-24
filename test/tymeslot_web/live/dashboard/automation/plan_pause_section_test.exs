@@ -43,6 +43,7 @@ defmodule TymeslotWeb.Dashboard.Automation.PlanPauseSectionTest do
         custom_questions_allowed: true,
         group_bookings_allowed: true,
         recurring_bookings_allowed: true,
+        booking_redirect_allowed: true,
         analytics_allowed: true,
         meeting_payments: false
       ]

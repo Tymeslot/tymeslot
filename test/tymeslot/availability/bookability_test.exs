@@ -193,7 +193,8 @@ defmodule Tymeslot.Availability.BookabilityTest do
     end
 
     test "stays when the event only ages out of the cache", ctx do
-      assert IntegrationCacheQueries.prune_ended_before(~U[2027-06-01 00:00:00Z]) == 2
+      assert IntegrationCacheQueries.prune_ended_before(~U[2027-06-01 00:00:00Z]) ==
+               %{ctx.integration.id => 2}
 
       assert map_size(Bookability.for_user(ctx.user.id)) == 2
     end

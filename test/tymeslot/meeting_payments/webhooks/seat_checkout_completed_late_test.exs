@@ -18,8 +18,8 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
   import Tymeslot.SeatCheckoutTestHelpers
   import Tymeslot.StripeConnectTestHelpers, only: [enable_meeting_payments: 1]
 
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.RefundSchema
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantQueries
@@ -90,6 +90,30 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
       assert Repo.reload!(payment).status == :paid
       assert [_one] = refunds_for(payment)
       assert Repo.aggregate(MeetingSchema, :count) == 1
+    end
+
+    test "on a date sold only with its package since is refunded once", ctx do
+      package =
+        insert(:meeting_type,
+          user: ctx.user,
+          max_participants: 4,
+          fixed_dates: true,
+          series_mode: :package,
+          payment_required: true,
+          price_cents: seat_price()
+        )
+
+      session = slot(ctx, status: :confirmed, planned: true, meeting_type_ref: package)
+      {hold, payment} = lapsed_seat(ctx, session, "late@example.com")
+
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_package", payment))
+      assert :ok = CheckoutSessionCompleted.handle(completed_event("evt_package_again", payment))
+
+      assert %{status: :paid, participant_id: nil} = Repo.reload!(payment)
+      assert [%{amount_cents: amount}] = refunds_for(payment)
+      assert amount == payment.amount_cents
+      assert SeatHolds.get(hold.id).status == :released
+      assert ParticipantQueries.list_live_for_meeting(session.id) == []
     end
 
     test "whose type was deleted is refunded", ctx do
@@ -192,7 +216,7 @@ defmodule Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompletedLateTest do
       held_seat(ctx, session, [email: "payer@example.com", start_time: session.start_time],
         attendee_name: "Pat Payer",
         attendee_email: "payer@example.com",
-        stripe_charge_id: "ch_MOVED"
+        provider_charge_id: "ch_MOVED"
       )
 
     StripeStub.stub(:expire_checkout_session, StripeFixtures.object("checkout_session_expired"))

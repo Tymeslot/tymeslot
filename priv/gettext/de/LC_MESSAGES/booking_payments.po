@@ -149,13 +149,6 @@ msgstr[1] "Die Zahlung wurde nicht rechtzeitig abgeschlossen, daher wurden die f
 
 #: lib/tymeslot_web/themes/shared/payment_return_components.ex
 #, elixir-autogen, elixir-format
-msgid "Your payment arrived after the seat held for you was released, and the session had no room left. Your payment is being refunded."
-msgid_plural "Your payment arrived after the seats held for you were released, and the session had no room left. Your payment is being refunded."
-msgstr[0] "Ihre Zahlung ist erst eingegangen, nachdem der für Sie reservierte Platz freigegeben wurde, und der Termin war bereits ausgebucht. Ihre Zahlung wird erstattet."
-msgstr[1] "Ihre Zahlung ist erst eingegangen, nachdem die für Sie reservierten Plätze freigegeben wurden, und der Termin war bereits ausgebucht. Ihre Zahlung wird erstattet."
-
-#: lib/tymeslot_web/themes/shared/payment_return_components.ex
-#, elixir-autogen, elixir-format
 msgid "Your seat was released"
 msgid_plural "Your seats were released"
 msgstr[0] "Ihr Platz wurde freigegeben"
@@ -174,3 +167,47 @@ msgid "This session was moved to another time, so the seat held for you was rele
 msgid_plural "This session was moved to another time, so the seats held for you were released. You can return and book again."
 msgstr[0] "Dieser Termin wurde auf einen anderen Zeitpunkt verschoben, daher wurde der für Sie reservierte Platz freigegeben. Sie können zurückkehren und erneut buchen."
 msgstr[1] "Dieser Termin wurde auf einen anderen Zeitpunkt verschoben, daher wurden die für Sie reservierten Plätze freigegeben. Sie können zurückkehren und erneut buchen."
+
+#: lib/tymeslot/meeting_payments/checkout_sessions.ex
+#, elixir-autogen, elixir-format
+msgid "%{name}, %{count} date"
+msgid_plural "%{name}, %{count} dates"
+msgstr[0] "%{name}, %{count} Termin"
+msgstr[1] "%{name}, %{count} Termine"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved before your payment arrived, so the dates held for you were released. Your payment is being refunded."
+msgstr "Ein Termin dieses Terminpakets wurde verschoben, bevor Ihre Zahlung eingegangen ist, daher wurden die für Sie reservierten Termine freigegeben. Ihre Zahlung wird erstattet."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "A date of this package was moved, so the dates held for you were released. You can return and book again."
+msgstr "Ein Termin dieses Terminpakets wurde verschoben, daher wurden die für Sie reservierten Termine freigegeben. Sie können zurückkehren und erneut buchen."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Thank you, your package of %{count} date is confirmed."
+msgid_plural "Thank you, your package of %{count} dates is confirmed."
+msgstr[0] "Vielen Dank, Ihr Terminpaket aus %{count} Termin ist bestätigt."
+msgstr[1] "Vielen Dank, Ihr Terminpaket aus %{count} Terminen ist bestätigt."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "The payment wasn't completed in time, so the dates held for you were released. You can return and book again."
+msgstr "Die Zahlung wurde nicht rechtzeitig abgeschlossen, daher wurden die für Sie reservierten Termine freigegeben. Sie können zurückkehren und erneut buchen."
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Times in %{zone}"
+msgstr "Zeiten in %{zone}"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your package is no longer reserved"
+msgstr "Ihr Terminpaket ist nicht mehr reserviert"
+
+#: lib/tymeslot_web/themes/shared/payment_return_components.ex
+#, elixir-autogen, elixir-format
+msgid "Your payment arrived too late to confirm this booking. It is being refunded."
+msgstr "Ihre Zahlung ist zu spät eingegangen, daher konnte diese Buchung nicht mehr bestätigt werden. Ihre Zahlung wird erstattet."

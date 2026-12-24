@@ -10,6 +10,7 @@ defmodule Tymeslot.Workers.ReauthOutcomeTest do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Repo
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.ReauthOutcome
 
@@ -73,12 +74,17 @@ defmodule Tymeslot.Workers.ReauthOutcomeTest do
     end
   end
 
-  describe "flag_for_reconnection/3" do
+  describe "flag_for_reconnection/4" do
     test "flags the integration with the message, emails its owner and discards with the reason" do
       user = insert(:user)
       integration = insert(:calendar_integration, user: user, needs_reauth: false)
 
-      assert ReauthOutcome.flag_for_reconnection(integration, "Pick a calendar.", "calendar gone") ==
+      assert ReauthOutcome.flag_for_reconnection(
+               integration,
+               "Pick a calendar.",
+               "calendar gone",
+               :calendar_gone
+             ) ==
                {:discard, "calendar gone"}
 
       reloaded = Repo.reload!(integration)
@@ -96,12 +102,43 @@ defmodule Tymeslot.Workers.ReauthOutcomeTest do
       )
     end
 
+    test "counts a new flag under the cause it was given, and a re-flag not at all" do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reauth_required]])
+      integration = insert(:calendar_integration, provider: "caldav", needs_reauth: false)
+
+      assert {:discard, "calendar gone"} =
+               ReauthOutcome.flag_for_reconnection(
+                 integration,
+                 "Pick a calendar.",
+                 "calendar gone",
+                 :no_calendar
+               )
+
+      assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :caldav, cause: :no_calendar}}
+
+      assert {:discard, "calendar gone"} =
+               ReauthOutcome.flag_for_reconnection(
+                 integration,
+                 "Pick a calendar.",
+                 "calendar gone",
+                 :no_calendar
+               )
+
+      refute_received {[:tymeslot, :integration, :reauth_required], ^ref, _, _}
+    end
+
     # Only the false → true transition is news; the sync workers can re-flag.
     test "does not email again for an integration already flagged" do
       integration = insert(:calendar_integration, needs_reauth: true, sync_error: "Old reason.")
 
       assert {:discard, "still gone"} =
-               ReauthOutcome.flag_for_reconnection(integration, "New reason.", "still gone")
+               ReauthOutcome.flag_for_reconnection(
+                 integration,
+                 "New reason.",
+                 "still gone",
+                 :calendar_gone
+               )
 
       assert Repo.reload!(integration).sync_error == "New reason."
       refute_enqueued(worker: EmailWorker)
@@ -111,7 +148,12 @@ defmodule Tymeslot.Workers.ReauthOutcomeTest do
       integration = insert(:calendar_integration)
       Repo.delete!(integration)
 
-      assert ReauthOutcome.flag_for_reconnection(integration, "Pick a calendar.", "calendar gone") ==
+      assert ReauthOutcome.flag_for_reconnection(
+               integration,
+               "Pick a calendar.",
+               "calendar gone",
+               :calendar_gone
+             ) ==
                {:discard, "Integration no longer exists"}
     end
 
@@ -119,7 +161,12 @@ defmodule Tymeslot.Workers.ReauthOutcomeTest do
       integration = insert(:calendar_integration, needs_reauth: false)
       JobRefusal.refuse_inserts(JobRefusal.worker(EmailWorker))
 
-      assert ReauthOutcome.flag_for_reconnection(integration, "Pick a calendar.", "calendar gone") ==
+      assert ReauthOutcome.flag_for_reconnection(
+               integration,
+               "Pick a calendar.",
+               "calendar gone",
+               :calendar_gone
+             ) ==
                {:error, "Failed to flag integration: calendar gone"}
 
       refute Repo.reload!(integration).needs_reauth

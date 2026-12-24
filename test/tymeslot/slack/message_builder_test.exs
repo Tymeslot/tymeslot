@@ -68,6 +68,54 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
     end
   end
 
+  describe "build_blocks/4 for a series and for a package" do
+    @booked Map.put(@meeting, :meeting_type, "Pottery course")
+
+    test "a series counts its sessions" do
+      series = %{"mode" => "recurring", "count" => 4}
+
+      assert {"New series booked",
+              "*John Smith* booked 4 sessions of *Pottery course*, starting " <> _when} =
+               headline("meeting.series_created", series)
+
+      assert headline("meeting.series_cancelled", series) ==
+               {"Series cancelled",
+                "*John Smith*'s 4 remaining sessions of *Pottery course* were cancelled"}
+
+      last = Map.put(series, "sessions", [%{"position" => 4}])
+
+      assert headline("meeting.series_cancelled", last) ==
+               {"Series cancelled",
+                "*John Smith*'s last remaining session of *Pottery course* was cancelled"}
+    end
+
+    test "a package is its dates, never a series or sessions" do
+      package = %{"mode" => "package", "count" => 4}
+
+      assert {"New package booked",
+              "*John Smith* booked a package of 4 dates of *Pottery course*, starting " <> _when} =
+               headline("meeting.series_created", package)
+
+      assert headline("meeting.series_cancelled", package) ==
+               {"Package cancelled",
+                "*John Smith*'s 4 remaining dates of *Pottery course* were cancelled"}
+
+      last = Map.put(package, "sessions", [%{"position" => 4}])
+
+      assert headline("meeting.series_cancelled", last) ==
+               {"Package cancelled",
+                "*John Smith*'s last remaining date of *Pottery course* was cancelled"}
+    end
+  end
+
+  # The header and the first line of an event's message.
+  defp headline(event, series) do
+    [%{"text" => %{"text" => header}}, %{"text" => %{"text" => line}} | _rest] =
+      MessageBuilder.build_blocks(event, @booked, @timezone, series)
+
+    {header, line}
+  end
+
   describe "build_blocks/3 — a meeting the host manages" do
     # Without a main participant, its first guest fills the attendee fields
     # under their address for a name; the host arranged it, nobody booked it.
@@ -92,6 +140,71 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
         MessageBuilder.build_blocks("meeting.created", meeting, @timezone)
 
       assert summary =~ "With Ada Lovelace (guest@example.com)"
+    end
+  end
+
+  describe "build_blocks/5: who cancelled or moved it" do
+    test "names the attendee, the host or the host's calendar" do
+      for {event_type, verb} <- [
+            {"meeting.cancelled", "Cancelled"},
+            {"meeting.series_cancelled", "Cancelled"},
+            {"meeting.rescheduled", "Moved"}
+          ],
+          {actor, who} <- [
+            attendee: " by *John Smith*.",
+            host: " by the host.",
+            calendar: " in the host's calendar."
+          ] do
+        blocks = MessageBuilder.build_blocks(event_type, @meeting, @timezone, nil, actor)
+        assert Jason.encode!(blocks) =~ verb <> who
+      end
+    end
+
+    test "says only what happened when nobody in particular did it" do
+      cancelled = MessageBuilder.build_blocks("meeting.cancelled", @meeting, @timezone)
+      moved = MessageBuilder.build_blocks("meeting.rescheduled", @meeting, @timezone)
+
+      assert Jason.encode!(cancelled) =~ "Cancelled.\\n"
+      refute Jason.encode!(moved) =~ "Moved"
+    end
+  end
+
+  describe "build_blocks/3: which booking an ended one was" do
+    # Two bookings by the same person share a title.
+    for event <- ["meeting.cancelled", "meeting.declined", "meeting.request_expired"] do
+      test "#{event} shows the time and links the booking" do
+        meeting = Map.put(@meeting, :meeting_url, "https://video.example.com/room")
+        blocks = MessageBuilder.build_blocks(unquote(event), meeting, @timezone)
+
+        assert Enum.map(blocks, & &1["type"]) ==
+                 ["header", "section", "divider", "section", "section", "actions"]
+
+        assert %{"fields" => [%{"text" => time}, %{"text" => "*Duration*\n30 min"}]} =
+                 Enum.at(blocks, 3)
+
+        assert time =~ "10 Mar 2026"
+        assert time =~ "14:00"
+        assert linked_booking(blocks) =~ @meeting.id
+        refute Jason.encode!(blocks) =~ "video.example.com"
+      end
+    end
+
+    for event <- [
+          "meeting.series_cancelled",
+          "meeting.series_declined",
+          "meeting.series_request_expired"
+        ] do
+      test "#{event} links the series' first booking" do
+        series = %{"count" => 3}
+        blocks = MessageBuilder.build_blocks(unquote(event), @meeting, @timezone, series)
+
+        assert linked_booking(blocks) =~ @meeting.id
+      end
+    end
+
+    defp linked_booking(blocks) do
+      assert %{"type" => "actions", "elements" => [%{"url" => url}]} = List.last(blocks)
+      url
     end
   end
 
@@ -168,7 +281,9 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
                %{"type" => "header", "text" => %{"text" => "Booking request declined"}},
                %{"type" => "section"},
                %{"type" => "divider"},
-               %{"type" => "section"}
+               %{"type" => "section"},
+               %{"type" => "section"},
+               %{"type" => "actions"}
              ] = Enum.map(blocks, &Map.take(&1, ["type", "text"]))
 
       json = Jason.encode!(blocks)
@@ -201,7 +316,9 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
                %{"type" => "header", "text" => %{"text" => "Booking request expired"}},
                %{"type" => "section"},
                %{"type" => "divider"},
-               %{"type" => "section"}
+               %{"type" => "section"},
+               %{"type" => "section"},
+               %{"type" => "actions"}
              ] = Enum.map(blocks, &Map.take(&1, ["type", "text"]))
 
       json = Jason.encode!(blocks)
@@ -263,6 +380,17 @@ defmodule Tymeslot.Slack.MessageBuilderTest do
         assert "*Company*\nAcme Ltd" in texts
         assert "*Topic*\nPricing &lt;now&gt;" in texts
       end
+    end
+
+    test "says how many people a booking made for a number is for" do
+      texts = fn meeting ->
+        "meeting.created"
+        |> MessageBuilder.build_blocks(meeting, @timezone)
+        |> block_texts()
+      end
+
+      assert "*People*\n4" in texts.(Map.put(@meeting, :unnamed_guests, 3))
+      refute Enum.any?(texts.(Map.put(@meeting, :unnamed_guests, 0)), &(&1 =~ "*People*"))
     end
 
     test "a cancellation leaves them out" do

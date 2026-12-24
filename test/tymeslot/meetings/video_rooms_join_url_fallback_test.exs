@@ -21,6 +21,7 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
   import Tymeslot.Factory
 
   alias Tymeslot.AppEnv
+  alias Tymeslot.Integrations.Video
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.VideoRooms
   alias Tymeslot.Repo
@@ -113,6 +114,26 @@ defmodule Tymeslot.Meetings.VideoRoomsJoinUrlFallbackTest do
 
       refute_enqueued(worker: VideoSyncWorker)
       refute_enqueued(worker: CalendarEventWorker)
+    end
+  end
+
+  describe "a MiroTalk server that makes the room but refuses the join link" do
+    test "the booking keeps the room's own address for both people" do
+      with_scoped_config(:tymeslot, :video_module, Video)
+      room_url = "https://mirotalk.example.com/join/a1b2c3d4e5f67890"
+      meeting = build_mirotalk_scenario()
+
+      stub(Tymeslot.HTTPClientMock, :post, fn url, _body, _headers, _opts ->
+        if String.ends_with?(url, "/api/v1/join"),
+          do: {:ok, %Req.Response{status: 500, body: "Error"}},
+          else: {:ok, %Req.Response{status: 200, body: Jason.encode!(%{"meeting" => room_url})}}
+      end)
+
+      assert {:ok, %MeetingSchema{}} = VideoRooms.add_video_room_to_meeting(meeting.id)
+
+      attached = Repo.get(MeetingSchema, meeting.id)
+      assert attached.organizer_video_url == room_url
+      assert attached.attendee_video_url == room_url
     end
   end
 

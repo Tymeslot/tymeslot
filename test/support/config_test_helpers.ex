@@ -96,7 +96,7 @@ defmodule Tymeslot.ConfigTestHelpers do
 
   # Keys named after a module that only code under `lib/` reads, through
   # `Tymeslot.AppEnv`, so a scoped override reaches every reader.
-  @scopable_module_keys [Tymeslot.Security.SubmitTiming]
+  @scopable_module_keys [Tymeslot.Security.Password, Tymeslot.Security.SubmitTiming]
 
   @doc """
   Temporarily sets one or more config values for the current test.

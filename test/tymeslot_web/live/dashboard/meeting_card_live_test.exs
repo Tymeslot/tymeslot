@@ -37,6 +37,31 @@ defmodule TymeslotWeb.Dashboard.MeetingCardLiveTest do
     assert has_element?(view, ~s([data-testid="meeting-type"]), "Discovery call")
   end
 
+  test "says how many people a one-to-one booking is for, when guests came as a number", %{
+    conn: conn,
+    user: user
+  } do
+    insert(:meeting,
+      organizer_user: user,
+      organizer_email: user.email,
+      attendee_name: "Ada Lovelace",
+      unnamed_guests: 3
+    )
+
+    insert(:meeting,
+      organizer_user: user,
+      organizer_email: user.email,
+      attendee_name: "Grace Hopper",
+      start_time: DateTime.add(DateTime.utc_now(), 3, :day),
+      end_time: DateTime.add(DateTime.utc_now(), 3 * 24 * 60 + 30, :minute)
+    )
+
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meetings")
+
+    # Only the booking with companions gets a tile.
+    assert view |> element(~s([data-testid="meeting-people"])) |> render() =~ "4 people"
+  end
+
   test "shows where the meeting takes place, and no location tile without one", %{
     conn: conn,
     user: user

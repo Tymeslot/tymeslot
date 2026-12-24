@@ -737,3 +737,53 @@ msgstr "Ora gli utenti possono inviare le email di prenotazione dal proprio serv
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Colore d'accento usato in tutte le email transazionali: pulsanti, link, banner di conferma e sfondi dei badge. Le tonalità più scure e più chiare della famiglia derivano da questo colore. Ambra e rosso non vengono modificati: segnalano «richiede attenzione» e «annullato», e ricolorarli farebbe sembrare un annullamento una conferma. Quando un organizzatore sceglie un colore personalizzato per la propria pagina di prenotazione, le sue email di prenotazione usano invece quel colore. Lascia vuoto per il turchese predefinito."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Microsoft account"
+msgstr "Consenti agli utenti di inviare email tramite il proprio account Microsoft"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
+msgstr "Gli utenti possono collegare un account Outlook.com o Microsoft 365 anziché inserire i dati SMTP. Usa l'app Microsoft configurata per i calendari, che richiede prima l'autorizzazione Mail.Send e l'indirizzo di reindirizzamento /auth/outlook/sending/callback. Se l'app non è configurata, l'opzione non viene proposta agli utenti."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Microsoft account."
+msgstr "Gli utenti non possono più inviare email tramite un account Microsoft."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Microsoft account for sending."
+msgstr "Ora gli utenti possono collegare un account Microsoft per l'invio."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Errori"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Metriche"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Google account"
+msgstr "Consenti agli utenti di inviare email tramite il proprio account Google"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect a Gmail or Google Workspace account instead of entering SMTP details. Uses the Google app set up for calendars, which first needs the Gmail API, the gmail.send permission and the redirect address /auth/google/sending/callback. Until Google has verified the app for that permission, people outside your organisation see a warning before they can connect. Without the app configured, users are not offered it."
+msgstr "Gli utenti possono collegare un account Gmail o Google Workspace anziché inserire i dati SMTP. Usa l'app Google configurata per i calendari, che richiede prima la Gmail API, l'autorizzazione gmail.send e l'indirizzo di reindirizzamento /auth/google/sending/callback. Finché Google non ha verificato l'app per quell'autorizzazione, chi non fa parte della tua organizzazione vede un avviso prima di poter effettuare il collegamento. Se l'app non è configurata, l'opzione non viene proposta agli utenti."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Google account."
+msgstr "Gli utenti non possono più inviare email tramite un account Google."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Google account for sending."
+msgstr "Ora gli utenti possono collegare un account Google per l'invio."

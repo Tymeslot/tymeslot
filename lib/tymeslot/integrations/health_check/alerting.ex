@@ -93,8 +93,6 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
   alias Tymeslot.Integrations.HealthCheck.AvailabilityRefusalQueries
   alias Tymeslot.Repo
 
-  @unavailable_reasons [:some_calendars_unavailable, :all_calendars_unavailable]
-
   @defaults [
     window_hours: 1,
     refusals_per_user: 5,
@@ -126,13 +124,13 @@ defmodule Tymeslot.Integrations.HealthCheck.Alerting do
   Returns `result` unchanged, first recording a refusal for `user_id` when it
   says the organiser's calendars could not all be read.
 
-  Wraps the availability path's fetch results. Recording never fails the
-  caller: a refusal that cannot be written is logged and dropped, because the
-  visitor's page matters more than the operator's count.
+  Wraps the availability path's fetch results, where every error, a timeout or
+  a crashed fetch included, left the guest with nothing to book. Recording
+  never fails the caller: a refusal that cannot be written is logged and
+  dropped, because the visitor's page matters more than the operator's count.
   """
   @spec track_availability(result, pos_integer() | nil) :: result when result: term()
-  def track_availability({:error, reason} = result, user_id)
-      when reason in @unavailable_reasons and is_integer(user_id) do
+  def track_availability({:error, _reason} = result, user_id) when is_integer(user_id) do
     record_refusal(user_id)
     result
   end

@@ -189,8 +189,9 @@ defmodule Tymeslot.Integrations.HealthCheck do
   a green badge and no alert.
 
   Feeding the failure into the same pipeline the probe uses means a streak of
-  them raises the badge, the 48-hour notification and the auto-pause sweep,
-  without touching the deliberate decision that a single failed cycle is not
+  them raises the badge and the 48-hour notification, and for a calendar whose
+  availability is read from what the sync stores, the auto-pause too
+  (`HealthCheck.AutoPause`), without touching the deliberate decision that a single failed cycle is not
   worth retrying to exhaustion or paging an operator over. The streak is
   cleared by the successful sync that follows, via
   `mark_synced_successfully/2`.
@@ -227,6 +228,16 @@ defmodule Tymeslot.Integrations.HealthCheck do
 
         :ok
 
+      # Paused by the system: what a probe finds changes nothing until the
+      # owner acts.
+      {:ok, %{paused_by_system_at: %DateTime{}}} ->
+        Logger.debug("Skipping health check for integration paused by the system",
+          type: type,
+          integration_id: id
+        )
+
+        :ok
+
       {:ok, integration} ->
         # Step 2: Use Assessor to test the integration
         {check_result, _duration} = Assessor.assess(type, integration)
@@ -239,6 +250,17 @@ defmodule Tymeslot.Integrations.HealthCheck do
             # a probe that failed: never touch health state, backoff, or
             # failure counters for it.
             Logger.info("Skipping health state update for rate-limited probe",
+              type: type,
+              integration_id: id
+            )
+
+            :ok
+
+          {:error, :circuit_open} ->
+            # The breaker refused the probe because the server had already been
+            # failing. Nothing was sent, so nothing was learnt about this
+            # integration; the next sweep checks it again.
+            Logger.info("Skipping health state update for a probe the circuit breaker refused",
               type: type,
               integration_id: id
             )
@@ -259,7 +281,7 @@ defmodule Tymeslot.Integrations.HealthCheck do
   end
 
   # Steps 1, 3-8 of the orchestration flow described in the moduledoc, run
-  # for every check result except a rate-limited refusal (see
+  # for every check result except a probe that was never sent (see
   # `orchestrate_health_check/2`).
   @spec update_health_state(integration_type(), integer(), map(), {:ok, any()} | {:error, any()}) ::
           :ok | {:error, any()}

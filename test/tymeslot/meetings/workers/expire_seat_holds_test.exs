@@ -73,7 +73,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
               seats: 1,
               amount_cents: 2500,
               host_user_id: ctx.user.id,
-              stripe_account_id: @account
+              provider_account_id: @account
             ],
             payment_attrs
           )
@@ -91,7 +91,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "an overdue hold whose session expired is released", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: "cs_sweep_expired")
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_expired")
     stripe_reports(%{"status" => "expired", "payment_status" => "unpaid"})
 
     assert {:ok, %{reconciled: 1}} = perform_job(ExpireSeatHolds, %{})
@@ -102,7 +102,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "an overdue hold whose session was paid is converted", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: "cs_sweep_paid")
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_paid")
 
     stripe_reports(%{
       "status" => "complete",
@@ -122,7 +122,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "an overdue hold with no session is released as failed", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: nil)
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: nil)
 
     assert {:ok, %{released: 1}} = perform_job(ExpireSeatHolds, %{})
 
@@ -139,7 +139,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "a session Stripe still reports open is left for a later run", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: "cs_sweep_open")
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_open")
     stripe_reports(%{"status" => "open", "payment_status" => "unpaid"})
 
     assert {:ok, %{skipped: 1}} = perform_job(ExpireSeatHolds, %{})
@@ -148,7 +148,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "a session Stripe cannot be asked about is counted as an error and left held", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: "cs_sweep_unreadable")
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_unreadable")
     StripeStub.stub(:retrieve_checkout_session, {:error_fixture, "api_error"})
 
     capture_log(fn ->
@@ -162,7 +162,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   # An asynchronous payment method (a bank debit) completes the session
   # before the money arrives; the hold waits for the payment's own outcome.
   test "a completed session still awaiting its asynchronous payment is skipped", ctx do
-    {hold, payment} = overdue_hold(ctx, 10, stripe_checkout_session_id: "cs_sweep_async")
+    {hold, payment} = overdue_hold(ctx, 10, provider_checkout_id: "cs_sweep_async")
 
     stripe_reports(%{
       "status" => "complete",
@@ -179,7 +179,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   end
 
   test "a hold inside its grace period is left alone", ctx do
-    {hold, _payment} = overdue_hold(ctx, 2, stripe_checkout_session_id: "cs_sweep_grace")
+    {hold, _payment} = overdue_hold(ctx, 2, provider_checkout_id: "cs_sweep_grace")
 
     assert {:ok, %{released: 0, reconciled: 0, skipped: 0, errors: 0}} =
              perform_job(ExpireSeatHolds, %{})
@@ -189,7 +189,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
 
   test "a hold still held beside a paid payment is reported, never released", ctx do
     {hold, payment} =
-      overdue_hold(ctx, 10, status: :paid, stripe_checkout_session_id: "cs_sweep_paid_held")
+      overdue_hold(ctx, 10, status: :paid, provider_checkout_id: "cs_sweep_paid_held")
 
     Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
 
@@ -210,7 +210,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
   # booked, rather than the hold reported as broken.
   test "a hold whose payment was disputed before its completion is reconciled", ctx do
     {hold, payment} =
-      overdue_hold(ctx, 10, status: :disputed, stripe_checkout_session_id: "cs_sweep_disputed")
+      overdue_hold(ctx, 10, status: :disputed, provider_checkout_id: "cs_sweep_disputed")
 
     stripe_reports(%{
       "status" => "complete",
@@ -231,7 +231,7 @@ defmodule Tymeslot.Meetings.Workers.ExpireSeatHoldsTest do
 
   test "a hold left open goes behind the holds a sweep has not looked at", ctx do
     long_ago = DateTime.add(DateTime.utc_now(:second), -3600, :second)
-    {open, _payment} = overdue_hold(ctx, 20, stripe_checkout_session_id: "cs_sweep_still_open")
+    {open, _payment} = overdue_hold(ctx, 20, provider_checkout_id: "cs_sweep_still_open")
     open |> Changeset.change(updated_at: long_ago) |> Repo.update!()
 
     stripe_reports(%{"status" => "open", "payment_status" => "unpaid"})

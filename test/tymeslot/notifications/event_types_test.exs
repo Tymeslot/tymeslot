@@ -32,6 +32,15 @@ defmodule Tymeslot.Notifications.EventTypesTest do
       assert TelegramIntegrationSchema.valid_events() == EventTypes.all()
     end
 
+    test "a package's host is told which two events carry it" do
+      naming_packages =
+        for %{value: value, description: description} <- EventOptions.options(),
+            description =~ "package",
+            do: value
+
+      assert Enum.sort(naming_packages) == ["meeting.series_cancelled", "meeting.series_created"]
+    end
+
     test "labels are translated into the current locale" do
       Gettext.with_locale(TymeslotWeb.Gettext, "de", fn ->
         requested = Enum.find(Telegram.available_events(), &(&1.value == "meeting.requested"))

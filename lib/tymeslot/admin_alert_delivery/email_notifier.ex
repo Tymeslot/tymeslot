@@ -20,7 +20,8 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifier do
 
   The headline, the logged metadata and the delivered metadata are all built from
   a `PIIScrubber`-scrubbed copy of the caller's metadata; only the dedup key is
-  derived from the raw values, and it is persisted as a hash.
+  derived from the raw values, and it is persisted as a hash. The log line can
+  say less than the email (`AlertTypes.log_metadata/2`).
 
   Metadata is enriched with deployment context (`tymeslot_version`,
   `deployment_type`, `domain`, `hostname`, `timestamp`) before being passed to
@@ -49,12 +50,13 @@ defmodule Tymeslot.AdminAlertDelivery.EmailNotifier do
     metadata = Map.new(metadata)
     scrubbed_metadata = PIIScrubber.scrub(metadata)
     message = AlertTypes.format_message(type, scrubbed_metadata)
+    log_metadata = AlertTypes.log_metadata(type, scrubbed_metadata)
 
     Logger.log(severity, "ADMIN ALERT",
       event_type: type,
       category: category,
-      message: message,
-      metadata: scrubbed_metadata
+      message: AlertTypes.format_message(type, log_metadata),
+      metadata: log_metadata
     )
 
     cond do

@@ -202,7 +202,7 @@ defmodule Tymeslot.Meetings.GroupMeetingQueries do
   (`capacity > 1`, start time after `now`), returning how many were updated.
 
   A meeting never ends up with a capacity below the seats already taken on
-  it (live participants plus their guests who have not declined, including
+  it (live participants plus the guests they bring, less those who declined, including
   seats awaiting email verification: the count
   `ParticipantQueries.count_seats_held/1` makes, plus the seats held for
   bookers still paying, `Tymeslot.Meetings.SeatHolds`; the SQL below
@@ -236,10 +236,12 @@ defmodule Tymeslot.Meetings.GroupMeetingQueries do
               """
               -- held seats: unverified ones count against capacity too
               GREATEST(?::integer, (
-                SELECT count(DISTINCT p.id) + count(g.id)
+                SELECT COALESCE(sum(1 + p.unnamed_guests + (
+                  SELECT count(*)
+                  FROM meeting_guests AS g
+                  WHERE g.participant_id = p.id AND g.status <> 'declined'
+                )), 0)
                 FROM meeting_participants AS p
-                LEFT JOIN meeting_guests AS g
-                  ON g.participant_id = p.id AND g.status <> 'declined'
                 WHERE p.meeting_id = ? AND p.cancelled_at IS NULL
               )::integer + (
                 SELECT COALESCE(sum(h.seats), 0)

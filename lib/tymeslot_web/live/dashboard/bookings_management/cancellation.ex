@@ -17,11 +17,13 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
 
   import Phoenix.Component, only: [assign: 2, assign: 3, update: 3]
 
+  alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.Refusal
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.PackageDates
   alias TymeslotWeb.Dashboard.BookingsManagement.ModalMeeting
   alias TymeslotWeb.Hooks.ModalHook
   alias TymeslotWeb.Live.Shared.Flash
@@ -48,6 +50,16 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
         }
 
   @doc """
+  Whether the host may cancel `meeting` now, as `ModalMeeting.fetch/3` asks
+  before the dialog opens: the booking rules allow it, and it is no date of
+  a package someone has booked (`PackageDates.check_can_cancel/2`).
+  """
+  @spec check_allowed(MeetingSchema.t()) :: :ok | {:error, term()}
+  def check_allowed(meeting) do
+    with :ok <- Policy.can_cancel_meeting?(meeting), do: PackageDates.check_can_cancel(meeting)
+  end
+
+  @doc """
   Opens the cancel dialog for the host's meeting `params["id"]`, if `policy`
   allows its cancellation, along with any payment the host took for it, or
   for a group session the seats paid on it (`payments_for/2`), which is what
@@ -62,12 +74,12 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
       {:ok, meeting} ->
         open(socket, meeting)
 
-      {:error, :validation_failed, reason} ->
-        emit_error(user_id, reason, :validation_failed)
+      {:error, :validation_failed, _reason} ->
+        emit_refusal(:validation_failed)
         socket
 
       {:error, :policy_blocked, reason} ->
-        emit_error(user_id, reason, :blocked)
+        emit_refusal(:blocked)
         Flash.error(ModalMeeting.refusal_message(reason))
         socket
 
@@ -84,7 +96,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   @spec open(Phoenix.LiveView.Socket.t(), MeetingSchema.t()) :: Phoenix.LiveView.Socket.t()
   def open(socket, meeting) do
     user_id = socket.assigns.current_user.id
-    emit_open(user_id, meeting.id)
+    emit_open()
 
     socket
     |> assign(dialog_assigns())
@@ -150,8 +162,9 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
     * the booking is cancelled (the refund may still be pending or have been
       declined, or someone else cancelled it first; the message says which):
       the dialog closes and `reload` refreshes the list.
-    * the meeting started or ended meanwhile, so nothing changed: the dialog
-      closes and `reload` refreshes the stale list.
+    * the meeting started or ended meanwhile, or someone booked the package
+      it is a date of, so nothing changed: the dialog closes and `reload`
+      refreshes the stale list.
     * what was paid changed since the dialog opened (`recheck/3`, or the
       cancellation's own read of the paid seats under the meeting's lock), so
       nothing was cancelled: the dialog stays open, showing the payments as
@@ -242,7 +255,7 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
         seat_payment_ids: Enum.map(paid.cancel_seat_payments, & &1.id)
       )
 
-    emit_confirm(user_id, meeting.id, result)
+    emit_confirm(result)
 
     case result do
       {:error, {:payments_changed, _seats}} -> {:changed, payments_for(meeting, user_id)}
@@ -309,6 +322,10 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   defp outcome(_meeting, _refund_action, {:error, reason}) when Refusal.is_refusal(reason),
     do: {:refused, :error, ModalMeeting.refusal_message(reason)}
 
+  defp outcome(_meeting, _refund_action, {:error, reason})
+       when reason in [:package_booked, :package_held],
+       do: {:refused, :error, ModalMeeting.refusal_message(reason)}
+
   defp outcome(meeting, _refund_action, {:error, reason}) do
     Logger.error("cancel_meeting_failed",
       reason: LogFormat.reason(reason),
@@ -333,38 +350,17 @@ defmodule TymeslotWeb.Dashboard.BookingsManagement.Cancellation do
   defp settle(socket, _kept_open, _reload), do: assign(socket, :cancelling_meeting, nil)
 
   # Records that the host opened the cancel dialog.
-  defp emit_open(user_id, meeting_id) do
-    :telemetry.execute(
-      @event_prefix ++ [:open],
-      %{},
-      %{user_id: user_id, meeting_id: meeting_id}
-    )
-  end
+  defp emit_open, do: :telemetry.execute(@event_prefix ++ [:open], %{}, %{})
 
   # Records a cancellation the host was not allowed to make: `:validation_failed`
-  # for a malformed request, anything else for one the domain refused.
-  defp emit_error(user_id, reason, tag) do
-    event = if tag == :validation_failed, do: :validation_failed, else: :blocked
+  # for a malformed request, `:blocked` for one the domain refused.
+  defp emit_refusal(event) when event in [:validation_failed, :blocked],
+    do: :telemetry.execute(@event_prefix ++ [event], %{}, %{})
 
-    :telemetry.execute(
-      @event_prefix ++ [event],
-      %{},
-      %{user_id: user_id, reason: inspect(reason)}
-    )
-  end
-
-  # Records the outcome of a confirmed cancellation.
-  defp emit_confirm(user_id, meeting_id, result) do
-    measurements = %{user_id: user_id, meeting_id: meeting_id}
-
-    metadata =
-      case result do
-        {:ok, _cancelled} -> Map.put(measurements, :result, :ok)
-        {:ok, _cancelled, :refund_pending} -> Map.put(measurements, :result, :ok)
-        {:error, reason} -> Map.merge(measurements, %{result: :error, reason: inspect(reason)})
-      end
-
-    :telemetry.execute(@event_prefix ++ [:confirm], %{}, metadata)
+  # Records the outcome of a confirmed cancellation: `:ok` or `:error`.
+  defp emit_confirm(result) do
+    outcome = if match?({:error, _reason}, result), do: :error, else: :ok
+    :telemetry.execute(@event_prefix ++ [:confirm], %{}, %{result: outcome})
   end
 
   # The refund choice as submitted, to render the dialog with again;

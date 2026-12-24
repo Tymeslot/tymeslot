@@ -28,20 +28,16 @@ defmodule Tymeslot.Integrations.Video.ConnectionTest do
 
     test "tests connection for google_meet provider" do
       user = insert(:user)
-      # Provide a token in the future to avoid refresh
-      future = DateTime.add(DateTime.utc_now(), 1, :hour)
+      integration = insert(:video_integration, user: user, provider: "google_meet")
 
-      integration =
-        insert(:video_integration, user: user, provider: "google_meet", token_expires_at: future)
-
-      # GoogleMeetProvider calls GoogleCalendarAPI which may call list_primary_events or other checks
-      # It also calls HTTPClient directly for some things
-      stub(GoogleCalendarAPIMock, :list_primary_events, fn _client, _start_time, _end_time ->
-        {:ok, []}
-      end)
-
-      stub(Tymeslot.HTTPClientMock, :request, fn _method, _url, _body, _headers, _opts ->
-        {:ok, %Req.Response{status: 200, body: "{\"items\": []}"}}
+      expect(Tymeslot.GoogleOAuthHelperMock, :refresh_access_token, fn _token, _scope, _opts ->
+        {:ok,
+         %{
+           access_token: "new_token",
+           refresh_token: "refresh_token",
+           expires_at: DateTime.add(DateTime.utc_now(:second), 1, :hour),
+           scope: "https://www.googleapis.com/auth/meetings.space.created"
+         }}
       end)
 
       assert {:ok, "Google Meet connected successfully!"} =

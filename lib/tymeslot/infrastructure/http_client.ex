@@ -1,25 +1,3 @@
-defmodule Tymeslot.Infrastructure.ResponseTooLargeError do
-  @moduledoc """
-  Returned by `Tymeslot.Infrastructure.HTTPClient` when a response body exceeds
-  the request's byte budget. The transfer is aborted at the chunk that crosses
-  the budget, so the oversized body is never fully held in memory.
-  """
-
-  alias Tymeslot.Infrastructure.HTTPClient
-
-  # `message/1` reduces the URL to an origin, but a caller logging this struct
-  # with `inspect/1` bypasses `message/1` entirely and would print the whole
-  # URL, secrets in the path included.
-  @derive {Inspect, except: [:url]}
-  defexception [:url, :max_bytes]
-
-  @impl Exception
-  def message(%__MODULE__{url: url, max_bytes: max_bytes}) do
-    origin = HTTPClient.log_safe_origin(url)
-    "response from #{origin} exceeded the #{max_bytes} byte limit"
-  end
-end
-
 defmodule Tymeslot.Infrastructure.HTTPClient do
   @moduledoc """
   Standardized HTTP client for the application.
@@ -38,9 +16,11 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   alias Req.{Request, Response}
   alias Tymeslot.AppEnv
 
+  alias Tymeslot.Infrastructure.Logging.HostLabel
   alias Tymeslot.Infrastructure.Logging.LogFormat
 
   alias Tymeslot.Infrastructure.{
+    AddressFamilyFallback,
     CorrelationId,
     FinchPool,
     Metrics,
@@ -81,10 +61,19 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   # pools do not change it.
   @default_pool_timeout_ms 5_000
 
+  # How many times a request may wait to connect: once per address family, each
+  # checking out of a pool of its own. `send_by_hostname/4` does it for a
+  # hostname and `ConnectionPinning.request/4` for a pinned address.
+  @connect_attempts 2
+
+  # Mint's options for a hostname's IPv6 addresses and no others.
+  @ipv6_only [inet6: true, inet4: false]
+
   @doc """
   How long a single request sent with `method` and `options` may wait on its
   pool and the network, in milliseconds: checking a connection out of the pool,
-  connecting, and waiting for the response, as `request/5` applies them.
+  connecting, and waiting for the response, as `request/5` applies them. The
+  first two count twice, since a server may be tried over IPv4 and IPv6 in turn.
 
   The connect timeout is the request's `connect_options: [timeout: ms]`, or the
   one the shared pool connects with (`Tymeslot.Infrastructure.FinchPool`).
@@ -103,8 +92,10 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   """
   @spec request_budget_ms(atom(), keyword()) :: pos_integer()
   def request_budget_ms(method, options \\ []) when is_atom(method) do
-    finite_ms(Keyword.get(options, :pool_timeout, @default_pool_timeout_ms)) +
-      finite_ms(connect_timeout_ms(options)) + finite_ms(response_timeout_ms(method, options))
+    pool_timeout_ms = Keyword.get(options, :pool_timeout, @default_pool_timeout_ms)
+
+    @connect_attempts * (finite_ms(pool_timeout_ms) + finite_ms(connect_timeout_ms(options))) +
+      finite_ms(response_timeout_ms(method, options))
   end
 
   # Only finite timeouts add up to a budget; an `:infinity` has none to give.
@@ -128,16 +119,17 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
   end
 
   @doc """
-  Reduces a URL to `scheme://host` for logging: never the path or query,
-  since some destinations (the Telegram Bot API) carry their credential in
-  the URL path. Falls back to `"unknown"` for a URL with no scheme/host
-  (relative or malformed) rather than logging a bare `"://"`.
+  Reduces a URL to `scheme://host` for logging, with the host as its
+  `HostLabel`: never the path or query, since some destinations (the Telegram
+  Bot API) carry their credential in the URL path. Falls back to `"unknown"`
+  for a URL with no scheme/host (relative or malformed) rather than logging a
+  bare `"://"`.
   """
   @spec log_safe_origin(String.t()) :: String.t()
   def log_safe_origin(url) do
     case URI.parse(url) do
       %URI{scheme: scheme, host: host} when is_binary(scheme) and is_binary(host) ->
-        "#{scheme}://#{host}"
+        "#{scheme}://#{HostLabel.label(host)}"
 
       _other ->
         "unknown"
@@ -250,17 +242,60 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     {req_options, connect_options} = build_req_options(method, url, body, headers, options)
 
     result =
-      with_connect_options(req_options, url, connect_options, fn req_options ->
-        track_request(method, url, fn -> Req.request(req_options) end)
-      end)
+      if connects_by_hostname?(url, req_options, connect_options) do
+        send_by_hostname(method, url, req_options, connect_options)
+      else
+        {result, _redirected?} = send_request(method, url, req_options, connect_options)
+        result
+      end
 
     # Metrics are recorded first so an oversized response still reports the
     # status and duration the server actually produced.
     if Keyword.has_key?(options, :into) do
       result
     else
+      url = ConnectionPinning.requested_url(url, connect_options)
       finish_capped_body(result, url, max_response_bytes(options))
     end
+  end
+
+  # IPv4 first, then IPv6 when no connection could be opened
+  # (`AddressFamilyFallback`). A request that followed a redirect is not sent
+  # again: the server that redirected it has received it.
+  defp send_by_hostname(method, url, req_options, connect_options) do
+    {first, redirected?} = send_request(method, url, req_options, connect_options)
+
+    if AddressFamilyFallback.never_connected?(first) and not redirected? do
+      {second, _redirected?} =
+        send_request(method, url, req_options, over_ipv6(connect_options))
+
+      AddressFamilyFallback.reported(first, second)
+    else
+      first
+    end
+  end
+
+  # Whether the socket opens to an address looked up from the URL's own host:
+  # not to a pinned address, an IP literal or a proxy, nor to a test plug.
+  defp connects_by_hostname?(url, req_options, connect_options) do
+    Keyword.has_key?(req_options, :finch) and
+      not Keyword.has_key?(connect_options, :hostname) and
+      not Keyword.has_key?(connect_options, :proxy) and
+      not ConnectionPinning.ip_literal?(URI.parse(url).host || "")
+  end
+
+  defp over_ipv6(connect_options) do
+    Keyword.update(connect_options, :transport_opts, @ipv6_only, &Keyword.merge(&1, @ipv6_only))
+  end
+
+  # The result, and whether a redirect was followed on the way to it.
+  defp send_request(method, url, req_options, connect_options) do
+    with_connect_options(req_options, url, connect_options, fn req_options ->
+      requested_url = ConnectionPinning.requested_url(url, connect_options)
+      {request, result} = track_request(method, requested_url, fn -> Req.run(req_options) end)
+
+      {tagged(result), Request.get_private(request, :req_redirect_count, 0) > 0}
+    end)
   end
 
   @spec max_response_bytes(keyword()) :: pos_integer()
@@ -338,10 +373,9 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
           |> Keyword.drop([:ssrf_protect, :ssrf_allow_private])
           |> Keyword.put(:redirect, false)
 
-        {pinned_url, pinned_options} =
-          ConnectionPinning.pin_request(url, addresses, safe_options)
-
-        do_request(method, pinned_url, body, headers, pinned_options)
+        ConnectionPinning.request(url, addresses, safe_options, fn pinned_url, pinned_options ->
+          do_request(method, pinned_url, body, headers, pinned_options)
+        end)
 
       # The host resolved to nothing, so there was no address to judge and
       # nothing was sent. That is the transport error the connect would have
@@ -426,8 +460,26 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
         Keyword.get(user_opts_clean, :connect_options, [])
       )
 
-    {Keyword.merge(options_with_cap, Keyword.delete(user_opts_clean, :connect_options)),
-     connect_options}
+    req_options =
+      options_with_cap
+      |> Keyword.merge(Keyword.drop(user_opts_clean, [:connect_options, :pool_timeout]))
+      |> put_pool_timeout(user_options)
+
+    {req_options, connect_options}
+  end
+
+  # Req takes the checkout timeout among the Finch adapter's own settings, next
+  # to the pool's name. Callers pass it flat, beside the request's other
+  # timeouts, where `request_budget_ms/2` reads it too: a `finch:` option of
+  # theirs would replace the pool's name along with it. A request that does not
+  # go through Finch checks out no connection, so it has nothing to bound.
+  defp put_pool_timeout(req_options, user_options) do
+    with {:ok, pool_timeout} <- Keyword.fetch(user_options, :pool_timeout),
+         {:ok, finch_options} <- Keyword.fetch(req_options, :finch) do
+      Keyword.put(req_options, :finch, Keyword.put(finch_options, :pool_timeout, pool_timeout))
+    else
+      :error -> req_options
+    end
   end
 
   # The request carries the correlation id of the work that made it as
@@ -589,19 +641,19 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
     end
   end
 
-  @spec track_request(atom(), String.t(), (-> {:ok, Response.t()} | {:error, Exception.t()})) ::
-          {:ok, Response.t()} | {:error, Exception.t()}
+  @spec track_request(atom(), String.t(), (-> {Request.t(), Response.t() | Exception.t()})) ::
+          {Request.t(), Response.t() | Exception.t()}
   defp track_request(method, url, request_fn) when is_atom(method) do
     start_time = System.monotonic_time()
 
-    result = request_fn.()
+    {_request, outcome} = result = request_fn.()
 
     duration = System.monotonic_time() - start_time
     duration_ms = System.convert_time_unit(duration, :native, :millisecond)
 
     status_code =
-      case result do
-        {:ok, %{status: code}} -> code
+      case outcome do
+        %Response{status: code} -> code
         _error -> 0
       end
 
@@ -609,4 +661,7 @@ defmodule Tymeslot.Infrastructure.HTTPClient do
 
     result
   end
+
+  defp tagged(%Response{} = response), do: {:ok, response}
+  defp tagged(exception), do: {:error, exception}
 end

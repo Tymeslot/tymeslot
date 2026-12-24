@@ -38,7 +38,7 @@ defmodule Tymeslot.Auth.RecentAuth do
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.OAuth.Providers
-  alias Tymeslot.Auth.{UserSchema, UserSessionQueries, Validation}
+  alias Tymeslot.Auth.{PasswordUpgrade, UserSchema, UserSessionQueries, Validation}
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Security.{RateLimiter, SecurityLogger}
@@ -157,7 +157,7 @@ defmodule Tymeslot.Auth.RecentAuth do
   defp check_password(user, password, opts) do
     case Validation.check_current_password(user, password) do
       :ok ->
-        :ok
+        PasswordUpgrade.upgrade(user, password)
 
       {:error, reason} = error ->
         SecurityLogger.log_security_event(

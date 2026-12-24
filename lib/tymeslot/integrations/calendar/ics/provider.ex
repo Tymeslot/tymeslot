@@ -118,15 +118,24 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   end
 
   @doc """
-  Fetches the feed and reports how many events it holds.
+  Fetches the feed and reports how many events it holds. The scheduled health
+  probe (`connection_test_scope: :background`) reads none of it and reports
+  only that it answers (`Feed.probe/2`): the sync job reads the same feed, and
+  records one it cannot use.
 
   Pure I/O — the caller (`Tymeslot.Integrations.Calendar.Connection`) decides
   whether and to whom the test is rate-limited.
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   @spec perform_connection_test(map()) :: {:ok, String.t()} | {:error, term()}
+  def perform_connection_test(%{connection_test_scope: :background} = config) do
+    with {:ok, url} <- require_url(feed_url(config)),
+         :ok <- Feed.probe(url, feed_opts(config)),
+         do: {:ok, "Subscribed calendar reachable"}
+  end
+
   def perform_connection_test(config) do
-    case config |> feed_url() |> normalise() |> fetch_feed() do
+    case config |> feed_url() |> normalise() |> fetch_feed(config) do
       {:ok, events} ->
         {:ok, "Subscribed calendar reachable (#{length(events)} events)"}
 
@@ -146,8 +155,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @doc """
   Fetches and parses the feed behind `url`.
 
-  The one network entry point on this provider, used by the sync worker and
-  the connection test. Everything on the read path goes through
+  Used by the connection test; the sync reads through
+  `fetch_feed_if_changed/3`. Everything on the read path goes through
   `list_events/2` and the local cache instead.
 
   `subscription` carries `redirect_port_rule_exempt` for a saved
@@ -155,12 +164,23 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   to the port rule on its redirects (`Feed.fetch_events/2`).
   """
   @spec fetch_feed(String.t() | nil, map()) :: {:ok, [map()]} | {:error, Feed.error()}
-  def fetch_feed(url, subscription \\ %{})
+  def fetch_feed(url, subscription \\ %{}) do
+    with {:ok, url} <- require_url(url),
+         do: Feed.fetch_events(url, feed_opts(subscription))
+  end
 
-  def fetch_feed(url, subscription) when is_binary(url) and url != "",
-    do: Feed.fetch_events(url, redirect_port_rule_exempt: exempt?(subscription))
+  @doc "`fetch_feed/2` for a feed read before; see `Feed.fetch_if_changed/3`."
+  @spec fetch_feed_if_changed(String.t() | nil, map(), Feed.validator() | nil) ::
+          {:ok, [map()], Feed.validator()} | :not_modified | {:error, Feed.error()}
+  def fetch_feed_if_changed(url, subscription, validator) do
+    with {:ok, url} <- require_url(url),
+         do: Feed.fetch_if_changed(url, validator, feed_opts(subscription))
+  end
 
-  def fetch_feed(_url, _subscription), do: {:error, :missing_url}
+  defp require_url(url) when is_binary(url) and url != "", do: {:ok, url}
+  defp require_url(_url), do: {:error, :missing_url}
+
+  defp feed_opts(subscription), do: [redirect_port_rule_exempt: exempt?(subscription)]
 
   defp exempt?(%{redirect_port_rule_exempt: true}), do: true
   defp exempt?(_subscription), do: false

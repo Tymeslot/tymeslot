@@ -183,7 +183,7 @@ defmodule TymeslotWeb.Live.Themes.LegalLinksFooterTest do
           meeting: meeting,
           host_user_id: user.id,
           status: :pending,
-          stripe_checkout_session_id: "cs_LEGAL"
+          provider_checkout_id: "cs_LEGAL"
         )
 
         {:ok, view, _html} =

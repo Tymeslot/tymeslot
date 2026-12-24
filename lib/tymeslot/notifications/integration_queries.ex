@@ -159,6 +159,37 @@ defmodule Tymeslot.Notifications.IntegrationQueries do
   end
 
   @doc """
+  Switches an integration off for `reason` on the system's behalf, returning
+  it as it now is and as it was before, or `nil` in place of the latter when it
+  was auto-disabled already: deliveries failing together each ask for this, and
+  only the first writes. Applied via `schema.state_transition_changeset/2`.
+  """
+  @spec auto_disable(module(), integer(), String.t()) ::
+          {:ok, updated :: Ecto.Schema.t(), previous :: Ecto.Schema.t() | nil}
+          | {:error, :not_found | Ecto.Changeset.t()}
+  def auto_disable(schema, id, reason) do
+    transaction =
+      Repo.transaction(fn ->
+        case Repo.one(from(i in schema, where: i.id == ^id, lock: "FOR UPDATE")) do
+          nil -> Repo.rollback(:not_found)
+          %{is_active: false, disabled_at: %DateTime{}} = disabled -> {disabled, nil}
+          integration -> {write_auto_disabled(schema, integration, reason), integration}
+        end
+      end)
+
+    with {:ok, {updated, previous}} <- transaction, do: {:ok, updated, previous}
+  end
+
+  defp write_auto_disabled(schema, integration, reason) do
+    changes = %{is_active: false, disabled_at: DateTime.utc_now(), disabled_reason: reason}
+
+    case integration |> schema.state_transition_changeset(changes) |> Repo.update() do
+      {:ok, updated} -> updated
+      {:error, changeset} -> Repo.rollback(changeset)
+    end
+  end
+
+  @doc """
   Returns integrations for `user_id` that are eligible to fire for
   `event_type`: subscribed to the event, currently active, and not
   auto-disabled.

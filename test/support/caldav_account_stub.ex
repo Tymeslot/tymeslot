@@ -23,10 +23,24 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     * `:failing`: statuses by path, for a REPORT, or for discovery
       (`:discovery`), that the server fails with.
     * `:notify`: a pid told `{:dav_report, path, uid}` of every REPORT.
+    * `:on_report`: a function of no arguments, called at every REPORT.
 
   A REPORT matches the UID as a real server's `text-match` does, as a
   substring, so that the caller's own exact match is what is tested.
+
+  `serve/2` plays the same account to a whole sync, as a `Req.Test` plug. It
+  reads two more keys:
+
+    * `:tokens`: by path, the sync token or CTag the collection has now.
+    * `:deltas`: `%{path => %{changed: [{href, ical}], deleted: [href]}}`,
+      what a sync-collection REPORT answers. A path with none has an empty
+      delta.
+
+  `:failing` fails only the search for one event there, not the sync's own
+  reads.
   """
+
+  alias Plug.Conn
 
   @spec answer(map(), atom(), String.t(), String.t()) :: {:ok, Req.Response.t()}
   def answer(account, :propfind, _url, _body) do
@@ -49,12 +63,12 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     [_match, uid] = Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body)
 
     if pid = account[:notify], do: send(pid, {:dav_report, path, uid})
+    if on_report = account[:on_report], do: on_report.()
 
     case get_in(account, [:failing, path]) do
       nil ->
         account
-        |> Map.get(:resources, %{})
-        |> Map.get(path, [])
+        |> resources(path)
         |> Enum.filter(fn {_href, ical} -> ical =~ "UID:" <> uid end)
         |> Enum.map(&event_response/1)
         |> multistatus()
@@ -63,6 +77,70 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
         {:ok, %Req.Response{status: status, body: ""}}
     end
   end
+
+  @doc "Answers one request of a sync, and of the search it makes, from `account`."
+  @spec serve(Conn.t(), map()) :: Conn.t()
+  def serve(conn, account) do
+    {:ok, body, conn} = Conn.read_body(conn)
+    path = conn.request_path
+
+    {:ok, response} =
+      cond do
+        body =~ "sync-collection" ->
+          delta(account, path)
+
+        body =~ "text-match" ->
+          answer(account, :report, path, body)
+
+        conn.method == "REPORT" ->
+          account |> resources(path) |> Enum.map(&event_response/1) |> multistatus()
+
+        body =~ "getctag" or body =~ "sync-token" ->
+          multistatus([token_response(account, path)])
+
+        true ->
+          answer(account, :propfind, path, body)
+      end
+
+    conn
+    |> Conn.put_resp_header("content-type", "application/xml")
+    |> Conn.send_resp(response.status, response.body)
+  end
+
+  defp resources(account, path), do: account |> Map.get(:resources, %{}) |> Map.get(path, [])
+
+  defp delta(account, path) do
+    %{changed: changed, deleted: deleted} =
+      Map.merge(%{changed: [], deleted: []}, get_in(account, [:deltas, path]) || %{})
+
+    multistatus(
+      Enum.map(changed, &event_response/1) ++
+        Enum.map(deleted, &deleted_response/1) ++
+        ["<D:sync-token>#{account.tokens[path]}</D:sync-token>"]
+    )
+  end
+
+  defp deleted_response(href),
+    do: """
+    <D:response>
+      <D:href>#{href}</D:href>
+      <D:status>HTTP/1.1 404 Not Found</D:status>
+    </D:response>
+    """
+
+  defp token_response(account, path),
+    do: """
+    <D:response>
+      <D:href>#{path}</D:href>
+      <D:propstat>
+        <D:prop>
+          <D:sync-token>#{account.tokens[path]}</D:sync-token>
+          <CS:getctag xmlns:CS="http://calendarserver.org/ns/">#{account.tokens[path]}</CS:getctag>
+        </D:prop>
+        <D:status>HTTP/1.1 200 OK</D:status>
+      </D:propstat>
+    </D:response>
+    """
 
   defp multistatus(responses),
     do:

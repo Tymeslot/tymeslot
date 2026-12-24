@@ -19,10 +19,13 @@ defmodule Tymeslot.AbuseReports do
   looked into. While it is off no page or email offers the link and the form
   is not served.
 
+  Which hosts' pages offer the link is the instance's
+  `Tymeslot.AbuseReports.PageLinkPolicy` (`page_report_url/1`).
+
   A report outlives the account it is about (`AbuseReportSchema`).
   """
 
-  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema, Alerting}
+  alias Tymeslot.AbuseReports.{AbuseReportQueries, AbuseReportSchema, Alerting, EveryPage}
   alias Tymeslot.AppEnv
   alias Tymeslot.Captcha
   alias Tymeslot.Clock
@@ -43,6 +46,7 @@ defmodule Tymeslot.AbuseReports do
           | {:error, Ecto.Changeset.t()}
           | {:error, Captcha.error()}
           | {:error, :not_found}
+          | {:error, :page_limited}
 
   @doc "Whether this instance takes abuse reports: switched on, with an admin alert recipient."
   @spec enabled?() :: boolean()
@@ -87,6 +91,23 @@ defmodule Tymeslot.AbuseReports do
 
   def report_url(_profile, _opts), do: nil
 
+  @doc """
+  The report link `profile`'s public pages show: `report_url/2`'s, while the
+  instance's `Tymeslot.AbuseReports.PageLinkPolicy` (`:abuse_report_link_policy`)
+  offers it for the profile's user, else nil.
+  """
+  @spec page_report_url(ProfileSchema.t() | nil) :: String.t() | nil
+  def page_report_url(%{user_id: user_id} = profile) when is_integer(user_id) do
+    with url when is_binary(url) <- report_url(profile),
+         true <- page_link_policy().show_page_link?(user_id) do
+      url
+    else
+      _hidden -> nil
+    end
+  end
+
+  def page_report_url(_profile), do: nil
+
   @doc "An empty report, for the form."
   @spec change(map()) :: Ecto.Changeset.t()
   def change(params \\ %{}), do: AbuseReportSchema.form_changeset(params)
@@ -101,8 +122,11 @@ defmodule Tymeslot.AbuseReports do
   than refused: the report still stands against the page.
 
   The checks run cheapest first, so a form the visitor has to correct uses
-  up neither the rate limit nor the bot check. A tripped honeypot returns
-  `:honeypot`, which the form answers with the same thanks a person sees.
+  up neither the rate limit nor the bot check. The limit on reports about one
+  host, whatever their source, comes last and answers `:page_limited`; the
+  operator is told of it, since the report is not stored. A tripped honeypot
+  returns `:honeypot`, which the form answers with the same thanks a person
+  sees.
   """
   @spec submit(String.t(), map(), keyword()) ::
           {:ok, AbuseReportSchema.t()} | :honeypot | submit_error()
@@ -116,16 +140,19 @@ defmodule Tymeslot.AbuseReports do
          :ok <- RateLimiter.check(:abuse_report, source),
          :ok <- Captcha.verify(:contact, params, %{ip: source, form: "abuse_report"}),
          {:ok, profile} <- fetch_profile(username),
+         :ok <- check_page_limit(profile),
          do: record(form, target(profile, opts))
   end
 
   @doc """
-  Sends every report not yet sent to the operator, in one alert, for
-  `Tymeslot.Workers.AbuseReportAlertWorker`. A failed alert leaves the
-  reports unsent and returns the error, so the job is retried.
+  Sends the reports not yet sent to the operator, in one alert, for
+  `Tymeslot.Workers.AbuseReportAlertWorker`. While the last alert is less
+  than an hour old it queues the job for the end of that hour instead. A
+  failed alert leaves the reports unsent and returns the error, so the job
+  is retried.
   """
-  @spec send_unsent_alerts() :: :ok | {:error, {:alert, term()}}
-  defdelegate send_unsent_alerts, to: Alerting, as: :send_unsent
+  @spec send_due_alert() :: :ok | {:error, {:alert, term()} | {:queue, term()}}
+  defdelegate send_due_alert, to: Alerting, as: :send_due
 
   @doc """
   Deletes the reports made more than `days` days ago, for
@@ -135,12 +162,26 @@ defmodule Tymeslot.AbuseReports do
   def prune_older_than(days) when is_integer(days) and days > 0,
     do: AbuseReportQueries.delete_before(DateTime.add(Clock.utc_now(), -days, :day))
 
+  defp page_link_policy,
+    do: AppEnv.get_env(:tymeslot, :abuse_report_link_policy, EveryPage)
+
   defp check_enabled, do: if(enabled?(), do: :ok, else: {:error, :disabled})
 
   defp fetch_profile(username) do
     case Profiles.get_profile_by_username(username) do
       %ProfileSchema{} = profile -> {:ok, profile}
       nil -> {:error, :not_found}
+    end
+  end
+
+  defp check_page_limit(profile) do
+    case RateLimiter.consume(:abuse_report_page, profile.user_id, 1) do
+      :ok ->
+        :ok
+
+      {:error, {:rate_limited, _remaining}} ->
+        :ok = Alerting.report_refused(profile)
+        {:error, :page_limited}
     end
   end
 

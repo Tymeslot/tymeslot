@@ -15,6 +15,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
 
   import Ecto.Query, only: [from: 2]
   import Mox
+  import Tymeslot.AuthTestHelpers, only: [log_in_user: 2]
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -23,10 +24,11 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   alias Ecto.Changeset
   alias Ecto.UUID
   alias Phoenix.HTML
+  alias Tymeslot.Auth.UserSchema
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.CalendarMock
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingLinks
   alias Tymeslot.Meetings.MeetingSchema
@@ -35,6 +37,7 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   alias Tymeslot.Profiles
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SeriesAutomationWorker
   alias TymeslotWeb.Endpoint
   alias TymeslotWeb.ThemeTestMatrix
 
@@ -118,6 +121,19 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
   defp series_cancellation_jobs,
     do: all_enqueued(worker: EmailWorker, args: %{"action" => "send_series_cancellation"})
 
+  # Whom the emails and the host's chat name as having cancelled.
+  defp told_who_cancelled do
+    assert [%{args: %{"cancelled_by" => in_emails}}] = series_cancellation_jobs()
+
+    assert [%{args: %{"acted_by" => in_chat}}] =
+             all_enqueued(
+               worker: SeriesAutomationWorker,
+               args: %{"event_type" => "meeting.series_cancelled"}
+             )
+
+    {in_emails, in_chat}
+  end
+
   describe "a one-to-one series" do
     setup do
       book_series()
@@ -160,10 +176,23 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
       refute has_element?(view, "[data-testid='series-cancel-all']")
       assert has_element?(view, "[data-testid='series-nothing-left']")
 
-      assert [%{args: %{"cancelled_by" => "attendee"}}] = series_cancellation_jobs()
+      assert told_who_cancelled() == {"attendee", "attendee"}
 
       assert all_enqueued(worker: EmailWorker, args: %{"action" => "send_cancellation_emails"}) ==
                []
+    end
+
+    test "a signed-in host is named as the one who cancelled", %{conn: conn, series: series} do
+      host = Repo.get!(UserSchema, series.organizer_user_id)
+
+      {:ok, view, _html} =
+        conn |> init_test_session(%{}) |> log_in_user(host) |> live(page_path(series))
+
+      view |> element("[data-testid='series-cancel-all']") |> render_click()
+      view |> element("[data-testid='series-cancel-all-confirm']") |> render_click()
+
+      assert statuses() == [:cancelled, :cancelled, :cancelled]
+      assert told_who_cancelled() == {"organizer", "host"}
     end
 
     test "going back from the confirmation cancels nothing", %{conn: conn, series: series} do
@@ -431,6 +460,20 @@ defmodule TymeslotWeb.BookingSeries.ManageLiveTest do
     assert session_statuses(view) == ["cancelled", "cancelled", "cancelled"]
     refute has_element?(view, "[data-testid='series-withdraw']")
     assert [%{args: %{"cancelled_by" => "attendee"}}] = series_cancellation_jobs()
+  end
+
+  test "a request withdrawn by its signed-in host is the host's", %{conn: conn} do
+    %{series: series} = book_series(requires_approval: true, approval_window_hours: 48)
+    host = Repo.get!(UserSchema, series.organizer_user_id)
+
+    {:ok, view, _html} =
+      conn |> init_test_session(%{}) |> log_in_user(host) |> live(page_path(series))
+
+    view |> element("[data-testid='series-withdraw']") |> render_click()
+    view |> element("[data-testid='series-withdraw-confirm']") |> render_click()
+
+    assert statuses() == [:cancelled, :cancelled, :cancelled]
+    assert told_who_cancelled() == {"organizer", "host"}
   end
 
   describe "a series held for approval" do

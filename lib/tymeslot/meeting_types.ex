@@ -26,6 +26,7 @@ defmodule Tymeslot.MeetingTypes do
   alias Tymeslot.MeetingTypes.PublicListing
   alias Tymeslot.MeetingTypes.ReminderValidation
   alias Tymeslot.MeetingTypes.Slugs
+  alias Tymeslot.MeetingTypes.Telemetry
   alias Tymeslot.Repo
   alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Venues
@@ -50,7 +51,7 @@ defmodule Tymeslot.MeetingTypes do
 
   @doc """
   Whether `meeting_type` lets several people book the same slot. Anything
-  that is not a stored meeting type (`nil`, a demo's plain-map type) is not.
+  that is not a stored meeting type (`nil`, a plain map) is not.
   """
   @spec group_type?(MeetingTypeSchema.t() | map() | nil) :: boolean()
   defdelegate group_type?(meeting_type), to: MeetingTypeSchema, as: :group?
@@ -178,15 +179,30 @@ defmodule Tymeslot.MeetingTypes do
   @spec create_meeting_type(map(), keyword()) ::
           {:ok, Ecto.Schema.t()}
           | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
-  def create_meeting_type(attrs, opts \\ []) do
-    with :ok <- check_total(attrs), do: do_create_meeting_type(attrs, opts)
+  def create_meeting_type(attrs, opts \\ []), do: create(attrs, opts, :created)
+
+  defp create(attrs, opts, action) do
+    with :ok <- check_total(attrs, action),
+         {:ok, meeting_type} <- do_create_meeting_type(attrs, opts) do
+      # A new event is created inside the transaction that also plans its
+      # session, which can still roll back: `OneOffEvents.create/1` reports it
+      # once that transaction has committed. A copy stands alone.
+      if action != :created or meeting_type.one_off != true,
+        do: Telemetry.changed(action, meeting_type)
+
+      {:ok, meeting_type}
+    end
   end
 
   # Attributes without an owner are left to the changeset to refuse.
-  defp check_total(%{user_id: user_id}) when is_integer(user_id),
-    do: AccountTotals.check(:meeting_types, user_id)
+  defp check_total(%{user_id: user_id}, action) when is_integer(user_id) do
+    with {:error, _refusal} = refused <- AccountTotals.check(:meeting_types, user_id) do
+      Telemetry.limit_reached(action)
+      refused
+    end
+  end
 
-  defp check_total(_attrs), do: :ok
+  defp check_total(_attrs, _action), do: :ok
 
   defp do_create_meeting_type(attrs, opts) do
     {translations, opts} = Keyword.pop(opts, :translations)
@@ -229,9 +245,10 @@ defmodule Tymeslot.MeetingTypes do
     attrs = Duplication.copy_attrs(source)
 
     with :ok <- FormValidation.check(user_id, attrs) do
-      create_meeting_type(
+      create(
         attrs,
-        [translations: Duplication.translations(source)] ++ FormMapper.payment_opts(user_id)
+        [translations: Duplication.translations(source)] ++ FormMapper.payment_opts(user_id),
+        :duplicated
       )
     end
   end
@@ -265,11 +282,17 @@ defmodule Tymeslot.MeetingTypes do
   defp do_update_meeting_type(meeting_type, attrs, opts) do
     changeset = MeetingTypeSchema.changeset(meeting_type, attrs, opts)
 
-    with :ok <- FixedDates.check_sessions_kept(meeting_type, changeset),
-         :ok <- FixedDates.check_offered_times_kept(meeting_type, changeset),
-         {:ok, changeset} <- Slugs.claim_address(changeset),
+    # The address lock before the schedule lock, the order in which
+    # `OneOffEvents.create/1` takes the two: the other way round, a type saved
+    # while a one-off event is created could deadlock with it.
+    with {:ok, changeset} <- Slugs.claim_address(changeset),
+         stored = FixedDates.lock_stored(meeting_type, changeset),
+         :ok <- FixedDates.check_sessions_kept(stored, changeset),
+         :ok <- FixedDates.check_package_kept(stored, changeset),
+         :ok <- FixedDates.check_offered_times_kept(stored, changeset),
+         :ok <- FixedDates.check_series_settings(stored, changeset),
          {:ok, promotion} <- BookingCalendar.promote(changeset),
-         {:ok, updated} <- MeetingTypeQueries.update_meeting_type(meeting_type, attrs, opts) do
+         {:ok, updated} <- MeetingTypeQueries.update_meeting_type(changeset) do
       sync_group_capacity(meeting_type, updated)
       {updated, promotion}
     else
@@ -280,8 +303,9 @@ defmodule Tymeslot.MeetingTypes do
   # Capacity follows the type: a new seat limit above one applies to the
   # type's future group meetings, in the same transaction as the type itself.
   # A limit below the seats already taken on a meeting leaves that meeting
-  # exactly full rather than over capacity, and nobody is cancelled. Solo bookings are never touched, so a
-  # one-to-one booking stays private when its type becomes a group type.
+  # exactly full rather than over capacity, and nobody is cancelled. Solo
+  # bookings are never touched, so a one-to-one booking stays private when its
+  # type becomes a group type.
   # Turning group bookings off (a limit of one) leaves existing group
   # meetings' capacity alone; they keep their seats but take no new joins,
   # because joins and availability check the type as well.
@@ -305,24 +329,35 @@ defmodule Tymeslot.MeetingTypes do
   def toggle_meeting_type_status(meeting_type, attrs) do
     with {:ok, updated} <- MeetingTypeQueries.toggle_meeting_type_status(meeting_type, attrs) do
       Publication.maybe_publish(updated.user_id)
+      report_status_change(meeting_type, updated)
       {:ok, updated}
     end
   end
+
+  defp report_status_change(%{is_active: same}, %{is_active: same}), do: :ok
+
+  defp report_status_change(_before, %{is_active: true} = updated),
+    do: Telemetry.changed(:activated, updated)
+
+  defp report_status_change(_before, updated), do: Telemetry.changed(:deactivated, updated)
 
   @doc """
   Deletes a meeting type.
 
   A fixed-date type's upcoming dates are cancelled first, through the host's own
-  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/2`):
+  cancel path, which tells everyone booked on them (`PlannedSessions.cancel/3`):
   deleted with the type, they would stay on the calendar with nothing left to
-  manage them from. Should a cancellation fail, the type is kept, so the host can
-  try again. `upcoming_sign_ups/1` is what the confirmation shows.
+  manage them from. The dates of a package go too, whoever is booked on it.
+  Should a cancellation fail, the type is kept, so the host can try again.
+  `upcoming_sign_ups/1` is what the confirmation shows.
   """
   @spec delete_meeting_type(Ecto.Schema.t()) ::
           {:ok, Ecto.Schema.t()} | {:error, Ecto.Changeset.t() | term()}
   def delete_meeting_type(meeting_type) do
-    with :ok <- cancel_planned_sessions(meeting_type) do
-      MeetingTypeQueries.delete_meeting_type(meeting_type)
+    with :ok <- cancel_planned_sessions(meeting_type),
+         {:ok, deleted} <- MeetingTypeQueries.delete_meeting_type(meeting_type) do
+      Telemetry.changed(:deleted, deleted)
+      {:ok, deleted}
     end
   end
 
@@ -334,12 +369,13 @@ defmodule Tymeslot.MeetingTypes do
   @spec upcoming_sign_ups(map()) :: {non_neg_integer(), non_neg_integer()}
   def upcoming_sign_ups(meeting_type) do
     sessions = PlannedSessions.upcoming(meeting_type)
-    {length(sessions), sessions |> Enum.map(&PlannedSessions.participant_count/1) |> Enum.sum()}
+    {length(sessions), PlannedSessions.booker_count(meeting_type, sessions)}
   end
 
   @doc """
-  The paid seats on the upcoming planned dates of `meeting_type` that
-  deleting the type refunds in full (`PlannedSessions.seat_refunds/1`).
+  What deleting `meeting_type` refunds of the paid seats on its upcoming
+  planned dates, each in full, and a package for its dates still to come
+  (`PlannedSessions.seat_refunds/1`).
   """
   @spec upcoming_seat_refunds(map()) :: BookingPayments.outstanding_refunds_summary()
   def upcoming_seat_refunds(meeting_type),
@@ -349,7 +385,7 @@ defmodule Tymeslot.MeetingTypes do
     meeting_type
     |> PlannedSessions.upcoming()
     |> Enum.reduce_while(:ok, fn session, :ok ->
-      case PlannedSessions.cancel(session, meeting_type.user_id) do
+      case PlannedSessions.cancel(session, meeting_type.user_id, withdraw: true) do
         {:ok, _cancelled} -> {:cont, :ok}
         {:error, reason} -> {:halt, {:error, reason}}
       end
@@ -566,12 +602,7 @@ defmodule Tymeslot.MeetingTypes do
     with {:ok, attrs} <-
            FormMapper.build_attrs(form_params, ui_state, payment_opts[:currency]),
          :ok <-
-           FormValidation.check(
-             user_id,
-             attrs,
-             meeting_type.max_participants || 1,
-             meeting_type.series_mode
-           ) do
+           FormValidation.check(user_id, attrs, meeting_type) do
       update_meeting_type(meeting_type, attrs, payment_opts)
     end
   end
@@ -589,12 +620,7 @@ defmodule Tymeslot.MeetingTypes do
     user_id = meeting_type.user_id
 
     with :ok <-
-           FormValidation.check(
-             user_id,
-             attrs,
-             meeting_type.max_participants || 1,
-             meeting_type.series_mode
-           ) do
+           FormValidation.check(user_id, attrs, meeting_type) do
       update_meeting_type(meeting_type, attrs, FormMapper.payment_opts(user_id))
     end
   end
@@ -617,6 +643,6 @@ defmodule Tymeslot.MeetingTypes do
           | {:error, Ecto.Changeset.t() | :not_found | AccountTotals.refusal()}
   def create_default_meeting_type(user_id) when is_integer(user_id) do
     taken = user_id |> get_all_meeting_types() |> MapSet.new(& &1.name)
-    user_id |> Defaults.default_attrs(taken) |> create_meeting_type()
+    user_id |> Defaults.default_attrs(taken) |> create([], :seeded)
   end
 end

@@ -11,8 +11,10 @@ defmodule TymeslotWeb.SeatController do
   The GET and the POST answer a link that can no longer be used with the same
   page, decided by the same domain checks (`Meetings.fetch_cancellable_seat/1`
   and `Meetings.cancel_seat/1`): a seat already given up or moved, a meeting
-  the host cancelled, a meeting under way, a meeting that is over. Only a
-  cancellation made by this very request reports that anyone was told.
+  the host cancelled, a meeting under way, a meeting that is over. One date
+  of a package, which cannot be changed alone, is sent on to the page
+  managing the whole package. Only a cancellation made by this very request
+  reports that anyone was told.
 
   A page about a seat is written in the language the participant booked in
   (`participant.locale`), since the link is theirs and arrives from an email
@@ -30,6 +32,7 @@ defmodule TymeslotWeb.SeatController do
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
 
   # ---------------------------------------------------------------------------
   # GET — cancellation confirmation landing page (read-only)
@@ -63,7 +66,7 @@ defmodule TymeslotWeb.SeatController do
   def cancel_submit(conn, %{"token" => token}) do
     with :ok <- rate_limit(conn),
          {:ok, %{participant: participant, meeting: meeting}} <-
-           Meetings.fetch_cancellable_seat(token),
+           Meetings.fetch_live_seat(token),
          {:ok, _outcome} <- Meetings.cancel_seat(token) do
       conn
       |> put_participant_locale(participant)
@@ -197,6 +200,18 @@ defmodule TymeslotWeb.SeatController do
 
   # A link that can no longer be used still offers the host's booking page,
   # so the visitor can pick a new time rather than close the tab.
+  defp render_error(conn, {:error, :part_of_package}, token) do
+    case Meetings.seat_package_path(token) do
+      {:ok, path} ->
+        conn
+        |> put_flash(:error, BookingErrorMessage.message(:part_of_package))
+        |> redirect(to: path)
+
+      {:error, :not_found} = error ->
+        render_error(conn, error, token)
+    end
+  end
+
   defp render_error(conn, error, token) do
     conn
     |> assign(:booking_path, spent_link_booking_path(error, token))

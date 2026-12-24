@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Shared.ReauthHandling
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   require Logger
@@ -89,9 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     with {:ok, discovered_attrs} <- Discovery.maybe_discover_calendars(attrs),
          {:ok, integration} <- insert_integration(discovered_attrs),
          {:ok, final_integration} <- Defaults.ensure_default_booking_calendar(integration) do
-      :telemetry.execute([:tymeslot, :calendar, :connected], %{count: 1}, %{
-        provider: final_integration.provider
-      })
+      Telemetry.connected(:calendar, final_integration.provider)
 
       {:ok, final_integration}
     else
@@ -142,21 +141,25 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   @doc """
-  Pauses an active integration: sets it inactive, never the other way round,
-  and when it was the user's primary calendar elects the next one (see
+  Pauses an active integration on the system's behalf, because it can no
+  longer be read: marks it (`Tymeslot.Integrations.Calendar.SystemPause`),
+  leaving it active so that it goes on counting for availability, and when it
+  was the user's primary calendar elects the next one (see
   `Tymeslot.Integrations.Calendar.PrimaryElection`), under the same lock as
-  a user's own toggle. For the system pausing an unhealthy integration.
+  a user's own toggle.
 
-  An integration already inactive stays inactive.
+  Acts on the row as it stands: one its owner has switched off is left as it
+  is, and one written since `integration` was read, as by a reconnect or a
+  toggle that held the lock, is `{:error, :changed}`, since the failures that
+  led to the pause may be over.
   """
   @spec pause_integration(CalendarIntegrationSchema.t()) ::
-          {:ok, CalendarIntegrationSchema.t()} | {:error, any()}
+          {:ok, CalendarIntegrationSchema.t()} | {:error, :changed | :not_found | term()}
   def pause_integration(%CalendarIntegrationSchema{} = integration) do
     PrimaryElection.under_lock(integration.user_id, fn ->
       primary_id = PrimaryElection.stored_primary_id(integration.user_id)
 
-      # Only ever `false`: whatever the struct says, this never activates.
-      case deactivate_stored(integration) do
+      case mark_stored(integration) do
         {:ok, %{id: id, user_id: user_id} = paused} when id == primary_id ->
           PrimaryElection.elect_next(user_id, [id])
           paused
@@ -194,10 +197,16 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     end
   end
 
-  defp deactivate_stored(integration) do
+  defp mark_stored(%{updated_at: read_at} = integration) do
     case CalendarIntegrationQueries.reload(integration) do
-      nil -> {:error, :not_found}
-      stored -> CalendarIntegrationActivationQueries.deactivate(stored)
+      nil ->
+        {:error, :not_found}
+
+      %{updated_at: ^read_at} = stored ->
+        CalendarIntegrationActivationQueries.mark_paused_by_system(stored)
+
+      _written_since ->
+        {:error, :changed}
     end
   end
 
@@ -254,7 +263,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   events. Retrying the write cannot help, and the owner would otherwise never
   hear that bookings are missing from their calendar.
 
-  The owner is emailed once per flag (`ReauthHandling.flag_and_notify/3`), so
+  The owner is emailed once per flag (`ReauthHandling.flag_and_notify/4`), so
   every booking refused while the integration awaits reconnection adds no
   further mail. Flagging also takes the integration out of booking, so later
   bookings go to another working calendar when there is one. Best-effort:
@@ -266,7 +275,11 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     case BookingIntegrationResolver.resolve(meeting) do
       %CalendarIntegrationSchema{} = integration ->
         :calendar
-        |> ReauthHandling.flag_and_notify(integration, @write_unauthorized_message)
+        |> ReauthHandling.flag_and_notify(
+          integration,
+          @write_unauthorized_message,
+          :write_unauthorized
+        )
         |> log_write_unauthorized_flag(integration)
 
       _none ->
@@ -280,7 +293,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
   end
 
-  # `flag_and_notify/3` has already logged the missing row.
+  # `flag_and_notify/4` has already logged the missing row.
   defp log_write_unauthorized_flag({:error, :not_found}, _integration), do: :ok
 
   defp log_write_unauthorized_flag({:error, reason}, integration) do

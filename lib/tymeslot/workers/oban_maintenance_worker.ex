@@ -39,6 +39,7 @@ defmodule Tymeslot.Workers.ObanMaintenanceWorker do
   require Logger
 
   alias Tymeslot.Infrastructure.ErrorTracking.ObanOutcomes
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Infrastructure.ObanRescue
   alias Tymeslot.Jobs
   alias Tymeslot.Jobs.DeliveryClaims
@@ -46,13 +47,13 @@ defmodule Tymeslot.Workers.ObanMaintenanceWorker do
   @stuck_job_threshold_hours ObanRescue.discard_after_hours()
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: args}) do
-    Logger.info("Starting Oban maintenance", args: args)
-
+  def perform(_job) do
     {:ok, stuck_count} = cleanup_stuck_jobs()
     claims_pruned = DeliveryClaims.prune_orphaned()
 
-    Logger.info("Oban maintenance completed",
+    Logger.log(
+      LogLevel.for_counts([stuck_count, claims_pruned]),
+      "Oban maintenance completed",
       stuck_jobs_cleaned: stuck_count,
       delivery_claims_pruned: claims_pruned
     )

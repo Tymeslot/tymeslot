@@ -2,8 +2,9 @@ defmodule Tymeslot.Meetings.Seats do
   @moduledoc """
   Seat arithmetic for group meetings.
 
-  A meeting's taken seats are its live participants plus their guests, so a
-  booking with G guest emails consumes `1 + G` seats. Its capacity is
+  A meeting's taken seats are its live participants plus the guests they
+  bring, by email address or only counted (`unnamed_guests`), so a booking
+  with G guests consumes `1 + G` seats. Its capacity is
   measured against the seats it occupies: those, plus seats awaiting email
   verification and the seats held for bookers still paying
   (`Tymeslot.Meetings.SeatHolds`), which the organiser is not shown. A guest who declines
@@ -48,7 +49,8 @@ defmodule Tymeslot.Meetings.Seats do
 
   @doc """
   Seats taken from already-loaded participant and guest lists: the
-  participants plus the guests who hold a seat.
+  participants, the guests they bring without an address, and the guests in
+  `guests` who hold a seat.
 
   For callers that already hold a meeting's preloaded associations (the
   dashboard meeting cards) and would otherwise re-derive this count
@@ -57,7 +59,10 @@ defmodule Tymeslot.Meetings.Seats do
   """
   @spec seats_taken(list(), list()) :: non_neg_integer()
   def seats_taken(participants, guests) when is_list(participants) and is_list(guests),
-    do: length(participants) + Enum.count(guests, &holds_seat?/1)
+    do: Enum.reduce(participants, Enum.count(guests, &holds_seat?/1), &(own_seats(&1) + &2))
+
+  defp own_seats(%{unnamed_guests: unnamed}) when is_integer(unnamed), do: 1 + unnamed
+  defp own_seats(_participant), do: 1
 
   @doc "Whether a guest holds a seat: every guest does, until they decline."
   @spec holds_seat?(map()) :: boolean()
@@ -100,13 +105,22 @@ defmodule Tymeslot.Meetings.Seats do
   """
   @spec seats_left_by_meeting([MeetingSchema.t()]) :: %{binary() => non_neg_integer()}
   def seats_left_by_meeting(meetings) do
-    ids = Enum.map(meetings, & &1.id)
-    counts = ParticipantQueries.held_counts_by_meeting(ids)
-    held = SeatHolds.seats_held_by_meeting(ids)
+    occupied = meetings |> Enum.map(& &1.id) |> seats_occupied_by_meeting()
+    Map.new(meetings, &{&1.id, max(&1.capacity - Map.fetch!(occupied, &1.id), 0)})
+  end
 
-    Map.new(meetings, fn meeting ->
-      taken = counts |> Map.get(meeting.id, %{seats_taken: 0}) |> Map.fetch!(:seats_taken)
-      {meeting.id, max(meeting.capacity - taken - Map.get(held, meeting.id, 0), 0)}
+  @doc """
+  `seats_occupied/1` for each of `meeting_ids`, in two queries. Every id is
+  in the result.
+  """
+  @spec seats_occupied_by_meeting([binary()]) :: %{binary() => non_neg_integer()}
+  def seats_occupied_by_meeting(meeting_ids) do
+    counts = ParticipantQueries.held_counts_by_meeting(meeting_ids)
+    held = SeatHolds.seats_held_by_meeting(meeting_ids)
+
+    Map.new(meeting_ids, fn id ->
+      taken = counts |> Map.get(id, %{seats_taken: 0}) |> Map.fetch!(:seats_taken)
+      {id, taken + Map.get(held, id, 0)}
     end)
   end
 

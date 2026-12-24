@@ -281,8 +281,9 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
   # The context owns the entitlement check, the window and the metrics cache.
   # A refusal (the plan changed since mount, or the assign was wrong) falls back
   # to the upgrade placeholder rather than rendering empty metrics. A checker
-  # that failed says nothing about the plan, so it keeps the page and asks the
-  # organiser to retry instead of offering an upgrade they may already have.
+  # that failed says nothing about the plan, and neither does a failed query, so
+  # both keep the page and ask the organiser to retry instead of offering an
+  # upgrade they may already have.
   defp load_data(socket, fetch \\ &Analytics.dashboard_metrics/3)
 
   defp load_data(
@@ -297,7 +298,7 @@ defmodule TymeslotWeb.Dashboard.AnalyticsLive do
         |> assign(:unavailable?, false)
         |> assign(:refreshed_at, DateTime.utc_now())
 
-      {:error, :feature_access_checker_failed} ->
+      {:error, reason} when reason in [:feature_access_checker_failed, :metrics_unavailable] ->
         assign(socket, :unavailable?, true)
 
       {:error, _reason} ->

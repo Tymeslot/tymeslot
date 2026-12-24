@@ -880,3 +880,13 @@ msgstr "Podaj stały adres e-mail."
 #, elixir-autogen, elixir-format
 msgid "Account created successfully. You can now log in."
 msgstr "Konto zostało utworzone. Możesz się teraz zalogować."
+
+#: lib/tymeslot_web/controllers/auth/helpers/controller_helpers.ex
+#, elixir-autogen, elixir-format
+msgid "This name is too long. Please use at most %{max} characters."
+msgstr "Ta nazwa jest za długa. Maksymalna liczba znaków: %{max}."
+
+#: lib/tymeslot_web/components/auth/registration/verify_email_component.ex
+#, elixir-autogen, elixir-format
+msgid "Wrong address? Start again"
+msgstr "Błędny adres? Zacznij od nowa"

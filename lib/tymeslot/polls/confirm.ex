@@ -29,6 +29,7 @@ defmodule Tymeslot.Polls.Confirm do
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Locales
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.Telemetry, as: MeetingsTelemetry
   alias Tymeslot.MeetingTypes
   alias Tymeslot.Polls
 
@@ -37,7 +38,8 @@ defmodule Tymeslot.Polls.Confirm do
     PollParticipantSchema,
     PollQueries,
     PollSchema,
-    PollTimeSlotQueries
+    PollTimeSlotQueries,
+    Telemetry
   }
 
   alias Tymeslot.Repo
@@ -88,7 +90,9 @@ defmodule Tymeslot.Polls.Confirm do
         # told about a confirmation that could still roll back.
         :ok = Activation.after_commit(pending)
         Availability.changed(user_id)
+        MeetingsTelemetry.created_by_host(:poll)
         Polls.broadcast_update(poll_id)
+        Telemetry.activity(:confirmed)
         {:ok, meeting}
 
       {:error, reason} ->

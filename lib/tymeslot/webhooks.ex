@@ -28,6 +28,7 @@ defmodule Tymeslot.Webhooks do
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.Channel
   alias Tymeslot.Notifications.EventOptions
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Security.EncryptedString
 
   alias Tymeslot.Webhooks.{
@@ -89,6 +90,7 @@ defmodule Tymeslot.Webhooks do
       attrs
       |> Map.put(:user_id, user_id)
       |> WebhookQueries.create_webhook()
+      |> report_created()
     end
   end
 
@@ -128,8 +130,17 @@ defmodule Tymeslot.Webhooks do
   @spec delete_webhook(integer(), integer()) ::
           {:ok, WebhookSchema.t()} | {:error, :not_found | Ecto.Changeset.t()}
   def delete_webhook(user_id, id) do
-    with_webhook(user_id, id, &WebhookQueries.delete_webhook/1)
+    user_id
+    |> with_webhook(id, &WebhookQueries.delete_webhook/1)
+    |> report_removed()
   end
+
+  defp report_removed({:ok, %WebhookSchema{}} = result) do
+    Telemetry.channel_changed(:webhook, :removed)
+    result
+  end
+
+  defp report_removed(result), do: result
 
   @doc """
   Pauses or resumes one of `user_id`'s webhooks.
@@ -148,14 +159,27 @@ defmodule Tymeslot.Webhooks do
       with :ok <- Features.check_access(user_id, :automations_allowed) do
         case webhook do
           %WebhookSchema{is_active: false, disabled_at: %DateTime{}} ->
-            WebhookQueries.enable_webhook(webhook)
+            webhook |> WebhookQueries.enable_webhook() |> report_state()
 
           webhook ->
-            WebhookQueries.toggle_webhook(webhook)
+            webhook |> WebhookQueries.toggle_webhook() |> report_state()
         end
       end
     end)
   end
+
+  # A webhook that comes out of a write switched on has been connected; one
+  # switched off has been disabled by its owner.
+  defp report_state({:ok, %WebhookSchema{is_active: active?}} = result) do
+    Telemetry.channel_changed(:webhook, if(active?, do: :connected, else: :disabled))
+    result
+  end
+
+  defp report_state(result), do: result
+
+  # Creating a webhook switched off connects nothing.
+  defp report_created({:ok, %WebhookSchema{is_active: true}} = result), do: report_state(result)
+  defp report_created(result), do: result
 
   @doc """
   Records a webhook delivery that ended in failure: discarded, or failed on
@@ -169,10 +193,21 @@ defmodule Tymeslot.Webhooks do
   def record_delivery_failure(webhook, reason) do
     with {:ok, updated} <- WebhookQueries.increment_failure_count(webhook, reason) do
       if updated.failure_count >= WebhookSchema.max_failure_count() do
-        WebhookQueries.disable_webhook(updated, DisableReason.failure_limit(reason))
+        auto_disable(updated, DisableReason.failure_limit(reason))
       else
         {:ok, updated}
       end
+    end
+  end
+
+  # Counted only when it was the failure that stopped the webhook, not when
+  # its owner had paused it or a concurrent failure got there first.
+  defp auto_disable(webhook, reason) do
+    with {:ok, disabled, previous} <- WebhookQueries.disable_webhook(webhook, reason) do
+      if match?(%WebhookSchema{is_active: true}, previous),
+        do: Telemetry.channel_changed(:webhook, :disabled, DisableReason.kind(reason))
+
+      {:ok, disabled}
     end
   end
 
@@ -373,7 +408,7 @@ defmodule Tymeslot.Webhooks do
   # ============================================================================
 
   @impl Channel
-  def schedule_for_event(user_id, event_type, meeting, series \\ nil) do
+  def schedule_for_event(user_id, event_type, meeting, series \\ nil, _acted_by \\ nil) do
     user_id
     |> WebhookQueries.list_active_webhooks_for_event(event_type)
     |> Enum.map(&{&1.id, schedule_delivery(&1, event_type, meeting, series)})

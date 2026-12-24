@@ -24,6 +24,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.BookingSeries
   alias Tymeslot.BookingSeries.Approval, as: SeriesApproval
   alias Tymeslot.BookingSeries.SeriesSchema
+  alias Tymeslot.BookingSeries.Sessions
   alias Tymeslot.CalendarMock
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.MeetingSchema
@@ -32,6 +33,7 @@ defmodule Tymeslot.BookingSeries.CancelTest do
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.SeriesAutomationWorker
   alias Tymeslot.Workers.VideoSyncWorker
 
   setup :verify_on_exit!
@@ -102,6 +104,49 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert %DateTime{} = reload_series(series).cancelled_at
     end
 
+    test "cancel all remaining takes a session awaiting a new time with it", %{series: series} do
+      [first | _rest] = meetings()
+      awaiting_new_time!(first)
+
+      # The series page shows it as still open, with its links.
+      assert %{
+               upcoming: 4,
+               sessions: [%{status: :upcoming, links: %{reschedule_url: url}} | _others]
+             } =
+               Sessions.for_attendee(series, nil)
+
+      assert url =~ "/reschedule"
+
+      assert {:ok, %{cancelled: cancelled}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+
+      assert length(cancelled) == 4
+      assert statuses() == [:cancelled, :cancelled, :cancelled, :cancelled]
+    end
+
+    # Its cancellation would be refused, and undo the others with it.
+    test "a session whose reschedule request lapsed is over", %{series: series} do
+      [first | _rest] = meetings()
+      awaiting_new_time!(first, 8)
+
+      assert %{upcoming: 3, sessions: [%{status: :past, links: nil} | _others]} =
+               Sessions.for_attendee(series, nil)
+
+      assert {:ok, %{cancelled: [_second, _third, _fourth]}} =
+               BookingSeries.cancel_remaining(series, caller: :attendee)
+    end
+
+    test "cancelling the other sessions leaves the series open for one awaiting a new time", %{
+      series: series
+    } do
+      [first | others] = meetings()
+      awaiting_new_time!(first)
+
+      Enum.each(others, &assert({:ok, _cancelled} = Cancel.execute(&1)))
+
+      assert reload_series(series).cancelled_at == nil
+    end
+
     test "counts each session cancelled once the series' cancellation commits", %{
       series: series
     } do
@@ -111,24 +156,68 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert {:ok, %{cancelled: [_s2, _s3, _s4]}} =
                BookingSeries.cancel_remaining(series, caller: :attendee)
 
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
 
-    test "counts nothing when the series' cancellation rolls back", %{series: series} do
+    test "counts each session cancelled once, by whoever cancelled the series", %{
+      host: host,
+      series: series
+    } do
       ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
 
-      # The series email is scheduled after every session is cancelled, in
-      # the same transaction, so refusing it undoes them all.
-      JobRefusal.refuse_inserts(JobRefusal.action("send_series_cancellation"))
+      assert {:ok, %{cancelled: [_s1, _s2, _s3, _s4]}} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
 
-      assert {:error, :refused_by_test} =
+      for _session <- 1..4 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts a booker's cancel-all as cancelled by the booker", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3, _s4]}} =
                BookingSeries.cancel_remaining(series, caller: :attendee)
 
-      assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+      for _session <- 1..4 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      end
+    end
+
+    test "counts nothing when a cancel-all is refused", %{series: series} do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+      intruder = host("other-host")
+
+      assert {:error, :not_found} =
+               BookingSeries.cancel_remaining(series,
+                 caller: :organizer,
+                 acting_user: intruder.user
+               )
+
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts nothing when the cancellation rolls back after cancelling the sessions", %{
+      host: host,
+      series: series
+    } do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      # The host's automation job is inserted once every session is cancelled,
+      # so refusing it undoes the lot.
+      JobRefusal.refuse_inserts(JobRefusal.worker(SeriesAutomationWorker), :queue_not_available)
+
+      assert {:error, :queue_not_available} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+      assert statuses() == [:confirmed, :confirmed, :confirmed, :confirmed]
+      assert reload_series(series).cancelled_at == nil
     end
 
     test "the host cancels with the host's wording", %{host: host, series: series} do
@@ -258,15 +347,32 @@ defmodule Tymeslot.BookingSeries.CancelTest do
       assert %DateTime{} = reload_series(series).cancelled_at
     end
 
-    test "counts each seat given up as one cancelled booking", %{series: series} do
+    test "counts each seat given up as one cancelled booking, by the booker", %{series: series} do
       ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
 
       assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
                BookingSeries.cancel_remaining(series, caller: :attendee)
 
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
-      assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{}}
+      for _seat <- 1..3 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :booker}}
+      end
+
+      refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
+    end
+
+    test "counts each seat the host gives up as cancelled by the host", %{
+      host: host,
+      series: series
+    } do
+      ref = TelemetryCapture.attach([[:tymeslot, :booking, :cancelled]])
+
+      assert {:ok, %{cancelled: [_s1, _s2, _s3]}} =
+               BookingSeries.cancel_remaining(series, caller: :organizer, acting_user: host.user)
+
+      for _seat <- 1..3 do
+        assert_received {[:tymeslot, :booking, :cancelled], ^ref, %{count: 1}, %{by: :host}}
+      end
+
       refute_received {[:tymeslot, :booking, :cancelled], ^ref, _measurements, _metadata}
     end
 

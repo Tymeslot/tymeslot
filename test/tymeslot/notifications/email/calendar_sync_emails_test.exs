@@ -18,8 +18,10 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.EmailServiceMock
   alias Tymeslot.Meetings.CalendarEventSync
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.ExternalCalendarChanges
   alias Tymeslot.Workers.EmailWorker
 
@@ -85,6 +87,52 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmailsTest do
 
       job = only_job("send_external_booking_change")
       assert {:error, _reason} = perform_job(EmailWorker, job.args)
+    end
+  end
+
+  describe "a booking whose event is gone and could not be looked for" do
+    setup do
+      with_scoped_config(:tymeslot, :email_service_module, Tymeslot.Emails.EmailService)
+    end
+
+    for {kind, capacity} <- [{"one-to-one", 1}, {"group", 5}] do
+      test "the host of a #{kind} meeting is emailed that it still stands" do
+        meeting = future_meeting(%{title: "Quarterly review", capacity: unquote(capacity)})
+
+        assert :ok = ExternalCalendar.notify_event_missing(meeting)
+        assert :ok = perform_job(EmailWorker, only_job("send_external_booking_change").args)
+
+        assert_received {:email, email}
+        assert [{_name, address}] = email.to
+        assert address == meeting.organizer_email
+        assert email.subject =~ "was deleted from your external calendar"
+
+        for body <- [email.html_body, email.text_body] do
+          assert body =~ "Quarterly review"
+          assert body =~ "/dashboard/meetings"
+        end
+
+        assert email.html_body =~ "Tymeslot still has this booking on record"
+        refute_received {:email, _to_anyone_else}
+        assert Repo.reload!(meeting).status == :confirmed
+      end
+    end
+
+    test "nobody is told of a meeting cancelled, over or awaiting a new time since" do
+      past = DateTime.add(DateTime.utc_now(:second), -1, :hour)
+
+      for changes <- [
+            [status: :cancelled],
+            [start_time: DateTime.add(past, -1, :hour), end_time: past],
+            [reschedule_requested_at: past]
+          ] do
+        meeting = future_meeting()
+        meeting |> Changeset.change(changes) |> Repo.update!()
+
+        assert :ok = ExternalCalendar.notify_event_missing(meeting)
+      end
+
+      refute_enqueued(worker: EmailWorker)
     end
   end
 

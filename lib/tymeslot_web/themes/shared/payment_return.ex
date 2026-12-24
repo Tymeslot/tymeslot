@@ -16,7 +16,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
       sending attendees down the wrong theme),
     * a `booking_payment` row for the meeting exists,
     * the `session_id` query param matches the stored
-      `stripe_checkout_session_id` (prevents cross-meeting probing).
+      `provider_checkout_id` (prevents cross-meeting probing).
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
@@ -42,6 +42,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
   alias TymeslotWeb.Themes.Shared.EventHandlers
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
+  alias TymeslotWeb.Themes.Shared.PaymentReturn.HostRedirect
 
   @type ctx :: %{
           meeting: Tymeslot.Meetings.MeetingSchema.t(),
@@ -353,11 +354,12 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
         ) :: {:ok, LiveView.Socket.t()}
   def mount_payment_processing(%{"meeting_id" => meeting_id} = params, socket, theme_slug) do
     socket =
-      assign_language_switcher(
-        socket,
+      socket
+      |> assign_language_switcher(
         page_path(theme_slug, "payment-processing", meeting_id),
-        Map.take(params, ["session_id"])
+        Map.take(params, ["session_id", "from_embed"])
       )
+      |> Component.assign(:from_embed, params["from_embed"] == "1")
 
     if LiveView.connected?(socket) do
       PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting_id))
@@ -371,6 +373,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
             |> Component.assign(loading: false, meeting: meeting, payment: payment)
             |> Component.assign(:series_count, BookingSeries.session_count(meeting))
             |> Component.assign(rebook(profile, meeting, true))
+            |> HostRedirect.redirect_when_booked(outcome(false, payment, meeting))
 
           {:ok, socket}
 
@@ -399,7 +402,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
 
   @doc """
   Re-reads the meeting and its payment after a PubSub broadcast on the
-  payment topic (`:paid` from `CheckoutSessionCompleted`, `:expired` from
+  payment topic (`:paid` from `CheckoutCompleted`, `:expired` from
   `FailAndExpire`), so the page renders what the webhook actually wrote.
 
   Re-fetches the meeting, not just the payment: paid does not always mean
@@ -434,6 +437,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
           | :awaiting_approval
           | :declined
           | :expired
+          | :too_late
           | :confirmed
           | :cancelled
 
@@ -561,7 +565,7 @@ defmodule TymeslotWeb.Themes.Shared.PaymentReturn do
           :ok | {:error, :missing_session | :session_mismatch}
   def validate_session(nil, _payment), do: {:error, :missing_session}
 
-  def validate_session(provided, %{stripe_checkout_session_id: stored})
+  def validate_session(provided, %{provider_checkout_id: stored})
       when is_binary(stored) do
     if provided == stored, do: :ok, else: {:error, :session_mismatch}
   end

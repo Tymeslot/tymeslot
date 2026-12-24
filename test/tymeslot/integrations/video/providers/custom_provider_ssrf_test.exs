@@ -1,3 +1,12 @@
+defmodule CustomProviderSsrfPrivateResolver do
+  @moduledoc false
+  @behaviour Tymeslot.Security.DnsResolutionBehaviour
+
+  @impl Tymeslot.Security.DnsResolutionBehaviour
+  def check_private_ip(_url, _opts),
+    do: {:error, "URL resolves to a private or local network address"}
+end
+
 defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
   @moduledoc """
   Covers the request-time half of the video private-IP opt-out: the reachability
@@ -113,13 +122,4 @@ defmodule Tymeslot.Integrations.Video.Providers.CustomProviderSsrfTest do
     assert {:error, message} = test_connection("ftp://meet.example.com/room")
     assert message =~ "Only http and https"
   end
-end
-
-defmodule CustomProviderSsrfPrivateResolver do
-  @moduledoc false
-  @behaviour Tymeslot.Security.DnsResolutionBehaviour
-
-  @impl Tymeslot.Security.DnsResolutionBehaviour
-  def check_private_ip(_url, _opts),
-    do: {:error, "URL resolves to a private or local network address"}
 end

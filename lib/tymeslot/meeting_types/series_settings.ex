@@ -4,15 +4,19 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   `Tymeslot.MeetingTypes.MeetingTypeSchema` like the group and payment rules.
 
   A series lets a booker book several sessions in one flow. A type has one of
-  two modes (`series_mode`; nil means no series):
+  three modes (`series_mode`; nil means no series):
 
     * `:recurring`: the same time on a fixed rhythm the host sets
       (`series_frequency` every `series_interval` days, weeks or months);
-    * `:flexible`: the booker picks the sessions at any offered times.
+    * `:flexible`: the booker picks the sessions at any offered times;
+    * `:package`: the booker books every date of a group type with fixed
+      dates together, and picks nothing.
 
-  Either way the booker books between `series_min_occurrences` and
-  `series_max_occurrences` sessions; equal bounds make a fixed package.
-  `series_required: false` also lets a booker book a single session.
+  In the first two the booker books between `series_min_occurrences` and
+  `series_max_occurrences` sessions, equal bounds making a fixed number, and
+  `series_required: false` also lets a booker book a single session. A
+  package has none of these settings: its sessions are the dates the host
+  planned, so every other series field sits at its default.
 
   Whether bookers are offered the series right now, which can depend on the
   host's access to the feature, is `Tymeslot.MeetingTypes.SeriesAccess`.
@@ -38,12 +42,34 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
     ]
 
   alias Ecto.Changeset
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
   @min_count 2
   @max_count 26
   @intervals 1..4
   @span_days 365
+
+  # The settings `conflicts/1` weighs against each other.
+  @conflict_fields [
+    :series_mode,
+    :one_off,
+    :invitation_only,
+    :fixed_dates,
+    :requires_email_verification,
+    :payment_required,
+    :max_participants
+  ]
+
+  # The series fields of a type with no counts or rhythm to set: one without
+  # a series, and a package.
+  @default_rules %{
+    series_frequency: nil,
+    series_interval: 1,
+    series_min_occurrences: nil,
+    series_max_occurrences: nil,
+    series_required: true
+  }
 
   @doc "The session counts a host may set as a series' minimum and maximum."
   @spec count_bounds() :: Range.t()
@@ -62,11 +88,19 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   def series?(%{series_mode: nil}), do: false
   def series?(%{series_mode: _mode}), do: true
 
+  @doc "Whether the type's fixed dates are booked together, as one package."
+  @spec package?(map()) :: boolean()
+  def package?(%{series_mode: :package}), do: true
+  def package?(_meeting_type), do: false
+
   @doc """
-  The session counts a booker may choose. Only for a type with a series mode;
-  a type without one raises `FunctionClauseError`.
+  The session counts a booker may choose; for a package, the numbers of dates
+  it may hold. Only for a type with a series mode; a type without one raises
+  `FunctionClauseError`.
   """
   @spec count_range(MeetingTypeSchema.t()) :: Range.t()
+  def count_range(%{series_mode: :package}), do: count_bounds()
+
   def count_range(%{
         series_mode: mode,
         series_min_occurrences: min,
@@ -75,40 +109,76 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
       when mode != nil,
       do: min..max
 
+  @doc "The settings of a type that `conflicts/1` reads."
+  @spec conflict_fields() :: [atom()]
+  def conflict_fields, do: @conflict_fields
+
   @doc """
-  The settings of a type (a map with `:series_mode`, `:one_off`,
-  `:invitation_only`, `:fixed_dates`, `:requires_email_verification`,
-  `:payment_required` and `:max_participants`) that cannot go with a series, as
-  `{culprit_field, message}`. The culprit is the field that, were it not set,
-  would lift the conflict. Empty when there is no series.
+  The settings of a type (a map of `conflict_fields/0`) that cannot go with a
+  series, as `{culprit_field, message}`. The culprit is the field that, were it not set,
+  would lift the conflict; for a package, which needs fixed dates and group
+  bookings, it is the one of the two that is missing. Empty when there is no
+  series.
   """
   @spec conflicts(map()) :: [{atom(), String.t()}]
   def conflicts(%{series_mode: nil}), do: []
 
   def conflicts(settings) do
+    package? = package?(settings)
+
     [
-      {:one_off, settings[:one_off] == true,
-       dgettext_noop("errors", "One-off meeting types cannot be booked as a series.")},
+      {:one_off, settings[:one_off] == true, unsuited_message(:one_off, package?)},
       {:invitation_only, settings[:invitation_only] == true,
-       dgettext_noop("errors", "Invitation-only meeting types cannot be booked as a series.")},
+       unsuited_message(:invitation_only, package?)},
       {:fixed_dates, settings[:series_mode] == :recurring and settings[:fixed_dates] == true,
        dgettext_noop(
          "errors",
          "Meeting types with fixed dates can offer a series only as sessions the booker picks."
        )},
-      {:requires_email_verification, settings[:requires_email_verification] == true,
+      {if(settings[:fixed_dates] == true, do: :max_participants, else: :fixed_dates),
+       package? and not FixedDates.sessions?(settings),
        dgettext_noop(
          "errors",
-         "Meeting types that ask invitees to confirm their email cannot be booked as a series."
+         "Only a group meeting type with fixed dates can be booked as one package."
        )},
+      {:requires_email_verification, settings[:requires_email_verification] == true,
+       unsuited_message(:requires_email_verification, package?)},
       {:payment_required,
-       settings[:payment_required] == true and is_integer(settings[:max_participants]) and
-         settings[:max_participants] > 1,
+       not package? and settings[:payment_required] == true and
+         is_integer(settings[:max_participants]) and settings[:max_participants] > 1,
        dgettext_noop("errors", "Paid group meeting types cannot be booked as a series.")}
     ]
     |> Enum.filter(fn {_field, conflict?, _message} -> conflict? end)
     |> Enum.map(fn {field, _conflict?, message} -> {field, message} end)
   end
+
+  # Hosts know a package by that name alone, never as a series.
+  defp unsuited_message(:one_off, false = _package?),
+    do: dgettext_noop("errors", "One-off meeting types cannot be booked as a series.")
+
+  defp unsuited_message(:invitation_only, false),
+    do: dgettext_noop("errors", "Invitation-only meeting types cannot be booked as a series.")
+
+  defp unsuited_message(field, true) when field in [:one_off, :invitation_only],
+    do:
+      dgettext_noop(
+        "errors",
+        "One-off and invitation-only meeting types cannot be booked as one package."
+      )
+
+  defp unsuited_message(:requires_email_verification, false),
+    do:
+      dgettext_noop(
+        "errors",
+        "Meeting types that ask invitees to confirm their email cannot be booked as a series."
+      )
+
+  defp unsuited_message(:requires_email_verification, true),
+    do:
+      dgettext_noop(
+        "errors",
+        "Meeting types that ask invitees to confirm their email cannot be booked as one package."
+      )
 
   @typedoc "A booking limit one series can exceed: the period, the limit and what a series needs."
   @type limit_conflict :: {:per_week | :per_month, pos_integer(), pos_integer()}
@@ -123,10 +193,10 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   `{period, limit, needed}`, so the host can be told some series will not fit.
 
   Only a recurring daily or weekly series has a known number of sessions per
-  week or month: a flexible one is spread by the booker, and a monthly one
-  never puts more than one session in a month. The number needed is the
-  sessions that fit in the longest such period (7 days, 31 days), capped at
-  the series' maximum count.
+  week or month: a flexible one is spread by the booker, a monthly one never
+  puts more than one session in a month, and a package's dates are the host's
+  own. The number needed is the sessions that fit in the longest such period
+  (7 days, 31 days), capped at the series' maximum count.
   """
   @spec limit_conflicts(map()) :: [limit_conflict()]
   def limit_conflicts(
@@ -165,9 +235,13 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   `series_max_occurrences`, `series_required`). Empty when the params carry no
   `series_mode`, so a form without the series controls leaves the stored
   series alone. A blank or unknown mode is no series; a number that does not
-  parse is nil, which the changeset then refuses.
+  parse is nil, which the changeset then refuses. A package takes no other
+  setting, so whatever is posted beside it is dropped.
   """
   @spec form_attrs(map()) :: map()
+  def form_attrs(%{"series_mode" => "package"}),
+    do: Map.put(@default_rules, :series_mode, :package)
+
   def form_attrs(%{"series_mode" => mode} = params) do
     %{
       series_mode: Map.get(@modes, mode),
@@ -198,7 +272,12 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   def validate_changeset(changeset) do
     case get_field(changeset, :series_mode) do
       nil ->
-        reset_series(changeset)
+        Changeset.change(changeset, @default_rules)
+
+      :package ->
+        changeset
+        |> Changeset.change(@default_rules)
+        |> validate_conflicts()
 
       mode ->
         changeset
@@ -207,17 +286,6 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
         |> validate_span(mode)
         |> validate_conflicts()
     end
-  end
-
-  # With no series mode every other series field sits at its default, whether
-  # the series was just switched off or never on.
-  defp reset_series(changeset) do
-    changeset
-    |> put_change(:series_frequency, nil)
-    |> put_change(:series_interval, 1)
-    |> put_change(:series_min_occurrences, nil)
-    |> put_change(:series_max_occurrences, nil)
-    |> put_change(:series_required, true)
   end
 
   defp validate_counts(changeset) do
@@ -276,8 +344,8 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
 
   # Every later session must start within `span_days/0` (365) of the
   # first, so a recurring rhythm caps how many sessions a series can hold. A
-  # count is refused when it fails for any first date, since a fixed package
-  # at that count could not be booked from those dates at all. Daily and
+  # count is refused when it fails for any first date, since a series fixed at
+  # that count could not be booked from those dates at all. Daily and
   # weekly steps are whole days in the host's wall-clock time, so the cap is
   # exact; a clock change moves a start by an hour at most, and no weekly cap
   # lands within an hour of the span (every 4 weeks, 14 sessions: 364 days).
@@ -341,24 +409,25 @@ defmodule Tymeslot.MeetingTypes.SeriesSettings do
   Adds an error for every setting that cannot go with the series mode, read
   with `get_field/2`. For the narrow changesets that can set `one_off`,
   `invitation_only` or `fixed_dates` without running `validate_changeset/1`.
-  The error sits on `:series_mode` when the change turns the series on or
-  changes its mode, and otherwise on the conflicting setting.
   """
   @spec validate_conflicts(Changeset.t()) :: Changeset.t()
-  def validate_conflicts(changeset) do
-    settings = %{
-      series_mode: get_field(changeset, :series_mode),
-      one_off: get_field(changeset, :one_off),
-      invitation_only: get_field(changeset, :invitation_only),
-      fixed_dates: get_field(changeset, :fixed_dates),
-      requires_email_verification: get_field(changeset, :requires_email_verification),
-      payment_required: get_field(changeset, :payment_required),
-      max_participants: get_field(changeset, :max_participants)
-    }
+  def validate_conflicts(changeset),
+    do: add_conflicts(changeset, Map.new(@conflict_fields, &{&1, get_field(changeset, &1)}))
 
+  @doc """
+  Adds an error to `changeset` for every conflict (`conflicts/1`) in
+  `settings`, a map or a meeting type. The error sits on `:series_mode` when
+  the change turns the series on or changes its mode, and otherwise on the
+  conflicting setting.
+  """
+  @spec add_conflicts(Changeset.t(), map()) :: Changeset.t()
+  def add_conflicts(changeset, settings) do
     series_changed? = fetch_change(changeset, :series_mode) != :error
 
-    Enum.reduce(conflicts(settings), changeset, fn {culprit, message}, acc ->
+    settings
+    |> Map.take(@conflict_fields)
+    |> conflicts()
+    |> Enum.reduce(changeset, fn {culprit, message}, acc ->
       add_error(acc, if(series_changed?, do: :series_mode, else: culprit), message)
     end)
   end

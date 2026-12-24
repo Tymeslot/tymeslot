@@ -110,20 +110,6 @@ defmodule Tymeslot.Slack.SlackQueries do
     |> IntegrationQueries.update()
   end
 
-  @doc """
-  Applies a state-transition-only update (active/disabled flags, failure count,
-  last-triggered stamp) without running full validation or re-encrypting
-  credentials. Safe to call on records in any state, including pending stubs
-  where `channel_id` or `bot_token` may be nil.
-  """
-  @spec update_state(SlackIntegrationSchema.t(), map()) ::
-          {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
-  def update_state(%SlackIntegrationSchema{} = integration, attrs) do
-    integration
-    |> SlackIntegrationSchema.state_transition_changeset(attrs)
-    |> IntegrationQueries.update()
-  end
-
   @spec set_channel(SlackIntegrationSchema.t(), map()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def set_channel(%SlackIntegrationSchema{} = integration, attrs) do
@@ -164,6 +150,13 @@ defmodule Tymeslot.Slack.SlackQueries do
           {:ok, SlackIntegrationSchema.t()} | {:error, :not_found}
   def increment_failure(%SlackIntegrationSchema{id: id}),
     do: IntegrationQueries.increment_failure(SlackIntegrationSchema, id)
+
+  @doc "See `IntegrationQueries.auto_disable/3`."
+  @spec auto_disable(SlackIntegrationSchema.t(), String.t()) ::
+          {:ok, SlackIntegrationSchema.t(), SlackIntegrationSchema.t() | nil}
+          | {:error, :not_found | Ecto.Changeset.t()}
+  def auto_disable(%SlackIntegrationSchema{id: id}, reason),
+    do: IntegrationQueries.auto_disable(SlackIntegrationSchema, id, reason)
 
   @spec enable_integration(SlackIntegrationSchema.t()) ::
           {:ok, SlackIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}

@@ -161,7 +161,7 @@ msgstr "O servidor SMTP recusou as credenciais. Confira o nome de usuário e a s
 msgid "The SMTP server timed out. It may have accepted the message; check before trying again."
 msgstr "O tempo de espera do servidor SMTP esgotou. Ele pode ter aceitado a mensagem; confira antes de tentar novamente."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
 #, elixir-autogen, elixir-format
 msgid "The saved SMTP identity and credentials were deleted."
 msgstr "A identidade SMTP salva e as credenciais foram excluídas."
@@ -221,7 +221,7 @@ msgstr "Os e-mails de enquetes, os convites, as atualizações e os cancelamento
 msgid "Scheduling emails currently use the platform sender."
 msgstr "Os e-mails de agendamento usam atualmente o remetente da plataforma."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
 #, elixir-autogen, elixir-format
 msgid "Scheduling emails now use the platform sender."
 msgstr "Os e-mails de agendamento agora usam o remetente da plataforma."
@@ -256,7 +256,7 @@ msgstr "Usar endereço de e-mail personalizado para envio"
 msgid "Test and save your SMTP settings to activate this sending identity."
 msgstr "Teste e salve suas configurações SMTP para ativar esta identidade de envio."
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
 #, elixir-autogen, elixir-format
 msgid "The SMTP server accepted the test and your sending identity is now active. Acceptance does not confirm inbox delivery."
 msgstr "O servidor SMTP aceitou a mensagem de teste e sua identidade de envio agora está ativa. A aceitação não confirma a entrega na caixa de entrada."
@@ -341,7 +341,7 @@ msgstr "O envio pelo seu próprio servidor de e-mail não está disponível na s
 msgid "Switch off"
 msgstr "Desativar"
 
-#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending_component.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
 #, elixir-autogen, elixir-format
 msgid "The saved SMTP identity is switched off and stays off if sending from your own server becomes available again."
 msgstr "A identidade SMTP salva está desativada e continuará assim mesmo que o envio pelo seu próprio servidor volte a ficar disponível."
@@ -360,3 +360,264 @@ msgstr "Sua identidade SMTP salva é mantida, desativada. Você pode excluí-la 
 #, elixir-autogen, elixir-format
 msgid "Confirm it's you, then save these settings again. Nothing was changed."
 msgstr "Confirme que é você e salve estas configurações de novo. Nada foi alterado."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm how custom sending works before connecting your account."
+msgstr "Confirme que você entende como funciona o envio personalizado antes de conectar sua conta."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Confirm it's you, then connect your account. Nothing was changed."
+msgstr "Confirme que é você e conecte sua conta. Nada foi alterado."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Connect again"
+msgstr "Conectar novamente"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Connecting an account replaces your saved SMTP identity and deletes its credentials."
+msgstr "Conectar uma conta substitui sua identidade SMTP salva e exclui as credenciais dela."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Connecting sends a test message to your verified account email. If that fails, your current settings stay as they are."
+msgstr "Ao conectar, uma mensagem de teste é enviada para o e-mail verificado da sua conta. Se o envio falhar, suas configurações atuais não mudam."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect account"
+msgstr "Desconectar conta"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "How to send"
+msgstr "Como enviar"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Integration health, dispute and payout notices use the platform sender."
+msgstr "Os avisos sobre o estado das integrações, disputas e repasses usam o remetente da plataforma."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Keep it connected"
+msgstr "Manter conectada"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "SMTP server"
+msgstr "Servidor SMTP"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Too many attempts or messages at once. Wait a few minutes and try again."
+msgstr "Muitas tentativas ou mensagens de uma vez. Aguarde alguns minutos e tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot deletes its access to the account, and scheduling emails will use the platform sender. Calendar and video connections are not affected."
+msgstr "O Tymeslot exclui o próprio acesso à conta, e os e-mails de agendamento usarão o remetente da plataforma. As conexões de calendário e vídeo não são afetadas."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your account stays connected and comes back into use if this changes. You can switch it off, or disconnect it."
+msgstr "Sua conta continua conectada e volta a ser usada se isso mudar. Você pode desativar o envio por ela ou desconectá-la."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your account stays connected, switched off. You can disconnect it."
+msgstr "Sua conta continua conectada, com o envio desativado. Você pode desconectá-la."
+
+#: lib/tymeslot/email_sending/test_message.ex
+#, elixir-autogen, elixir-format
+msgid "Email sending test"
+msgstr "Teste de envio de e-mails"
+
+#: lib/tymeslot/email_sending/test_message.ex
+#, elixir-autogen, elixir-format
+msgid "SMTP sending test"
+msgstr "Teste de envio SMTP"
+
+#: lib/tymeslot/email_sending/test_message.ex
+#, elixir-autogen, elixir-format
+msgid "Your SMTP server accepted this test message."
+msgstr "Seu servidor SMTP aceitou esta mensagem de teste."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read its saved access to your account at the moment. Ask whoever runs this instance to restore it, or connect the account again."
+msgstr "O Tymeslot não consegue ler o acesso armazenado à sua conta no momento. Peça a quem administra esta instância para restaurá-lo, ou conecte a conta novamente."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} account"
+msgstr "Conta %{provider}"
+
+#: lib/tymeslot_web/controllers/integrations/oauth_callback_handler.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} account connected. Your scheduling emails are now sent from %{address}."
+msgstr "Conta %{provider} conectada. Seus e-mails de agendamento agora são enviados de %{address}."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} did not answer in time. It may have accepted the message; check before trying again."
+msgstr "O provedor %{provider} não respondeu a tempo. Ele pode ter aceitado a mensagem; confira antes de tentar novamente."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} did not grant permission to send email. Connect again and accept the permission. Your organisation may have to approve it first."
+msgstr "O provedor %{provider} não concedeu permissão para enviar e-mails. Conecte novamente e aceite a permissão. Talvez sua organização precise aprová-la antes."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} is not responding at the moment. Try again shortly."
+msgstr "O provedor %{provider} não está respondendo no momento. Tente novamente em instantes."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} no longer accepts Tymeslot's access to your account. Connect it again to resume sending."
+msgstr "O provedor %{provider} não aceita mais o acesso do Tymeslot à sua conta. Conecte-a novamente para retomar o envio."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "%{provider} refused to send the message. Check that the account can send email, then try again."
+msgstr "O provedor %{provider} se recusou a enviar a mensagem. Confira se a conta pode enviar e-mails e tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Checking that %{provider} still accepts Tymeslot's access to your account."
+msgstr "Verificando se sua conta %{provider} ainda aceita o acesso do Tymeslot."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Connect %{provider} account"
+msgstr "Conectar conta %{provider}"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect %{provider} account"
+msgstr "Desconectar conta %{provider}"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/delete_identity_modal.ex
+#, elixir-autogen, elixir-format
+msgid "Disconnect this %{provider} account?"
+msgstr "Desconectar esta conta %{provider}?"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Google did not grant permission to send email. Connect again and tick the box that lets Tymeslot send email on your behalf."
+msgstr "O Google não concedeu permissão para enviar e-mails. Conecte novamente e marque a opção que permite ao Tymeslot enviar e-mails em seu nome."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Read Google's policy"
+msgstr "Ler a política do Google"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Saving SMTP settings replaces your connected %{provider} account."
+msgstr "Salvar configurações SMTP substitui sua conta %{provider} conectada."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Scheduling emails use your %{provider} account."
+msgstr "Os e-mails de agendamento usam sua conta %{provider}."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Sending through %{provider} is no longer available on this instance."
+msgstr "O envio por contas %{provider} não está mais disponível nesta instância."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending through %{provider} is unavailable"
+msgstr "O envio por contas %{provider} está indisponível"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending through your %{provider} account"
+msgstr "Enviando pela sua conta %{provider}"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending through your %{provider} account is not available on this instance, so scheduling emails use the platform sender."
+msgstr "O envio pela sua conta %{provider} não está disponível nesta instância, então os e-mails de agendamento usam o remetente da plataforma."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Sending through your %{provider} account is not available on your account, so scheduling emails use the platform sender."
+msgstr "O envio pela sua conta %{provider} não está disponível na sua conta do Tymeslot, então os e-mails de agendamento usam o remetente da plataforma."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Switching on your %{provider} account"
+msgstr "Ativando o envio pela sua conta %{provider}"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "The %{provider} account could not be connected. Your email settings were not changed. Try again."
+msgstr "Não foi possível conectar a conta %{provider}. Suas configurações de e-mail não foram alteradas. Tente novamente."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This %{provider} account has no email address to send from. Choose another account."
+msgstr "Esta conta %{provider} não tem um endereço de e-mail para fazer o envio. Escolha outra conta."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "This instance no longer offers sending through %{provider}. Scheduling emails use the platform sender until it does."
+msgstr "Esta instância não oferece mais o envio por contas %{provider}. Até que volte a oferecer, os e-mails de agendamento usam o remetente da plataforma."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot asks %{provider} only for permission to send email as you and to see your name and address. It cannot read your mailbox."
+msgstr "Na sua conta %{provider}, o Tymeslot pede permissão apenas para enviar e-mails em seu nome e ver seu nome e endereço. Ele não pode ler sua caixa de e-mail."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/account_panel.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot uses this access only to send your booking emails and test messages. Its use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements."
+msgstr "O Tymeslot usa este acesso apenas para enviar seus e-mails de agendamento e mensagens de teste. O uso e a transferência, pelo Tymeslot, de informações recebidas das APIs do Google estão em conformidade com a Google API Services User Data Policy, incluindo os requisitos de Limited Use."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Verify your account email before connecting a %{provider} account."
+msgstr "Verifique o e-mail da sua conta antes de conectar uma conta %{provider}."
+
+#: lib/tymeslot/email_sending/test_message.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account can now send your booking emails."
+msgstr "Sua conta %{provider} já pode enviar seus e-mails de agendamento."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account is switched off"
+msgstr "O envio pela sua conta %{provider} está desativado"
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account is switched off and stays off if sending through it becomes available again."
+msgstr "O envio pela sua conta %{provider} está desativado e continuará assim mesmo que volte a ficar disponível."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account remains selected. Failed scheduling emails are retried without switching to the platform sender."
+msgstr "Sua conta %{provider} continua selecionada. O envio dos e-mails de agendamento que falharam é tentado novamente sem mudar para o remetente da plataforma."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/view.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account sends booking confirmations, reminders, cancellations, rescheduling, approvals, guest/group notices, poll emails, dashboard calendar invitations and booking refund notices. They also appear among its sent messages."
+msgstr "Sua conta %{provider} envia confirmações de agendamento, lembretes, cancelamentos, remarcações, aprovações, avisos para convidados e grupos, e-mails de enquetes, convites do calendário do painel e avisos de reembolso de agendamentos. Eles também aparecem entre as mensagens enviadas da conta."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/outcomes.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account was disconnected and Tymeslot deleted its access."
+msgstr "Sua conta %{provider} foi desconectada, e o Tymeslot excluiu o próprio acesso a ela."
+
+#: lib/tymeslot_web/live/dashboard/profile_settings/email_sending/error_messages.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{provider} account has reached its sending limit. It can send again once %{provider} lifts the limit, which can take several hours."
+msgstr "Sua conta %{provider} atingiu o limite de envio. Ela poderá voltar a enviar assim que o provedor %{provider} suspender o limite, o que pode levar várias horas."

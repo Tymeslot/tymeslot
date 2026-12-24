@@ -1,7 +1,7 @@
 import Config
 
 # Configure environment
-config :tymeslot, environment: :test, video_room_backoff_base_ms: 0
+config :tymeslot, environment: :test
 
 # The verify-email resend countdown is driven by tests sending its tick
 # message; a real one-second tick firing alongside makes counts flaky.
@@ -20,8 +20,15 @@ config :tymeslot, :process_scoped_test_state, true
 # the trailing refresh itself.
 config :tymeslot, :seat_update_debounce_ms, :timer.minutes(1)
 
-# Reduce bcrypt cost for tests — default log_rounds (12) adds ~200-400ms per
-# password hash, which compounds across hundreds of factory user inserts.
+# How long a booking page gathers a calendar sync's messages before its one
+# refresh. Tests run the refresh themselves
+# (`Tymeslot.BookingTestHelpers.run_calendar_refresh/1`) rather than wait.
+config :tymeslot, :calendar_refresh_delay_ms, :timer.minutes(1)
+
+# Cheapest password hashing for tests: the production costs add ~300ms per
+# password check, which compounds across the suite. Argon2 at its smallest
+# memory and one pass, bcrypt (for older hashes) at its fewest rounds.
+config :tymeslot, Tymeslot.Security.Password, m_cost: 3, t_cost: 1
 config :bcrypt_elixir, log_rounds: 4
 
 # Core tests must not enforce legal agreements.
@@ -148,8 +155,14 @@ config :tymeslot, TymeslotWeb.Endpoint,
   session_signing_salt: "test_session_signing_salt",
   server: false
 
-# Cheap proof-of-work so tests solve challenges instantly.
-config :tymeslot, Tymeslot.Captcha.Altcha, costs: %{"low" => 1, "standard" => 1, "high" => 2}
+# Cheap proof-of-work so tests solve challenges instantly: Argon2's smallest
+# memory, and one pass (two for "high", so the presets stay distinguishable).
+# Enough verification slots that async tests verifying at once never find
+# them all taken.
+config :tymeslot, Tymeslot.Captcha.Altcha,
+  costs: %{"low" => 1, "standard" => 1, "high" => 2},
+  memory_cost: 8,
+  max_concurrent_verifications: 64
 
 # Data-at-rest encryption key, decoupled from SECRET_KEY_BASE. A fixed default is
 # used in test; production supplies DATA_ENCRYPTION_KEY via runtime.exs.

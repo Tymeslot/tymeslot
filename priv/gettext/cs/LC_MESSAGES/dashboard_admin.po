@@ -737,3 +737,53 @@ msgstr "Uživatelé nyní mohou odesílat e-maily o rezervacích z vlastního e-
 #, elixir-autogen, elixir-format
 msgid "Accent colour used across transactional emails: buttons, links, the confirmation banner, and badge backgrounds. The darker and lighter shades of the family are derived from it. Amber and red are not affected - they signal \"needs attention\" and \"cancelled\", and recolouring them would make a cancellation read as a confirmation. When a host picks a custom colour for their booking page, their booking emails use that colour instead. Leave blank for the stock turquoise."
 msgstr "Akcentová barva používaná v transakčních e-mailech: tlačítka, odkazy, potvrzovací banner a pozadí odznaků. Tmavší a světlejší odstíny této rodiny se z ní odvozují. Jantarová a červená zůstávají beze změny, protože signalizují „vyžaduje pozornost“ a „zrušeno“; jejich přebarvení by způsobilo, že by zrušení působilo jako potvrzení. Pokud si hostitel zvolí pro svou rezervační stránku vlastní barvu, použije se v e-mailech o jeho rezervacích místo akcentové barvy. Ponechte prázdné pro výchozí tyrkysovou."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Microsoft account"
+msgstr "Povolit uživatelům odesílat přes vlastní účet Microsoft"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect an Outlook.com or Microsoft 365 account instead of entering SMTP details. Uses the Microsoft app set up for calendars, which first needs the Mail.Send permission and the redirect address /auth/outlook/sending/callback. Without the app configured, users are not offered it."
+msgstr "Uživatelé mohou místo zadávání údajů SMTP připojit účet Outlook.com nebo Microsoft 365. Používá se aplikace Microsoft nastavená pro kalendáře, která k tomu nejprve potřebuje oprávnění Mail.Send a adresu pro přesměrování /auth/outlook/sending/callback. Pokud aplikace není nakonfigurovaná, uživatelům se tato možnost nenabízí."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Microsoft account."
+msgstr "Uživatelé již nemohou odesílat přes účet Microsoft."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Microsoft account for sending."
+msgstr "Uživatelé nyní mohou pro odesílání připojit účet Microsoft."
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Errors"
+msgstr "Chyby"
+
+#: lib/tymeslot_web/live/admin_live/components/layout.ex
+#, elixir-autogen, elixir-format
+msgid "Metrics"
+msgstr "Metriky"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Let users send through their Google account"
+msgstr "Povolit uživatelům odesílat přes vlastní účet Google"
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can connect a Gmail or Google Workspace account instead of entering SMTP details. Uses the Google app set up for calendars, which first needs the Gmail API, the gmail.send permission and the redirect address /auth/google/sending/callback. Until Google has verified the app for that permission, people outside your organisation see a warning before they can connect. Without the app configured, users are not offered it."
+msgstr "Uživatelé mohou místo zadávání údajů SMTP připojit účet Gmail nebo Google Workspace. Používá se aplikace Google nastavená pro kalendáře, která k tomu nejprve potřebuje rozhraní Gmail API, oprávnění gmail.send a adresu pro přesměrování /auth/google/sending/callback. Dokud Google aplikaci pro toto oprávnění neověří, zobrazí se lidem mimo vaši organizaci před připojením varování. Pokud aplikace není nakonfigurovaná, uživatelům se tato možnost nenabízí."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can no longer send through a Google account."
+msgstr "Uživatelé již nemohou odesílat přes účet Google."
+
+#: lib/tymeslot_web/live/admin_live/formatters.ex
+#, elixir-autogen, elixir-format
+msgid "Users can now connect a Google account for sending."
+msgstr "Uživatelé nyní mohou pro odesílání připojit účet Google."

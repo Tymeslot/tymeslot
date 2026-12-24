@@ -23,9 +23,10 @@ defmodule TymeslotWeb.SignInReturnToJourneyTest do
   alias Phoenix.Flash
   alias Tymeslot.Auth.Session
   alias Tymeslot.Auth.UserSchema
-  alias Tymeslot.Auth.UserTokenQueries
+  alias Tymeslot.Auth.Verification
   alias Tymeslot.Repo
   alias Tymeslot.Security.Password
+  alias TymeslotWeb.Plugs.SignupBrowser
 
   @password "Password1234!"
 
@@ -182,12 +183,13 @@ defmodule TymeslotWeb.SignInReturnToJourneyTest do
 
   describe "the emailed verification link" do
     test "signs a new account in on the linked page", %{conn: conn, link: link} do
-      token = "return-to-verification-token"
-      user = insert(:user, verified_at: nil, signup_ip: "127.0.0.1")
-      {:ok, _user} = UserTokenQueries.set_verification_token(user, token, "127.0.0.1")
+      conn = conn |> follow_signed_out(link) |> recycle() |> get(~p"/auth/signup")
+      user = insert(:user, verified_at: nil)
 
-      conn =
-        conn |> follow_signed_out(link) |> recycle() |> post(~p"/auth/verify-complete/#{token}")
+      {:ok, _user, token} =
+        Verification.issue_verification_token(user.id, SignupBrowser.id(conn))
+
+      conn = conn |> recycle() |> post(~p"/auth/verify-complete/#{token}")
 
       assert redirected_to(conn) == link
     end

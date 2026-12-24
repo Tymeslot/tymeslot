@@ -12,7 +12,7 @@ defmodule Tymeslot.Bookings.Create.Persist do
   its commit.
   """
 
-  alias Tymeslot.Bookings.{Activation, CalendarJobs, Policy}
+  alias Tymeslot.Bookings.{Activation, BookerGuests, CalendarJobs}
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.Scheduling
@@ -64,23 +64,21 @@ defmodule Tymeslot.Bookings.Create.Persist do
   end
 
   @doc """
-  Persists the attendee-added guests, but only when the meeting type allows
-  guests. Sanitisation (format, de-dup, self-exclusion, cap) is re-applied
-  here server-side: the client list is never trusted. Runs inside the
-  booking transaction so a guest failure rolls the whole booking back.
+  Persists the guests the booker invites by email, as the meeting type takes
+  them (`Tymeslot.Bookings.BookerGuests`): the client list is never trusted.
+  Guests brought without an address are a number on the meeting itself. Runs
+  inside the booking transaction so a guest failure rolls the whole booking
+  back.
   """
   @spec create_guests(MeetingSchema.t(), map()) :: {:ok, list()} | {:error, term()}
   def create_guests(meeting, booking_data) do
-    if Policy.guests_allowed?(booking_data) do
-      booking_data
-      |> Map.get(:guest_emails, [])
-      |> Guests.sanitize_emails(
+    guests =
+      BookerGuests.resolve(
+        booking_data,
         meeting.attendee_email,
-        Guests.limit_for(Map.get(booking_data, :meeting_type))
+        Map.get(booking_data, :meeting_type)
       )
-      |> then(&Guests.create_for_meeting(meeting.id, &1, :booker))
-    else
-      {:ok, []}
-    end
+
+    Guests.create_for_meeting(meeting.id, guests.emails, :booker)
   end
 end

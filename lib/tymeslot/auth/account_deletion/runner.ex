@@ -38,7 +38,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
   require Logger
 
   alias Tymeslot.Auth.AccountDeletion.Purge
-  alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, UserQueries, UserSchema}
+  alias Tymeslot.Auth.{AdminRoles, AdminUserQueries, Telemetry, UserQueries, UserSchema}
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Repo
   alias Tymeslot.Workers.AccountDeletionWorker
@@ -54,6 +54,11 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
   @doc """
   Runs the deletion of `user_id` if it is pending and due. `force: true`
   skips the last-admin check, for a release-shell deletion forced past it.
+  `trigger` says who started the deletion: `:user` (the account holder asked
+  for it), `:operator`, `:invitation_revoked` (an admin cancelled a pending
+  invitation) or `:grace_elapsed`, the grace period running out. A job queued
+  without a trigger reads as `:grace_elapsed`, which is also the default here.
+  It is only what the deletion is reported as.
   """
   @spec run(integer(), keyword()) :: outcome()
   def run(user_id, opts \\ []) when is_integer(user_id) do
@@ -71,7 +76,7 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
 
       _due ->
         case hold_last_admin(user, now, Keyword.get(opts, :force, false) == true) do
-          :proceed -> hard_delete(user)
+          :proceed -> hard_delete(user, Keyword.get(opts, :trigger, :grace_elapsed))
           {:held, until} -> held(user, until)
           {:error, reason} -> {:error, reason}
         end
@@ -126,10 +131,11 @@ defmodule Tymeslot.Auth.AccountDeletion.Runner do
     {:snooze, max(DateTime.diff(until, DateTime.utc_now()), 1)}
   end
 
-  defp hard_delete(user) do
+  defp hard_delete(user, trigger) do
     case Purge.erase_account(user, only_if_pending: true) do
       {:ok, _deleted} ->
-        Logger.info("Account deleted", user_id: user.id)
+        Logger.info("Account deleted", user_id: user.id, trigger: trigger)
+        Telemetry.account_deletion(:completed, trigger)
         {:ok, :deleted}
 
       {:error, :not_pending} ->

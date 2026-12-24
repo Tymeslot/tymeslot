@@ -64,3 +64,59 @@
     min-height: var(--min-touch-target);
   }
 }
+
+/* The abuse report link: rendered beside the footer, not in it, and pinned
+   small and faint to the page's bottom-right corner (Rhythm's background
+   motion toggle holds the bottom-left one). It is there for the rare guest
+   who needs it, so it stays out of everyone else's way: no ground, no
+   underline, the theme's ink at low opacity with a soft shadow of the
+   canvas behind it so it still reads over a photo or a video. Hover and
+   keyboard focus bring it up to full strength. In an embed it sits in the
+   iframe's corner, which is the booker's own. */
+.report-page-link {
+  position: fixed;
+  right: var(--space-sm);
+  bottom: var(--space-2xs);
+  z-index: 1;
+  color: var(--ink-1);
+  font-family: var(--theme-font-family);
+  font-size: var(--theme-font-size-2xs);
+  line-height: var(--theme-line-height-relaxed);
+  text-decoration: none;
+  text-shadow: 0 0 var(--space-2xs) var(--theme-canvas);
+  opacity: 0.4;
+  transition: opacity 150ms ease;
+}
+
+.report-page-link:hover,
+.report-page-link:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.report-page-link:focus-visible {
+  outline: var(--border-width-medium) solid var(--ink-1);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
+}
+
+/* Below 640px the hosted service's branding banner (a sibling earlier in
+   the same page grid) spans the full width of the bottom edge, so the link
+   moves to the top-left corner, the one the language switcher leaves free,
+   and scrolls away with the page rather than following it. */
+@media (max-width: 640px) {
+  .branding-footer ~ .report-page-link {
+    position: absolute;
+    top: var(--space-2xs);
+    right: auto;
+    bottom: auto;
+    left: var(--space-sm);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .report-page-link {
+    transition: none;
+  }
+}

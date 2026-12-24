@@ -9,6 +9,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Repo
 
   @doc """
@@ -47,13 +49,17 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     |> Repo.exists?()
   end
 
-  @doc "Names of the user's active integrations flagged `needs_reauth`, by name."
-  @spec active_needing_reauth_names(integer()) :: [String.t()]
-  def active_needing_reauth_names(user_id) do
+  @doc """
+  The user's active integrations out of use until their owner acts, by name:
+  those flagged `needs_reauth` and those paused by the system
+  (`SystemPause`). Credentials are left encrypted.
+  """
+  @spec list_active_awaiting_owner(integer()) :: [CalendarIntegrationSchema.t()]
+  def list_active_awaiting_owner(user_id) do
     CalendarIntegrationSchema
-    |> where([c], c.user_id == ^user_id and c.is_active == true and c.needs_reauth == true)
+    |> where([c], c.user_id == ^user_id and c.is_active == true)
+    |> where([c], c.needs_reauth == true or not is_nil(c.paused_by_system_at))
     |> order_by([c], asc: c.name)
-    |> select([c], c.name)
     |> Repo.all()
   end
 
@@ -90,9 +96,63 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def active_query, do: where(CalendarIntegrationSchema, [c], c.is_active == true)
 
   @doc """
-  The next page of active integrations not waiting to be reconnected, in id
-  order: at most `limit` of them with an id above `after_id` (`0` for the
-  first page). Credentials are left encrypted, as for `list_all_active/0`.
+  The query for every active integration a scheduled check can learn something
+  about: `active_query/0` without those paused by the system (`SystemPause`),
+  the Google calendars whose grant is gone (`without_expired_google_grants/1`)
+  and any other calendar but Google's and Outlook's awaiting reconnection.
+
+  A flagged CalDAV, Exchange or feed calendar holds credentials or a link its
+  server refused, which stay refused until the owner replaces them. A flagged
+  Google or Outlook one may hold a grant that still works.
+  """
+  @spec probeable_query() :: Ecto.Query.t()
+  def probeable_query do
+    active_query()
+    |> not_paused_by_system()
+    |> without_expired_google_grants()
+    |> where(
+      [c],
+      not c.needs_reauth or c.provider in ^ProviderConfig.oauth_provider_strings()
+    )
+  end
+
+  @doc """
+  The query for every integration the auto-pause may pause:
+  `probeable_query/0` without those awaiting reconnection, whose owner has
+  been told already.
+  """
+  @spec pausable_query() :: Ecto.Query.t()
+  def pausable_query, do: where(probeable_query(), [c], not c.needs_reauth)
+
+  @doc "Leaves out of `query` the integrations paused by the system (`SystemPause`)."
+  @spec not_paused_by_system(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def not_paused_by_system(query), do: where(query, [c], is_nil(c.paused_by_system_at))
+
+  @doc """
+  Leaves out of `query` the Google integrations awaiting reconnection because
+  Google said their grant has expired or was revoked. Google never accepts such
+  a grant again, so asking it brings the same refusal every time until the
+  owner reconnects.
+
+  Narrow on purpose. An integration flagged for any other cause may still hold
+  a working grant, and Microsoft's answer is not as final: its refresh tokens
+  have to be used to be kept alive.
+  """
+  @spec without_expired_google_grants(Ecto.Queryable.t()) :: Ecto.Query.t()
+  def without_expired_google_grants(query) do
+    where(
+      query,
+      [c],
+      c.provider != "google" or not c.needs_reauth or is_nil(c.reauth_cause) or
+        c.reauth_cause != :expired_grant
+    )
+  end
+
+  @doc """
+  The next page of active integrations neither waiting to be reconnected nor
+  paused by the system (`SystemPause`), in id order: at most `limit` of them
+  with an id above `after_id` (`0` for the first page). Credentials are left
+  encrypted, as for `list_all_active/0`.
 
   An account waiting to be deleted is left out until restored, so nothing
   flags its calendars or emails its owner meanwhile.
@@ -104,6 +164,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   @spec list_active_page(non_neg_integer(), pos_integer()) :: [CalendarIntegrationSchema.t()]
   def list_active_page(after_id, limit) do
     CalendarIntegrationSchema
+    |> not_paused_by_system()
     |> join(:inner, [c], u in UserSchema, on: u.id == c.user_id)
     |> where([c], c.is_active == true and c.needs_reauth == false and c.id > ^after_id)
     |> where([_c, u], is_nil(u.deletion_scheduled_at))
@@ -248,6 +309,24 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   end
 
   @doc """
+  Whether `user_id`'s own integrations of `provider` hold a token on the
+  external account `provider_account_id`, or may: one that never recorded its
+  account counts.
+  """
+  @spec account_held_by_owner?(String.t(), String.t(), integer()) :: boolean()
+  def account_held_by_owner?(provider, provider_account_id, user_id)
+      when is_binary(provider) and is_binary(provider_account_id) and is_integer(user_id) do
+    CalendarIntegrationSchema
+    |> where([c], c.provider == ^provider and c.user_id == ^user_id)
+    |> where(
+      [c],
+      c.provider_account_id == ^provider_account_id or is_nil(c.provider_account_id)
+    )
+    |> where([c], not is_nil(c.refresh_token_encrypted) or not is_nil(c.access_token_encrypted))
+    |> Repo.exists?()
+  end
+
+  @doc """
   Finds any calendar integration (active or inactive) by provider and account ID for a user.
   Used to detect inactive duplicates before creating a new row.
   """
@@ -303,9 +382,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
 
   @doc """
   Updates a calendar integration with credentials its owner has just supplied,
-  clearing `needs_reauth` and the `sync_error` that explained it. A failure
-  after the reconnect that records no reason of its own (a refused bulk
-  deletion, or any failure of a provider whose sync workers do not write
+  clearing `needs_reauth`, its cause, the `sync_error` that explained it and a
+  pause by the system (`SystemPause`). A
+  failure after the reconnect that records no reason of its own (a refused
+  bulk deletion, or any failure of a provider whose sync workers do not write
   one) would otherwise show the old reason on the card again.
 
   Only reconnect paths may use this: an OAuth callback, or a CalDAV credential
@@ -323,7 +403,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     integration
     |> CalendarIntegrationSchema.changeset(attrs)
     |> Changeset.put_change(:needs_reauth, false)
+    |> Changeset.put_change(:reauth_cause, nil)
     |> Changeset.put_change(:sync_error, nil)
+    |> Changeset.put_change(:paused_by_system_at, nil)
     |> Repo.update()
   end
 
@@ -356,14 +438,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   completed with something still to tell the owner (a mailbox it lists that
   refused its read).
 
-  Ecto skips the statement entirely when neither field has changed, so the
+  Ecto skips the statement entirely when no field has changed, so the
   overwhelming majority of cycles cost nothing here.
   """
   @spec clear_reauth_flag(CalendarIntegrationSchema.t(), String.t() | nil) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, Ecto.Changeset.t()}
   def clear_reauth_flag(%CalendarIntegrationSchema{} = integration, notice \\ nil) do
     integration
-    |> Changeset.change(%{sync_error: notice, needs_reauth: false})
+    |> Changeset.change(%{sync_error: notice, needs_reauth: false, reauth_cause: nil})
     |> Repo.update()
   end
 
@@ -387,39 +469,61 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def exists?(id), do: Repo.exists?(from(i in CalendarIntegrationSchema, where: i.id == ^id))
 
   @doc """
-  Flags an integration as needing reauthentication and records `message` as
-  its sync error, so the dashboard banner and the sync log stay consistent.
+  Flags an integration as needing reauthentication, for `cause`, and records
+  `message` as its sync error, so the dashboard banner and the sync log stay
+  consistent. Flagging it again replaces both with the latest diagnosis,
+  except on a Google integration whose grant is gone: Google refuses every
+  call from then on, and most callers can only tell that they were refused.
+  Its `:expired_grant` and message stay until its owner reconnects it, so that
+  nothing asks Google about it again (`without_expired_google_grants/1`).
 
   Whether this is a new flag is decided by the row, not by `integration`,
   which may be stale: of two concurrent flaggers, exactly one sees
   `newly_flagged?` true. Only a new flag stamps `reauth_flagged_at`, so
-  re-flagging is not counted again by `count_reauth_flagged_by_provider/2`.
+  re-flagging is not counted again by `count_reauth_flagged_by_provider/2`;
+  the struct returned for it carries the time the row was first flagged.
   `{:error, :not_found}` when the row is gone.
   """
-  @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t()) ::
+  @spec flag_needs_reauth(CalendarIntegrationSchema.t(), String.t(), Telemetry.reauth_cause()) ::
           {:ok, CalendarIntegrationSchema.t(), newly_flagged? :: boolean()}
           | {:error, :not_found}
-  def flag_needs_reauth(%CalendarIntegrationSchema{id: id} = integration, message) do
+  def flag_needs_reauth(
+        %CalendarIntegrationSchema{id: id} = integration,
+        message,
+        cause \\ :other
+      ) do
     now = DateTime.truncate(Clock.utc_now(), :second)
     row = where(CalendarIntegrationSchema, id: ^id)
-    flag = [needs_reauth: true, sync_error: message, updated_at: now]
+    flag = [needs_reauth: true, reauth_cause: cause, sync_error: message, updated_at: now]
 
     case Repo.update_all(where(row, needs_reauth: false), set: [reauth_flagged_at: now] ++ flag) do
       {1, _rows} ->
         {:ok, struct(integration, [reauth_flagged_at: now] ++ flag), true}
 
       {0, _rows} ->
-        case Repo.update_all(row, set: flag) do
-          {1, _rows} -> {:ok, struct(integration, flag), false}
-          {0, _rows} -> {:error, :not_found}
-        end
+        reflag(integration, row, flag)
+    end
+  end
+
+  defp reflag(integration, row, flag) do
+    diagnosable =
+      if flag[:reauth_cause] == :expired_grant, do: row, else: without_expired_google_grants(row)
+
+    recorded = [:needs_reauth, :reauth_cause, :sync_error, :reauth_flagged_at, :updated_at]
+
+    Repo.update_all(diagnosable, set: flag)
+
+    case Repo.one(select(row, [c], map(c, ^recorded))) do
+      nil -> {:error, :not_found}
+      stored -> {:ok, struct(integration, stored), false}
     end
   end
 
   @doc """
   Which of `user_ids` have an active calendar integration awaiting
-  reconnection, or one flagged for it at or after `since` even if since
-  reconnected or deactivated.
+  reconnection, one paused by the system that is read live and so refuses
+  every availability read (`SystemPause`), or one flagged for reconnection at
+  or after `since` even if since reconnected or deactivated.
 
   An inactive integration is never read, so one still awaiting reconnection
   explains no refusal; deactivating keeps the flag, and counting it would
@@ -433,7 +537,12 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
   def user_ids_flagged_for_reauth(user_ids, %DateTime{} = since) do
     CalendarIntegrationSchema
     |> where([c], c.user_id in ^user_ids)
-    |> where([c], (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since)
+    |> where(
+      [c],
+      (c.needs_reauth and c.is_active) or c.reauth_flagged_at >= ^since or
+        (c.is_active and not is_nil(c.paused_by_system_at) and
+           c.provider not in ^ProviderConfig.cached_availability_provider_strings())
+    )
     |> distinct(true)
     |> select([c], c.user_id)
     |> Repo.all()
@@ -520,5 +629,27 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationQueries do
     integration
     |> CalendarIntegrationSchema.bookkeeping_changeset(attrs)
     |> Repo.update()
+  end
+
+  @doc """
+  Stores the sync token Google ended a read of `integration`'s booking
+  calendar with, unless bookings have moved to another calendar since
+  `integration` was read: a token is only good for the calendar it came from.
+  """
+  @spec put_google_sync_token(CalendarIntegrationSchema.t(), String.t()) :: :ok
+  def put_google_sync_token(%CalendarIntegrationSchema{} = integration, token) do
+    CalendarIntegrationSchema
+    |> where([c], c.id == ^integration.id)
+    |> where(
+      [c],
+      fragment(
+        "? IS NOT DISTINCT FROM ?",
+        c.default_booking_calendar_id,
+        type(^integration.default_booking_calendar_id, :string)
+      )
+    )
+    |> Repo.update_all(set: [google_sync_token: token])
+
+    :ok
   end
 end

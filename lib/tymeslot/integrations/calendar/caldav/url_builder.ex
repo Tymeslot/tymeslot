@@ -6,6 +6,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder do
   URLs from a base URL and server-root-relative paths returned by CalDAV servers.
   """
 
+  alias Tymeslot.Utils.UriUtils
+
   @doc """
   Builds the initial discovery URL for a CalDAV client.
 
@@ -149,6 +151,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder do
       _no_path -> url
     end
   end
+
+  @doc """
+  `href` in the one form two spellings of a resource share: its path, percent
+  decoded. A cached row Tymeslot wrote itself carries the path it was sent to,
+  which the server may spell differently in a listing. `nil` stays `nil`.
+  """
+  @spec comparable_href(String.t() | nil) :: String.t() | nil
+  def comparable_href(nil), do: nil
+  def comparable_href(href), do: href |> href_path() |> UriUtils.safe_decode()
 
   # CalDAV hrefs are normally server-root-relative paths, but some providers —
   # notably iCloud — return an *absolute* URL on a different host (a per-user

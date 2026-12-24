@@ -32,6 +32,7 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Jobs.DeliveryClaims
+  alias Tymeslot.Notifications.Telemetry
   alias Tymeslot.Workers.TransactionalEmailDelivery
 
   @behaviour ExpectedJobOutcome
@@ -77,7 +78,10 @@ defmodule Tymeslot.Workers.SendConfiguredEmail do
   end
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: args} = job) do
+  def perform(%Oban.Job{} = job),
+    do: Telemetry.track_email_job(job, "send_configured_email", fn -> run(job) end)
+
+  defp run(%Oban.Job{args: args} = job) do
     %{"template_key" => key, "template_fun" => fun, "recipient" => recipient} = args
 
     with {:ok, template_key, template_fun} <- allowed_pair(key, fun),

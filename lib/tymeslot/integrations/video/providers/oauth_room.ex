@@ -131,6 +131,7 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
       {:error, reason} ->
         Logger.error("Video OAuth token validation failed",
           provider: spec.label,
+          integration_id: Map.get(config, :integration_id),
           reason: LogFormat.reason(reason)
         )
 
@@ -200,12 +201,13 @@ defmodule Tymeslot.Integrations.Video.Providers.OAuthRoom do
            ]
          ) do
       {:ok, tokens} ->
-        Logger.info("Refreshed video OAuth token", provider: spec.label)
+        Logger.debug("Refreshed video OAuth token", provider: spec.label)
         {:ok, tokens}
 
       {:error, reason} ->
         Logger.error("Failed to refresh video OAuth token",
           provider: spec.label,
+          integration_id: Map.get(config, :integration_id),
           reason: LogFormat.reason(reason)
         )
 

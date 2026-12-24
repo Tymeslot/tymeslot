@@ -21,7 +21,7 @@ defmodule Tymeslot.BookingPages.SlugSuggestionTest do
 
     test "transliterates Cyrillic" do
       assert SlugSuggestion.from_name("Консультація") == "konsultatsiia"
-      assert SlugSuggestion.from_name("Їжак і ґанок") == "izhak-i-ganok"
+      assert SlugSuggestion.from_name("Їжак і ґанок") == "yizhak-i-ganok"
       assert SlugSuggestion.from_name("Щоденник") == "shchodennyk"
       assert SlugSuggestion.from_name("Съёмка") == "semka"
     end

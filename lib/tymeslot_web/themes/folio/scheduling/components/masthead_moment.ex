@@ -84,6 +84,7 @@ defmodule TymeslotWeb.Themes.Folio.Scheduling.Components.MastheadMoment do
         <SummaryBar.summary_bar
           journey={@journey}
           meeting_type={@meeting_type}
+          length_label={BookingText.duration_label(assigns)}
           selected_date={@selected_date}
           selected_time={@selected_time}
           user_timezone={@user_timezone}

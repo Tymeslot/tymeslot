@@ -28,6 +28,9 @@ defmodule TymeslotWeb.Themes.Shared.SeatMoveLink do
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Themes.Shared.PathHandlers
 
+  # A live seat that cannot move, with why.
+  @refusals [:seat_not_movable, :part_of_package, :package_only]
+
   @doc """
   Loads the seat the token in the URL names, once, into `:seat_move_context`
   (`Tymeslot.Scheduling.ThemeFlow.seat_move_context/2`), and assigns
@@ -40,7 +43,7 @@ defmodule TymeslotWeb.Themes.Shared.SeatMoveLink do
   def assign_from_url(socket, requested_token) do
     case ThemeFlow.seat_move_context(requested_token, socket.assigns[:organizer_user_id]) do
       {:ok, %SeatMoveContext{} = context} -> assign_seat(socket, context, nil)
-      {:error, :seat_not_movable} -> assign_seat(socket, nil, :seat_not_movable)
+      {:error, reason} when reason in @refusals -> assign_seat(socket, nil, reason)
       {:error, _spent_or_missing} -> assign_seat(socket, nil, nil)
     end
   end
@@ -65,12 +68,12 @@ defmodule TymeslotWeb.Themes.Shared.SeatMoveLink do
   """
   @spec leave_if_spent(Phoenix.LiveView.Socket.t(), term()) :: Phoenix.LiveView.Socket.t()
   def leave_if_spent(
-        %{assigns: %{reschedule_seat_token: nil, seat_move_refusal: :seat_not_movable}} = socket,
+        %{assigns: %{reschedule_seat_token: nil, seat_move_refusal: refusal}} = socket,
         requested_token
       )
-      when is_binary(requested_token) do
+      when is_binary(requested_token) and refusal in @refusals do
     socket
-    |> put_flash(:error, BookingErrorMessage.message(:seat_not_movable))
+    |> put_flash(:error, BookingErrorMessage.message(refusal))
     |> push_navigate(to: PathHandlers.restart_path(socket))
   end
 

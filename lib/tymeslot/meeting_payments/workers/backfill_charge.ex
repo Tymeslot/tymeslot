@@ -1,18 +1,18 @@
 defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
   @moduledoc """
-  Records a paid booking's Stripe charge id when `checkout.session.completed`
+  Records a paid booking's charge id when the completion of its checkout
   could not.
 
-  The completion handler reads the charge from the payment intent once the
+  The completion handler reads the charge from the provider once the
   payment is committed (`ChargeBackfill`). When that read fails, the webhook
   is still acknowledged, since the booking is confirmed, and the read is
   handed to this job instead. Until the charge id is recorded, a host refund
   of the payment cannot be made, and charge events find the row only by its
-  payment intent.
+  provider's payment id.
 
-  An intent with no charge yet (normal for delayed payment methods) and a
-  Stripe failure a later attempt can get past are retried, over about four
-  hours (`backoff/1`); an intent Stripe refuses for good, or a charge id
+  A payment with no charge yet (normal for delayed payment methods) and a
+  failure a later attempt can get past are retried, over about four hours
+  (`backoff/1`); a payment the provider refuses for good, or a charge id
   the row refuses, cancels the job.
   The last failed attempt is logged as an error and raises no alert: a
   refund backfills the charge id again before it is made
@@ -30,11 +30,10 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Integrations.Stripe.Error, as: StripeError
-
   alias Tymeslot.MeetingPayments.BookingPayments
   alias Tymeslot.MeetingPayments.BookingPaymentSchema
   alias Tymeslot.MeetingPayments.ChargeBackfill
+  alias Tymeslot.MeetingPayments.Providers
   alias Tymeslot.Workers.Backoff
 
   # Thirty seconds, doubling, capped at half an hour: eleven waits between
@@ -43,7 +42,8 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
   @max_backoff_seconds 1_800
 
   @doc """
-  Hands the charge id backfill of `payment` to a job reading `intent_id`.
+  Hands the charge id backfill of `payment` to a job reading the
+  provider's payment `intent_id`.
   A failed insert is logged; the charge id is then backfilled on demand by
   the refund paths.
   """
@@ -71,11 +71,11 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
       nil ->
         {:discard, :not_found}
 
-      %BookingPaymentSchema{stripe_charge_id: charge_id} when is_binary(charge_id) ->
+      %BookingPaymentSchema{provider_charge_id: charge_id} when is_binary(charge_id) ->
         :ok
 
       payment ->
-        payment |> ChargeBackfill.backfill(intent_id) |> outcome(id) |> log_if_last(job)
+        payment |> ChargeBackfill.backfill(intent_id) |> outcome(payment) |> log_if_last(job)
     end
   end
 
@@ -83,38 +83,37 @@ defmodule Tymeslot.MeetingPayments.Workers.BackfillCharge do
   def backoff(%Oban.Job{attempt: attempt}),
     do: Backoff.exponential(attempt, @base_backoff_seconds, @max_backoff_seconds)
 
-  defp outcome({:ok, _payment}, _id), do: :ok
-  defp outcome({:error, :missing_payment_intent}, _id), do: {:cancel, :missing_payment_intent}
+  defp outcome({:ok, _updated}, _payment), do: :ok
 
-  defp outcome({:error, %StripeError{} = error}, id) do
-    if StripeError.retryable?(error) do
-      {:error, error}
-    else
-      Logger.warning("Charge id backfill refused by Stripe, job cancelled",
-        booking_payment_id: id,
-        operation: error.operation,
-        status: error.status,
-        code: error.code,
-        request_id: error.request_id
-      )
+  defp outcome({:error, :missing_payment_intent}, _payment),
+    do: {:cancel, :missing_payment_intent}
 
-      {:cancel, error}
-    end
-  end
-
-  # Stripe gave the charge id but the row refused it (another payment holds
-  # the same charge id, say); every retry would read it again only to fail
-  # the same way.
-  defp outcome({:error, %Ecto.Changeset{} = changeset}, id) do
+  # The provider gave the charge id but the row refused it (another payment
+  # holds the same charge id, say); every retry would read it again only to
+  # fail the same way.
+  defp outcome({:error, %Ecto.Changeset{} = changeset}, payment) do
     Logger.error("Charge id backfill could not store the charge id, job cancelled",
-      booking_payment_id: id,
+      booking_payment_id: payment.id,
       reason: LogFormat.reason(changeset)
     )
 
     {:cancel, changeset}
   end
 
-  defp outcome({:error, _reason} = error, _id), do: error
+  defp outcome({:error, reason} = error, payment) do
+    provider = Providers.module_for(payment)
+
+    if provider.error_kind(reason) == :refused do
+      Logger.warning(
+        "Charge id backfill refused by Stripe, job cancelled",
+        [booking_payment_id: payment.id] ++ provider.error_details(reason)
+      )
+
+      {:cancel, reason}
+    else
+      error
+    end
+  end
 
   defp log_if_last(
          {:error, reason} = result,

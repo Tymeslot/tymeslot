@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Video.Disconnect do
 
   alias Tymeslot.CalendarGrid
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.VideoIntegrationQueries
   alias Tymeslot.Integrations.Video.VideoIntegrationSchema
@@ -38,7 +39,7 @@ defmodule Tymeslot.Integrations.Video.Disconnect do
   def run(user_id, id, opts) when is_integer(user_id) do
     case VideoIntegrationQueries.get_live_for_user(id, user_id) do
       {:ok, integration} ->
-        remove(integration, Keyword.get(opts, :delete_rooms, false))
+        integration |> remove(Keyword.get(opts, :delete_rooms, false)) |> counted(integration)
 
       {:error, :not_found} = err ->
         err
@@ -46,9 +47,16 @@ defmodule Tymeslot.Integrations.Video.Disconnect do
       {:error, :requires_reencryption, integration} ->
         # The credentials cannot be decrypted, so no provider call could succeed.
         # Drop the row regardless of what was asked for.
-        remove(integration, false)
+        integration |> remove(false) |> counted(integration)
     end
   end
+
+  defp counted({:ok, _outcome} = removed, integration) do
+    Telemetry.disconnected(:video, integration.provider)
+    removed
+  end
+
+  defp counted(failure, _integration), do: failure
 
   @doc """
   Which of an integration's rooms deleting them on disconnect covers.

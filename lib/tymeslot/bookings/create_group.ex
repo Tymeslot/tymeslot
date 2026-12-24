@@ -12,9 +12,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
   require Logger
 
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.BookerGuests
   alias Tymeslot.Bookings.Create.Prepare
   alias Tymeslot.Bookings.Errors
-  alias Tymeslot.Bookings.Policy
   alias Tymeslot.Bookings.SeatEffects
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.SlotActivation
@@ -26,10 +26,10 @@ defmodule Tymeslot.Bookings.CreateGroup do
   alias Tymeslot.Meetings.EmailVerification
   alias Tymeslot.Meetings.EmailVerificationJobs
   alias Tymeslot.Meetings.GroupScheduling
-  alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.ParticipantSchema
+  alias Tymeslot.Meetings.SeatHoldConversion
   alias Tymeslot.Meetings.SeatHoldSchema
   alias Tymeslot.MeetingTypes
   alias Tymeslot.MeetingTypes.FixedDates
@@ -72,7 +72,8 @@ defmodule Tymeslot.Bookings.CreateGroup do
   @spec join_target(map()) :: MeetingSchema.t() | nil
   def join_target(%{meeting_type: meeting_type, start_datetime: start} = booking_data) do
     if applicable?(booking_data) do
-      GroupScheduling.join_target(meeting_type.id, start, 1 + length(guest_emails(booking_data)))
+      seats = booking_data |> BookerGuests.from_booking() |> BookerGuests.people()
+      GroupScheduling.join_target(meeting_type.id, start, seats)
     end
   end
 
@@ -105,7 +106,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
   returned. Nothing is enqueued for a hold: the seat's jobs and emails
   follow its payment. The checkout is opened once the hold has committed,
   never inside the seat transaction, which holds the organiser's schedule
-  lock; a checkout that cannot be opened releases the hold at once.
+  lock; a checkout that cannot be opened releases the hold at once. Nor is a
+  hold counted as a booking: its payment counts it
+  (`Tymeslot.MeetingPayments.Webhooks.SeatCheckoutCompleted`).
 
   On a type requiring email verification (`EmailVerification.required?/1`)
   the seat is held instead: it takes its place, so it counts against the
@@ -133,8 +136,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
           | {:error, Errors.classified_error()}
   def create(meeting_attrs, booking_data, opts \\ []) do
     if Prepare.paid?(booking_data) do
-      # A paid seat hold schedules nothing, so takes no options; a paid group
-      # series is out of scope (Decision 9) and never books through here.
+      # A paid seat hold schedules nothing, so takes no options.
       create_paid(meeting_attrs, booking_data)
     else
       meeting_attrs
@@ -144,11 +146,11 @@ defmodule Tymeslot.Bookings.CreateGroup do
   end
 
   defp create_paid(meeting_attrs, booking_data) do
-    with {:ok, %{meeting: meeting, seat_hold: hold}} <- hold_seats(meeting_attrs, booking_data),
-         {:ok, url} <- checkout_or_release(meeting, hold) do
-      # A held seat is the booking; its payment completing must not count it
-      # again.
-      Telemetry.booking_created()
+    opts = [embedded: Map.get(booking_data, :checkout_from_embed) == true]
+
+    with {:ok, %{meeting: meeting, seat_hold: hold}} <-
+           hold_seats(meeting_attrs, booking_data, hold_expiry()),
+         {:ok, url} <- open_checkout(meeting, hold, opts) do
       SeatEffects.broadcast_and_invalidate(meeting)
       {:ok, :payment_required, %{meeting: meeting, seat_hold: hold, checkout_url: url}}
     else
@@ -156,23 +158,57 @@ defmodule Tymeslot.Bookings.CreateGroup do
     end
   end
 
-  # The hold outlives the checkout opened for it once it commits.
-  defp hold_seats(meeting_attrs, %{meeting_type: meeting_type} = booking_data) do
-    expires_at =
-      Clock.utc_now()
-      |> DateTime.truncate(:second)
-      |> DateTime.add(Checkout.hold_expiry_seconds())
+  @doc """
+  When a seat hold taken now lapses: a little after the checkout opened for
+  it once it commits.
+  """
+  @spec hold_expiry() :: DateTime.t()
+  def hold_expiry do
+    Clock.utc_now()
+    |> DateTime.truncate(:second)
+    |> DateTime.add(Checkout.hold_expiry_seconds())
+  end
 
+  @doc """
+  Holds the seats `create/3` holds on a paid type, until `expires_at`,
+  opening no checkout, and returns `GroupScheduling.book_seat/3`'s result
+  unmapped. For a caller holding one booker's seat on several dates in one
+  transaction of its own (a package, `Tymeslot.BookingSeries.Create`), whose
+  holds carry the `:series_id` and `:series_position` of `meeting_attrs`
+  and share one expiry.
+
+  Options: `:in_outer_transaction`, passed on to `book_seat/3`.
+  """
+  @spec hold_seats(map(), map(), DateTime.t(), keyword()) ::
+          {:ok, GroupScheduling.hold_booking()} | {:error, term()}
+  def hold_seats(
+        meeting_attrs,
+        %{meeting_type: meeting_type} = booking_data,
+        expires_at,
+        opts \\ []
+      ) do
     meeting_attrs
     |> SeatEffects.slot_attrs(meeting_type.name)
     |> GroupScheduling.book_seat(build_seat_request(meeting_attrs, booking_data, nil),
       hold: %{expires_at: expires_at},
-      join_only: FixedDates.sessions?(meeting_type)
+      join_only: FixedDates.sessions?(meeting_type),
+      in_outer_transaction: Keyword.get(opts, :in_outer_transaction, false)
     )
   end
 
-  defp checkout_or_release(meeting, hold) do
-    case Checkout.create_seat_checkout_session(hold) do
+  @doc """
+  Opens the checkout of the committed seat hold `hold` on `meeting` (for a
+  package, its lead). One that cannot be opened releases the hold at once, a
+  package's with all its others, and returns
+  `{:error, {:checkout_failed, reason}}`.
+
+  `embedded: true` for seats booked inside an embed, which return from the
+  checkout marked as such (`Checkout.create_seat_checkout_session/2`).
+  """
+  @spec open_checkout(MeetingSchema.t(), SeatHoldSchema.t(), keyword()) ::
+          {:ok, String.t()} | {:error, {:checkout_failed, term()}}
+  def open_checkout(meeting, hold, opts) do
+    case Checkout.create_seat_checkout_session(hold, opts) do
       {:ok, %{checkout_url: url}} ->
         {:ok, url}
 
@@ -249,19 +285,24 @@ defmodule Tymeslot.Bookings.CreateGroup do
   A hold whose meeting lapsed before the payment landed takes the slot
   again where it still has room, on a new meeting when nobody holds it while
   its type would take the booking now and the slot has not started; never
-  on a fixed-date type, whose sessions only its host plans.
+  on a fixed-date type, whose sessions only its host plans. A slot that has
+  started takes no seat, on its own meeting or a new one.
+
+  A hold of a package turns all of its holds into seats, or none. Those
+  seats send no confirmation of their own, as any series' seats do not: the
+  caller schedules the series' one (`:series` in the result).
 
   Returns `GroupScheduling.convert_hold/2`'s result: a `{:refused, reason}`
   leaves the webhook's transaction usable, an `{:error, reason}` has rolled
   it back.
   """
   @spec complete_paid_hold(Ecto.UUID.t()) ::
-          {:ok, GroupScheduling.seat_booking()}
-          | {:refused, :slot_full | :hold_not_convertible}
+          {:ok, SeatHoldConversion.converted()}
+          | {:refused, :slot_full | :already_started | :hold_not_convertible}
           | {:error, term()}
   def complete_paid_hold(hold_id) do
     GroupScheduling.convert_hold(hold_id,
-      on_booked: &schedule_seat_jobs(&1, nil, []),
+      on_booked: &schedule_seat_jobs(&1, nil, emails: is_nil(&1.participant.series_id)),
       new_slot: &late_slot/2
     )
   end
@@ -334,7 +375,9 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   # A held seat is not a booking yet; it is counted when it is verified.
   defp record_booking(participant) do
-    if not ParticipantSchema.unverified?(participant), do: Telemetry.booking_created()
+    if not ParticipantSchema.unverified?(participant),
+      do: Telemetry.booking_created(:group_seat, :none)
+
     :ok
   end
 
@@ -442,6 +485,7 @@ defmodule Tymeslot.Bookings.CreateGroup do
 
   defp build_seat_request(meeting_attrs, booking_data, deadline) do
     %{form_data: form_data, meeting_type: meeting_type} = booking_data
+    guests = BookerGuests.from_booking(booking_data)
 
     %{
       participant: %{
@@ -453,42 +497,13 @@ defmodule Tymeslot.Bookings.CreateGroup do
         timezone: booking_data.user_timezone,
         locale: booking_data.attendee_locale,
         custom_field_answers: booking_data.custom_field_answers,
+        unnamed_guests: guests.unnamed,
         verification_deadline_at: deadline,
         series_id: Map.get(meeting_attrs, :series_id),
         series_position: Map.get(meeting_attrs, :series_position)
       },
-      guest_emails: guest_emails(booking_data),
+      guest_emails: guests.emails,
       max_participants: meeting_type.max_participants
     }
-  end
-
-  @doc """
-  The guests the booker brings to the seat: those submitted, cleaned and
-  capped by the type's guest limit, or none on a type that takes no guests.
-  Each takes a seat of their own.
-  """
-  @spec guest_emails(map()) :: [String.t()]
-  def guest_emails(%{meeting_type: meeting_type, form_data: form_data} = booking_data) do
-    booker_guests(Map.get(booking_data, :guest_emails, []), form_data["email"], meeting_type)
-  end
-
-  @doc """
-  The seats a booking of `meeting_type` takes: the booker's, and one for
-  each guest they bring, counted by the rule the booking is held and
-  charged by (`guest_emails/1`): the booker's own address, a repeat or an
-  invalid address takes no seat, and guests past the type's limit or on a
-  type that takes none are dropped. The booking form shows its total from
-  this, so the submit never promises a price the checkout does not charge.
-  """
-  @spec seats_for([String.t()] | nil, String.t() | nil, map() | nil) :: pos_integer()
-  def seats_for(guest_emails, booker_email, meeting_type),
-    do: 1 + length(booker_guests(guest_emails, booker_email, meeting_type))
-
-  defp booker_guests(guest_emails, booker_email, meeting_type) do
-    if Policy.guests_allowed?(%{meeting_type: meeting_type}) do
-      Guests.sanitize_emails(guest_emails, booker_email, Guests.limit_for(meeting_type))
-    else
-      []
-    end
   end
 end

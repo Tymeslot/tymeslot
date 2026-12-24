@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Deletion do
   alias Tymeslot.Integrations.Calendar.Management
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
   alias Tymeslot.Integrations.Calendar.PrimaryElection
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.Repo
 
@@ -33,6 +34,8 @@ defmodule Tymeslot.Integrations.Calendar.Deletion do
            Management.get_calendar_integration(integration_id, user_id),
          :ok <- stop_push_notifications(integration),
          {:ok, promoted_result} <- delete_and_reassign(integration) do
+      Telemetry.disconnected(:calendar, integration.provider)
+
       case promoted_result do
         {:promoted, next_id} -> {:ok, {:deleted_promoted, next_id}}
         :cleared -> {:ok, {:deleted_cleared_primary}}

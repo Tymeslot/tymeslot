@@ -179,6 +179,7 @@ defmodule Tymeslot.AnalyticsTest do
         RateLimiter.check_bucket(bucket_key,
           limit: limit,
           window_ms: window_ms,
+          label: :test,
           operation: "test"
         )
       end
@@ -454,6 +455,18 @@ defmodule Tymeslot.AnalyticsTest do
 
       assert {:error, :disabled} = Analytics.dashboard_metrics(user.id, 7, "Etc/UTC")
       assert {:error, :disabled} = Analytics.refresh_dashboard_metrics(user.id, 7, "Etc/UTC")
+    end
+
+    # PostgreSQL refuses to bucket the days in a zone it does not know.
+    @tag :capture_log
+    test "answers an error when a query fails", %{user: user} do
+      log_visit(user, "linkedin", "10.0.0.1")
+
+      assert {:error, :metrics_unavailable} =
+               Analytics.dashboard_metrics(user.id, 7, "Nowhere/Land")
+
+      assert {:error, :metrics_unavailable} =
+               Analytics.refresh_dashboard_metrics(user.id, 7, "Nowhere/Land")
     end
 
     test "caches per time zone, so a zone change recomputes", %{user: user} do

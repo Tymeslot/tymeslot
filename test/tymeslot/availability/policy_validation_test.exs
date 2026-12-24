@@ -12,7 +12,7 @@ defmodule Tymeslot.Availability.PolicyValidationTest do
     buffer_before_minutes: {0, 120},
     buffer_after_minutes: {0, 120},
     advance_booking_days: {1, 365},
-    min_advance_hours: {0, 168}
+    min_advance_hours: {0, 2160}
   ]
 
   for {field, {min, max}} <- @bounds do

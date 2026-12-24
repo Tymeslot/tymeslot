@@ -6,6 +6,7 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpenedTest do
   @moduletag :payments
 
   alias Ecto.UUID
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.SendChargeDisputeOpened
 
   defp insert_payment(attrs \\ %{}) do
@@ -18,8 +19,8 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpenedTest do
       amount_cents: 5000,
       currency: "eur",
       status: :disputed,
-      stripe_charge_id: "ch_DISPUTED",
-      stripe_account_id: "acct_TEST",
+      provider_charge_id: "ch_DISPUTED",
+      provider_account_id: "acct_TEST",
       paid_at: DateTime.utc_now(:second)
     }
 
@@ -52,6 +53,26 @@ defmodule Tymeslot.Workers.SendChargeDisputeOpenedTest do
       assert email.subject == "Stripe-Zahlungsstreitigkeit eröffnet: 50,00\u00A0€"
       assert email.text_body =~ "Hallo Bob Host,"
       refute email.text_body =~ "WHAT HAPPENS NEXT"
+    end
+
+    test "reports a delivered email and a discarded one by the worker's own action" do
+      ref = TelemetryCapture.attach([[:tymeslot, :email, :job]])
+      payment = insert_payment()
+
+      assert :ok =
+               perform_job(SendChargeDisputeOpened, %{
+                 "booking_payment_id" => payment.id,
+                 "reason" => "fraudulent"
+               })
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_charge_dispute_opened", result: :delivered}}
+
+      assert {:discard, _reason} =
+               perform_job(SendChargeDisputeOpened, %{"booking_payment_id" => UUID.generate()})
+
+      assert_received {[:tymeslot, :email, :job], ^ref, %{count: 1},
+                       %{action: "send_charge_dispute_opened", result: :discarded}}
     end
 
     test "discards when booking_payment is missing" do

@@ -88,6 +88,16 @@ defmodule TymeslotWeb do
         plug :protect_from_forgery
       end
 
+      # Placed ahead of a browser pipeline, so that a page that does not exist
+      # answers 404 rather than 406 to a client not asking for HTML.
+      pipeline :missing_page do
+        plug TymeslotWeb.Plugs.MissingPageFormatPlug, missing: :always
+      end
+
+      pipeline :maybe_missing_organiser do
+        plug TymeslotWeb.Plugs.MissingPageFormatPlug, missing: :unknown_username
+      end
+
       pipeline :theme_browser do
         plug TymeslotWeb.Plugs.RejectStaticPathsPlug
         plug :accepts, ["html"]

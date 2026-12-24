@@ -134,6 +134,7 @@ defmodule TymeslotWeb.Dashboard.ServiceSettings.ComponentView do
               custom_questions_allowed={@custom_questions_allowed}
               group_bookings_allowed={@group_bookings_allowed}
               recurring_bookings_allowed={@recurring_bookings_allowed}
+              booking_redirect_allowed={@booking_redirect_allowed}
               username={@profile.username}
               booking_pages={@booking_pages}
               page_memberships={@page_memberships}

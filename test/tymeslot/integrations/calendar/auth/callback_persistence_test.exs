@@ -10,6 +10,7 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CallbackPersistence
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.IntegrationHealthWorker
 
   setup :verify_on_exit!
@@ -41,6 +42,55 @@ defmodule Tymeslot.Integrations.Calendar.CallbackPersistenceTest do
     assert %{provider: "outlook", name: "Outlook Calendar", is_active: true} = integration
     assert integration.provider_account_id == "oid-1"
     assert integration.calendar_list != []
+  end
+
+  test "a new OAuth account is reported as a connected calendar, not a reconnect" do
+    user = insert(:user)
+    insert(:profile, user: user)
+
+    ref =
+      TelemetryCapture.attach([
+        [:tymeslot, :calendar, :connected],
+        [:tymeslot, :integration, :reconnected]
+      ])
+
+    expect(OutlookCalendarAPIMock, :list_calendars, fn _integration ->
+      {:ok, [%{id: "cal1", name: "Calendar", primary: true}]}
+    end)
+
+    assert {:ok, _integration} =
+             CallbackPersistence.upsert("outlook", user.id, nil, tokens("oid-9"))
+
+    assert_received {[:tymeslot, :calendar, :connected], ^ref, %{count: 1},
+                     %{provider: "outlook"}}
+
+    refute_received {[:tymeslot, :integration, :reconnected], ^ref, _, _}
+  end
+
+  test "an account that is already connected is a reconnect, not a new connection" do
+    user = insert(:user)
+
+    insert(:calendar_integration,
+      user: user,
+      provider: "google",
+      provider_account_id: "sub-7",
+      oauth_scope: "calendar",
+      calendar_list: listed()
+    )
+
+    ref =
+      TelemetryCapture.attach([
+        [:tymeslot, :calendar, :connected],
+        [:tymeslot, :integration, :reconnected]
+      ])
+
+    assert {:ok, _integration} =
+             CallbackPersistence.upsert("google", user.id, nil, tokens("sub-7"))
+
+    assert_received {[:tymeslot, :integration, :reconnected], ^ref, %{count: 1},
+                     %{kind: :calendar, provider: :google}}
+
+    refute_received {[:tymeslot, :calendar, :connected], ^ref, _, _}
   end
 
   test "reconnects the integration already connected to the account" do

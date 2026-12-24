@@ -30,7 +30,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
   alias Tymeslot.CalendarMock
 
   alias Tymeslot.MeetingPayments.BookingPayments
-  alias Tymeslot.MeetingPayments.Webhooks.CheckoutSessionCompleted
+  alias Tymeslot.MeetingPayments.Providers.Stripe.Webhooks.CheckoutSessionCompleted
   alias Tymeslot.MeetingPayments.Workers.ExecuteRefund
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.ApprovalToken
@@ -202,6 +202,7 @@ defmodule TymeslotWeb.Dashboard.BookingsSeriesTest do
       |> render_click("series:show", %{"series" => other.id})
 
       refute has_element?(view, "#series-modal [data-testid=series-modal]")
+      assert render(view) =~ "That booking could not be found."
     end
   end
 

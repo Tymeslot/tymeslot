@@ -49,6 +49,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LiveHelpers.InvitationGate
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.PathHandlers
   alias TymeslotWeb.Themes.Shared.ReschedulePin
 
@@ -335,7 +336,8 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
 
   # Carries the reschedule context across the redirect so a bad slug doesn't
   # silently turn a reschedule into a new, duplicate booking, and a demo's
-  # chosen theme so the visitor lands on the theme they were viewing. Inside
+  # chosen theme so the visitor lands on the theme they were viewing. A
+  # preview stays one, or the host's test booking would be real. Inside
   # an embed the redirect stays an embed (`PathHandlers.put_embed_params/2`,
   # from verified assigns only), or the guest would see the full profile page
   # in the host's iframe, and carries `reason`, which the embed's lost flash
@@ -353,6 +355,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
       query
       |> Map.merge(picked_locale_param(socket.assigns))
       |> Map.merge(PathHandlers.demo_theme_param(socket.assigns))
+      |> PathHandlers.put_preview_params(socket)
       |> PathHandlers.put_embed_params(socket)
       |> EntryRefusal.put_param(socket, reason)
 
@@ -431,9 +434,17 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
         normalize_duration_param(params) || socket.assigns[:selected_duration]
       )
 
+    socket = assign(socket, :duration, normalized_duration)
+
+    # A package has no day to land on and no month to fetch.
+    if PackageBooking.package?(socket.assigns),
+      do: AvailabilityHelpers.fetch_month_availability_async(socket),
+      else: open_calendar(socket, params)
+  end
+
+  defp open_calendar(socket, params) do
     socket =
       socket
-      |> assign(:duration, normalized_duration)
       # Arriving at the step is a fresh landing: it gets its own hop budget,
       # even if an earlier visit spent one on a duration that was booked out.
       |> NextAvailable.reset()
@@ -472,12 +483,30 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
 
         {:ok, socket} ->
           socket
-          |> route_to_series_or_questions()
+          |> load_package()
+          |> route_to_open_moment()
           |> do_handle_booking_entry(params)
       end
     else
       redirect_to_schedule_step(socket, params)
     end
+  end
+
+  # The dates of a package as they stand, whatever date the address names.
+  defp load_package(socket) do
+    if PackageBooking.package?(socket.assigns), do: PackageBooking.load(socket), else: socket
+  end
+
+  # A package that can no longer be booked has no details to give: its dates
+  # say why.
+  defp route_to_open_moment(socket) do
+    journey = socket.assigns.journey
+    slot_moment = Progress.moment_for(journey, :slot)
+
+    if PackageBooking.package?(socket.assigns) and not PackageBooking.open?(socket.assigns) and
+         slot_moment != Progress.moment_for(journey, :attendee),
+       do: Runtime.transition_to(socket, slot_moment, %{}),
+       else: route_to_series_or_questions(socket)
   end
 
   # Either half of the selection can arrive on the socket (carried from an
@@ -508,6 +537,7 @@ defmodule TymeslotWeb.Themes.Shared.LiveHelpers.StepEntry do
         socket.assigns
         |> PathHandlers.demo_theme_param()
         |> Map.merge(PathHandlers.invite_param(socket.assigns))
+        |> PathHandlers.put_preview_params(socket)
         |> PathHandlers.put_embed_params(socket)
 
       redirect(socket, to: PathHandlers.with_query("/#{username}/#{slug}", query))

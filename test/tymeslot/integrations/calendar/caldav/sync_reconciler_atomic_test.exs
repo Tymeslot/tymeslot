@@ -1,6 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
   @moduledoc """
-  Atomicity tests for `SyncReconciler.process_full_fetch/6` and
+  Atomicity tests for `SyncReconciler.process_full_fetch/7` and
   `process_tier1/3`.
 
   Proves that cache upserts and deletions commit together, and that a
@@ -28,7 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     {:ok, integration: integration}
   end
 
-  describe "process_full_fetch/6" do
+  describe "process_full_fetch/7" do
     test "commits upserts and deletions together", %{integration: integration} do
       # Seed a stale event that should be deleted by the sync
       stale =
@@ -118,7 +118,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     # `provider_calendar_event_queries_test.exs` ("deduplicates entries
     # with the same uid within a single batch"). The rollback wrapping
     # itself is a straight `Repo.transaction(fn -> … Repo.rollback(_) end)`
-    # in `SyncReconciler.run_atomic_full_fetch/6` — changing it would
+    # in `SyncReconciler.apply_read/4` — changing it would
     # require a new error trigger, at which point this suite is the right
     # place to regain rollback coverage.
   end
@@ -130,7 +130,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     # that meant no CalDAV row was ever marked as Tymeslot's own, and the
     # `:keep_local` recovery `CalDAV.OfflineQueue` grants on the strength of
     # the flag applied to nothing.
-    test "process_full_fetch/6 marks a row mirroring one of our meetings", %{
+    test "process_full_fetch/7 marks a row mirroring one of our meetings", %{
       integration: integration
     } do
       insert(:meeting, calendar_integration_id: integration.id, calendar_uid: "ours-uid")
@@ -184,7 +184,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconcilerAtomicTest do
     end
   end
 
-  describe "process_full_fetch/6 deletion circuit breaker" do
+  describe "process_full_fetch/7 deletion circuit breaker" do
     @start_time ~U[2026-04-01 00:00:00Z]
     @end_time ~U[2026-04-30 00:00:00Z]
     @sync_started_at ~U[2026-04-15 12:00:00.000000Z]

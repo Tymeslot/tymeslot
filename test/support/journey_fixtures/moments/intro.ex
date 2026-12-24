@@ -8,6 +8,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Intro do
 
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Shared.Blocks.SummaryBar
+  alias TymeslotWeb.Themes.Shared.BookingText
   alias TymeslotWeb.Themes.Shared.StepEvents
 
   @impl Phoenix.LiveComponent
@@ -29,6 +30,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Intro do
       <SummaryBar.summary_bar
         journey={@journey}
         meeting_type={@meeting_type}
+        length_label={BookingText.duration_label(assigns)}
         selected_date={@selected_date}
         selected_time={@selected_time}
         user_timezone={@user_timezone}

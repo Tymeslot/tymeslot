@@ -345,3 +345,43 @@ msgstr "Zu dieser E-Mail-Adresse ist für diese Zeit noch eine Zahlung offen. Sc
 #, elixir-autogen, elixir-format
 msgid "Your guests can't be invited right now. Please remove them to book, or try again later."
 msgstr "Ihre Gäste können gerade nicht eingeladen werden. Entfernen Sie sie bitte, um zu buchen, oder versuchen Sie es später erneut."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "To change this booking, please contact the host. You can reply to your confirmation email."
+msgstr "Um diese Buchung zu ändern, wenden Sie sich bitte an den Gastgeber. Sie können auf Ihre Bestätigungs-E-Mail antworten."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
+msgstr "Zu dieser E-Mail-Adresse ist für dieses Terminpaket noch eine Zahlung offen. Schließen Sie diese Zahlung ab oder versuchen Sie es in etwa einer halben Stunde erneut."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
+msgstr "Die Termine eines Terminpakets gehören zusammen, daher können Sie keinen einzelnen Termin verschieben oder absagen. Sie können das ganze Terminpaket absagen."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this package have changed. Please check them before you book."
+msgstr "Die Termine dieses Terminpakets haben sich geändert. Bitte prüfen Sie sie, bevor Sie buchen."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This package can no longer be booked: at least one of its dates is full or closed."
+msgstr "Dieses Terminpaket kann nicht mehr gebucht werden: Mindestens ein Termin ist ausgebucht oder nicht mehr zur Anmeldung offen."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "You have already booked this package. Check your email for your booking confirmation."
+msgstr "Sie haben dieses Terminpaket bereits gebucht. Ihre Buchungsbestätigung finden Sie in Ihren E-Mails."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "The dates of this meeting type are now booked together, as one package."
+msgstr "Die Termine dieses Termintyps werden jetzt zusammen als Terminpaket gebucht."
+
+#: lib/tymeslot_web/live/scheduling/handlers/booking_error_message.ex
+#, elixir-autogen, elixir-format
+msgid "This meeting type is no longer booked as a package. Please choose a date and time."
+msgstr "Dieser Termintyp wird nicht mehr als Terminpaket gebucht. Bitte wählen Sie Datum und Uhrzeit."

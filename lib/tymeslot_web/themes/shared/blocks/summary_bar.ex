@@ -19,16 +19,14 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
   use Gettext, backend: TymeslotWeb.Gettext
 
   alias Tymeslot.Availability.SlotKey
-  alias TymeslotWeb.Themes.Shared.BookingText
+  alias Tymeslot.MeetingTypes.SeriesSettings
   alias TymeslotWeb.Themes.Shared.Journey.Progress
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
 
   attr :journey, :any, required: true, doc: "the page's `%Journey{}`"
   attr :meeting_type, :any, default: nil
 
-  attr :length_minutes, :integer,
-    default: nil,
-    doc: "the length chosen for a type offering several (`ChosenLength.minutes/1`)"
+  attr :length_label, :string, required: true, doc: "`BookingText.duration_label/1`'s answer"
 
   attr :selected_date, :string, default: nil
   attr :selected_time, :string, default: nil
@@ -40,8 +38,11 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
       assign(assigns,
         type_href: href(assigns.journey, :meeting_type),
         slot_href: href(assigns.journey, :slot),
+        # A package's first date alone would read as its only one.
         slot_label:
-          slot_label(assigns.selected_date, assigns.selected_time, assigns.user_timezone)
+          if(not SeriesSettings.package?(assigns.meeting_type),
+            do: slot_label(assigns.selected_date, assigns.selected_time, assigns.user_timezone)
+          )
       )
 
     ~H"""
@@ -56,10 +57,7 @@ defmodule TymeslotWeb.Themes.Shared.Blocks.SummaryBar do
           <a class="summary-bar__link" href={@type_href} data-testid="summary-bar-meeting-type">
             <span class="summary-bar__value">{@meeting_type.name}</span>
             <span class="summary-bar__label">
-              {BookingText.duration_label(%{
-                meeting_type: @meeting_type,
-                chosen_length_minutes: @length_minutes
-              })}
+              {@length_label}
             </span>
           </a>
         </li>

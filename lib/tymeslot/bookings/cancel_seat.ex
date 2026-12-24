@@ -38,7 +38,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
 
   A seat-availability broadcast and an availability-cache invalidation are
   published after commit in both cases, and the seat is counted as one
-  cancelled booking (`Tymeslot.Bookings.Telemetry.booking_cancelled/0`),
+  cancelled booking (`Tymeslot.Bookings.Telemetry.booking_cancelled/1`),
   whether or not it empties the meeting.
 
   A seat of a series is also the series' last seat to come when its booker
@@ -52,9 +52,11 @@ defmodule Tymeslot.Bookings.CancelSeat do
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.CalendarJobs
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Bookings.RefusalLog
   alias Tymeslot.Bookings.SeatRelease
   alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries
+  alias Tymeslot.BookingSeries.PackageSeat
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Meetings.GroupMeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
@@ -71,18 +73,27 @@ defmodule Tymeslot.Bookings.CancelSeat do
   Refuses what `Tymeslot.Meetings.SeatLookup.fetch_cancellable_seat/1`
   refuses: an unknown token (`:not_found`), a seat already given up or moved
   (`:already_cancelled`), a meeting the host cancelled
-  (`:meeting_cancelled`), and a meeting under way or over
-  (`:meeting_started`, `:meeting_past`).
+  (`:meeting_cancelled`), a meeting under way or over
+  (`:meeting_started`, `:meeting_past`), and one date of a package
+  (`:part_of_package`), which is cancelled only with the rest.
   """
   @spec execute(String.t()) ::
           {:ok, :seat_cancelled | :meeting_cancelled} | {:error, term()}
   def execute(management_token) when is_binary(management_token) do
     with {:ok, %{participant: participant, meeting: meeting}} <-
-           SeatLookup.fetch_cancellable_seat(management_token) do
+           SeatLookup.fetch_live_seat(management_token),
+         :ok <- PackageSeat.check_separate(participant),
+         :ok <- check_cancellable(meeting) do
       meeting
       |> cancel_seat(participant)
       |> close_series(participant)
     end
+  end
+
+  defp check_cancellable(meeting) do
+    meeting
+    |> SeatLookup.check_cancellable()
+    |> RefusalLog.log(meeting, "Seat cancellation blocked by policy")
   end
 
   @typedoc "A seat given up in the caller's transaction, for `finish/2`."
@@ -99,7 +110,8 @@ defmodule Tymeslot.Bookings.CancelSeat do
   remains (`SeatRelease.cancel_if_emptied/1`). Refuses, for the caller to
   roll back, what `execute/1` refuses once it holds the lock
   (`:already_cancelled`, `:meeting_cancelled`); the caller has checked the
-  meeting has not started.
+  meeting has not started. A date of a package is not refused here: the
+  caller is giving up the package, or the date is going whoever holds it.
 
   Nothing is announced: once the caller's transaction has committed, it
   owes a `finish/2` on each result.
@@ -124,12 +136,14 @@ defmodule Tymeslot.Bookings.CancelSeat do
   `meeting.cancelled` for integrations. `emails: false` schedules no email,
   for the seat or for a meeting it emptied, for a caller that tells both
   sides itself, and `integrations: false` tells no integration, for a
-  caller that tells them itself (`Tymeslot.BookingSeries.Cancel`).
+  caller that tells them itself (`Tymeslot.BookingSeries.Cancel`). `by:`
+  (`:booker`, the default, or `:host`) says who gave the seat up, for the
+  count of cancelled bookings.
   """
   @spec finish(released(), keyword()) :: :ok
   def finish(%{meeting: meeting, participant: participant, outcome: outcome}, opts \\ []) do
     publish_seat_change(meeting)
-    Telemetry.booking_cancelled()
+    Telemetry.booking_cancelled(Keyword.get(opts, :by, :booker))
     told = Keyword.take(opts, [:emails, :integrations])
 
     case outcome do
@@ -244,7 +258,7 @@ defmodule Tymeslot.Bookings.CancelSeat do
   # `MeetingEmails`.
   defp after_commit(meeting, cancelled) do
     publish_seat_change(meeting)
-    Telemetry.booking_cancelled()
+    Telemetry.booking_cancelled(:booker)
 
     case SeatRelease.release(meeting) do
       {:ok, :meeting_cancelled} ->

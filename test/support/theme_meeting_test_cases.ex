@@ -82,7 +82,7 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
 
     assert {:error, {redirect_type, %{to: to}}} =
              view
-             |> element("button", "Schedule a New Meeting")
+             |> element("a", "Schedule a New Meeting")
              |> render_click()
 
     assert redirect_type in [:redirect, :live_redirect]
@@ -108,13 +108,12 @@ defmodule TymeslotWeb.ThemeMeetingTestCases do
   so the booking flow stays in it.
   """
   @spec test_reschedule_page_navigation(term(), String.t(), String.t(), String.t()) :: term()
-  def test_reschedule_page_navigation(view, button_text, profile_username, meeting_uid) do
-    assert {:error, {redirect_type, %{to: to}}} =
+  def test_reschedule_page_navigation(view, link_text, profile_username, meeting_uid) do
+    assert {:error, {:redirect, %{to: to}}} =
              view
-             |> element("button", button_text)
+             |> element("a", link_text)
              |> render_click()
 
-    assert redirect_type in [:redirect, :live_redirect]
     assert to == "/#{profile_username}?locale=en&reschedule_meeting_uid=#{meeting_uid}"
   end
 

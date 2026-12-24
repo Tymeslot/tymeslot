@@ -278,11 +278,11 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
   `opts` takes `notify_attendees: true` to send the attendees a cancellation
   once the event is deleted (see the moduledoc).
 
-  An event `EditGuard.write_gates/3` refuses, for a change that is not one
-  of timing, is refused with its reason and `retry: :not_queued` before
-  anything is written: one not on a writable calendar of the organiser's
-  own, or held by live seats. The calendar copy of a booking may be
-  deleted.
+  An event `EditGuard.write_gates/3` refuses a delete is refused with its
+  reason and `retry: :not_queued` before anything is written: one not on a
+  writable calendar of the organiser's own, held by live seats, or a date of
+  a package somebody is booked on (`:package_booked`) or booking
+  (`:package_held`). The calendar copy of any other booking may be deleted.
 
   Returns `{:ok, deleted}`, or `{:error, %{reason: reason, retry: :queued |
   :not_queued}}` where `:queued` means the delete will be replayed on the
@@ -296,7 +296,7 @@ defmodule Tymeslot.CalendarGrid.EventDeletion do
           {:ok, deleted()} | {:error, failure()}
   def delete_event(user_id, event, scope \\ :occurrence, opts \\ [])
       when scope in [:occurrence, :series] do
-    case EditGuard.write_gates(user_id, event, :change) do
+    case EditGuard.write_gates(user_id, event, :delete) do
       :ok -> delete_allowed(user_id, event, scope, Keyword.get(opts, :notify_attendees, false))
       {:error, reason} -> {:error, %{reason: reason, retry: :not_queued}}
     end

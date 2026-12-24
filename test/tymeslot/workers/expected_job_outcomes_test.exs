@@ -123,6 +123,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: ["Integration already removed"], recorded: []},
     {Workers.VideoTranscoder,
      expected: ["Video source no longer present"], recorded: ["ffmpeg not available"]},
+    {Workers.CheckOutlookBookingWorker,
+     expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,
      expected: [:event_not_cached, :raw_ical_never_synced, :provider_has_no_event_colour],
      recorded: []},
@@ -194,9 +196,10 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
        "CalDAV integration has no calendar selected — user action required",
        "CalDAV server returned a server error; the next scheduled sync will retry",
        "CalDAV server did not respond; the next scheduled sync will retry",
-       "CalDAV server returned more data than Tymeslot can process at once"
+       "CalDAV server returned more data than Tymeslot can process at once",
+       "CalDAV deletion circuit breaker refused a suspicious bulk deletion"
      ],
-     recorded: ["CalDAV deletion circuit breaker refused a suspicious bulk deletion"]},
+     recorded: []},
     {Workers.SyncExchangeCalendarWorker,
      expected: [
        "Integration not found",

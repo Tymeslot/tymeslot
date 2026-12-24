@@ -130,13 +130,9 @@ if config_env() == :prod do
   # seeds this directory with the bundled release_ets data on first boot.
   config :tzdata, :data_dir, "/app/data/tzdata"
 
-  # Structured JSON logging for production containers.
-  #
-  # `:all_except` captures every keyword metadata field passed inline or set on
-  # the process, minus the noisy OTP internals listed below.
-  config :logger, :default_handler,
-    formatter:
-      LoggerJSON.Formatters.Basic.new(metadata: {:all_except, [:conn, :socket, :mfa, :pid, :gl]})
+  # Structured JSON logging for production containers, in the lines the
+  # rotating log file has too.
+  config :logger, :default_handler, formatter: Tymeslot.Infrastructure.Logging.JsonFormatter.new()
 
   # Database configuration based on deployment type (define early as it's used for URL scheme)
   # "cloudron" or the legacy "main"; "docker" if DEPLOYMENT_TYPE is unset or unknown
@@ -351,6 +347,17 @@ if config_env() == :prod do
          Enum.uniq(
            Tymeslot.Security.TrustedProxies.from_env(System.get_env("TRUSTED_PROXIES")) ++
              Tymeslot.Security.TrustedProxies.platform_ranges(System.get_env())
+         )
+
+  # Whether a private peer may name the visitor it forwards for (the default).
+  # A value that is neither true nor false stops the release, since a misspelt
+  # `false` would otherwise leave forged headers trusted.
+  config :tymeslot,
+         :trust_private_peers,
+         Tymeslot.Infrastructure.EnvValue.boolean!(
+           "TRUST_PRIVATE_PEERS",
+           System.get_env("TRUST_PRIVATE_PEERS"),
+           true
          )
 
   # Configure Oban for production
@@ -594,6 +601,32 @@ case String.downcase(System.get_env("CUSTOM_SENDER_ENABLED", "")) do
 
   falsy when falsy in ["false", "0", "no"] ->
     config :tymeslot, :custom_sender_enabled, false
+
+  _ ->
+    :ok
+end
+
+# Whether those users may also send through a connected Google account,
+# read and pinned exactly as CUSTOM_SENDER_ENABLED is.
+case String.downcase(System.get_env("CUSTOM_SENDER_GOOGLE_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_google_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_google_enabled, false
+
+  _ ->
+    :ok
+end
+
+# Whether those users may also send through a connected Microsoft account,
+# read and pinned exactly as CUSTOM_SENDER_ENABLED is.
+case String.downcase(System.get_env("CUSTOM_SENDER_MICROSOFT_ENABLED", "")) do
+  truthy when truthy in ["true", "1", "yes"] ->
+    config :tymeslot, :custom_sender_microsoft_enabled, true
+
+  falsy when falsy in ["false", "0", "no"] ->
+    config :tymeslot, :custom_sender_microsoft_enabled, false
 
   _ ->
     :ok

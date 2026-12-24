@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.TelemetryCapture
 
   describe "reconnect/3" do
     setup do
@@ -223,6 +224,36 @@ defmodule Tymeslot.Integrations.Calendar.ReconnectionTest do
     setup do
       integration = insert_decrypted_caldav_integration(%{})
       %{integration: integration}
+    end
+
+    test "a saved account change reports the integration as reconnected",
+         %{integration: integration} do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reconnected]])
+
+      payload = %{
+        credentials: %{url: "https://caldav.example.com", username: "bob", password: "bobpass"},
+        calendars: [%{"id" => "/a/", "path" => "/a/", "name" => "A", "type" => "calendar"}]
+      }
+
+      assert {:ok, _updated} = Reconnection.finalise_account_change(integration, payload, ["/a/"])
+
+      assert_received {[:tymeslot, :integration, :reconnected], ^ref, %{count: 1},
+                       %{kind: :calendar, provider: :caldav}}
+    end
+
+    test "an account change with no calendar picked is not a reconnect",
+         %{integration: integration} do
+      ref = TelemetryCapture.attach([[:tymeslot, :integration, :reconnected]])
+
+      payload = %{
+        credentials: %{url: "https://caldav.example.com", username: "bob", password: "bobpass"},
+        calendars: [%{"id" => "/a/", "path" => "/a/", "name" => "A", "type" => "calendar"}]
+      }
+
+      assert {:error, :no_calendars_selected} =
+               Reconnection.finalise_account_change(integration, payload, [])
+
+      refute_received {[:tymeslot, :integration, :reconnected], ^ref, _, _}
     end
 
     test "persists new credentials and marks selected calendars", %{integration: integration} do

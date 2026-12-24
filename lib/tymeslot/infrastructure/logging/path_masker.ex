@@ -10,14 +10,17 @@ defmodule Tymeslot.Infrastructure.Logging.PathMasker do
   copied into an error record or an alert email would hand that capability
   to whoever reads it.
 
-  The rule is by shape, so it needs no knowledge of the router: a UUID, a
-  segment of 20 or more URL-safe characters (`A-Z a-z 0-9 _ -`), which is
-  what random tokens are encoded as, or a dotted token: URL-safe parts
-  joined by dots whose last part is 20 or more characters long. That last
-  shape covers both kinds of `Phoenix.Token`: a signed one
-  (`SFMyNTY.<payload>.<signature>`, used for sign-up confirmation links) and
-  an encrypted one (`XCP.<ciphertext>`, used for unsubscribe links). A file
-  name such as `app-3f2a8b.js` is kept, since its extension is short.
+  The rule is by shape, so it needs no knowledge of the router. A segment is
+  masked when:
+
+    * it ends in 20 or more characters without a dot, whatever they are: a
+      UUID, a random token, an id padded with `==` or `%3D`, and both kinds of
+      `Phoenix.Token`, a signed one (`SFMyNTY.<payload>.<signature>`, used for
+      sign-up confirmation links) and an encrypted one (`XCP.<ciphertext>`,
+      used for unsubscribe links); or
+    * it holds an `@`, percent-encoded or not, so an email address.
+
+  A file name such as `app-3f2a8b.js` is kept, since its extension is short.
   Ordinary segments such as `dashboard`, a username or a meeting type's slug
   are kept. A long, readable slug can be masked too; losing it costs a little
   context, while keeping a token would leak it.
@@ -28,14 +31,15 @@ defmodule Tymeslot.Infrastructure.Logging.PathMasker do
   `test/support/fixtures/path_masking.json`; change the rule in both places
   and add the case there.
 
+  The path of a request Tymeslot itself sends is `OutboundPath`'s, which
+  keeps less.
+
   Only the path is touched; a query string or fragment is kept as it is (see
   `Tymeslot.Infrastructure.Logging.Redactor` for query parameters).
   """
 
   @mask ":id"
-  @uuid ~r/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i
-  @token ~r/\A[A-Za-z0-9_-]{20,}\z/
-  @dotted_token ~r/\A(?:[A-Za-z0-9_-]+\.)+[A-Za-z0-9_-]{20,}\z/
+  @capability ~r/@|%40|[^.]{20}\z/
 
   @doc """
   Returns `path` (a request path or a full URL) with capability-shaped
@@ -58,16 +62,16 @@ defmodule Tymeslot.Infrastructure.Logging.PathMasker do
     masked =
       path_part
       |> String.split("/")
-      |> Enum.map_join("/", &mask_segment/1)
+      |> Enum.map_join("/", &if(capability?(&1), do: @mask, else: &1))
 
     masked <> rest
   end
 
   def mask(other), do: other
 
-  defp mask_segment(segment) do
-    if Enum.any?([@uuid, @token, @dotted_token], &Regex.match?(&1, segment)),
-      do: @mask,
-      else: segment
-  end
+  @doc """
+  Whether one path segment looks like a bearer capability or an email address.
+  """
+  @spec capability?(String.t()) :: boolean()
+  def capability?(segment), do: Regex.match?(@capability, segment)
 end

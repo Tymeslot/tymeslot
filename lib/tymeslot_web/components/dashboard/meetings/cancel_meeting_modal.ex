@@ -173,16 +173,16 @@ defmodule TymeslotWeb.Components.Dashboard.Meetings.CancelMeetingModal do
   end
 
   # A group meeting has no single attendee to name: it is with however many
-  # people currently hold a seat on it. Nor has a meeting the host manages:
-  # the one in its attendee fields is only the first of its guests, so it is
-  # named by its title, as its card is.
+  # people currently hold a seat on it, guests included. Nor has a meeting the
+  # host manages: the one in its attendee fields is only the first of its
+  # guests, so it is named by its title, as its card is.
   defp confirm_question(meeting, timezone, time_format) do
     scheduled_for =
       "#{Helpers.format_meeting_date(meeting, timezone)} • #{Helpers.format_meeting_time(meeting, timezone, time_format)}"
 
     cond do
       Helpers.group_meeting?(meeting) ->
-        count = length(Helpers.participants(meeting))
+        count = Helpers.people_count(meeting)
 
         dngettext(
           "dashboard_bookings_cancel",

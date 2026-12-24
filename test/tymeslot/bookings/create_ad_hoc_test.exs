@@ -9,6 +9,7 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
   alias Tymeslot.Meetings.Guests
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.Workers.VideoRoomWorker
   alias TymeslotWeb.Endpoint
 
@@ -47,6 +48,27 @@ defmodule Tymeslot.Bookings.CreateAdHocTest do
       assert meeting.attendee_name == "Jane Doe"
       assert meeting.attendee_email == "jane@example.com"
       assert meeting.status == :confirmed
+    end
+
+    test "a meeting the host adds is counted once, ad hoc", %{base_params: params} do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+
+      assert {:ok, _meeting} = CreateAdHoc.execute(params)
+
+      assert_received {[:tymeslot, :meeting, :created_by_host], ^ref, %{count: 1}, metadata}
+      assert metadata == %{via: :ad_hoc}
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
+    end
+
+    test "a meeting refused is not counted", %{base_params: params} do
+      ref = TelemetryCapture.attach([[:tymeslot, :meeting, :created_by_host]])
+
+      assert {:error, _reason} =
+               params
+               |> Map.put(:organizer_note, String.duplicate("x", 20_000))
+               |> CreateAdHoc.execute()
+
+      refute_received {[:tymeslot, :meeting, :created_by_host], ^ref, _measurements, _metadata}
     end
 
     test "stores the organiser's note trimmed, never as the attendee's message", %{

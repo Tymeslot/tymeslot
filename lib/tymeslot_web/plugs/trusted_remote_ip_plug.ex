@@ -8,7 +8,9 @@ defmodule TymeslotWeb.Plugs.TrustedRemoteIpPlug do
   internet, a layer-4 load balancer), nothing appends the real address to
   those headers, so a visitor could name any address as its own: another
   visitor's, to get it rate limited or banned. From any other peer the headers
-  are ignored and `conn.remote_ip` stays the peer's address.
+  are ignored and `conn.remote_ip` stays the peer's address. A published port
+  that Docker's userland proxy relays needs `:trust_private_peers` off for that
+  to hold (see `TymeslotWeb.Helpers.ClientIP`).
 
   Takes `RemoteIp`'s options unchanged.
   """

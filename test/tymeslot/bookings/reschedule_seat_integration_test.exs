@@ -112,6 +112,49 @@ defmodule Tymeslot.Bookings.RescheduleSeatIntegrationTest do
     refute_enqueued(worker: EmailWorker, args: %{"action" => "send_seat_reschedule_emails"})
   end
 
+  # The type takes no new bookings, but those already on it can still move.
+  describe "a move on a type since switched off" do
+    setup %{meeting_type: meeting_type} do
+      {:ok, _off} = MeetingTypes.toggle_meeting_type_status(meeting_type, %{is_active: false})
+      :ok
+    end
+
+    test "to a new time creates a meeting of that type, movable again",
+         %{meeting_type: meeting_type, mover: mover} do
+      assert {:ok, %{meeting: new_meeting, participant: moved, created_meeting?: true}} =
+               move(mover, new_slot_params())
+
+      assert new_meeting.meeting_type_id == meeting_type.id
+      assert new_meeting.meeting_type == meeting_type.name
+      assert new_meeting.capacity == 2
+
+      assert {:ok, %{meeting: %{meeting_type_id: type_id}}} =
+               move(moved, %{new_slot_params() | time: "15:00"})
+
+      assert type_id == meeting_type.id
+    end
+
+    test "to a live session with a free seat joins it",
+         %{meeting_type: meeting_type, base_params: base_params, mover: mover} do
+      {:ok, on} =
+        meeting_type
+        |> Repo.reload!()
+        |> MeetingTypes.toggle_meeting_type_status(%{is_active: true})
+
+      target_params =
+        Map.merge(base_params, %{date: Date.add(Date.utc_today(), 3), time: "10:00"})
+
+      {:ok, target} =
+        Create.execute(target_params, %{"name" => "Other", "email" => "other@example.com"})
+
+      {:ok, _off} = MeetingTypes.toggle_meeting_type_status(on, %{is_active: false})
+
+      assert {:ok, %{meeting: joined, created_meeting?: false}} = move(mover, new_slot_params())
+      assert joined.id == target.id
+      assert length(ParticipantQueries.list_live_for_meeting(target.id)) == 2
+    end
+  end
+
   describe "a move overlapping the seat's own meeting" do
     # An hour-long meeting at 14:00 New York time, offered every half hour,
     # so 14:30 is a slot the page offers that overlaps the meeting's second

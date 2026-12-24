@@ -458,9 +458,9 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
 
         assert render(page) =~ ~s(data-locale="de")
 
-        assert {:error, {:live_redirect, %{to: to}}} =
+        assert {:error, {:redirect, %{to: to}}} =
                  page
-                 |> element("[phx-click*='reschedule_meeting_uid']")
+                 |> element("a[href*='reschedule_meeting_uid']")
                  |> render_click()
 
         assert URI.decode_query(URI.parse(to).query)["reschedule_meeting_uid"] == meeting.uid
@@ -517,7 +517,7 @@ defmodule TymeslotWeb.Live.Scheduling.BookingLanguagesTest do
     insert(:booking_payment,
       meeting: meeting,
       host_user_id: user.id,
-      stripe_checkout_session_id: "cs_LINGO"
+      provider_checkout_id: "cs_LINGO"
     )
 
     "/themes/#{theme_slug}/#{page}/#{meeting.id}" <>

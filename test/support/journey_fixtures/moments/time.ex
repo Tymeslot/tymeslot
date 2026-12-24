@@ -6,6 +6,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Time do
   use TymeslotWeb, :live_component
 
   alias TymeslotWeb.Test.JourneyFixtures.Markup
+  alias TymeslotWeb.Themes.Shared.Components.SessionList
   alias TymeslotWeb.Themes.Shared.Components.SlotList
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
@@ -22,6 +23,12 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Time do
 
   defp body(assigns) do
     ~H"""
+    <SessionList.session_list
+      sessions={assigns[:planned_sessions]}
+      selected_date={@selected_date}
+      timezone={@user_timezone}
+      target={@myself}
+    />
     <%= if @moment_state == :done do %>
       <p data-testid="journey-fixture-answer">
         {LocalizationHelpers.format_booking_datetime(@selected_date, @selected_time, @user_timezone)}
@@ -38,6 +45,7 @@ defmodule TymeslotWeb.Test.JourneyFixtures.Moments.Time do
         Which time?
       </JourneyComponents.moment_heading>
       <SlotList.slot_list
+        :if={SessionList.show_calendar?(assigns[:planned_sessions])}
         selected_date={@selected_date}
         selected_time={@selected_time}
         available_slots={@available_slots}

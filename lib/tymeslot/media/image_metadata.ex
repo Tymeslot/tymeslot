@@ -52,6 +52,13 @@ defmodule Tymeslot.Media.ImageMetadata do
   # display shows.
   @max_webp_pixels 16_000_000
 
+  # The frames an animation may have. The pixel bounds do not limit them, as a
+  # frame can be a single pixel, and the time a strip takes grows with the
+  # count (for WebP with its square): a 20 MB WebP of 400,000 frames holds the
+  # one strip slot for minutes. At this many frames the pixel bound already
+  # allows no more than 89x89 pixels each.
+  @max_frames 5_000
+
   @keep_icc_only [:VIPS_FOREIGN_KEEP_ICC]
 
   # The encoders' default is 75, visibly softer than a camera's own output.
@@ -91,21 +98,16 @@ defmodule Tymeslot.Media.ImageMetadata do
 
   Returns `{:error, {:image_too_large, oversize}}` for an image whose canvas
   is over the bound (#{div(@max_pixels, 1_000_000)} megapixels, or
-  #{div(@max_webp_pixels, 1_000_000)} for WebP read or written), and
-  `{:error, :busy}` when other strips kept this one waiting longer than 30
-  seconds.
+  #{div(@max_webp_pixels, 1_000_000)} for WebP read or written),
+  `{:error, :invalid_image_format}` for one that cannot be read or is an
+  animation of more than #{@max_frames} frames, and `{:error, :busy}` when
+  other strips kept this one waiting longer than 30 seconds.
   """
   @spec strip(Path.t(), Path.t(), String.t()) :: :ok | {:error, error()}
   def strip(source_path, dest_path, extension) when is_binary(extension) do
-    run = fn -> do_strip(source_path, dest_path, String.downcase(extension)) end
-
-    case Lock.with_lock(@lock_key, run, mode: :blocking, timeout: @lock_wait_ms) do
-      {:error, :lock_timeout} -> {:error, :busy}
-      # Outside a running application (the sweep's Mix task, a release
-      # `eval`) there is no lock manager, and no uploads in this VM to wait for.
-      {:error, :lock_manager_not_started} -> run.()
-      result -> result
-    end
+    Lock.with_slot(@lock_key, @lock_wait_ms, fn ->
+      do_strip(source_path, dest_path, String.downcase(extension))
+    end)
   end
 
   defp do_strip(source_path, dest_path, extension) do
@@ -176,9 +178,13 @@ defmodule Tymeslot.Media.ImageMetadata do
   # `n: -1` loads every frame of an animation; loaders of still formats
   # ignore it.
   defp open_binary(binary, extension) do
-    case VipsImage.new_from_buffer(binary, n: -1) do
-      {:ok, image} -> check_size(image, max_pixels(binary, extension))
-      {:error, _reason} -> {:error, :invalid_image_format}
+    # A WebP's frames are counted first: opening one already visits them all.
+    with true <- webp_frames(binary) <= @max_frames,
+         {:ok, image} <- VipsImage.new_from_buffer(binary, n: -1),
+         true <- frames(image) <= @max_frames do
+      check_size(image, max_pixels(binary, extension))
+    else
+      _unreadable_or_too_many_frames -> {:error, :invalid_image_format}
     end
   end
 
@@ -215,9 +221,14 @@ defmodule Tymeslot.Media.ImageMetadata do
     end
   end
 
+  defp animated?(image), do: frames(image) > 1
+
   # Loaders of still formats set no `n-pages` field.
-  defp animated?(image) do
-    match?({:ok, pages} when pages > 1, VipsImage.header_value(image, "n-pages"))
+  defp frames(image) do
+    case VipsImage.header_value(image, "n-pages") do
+      {:ok, pages} -> pages
+      {:error, _no_such_field} -> 1
+    end
   end
 
   defp encode(image, extension, options) do
@@ -264,6 +275,20 @@ defmodule Tymeslot.Media.ImageMetadata do
   end
 
   defp lossless_chunk?(_end_of_chunks), do: false
+
+  # The `ANMF` chunks of a WebP, one per frame; none for any other format.
+  defp webp_frames(<<"RIFF", _size::little-32, "WEBP", chunks::binary>>),
+    do: count_frames(chunks, 0)
+
+  defp webp_frames(_not_webp), do: 0
+
+  defp count_frames(<<fourcc::binary-4, size::little-32, rest::binary>>, count)
+       when byte_size(rest) >= size do
+    count = if fourcc == "ANMF", do: count + 1, else: count
+    count_frames(binary_slice(rest, (size + rem(size, 2))..-1//1), count)
+  end
+
+  defp count_frames(_end_of_chunks, count), do: count
 
   # An animation frame: 16 bytes of offset, size and timing, then its chunks.
   defp lossless_frame?("ANMF", <<_frame_header::binary-16, chunks::binary>>),

@@ -218,6 +218,12 @@ defmodule TymeslotWeb.Endpoint do
 
   plug Plug.RequestId
   plug TymeslotWeb.Plugs.CorrelationId
+
+  # The router's pipelines set the user. Clearing the last request's here keeps
+  # it off a request that is answered before it gets to one: a redirect, a 404,
+  # a refused body. Behind a proxy that request may well be another visitor's.
+  plug TymeslotWeb.Plugs.SetLoggerMetadata
+
   # Derive client IP from proxy headers, on a connection from a loopback,
   # private or trusted proxy peer only (see `TrustedRemoteIpPlug`). The options
   # are `RemoteIp`'s, which reads no application config, so they belong here.
@@ -236,19 +242,19 @@ defmodule TymeslotWeb.Endpoint do
   plug RejectBannedSourcePlug
 
   # After RemoteIp, so a probe is logged under the client's own address. Before
-  # telemetry, which would write two request log lines per probe, and before
+  # telemetry, which would write a request log line per probe, and before
   # the trailing-slash redirect, which would answer `/wp-admin/` with a 301.
   plug RejectScannerProbesPlug
 
-  plug Plug.Telemetry,
-    event_prefix: [:phoenix, :endpoint],
-    log: {__MODULE__, :request_log_level, []}
+  # `log: false` turns off Phoenix's own start and stop lines:
+  # `TymeslotWeb.RequestLogger` writes one line per request from these events.
+  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint], log: false
 
   # Request log levels by path, matched as a prefix of `conn.path_info`, with
-  # `:_` standing for any one segment. Phoenix.Logger writes the raw request
-  # path at the start of the request, before the router runs, so a route that
-  # carries a capability token in its path must be silenced here (`false`) or
-  # the token lands in the log. Controller and LiveView logs still fire.
+  # `:_` standing for any one segment. `TymeslotWeb.RequestLogger` writes the
+  # raw request path, so a route that carries a capability token in its path
+  # must be silenced here (`false`) or the token lands in the log. Controller
+  # and LiveView logs still fire.
   #
   # A downstream overlay adds its own routes through
   # `:extra_request_log_suppressed_paths`; Core's default is empty.
@@ -330,8 +336,10 @@ defmodule TymeslotWeb.Endpoint do
 
   # Use custom body reader to cache raw body for webhooks needed for signature verification
   # Length reduced to 5MB for security; webhooks are typically much smaller.
+  # For multipart bodies `:length` covers only the parts held in memory, so files
+  # need their own limit.
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [:urlencoded, {:multipart, file_length: 5_000_000}, :json],
     pass: ["*/*"],
     body_reader: {TymeslotWeb.Plugs.WebhookBodyCachePlug, :read_body, []},
     json_decoder: Phoenix.json_library(),

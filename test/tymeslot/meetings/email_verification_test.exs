@@ -32,6 +32,7 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
   alias Tymeslot.Meetings.Workers.ApprovalExpiryWorker
   alias Tymeslot.Meetings.Workers.EmailVerificationExpiryWorker
   alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
@@ -492,6 +493,81 @@ defmodule Tymeslot.Meetings.EmailVerificationTest do
       end)
 
       assert reload(meeting).verification_emails_sent == nil
+    end
+  end
+
+  describe "telemetry" do
+    setup do
+      TestMocks.stub_no_calendar_events()
+      user = insert(:user)
+      insert(:profile, user: user)
+
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :booking, :created],
+          [:tymeslot, :booking, :email_verification]
+        ])
+
+      %{user: user, ref: ref}
+    end
+
+    test "a verified booking is counted as created, past the email gate", %{user: user, ref: ref} do
+      type = insert(:meeting_type, user: user)
+      meeting = held(user, meeting_type_id: type.id)
+
+      assert {:ok, :verified, _verified} = EmailVerification.verify(meeting)
+
+      assert_received {[:tymeslot, :booking, :created], ^ref, %{count: 1},
+                       %{kind: :one_to_one, gate: :email_verification}}
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                       %{outcome: :verified}}
+    end
+
+    test "a second verification counts nothing more", %{user: user, ref: ref} do
+      type = insert(:meeting_type, user: user)
+      meeting = held(user, meeting_type_id: type.id)
+
+      assert {:ok, :verified, _verified} = EmailVerification.verify(meeting)
+      assert {:ok, :already_verified, _meeting} = EmailVerification.verify(meeting)
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, _measurements,
+                       %{outcome: :verified}}
+
+      refute_received {[:tymeslot, :booking, :email_verification], ^ref, _measurements, _metadata}
+    end
+
+    test "a lapsed hold is counted as expired, and not as created", %{user: user, ref: ref} do
+      meeting = held(user, verification_deadline_at: DateTime.add(DateTime.utc_now(:second), -60))
+
+      assert {:error, :expired} = EmailVerification.verify(meeting)
+
+      assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                       %{outcome: :expired}}
+
+      refute_received {[:tymeslot, :booking, :created], ^ref, _measurements, _metadata}
+    end
+
+    test "a hold the attendee disowns is not counted as expired", %{user: user, ref: ref} do
+      meeting = held(user)
+
+      assert {:ok, _released} = EmailVerification.release(meeting)
+
+      refute_received {[:tymeslot, :booking, :email_verification], ^ref, _measurements, _metadata}
+    end
+
+    test "a resend is counted, and a refused one is not", %{user: user, ref: ref} do
+      meeting = held(user)
+
+      for _resend <- 1..3, do: assert({:ok, _counted} = EmailVerification.resend(meeting))
+      assert {:error, :limit_reached} = EmailVerification.resend(meeting)
+
+      for _resend <- 1..3 do
+        assert_received {[:tymeslot, :booking, :email_verification], ^ref, %{count: 1},
+                         %{outcome: :resent}}
+      end
+
+      refute_received {[:tymeslot, :booking, :email_verification], ^ref, _measurements, _metadata}
     end
   end
 

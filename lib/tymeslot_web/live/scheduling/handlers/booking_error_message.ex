@@ -106,6 +106,48 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     dgettext("booking_errors", "This meeting type can't be booked as a series at the moment.")
   end
 
+  def message(:package_changed) do
+    dgettext(
+      "booking_errors",
+      "The dates of this package have changed. Please check them before you book."
+    )
+  end
+
+  def message(:package_only) do
+    dgettext(
+      "booking_errors",
+      "The dates of this meeting type are now booked together, as one package."
+    )
+  end
+
+  def message(:package_ended) do
+    dgettext(
+      "booking_errors",
+      "This meeting type is no longer booked as a package. Please choose a date and time."
+    )
+  end
+
+  def message(:package_unavailable) do
+    dgettext(
+      "booking_errors",
+      "This package can no longer be booked: at least one of its dates is full or closed."
+    )
+  end
+
+  def message(:package_already_booked) do
+    dgettext(
+      "booking_errors",
+      "You have already booked this package. Check your email for your booking confirmation."
+    )
+  end
+
+  def message(:package_payment_open) do
+    dgettext(
+      "booking_errors",
+      "A payment for this email is still open for this package. Finish that payment, or try again in about half an hour."
+    )
+  end
+
   def message(:series_required) do
     dgettext(
       "booking_errors",
@@ -190,10 +232,24 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     )
   end
 
+  def message(:changes_by_host) do
+    dgettext(
+      "booking_errors",
+      "To change this booking, please contact the host. You can reply to your confirmation email."
+    )
+  end
+
   def message(:seat_not_movable) do
     dgettext(
       "booking_errors",
       "This spot can no longer be moved. Cancel it and book a new time instead, or contact the host."
+    )
+  end
+
+  def message(:part_of_package) do
+    dgettext(
+      "booking_errors",
+      "The dates of a package belong together, so you can't move or cancel just one. You can cancel the whole package."
     )
   end
 
@@ -340,6 +396,14 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage do
     do: dgettext("booking_errors", "Failed to create meeting")
 
   def message(_other), do: unrecognised_message()
+
+  @doc """
+  Whether a visitor shown `message`, a rendered failure to load free times,
+  gains anything by trying again. Only a calendar its host has to reconnect
+  rules that out.
+  """
+  @spec retry_helps?(String.t() | nil) :: boolean()
+  def retry_helps?(message), do: message != message(:host_calendar_disconnected)
 
   @doc """
   Like `message/1`, but a reason it does not recognise renders `fallback`

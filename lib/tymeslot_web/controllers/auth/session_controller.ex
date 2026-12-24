@@ -13,6 +13,7 @@ defmodule TymeslotWeb.SessionController do
   alias TymeslotWeb.EmailLinkConfirmHTML
   alias TymeslotWeb.Helpers.ClientIP
   alias TymeslotWeb.Plugs.ReturnTo
+  alias TymeslotWeb.Plugs.SignupBrowser
   alias TymeslotWeb.UserAuth
 
   require Logger
@@ -23,7 +24,7 @@ defmodule TymeslotWeb.SessionController do
   """
   @spec create(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def create(conn, %{"email" => email, "password" => password} = params) do
-    case Auth.authenticate_user(email, password, ClientIP.request_opts(conn)) do
+    case Auth.authenticate_user(email, password, client_opts(conn)) do
       {:ok, user, message} ->
         handle_authenticated_user(conn, user, message, params)
 
@@ -98,12 +99,15 @@ defmodule TymeslotWeb.SessionController do
   """
   @spec verify_and_login(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def verify_and_login(conn, %{"token" => token}) do
-    case Auth.verify_email_and_maybe_login(token, ClientIP.request_opts(conn)) do
+    case Auth.verify_email_and_maybe_login(token, client_opts(conn)) do
       {:ok, user, :auto_login} ->
         auto_login(conn, user)
 
       {:ok, user, :manual} ->
-        Logger.info("Auto-login denied - IP mismatch", user_id: user.id)
+        Logger.info("Auto-login denied - not the browser that asked for the link",
+          user_id: user.id
+        )
+
         redirect_to_login_verified(conn)
 
       {:error, {:rate_limited, message}} ->
@@ -117,7 +121,11 @@ defmodule TymeslotWeb.SessionController do
         |> redirect(to: ~p"/auth/login")
 
       {:error, reason} ->
-        Logger.warning("Email verification link rejected", reason: LogFormat.reason(reason))
+        # A spent or unknown link is what a repeated post of the confirmation
+        # button gets; anything else is worth a warning.
+        level = if reason == :invalid_token, do: :info, else: :warning
+
+        Logger.log(level, "Email verification link rejected", reason: LogFormat.reason(reason))
 
         conn
         |> put_flash(:error, link_superseded_message())
@@ -127,8 +135,10 @@ defmodule TymeslotWeb.SessionController do
 
   # Private functions
 
+  defp client_opts(conn), do: [browser: SignupBrowser.id(conn)] ++ ClientIP.request_opts(conn)
+
   defp auto_login(conn, user) do
-    Logger.info("Auto-login approved - IP match confirmed", user_id: user.id)
+    Logger.info("Auto-login approved - same browser", user_id: user.id)
 
     case UserAuth.create_session(conn, user) do
       {:ok, updated_conn, _token} ->

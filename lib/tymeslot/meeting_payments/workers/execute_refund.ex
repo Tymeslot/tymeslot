@@ -21,7 +21,8 @@ defmodule Tymeslot.MeetingPayments.Workers.ExecuteRefund do
   (`Refunds.FailureNotice`). A refund Stripe refused, or whose charge could
   not be found, cancels the job: it has been failed and reported already.
   A last attempt that leaves the refund pending because Stripe's refunds
-  could not be read for now raises a `:refund_stuck` alert; one that met
+  could not be read for now, or show it in a status Stripe does not
+  document, raises a `:refund_stuck` alert; one that met
   another attempt's lease leaves the outcome to that attempt. Either way,
   as for a last attempt that raised, the job ends as failed and
   `SweepPendingRefunds` gives the refund a new job. A read Stripe refuses

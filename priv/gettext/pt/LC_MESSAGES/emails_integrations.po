@@ -550,3 +550,48 @@ msgstr[1] "Sua integração %{integration} está falhando nas verificações de 
 #, elixir-autogen, elixir-format
 msgid "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
 msgstr "O calendário usado por esta reserva não está mais na sua lista de calendários, então o Tymeslot não adicionou nem alterou o evento nele. Adicione o calendário de volta ou atualize o evento nesse calendário você mesmo."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect required"
+msgstr "Lembrete: reconexão necessária"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Reminder: reconnect your %{provider} integration"
+msgstr "Lembrete: reconecte sua integração %{provider}"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "This notification is sent when an integration needs attention. If you have not reconnected it in a week, you will receive one reminder."
+msgstr "Este aviso é enviado quando uma integração precisa de atenção. Se você não a reconectar em uma semana, vai receber um lembrete."
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration still needs reconnecting"
+msgstr "Sua integração %{integration} ainda precisa ser reconectada"
+
+#: lib/tymeslot/emails/templates/integration_reauth_required.ex
+#, elixir-autogen, elixir-format
+msgid "Your %{integration} integration stopped working a week ago and still needs reconnecting."
+msgstr "Sua integração %{integration} parou de funcionar há uma semana e ainda precisa ser reconectada."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Click %{action} and supply fresh credentials, or switch the integration off and on again if the underlying issue is already fixed"
+msgstr "Clique em %{action} e informe novas credenciais, ou desative a integração e ative-a de novo se a causa do problema já tiver sido resolvida"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "If the calendar's link works again, switch the integration off and on again. Otherwise delete it and subscribe with a new link"
+msgstr "Se o link do calendário voltou a funcionar, desative a integração e ative-a de novo. Caso contrário, exclua-a e assine o calendário com um novo link"
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page stays open, but only the events Tymeslot already knew from this calendar block times. Anything added to it since is not seen, and new bookings are not added to it. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "O Tymeslot não conseguiu ler sua integração %{integration} e, por isso, parou de tentar. Sua página de agendamento continua aberta, mas só os eventos deste calendário que o Tymeslot já conhecia bloqueiam horários. O que foi adicionado a ele depois disso não é visto, e os novos agendamentos não são adicionados a ele. Nada foi excluído, e seus agendamentos existentes não são afetados."
+
+#: lib/tymeslot/emails/templates/integration_paused.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
+msgstr "O Tymeslot não conseguiu ler sua integração %{integration} e, por isso, parou de tentar. Sua página de agendamento não vai oferecer nenhum horário até você reconectar a integração, porque o Tymeslot não oferece um horário que não consegue conferir neste calendário. Se você tiver outro calendário conectado, pode, em vez disso, desativar ou remover este. Nada foi excluído, e seus agendamentos existentes não são afetados."

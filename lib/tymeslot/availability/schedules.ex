@@ -16,6 +16,7 @@ defmodule Tymeslot.Availability.Schedules do
   alias Tymeslot.Availability.AvailabilityScheduleQueries
   alias Tymeslot.Availability.AvailabilityScheduleSchema
   alias Tymeslot.Availability.Breaks
+  alias Tymeslot.Availability.Telemetry
   alias Tymeslot.Availability.WeeklyAvailabilityQueries
   alias Tymeslot.MeetingTypes.MeetingTypeQueries
   alias Tymeslot.MeetingTypes.OfferedTimes
@@ -101,17 +102,20 @@ defmodule Tymeslot.Availability.Schedules do
       |> normalise_attrs()
       |> Map.merge(%{profile_id: profile_id, is_default: false})
 
-    Repo.transaction(fn ->
-      # Counted inside the transaction so two concurrent creates cannot both
-      # read a count below the cap and each insert past it.
-      with :ok <- check_limit(profile_id),
-           {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs),
-           {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id) do
-        schedule
-      else
-        {:error, reason} -> Repo.rollback(reason)
-      end
-    end)
+    result =
+      Repo.transaction(fn ->
+        # Counted inside the transaction so two concurrent creates cannot both
+        # read a count below the cap and each insert past it.
+        with :ok <- check_limit(profile_id),
+             {:ok, schedule} <- AvailabilityScheduleQueries.insert(attrs),
+             {:ok, _count} <- WeeklyAvailabilityQueries.create_default_weekly_days(schedule.id) do
+          schedule
+        else
+          {:error, reason} -> Repo.rollback(reason)
+        end
+      end)
+
+    Telemetry.configured(result, :schedule_created)
   end
 
   @doc """
@@ -183,7 +187,7 @@ defmodule Tymeslot.Availability.Schedules do
         end
       end)
 
-    invalidate_cache(copy, source)
+    copy |> invalidate_cache(source) |> Telemetry.configured(:schedule_duplicated)
   end
 
   @doc """
@@ -278,6 +282,17 @@ defmodule Tymeslot.Availability.Schedules do
   @spec policy(schedule() | nil, atom()) :: integer()
   def policy(nil, key), do: Map.fetch!(Constraints.scheduling_policy_defaults(), key)
   def policy(schedule, key), do: Map.fetch!(schedule, key)
+
+  @doc """
+  Whether a minimum notice of `notice_hours` reaches the end of a booking
+  window of `window_days`, so that no time can ever be booked.
+
+  Each rule is valid on its own, and a meeting type may take one from its
+  schedule and set the other itself, so no single record can refuse the
+  combination; the editors warn about it instead.
+  """
+  @spec notice_closes_window?(non_neg_integer(), pos_integer()) :: boolean()
+  def notice_closes_window?(notice_hours, window_days), do: notice_hours >= window_days * 24
 
   @typedoc "The scheduling rules every availability and booking config carries."
   @type config :: %{

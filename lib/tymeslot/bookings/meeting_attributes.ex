@@ -61,6 +61,7 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
           required(:attendee_company) => String.t() | nil,
           required(:attendee_timezone) => String.t(),
           required(:attendee_locale) => String.t(),
+          required(:unnamed_guests) => non_neg_integer(),
           required(:status) => MeetingState.status(),
           required(:approval_requested_at) => DateTime.t() | nil,
           required(:approval_deadline_at) => DateTime.t() | nil,
@@ -287,7 +288,8 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
       attendee_message: form_data["message"],
       attendee_company: nil,
       attendee_timezone: Timezones.normalize(user_timezone),
-      attendee_locale: params.attendee_locale || default_locale()
+      attendee_locale: params.attendee_locale || default_locale(),
+      unnamed_guests: params.unnamed_guests
     }
   end
 
@@ -360,15 +362,14 @@ defmodule Tymeslot.Bookings.MeetingAttributes do
     end)
   end
 
-  # Resolves the meeting type record if available and active
+  # The organiser's meeting type, switched on or not; `nil` without one.
+  # Whether a type takes bookings is an admission rule
+  # (`Tymeslot.Bookings.Create.Prepare`), settled before the attributes are
+  # built. A host plans the dates of a type that is still switched off, and a
+  # booked seat moves on one since switched off, and both belong to it.
   defp resolve_meeting_type_record(meeting_type_id, organizer_user_id) do
     if meeting_type_id && organizer_user_id do
-      case MeetingTypes.get_meeting_type(meeting_type_id, organizer_user_id) do
-        %{is_active: true} = type -> type
-        _other -> nil
-      end
-    else
-      nil
+      MeetingTypes.get_meeting_type(meeting_type_id, organizer_user_id)
     end
   end
 

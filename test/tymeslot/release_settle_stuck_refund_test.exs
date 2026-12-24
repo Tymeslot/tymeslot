@@ -43,11 +43,11 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
 
       assert {:ok, %{status: :succeeded}} = result
 
-      assert %{status: :succeeded, stripe_refund_id: "re_BY_HAND", executing_until: nil} =
+      assert %{status: :succeeded, provider_refund_id: "re_BY_HAND", executing_until: nil} =
                RefundQueries.get(refund.id)
 
       assert %{
-               stripe_refunded_cents: 2_000,
+               refunds_made_cents: 2_000,
                refunded_amount_cents: 2_000,
                status: :partially_refunded
              } = BookingPaymentQueries.get(payment.id)
@@ -70,7 +70,7 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
 
       assert {:ok, %{status: :succeeded}} = result
 
-      assert %{stripe_refunded_cents: 3_000, refunded_amount_cents: 3_000} =
+      assert %{refunds_made_cents: 3_000, refunded_amount_cents: 3_000} =
                BookingPaymentQueries.get(payment.id)
     end
   end
@@ -95,11 +95,11 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
 
       assert {:ok, %{status: :failed}} = result
 
-      assert %{status: :failed, failure_code: "settled_by_hand", stripe_refund_id: nil} =
+      assert %{status: :failed, failure_code: "settled_by_hand", provider_refund_id: nil} =
                RefundQueries.get(refund.id)
 
       assert %{
-               stripe_refunded_cents: 1_000,
+               refunds_made_cents: 1_000,
                refunded_amount_cents: 1_000,
                status: :partially_refunded
              } = BookingPaymentQueries.get(payment.id)
@@ -120,7 +120,7 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
         insert(:booking_payment_refund,
           booking_payment: payment,
           status: :succeeded,
-          stripe_refund_id: "re_ALREADY",
+          provider_refund_id: "re_ALREADY",
           settled_at: DateTime.utc_now(:second)
         )
 
@@ -142,7 +142,7 @@ defmodule Tymeslot.ReleaseSettleStuckRefundTest do
       {result, output} = settle(refund.id, {:succeeded, "re_IN_FLIGHT", 1_000})
 
       assert {:error, :attempt_in_flight} = result
-      assert %{status: :pending, stripe_refund_id: nil} = RefundQueries.get(refund.id)
+      assert %{status: :pending, provider_refund_id: nil} = RefundQueries.get(refund.id)
       assert %{refunded_amount_cents: 0} = BookingPaymentQueries.get(payment.id)
       assert output =~ ~r/\nREFUSED: an attempt/
     end

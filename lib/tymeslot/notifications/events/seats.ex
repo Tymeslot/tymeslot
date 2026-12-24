@@ -9,6 +9,7 @@ defmodule Tymeslot.Notifications.Events.Seats do
 
   alias Tymeslot.Meetings.ParticipantQueries
   alias Tymeslot.Meetings.SeatView
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.ChannelFanout
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Events.Guard
@@ -130,7 +131,7 @@ defmodule Tymeslot.Notifications.Events.Seats do
         {:ok, :announced_with_series}
       end
 
-    if integrations?(opts), do: dispatch(:meeting_cancelled, meeting, participant)
+    if integrations?(opts), do: dispatch(:meeting_cancelled, meeting, participant, nil, :attendee)
 
     result
   end
@@ -168,7 +169,8 @@ defmodule Tymeslot.Notifications.Events.Seats do
       :meeting_rescheduled,
       meeting,
       participant,
-      SeatView.previous(old_meeting, old_participant)
+      SeatView.previous(old_meeting, old_participant),
+      :attendee
     )
 
     result
@@ -177,12 +179,15 @@ defmodule Tymeslot.Notifications.Events.Seats do
   @doc """
   Tells the integrations `event` about `participant`'s seat on `meeting`,
   as that seat's booking (`Tymeslot.Meetings.SeatView`); `previous` is the
-  seat a move replaced.
+  seat a move replaced, and `acted_by` who gave it up or moved it, which on
+  a single seat is always its attendee: only they hold its links.
   """
-  @spec dispatch(atom(), term(), term(), SeatView.previous() | nil) :: term()
-  def dispatch(event, meeting, participant, previous \\ nil) do
+  @spec dispatch(atom(), term(), term(), SeatView.previous() | nil, Actor.t() | nil) :: term()
+  def dispatch(event, meeting, participant, previous \\ nil, acted_by \\ nil) do
     Guard.seat_guard(event, meeting, fn ->
-      ChannelFanout.dispatch(event, SeatView.at_event(meeting, participant, nil, previous))
+      ChannelFanout.dispatch(event, SeatView.at_event(meeting, participant, nil, previous),
+        acted_by: acted_by
+      )
     end)
   end
 

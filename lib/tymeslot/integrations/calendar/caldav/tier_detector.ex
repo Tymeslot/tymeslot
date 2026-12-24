@@ -7,14 +7,27 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   - **1** – Server supports `DAV:sync-token` (RFC 6578 delta sync)
   - **2** – Server supports `cs:getctag` (Apple/Sabre CTag extension)
   - **3** – Fallback: no extensions detected
+
+  A probe the server did not answer (a timeout, a connection failure, a 502,
+  503 or 504, a rate limit, or the host's open circuit breaker) is
+  `{:error, reason}` rather than a fallback tier: nothing was learnt about the
+  server, so there is no tier to store. A 500 is an answer, as it is for
+  `Errors.unsupported_request?/1`: some servers give one to every request that
+  names an extension they lack, and would otherwise be probed every cycle.
   """
 
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Integrations.Calendar.CalDAV.Breaker
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
+
+  @unanswered [:timeout, :network_error, :service_unavailable, :rate_limited, :circuit_open]
+
+  @type unanswered ::
+          :timeout | :network_error | :service_unavailable | :rate_limited | :circuit_open
 
   @doc """
   Probes the server and returns `{:ok, tier}` or `{:error, reason}`.
@@ -23,7 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   HTTP requests.
   """
   @spec detect(integration :: map(), client :: map()) ::
-          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | term()}
+          {:ok, 1 | 2 | 3} | {:error, :unauthorized | :forbidden | unanswered()}
   def detect(integration, client) do
     primary_path =
       client
@@ -65,7 +78,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   skips the event fetch entirely while the calendar is unchanged, and a server
   being demoted here is one already struggling to answer.
   """
-  @spec detect_without_sync_collection(struct(), map()) :: {:ok, 2 | 3}
+  @spec detect_without_sync_collection(struct(), map()) ::
+          {:ok, 2 | 3} | {:error, unanswered()}
   def detect_without_sync_collection(_integration, client) do
     case client |> Map.get(:calendar_paths, []) |> List.first() do
       nil -> {:ok, 3}
@@ -80,21 +94,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   defp probe_sync_token(integration, calendar_url, client) do
     body = XmlHandler.build_propfind_request(properties: [:supported_report_set, :sync_token])
 
-    case CalDAVHttp.propfind(calendar_url, client.username, client.password,
-           body: body,
-           depth: "0"
-         ) do
+    response =
+      Breaker.run(client, [quiet: true], fn ->
+        CalDAVHttp.propfind(calendar_url, client.username, client.password,
+          body: body,
+          depth: "0"
+        )
+      end)
+
+    case response do
       {:ok, %Req.Response{body: xml}} ->
         determine_tier_from_response(xml, calendar_url, client)
 
-      {:error, :unauthorized} ->
-        {:error, :unauthorized}
-
-      {:error, :forbidden} ->
-        {:error, :forbidden}
+      {:error, reason} when reason in [:unauthorized, :forbidden | @unanswered] ->
+        {:error, reason}
 
       {:error, reason} ->
-        Logger.debug("CalDAV tier detection PROPFIND failed, defaulting to Tier 3",
+        Logger.debug("CalDAV tier detection PROPFIND refused, defaulting to Tier 3",
           calendar_integration_id: integration.id,
           reason: LogFormat.reason(reason)
         )
@@ -112,9 +128,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.TierDetector do
   end
 
   defp probe_ctag(calendar_url, client) do
-    case CalDAVHttp.propfind_ctag(calendar_url, client.username, client.password) do
+    response =
+      Breaker.run(client, [quiet: true], fn ->
+        CalDAVHttp.propfind_ctag(calendar_url, client.username, client.password)
+      end)
+
+    case response do
       {:ok, %Req.Response{body: ctag_xml}} ->
         if xml_contains_ctag?(ctag_xml), do: {:ok, 2}, else: {:ok, 3}
+
+      {:error, reason} when reason in @unanswered ->
+        {:error, reason}
 
       {:error, _reason} ->
         {:ok, 3}

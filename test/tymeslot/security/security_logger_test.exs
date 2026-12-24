@@ -270,6 +270,15 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
       assert meta.user_agent == "curl/8.0"
     end
 
+    test "keeps an IPv6 client's address" do
+      capture_security_logs(fn ->
+        SecurityLogger.log_blocked_input(:email, "sql_injection", %{ip: "2001:db8::1"})
+      end)
+
+      assert_receive {:captured_log, %{meta: %{check: "sql_injection"} = meta}}
+      assert meta.ip_address == "2001:db8::1"
+    end
+
     test "accepts a string field name and drops context that fails validation" do
       capture_security_logs(fn ->
         SecurityLogger.log_blocked_input("email", "path_traversal", %{
@@ -416,6 +425,19 @@ defmodule Tymeslot.Security.SecurityLoggerTest do
       assert_receive {:captured_log, %{meta: %{event_type: "social_auth_failure"} = meta}}
       assert meta.provider == "github"
       assert meta.email_masked == nil
+    end
+
+    test "records why a sign-in failed, and whose it was" do
+      capture_security_logs(fn ->
+        SecurityLogger.log_social_auth_event("google", false, %{
+          user_id: 42,
+          error_reason: "session_failed"
+        })
+      end)
+
+      assert_receive {:captured_log, %{meta: %{event_type: "social_auth_failure"} = meta}}
+      assert meta.reason == "session_failed"
+      assert meta.user_id == 42
     end
   end
 

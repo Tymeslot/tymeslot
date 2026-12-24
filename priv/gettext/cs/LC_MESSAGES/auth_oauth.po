@@ -29,6 +29,7 @@ msgstr "Ověření přes %{provider} proběhlo úspěšně, ale relaci se nepoda
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #: lib/tymeslot_web/controllers/auth/oauth_controller/invitation_response.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "An error occurred during %{provider} authentication."
 msgstr "Během ověření přes %{provider} došlo k chybě."
@@ -38,23 +39,24 @@ msgstr "Během ověření přes %{provider} došlo k chybě."
 msgid "Check your email: we've sent a link to finish signing up with %{provider}."
 msgstr "Zkontrolujte e-mail: poslali jsme vám odkaz k dokončení registrace přes %{provider}."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Create my account"
 msgstr "Vytvořit můj účet"
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #: lib/tymeslot_web/controllers/auth/oauth_controller/invitation_response.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to authenticate with %{provider}."
 msgstr "Ověření přes %{provider} se nezdařilo."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "Failed to create session. Please try again."
 msgstr "Relaci se nepodařilo vytvořit. Zkuste to prosím znovu."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Finish signing up"
 msgstr "Dokončení registrace"
@@ -79,13 +81,14 @@ msgstr "Před přihlášením prosím ověřte svou e-mailovou adresu. Nový ov�
 msgid "Please verify your email address before signing in. We've sent you a new verification link."
 msgstr "Před přihlášením prosím ověřte svou e-mailovou adresu. Poslali jsme vám nový ověřovací odkaz."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Press the button below to confirm your email address and create your account."
 msgstr "Stisknutím tlačítka níže potvrdíte svou e-mailovou adresu a vytvoříte účet."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
 #: lib/tymeslot_web/controllers/auth/oauth_controller/invitation_response.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "Security validation failed. Please try again."
 msgstr "Bezpečnostní ověření se nezdařilo. Zkuste to prosím znovu."
@@ -100,7 +103,7 @@ msgstr "Přihlášení přes %{provider} proběhlo úspěšně."
 msgid "This %{provider} account already signs in to another Tymeslot account. Use a different one, or choose another way to sign in."
 msgstr "Tento účet %{provider} už slouží k přihlášení do jiného účtu Tymeslot. Použijte jiný, nebo zvolte jiný způsob přihlášení."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "This link is no longer valid. Please sign in to continue."
 msgstr "Tento odkaz již není platný. Pokračujte přihlášením."
@@ -116,6 +119,7 @@ msgid "Too many authentication attempts. Please try again later."
 msgstr "Příliš mnoho pokusů o přihlášení. Zkuste to prosím později."
 
 #: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
 #, elixir-autogen, elixir-format
 msgid "Too many registration attempts. Please try again later."
 msgstr "Příliš mnoho pokusů o registraci. Zkuste to prosím později."
@@ -145,7 +149,7 @@ msgstr "Odkaz k dokončení registrace se teď nepodařilo odeslat. Zkuste to pr
 msgid "Welcome to Tymeslot! You'll sign in with %{provider}."
 msgstr "Vítejte v aplikaci Tymeslot! Budete se přihlašovat přes %{provider}."
 
-#: lib/tymeslot_web/controllers/auth/oauth_controller.ex
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
 #, elixir-autogen, elixir-format
 msgid "Welcome! You've successfully signed up with %{provider}."
 msgstr "Vítejte! Registrace přes %{provider} proběhla úspěšně."
@@ -159,3 +163,18 @@ msgstr "Váš účet je připraven. Pokračujte přihlášením přes %{provider
 #, elixir-autogen, elixir-format
 msgid "Your sign-up session has expired. Please sign in again."
 msgstr "Platnost vaší registrace vypršela. Přihlaste se prosím znovu."
+
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
+#, elixir-autogen, elixir-format
+msgid "Sign in with %{provider}"
+msgstr "Přihlásit se přes %{provider}"
+
+#: lib/tymeslot_web/controllers/auth/oauth_controller/signup_response.ex
+#, elixir-autogen, elixir-format
+msgid "This sign-up was started with a different %{provider} account. To use yours, sign up with it here."
+msgstr "Tato registrace byla zahájena přes jiný účet %{provider}. Chcete-li použít svůj účet, zaregistrujte se přes něj zde."
+
+#: lib/tymeslot_web/controllers/auth/social_signup_controller.ex
+#, elixir-autogen, elixir-format
+msgid "You started signing up in a different browser. Sign in with the same %{provider} account to finish. If you didn't sign up, close this page and no account will be created."
+msgstr "Registrace byla zahájena v jiném prohlížeči. Dokončete ji přihlášením přes stejný účet %{provider}. Pokud registrace nepochází od vás, zavřete tuto stránku a žádný účet nevznikne."

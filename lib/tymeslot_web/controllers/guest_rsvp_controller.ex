@@ -15,6 +15,7 @@ defmodule TymeslotWeb.GuestRsvpController do
   use TymeslotWeb.Gettext.Audience, :guest
 
   alias Tymeslot.Meetings
+  alias Tymeslot.Meetings.Telemetry
   alias Tymeslot.Profiles
   alias Tymeslot.Security.RateLimiter
   alias TymeslotWeb.Helpers.ClientIP
@@ -67,8 +68,15 @@ defmodule TymeslotWeb.GuestRsvpController do
         token: token
       )
     else
-      {:error, :full} -> render_error(conn, full_with_guest(token))
-      error -> render_error(conn, error)
+      {:error, :full} ->
+        render_error(conn, full_with_guest(token))
+
+      {:error, :rate_limited, _message} = limited ->
+        Telemetry.guest_rsvp_rate_limited(Map.fetch!(@responses, response))
+        render_error(conn, limited)
+
+      error ->
+        render_error(conn, error)
     end
   end
 

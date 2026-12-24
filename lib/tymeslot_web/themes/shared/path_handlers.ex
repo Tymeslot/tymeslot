@@ -12,6 +12,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   alias TymeslotWeb.Themes.Shared.Journey
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
   alias TymeslotWeb.Themes.Shared.Journey.Navigators.Reveal
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SeriesSummary
 
   # The route's own segments, which arrive in `params` beside the query.
@@ -36,7 +37,8 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
     "visitor_timezone",
     "step",
     "via",
-    "series"
+    "series",
+    "package"
   ]
 
   @doc """
@@ -276,7 +278,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
 
   # What a fresh booking forgets of them: everything built on the meeting
   # type, which a restart keeps (`Journey.Runtime.restart/1`).
-  @slot_params ["date", "time", "minutes", "step", "series"]
+  @slot_params ["date", "time", "minutes", "step", "series", "package"]
 
   @doc """
   The query string that carries the visitor's choices on the page's own URL
@@ -323,7 +325,10 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # connect. A paged journey does not move on by itself, so the moment on
   # screen goes as `step` (`Navigators.Paged` resumes on it). The series
   # chosen for the slot goes as `series` (`Journey.Facts.Series.to_param/1`),
-  # which the page checks again on arrival. The answers and the details are
+  # which the page checks again on arrival. A package's dates are the host's,
+  # so what goes is a mark of the ones shown, as `package`
+  # (`PackageBooking.to_param/1`), and the page says so on arrival when they
+  # have changed since. The answers and the details are
   # not carried (the details form is recovered by LiveView's form recovery),
   # nor is anything on an outcome, whose choices are a booking already made:
   # carried, they would land a reload of the confirmation on the details for
@@ -339,6 +344,7 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
       |> maybe_put_query_param("visitor_timezone", chosen_timezone(assigns))
       |> maybe_put_query_param("step", paged_moment(assigns))
       |> maybe_put_query_param("series", Series.to_param(assigns))
+      |> maybe_put_query_param("package", PackageBooking.to_param(assigns))
     end
   end
 
@@ -383,7 +389,12 @@ defmodule TymeslotWeb.Themes.Shared.PathHandlers do
   # assigns and knows only what the URL carries. Dropping `preview=` here would
   # land the owner on a page that still looks like their preview but persists a
   # real meeting; dropping `preview_token` would fail their booking closed.
-  defp put_preview_params(params, socket) do
+  @doc """
+  Adds the preview parameters of a previewed page to `params`; a page that is
+  no preview leaves them untouched.
+  """
+  @spec put_preview_params(map(), Phoenix.LiveView.Socket.t()) :: map()
+  def put_preview_params(params, socket) do
     if preview_session?(socket) do
       params
       |> Map.put("preview", "true")

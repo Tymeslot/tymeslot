@@ -18,6 +18,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           {:honeypot, updated_socket} -> {:noreply, updated_socket}
           {:slot_taken, updated_socket} -> {:noreply, updated_socket}
           {:series_unavailable, updated_socket} -> {:noreply, updated_socket}
+          {:package_refused, updated_socket} -> {:noreply, updated_socket}
+          {:offer_changed, updated_socket} -> {:noreply, updated_socket}
           {:error, error_socket} -> {:noreply, error_socket}
         end
       end
@@ -36,7 +38,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias Phoenix.LiveView
   alias Tymeslot.BookingPages
   alias Tymeslot.Bookings.DemoOrchestrator
-  alias Tymeslot.Bookings.Errors
   alias Tymeslot.CustomFields
   alias Tymeslot.Demo
   alias Tymeslot.Infrastructure.Logging.LogFormat
@@ -48,27 +49,23 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Security.Honeypot
   alias Tymeslot.Security.InputProcessor
+  alias Tymeslot.Security.ValidationLog
   alias TymeslotWeb.Live.Scheduling.AvailabilityHelpers
   alias TymeslotWeb.Live.Scheduling.BookingConfig
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingErrorMessage
   alias TymeslotWeb.Live.Scheduling.Handlers.BookingGuards
+  alias TymeslotWeb.Live.Scheduling.Handlers.BookingRefusal
+  alias TymeslotWeb.Live.Scheduling.Handlers.PackageRefusal
   alias TymeslotWeb.Live.Scheduling.PreviewMode
   alias TymeslotWeb.Live.Shared.Flash
   alias TymeslotWeb.Themes.Shared.BookingLocation
+  alias TymeslotWeb.Themes.Shared.BookingSuccess
   alias TymeslotWeb.Themes.Shared.Journey.Facts.Series
+  alias TymeslotWeb.Themes.Shared.PackageBooking
   alias TymeslotWeb.Themes.Shared.SecurityFields
   alias TymeslotWeb.Themes.Shared.VerificationResend
 
   require Logger
-
-  # Refusals the booking flow makes as designed; not failures worth an error log.
-  @expected_refusals [
-    :invitation_required,
-    :invitation_unavailable,
-    :slot_taken,
-    :seat_held,
-    :guests_over_sending_limit
-  ]
 
   @doc """
   Submits a booking using the booking orchestrator.
@@ -98,6 +95,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       booked; the socket's series moment already names them
       (`Journey.Facts.Series.merge_lost/2`) and checks the series again, and
       the caller should return the booker to it
+    * `{:package_refused, socket}`: a package's dates are not what the page
+      showed (`PackageRefusal`); the caller shows them again
+    * `{:offer_changed, socket}`: the type is booked in another way than the
+      page showed, and the socket holds it as it now is (`BookingRefusal`);
+      the caller shows what there is to choose
     * `{:honeypot, socket}` — the hidden honeypot field was filled in; the
       socket looks like a success so a bot cannot tell it was caught
     * `{:error, socket}` — validation or persistence failure
@@ -105,18 +107,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   A booked series is `{:ok, socket}` too, with `:series` and
   `:series_meetings` assigned and the booker's first session standing for
   the booking.
-
-  ## Examples
-
-      case BookingSubmissionHandlerComponent.submit_booking(socket, booking_params) do
-        {:ok, updated_socket} -> {:noreply, updated_socket}
-        {:redirect, redirect_socket} -> {:noreply, redirect_socket}
-        {:awaiting_payment, awaiting_socket} -> {:noreply, awaiting_socket}
-        {:honeypot, honeypot_socket} -> {:noreply, honeypot_socket}
-        {:slot_taken, retry_socket} -> {:noreply, retry_socket}
-        {:series_unavailable, series_socket} -> {:noreply, series_socket}
-        {:error, error_socket} -> {:noreply, error_socket}
-      end
   """
   @spec submit_booking(Phoenix.LiveView.Socket.t(), map()) ::
           {:ok, Phoenix.LiveView.Socket.t()}
@@ -125,6 +115,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           | {:honeypot, Phoenix.LiveView.Socket.t()}
           | {:slot_taken, Phoenix.LiveView.Socket.t()}
           | {:series_unavailable, Phoenix.LiveView.Socket.t()}
+          | {:package_refused, Phoenix.LiveView.Socket.t()}
+          | {:offer_changed, Phoenix.LiveView.Socket.t()}
           | {:error, Phoenix.LiveView.Socket.t()}
   def submit_booking(socket, booking_params) do
     Logger.info("Submit event triggered for booking form")
@@ -142,7 +134,13 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   # field the form rejects), or one that carried no payload, leaves the widget
   # as it is.
   defp reset_captcha_on_failure({outcome, socket})
-       when outcome in [:error, :slot_taken, :series_unavailable],
+       when outcome in [
+              :error,
+              :slot_taken,
+              :series_unavailable,
+              :package_refused,
+              :offer_changed
+            ],
        do: {outcome, SecurityFields.push_captcha_reset_if_reached(socket, :booking)}
 
   defp reset_captcha_on_failure(result), do: result
@@ -161,10 +159,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
           validate_and_submit(socket, sanitized_params, booking_params)
 
         {:error, errors} ->
-          Logger.warning("Form validation failed", errors: LogFormat.reason(errors))
+          Logger.warning("Form validation failed", fields: ValidationLog.field_names(errors))
 
           socket =
             socket
+            |> BookingGuards.record_blocked(:invalid_form)
             |> assign(:form, Component.to_form(booking_params))
             |> assign(:validation_errors, errors)
             |> Flash.put_flash(:error, dgettext("booking", "Please correct the errors below."))
@@ -180,6 +179,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   # on phones and in embeds. A demo booking keeps one, because the
   # confirmation step says a confirmation email was sent and a demo sends
   # none.
+  #
+  # The redirect the meeting type asks for is prepared here, where the
+  # meeting is known, from the booker's own name and email: on a group
+  # session the meeting's `attendee_*` may be another seat's. The flow
+  # dispatches it once the confirmation is shown (`BookingSuccess`). A
+  # simulated booking stores no meeting, so it prepares none.
   @spec handle_booking_success(Phoenix.LiveView.Socket.t(), map(), map(), module()) ::
           {:ok, Phoenix.LiveView.Socket.t()}
   defp handle_booking_success(socket, meeting, validated_data, orchestrator) do
@@ -196,10 +201,17 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       |> assign(:custom_fields_snapshot, Map.get(validated_data, "custom_fields_snapshot", []))
       |> assign(:custom_field_answers, Map.get(validated_data, "custom_field_answers", %{}))
       |> assign(:guest_emails, socket.assigns[:guest_emails] || [])
+      |> BookingSuccess.prepare(booked_meeting(meeting, orchestrator), %{
+        name: validated_data["name"],
+        email: validated_data["email"]
+      })
       |> put_demo_flash()
 
     {:ok, socket}
   end
+
+  defp booked_meeting(_meeting, DemoOrchestrator), do: nil
+  defp booked_meeting(meeting, _orchestrator), do: meeting
 
   defp put_demo_flash(socket) do
     if Demo.demo_mode?(socket) do
@@ -249,32 +261,6 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
     |> assign(:seat_token, seat_token)
   end
 
-  # Handles booking submission errors: updates the socket with the
-  # appropriate error message and state.
-  @spec handle_booking_error(Phoenix.LiveView.Socket.t(), Errors.classified_error()) ::
-          {:error, Phoenix.LiveView.Socket.t()}
-  defp handle_booking_error(socket, reason) do
-    socket =
-      socket
-      |> BookingGuards.release_submission()
-      |> Flash.put_flash(:error, BookingErrorMessage.message(reason))
-
-    log_booking_error(reason)
-
-    {:error, socket}
-  end
-
-  # A refusal because the organiser's calendars could not all be read is the
-  # check working as meant; `CalendarCheck` has already logged its cause.
-  defp log_booking_error(:availability_unverifiable),
-    do: Logger.info("Booking refused: the organiser's availability could not be verified")
-
-  defp log_booking_error(reason) when reason in @expected_refusals,
-    do: Logger.info("Booking refused", reason: LogFormat.reason(reason))
-
-  defp log_booking_error(reason),
-    do: Logger.error("Failed to create meeting appointment", reason: LogFormat.reason(reason))
-
   # Private functions
 
   # The questions this submit refuses, by id. Kept apart from
@@ -314,6 +300,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
         socket =
           socket
+          |> BookingGuards.record_blocked(:custom_field_errors)
           |> assign(:validation_errors, %{custom_fields: field_errors})
           |> Flash.put_flash(:error, dgettext("booking", "Please correct the errors below."))
 
@@ -347,7 +334,8 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       is_rescheduling: socket.assigns[:is_rescheduling] || false,
       reschedule_uid: socket.assigns[:reschedule_meeting_uid],
       reschedule_seat_token: socket.assigns[:reschedule_seat_token],
-      organizer_user_id: socket.assigns[:organizer_user_id]
+      organizer_user_id: socket.assigns[:organizer_user_id],
+      acted_by: if(PreviewMode.organiser_viewing?(socket), do: :host, else: :attendee)
     ]
 
     case booking_orchestrator(socket) do
@@ -383,7 +371,9 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
         handle_booking_success(socket, meeting, sanitized_params, orchestrator)
 
       {:error, {:occurrences_unavailable, occurrences}} ->
-        handle_series_unavailable(socket, occurrences)
+        if PackageBooking.package?(socket.assigns),
+          do: PackageRefusal.handle(socket, occurrences),
+          else: handle_series_unavailable(socket, occurrences)
 
       {:error, :slot_taken} ->
         handle_slot_taken(socket)
@@ -392,7 +382,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
         handle_booking_limit_reached(socket)
 
       {:error, reason} ->
-        handle_booking_error(socket, reason)
+        BookingRefusal.handle(socket, reason)
     end
   end
 
@@ -449,6 +439,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
 
     socket =
       socket
+      |> BookingGuards.record_blocked(:preview_expired)
       |> BookingGuards.release_submission()
       |> Flash.put_flash(
         :error,
@@ -538,6 +529,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       custom_fields_snapshot: Map.get(sanitized_params, "custom_fields_snapshot", []),
       custom_field_answers: Map.get(sanitized_params, "custom_field_answers", %{}),
       guest_emails: socket.assigns[:guest_emails] || [],
+      guest_count: socket.assigns[:guest_count] || 0,
       # Only the chosen option's id travels, with the provider picked within a
       # video option or the venue picked within an in-person one. What they
       # mean is re-derived from the host's own meeting type in
@@ -547,7 +539,11 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       location_phone: socket.assigns[:location_phone],
       location_video_integration_id: BookingLocation.submitted_video_id(socket.assigns),
       location_venue_id: BookingLocation.submitted_venue_id(socket.assigns),
-      invitation_id: invitation_id(socket.assigns[:invitation])
+      invitation_id: invitation_id(socket.assigns[:invitation]),
+      # A paid booking made in an embed waits for its payment in the iframe,
+      # which tells the embedding page (`BookingSuccess`); its Stripe tab
+      # must not redirect as well (`PaymentReturn.HostRedirect`).
+      checkout_from_embed: socket.assigns[:embedded] == true
     }
 
     put_series(params, Series.request(socket.assigns))
@@ -559,7 +555,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   defp put_series(params, nil), do: params
 
   defp put_series(params, series),
-    do: Map.merge(params, %{series: series, guest_emails: []})
+    do: Map.merge(params, %{series: series, guest_emails: [], guest_count: 0})
 
   # The invitation the entry gate let this booking in on, if any.
   defp invitation_id(%{id: id}), do: id
@@ -569,7 +565,7 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
     if socket.assigns[:embedded] do
       handle_payment_required_embedded(socket, meeting, url, sanitized_params)
     else
-      handle_payment_required_top_level(socket, url)
+      handle_payment_required_top_level(socket, url, meeting_id: meeting.id)
     end
   end
 
@@ -578,20 +574,24 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
   # its topic is no booker's. The wait keeps the meeting for the
   # confirmation's location and the hold for what the payment books.
   defp handle_seat_payment_required(socket, meeting, hold, url, sanitized_params) do
+    booking_ids = [meeting_id: meeting.id, seat_hold_id: hold.id]
+
     if socket.assigns[:embedded] do
       if LiveView.connected?(socket),
         do: Phoenix.PubSub.subscribe(Tymeslot.PubSub, SeatHolds.topic(hold.id))
 
       socket
       |> assign(:awaiting_payment_hold, hold)
-      |> await_payment_in_new_tab(meeting, url, sanitized_params)
+      |> await_payment_in_new_tab(meeting, url, sanitized_params, booking_ids)
     else
-      handle_payment_required_top_level(socket, url)
+      handle_payment_required_top_level(socket, url, booking_ids)
     end
   end
 
-  defp handle_payment_required_top_level(socket, url) do
-    Logger.info("Booking redirecting to Stripe Checkout for payment", checkout_url: url)
+  # The log names the booking by `booking_ids`, never by the Checkout URL:
+  # whoever holds that URL can open the customer's payment page.
+  defp handle_payment_required_top_level(socket, url, booking_ids) do
+    Logger.info("Booking redirecting to Stripe Checkout for payment", booking_ids)
 
     socket =
       socket
@@ -611,14 +611,12 @@ defmodule TymeslotWeb.Live.Scheduling.Handlers.BookingSubmissionHandlerComponent
       Phoenix.PubSub.subscribe(Tymeslot.PubSub, Checkout.payment_topic(meeting.id))
     end
 
-    await_payment_in_new_tab(socket, meeting, url, sanitized_params)
+    await_payment_in_new_tab(socket, meeting, url, sanitized_params, meeting_id: meeting.id)
   end
 
-  defp await_payment_in_new_tab(socket, meeting, url, sanitized_params) do
-    Logger.info("Embedded booking awaiting payment in new tab",
-      meeting_id: meeting.id,
-      checkout_url: url
-    )
+  # Logs `booking_ids` rather than the URL, as the top-level redirect does.
+  defp await_payment_in_new_tab(socket, meeting, url, sanitized_params, booking_ids) do
+    Logger.info("Embedded booking awaiting payment in new tab", booking_ids)
 
     # Seed the custom-answer assigns now so the confirmation view can render
     # when the `:paid` webhook flips this socket to `:confirmation` — that

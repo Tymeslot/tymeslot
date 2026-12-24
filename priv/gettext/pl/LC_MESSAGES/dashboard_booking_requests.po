@@ -241,3 +241,16 @@ msgstr "Kiedy"
 #, elixir-autogen, elixir-format
 msgid "the person who booked"
 msgstr "osoba rezerwująca"
+
+#: lib/tymeslot_web/live/meeting_request_live/view.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} osoba"
+msgstr[1] "%{count} osoby"
+msgstr[2] "%{count} osób"
+
+#: lib/tymeslot_web/live/meeting_request_live/view.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Liczba osób"

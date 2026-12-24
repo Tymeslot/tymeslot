@@ -7,8 +7,9 @@ defmodule Tymeslot.Integrations.Video.AccountCleanup do
 
   A grant another account still relies on is not revoked (`GrantSharing`):
   Google's revoke ends the grant for every account on that Google account,
-  calendars included, and Zoom's removes the app for the Zoom user, whose
-  deauthorisation webhook would then disconnect every account linked to it.
+  calendars and email sending included, and Zoom's removes the app for the Zoom
+  user, whose deauthorisation webhook would then disconnect every account
+  linked to it.
   The deleted account's own rows still go with the account.
 
   Rooms are not deleted: a guest may still join a meeting that the deletion

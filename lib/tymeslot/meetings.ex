@@ -131,12 +131,13 @@ defmodule Tymeslot.Meetings do
   @doc """
   Cancels a meeting including all side effects.
 
-  Delegates to Bookings.Cancel module.
+  Delegates to Bookings.Cancel module, as the public cancel link: `opts`
+  takes only `acted_by: :host`, for a signed-in host using that link.
   """
-  @spec cancel_meeting(MeetingSchema.t()) ::
+  @spec cancel_meeting(MeetingSchema.t(), acted_by: :attendee | :host) ::
           {:ok, MeetingSchema.t()} | {:error, term()}
-  def cancel_meeting(%MeetingSchema{} = meeting) do
-    Cancel.execute(meeting)
+  def cancel_meeting(%MeetingSchema{} = meeting, opts \\ []) do
+    Cancel.execute(meeting, Keyword.take(opts, [:acted_by]))
   end
 
   @doc """
@@ -193,6 +194,10 @@ defmodule Tymeslot.Meetings do
   @spec fetch_cancellable_seat(String.t()) ::
           {:ok, SeatLookup.seat()} | {:error, SeatLookup.dead_end() | SeatLookup.refusal()}
   defdelegate fetch_cancellable_seat(token), to: SeatLookup
+
+  @doc "Where the package a seat is one date of is managed. See `Tymeslot.Meetings.SeatLookup`."
+  @spec seat_package_path(String.t()) :: {:ok, String.t()} | {:error, :not_found}
+  defdelegate seat_package_path(token), to: SeatLookup, as: :package_path
 
   @doc """
   Works out which refund a host's cancellation choice implies.
@@ -381,6 +386,14 @@ defmodule Tymeslot.Meetings do
   @spec seat_calendar_export(String.t(), CalendarExport.format()) ::
           {:ok, String.t()} | {:error, :not_found}
   defdelegate seat_calendar_export(token, format \\ :ics), to: CalendarExport, as: :seat
+
+  @doc """
+  Exports a guest's calendar entry, as an `.ics` file or a Google Calendar
+  address. See `Tymeslot.Meetings.CalendarExport.guest/2`.
+  """
+  @spec guest_calendar_export(String.t(), CalendarExport.format()) ::
+          {:ok, String.t()} | {:error, :not_found}
+  defdelegate guest_calendar_export(token, format \\ :ics), to: CalendarExport, as: :guest
 
   @doc """
   Which calendar entry the booker of `meeting` adds. See

@@ -15,6 +15,7 @@ defmodule TymeslotWeb.OAuthControllerTest do
   alias Tymeslot.AppEnv
   alias Tymeslot.Auth.Session
   alias Tymeslot.Test.LogCapture
+  alias Tymeslot.Test.TelemetryCapture
   alias TymeslotWeb.Helpers.ClientIP
 
   setup do
@@ -248,6 +249,51 @@ defmodule TymeslotWeb.OAuthControllerTest do
       conn = get(conn, ~p"/auth/github/callback", %{"code" => "code", "state" => "state"})
       assert redirected_to(conn) == "/auth/login"
       assert Flash.get(conn.assigns.flash, :error) =~ "Too many authentication attempts"
+    end
+
+    @oauth_completed [:tymeslot, :auth, :oauth_completed]
+
+    for {params, reason} <- [
+          {%{"error" => "access_denied"}, :access_denied},
+          {%{"error" => "temporarily_unavailable"}, :oauth_error},
+          {%{"state" => "some_state"}, :incomplete_callback}
+        ] do
+      test "a callback without a code is a failed sign-in: #{reason}", %{conn: conn} do
+        ref = TelemetryCapture.attach([@oauth_completed])
+
+        get(conn, ~p"/auth/google/callback", unquote(Macro.escape(params)))
+
+        assert_received {@oauth_completed, ^ref, %{count: 1},
+                         %{provider: :google, result: :failure, reason: unquote(reason)}}
+
+        refute_received {@oauth_completed, ^ref, _measurements, _metadata}
+      end
+    end
+
+    test "a rate limited callback is a failed sign-in", %{conn: conn} do
+      Application.put_env(:tymeslot, :social_auth, github_enabled: true)
+      conn = with_own_address(conn)
+      exhaust_limit!(:oauth_signin_callback, ClientIP.get(conn))
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      get(conn, ~p"/auth/github/callback", %{"code" => "code", "state" => "state"})
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :failure, reason: :rate_limited}}
+
+      refute_received {@oauth_completed, ^ref, _measurements, _metadata}
+    end
+
+    test "a callback for a provider switched off is a failed sign-in", %{conn: conn} do
+      with_scoped_config(:tymeslot, :social_auth, github_enabled: false)
+      ref = TelemetryCapture.attach([@oauth_completed])
+
+      get(conn, ~p"/auth/github/callback", %{"code" => "code", "state" => "state"})
+
+      assert_received {@oauth_completed, ^ref, %{count: 1},
+                       %{provider: :github, result: :failure, reason: :provider_disabled}}
+
+      refute_received {@oauth_completed, ^ref, _measurements, _metadata}
     end
 
     test "redirects to login with info flash when registration is disabled for new user", %{

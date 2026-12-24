@@ -10,7 +10,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
   each one still to come, its own reschedule and cancel links, then offers
   one action for the whole series behind a confirmation step: "Cancel all
   remaining sessions", or "Withdraw request" while the host has not
-  answered. The events are `TymeslotWeb.Themes.Core.SeriesManagement`'s.
+  answered. A package is worded as one, in dates; its dates have no links
+  of their own, since they are only given up together. The events are
+  `TymeslotWeb.Themes.Core.SeriesManagement`'s.
 
   The markup carries the `manage-page__*` classes of the default meeting
   pages (`manage-pages.css`) and the session list of `series.css`, both
@@ -27,6 +29,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
   alias Tymeslot.ContentTranslations.AttendeeTexts
   alias Tymeslot.Profiles
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageParts
   alias TymeslotWeb.Themes.Shared.SeriesParts
 
   @doc """
@@ -76,13 +79,17 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
     assigns =
       assign(assigns,
         host: host_name(assigns),
+        package: package?(assigns),
         title: title(assigns),
         rule: rule(assigns)
       )
 
     ~H"""
     <div class="manage-page__header">
-      <.icon name="hero-arrow-path" class="manage-page__icon manage-page__icon--primary" />
+      <.icon
+        name={if @package, do: "hero-calendar-days", else: "hero-arrow-path"}
+        class="manage-page__icon manage-page__icon--primary"
+      />
       <h1 class="manage-page__title" data-testid="series-page-title">{@title}</h1>
       <p :if={@rule} class="manage-page__lead" data-testid="series-rule">{@rule}</p>
     </div>
@@ -104,7 +111,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
           <span class="series-list__position" aria-hidden="true">{session.position}</span>
           <span class="series-list__body">
             <span class="series-list__when">
-              {LocalizationHelpers.format_meeting_datetime_compact(session.start_time, @timezone)}
+              {session_when(session, @package, @timezone)}
             </span>
             <span class={["series-status", "series-status--#{session.status}"]}>
               {status_label(session.status)}
@@ -147,12 +154,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
     ~H"""
     <div class="manage-page__notice manage-page__notice--danger" role="alert">
       <p class="series-page__confirm" data-testid="series-confirm">
-        {dngettext(
-          "booking_series",
-          "Cancel %{count} upcoming session? This can't be undone.",
-          "Cancel %{count} upcoming sessions? This can't be undone.",
-          @upcoming
-        )}
+        {cancel_question(@package, @upcoming)}
       </p>
       <p :if={@paid} class="series-page__refund" data-testid="series-refund-warning">
         {dgettext(
@@ -180,7 +182,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
         phx-mounted={JS.focus()}
         data-testid="series-keep"
       >
-        {dgettext("booking_series", "Keep my sessions")}
+        {if @package,
+          do: dgettext("booking_series", "Keep my package"),
+          else: dgettext("booking_series", "Keep my sessions")}
       </button>
     </div>
     """
@@ -193,12 +197,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
       role="alert"
       data-testid="series-confirm"
     >
-      {dngettext(
-        "booking_series",
-        "Withdraw your request for %{count} session? This can't be undone.",
-        "Withdraw your request for %{count} sessions? This can't be undone.",
-        @held
-      )}
+      {withdraw_question(@held)}
     </p>
     <div class="manage-page__actions">
       <button
@@ -255,7 +254,9 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
         phx-mounted={SeriesParts.refocus(@refocus)}
         data-testid="series-cancel-all"
       >
-        {dgettext("booking_series", "Cancel all remaining sessions")}
+        {if @package,
+          do: dgettext("booking_series", "Cancel all remaining dates"),
+          else: dgettext("booking_series", "Cancel all remaining sessions")}
       </button>
     </div>
     """
@@ -264,9 +265,47 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
   defp series_action(assigns) do
     ~H"""
     <p class="manage-page__muted" data-testid="series-nothing-left">
-      {dgettext("booking_series", "No session of this series is left to come.")}
+      {if @package,
+        do: dgettext("booking_series", "No date of this package is left to come."),
+        else: dgettext("booking_series", "No session of this series is left to come.")}
     </p>
     """
+  end
+
+  defp package?(%{series: series}), do: series.mode == :package
+
+  defp session_when(session, true, timezone),
+    do: PackageParts.span_label(session.start_time, session.meeting.end_time, timezone)
+
+  defp session_when(session, false, timezone),
+    do: LocalizationHelpers.format_meeting_datetime_compact(session.start_time, timezone)
+
+  defp cancel_question(true, count) do
+    dngettext(
+      "booking_series",
+      "Cancel the %{count} upcoming date of your package? This can't be undone.",
+      "Cancel all %{count} upcoming dates of your package? This can't be undone.",
+      count
+    )
+  end
+
+  defp cancel_question(false, count) do
+    dngettext(
+      "booking_series",
+      "Cancel %{count} upcoming session? This can't be undone.",
+      "Cancel %{count} upcoming sessions? This can't be undone.",
+      count
+    )
+  end
+
+  # Never a package's: a group type cannot be approval-gated.
+  defp withdraw_question(count) do
+    dngettext(
+      "booking_series",
+      "Withdraw your request for %{count} session? This can't be undone.",
+      "Withdraw your request for %{count} sessions? This can't be undone.",
+      count
+    )
   end
 
   @doc "How a session stands, in a word or two."
@@ -277,16 +316,31 @@ defmodule TymeslotWeb.Themes.Shared.Components.SeriesPage do
   def status_label(:awaiting_approval), do: dgettext("booking_series", "Awaiting approval")
   def status_label(:awaiting_payment), do: dgettext("booking_series", "Awaiting payment")
 
-  # "Mentoring: 4 sessions with Grace Hopper"
+  # "Mentoring: 4 sessions with Grace Hopper", or a package's "4 dates".
   defp title(%{series: series, sessions: sessions} = assigns) do
-    dngettext(
-      "booking_series",
-      "%{type}: %{count} session with %{host}",
-      "%{type}: %{count} sessions with %{host}",
-      length(sessions),
-      type: type_name(series, sessions, assigns.locale),
-      host: host_name(assigns)
-    )
+    count = length(sessions)
+    type = type_name(series, sessions, assigns.locale)
+    host = host_name(assigns)
+
+    if package?(assigns),
+      do:
+        dngettext(
+          "booking_series",
+          "%{type}: a package of %{count} date with %{host}",
+          "%{type}: a package of %{count} dates with %{host}",
+          count,
+          type: type,
+          host: host
+        ),
+      else:
+        dngettext(
+          "booking_series",
+          "%{type}: %{count} session with %{host}",
+          "%{type}: %{count} sessions with %{host}",
+          count,
+          type: type,
+          host: host
+        )
   end
 
   # The booker's copy of the type's name where the booking keeps one in the

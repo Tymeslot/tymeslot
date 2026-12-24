@@ -83,6 +83,35 @@ defmodule Tymeslot.CalendarGrid.LayerPreferencesTest do
     end
   end
 
+  describe "meeting_types_or_reason/1" do
+    test "gives no reason while there is a type to show", %{user: user} do
+      insert(:meeting_type, user: user, fixed_dates: true, max_participants: 8)
+
+      assert {[_intro, _workshop], nil} = LayerPreferences.meeting_types_or_reason(user.id)
+    end
+
+    test "says when every active type has planned sessions" do
+      user = insert(:user)
+      insert(:meeting_type, user: user, fixed_dates: true, max_participants: 8)
+      insert(:meeting_type, user: user, is_active: false)
+
+      assert LayerPreferences.meeting_types_or_reason(user.id) == {[], :fixed_dates_only}
+    end
+
+    test "says when no type is active, a paused fixed-date one included" do
+      user = insert(:user)
+
+      insert(:meeting_type,
+        user: user,
+        fixed_dates: true,
+        max_participants: 8,
+        is_active: false
+      )
+
+      assert LayerPreferences.meeting_types_or_reason(user.id) == {[], :no_active_types}
+    end
+  end
+
   describe "meeting_type/2" do
     test "is the chosen type while it can be shown", %{user: user, workshop: workshop} do
       choices = LayerPreferences.meeting_types(user.id)

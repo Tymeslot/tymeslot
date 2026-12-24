@@ -17,6 +17,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   upgrades a waiting job, or makes a running one run again, see
   `Tymeslot.Workers.SyncRequest`.
 
+  ## Missing bookings
+
+  A booking whose event has gone missing is cancelled only once the event has
+  stayed missing for a while (`CalDAV.MissingBookings`). So that a real
+  deletion does not wait for the next poll, a job whose first run leaves such
+  a check outstanding snoozes and runs once more, with the same args. What that
+  run leaves open is left to the poll.
+
   ## Auth errors (REQ-012)
 
   A 401 or 403 always discards the cycle, since retrying it seconds later
@@ -57,6 +65,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
+  alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -65,6 +74,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
   alias Tymeslot.Workers.ReauthOutcome
+  alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.SyncRequest
 
   # Without one Oban lets a job run for ever. A sync is the offline queue's
@@ -94,8 +104,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The integration is gone, or only its owner can fix it by reconnecting.
   # A server error or a server that never answered is retried by the next
-  # sync, and a refusal (`@server_refused`) is the owner's server
-  # configuration. The deletion circuit breaker refusing a sync is recorded.
+  # sync, as is a listing the deletion circuit breaker refused, and a refusal
+  # (`@server_refused`) is the owner's server configuration.
   @integration_gone "Integration not found"
   @rejections [:unauthorized, :forbidden]
 
@@ -106,13 +116,18 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"
   @server_unreachable "CalDAV server did not respond; the next scheduled sync will retry"
   @too_large "CalDAV server returned more data than Tymeslot can process at once"
+  @unreadable_data "CalDAV server listed events without readable calendar data; the cached events are kept and the next scheduled sync will retry"
   @free_busy_unreadable "A CalDAV calendar shared as busy times only could not be read; its last busy times are kept and the next scheduled sync will retry"
+  @bulk_deletion_refused "CalDAV deletion circuit breaker refused a suspicious bulk deletion"
   @server_refused "CalDAV server refused the sync request"
 
   # An open breaker is waited out with a snooze, which from Oban 2.24 costs no
   # attempt; without a bound a host whose breaker never closes would keep the
   # job snoozing for ever, with no alert.
   @max_circuit_open_snoozes 12
+
+  # Kept past the settling time, so that the repeat is sure to find it over.
+  @booking_check_margin_seconds 30
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
@@ -126,7 +141,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         @server_error,
         @server_unreachable,
         @too_large,
-        @free_busy_unreadable
+        @unreadable_data,
+        @free_busy_unreadable,
+        @bulk_deletion_refused
       ] or reason == ReauthHandling.discard_reason() or refusal?(reason)
 
   defp refusal?(reason) when is_binary(reason),
@@ -138,19 +155,30 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   def perform(%Oban.Job{args: args} = job) do
     force_full_fetch? = Map.get(args, "force_full_fetch", false) == true
 
-    CalendarSyncJob.run(job, &sync(&1, force_full_fetch?),
+    CalendarSyncJob.run(job, &sync(&1, job, force_full_fetch?),
       max_snoozes: @max_circuit_open_snoozes,
       exhausted_reason: "CalDAV server's circuit breaker did not close within the maximum wait"
     )
   end
 
-  defp sync(integration, force_full_fetch?) do
+  defp sync(integration, job, force_full_fetch?) do
     integration
     |> Sync.run(force_full_fetch?)
     |> tap(&record_failure(integration, &1))
     |> tap(&break_rejection_streak(integration, &1))
+    |> check_bookings_again(job)
     |> handle_sync_result(integration)
   end
+
+  # One early repeat per job: a check still outstanding after it is waiting for
+  # a server that does not answer, or for its turn among many.
+  defp check_bookings_again({:error, :booking_checks_outstanding} = result, job) do
+    if SnoozePolicy.executions(job) == 1,
+      do: {:snooze, MissingBookings.settle_seconds() + @booking_check_margin_seconds},
+      else: result
+  end
+
+  defp check_bookings_again(result, _job), do: result
 
   # Every clause below that discards is a failure no operator or user would
   # otherwise hear about, which is why the verdict they produce is fed to
@@ -161,6 +189,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # calendar was accumulating, and the badge would stay green through an
   # indefinite outage.
   defp handle_sync_result(:ok, _integration), do: :ok
+  defp handle_sync_result({:snooze, _seconds} = snooze, _integration), do: snooze
+
+  # The server was read and everything it returned is cached; only whether a
+  # missing booking was deleted or moved is still open, and the sync token
+  # held back makes the next cycle ask again. The connection works, so this is
+  # no failure to count towards the unhealthy badge and the pause behind it.
+  defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
 
   # The server rejected the stored credentials. The cycle is discarded either
   # way; the streak of rejected cycles decides whether the rejection is
@@ -181,7 +216,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
       ReauthOutcome.flag_for_reconnection(
         integration,
         rejected_credentials_reason(integration.provider),
-        @credentials_rejected
+        @credentials_rejected,
+        :rejected_credentials
       )
     else
       Logger.warning("CalDAV sync unauthorised; not flagging for reauth yet",
@@ -208,7 +244,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         "integrations_calendar",
         "The booking calendar no longer exists on the CalDAV server. Please reconnect the integration and select a different calendar."
       ),
-      @calendar_gone
+      @calendar_gone,
+      :calendar_gone
     )
   end
 
@@ -230,7 +267,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
         "integrations_calendar",
         "No calendar is selected for this integration, so nothing can be synced. Please reconnect the integration and select a calendar."
       ),
-      @no_calendar
+      @no_calendar,
+      :no_calendar
     )
   end
 
@@ -242,7 +280,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # corroborated over time (see `SyncReconciler`'s grace period). The next
   # scheduled sync re-evaluates from scratch.
   defp handle_sync_result({:error, :suspicious_bulk_deletion}, _integration) do
-    {:discard, "CalDAV deletion circuit breaker refused a suspicious bulk deletion"}
+    {:discard, @bulk_deletion_refused}
   end
 
   # A 5xx is the remote failing, not the request being wrong, so it stays
@@ -297,6 +335,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   defp handle_sync_result({:error, :response_too_large}, _integration),
     do: {:discard, @too_large}
 
+  # The server listed events but sent none of them in a readable form. An
+  # immediate retry gets the same listing, and no operator can change what the
+  # server sends. The cached events stay as they are, and the health check
+  # surfaces the integration.
+  defp handle_sync_result({:error, :unreadable_calendar_data}, _integration),
+    do: {:discard, @unreadable_data}
+
   # A calendar shared as busy times only that would not answer its
   # free-busy-query. Never a reason to reconnect: a 403 there means the share
   # changed, and discovery is what drops a calendar that is gone. Its last
@@ -322,16 +367,18 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   # The failures that flag the integration for reconnection record their own
   # reason with the flag, and the deletion breaker's refusal resolves itself
-  # without the owner, as does an open host breaker, which sent nothing to
-  # learn from. Every other failure is stored as the owner-facing
-  # sentence, which the integration card shows while the sync is unhealthy.
-  # A successful cycle clears it in `SyncHealth.record_outcome/2`.
+  # without the owner, as do an outstanding booking check and an open host
+  # breaker, which sent nothing to learn from. Every other failure is stored
+  # as the owner-facing sentence, which the integration card shows while the
+  # sync is unhealthy. A successful cycle clears it in
+  # `SyncHealth.record_outcome/2`.
   @recorded_elsewhere [
     :unauthorized,
     :forbidden,
     :booking_calendar_missing,
     :no_calendar_paths,
     :suspicious_bulk_deletion,
+    :booking_checks_outstanding,
     :circuit_open
   ]
 

@@ -27,7 +27,7 @@ defmodule Tymeslot.Test.RaceConductor do
   the query (a booking loser told the slot is taken, say).
   """
 
-  import ExUnit.Assertions, only: [flunk: 1]
+  import ExUnit.Assertions
   import ExUnit.Callbacks, only: [on_exit: 1]
 
   alias Ecto.Adapters.SQL
@@ -179,6 +179,31 @@ defmodule Tymeslot.Test.RaceConductor do
       Process.delete(@park_key)
       {:ok, :released} = hold.(nil)
     end
+  end
+
+  @doc """
+  Runs `first` until the query `match` names, then `second` until it waits
+  on a lock `first` holds, then lets both finish. Returns both results, in
+  that order. Needs `attach_parking/0`.
+  """
+  @spec overlapping((-> term()), (map() -> boolean()), (-> term())) :: {term(), term()}
+  def overlapping(first, match, second) do
+    hold = park_here(self())
+
+    leader =
+      Task.async(fn ->
+        unboxed(fn ->
+          arm(hold, match)
+          first.()
+        end)
+      end)
+
+    assert_receive {:parked, pid}, 10_000
+    follower = Task.async(fn -> unboxed(second) end)
+    assert await_finished_or_blocked(follower) == :blocked
+
+    send(pid, :release)
+    {Task.await(leader, 30_000), Task.await(follower, 30_000)}
   end
 
   @doc "Runs `fun` on a connection of its own, outside the sandbox."

@@ -48,6 +48,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Auth.UserSchema, as: User
   alias Tymeslot.Availability
   alias Tymeslot.Bookings.Activation
+  alias Tymeslot.Bookings.Telemetry
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.BookingSeries.Cancel, as: SeriesCancel
   alias Tymeslot.BookingSeries.Notifications
@@ -63,6 +64,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MeetingTransitionQueries
+  alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.DispatchInTransactionError
   alias Tymeslot.Repo
 
@@ -321,6 +323,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   defp settle_approval({:ok, confirmed}, series) do
     Logger.info("Series request approved", series_id: series.id, sessions: length(confirmed))
     Availability.changed(series.organizer_user_id)
+    Telemetry.request_answered(:approved)
 
     Enum.each(confirmed, fn {meeting, pending} ->
       MeetingApproval.activate_confirmed(meeting, pending)
@@ -406,6 +409,7 @@ defmodule Tymeslot.BookingSeries.Approval do
   # `meeting.series_request_expired`), as they heard of its request; the
   # booker reads one email.
   defp announce_outcome(series, released, variant) when variant in [:declined, :expired] do
+    Telemetry.request_answered(variant)
     announce_release_to_automations(series, released, variant)
     Notifications.schedule_series_request_outcome(series, released, variant)
   end
@@ -421,17 +425,21 @@ defmodule Tymeslot.BookingSeries.Approval do
   # A withdrawn request is cancelled whole: integrations hear one
   # `meeting.series_cancelled`, as they heard one `meeting.series_requested`.
   defp announce_withdrawal(series, released, withdrawn_by) do
-    announce_withdrawal_to_automations(series, released)
+    Telemetry.request_withdrawn(withdrawn_by)
+    announce_withdrawal_to_automations(series, released, withdrawn_by)
     Notifications.schedule_series_cancellation(series, released, cancelled_by(withdrawn_by))
   end
 
-  defp announce_withdrawal_to_automations(_series, []), do: :ok
+  defp announce_withdrawal_to_automations(_series, [], _withdrawn_by), do: :ok
 
-  defp announce_withdrawal_to_automations(series, released) do
+  defp announce_withdrawal_to_automations(series, released, withdrawn_by) do
     series
-    |> Automation.cancelled_job(Enum.map(released, & &1.id))
+    |> Automation.cancelled_job(Enum.map(released, & &1.id), acted_by(withdrawn_by))
     |> Oban.insert()
   end
+
+  defp acted_by(:calendar), do: :calendar
+  defp acted_by(caller), do: Actor.from_caller(caller)
 
   defp cancelled_by(:attendee), do: :attendee
   defp cancelled_by(_calendar_or_organizer), do: :organizer

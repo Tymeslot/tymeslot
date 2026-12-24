@@ -61,6 +61,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.WeekGrid do
 
   use TymeslotWeb.Components.CoreComponents, only: [icon: 1]
 
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
+
   alias Phoenix.LiveView.JS
   alias TymeslotWeb.Components.MeetingUtils
   alias TymeslotWeb.Live.Scheduling.CalendarNavigation
@@ -164,7 +166,10 @@ defmodule TymeslotWeb.Themes.Shared.Components.WeekGrid do
       </div>
       <%= case @state do %>
         <% :error -> %>
-          <div class="week-grid__error">{@error}</div>
+          <div class="week-grid__error">
+            {@error}
+            <.retry_availability target={@target} message={@error} />
+          </div>
         <% :loading -> %>
           <div class="week-grid__loading">
             <span>{dgettext("booking", "Loading available times...")}</span>

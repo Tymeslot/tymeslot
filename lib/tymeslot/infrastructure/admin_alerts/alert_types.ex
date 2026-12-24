@@ -25,6 +25,7 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
   @registry %{
     calendar_sync_error: %{category: "Calendar", severity: :error},
     invalid_calendar_event: %{category: "Calendar", severity: :warning},
+    calendar_channels_silent: %{category: "Calendar", severity: :warning},
     integration_health_failure: %{category: "System", severity: :error},
     integration_health_recovery: %{category: "System", severity: :info},
     oban_queue_stuck: %{category: "Queue", severity: :error},
@@ -51,7 +52,8 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
     upload_delete_failed: %{category: "System", severity: :warning},
     account_files_delete_failed: %{category: "Account", severity: :error},
     security_event_burst: %{category: "Security", severity: :warning},
-    abuse_report_received: %{category: "Abuse", severity: :warning}
+    abuse_report_received: %{category: "Abuse", severity: :warning},
+    abuse_report_page_limited: %{category: "Abuse", severity: :info}
   }
 
   @doc """
@@ -84,6 +86,17 @@ defmodule Tymeslot.Infrastructure.AdminAlerts.AlertTypes do
       provider -> provider.format_message(type, metadata)
     end
   end
+
+  @doc """
+  An alert's metadata as its log line carries it. A breaker's name can hold
+  the host of a customer's server, which the operator's email names and the
+  log does not, so the log takes `:breaker_log_name` in its place.
+  """
+  @spec log_metadata(atom(), map()) :: map()
+  def log_metadata(:circuit_breaker_open, %{breaker_log_name: name} = metadata),
+    do: Map.put(metadata, :breaker, name)
+
+  def log_metadata(_type, metadata), do: metadata
 
   @doc """
   The reason as `AdminAlerts.report/2` flattens it into the metadata: the

@@ -807,3 +807,21 @@ msgstr[2] "Zapłacono %{amount} · %{count} miejsc"
 #, elixir-autogen, elixir-format
 msgid "%{amount} refunded"
 msgstr "Zwrócono %{amount}"
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "%{count} person"
+msgid_plural "%{count} people"
+msgstr[0] "%{count} osoba"
+msgstr[1] "%{count} osoby"
+msgstr[2] "%{count} osób"
+
+#: lib/tymeslot_web/components/dashboard/meetings/meeting_card.ex
+#, elixir-autogen, elixir-format
+msgid "Booked for"
+msgstr "Liczba osób"
+
+#: lib/tymeslot_web/components/dashboard/meetings/participant_payment_pill.ex
+#, elixir-autogen, elixir-format
+msgid "%{amount} paid for the package"
+msgstr "Zapłacono %{amount} za pakiet"

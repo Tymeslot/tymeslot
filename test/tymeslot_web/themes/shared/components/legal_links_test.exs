@@ -2,8 +2,8 @@ defmodule TymeslotWeb.Themes.Shared.Components.LegalLinksTest do
   @moduledoc """
   The footer every booking page carries: a link for each of the organiser's
   legal links that is set, the legal notice first, each opening in a new tab,
-  then the abuse report link when reports are on, and nothing at all when none
-  is set.
+  and, outside that footer, the abuse report link when reports are on; nothing
+  at all when none is set.
   """
   use ExUnit.Case, async: true
 
@@ -75,22 +75,31 @@ defmodule TymeslotWeb.Themes.Shared.Components.LegalLinksTest do
     assert Enum.map(links, &(&1 |> Floki.text() |> String.trim())) == ["Impressum", "Datenschutz"]
   end
 
-  test "renders the report link last, telling search engines not to follow it" do
-    report = "https://example.com/report/jo"
-
-    links =
-      anchors(render(%{legal_notice_url: @notice, privacy_policy_url: nil, report_url: report}))
-
-    assert Enum.map(links, &(&1 |> Floki.attribute("href") |> hd())) == [@notice, report]
-    assert links |> List.last() |> Floki.text() |> String.trim() == "Report this page"
-    assert links |> List.last() |> Floki.attribute("rel") == ["noopener noreferrer nofollow"]
+  defp report_link(html) do
+    html
+    |> Floki.parse_fragment!()
+    |> Floki.find("a[data-testid='report-page-link']")
   end
 
-  test "renders the report link on its own" do
+  test "renders the report link outside the footer, telling search engines not to follow it" do
     report = "https://example.com/report/jo"
-    links = anchors(render(%{legal_notice_url: nil, privacy_policy_url: nil, report_url: report}))
+    html = render(%{legal_notice_url: @notice, privacy_policy_url: nil, report_url: report})
 
-    assert Enum.map(links, &Floki.attribute(&1, "href")) == [[report]]
+    assert Enum.map(anchors(html), &Floki.attribute(&1, "href")) == [[@notice]]
+    assert [link] = report_link(html)
+    assert Floki.attribute(link, "href") == [report]
+    assert link |> Floki.text() |> String.trim() == "Report this page"
+    assert Floki.attribute(link, "rel") == ["noopener noreferrer nofollow"]
+    assert Floki.attribute(link, "target") == ["_blank"]
+  end
+
+  test "renders the report link on its own, without the footer" do
+    report = "https://example.com/report/jo"
+    html = render(%{legal_notice_url: nil, privacy_policy_url: nil, report_url: report})
+
+    refute html =~ ~s(data-testid="legal-links")
+    assert [link] = report_link(html)
+    assert Floki.attribute(link, "href") == [report]
   end
 
   test "renders nothing for nil links" do

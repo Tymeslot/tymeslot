@@ -17,6 +17,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
   alias TymeslotWeb.Themes.Shared.Components.MeetingPrice
   alias TymeslotWeb.Themes.Shared.Components.VerificationNotice
   alias TymeslotWeb.Themes.Shared.ConfirmationText
+  alias TymeslotWeb.Themes.Shared.GuestBooking
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
   alias TymeslotWeb.Themes.Shared.PathHandlers
@@ -105,7 +106,11 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                     class="mt-4"
                   />
 
-                  <GroupSession.confirmation_line meeting_type={@meeting_type} class="mt-4" />
+                  <GroupSession.confirmation_line
+                    meeting_type={@meeting_type}
+                    spots={GuestBooking.spots(assigns)}
+                    class="mt-4"
+                  />
 
                   <.meeting_details_card title={@meeting_type && @meeting_type.name}>
                     <SeriesSummary.booked
@@ -176,7 +181,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                     </div>
 
                     <div
-                      :if={@guest_emails not in [nil, []]}
+                      :if={guests = GuestBooking.summary(assigns)}
                       class="confirmation-border-top mt-3 pt-3 border-t"
                     >
                       <div class="confirmation-email-row">
@@ -184,9 +189,9 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                           <.icon name="hero-users-mini" class="confirmation-email-link w-4 h-4" />
                         </div>
                         <p class="text-sm text-white">
-                          {dgettext("booking_confirmation", "Guests")}:
+                          {guests.label}:
                           <span class="confirmation-email-link font-semibold">
-                            {Enum.join(@guest_emails, ", ")}
+                            {guests.text}
                           </span>
                         </p>
                       </div>
@@ -234,7 +239,10 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ConfirmationComponent d
                     </button>
                   </div>
 
-                  <p :if={@follow_ups} class="confirmation-help-text mt-3 text-xs">
+                  <p
+                    :if={ConfirmationText.change_note?(assigns)}
+                    class="confirmation-help-text mt-3 text-xs"
+                  >
                     {if ApprovalDisplay.awaiting_approval?(assigns),
                       do:
                         dgettext(

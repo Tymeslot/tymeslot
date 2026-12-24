@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
   alias Tymeslot.Integrations.Shared.OAuth.GoogleOAuthHelper
   alias Tymeslot.Integrations.Shared.OAuth.PendingFlow
   alias Tymeslot.Integrations.Shared.OAuth.State
+  alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Integrations.Video.OAuth
   alias Tymeslot.Integrations.Video.ProviderConfig
   alias Tymeslot.Integrations.Video.Reconnect
@@ -257,6 +258,9 @@ defmodule Tymeslot.Integrations.Video.OAuthCallback do
   # against the user's total of video integrations.
   defp create(%{user_id: user_id} = attrs) do
     with :ok <- AccountTotals.check(:video_integrations, user_id),
-         do: VideoIntegrationQueries.create(attrs)
+         {:ok, integration} = created <- VideoIntegrationQueries.create(attrs) do
+      Telemetry.connected(:video, integration.provider)
+      created
+    end
   end
 end

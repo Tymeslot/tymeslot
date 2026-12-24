@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationSetOptionTest do
 
   import Tymeslot.DashboardTestHelpers
 
+  alias Tymeslot.Test.TelemetryCapture
   alias Tymeslot.ThemeCustomizations
   alias Tymeslot.ThemeCustomizations.Options.Background
   alias Tymeslot.ThemeCustomizations.Options.Palette
@@ -77,26 +78,29 @@ defmodule TymeslotWeb.Dashboard.ThemeSettings.ThemeCustomizationSetOptionTest do
              ] == "#123456"
     end
 
-    test "emits the unchanged telemetry event", %{conn: conn, profile: profile} do
-      ref = make_ref()
-      parent = self()
-      handler_id = "set-option-telemetry-#{inspect(ref)}"
-
-      :telemetry.attach(
-        handler_id,
-        [:tymeslot, :theme_customization, :color_scheme_changed],
-        fn _event, _measurements, metadata, _config ->
-          if metadata.profile_id == profile.id, do: send(parent, {:telemetry, ref, metadata})
-        end,
-        nil
-      )
-
-      on_exit(fn -> :telemetry.detach(handler_id) end)
+    test "a saved edit emits its event with the theme and nothing the host chose", %{conn: conn} do
+      ref =
+        TelemetryCapture.attach([
+          [:tymeslot, :theme_customization, :color_scheme_changed],
+          [:tymeslot, :theme_customization, :palette_seed_changed],
+          [:tymeslot, :theme_customization, :background_changed],
+          [:tymeslot, :theme_customization, :option_changed]
+        ])
 
       {:ok, view, _html} = live(conn, ~p"/dashboard/pages/customize/1")
       view |> element(option_button("palette", "scheme", "ocean")) |> render_click()
 
-      assert_receive {:telemetry, ^ref, %{scheme_id: "ocean", theme_id: "1"}}
+      assert_received {[:tymeslot, :theme_customization, :color_scheme_changed], ^ref,
+                       %{count: 1}, metadata}
+
+      assert metadata == %{theme_id: "1"}
+
+      view |> element(option_button("background", "gradient", "gradient_4")) |> render_click()
+
+      assert_received {[:tymeslot, :theme_customization, :background_changed], ^ref, %{count: 1},
+                       %{theme_id: "1"} = background}
+
+      assert background == %{theme_id: "1"}
     end
 
     test "an option the theme does not declare is ignored", %{conn: conn, profile: profile} do

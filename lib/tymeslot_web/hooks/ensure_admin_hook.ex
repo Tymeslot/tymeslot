@@ -79,7 +79,7 @@ defmodule TymeslotWeb.Hooks.EnsureAdminHook do
         socket =
           socket
           |> put_flash(:error, dgettext("dashboard_admin", "Your admin access has been revoked."))
-          |> push_navigate(to: "/dashboard")
+          |> redirect(to: "/dashboard")
 
         {:halt, socket}
     end

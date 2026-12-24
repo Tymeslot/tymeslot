@@ -20,11 +20,14 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
   alias TymeslotWeb.Themes.Shared.Journey.Components, as: JourneyComponents
   alias TymeslotWeb.Themes.Shared.Journey.Runtime
   alias TymeslotWeb.Themes.Shared.LocalizationHelpers
+  alias TymeslotWeb.Themes.Shared.PackageBooking
+  alias TymeslotWeb.Themes.Shared.PackageParts
   alias TymeslotWeb.Themes.Shared.StepEvents
   alias TymeslotWeb.Themes.Shared.TimezoneHelpers
 
   use TymeslotWeb.Components.CoreComponents
   import TymeslotWeb.Components.FlagHelpers, only: [timezone_flag: 1]
+  import TymeslotWeb.Themes.Shared.Components.RetryAvailability, only: [retry_availability: 1]
 
   @impl Phoenix.LiveComponent
   defdelegate update(assigns, socket), to: StepEvents
@@ -96,6 +99,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
     assigns =
       assign(assigns,
+        package: PackageBooking.package?(assigns),
         navigable_steps: Runtime.navigable_steps(assigns),
         step_numbers: Runtime.step_numbers(assigns),
         month_days: month_days,
@@ -133,10 +137,12 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                         focus={assigns[:journey_focus]}
                         class="section-header schedule-title"
                       >
-                        {dgettext("booking", "Select a Date & Time")}
+                        {if @package,
+                          do: PackageParts.heading(),
+                          else: dgettext("booking", "Select a Date & Time")}
                       </JourneyComponents.moment_heading>
 
-                      <%= if @organizer_profile do %>
+                      <%= if @organizer_profile && not @package do %>
                         <p class="schedule-advance-notice text-glass-primary">
                           {dgettext("booking", "Bookings available up to %{advance}",
                             advance:
@@ -191,10 +197,19 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
 
                   <%!-- The card's one scrolling region, between the pinned header and
                        actions: a fixed-date type's dates scroll with the calendar
-                       rather than squeezing it. --%>
-                  <div class="schedule-scroll">
+                       rather than squeezing it. A package's dates hold no control
+                       to tab to, so the region itself takes the keyboard. --%>
+                  <div
+                    class="schedule-scroll"
+                    tabindex={@package && "0"}
+                    role={@package && "group"}
+                    aria-label={@package && PackageParts.heading()}
+                  >
                     <SessionList.session_list
                       sessions={assigns[:planned_sessions]}
+                      meeting_type={@meeting_type}
+                      currency={assigns[:host_currency]}
+                      locale={assigns[:locale]}
                       selected_date={@selected_date}
                       timezone={@user_timezone}
                       target={@myself}
@@ -250,6 +265,9 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                               <.icon name="hero-arrow-right" class="inline-icon stroke-2" />
                             </button>
                           </div>
+                          <div :if={@availability_status == :error} class="flex justify-center mb-2">
+                            <.slow_notice target={@myself} data-alternate />
+                          </div>
                           <div class="week-day-strip">
                             <%= for day <- CalendarDays.get_week_days(@current_week_start, @organizer_profile, @month_availability_map, @user_timezone, ChosenLength.meeting_type(assigns), @booking_window_days) do %>
                               <button
@@ -290,10 +308,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                             </h2>
                             <div class="calendar-nav-cluster">
                               <%= if @availability_status == :error do %>
-                                <div class="text-xs text-amber-300 bg-amber-900/40 px-2 py-1 rounded border border-amber-700/50 flex items-center gap-1">
-                                  <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
-                                  {dgettext("booking", "Calendar is loading slowly")}
-                                </div>
+                                <.slow_notice target={@myself} />
                               <% end %>
                               <button
                                 phx-click="prev_month"
@@ -387,6 +402,7 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
                         <:error :let={message}>
                           <.info_box variant={:warning}>
                             {message}
+                            <.retry_availability target={@myself} message={message} />
                           </.info_box>
                         </:error>
                         <:empty>
@@ -503,6 +519,19 @@ defmodule TymeslotWeb.Themes.Quill.Scheduling.Components.ScheduleComponent do
           </div>
         </:trigger>
       </TimezonePicker.timezone_picker>
+    </div>
+    """
+  end
+
+  attr :target, :any, required: true
+  attr :rest, :global
+
+  defp slow_notice(assigns) do
+    ~H"""
+    <div class="text-xs text-amber-300 bg-amber-900/40 px-2 py-1 rounded border border-amber-700/50 flex items-center gap-1">
+      <.icon name="hero-exclamation-triangle" class="w-3 h-3" />
+      {dgettext("booking", "Calendar is loading slowly")}
+      <.retry_availability target={@target} {@rest} />
     </div>
     """
   end

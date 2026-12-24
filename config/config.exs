@@ -56,6 +56,14 @@ config :tymeslot,
   # Whether users may send booking emails from their own email server.
   # An admin setting (Tymeslot.AppSettings), pinned by CUSTOM_SENDER_ENABLED.
   custom_sender_enabled: false,
+  # Whether those users may also send through a connected Microsoft account.
+  # An admin setting, pinned by CUSTOM_SENDER_MICROSOFT_ENABLED. Off by default
+  # because a Microsoft app set up for calendars may not have Mail.Send yet.
+  custom_sender_microsoft_enabled: false,
+  # The same for a connected Google account, pinned by
+  # CUSTOM_SENDER_GOOGLE_ENABLED. Off by default because Google has to approve
+  # an app before it may offer permission to send to everyone.
+  custom_sender_google_enabled: false,
   # How long after signing in, or confirming their identity, a user may change
   # where their mail, bookings or credentials go (custom sender, calendar and
   # video connections) without confirming again. See Tymeslot.Auth.RecentAuth.
@@ -180,6 +188,10 @@ config :tymeslot,
     {"20 4 * * *", Tymeslot.Workers.OneOffEventArchiveWorker},
     # Run daily at 05:30 UTC to flag Zoom grants missing a scope Tymeslot needs
     {"30 5 * * *", Tymeslot.Workers.ZoomScopeAuditWorker},
+    # Run daily at 05:15 UTC to refresh connected Google and Microsoft sending
+    # accounts that have sent nothing for a month, before the provider ends
+    # their access
+    {"15 5 * * *", Tymeslot.EmailSending.Workers.AccountKeepAliveWorker},
     # Run daily at 05:00 UTC to auto-pause integrations stuck unhealthy past the configured cutoff
     {"0 5 * * *", Tymeslot.Workers.IntegrationAutoPauseWorker},
     # Run every 15 min to reconcile awaiting_payment meetings whose webhook never arrived
@@ -283,6 +295,7 @@ config :tymeslot, :feature_assigns,
   custom_questions_allowed: true,
   group_bookings_allowed: true,
   recurring_bookings_allowed: true,
+  booking_redirect_allowed: true,
   analytics_allowed: true,
   booking_pages_allowed: true,
   meeting_payments: false
@@ -381,7 +394,7 @@ config :tymeslot, TymeslotWeb.Gettext, default_locale: "en"
 #   2. The per-locale formatting code: month and weekday names, date order and
 #      number separators in `Tymeslot.Utils.LocaleFormat`, the clock in
 #      `Tymeslot.Utils.DateTimeUtils.TimeFormat`, the checkout language in
-#      `Tymeslot.MeetingPayments.CheckoutSessions.stripe_locale/1`, and the flag
+#      `Tymeslot.MeetingPayments.Providers.Stripe.Checkouts.locale/1`, and the flag
 #      in `TymeslotWeb.Components.FlagHelpers`.
 #   3. Every application built on this list. It is read at compile time
 #      elsewhere too, and anything that keeps its own per-locale content
@@ -490,7 +503,7 @@ config :esbuild,
   # already allows.
   altcha: [
     args:
-      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-pbkdf2-worker=vendor/altcha/pbkdf2-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
+      ~w(altcha=js/altcha.js altcha=vendor/altcha/altcha.css altcha-argon2id-worker=vendor/altcha/argon2id-worker.js --bundle --target=es2017 --outdir=../priv/static/assets),
     cd: Path.expand("../assets", __DIR__),
     env: %{"NODE_PATH" => esbuild_node_path}
   ]
@@ -559,8 +572,10 @@ config :phoenix, :json_library, Jason
 #
 # This lives in compile-time config rather than runtime.exs so it holds at every
 # log level and in every environment. Production pins the level to :info, where
-# the "Parameters:" line is not emitted at all, but dev runs at :debug and a
-# deployment raising the level must not start logging whatever an organiser
+# no "Parameters:" line is emitted: Phoenix logs a controller's at :debug, and a
+# socket connect's at the socket's own `log` option, which
+# `TymeslotWeb.LiveSocket` sets to :debug. But dev runs at :debug, and a
+# deployment lowering the level must not start logging whatever an organiser
 # typed into a connect form.
 #
 # SMTP usernames are credentials too. Filter the entire SMTP form map rather
@@ -827,6 +842,15 @@ config :tymeslot, :trust_private_client_ips, false
 # it for the LiveView socket path and hands the endpoint's RemoteIp plug its
 # `proxies:` list from it for the conn path.
 config :tymeslot, :trusted_proxies, []
+
+# Whether a connection from a private address may name the visitor it forwards
+# for. On, because a reverse proxy on the same host or container network
+# connects from one. An operator who publishes the container port straight to
+# visitors sets TRUST_PRIVATE_PEERS=false, which config/runtime.exs turns into
+# this key: Docker's userland proxy connects from the private bridge gateway as
+# well, and relays forwarded headers the visitor made up. Loopback and
+# :trusted_proxies peers may forward either way.
+config :tymeslot, :trust_private_peers, true
 
 # Slack notifications — credentials supplied via env at runtime
 config :tymeslot,

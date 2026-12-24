@@ -9,8 +9,9 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
   On a 404 (event deleted by the user) the cache row is removed, or handed to
   another selected calendar holding a copy of the meeting
-  (`Outlook.FeedHoldings`), and the linked meeting (if any) is reconciled
-  with `:deleted`. On 401 the integration is
+  (`Outlook.FeedHoldings`). A moved event answers 404 too, so a live booking
+  linked to it is handed to `Tymeslot.Workers.CheckOutlookBookingWorker`, and
+  its row kept until that has looked for the event. On 401 the integration is
   flagged for reconnection and the job discarded rather than retried, matching
   REQ-012: no retry can re-authorise a credential Graph has rejected.
   """
@@ -92,8 +93,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         } =
           job
       ) do
-    Logger.metadata(graph_resource_id: graph_resource_id)
-
     CalendarSyncJob.run(job, &sync_event(&1, graph_resource_id),
       max_snoozes: @max_unavailable_snoozes,
       exhausted_reason: "Outlook Calendar did not recover within the maximum wait"
@@ -143,12 +142,11 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         handle_event_deleted(integration, graph_resource_id)
 
       {:ok, event} when is_map(event) ->
-        handle_event_fetched(integration, graph_resource_id, event, read_at)
+        handle_event_fetched(integration, event, read_at)
 
       {:error, :unauthorized, _message} ->
         Logger.warning("Outlook Calendar sync unauthorised; flagging for reauth",
-          calendar_integration_id: integration.id,
-          graph_resource_id: graph_resource_id
+          calendar_integration_id: integration.id
         )
 
         handle_credentials_rejected(integration)
@@ -196,22 +194,23 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
         "integrations_calendar",
         "Microsoft rejected the stored credentials. Please reconnect the integration."
       ),
-      @credentials_rejected
+      @credentials_rejected,
+      :rejected_credentials
     )
   end
 
   defp handle_event_deleted(integration, graph_resource_id) do
     Logger.info("Outlook Calendar event deleted; removing from cache",
-      calendar_integration_id: integration.id,
-      graph_resource_id: graph_resource_id
+      calendar_integration_id: integration.id
     )
 
-    FeedHoldings.remove(integration, :notification, [
-      %{provider_event_id: graph_resource_id, uid: nil}
-    ])
-
-    stamp_external_sync(integration)
-    :ok
+    with {:ok, _changed_uids} <-
+           FeedHoldings.remove(integration, :notification, [
+             %{provider_event_id: graph_resource_id, uid: nil}
+           ]) do
+      stamp_external_sync(integration)
+      :ok
+    end
   end
 
   # A notification names an event in the account's own mailbox, and not the
@@ -223,7 +222,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
   # calendar another person shares with the account, which a notification
   # can never come from, and an event filed there is addressed through it
   # (`Outlook.EventAddress`), where Graph cannot find it.
-  defp handle_event_fetched(integration, graph_resource_id, event, read_at) do
+  defp handle_event_fetched(integration, event, read_at) do
     context = %{
       calendar_integration_id: integration.id,
       provider_calendar_id: FeedCalendar.id(integration),
@@ -249,7 +248,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
           {:error, reason} ->
             Logger.error("Outlook event could not be written to the cache",
               calendar_integration_id: integration.id,
-              graph_resource_id: graph_resource_id,
               error: LogFormat.reason(reason)
             )
 
@@ -258,8 +256,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
       {:ok, []} ->
         Logger.warning("Outlook event could not be normalised; skipping",
-          calendar_integration_id: integration.id,
-          graph_resource_id: graph_resource_id
+          calendar_integration_id: integration.id
         )
 
         stamp_external_sync(integration)

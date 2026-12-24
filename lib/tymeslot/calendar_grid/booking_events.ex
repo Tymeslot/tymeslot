@@ -76,6 +76,7 @@ defmodule Tymeslot.CalendarGrid.BookingEvents do
       participants: participants(meeting),
       guests:
         Enum.map(meeting.guests, &%{name: presence(&1.name), email: &1.email, status: &1.status}),
+      unnamed_guests: meeting.unnamed_guests,
       capacity: meeting.capacity,
       planned: meeting.planned,
       can_change_time: can_change_time?(meeting, now),

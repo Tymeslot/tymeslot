@@ -45,6 +45,8 @@ defmodule Tymeslot.Auth.Registration do
   ## Options
     - `:ip` (required), `:user_agent` - the requesting client, for the rate
       limit, the audit trail and the registration broadcast
+    - `:browser` - the id of the browser signing up, where the verification
+      link may sign the new account in (`Tymeslot.Auth.SignupBrowser`)
     - `:form_shown_at` - when the sign-up form appeared, as
       `Tymeslot.Security.SubmitTiming.start/0` read it; a form sent sooner
       after than a person could is refused (`Tymeslot.Auth.SignupSecurity`).
@@ -102,7 +104,7 @@ defmodule Tymeslot.Auth.Registration do
   # malformed form is still told what is wrong with it rather than answered
   # as a sign-up.
   defp validate_and_register(params, opts) do
-    with {:ok, validated_params} <- validate_input(params) do
+    with {:ok, validated_params} <- validate_input(params, opts) do
       case recipient_allowance(validated_params["email"], opts) do
         :ok ->
           register_validated(params, validated_params, opts)
@@ -125,7 +127,7 @@ defmodule Tymeslot.Auth.Registration do
   end
 
   # On the sign-up form, an address over its allowance is answered exactly as
-  # a taken one is, at the same bcrypt cost and verification allowance, but
+  # a taken one is, at the same hashing cost and verification allowance, but
   # nothing is sent: refusing out loud would let one client keep the
   # address's owner from signing up for a day. A provisioning caller has no
   # visitor to keep it from, so it is told.
@@ -202,13 +204,13 @@ defmodule Tymeslot.Auth.Registration do
     {"password", :password}
   ]
 
-  defp validate_input(params) do
+  defp validate_input(params, opts) do
     with {:ok, validated_params} <- InputProcessor.validate_form(params, @signup_field_spec),
          :ok <- check_permanent_email(validated_params["email"]) do
-      validate_terms(params, validated_params)
+      validate_terms(params, validated_params, opts)
     else
       {:error, errors} ->
-        AccountLogging.log_validation_failure("signup", params["email"], errors)
+        log_invalid_signup(params, errors, opts)
         {:error, :input, errors}
     end
   end
@@ -217,7 +219,7 @@ defmodule Tymeslot.Auth.Registration do
     with {:error, message} <- DisposableEmail.check(email), do: {:error, %{email: message}}
   end
 
-  defp validate_terms(params, validated_params) do
+  defp validate_terms(params, validated_params, opts) do
     if AppEnv.get_env(:tymeslot, :enforce_legal_agreements, false) do
       if Validation.terms_accepted?(params["terms_accepted"]) do
         {:ok, validated_params}
@@ -226,7 +228,7 @@ defmodule Tymeslot.Auth.Registration do
           terms_accepted: dgettext("auth", "Terms of service must be accepted")
         }
 
-        AccountLogging.log_validation_failure("signup", params["email"], errors)
+        log_invalid_signup(params, errors, opts)
         formatted = ErrorFormatter.format_validation_errors(errors)
 
         {:error, :input,
@@ -237,8 +239,16 @@ defmodule Tymeslot.Auth.Registration do
     end
   end
 
+  defp log_invalid_signup(params, errors, opts),
+    do: AccountLogging.log_validation_failure("signup", params["email"], errors, client(opts))
+
+  # Sign-up runs in a LiveView process, whose log lines carry no request
+  # metadata, so the client's address is named on each. Under `remote_ip`, the
+  # metadata filter truncates it.
+  defp client(opts), do: %{remote_ip: opts[:ip]}
+
   # A taken address is answered exactly as a free one is: the same reply, and
-  # the same dominant cost, one bcrypt hash (the new-user branch pays it in the
+  # the same dominant cost, one password hash (the new-user branch pays it in the
   # registration changeset). The explanation goes to the address's owner by
   # email, which only they can read. No account is created.
   defp create_and_verify_user(validated_params, opts) do
@@ -255,11 +265,11 @@ defmodule Tymeslot.Auth.Registration do
   defp create_new_user(validated_params, opts) do
     case create_user(validated_params, opts) do
       {:ok, user} ->
-        AccountLogging.log_user_created(user)
+        AccountLogging.log_user_created(user, client(opts))
         verify_and_notify_user(user, opts)
 
       # Another sign-up for the address committed between the lookup and the
-      # insert. The changeset has already paid the bcrypt cost, so this is the
+      # insert. The changeset has already paid the hashing cost, so this is the
       # duplicate branch in every respect but that.
       {:error, :email_taken} ->
         case Config.user_queries_module().get_user_by_email(validated_params["email"]) do
@@ -356,7 +366,7 @@ defmodule Tymeslot.Auth.Registration do
   # then rejected as a duplicate on retry and the account can never be reached.
   defp verify_and_notify_user(user, opts) do
     case create_profile_and_announce(user) do
-      :ok -> send_verification_email(user, opts[:ip])
+      :ok -> send_verification_email(user, opts)
       {:error, _reason, _message} = error -> error
     end
   end
@@ -367,7 +377,7 @@ defmodule Tymeslot.Auth.Registration do
         Logger.info("Created profile", user_id: user.id)
 
         # Notify apps about the completed registration
-        RegistrationAnnouncement.announce(user)
+        RegistrationAnnouncement.announce(user, :password)
         :ok
 
       {:error, reason} ->
@@ -387,8 +397,8 @@ defmodule Tymeslot.Auth.Registration do
   # A send that is refused or fails must not change the reply, because a taken
   # address never reaches this point and would answer differently. The user
   # can resend from the verify-email screen, or sign in to be sent a new link.
-  defp send_verification_email(%UserSchema{verified_at: nil} = user, ip) do
-    case Verification.send_verification_email(user, ip) do
+  defp send_verification_email(%UserSchema{verified_at: nil} = user, opts) do
+    case Verification.send_verification_email(user, opts) do
       {:ok, _updated_user} ->
         :ok
 
@@ -402,7 +412,7 @@ defmodule Tymeslot.Auth.Registration do
     {:ok, user}
   end
 
-  defp send_verification_email(verified_user, _ip), do: {:ok, verified_user}
+  defp send_verification_email(verified_user, _opts), do: {:ok, verified_user}
 
   # Only the bootstrap makes a new account an admin, so this is the install's
   # first account and never a later sign-up.

@@ -60,16 +60,21 @@ defmodule Tymeslot.AppSettings.EnvPinsTest do
     end
   end
 
-  describe "CUSTOM_SENDER_ENABLED" do
-    test "accepts the same words in any case, as its parse downcases" do
-      for value <- ~w(TRUE Yes 1 False NO 0) do
-        assert pins(%{"CUSTOM_SENDER_ENABLED" => value}) ==
-                 %{custom_sender_enabled: "CUSTOM_SENDER_ENABLED"}
+  for {var, setting} <- [
+        {"CUSTOM_SENDER_ENABLED", :custom_sender_enabled},
+        {"CUSTOM_SENDER_GOOGLE_ENABLED", :custom_sender_google_enabled},
+        {"CUSTOM_SENDER_MICROSOFT_ENABLED", :custom_sender_microsoft_enabled}
+      ] do
+    describe var do
+      test "accepts the same words in any case, as its parse downcases" do
+        for value <- ~w(TRUE Yes 1 False NO 0) do
+          assert pins(%{unquote(var) => value}) == %{unquote(setting) => unquote(var)}
+        end
       end
-    end
 
-    test "rejects anything else" do
-      assert [%{var: "CUSTOM_SENDER_ENABLED"}] = unrecognised(%{"CUSTOM_SENDER_ENABLED" => "on"})
+      test "rejects anything else" do
+        assert [%{var: unquote(var)}] = unrecognised(%{unquote(var) => "on"})
+      end
     end
   end
 

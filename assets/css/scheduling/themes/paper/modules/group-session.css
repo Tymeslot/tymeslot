@@ -14,6 +14,13 @@
   background: var(--surface-subtle);
 }
 
+/* The details column is narrow: a long translation wraps inside the pill
+   rather than running over the column's edge. */
+.paper-details .group-session-hint {
+  max-width: 100%;
+  white-space: normal;
+}
+
 /* On a chosen meeting type the hint takes the row's selected ink. */
 .paper-type[aria-current="true"] .group-session-hint {
   color: var(--paper-ink-selected);

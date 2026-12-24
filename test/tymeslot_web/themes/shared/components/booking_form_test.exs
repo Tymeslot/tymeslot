@@ -55,7 +55,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     assert [_input] =
              Floki.find(
                doc,
-               "form#booking-form .sr-only[aria-hidden] input[name='booking[website]'][tabindex='-1'][autocomplete='off']"
+               "form#booking-form .sr-only[aria-hidden] input[name='booking[feedback]'][tabindex='-1'][autocomplete='off']"
              )
   end
 
@@ -115,7 +115,7 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     assert Floki.attribute(wrapper, "data-altcha-css") == ["/assets/altcha.css"]
 
     assert Floki.attribute(wrapper, "data-altcha-worker-src") == [
-             "/assets/altcha-pbkdf2-worker.js"
+             "/assets/altcha-argon2id-worker.js"
            ]
 
     assert [strings] = Floki.attribute(wrapper, "data-altcha-strings")
@@ -131,6 +131,16 @@ defmodule TymeslotWeb.Themes.Shared.Components.BookingFormTest do
     assert Floki.find(doc, ".recaptcha-notice") == []
     assert Floki.find(doc, "[data-site-key]") == []
     assert Floki.find(doc, "[name='booking[g-recaptcha-response]']") == []
+  end
+
+  test "the ALTCHA widget does not record the visitor's pointer, scroll or focus activity" do
+    with_scoped_config(:tymeslot, :captcha, booking_enabled: true, provider: "altcha")
+    doc = Floki.parse_document!(render_form())
+
+    assert [configuration] =
+             doc |> Floki.find("altcha-widget") |> Floki.attribute("configuration")
+
+    assert %{"humanInteractionSignature" => false} = Jason.decode!(configuration)
   end
 
   test "the ALTCHA widget renders outside the form, after everything bot_check follows" do

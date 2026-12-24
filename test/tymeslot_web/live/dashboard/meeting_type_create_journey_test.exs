@@ -39,6 +39,24 @@ defmodule TymeslotWeb.Dashboard.MeetingTypeCreateJourneyTest do
   defp created_type(user, name),
     do: Enum.find(MeetingTypes.get_all_meeting_types(user.id), &(&1.name == name))
 
+  test "a name that spells no address can be changed, and the link stays as it was", %{
+    conn: conn,
+    user: user
+  } do
+    type = insert(:meeting_type, user: user, name: "相談", slug: "consult")
+    {:ok, view, _html} = live(conn, ~p"/dashboard/meeting-settings")
+
+    view
+    |> element("button[phx-click='edit_type'][phx-value-id='#{type.id}']")
+    |> render_click()
+
+    view
+    |> element(~s|input[name="meeting_type[name]"]|)
+    |> render_change(%{"meeting_type" => %{"name" => "無料相談"}})
+
+    assert %{slug: "consult"} = created_type(user, "無料相談")
+  end
+
   describe "Creating a meeting type" do
     test "creates on the Details tab, then carries on in place as the editor", %{
       conn: conn,

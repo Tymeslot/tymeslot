@@ -182,7 +182,7 @@ defmodule TymeslotWeb.StripeWebhookControllerTest do
 
       event =
         account_updated(%{
-          "id" => account.stripe_account_id,
+          "id" => account.provider_account_id,
           "charges_enabled" => "not-a-boolean"
         })
 

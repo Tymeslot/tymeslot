@@ -51,20 +51,21 @@ defmodule Tymeslot.Bookings.Create.PaidBooking do
   `Create`: `create_meeting` applies the conflict check, `create_guests`
   applies the guest policy, and `classify_error` maps a raw failure onto the
   caller's semantic error vocabulary.
+
+  The booking is not counted as created here: its payment counts it
+  (`Tymeslot.MeetingPayments.Webhooks.CheckoutCompleted`).
   """
   @spec create(map(), map(), keyword()) :: result()
   def create(meeting_attrs, booking_data, callbacks) do
     create_meeting = Keyword.fetch!(callbacks, :create_meeting)
     create_guests = Keyword.fetch!(callbacks, :create_guests)
     classify_error = Keyword.fetch!(callbacks, :classify_error)
-    on_created = Keyword.fetch!(callbacks, :on_created)
 
     paid_attrs = Map.put(meeting_attrs, :status, :awaiting_payment)
 
     with {:ok, meeting} <- create_meeting.(paid_attrs),
          {:ok, _guests} <- guests_or_expire(meeting, booking_data, create_guests),
-         {:ok, %{checkout_url: url}} <- checkout_or_expire(meeting) do
-      on_created.()
+         {:ok, %{checkout_url: url}} <- checkout_or_expire(meeting, booking_data) do
       {:ok, :payment_required, %{meeting: meeting, checkout_url: url}}
     else
       {:error, reason} -> {:error, classify_error.(reason)}
@@ -82,8 +83,12 @@ defmodule Tymeslot.Bookings.Create.PaidBooking do
     end
   end
 
-  defp checkout_or_expire(meeting) do
-    case Checkout.create_checkout_session(meeting) do
+  # A booking made inside an embed returns from Stripe marked as such
+  # (`Checkout.create_checkout_session/2`).
+  defp checkout_or_expire(meeting, booking_data) do
+    opts = [embedded: Map.get(booking_data, :checkout_from_embed) == true]
+
+    case Checkout.create_checkout_session(meeting, opts) do
       {:ok, result} ->
         {:ok, result}
 

@@ -89,14 +89,14 @@ defmodule Tymeslot.Integrations.Calendar.TokenRefreshJobTest do
     end
 
     test "schedules a refresh for an integration flagged for reconnection so its refresh token doesn't lapse" do
-      # An integration flagged via flag_for_reconnection/3 for a reason that
+      # An integration flagged via flag_for_reconnection/4 for a reason that
       # has nothing to do with its OAuth grant (no calendar selected, a
       # deleted booking calendar) must still have its token refreshed.
       # Microsoft in particular lapses a refresh token after ~90 days of
       # inactivity, so excluding a flagged integration here would leave a
       # dead grant behind by the time the owner gets around to reconnecting.
-      # `Tokens.persist_and_return/4` and `handle_refresh_error/3` are what
-      # keep `sync_error` intact across the refresh, not this query.
+      # `Tokens` and `TokenRefreshJob` are what keep `sync_error` intact
+      # across the refresh, not this query.
       now = DateTime.utc_now(:second)
       rt_encrypted = Encryption.encrypt("rt")
 

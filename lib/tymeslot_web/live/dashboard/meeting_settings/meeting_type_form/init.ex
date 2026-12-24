@@ -21,6 +21,7 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.OfferedTimeHandlers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SeriesHandlers
   alias TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.SessionHandlers
+  alias TymeslotWeb.Helpers.FeaturePlaceholders
 
   @doc """
   Initialises the socket from the assigned meeting type on first render.
@@ -65,17 +66,22 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   end
 
   # How a booking against this meeting type is admitted: guests, approval,
-  # free/busy visibility, and the limits and rules on when it may be booked.
+  # free/busy visibility, and the limits and rules on when it may be booked;
+  # and where its booker is sent once it is made.
   @spec assign_booking_rules(Phoenix.LiveView.Socket.t(), map() | nil) ::
           Phoenix.LiveView.Socket.t()
   defp assign_booking_rules(socket, type) do
     Component.assign(socket,
       allow_guests: get_allow_guests(type),
+      guest_mode: Map.get(type || %{}, :guest_mode, :email),
       guest_limit: Map.get(type || %{}, :max_guests_per_booking),
       requires_approval: get_requires_approval(type),
       requires_email_verification: get_requires_email_verification(type),
+      allow_booker_changes: get_allow_booker_changes(type),
       approval_window_hours: get_approval_window_hours(type),
       show_as_free: get_show_as_free(type),
+      redirect_url: Map.get(type || %{}, :redirect_url) || "",
+      redirect_pass_details: Map.get(type || %{}, :redirect_pass_details) == true,
       booking_limits: get_booking_limits(type),
       scheduling_rules: get_scheduling_rules(type)
     )
@@ -148,6 +154,10 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
 
     socket
     |> Component.assign(:payments_feature_enabled, feature_enabled?)
+    |> Component.assign(
+      :payments_placeholder,
+      if(user_id && not feature_enabled?, do: FeaturePlaceholders.meeting_payments(user_id))
+    )
     |> Component.assign(:payments_charges_enabled, charges_enabled?)
     |> Component.assign(:payment_currency, currency)
     |> Component.assign(:payment_currency_support, support)
@@ -263,6 +273,11 @@ defmodule TymeslotWeb.Dashboard.MeetingSettings.MeetingTypeForm.Init do
   @spec get_requires_email_verification(Ecto.Schema.t() | nil) :: boolean()
   defp get_requires_email_verification(%{requires_email_verification: true}), do: true
   defp get_requires_email_verification(_type), do: false
+
+  # On unless the type turned it off, as for a new type.
+  @spec get_allow_booker_changes(Ecto.Schema.t() | nil) :: boolean()
+  defp get_allow_booker_changes(%{allow_booker_changes: false}), do: false
+  defp get_allow_booker_changes(_type), do: true
 
   # Nil is meaningful and is not replaced with the default here: the form shows
   # the default as a placeholder so a host can see what blank means without the

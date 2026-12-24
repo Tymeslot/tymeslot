@@ -39,6 +39,7 @@ defmodule Tymeslot.Bookings.Reschedule do
     CalendarJobs,
     Errors,
     Policy,
+    RefusalLog,
     RescheduleGate,
     RescheduleLocation,
     Telemetry,
@@ -104,6 +105,9 @@ defmodule Tymeslot.Bookings.Reschedule do
   6. Sending rescheduling notifications, which a room being created sends
      instead once its join link exists
 
+  `acted_by: :host` says a signed-in host moved it through the public link,
+  for the messages that name who did (`Tymeslot.Notifications.Actor`).
+
   The `organizer_user_id` is required and scopes the meeting lookup, as in
   `Tymeslot.Bookings.Orchestrator.get_meeting_for_reschedule/2`.
 
@@ -119,13 +123,13 @@ defmodule Tymeslot.Bookings.Reschedule do
   other reason) or a refusal from `Tymeslot.Bookings.Policy` or
   `Tymeslot.Bookings.Validation` (`Tymeslot.Bookings.Refusal.t/0`).
   """
-  @spec execute(String.t(), reschedule_params(), integer()) ::
+  @spec execute(String.t(), reschedule_params(), integer(), acted_by: :attendee | :host) ::
           {:ok, Ecto.Schema.t()} | {:error, Errors.classified_error()}
-  def execute(meeting_uid, new_params, organizer_user_id)
+  def execute(meeting_uid, new_params, organizer_user_id, opts \\ [])
       when is_binary(meeting_uid) and is_integer(organizer_user_id) do
     with {:ok, original_meeting} <- fetch_meeting(meeting_uid, organizer_user_id),
          :ok <- validate_can_reschedule(original_meeting),
-         :ok <- Policy.can_booker_move_meeting?(original_meeting),
+         :ok <- validate_booker_may_move(original_meeting),
          meeting_type <-
            fetch_meeting_type(
              original_meeting.meeting_type_id,
@@ -145,7 +149,8 @@ defmodule Tymeslot.Bookings.Reschedule do
         original_meeting,
         new_times,
         meeting_type,
-        RescheduleLocation.attributes(original_meeting, meeting_type, new_params)
+        RescheduleLocation.attributes(original_meeting, meeting_type, new_params),
+        Keyword.take(opts, [:acted_by])
       )
     else
       {:error, :not_found} -> {:error, :meeting_not_found}
@@ -177,13 +182,18 @@ defmodule Tymeslot.Bookings.Reschedule do
              location_attrs,
              opts
            ) do
-      after_commit(updated, original, pending)
-      Telemetry.booking_rescheduled(if opts[:host_chosen], do: :host, else: :booker)
+      acted_by = acted_by(opts)
+      after_commit(updated, original, pending, acted_by)
+      Telemetry.booking_rescheduled(if acted_by == :host, do: :host, else: :booker)
       {:ok, updated}
     end
   end
 
   # Private functions
+
+  defp acted_by(opts) do
+    if opts[:host_chosen], do: :host, else: Keyword.get(opts, :acted_by, :attendee)
+  end
 
   # A reschedule page opened before its host asked to delete their account can
   # still submit; the host's meetings are about to go, so the meeting is unknown.
@@ -197,11 +207,11 @@ defmodule Tymeslot.Bookings.Reschedule do
   # availability, the provider side of any room the move left behind or
   # moved, and the emails. `pending` is the integration fan-out the
   # transaction's announcement step returned (see `announce_in_transaction/2`).
-  defp after_commit(updated_meeting, original_meeting, pending) do
+  defp after_commit(updated_meeting, original_meeting, pending, acted_by) do
     Availability.changed(updated_meeting.organizer_user_id)
     RescheduleLocation.release_abandoned_room(updated_meeting, original_meeting)
     sync_provider_video_room(updated_meeting)
-    announce(updated_meeting, original_meeting, pending)
+    announce(updated_meeting, original_meeting, pending, acted_by)
   end
 
   defp apply_time_update_and_schedule_job(
@@ -338,7 +348,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   #
   # The request's emails, nudge and expiry were queued with the new time
   # (`announce_in_transaction/2`); what is left is telling the integrations.
-  defp announce(%{status: :awaiting_approval} = updated, _original, pending) do
+  defp announce(%{status: :awaiting_approval} = updated, _original, pending, _acted_by) do
     Logger.info("Reschedule returned the booking to the approval gate", meeting_id: updated.id)
     Events.dispatch_deferred(pending)
   end
@@ -366,7 +376,12 @@ defmodule Tymeslot.Bookings.Reschedule do
   # `apply_time_update_and_schedule_job/5`'s own is harmless:
   # `CalendarJobs.schedule_job/2` is uniqueness-guarded and reports the second
   # insert as `:already_scheduled`.
-  defp announce(%{status: :confirmed} = updated, %{status: :awaiting_approval}, pending) do
+  defp announce(
+         %{status: :confirmed} = updated,
+         %{status: :awaiting_approval},
+         pending,
+         _acted_by
+       ) do
     Approval.activate_confirmed(updated, pending)
   end
 
@@ -376,10 +391,10 @@ defmodule Tymeslot.Bookings.Reschedule do
   # leave room creation to the approval that confirms the booking. When a room
   # is on its way, its job sends these notifications once the join link
   # exists.
-  defp announce(updated, original, _pending) do
-    case RescheduleLocation.create_room(updated, original) do
+  defp announce(updated, original, _pending, acted_by) do
+    case RescheduleLocation.create_room(updated, original, acted_by: acted_by) do
       :scheduled -> :ok
-      :not_scheduled -> send_reschedule_notifications(updated, original)
+      :not_scheduled -> send_reschedule_notifications(updated, original, acted_by)
     end
   end
 
@@ -422,10 +437,26 @@ defmodule Tymeslot.Bookings.Reschedule do
     do: Orchestrator.schedule_reminder_notifications(updated, replace: true)
 
   defp validate_can_reschedule(meeting) do
-    with :ok <- Policy.can_reschedule_meeting?(meeting) do
-      refuse_group_meeting(meeting)
-    end
+    verdict =
+      with :ok <- Policy.can_reschedule_meeting?(meeting) do
+        refuse_group_meeting(meeting)
+      end
+
+    log_refusal(verdict, meeting)
   end
+
+  # The host may manage the meeting alone, or have turned booker changes off
+  # for its meeting type.
+  defp validate_booker_may_move(meeting) do
+    verdict =
+      with :ok <- Policy.can_booker_move_meeting?(meeting),
+           do: Policy.can_booker_reschedule?(meeting)
+
+    log_refusal(verdict, meeting)
+  end
+
+  defp log_refusal(verdict, meeting),
+    do: RefusalLog.log(verdict, meeting, "Meeting reschedule blocked by policy")
 
   # A group slot is shared, so moving the meeting row would move everybody on
   # it without asking, and the notification would go to an attendee that a
@@ -564,8 +595,8 @@ defmodule Tymeslot.Bookings.Reschedule do
     end
   end
 
-  defp send_reschedule_notifications(updated_meeting, original_meeting) do
-    case Events.meeting_rescheduled(updated_meeting, original_meeting) do
+  defp send_reschedule_notifications(updated_meeting, original_meeting, acted_by) do
+    case Events.meeting_rescheduled(updated_meeting, original_meeting, acted_by: acted_by) do
       {:ok, _result} ->
         Logger.info("Reschedule notifications scheduled", meeting_id: updated_meeting.id)
         :ok

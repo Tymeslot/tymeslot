@@ -13,8 +13,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncScheduleTest do
 
   import Tymeslot.Factory
 
+  alias Tymeslot.Application.ObanCron
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.SyncSchedule
+  alias Tymeslot.Workers.FallbackSyncSweepWorker
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
   alias Tymeslot.Workers.SyncDebugCalendarWorker
@@ -88,24 +90,37 @@ defmodule Tymeslot.Integrations.Calendar.SyncScheduleTest do
       refute SyncSchedule.due?(synced("debug", 10_000), @now)
     end
 
-    test "a subscription and an Exchange mailbox are due after 30 minutes" do
-      for provider <- ["ics_url", "exchange"] do
-        refute SyncSchedule.due?(synced(provider, 29), @now)
-        assert SyncSchedule.due?(synced(provider, 31), @now)
-      end
+    # `due?/2` allows for a sync's stamp by half the sweep's period, so a
+    # change to the crontab has to come back here.
+    test "the sweep runs every 15 minutes" do
+      assert {"*/15 * * * *", FallbackSyncSweepWorker} in ObanCron.base_crontab()
     end
 
-    for {tier, minutes} <- [{1, 15}, {2, 30}, {3, 60}, {nil, 15}] do
-      test "a CalDAV integration on tier #{inspect(tier)} is due after #{minutes} minutes" do
-        refute SyncSchedule.due?(
-                 synced("caldav", unquote(minutes) - 1, caldav_sync_tier: unquote(tier)),
-                 @now
-               )
+    # A sync is stamped when it ends, seconds to minutes after the sweep that
+    # started it, and has to be due again at the sweep one interval later.
+    for {provider, tier, minutes} <- [
+          {"ics_url", nil, 30},
+          {"exchange", nil, 30},
+          {"caldav", 1, 15},
+          {"caldav", 2, 30},
+          {"caldav", 3, 60},
+          {"caldav", nil, 15}
+        ],
+        stamped_after <- [1, 60, 300] do
+      test "a #{provider} integration (tier #{inspect(tier)}) stamped #{stamped_after} seconds after a sweep is next due #{minutes} minutes after that sweep" do
+        integration =
+          struct!(CalendarIntegrationSchema,
+            provider: unquote(provider),
+            caldav_sync_tier: unquote(tier),
+            last_external_sync_at: DateTime.add(@now, unquote(stamped_after), :second)
+          )
 
-        assert SyncSchedule.due?(
-                 synced("caldav", unquote(minutes) + 1, caldav_sync_tier: unquote(tier)),
-                 @now
-               )
+        due_after =
+          Enum.find(15..120//15, fn minute ->
+            SyncSchedule.due?(integration, DateTime.add(@now, minute, :minute))
+          end)
+
+        assert due_after == unquote(minutes)
       end
     end
 

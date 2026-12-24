@@ -5,9 +5,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   This is the path every sync tier eventually funnels into: Tier 3 uses it
   directly, Tier 2 falls back to it for a calendar whose CTag moved, and Tier 1
-  for a calendar whose sync token expired or whose delta came without event
-  data. Every tier walks the configured paths through `each_path/3`, so a
-  missing calendar is handled the same way whichever tier found it.
+  for a calendar whose sync token expired or whose delta named events the
+  server would not give the data of. Every tier walks the configured paths
+  through `each_path/3`, so a missing calendar is handled the same way
+  whichever tier found it.
 
   ## Missing paths
 
@@ -24,12 +25,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   require Logger
 
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalDAV.Events, as: CalDAVEvents
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync.State
   alias Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Utils.UriUtils
 
   @typedoc """
@@ -38,6 +41,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   caller's business.
   """
   @type result :: :ok | {:error, term()}
+
+  # Failures of one calendar's listing, which say nothing about the others.
+  @one_calendar_failures [
+    :suspicious_bulk_deletion,
+    :unreadable_calendar_data,
+    :booking_checks_outstanding
+  ]
 
   @doc """
   Fetches every configured path in full, then reconciles any that went
@@ -57,11 +67,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   404s across all paths so the missing-path decision is made once with the
   full picture rather than per path.
 
-  The exception is the deletion circuit breaker's refusal: it concerns one
-  calendar's listing and leaves that calendar's cache as it was, so the walk
-  carries on with the remaining paths and reports the refusal once it ends.
-  Halting there would leave every later calendar unsynced for as long as the
-  breaker holds.
+  The exceptions are the deletion circuit breaker's refusal and a listing whose
+  events could not be read: each concerns one calendar's listing and leaves that
+  calendar's cache as it was, so the walk carries on with the remaining paths
+  and reports the failure once it ends. Halting there would leave every later
+  calendar unsynced for as long as that one listing stays bad.
+
+  So is a calendar with a check of a missing booking still outstanding
+  (`:booking_checks_outstanding`): the calendar the booking was moved to may
+  be one of those left to read. Its events are in, so it is reported only
+  when no calendar failed.
   """
   @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) :: result()
   def each_path(_integration, %{calendar_paths: []}, _sync_path),
@@ -71,15 +86,25 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     {status, missing} =
       Enum.reduce_while(client.calendar_paths, {:ok, []}, fn path, {status, missing} ->
         case sync_path.(path) do
-          :ok -> {:cont, {status, missing}}
-          :not_found -> {:cont, {status, [path | missing]}}
-          {:error, :suspicious_bulk_deletion} = refused -> {:cont, {refused, missing}}
-          error -> {:halt, {error, missing}}
+          :ok ->
+            {:cont, {status, missing}}
+
+          :not_found ->
+            {:cont, {status, [path | missing]}}
+
+          {:error, reason} = error when reason in @one_calendar_failures ->
+            {:cont, {graver(status, error), missing}}
+
+          error ->
+            {:halt, {error, missing}}
         end
       end)
 
     handle_missing_paths(integration, client, missing, status)
   end
+
+  defp graver({:error, _reason} = earlier, {:error, :booking_checks_outstanding}), do: earlier
+  defp graver(_earlier, error), do: error
 
   @doc """
   Fetches and reconciles a single calendar path.
@@ -95,33 +120,37 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     * `:new_sync_token` — a `DAV:sync-token` (Tier 1) to store the same way.
 
   Either is written only on success: a failed reconciliation must not advance
-  the token past changes it never applied.
+  the token past changes it never applied, nor past a missing booking whose
+  check is still outstanding (`{:error, :booking_checks_outstanding}`).
   """
   @spec fetch_path(struct(), map(), String.t(), keyword()) :: result() | :not_found
   def fetch_path(integration, client, calendar_path, opts) do
     range_now = DateTime.utc_now()
     {start_time, end_time} = Sync.window(range_now)
 
-    case CalDAVEvents.fetch_events(client, calendar_path, start_time, end_time) do
-      {:ok, events} ->
-        Logger.info("CalDAV full fetch completed",
+    # Every failure is logged below, or by the caller, with the integration.
+    case CalDAVEvents.fetch_listing(client, calendar_path, start_time, end_time, quiet: true) do
+      {:ok, %{events: events} = listing} ->
+        event_count = length(events)
+
+        Logger.log(LogLevel.for_counts(event_count), "CalDAV full fetch completed",
           calendar_integration_id: integration.id,
-          event_count: length(events),
+          event_count: event_count,
           calendar_path: calendar_path
         )
 
-        reconcile(integration, events, {start_time, end_time, range_now}, calendar_path, opts)
+        reconcile(integration, listing, {start_time, end_time, range_now}, calendar_path, opts)
 
       {:error, :not_found} ->
         :not_found
 
-      # Auth failures are reported upwards for the caller to act on, not
-      # logged here.
-      {:error, reason} when reason in [:unauthorized, :forbidden] ->
+      # Auth failures and an open breaker are reported upwards for the caller
+      # to act on, not logged here.
+      {:error, reason} when reason in [:unauthorized, :forbidden, :circuit_open] ->
         {:error, reason}
 
       {:error, reason} ->
-        Logger.error("CalDAV sync failed",
+        Logger.log(FailureLevel.of(reason), "CalDAV sync failed",
           calendar_integration_id: integration.id,
           phase: "full fetch",
           calendar_path: calendar_path,
@@ -132,18 +161,28 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     end
   end
 
-  defp reconcile(integration, events, {start_time, end_time, range_now}, calendar_path, opts) do
+  defp reconcile(integration, listing, {start_time, end_time, range_now}, calendar_path, opts) do
     case SyncReconciler.process_full_fetch(
            integration,
-           events,
+           listing.events,
            start_time,
            end_time,
            range_now,
-           calendar_path
+           calendar_path,
+           unreadable_hrefs: listing.unreadable_hrefs
          ) do
       :ok ->
         State.put(integration, sync_token_opt(calendar_path, opts))
         :ok
+
+      # The reconciler has logged the refusal, with the counts behind it.
+      {:error, :suspicious_bulk_deletion} = refused ->
+        refused
+
+      # The events are in; only the token waits, so the next cycle asks again.
+      {:error, :booking_checks_outstanding} = outstanding ->
+        State.put(integration, [])
+        outstanding
 
       {:error, reason} ->
         Logger.error("CalDAV full fetch event processing failed; sync token NOT updated",

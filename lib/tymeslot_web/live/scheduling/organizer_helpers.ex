@@ -19,12 +19,14 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
   alias Tymeslot.ContentTranslations.Languages
   alias Tymeslot.Demo
   alias Tymeslot.MeetingPayments
+  alias Tymeslot.Meetings.PlannedSessions
+  alias Tymeslot.MeetingTypes.FixedDates
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.OrganizerContext
   alias Tymeslot.Profiles.ProfileSchema
   alias TymeslotWeb.Helpers.ClientIP
 
-  import Component, only: [assign: 3]
+  import Component, only: [assign: 2, assign: 3]
 
   @default_booking_window_days 90
 
@@ -66,7 +68,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
         |> assign(:username_context, nil)
         |> assign(:organizer_profile, nil)
         |> assign(:legal_links, Profiles.public_legal_links(nil))
-        |> assign(:booking_window_days, booking_window_days(nil))
+        |> assign(booking_bounds(nil, nil))
         |> assign(:organizer_user_id, nil)
         |> assign(:meeting_types, [])
         |> assign(:host_currency, nil)
@@ -78,7 +80,7 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
         |> assign_localised_organizer(nil)
         |> assign(:username_context, context.username)
         |> assign(:legal_links, Profiles.public_legal_links(context.profile))
-        |> assign(:booking_window_days, booking_window_days(context.profile))
+        |> assign(booking_bounds(context.profile, nil))
         |> assign(:organizer_user_id, context.user_id)
         |> assign(:host_currency, host_currency(context))
     end
@@ -168,22 +170,17 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
     ]
   end
 
-  # Built again in the page's language, with the page's translated name. A
-  # demo persona's context brings its own.
-  defp page_title(%ProfileSchema{} = profile, context) do
-    if Demo.demo_profile?(profile),
-      do: context.page_title,
-      else: OrganizerContext.page_title(profile)
-  end
-
-  defp page_title(_demo_profile, context), do: context.page_title
+  # Built again in the page's language, with the page's translated name. An
+  # organiser a demo provider describes as a plain map brings their own.
+  defp page_title(%ProfileSchema{} = profile, _context), do: OrganizerContext.page_title(profile)
+  defp page_title(_plain_map, context), do: context.page_title
 
   # The currency the organiser's paid meeting types are priced in, for the
   # steps that show a price (`BookingText.price_label/3`): the currency
   # checkout charges (`MeetingPayments.charge_currency/1`), even one outside
   # the allowlist that new prices can no longer be set in. Looked up only when
   # one of them is paid, so a page without a paid type costs no query. A demo
-  # persona's meeting types are plain maps without the field.
+  # provider's meeting types may be plain maps without the field.
   defp host_currency(%{user_id: user_id, meeting_types: meeting_types}) do
     if Enum.any?(meeting_types, &(Map.get(&1, :payment_required) == true)) do
       MeetingPayments.charge_currency(user_id)
@@ -197,44 +194,83 @@ defmodule TymeslotWeb.Live.Scheduling.OrganizerHelpers do
 
   The given meeting type's own window when it overrides one, else the window of
   the schedule it resolves to, falling back to the organiser's default schedule
-  before a meeting type is chosen. It cannot be read from the default alone:
+  before a meeting type is chosen. A fixed-date type's planned sessions
+  widen it to the last of them. It cannot be read from the default alone:
   this figure both advertises the window and disables the calendar's forward
   navigation, and a meeting type (or its schedule) may open a *longer* window
   than the default, whose dates would then be unreachable.
 
-  Demo organisers are plain maps supplied by the overlay rather than persisted
-  profiles, so they carry no schedule and are answered by the demo provider.
+  Demo organisers are supplied by the overlay rather than persisted, so they
+  carry no schedule and are answered by the demo provider.
   """
   @spec booking_window_days(map() | nil, map() | nil) :: pos_integer()
-  def booking_window_days(profile, meeting_type \\ nil)
+  def booking_window_days(profile, meeting_type \\ nil),
+    do: booking_bounds(profile, meeting_type).booking_window_days
 
-  def booking_window_days(nil, _meeting_type), do: @default_booking_window_days
+  # The dates a visitor can book between, as the assigns the calendar reads:
+  # the window's length and the minimum notice (`:min_notice_hours`), which
+  # decides the day it opens on (`CalendarHelpers.anchor_on_opening_day/1`).
+  # The demo provider states no notice, so a demo opens on today.
+  defp booking_bounds(nil, _meeting_type),
+    do: %{booking_window_days: @default_booking_window_days, min_notice_hours: 0}
 
-  def booking_window_days(profile, meeting_type) do
+  defp booking_bounds(profile, meeting_type) do
     if Demo.demo_profile?(profile) do
-      Demo.booking_window_days(profile)
+      %{booking_window_days: Demo.booking_window_days(profile), min_notice_hours: 0}
     else
-      meeting_type
-      |> Schedules.resolve_for(profile)
-      |> Schedules.effective_policy(meeting_type, :advance_booking_days)
+      schedule = Schedules.resolve_for(meeting_type, profile)
+      rule = &Schedules.effective_policy(schedule, meeting_type, &1)
+
+      reach_sessions(
+        %{
+          booking_window_days: rule.(:advance_booking_days),
+          min_notice_hours: rule.(:min_advance_hours)
+        },
+        meeting_type
+      )
+    end
+  end
+
+  # A planned session is booked by its own registration close, whatever the
+  # type's notice and window say (`Bookings.Create`), so for a fixed-date
+  # type the calendar opens on today and reaches at least its last session.
+  defp reach_sessions(bounds, meeting_type) do
+    if FixedDates.sessions?(meeting_type) do
+      %{
+        booking_window_days:
+          BookingSeries.reach_days(bounds.booking_window_days, last_session_date(meeting_type)),
+        min_notice_hours: 0
+      }
+    else
+      bounds
+    end
+  end
+
+  defp last_session_date(meeting_type) do
+    case meeting_type |> PlannedSessions.upcoming() |> List.last() do
+      nil -> nil
+      session -> DateTime.to_date(session.start_time)
     end
   end
 
   @doc """
-  Re-reads the booking window for whatever meeting type is now selected.
+  Re-reads the booking window and the minimum notice for whatever meeting type
+  is now selected.
 
-  Call after assigning `:meeting_type`; the window is first assigned at mount,
+  Call after assigning `:meeting_type`; both are first assigned at mount,
   when no meeting type has been picked yet. A reschedule of a series session
   reaches as far as the series does.
   """
   @spec assign_booking_window(Phoenix.LiveView.Socket.t()) :: Phoenix.LiveView.Socket.t()
   def assign_booking_window(socket) do
-    days =
-      socket.assigns[:organizer_profile]
-      |> booking_window_days(socket.assigns[:meeting_type])
-      |> BookingSeries.reach_days(series_reach(socket.assigns))
+    bounds = booking_bounds(socket.assigns[:organizer_profile], socket.assigns[:meeting_type])
 
-    assign(socket, :booking_window_days, days)
+    socket
+    |> assign(bounds)
+    |> assign(
+      :booking_window_days,
+      BookingSeries.reach_days(bounds.booking_window_days, series_reach(socket.assigns))
+    )
   end
 
   # Moving a session of a series, the page reaches as far as the series

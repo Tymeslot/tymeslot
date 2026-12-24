@@ -33,7 +33,7 @@ defmodule Tymeslot.MeetingPayments.Workers.SweepPendingRefundsTest do
 
   test "leaves a refund inside the grace period, and settled ones, alone", %{payment: payment} do
     recorded_minutes_ago(payment, 9)
-    recorded_minutes_ago(payment, 60, status: :succeeded, stripe_refund_id: "re_DONE")
+    recorded_minutes_ago(payment, 60, status: :succeeded, provider_refund_id: "re_DONE")
     recorded_minutes_ago(payment, 60, status: :failed, failure_code: "refund_failed")
 
     assert :ok = perform_job(SweepPendingRefunds, %{})

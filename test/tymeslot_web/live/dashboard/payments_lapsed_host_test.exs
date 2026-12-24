@@ -42,7 +42,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
     account =
       insert(:connect_account,
         user: user,
-        stripe_account_id: "acct_lapsed",
+        provider_account_id: "acct_lapsed",
         default_currency: "eur",
         details_submitted: true,
         charges_enabled: true,
@@ -53,7 +53,7 @@ defmodule TymeslotWeb.Dashboard.PaymentsLapsedHostTest do
       insert(:paid_booking_payment,
         host_user_id: user.id,
         host_email: user.email,
-        stripe_account_id: account.stripe_account_id,
+        provider_account_id: account.provider_account_id,
         attendee_email: "outofpocket@example.com",
         amount_cents: 5000,
         application_fee_cents: 25,

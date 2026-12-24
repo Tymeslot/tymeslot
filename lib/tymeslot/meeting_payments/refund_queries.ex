@@ -87,9 +87,9 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
     )
   end
 
-  @spec by_stripe_refund_id(String.t()) :: RefundSchema.t() | nil
-  def by_stripe_refund_id(stripe_refund_id) when is_binary(stripe_refund_id),
-    do: Repo.get_by(RefundSchema, stripe_refund_id: stripe_refund_id)
+  @spec by_provider_refund_id(String.t()) :: RefundSchema.t() | nil
+  def by_provider_refund_id(provider_refund_id) when is_binary(provider_refund_id),
+    do: Repo.get_by(RefundSchema, provider_refund_id: provider_refund_id)
 
   @doc """
   Starts one attempt at a pending refund: counts it and takes the lease for
@@ -98,7 +98,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   is read and written by the database's clock, so app servers whose clocks
   disagree still agree on it. A refund with no key in use
   (`RefundSchema`'s `key_attempt`) takes this attempt's, so a request whose
-  process dies before Stripe's answer leaves its key to the next attempt.
+  process dies before the provider's answer leaves its key to the next attempt.
 
   Returns the refund as claimed, `:busy` while another attempt holds an
   unexpired lease, or `:not_pending` for a refund settled (or gone).
@@ -142,7 +142,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   Gives up the lease the `claimed` attempt took. A later attempt that has
   claimed the refund since keeps its own.
 
-  With `new_key: true`, Stripe has stored an answer under the key in use,
+  With `new_key: true`, the provider has stored an answer under the key in use,
   which a resend would only replay, so the key is given up too and the next
   attempt takes its own.
   """
@@ -154,22 +154,23 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   end
 
   @doc """
-  Settles a refund Stripe made with `attrs` (`RefundSchema.settle_changeset/2`)
-  and clears its lease, whichever attempt holds it: money Stripe moved
+  Settles a refund the provider made with `attrs` (`RefundSchema.settle_changeset/2`)
+  and clears its lease, whichever attempt holds it: money the provider moved
   stands however it was learnt of, so a refund settled `failed` is settled
   again, its failure code cleared. Not, though, a refund failed because
-  Stripe reported this same Stripe refund ended
-  (`RefundSchema.ended_at_stripe_codes/0`, its id recorded on the row):
-  the answer settling it is then older than Stripe's verdict. A refund
+  the provider reported this same refund ended
+  (`RefundSchema.ended_by_provider_codes/0`, its id recorded on the row):
+  the answer settling it is then older than that verdict. A refund
   already `succeeded`, or so failed, is left alone and returns
-  `{:error, :not_pending}`, and a Stripe refund another row holds
-  `{:error, :stripe_refund_taken}`.
+  `{:error, :not_pending}`, and a provider's refund another row holds
+  `{:error, :provider_refund_taken}`.
   """
   @spec settle(RefundSchema.t(), map()) ::
-          {:ok, RefundSchema.t()} | {:error, :not_pending | :stripe_refund_taken | Changeset.t()}
+          {:ok, RefundSchema.t()}
+          | {:error, :not_pending | :provider_refund_taken | Changeset.t()}
   def settle(%RefundSchema{id: id}, attrs) do
-    final = RefundSchema.ended_at_stripe_codes()
-    stripe_id = attrs[:stripe_refund_id] || ""
+    final = RefundSchema.ended_by_provider_codes()
+    provider_id = attrs[:provider_refund_id] || ""
 
     made =
       from(r in RefundSchema,
@@ -178,7 +179,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
           r.status == :pending or
             (r.status == :failed and
                not (coalesce(r.failure_code, "") in ^final and
-                      coalesce(r.stripe_refund_id, "") == ^stripe_id))
+                      coalesce(r.provider_refund_id, "") == ^provider_id))
       )
 
     settle_where(made, attrs, failure_code: nil)
@@ -186,19 +187,20 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
 
   @doc """
   Settles a pending refund with `attrs`, whichever attempt holds it, for a
-  settlement learnt from Stripe rather than by an attempt. A refund already
-  settled returns `{:error, :not_pending}`, and a Stripe refund another row
-  holds `{:error, :stripe_refund_taken}`.
+  settlement learnt from the provider rather than by an attempt. A refund already
+  settled returns `{:error, :not_pending}`, and a provider's refund another row
+  holds `{:error, :provider_refund_taken}`.
   """
   @spec settle_pending(RefundSchema.t(), map()) ::
-          {:ok, RefundSchema.t()} | {:error, :not_pending | :stripe_refund_taken | Changeset.t()}
+          {:ok, RefundSchema.t()}
+          | {:error, :not_pending | :provider_refund_taken | Changeset.t()}
   def settle_pending(%RefundSchema{id: id}, attrs) do
     pending = from(r in RefundSchema, where: r.id == ^id and r.status == :pending)
     settle_where(pending, attrs, [])
   end
 
   @doc """
-  Settles a succeeded refund `failed` with `attrs`, once Stripe reports it
+  Settles a succeeded refund `failed` with `attrs`, once the provider reports it
   failed after accepting it. One not `succeeded` returns
   `{:error, :not_succeeded}`.
   """
@@ -212,13 +214,13 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   end
 
   @doc """
-  Inserts a refund recorded from Stripe (`RefundSchema.external_changeset/2`,
-  `RefundSchema.legacy_failed_changeset/2`), or nothing when its Stripe
+  Inserts a refund recorded from the provider (`RefundSchema.external_changeset/2`,
+  `RefundSchema.legacy_failed_changeset/2`), or nothing when its
   refund is already recorded, returning `{:ok, nil}` then.
   """
-  @spec insert_from_stripe(Changeset.t()) ::
+  @spec insert_reported(Changeset.t()) ::
           {:ok, RefundSchema.t() | nil} | {:error, Changeset.t()}
-  def insert_from_stripe(%Changeset{} = changeset) do
+  def insert_reported(%Changeset{} = changeset) do
     case Repo.insert(changeset,
            on_conflict: :nothing,
            conflict_target:
@@ -235,7 +237,8 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   the refund, and gets `{:error, :not_pending}`.
   """
   @spec settle_claimed(RefundSchema.t(), map()) ::
-          {:ok, RefundSchema.t()} | {:error, :not_pending | :stripe_refund_taken | Changeset.t()}
+          {:ok, RefundSchema.t()}
+          | {:error, :not_pending | :provider_refund_taken | Changeset.t()}
   def settle_claimed(%RefundSchema{} = claimed, attrs) do
     claimed
     |> claimed_by()
@@ -245,7 +248,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
 
   # The changeset is cast onto a blank refund, so every attribute given is
   # written: the row as the caller holds it may already carry some of them
-  # (its Stripe refund id, a settled time in the same second).
+  # (its provider's id, a settled time in the same second).
   defp settle_where(query, attrs, also_set) do
     case RefundSchema.settle_changeset(%RefundSchema{}, attrs) do
       %Changeset{valid?: true, changes: changes} ->
@@ -261,7 +264,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
     end
   end
 
-  # A Stripe refund already on another row (two rows adopting one refund)
+  # A provider's refund already on another row (two rows adopting one refund)
   # is refused rather than raised, so the attempt is retried and finds it
   # recorded.
   defp update_settled(query, set) do
@@ -272,7 +275,7 @@ defmodule Tymeslot.MeetingPayments.RefundQueries do
   rescue
     error in Postgrex.Error ->
       if match?(%{postgres: %{code: :unique_violation}}, error),
-        do: {:error, :stripe_refund_taken},
+        do: {:error, :provider_refund_taken},
         else: reraise(error, __STACKTRACE__)
   end
 

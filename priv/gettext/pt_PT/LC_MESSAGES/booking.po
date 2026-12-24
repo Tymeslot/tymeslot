@@ -33,6 +33,7 @@ msgstr "Horários disponíveis"
 msgid "Bookings available up to %{advance}"
 msgstr "Marcações disponíveis %{advance}"
 
+#: lib/tymeslot_web/live/scheduling/handlers/slot_fetching_handler_component.ex
 #: lib/tymeslot_web/themes/folio/scheduling/components/when_moment.ex
 #: lib/tymeslot_web/themes/paper/scheduling/components/schedule_component.ex
 #: lib/tymeslot_web/themes/quill/scheduling/components/schedule_component.ex
@@ -703,6 +704,7 @@ msgid "This step could not be opened. Please try again."
 msgstr "Não foi possível abrir esta etapa. Tente novamente."
 
 #: lib/tymeslot_web/themes/core/dispatcher.ex
+#: lib/tymeslot_web/themes/shared/components/retry_availability.ex
 #, elixir-autogen, elixir-format
 msgid "Try again"
 msgstr "Tentar novamente"
@@ -991,3 +993,51 @@ msgstr "Este formulário de marcação não consegue fazer a verificação de se
 #, elixir-autogen, elixir-format
 msgid "Report this page"
 msgstr "Denunciar esta página"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "How many people are coming?"
+msgstr "Quantas pessoas vão participar?"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you"
+msgstr "A contar consigo"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "Including you, up to %{count} person"
+msgid_plural "Including you, up to %{count} people"
+msgstr[0] "A contar consigo, até %{count} pessoa"
+msgstr[1] "A contar consigo, até %{count} pessoas"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person fewer"
+msgstr "Menos uma pessoa"
+
+#: lib/tymeslot_web/themes/shared/components/guest_field.ex
+#, elixir-autogen, elixir-format
+msgid "One person more"
+msgstr "Mais uma pessoa"
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This booking can only be for %{count} person."
+msgid_plural "This booking can be for up to %{count} people."
+msgstr[0] "Esta marcação só pode ser para %{count} pessoa."
+msgstr[1] "Esta marcação pode ser, no máximo, para %{count} pessoas."
+
+#: lib/tymeslot_web/themes/shared/guest_booking.ex
+#, elixir-autogen, elixir-format
+msgid "This time only has room for %{count} person, so the number was lowered."
+msgid_plural "This time only has room for %{count} people, so the number was lowered."
+msgstr[0] "Este horário só tem lugar para %{count} pessoa, pelo que o número foi reduzido."
+msgstr[1] "Este horário só tem lugar para %{count} pessoas, pelo que o número foi reduzido."
+
+#: lib/tymeslot_web/themes/shared/components/group_session.ex
+#, elixir-autogen, elixir-format
+msgid "Group session: you have %{taken} of %{count} spot."
+msgid_plural "Group session: you have %{taken} of %{count} spots."
+msgstr[0] "Sessão de grupo: tem %{taken} de %{count} lugar."
+msgstr[1] "Sessão de grupo: tem %{taken} dos %{count} lugares."

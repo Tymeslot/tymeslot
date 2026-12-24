@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
@@ -36,10 +37,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
   alias Tymeslot.Integrations.Calendar.Google.Provider, as: GoogleProvider
   alias Tymeslot.Integrations.Calendar.Google.SeriesMaster
+  alias Tymeslot.Integrations.Calendar.PushSilence
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Shared.FailureLevel
 
   @failures [:unauthorized, :booking_calendar_missing, :not_a_calendar_user, :circuit_open]
 
@@ -78,10 +81,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
     case Config.google_calendar_api_module().list_events_incremental(integration) do
       {:ok, %{events: events, next_sync_token: next_sync_token}} ->
-        Logger.info("Incremental Google Calendar sync fetched events",
+        event_count = length(events)
+
+        Logger.log(
+          LogLevel.for_counts(event_count),
+          "Incremental Google Calendar sync fetched events",
           calendar_integration_id: integration.id,
-          event_count: length(events)
+          event_count: event_count
         )
+
+        PushSilence.observe(integration, Enum.map(events, & &1["updated"]))
 
         relist =
           if Keyword.get(opts, :list_booking_calendar, false),
@@ -154,8 +163,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         error
 
+      # The level comes from `failure`: `classify/1` keeps only the message of
+      # a reason nobody acts on.
       {:error, reason} = error ->
-        Logger.error("Google Calendar read failed",
+        Logger.log(FailureLevel.of(failure), "Google Calendar read failed",
           calendar_integration_id: integration.id,
           phase: phase,
           error: LogFormat.reason(reason)
@@ -426,8 +437,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
 
         :skipped
 
-      {:error, _type, reason} ->
-        Logger.error("Google Calendar secondary sync failed",
+      {:error, type, reason} ->
+        Logger.log(FailureLevel.of(type), "Google Calendar secondary sync failed",
           calendar_integration_id: integration.id,
           calendar_id: calendar_id,
           error: LogFormat.reason(reason)
@@ -436,7 +447,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         {:halt, {:error, reason}}
 
       {:error, reason} ->
-        Logger.error("Google Calendar secondary sync failed",
+        Logger.log(FailureLevel.of(reason), "Google Calendar secondary sync failed",
           calendar_integration_id: integration.id,
           calendar_id: calendar_id,
           error: LogFormat.reason(reason)
@@ -517,8 +528,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   defp cancelled_ref(event), do: %{provider_event_id: event["id"], uid: event["iCalUID"]}
 
   defp persist_sync_state(integration, next_sync_token) do
-    attrs =
-      maybe_put_sync_token(%{last_external_sync_at: DateTime.utc_now(:second)}, next_sync_token)
+    if next_sync_token,
+      do: CalendarIntegrationQueries.put_google_sync_token(integration, next_sync_token)
+
+    attrs = %{last_external_sync_at: DateTime.utc_now(:second)}
 
     case CalendarIntegrationQueries.update_sync_state(integration, attrs) do
       {:ok, _updated} ->
@@ -533,7 +546,4 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
         :ok
     end
   end
-
-  defp maybe_put_sync_token(attrs, nil), do: attrs
-  defp maybe_put_sync_token(attrs, token), do: Map.put(attrs, :google_sync_token, token)
 end

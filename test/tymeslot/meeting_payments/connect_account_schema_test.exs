@@ -51,6 +51,13 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchemaTest do
     assert {_message, [validation: :inclusion, enum: _allowlist]} = cs.errors[:default_currency]
   end
 
+  test "rejects a provider Tymeslot does not know" do
+    cs =
+      ConnectAccountSchema.changeset(%ConnectAccountSchema{}, %{user_id: 1, provider: "other"})
+
+    assert "is invalid" in errors_on(cs).provider
+  end
+
   test "rejects unknown status" do
     cs =
       ConnectAccountSchema.changeset(%ConnectAccountSchema{}, %{
@@ -63,7 +70,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchemaTest do
     assert "is invalid" in errors_on(cs).status
   end
 
-  test "stripe_account_id must be unique" do
+  test "provider_account_id must be unique" do
     user_a = insert(:user)
     user_b = insert(:user)
 
@@ -71,7 +78,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchemaTest do
       %ConnectAccountSchema{}
       |> ConnectAccountSchema.changeset(%{
         user_id: user_a.id,
-        stripe_account_id: "acct_123",
+        provider_account_id: "acct_123",
         country: "ch",
         status: :active
       })
@@ -81,12 +88,12 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountSchemaTest do
       %ConnectAccountSchema{}
       |> ConnectAccountSchema.changeset(%{
         user_id: user_b.id,
-        stripe_account_id: "acct_123",
+        provider_account_id: "acct_123",
         country: "ch",
         status: :active
       })
       |> Repo.insert()
 
-    assert "has already been taken" in errors_on(cs).stripe_account_id
+    assert "has already been taken" in errors_on(cs).provider_account_id
   end
 end

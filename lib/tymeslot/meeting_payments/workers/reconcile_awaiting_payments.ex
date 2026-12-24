@@ -2,7 +2,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
   @moduledoc """
   Cron sweeper that reconciles `booking_payments` stuck in `pending` past a
   one-hour grace period. Acts as a safety net for missed Stripe webhooks:
-  for every stale row that still has a `stripe_checkout_session_id`, the
+  for every stale row that still has a `provider_checkout_id`, the
   worker settles it through `Tymeslot.MeetingPayments.CheckoutReconciliation`.
 
   Runs every 15 minutes (configured in the Oban crontab). Failures for a
@@ -18,6 +18,7 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
 
   require Logger
 
+  alias Tymeslot.Infrastructure.Logging.LogLevel
   alias Tymeslot.MeetingPayments.BookingPaymentQueries
   alias Tymeslot.MeetingPayments.CheckoutReconciliation
 
@@ -47,7 +48,9 @@ defmodule Tymeslot.MeetingPayments.Workers.ReconcileAwaitingPayments do
         end
       end)
 
-    Logger.info("ReconcileAwaitingPayments sweep complete",
+    Logger.log(
+      LogLevel.for_counts(Map.values(result)),
+      "ReconcileAwaitingPayments sweep complete",
       reconciled: result.reconciled,
       skipped: result.skipped,
       errors: result.errors

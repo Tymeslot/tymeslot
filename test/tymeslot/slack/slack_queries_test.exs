@@ -260,29 +260,27 @@ defmodule Tymeslot.Slack.SlackQueriesTest do
     end
   end
 
-  describe "update_state/2" do
-    test "disables an integration without requiring channel_id or re-encryption" do
-      user = insert(:user)
+  describe "auto_disable/2" do
+    # A pending stub has no channel_id; the full changeset would reject it.
+    test "disables an integration without validating its settings" do
+      stub = insert(:slack_integration, app_mode: :oauth, channel_id: nil)
 
-      # A pending stub has no channel_id; the full changeset would reject this.
-      stub =
-        insert(:slack_integration,
-          user: user,
-          app_mode: :oauth,
-          channel_id: nil
-        )
+      assert {:ok, %{is_active: false, disabled_reason: "test auto-disable"}, %{is_active: true}} =
+               SlackQueries.auto_disable(stub, "test auto-disable")
+    end
 
-      now = DateTime.utc_now()
+    test "leaves one auto-disabled already as it was, and says so" do
+      integration = insert(:slack_integration)
+      assert {:ok, disabled, _previous} = SlackQueries.auto_disable(integration, "token_revoked")
 
-      assert {:ok, updated} =
-               SlackQueries.update_state(stub, %{
-                 is_active: false,
-                 disabled_at: now,
-                 disabled_reason: "test auto-disable"
-               })
+      assert {:ok, ^disabled, nil} = SlackQueries.auto_disable(integration, "channel_not_found")
+    end
 
-      assert updated.is_active == false
-      assert updated.disabled_reason == "test auto-disable"
+    test "is not found once the integration was deleted" do
+      integration = insert(:slack_integration)
+      {:ok, _deleted} = SlackQueries.delete_integration(integration)
+
+      assert {:error, :not_found} = SlackQueries.auto_disable(integration, "token_revoked")
     end
   end
 

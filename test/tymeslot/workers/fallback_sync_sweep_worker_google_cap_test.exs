@@ -18,18 +18,17 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerGoogleCapTest do
 
   setup :verify_on_exit!
 
-  describe "perform/1 - google pagination-cap failures eventually stop being swept" do
+  describe "perform/1 - google pagination-cap failures" do
     # A capped Google sync (`:too_many_pages`) does not raise
     # `consecutive_hard_failures`, so it is invisible to `SyncGating` by
-    # design, the same as a CalDAV sync failure. What actually removes a
-    # sustained streak of them from the sweep is `IntegrationAutoPauseWorker`
-    # deactivating the integration once the streak has held it unhealthy for
-    # the prolonged-unhealthy window; the sweep only ever enqueues active
-    # integrations. This test drives the real worker through the streak so
-    # the health state comes from the code under fix, not from a hand-built
+    # design, the same as a CalDAV sync failure. Nor does a sustained streak
+    # of them get the calendar paused: the booking page reads it live, and may
+    # be showing correct times that a pause would withdraw (`AutoPause`). So
+    # the sweep goes on trying. This test drives the real worker through the
+    # streak so the health state comes from the code, not from a hand-built
     # fixture, and only backdates `became_unhealthy_at` to stand in for the
     # elapsed days a real outage would take.
-    test "an integration auto-paused after a too_many_pages streak is not re-enqueued" do
+    test "a too_many_pages streak does not pause the calendar, which is still swept" do
       with_scoped_config(:tymeslot, :sync_failure_unhealthy_threshold, 2)
 
       integration = insert(:calendar_integration, provider: "google", is_active: true)
@@ -57,12 +56,12 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerGoogleCapTest do
 
       assert :ok = IntegrationAutoPauseWorker.perform(%Oban.Job{})
 
-      {:ok, paused} = CalendarIntegrationQueries.get(integration.id)
-      assert paused.is_active == false
+      assert {:ok, %{is_active: true, paused_by_system_at: nil}} =
+               CalendarIntegrationQueries.get(integration.id)
 
       assert :ok = perform_job(FallbackSyncSweepWorker, %{})
 
-      refute_enqueued(
+      assert_enqueued(
         worker: SyncGoogleCalendarWorker,
         args: %{"calendar_integration_id" => integration.id}
       )
