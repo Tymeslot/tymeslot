@@ -19,6 +19,7 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Meetings.SeatView
   alias Tymeslot.Notifications.ChannelFanout
+  alias Tymeslot.Notifications.Events
   alias Tymeslot.Slack.SlackIntegrationSchema
   alias Tymeslot.Telegram.TelegramIntegrationSchema
   alias Tymeslot.Workers.SlackWorker
@@ -189,6 +190,33 @@ defmodule Tymeslot.Workers.ChatMessageJobTest do
 
       expect_sends(2)
       assert perform_each(chat_jobs()) == [:ok, :ok]
+    end
+
+    test "a booking a move sent back to the host, once, to whoever hears of no moves",
+         %{host: host, slack: slack} do
+      update_row(slack, events: ["meeting.created"])
+      meeting = insert(:meeting, organizer_user: host)
+      assert {:ok, _result} = Events.meeting_created(meeting)
+      first = chat_jobs()
+      assert Enum.map(first, &event/1) == ["meeting.created", "meeting.created"]
+
+      regated =
+        update_row(
+          Repo.reload!(meeting),
+          [start_time: DateTime.add(meeting.start_time, -1, :hour), announced_at: nil] ++ held()
+        )
+
+      # Telegram hears of the move once the host approves it.
+      expect_sends(1)
+      assert perform_each(first) == [:ok, @overtaken]
+
+      approved = update_row(regated, status: :confirmed)
+      assert {:ok, _result} = Events.meeting_created(approved)
+
+      assert [%{worker: "Tymeslot.Workers.TelegramWorker"} = move] = chat_jobs() -- first
+      assert event(move) == "meeting.rescheduled"
+      expect_sends(1)
+      assert perform(move) == :ok
     end
 
     # Moving a session raises no event, so its seats are heard of only here.

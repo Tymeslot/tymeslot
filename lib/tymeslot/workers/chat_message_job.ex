@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.ChatMessageJob do
 
   alias Tymeslot.BookingSeries.Automation
   alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Actor
   alias Tymeslot.Notifications.EventTypes
   alias Tymeslot.Notifications.Relevance
@@ -41,8 +42,8 @@ defmodule Tymeslot.Workers.ChatMessageJob do
     * `:start_time` - when the meeting starts as the event fires. A
       reschedule keeps it as the time it moved the meeting to: a move is not
       absorbed by an earlier one still waiting, which is dropped as overtaken
-      (`still_owed/3`). A new booking keeps it as the
-      time it was booked for.
+      (`still_owed/3`). A new booking keeps it as the time it was booked
+      for.
   """
   @type opts :: [
           series: map() | nil,
@@ -98,7 +99,10 @@ defmodule Tymeslot.Workers.ChatMessageJob do
     * a new booking only while it starts when it was booked for, if the
       integration also hears of moves: that message names the same new time,
       and the two would read as two bookings;
-
+    * a new booking even while a move has it waiting for the host's approval:
+      approving a booking announced before raises the move alone
+      (`Tymeslot.Notifications.Events`), which such an integration would not
+      hear of;
     * a reschedule only while the meeting starts when that move put it: a
       later move has a message of its own;
     * a series booked only until the series is cancelled.
@@ -106,7 +110,7 @@ defmodule Tymeslot.Workers.ChatMessageJob do
   @spec still_owed(map(), MeetingSchema.t(), [String.t()]) :: :ok | {:error, :overtaken}
   def still_owed(%{"event_type" => event_type} = args, meeting, subscribed_events) do
     if Relevance.relevant?(Relevance.channel_event(event_type, meeting)) and
-         Relevance.stands?(event_type, meeting) and
+         stands?(event_type, meeting) and
          told_by_no_move?(args, meeting, subscribed_events) and
          Automation.stands?(event_type, args["series"]) do
       :ok
@@ -120,6 +124,14 @@ defmodule Tymeslot.Workers.ChatMessageJob do
       {:error, :overtaken}
     end
   end
+
+  # A move that sends an announced booking back to the host is told by the
+  # approval, as a move: `told_by_no_move?/3` leaves this message to whoever
+  # would not hear that.
+  defp stands?(@created, meeting),
+    do: Relevance.stands?(@created, meeting) or MeetingState.awaiting_approval?(meeting)
+
+  defp stands?(event_type, meeting), do: Relevance.stands?(event_type, meeting)
 
   # Whether no later move has a message of its own for this integration. Jobs
   # queued without the time are sent whatever the meeting's time is now.

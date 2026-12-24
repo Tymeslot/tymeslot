@@ -64,7 +64,10 @@ defmodule Tymeslot.Notifications.Relevance do
 
     * a booking, while it is confirmed: a cancelled one has had its
       cancellation, and one a move sent back to the host is announced by the
-      approval. It still holds while its attendee is to pick a new time, since
+      approval, as a new booking if it never was announced and as a move if
+      it was. A chat integration that hears of no moves would miss the
+      latter, which `Tymeslot.Workers.ChatMessageJob.still_owed/3` allows
+      for. It still holds while its attendee is to pick a new time, since
       what follows is about a booking its readers must know of;
     * a reschedule, until the meeting is over or its time no longer holds;
     * a request, for a booking or a whole series, while the host is still to
