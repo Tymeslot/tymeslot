@@ -128,10 +128,10 @@ defmodule Tymeslot.Auth.UserTokenQueries do
     where(UserSchema, [u], u.email_change_token_hash == ^hash and not is_nil(u.pending_email))
   end
 
-  # An accepted invitation clears its hash (see `accept_invitation/2`), so a
-  # stored hash is a live one.
+  # An accepted invitation clears its hash (see `accept_invitation/2`) and
+  # verifies the address, so a verified account never has a live one.
   defp live_token_query(:invitation, hash) do
-    where(UserSchema, [u], u.invitation_token_hash == ^hash)
+    where(UserSchema, [u], u.invitation_token_hash == ^hash and is_nil(u.verified_at))
   end
 
   defp maybe_lock(query, true), do: lock(query, "FOR UPDATE")
