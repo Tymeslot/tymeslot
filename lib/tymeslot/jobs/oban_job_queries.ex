@@ -391,6 +391,27 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
+  Whether `worker` has a job inserted after `job` whose args contain `args`
+  (`@>`), in any state but given up on: one that has done, is doing or will do
+  the same work from a later reading. A job that was never stored has none.
+  """
+  @spec newer_job?(module() | String.t(), map(), Job.t()) :: boolean()
+  def newer_job?(worker, args, %Job{id: id}) when is_map(args) and is_integer(id) do
+    worker_name = normalize_worker_name(worker)
+
+    Repo.exists?(
+      from(j in Job,
+        where: j.id > ^id,
+        where: j.worker == ^worker_name,
+        where: j.state not in ["cancelled", "discarded"],
+        where: fragment("? @> ?", j.args, ^args)
+      )
+    )
+  end
+
+  def newer_job?(_worker, args, %Job{id: nil}) when is_map(args), do: false
+
+  @doc """
   Whether a job of `worker` for `meeting_id` has not finished yet, that is, is
   `available`, `scheduled`, `executing`, `retryable` or `suspended`.
 

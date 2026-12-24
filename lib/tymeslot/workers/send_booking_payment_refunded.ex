@@ -26,7 +26,9 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   and a half for a host's own email account: the email names the refunded total
   as it stands when it is sent, so a refund settled meanwhile is in it. A job
   already running covers nothing more, since it may have read the total before
-  the refund settled, so a refund settled then gets an email of its own.
+  the refund settled, so a refund settled then gets a job of its own. The total
+  that job sends is the latest, so an older one that has yet to send its own
+  leaves it to the newer.
 
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
@@ -56,6 +58,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   alias Tymeslot.EmailSending.Sender
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.MeetingPayments
   alias Tymeslot.MeetingPayments.BookingPayments
@@ -67,14 +70,16 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
 
   @behaviour ExpectedJobOutcome
 
-  # The payment is gone, or the recipient already raised its own alert;
-  # missing ids and a payment without an attendee email are recorded.
+  # The payment is gone, a later refund's email covers this one, or the
+  # recipient already raised its own alert; missing ids and a payment without
+  # an attendee email are recorded.
   @payment_gone "booking_payment not found"
+  @told_by_newer_job "a later refund's email names the total"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason == @payment_gone or
+      reason in [@payment_gone, @told_by_newer_job] or
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
@@ -91,14 +96,22 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
         {:discard, @payment_gone}
 
       %BookingPaymentSchema{} = payment ->
-        if MeetingPayments.refunds_made_cents(payment) > 0 do
-          send_email(payment, job)
-        else
-          Logger.info("Refund email skipped — no refund recorded on booking_payment",
-            booking_payment_id: booking_payment_id
-          )
+        cond do
+          MeetingPayments.refunds_made_cents(payment) == 0 ->
+            Logger.info("Refund email skipped — no refund recorded on booking_payment",
+              booking_payment_id: booking_payment_id
+            )
 
-          :ok
+            :ok
+
+          # Asked after the total was read: a refund and its job commit
+          # together, so a total that has the later refund in it comes with
+          # the job that will tell of it.
+          Jobs.newer_job?(__MODULE__, %{"booking_payment_id" => booking_payment_id}, job) ->
+            {:discard, @told_by_newer_job}
+
+          true ->
+            send_email(payment, job)
         end
     end
   end
