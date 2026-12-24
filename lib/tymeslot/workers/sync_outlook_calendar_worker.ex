@@ -115,26 +115,10 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
     result =
       Tokens.with_access_token(integration, &OutlookCalendarAPI.refresh_token/1, fn token ->
-        # Check for 404 (deleted event) and 401 BEFORE the circuit breaker so
-        # that deleted events and auth failures don't count as failures and
-        # trip the breaker.
-        case OutlookCalendarAPI.get_event_raw(token, graph_resource_id) do
-          {:error, :not_found, _message} ->
-            {:ok, :not_found}
-
-          {:error, :unauthorized, message} ->
-            {:error, :unauthorized, message}
-
-          preflight_result ->
-            CalendarCircuitBreaker.call(:outlook, fn ->
-              # The circuit breaker only counts 2-tuple errors as failures,
-              # so flatten the client's {:error, type, message} shape.
-              case preflight_result do
-                {:ok, event} -> {:ok, event}
-                {:error, type, message} -> {:error, {type, message}}
-              end
-            end)
-        end
+        # Quiet, since `handle_sync_result/4` logs every failure.
+        CalendarCircuitBreaker.with_breaker(:outlook, [quiet: true], fn ->
+          OutlookCalendarAPI.get_event_raw(token, graph_resource_id)
+        end)
       end)
 
     handle_sync_result(result, integration, graph_resource_id, read_at)
@@ -142,11 +126,11 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
   defp handle_sync_result(result, integration, graph_resource_id, read_at) do
     case result do
-      {:ok, :not_found} ->
-        handle_event_deleted(integration, graph_resource_id)
-
       {:ok, event} when is_map(event) ->
         handle_event_fetched(integration, event, read_at)
+
+      {:error, :not_found, _message} ->
+        handle_event_deleted(integration, graph_resource_id)
 
       {:error, :unauthorized, _message} ->
         Logger.warning("Outlook Calendar sync unauthorised; flagging for reauth",
@@ -162,17 +146,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
 
         {:snooze, 120}
 
-      # The token refresh `Tokens.with_access_token/4` runs first failed for
-      # a reason that is not the owner's, `:oauth_client_rejected` included.
-      {:error, type, message} ->
-        Logger.log(FailureLevel.of(type), "Outlook token refresh failed during sync",
-          calendar_integration_id: integration.id,
-          error: LogFormat.reason({type, message})
-        )
-
-        {:error, type}
-
-      {:error, {:rate_limited, message}} ->
+      {:error, :rate_limited, message} ->
         Logger.warning("Outlook Calendar sync rate limited; snoozing",
           calendar_integration_id: integration.id
         )
@@ -181,6 +155,18 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
          message
          |> RetryAfterMessage.parse()
          |> RetryHelpers.clamp_retry_after(max: 600, default: 120)}
+
+      # The read failed, or the token refresh `Tokens.with_access_token/4`
+      # runs first did, for a reason that is not the owner's,
+      # `:oauth_client_rejected` included. The token endpoint's client logs
+      # its own failures too, which tells the two apart.
+      {:error, type, message} ->
+        Logger.log(FailureLevel.of(type), "Outlook Calendar sync failed",
+          calendar_integration_id: integration.id,
+          error: LogFormat.reason({type, message})
+        )
+
+        {:error, type}
 
       {:error, reason} ->
         Logger.error("Outlook Calendar sync failed",
@@ -192,15 +178,15 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorker do
     end
   end
 
-  # Graph is refusing the credentials, not this one event: the 401 is caught
-  # ahead of the circuit breaker, and `Tokens.with_access_token/4` has
-  # already tried a refresh, so reaching here means the refresh failed or the
-  # refreshed token was rejected too. Every other event notification for this
-  # integration is about to be refused the same way, and the 15-minute sweep
-  # would keep re-queueing them; flagging removes the integration from that
-  # population until its owner reconnects. Only the false-to-true transition
-  # emails them, and the scheduler's uniqueness window backstops the race
-  # between two event jobs flagging at once.
+  # Graph is refusing the credentials, not this one event:
+  # `Tokens.with_access_token/4` has already renewed a token that was due, so
+  # reaching here means the refresh was refused or a current token was. Every
+  # other event notification for this integration is about to be refused the
+  # same way, and the 15-minute sweep would keep re-queueing them; flagging
+  # removes the integration from that population until its owner reconnects.
+  # Only the false-to-true transition emails them, and the scheduler's
+  # uniqueness window backstops the race between two event jobs flagging at
+  # once.
   defp handle_credentials_rejected(integration) do
     ReauthOutcome.flag_for_reconnection(
       integration,

@@ -509,8 +509,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
 
   Returns the raw decoded JSON map (not converted to common format), with
   the Tymeslot extended property expanded. Takes a bare token because the
-  callers (sync workers) manage token refresh and circuit-breaking around
-  their own preflight logic.
+  caller (`Tymeslot.Workers.SyncOutlookCalendarWorker`) manages token
+  refresh and circuit-breaking around it.
   """
   @spec get_event_raw(String.t(), String.t()) :: {:ok, map()} | api_error()
   def get_event_raw(token, event_id) do

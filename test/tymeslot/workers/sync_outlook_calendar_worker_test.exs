@@ -7,6 +7,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
 
   use Oban.Testing, repo: Tymeslot.Repo
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Oban.Job
@@ -79,13 +80,7 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
         CalendarCircuitBreaker.call(:outlook, fn -> {:provider_error, :simulated_failure} end)
       end
 
-      # The HTTP call now happens before the circuit breaker check (for 404/401 extraction),
-      # so we need a mock that returns a normal (non-404/401) response. The circuit breaker
-      # will reject the result before it matters.
-      expect(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %{status: 200, body: ~s({"id":"event-abc-123","subject":"Test"})}}
-      end)
-
+      # No request is expected: an open breaker spares Graph the call.
       assert {:snooze, 120} =
                perform_job(SyncOutlookCalendarWorker, %{
                  "calendar_integration_id" => integration.id,
@@ -107,10 +102,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
 
       on_exit(fn -> CalendarCircuitBreaker.reset(:outlook) end)
 
-      stub(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
-        {:ok, %{status: 200, body: ~s({"id":"event-abc-123","subject":"Test"})}}
-      end)
-
       args = %{
         "calendar_integration_id" => integration.id,
         "graph_resource_id" => "event-abc-123"
@@ -123,6 +114,60 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
                perform_job(SyncOutlookCalendarWorker, args, meta: %{"snoozed" => 11})
 
       assert reason =~ "did not recover"
+    end
+  end
+
+  describe "perform/1 - Microsoft in trouble" do
+    # Graph is asked five times in all: the sixth notification waits.
+    test "repeated failures of the event read open the breaker, which spares Graph the next" do
+      expect(Tymeslot.HTTPClientMock, :request, 5, fn :get, _url, _body, _headers, _opts ->
+        {:ok, %{status: 503, body: ""}}
+      end)
+
+      for n <- 1..5 do
+        assert {:error, :server_error} = notify_of_event(outlook_integration(), "event-503-#{n}")
+      end
+
+      assert %{status: :open} = CalendarCircuitBreaker.status(:outlook)
+      assert {:snooze, 120} = notify_of_event(outlook_integration(), "event-503-6")
+    end
+
+    # Each answers, so none of them says that Graph is down for everybody.
+    test "throttled mailboxes, deleted events and refused sign-ins leave the breaker closed" do
+      for status <- [429, 404, 401] do
+        stub(Tymeslot.HTTPClientMock, :request, fn :get, _url, _body, _headers, _opts ->
+          {:ok, %{status: status, body: ""}}
+        end)
+
+        for n <- 1..6, do: notify_of_event(outlook_integration(), "event-#{status}-#{n}")
+
+        assert %{status: :closed, failure_count: 0} = CalendarCircuitBreaker.status(:outlook)
+      end
+    end
+
+    test "a token refresh that fails for the moment is retried, the calendar left connected" do
+      with_scoped_config(:tymeslot,
+        outlook_oauth: [client_id: "client", client_secret: "secret", state_secret: "state"]
+      )
+
+      integration = outlook_integration(token_expires_at: DateTime.add(DateTime.utc_now(), -60))
+
+      expect(Tymeslot.HTTPClientMock, :request, fn :post, url, _body, _headers, _opts ->
+        assert URI.parse(url).host == "login.microsoftonline.com"
+        {:ok, %{status: 503, body: ""}}
+      end)
+
+      assert {:error, :network_error} = notify_of_event(integration, "event-refresh-503")
+
+      refute Repo.reload!(integration).needs_reauth
+      assert health(integration).consecutive_sync_failures == 1
+    end
+
+    defp notify_of_event(integration, graph_resource_id) do
+      perform_job(SyncOutlookCalendarWorker, %{
+        "calendar_integration_id" => integration.id,
+        "graph_resource_id" => graph_resource_id
+      })
     end
   end
 
@@ -351,7 +396,6 @@ defmodule Tymeslot.Workers.SyncOutlookCalendarWorkerTest do
         {:ok, %{status: 404, body: ~s({"error":"not_found"})}}
       end)
 
-      # 404 is handled outside the circuit breaker — does not count as failure
       assert :ok =
                perform_job(SyncOutlookCalendarWorker, %{
                  "calendar_integration_id" => integration.id,
