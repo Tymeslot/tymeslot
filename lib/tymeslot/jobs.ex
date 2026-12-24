@@ -70,6 +70,12 @@ defmodule Tymeslot.Jobs do
   defdelegate delete_meeting_jobs(worker_module, meeting_id), to: ObanJobQueries
 
   @doc """
+  Deletes a worker's waiting jobs whose args contain `args_match` and which
+  were inserted before `inserted_before`, on any queue.
+  """
+  defdelegate delete_older_jobs(worker_module, args_match, inserted_before), to: ObanJobQueries
+
+  @doc """
   Deletes every pending job a worker holds for one group-meeting seat, on any
   queue.
   """

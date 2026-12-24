@@ -49,7 +49,7 @@ defmodule Tymeslot.Bookings.CalendarJobs do
         queue: :calendar_events,
         priority: priority,
         unique: [
-          period: 300,
+          period: CalendarEventScheduler.unique_period(),
           fields: [:args, :queue],
           keys: [:action, :meeting_id],
           states: CalendarEventScheduler.unique_states(action)

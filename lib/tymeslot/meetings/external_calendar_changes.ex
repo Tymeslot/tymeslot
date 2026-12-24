@@ -364,8 +364,13 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   # job completing in that window is no longer pending when asked, yet its
   # write may have landed after the read. So a job that completed at or after
   # the read began counts too. Its write is itself a change the provider
-  # reports, so the next pass compares the event afresh; nothing that diverges
-  # for real is lost.
+  # reports, so the next pass compares the event afresh.
+  #
+  # A pending job may be waiting out an outage, for hours, and a move the host
+  # makes meanwhile is not flagged: it cannot be told from the old time, and
+  # the job then writes the booking's time over it. A write that succeeds
+  # drops the updates that were waiting before it, so none of them holds a
+  # change back, or overwrites it, once the calendar has the booking as it is.
   #
   # The read's start is the only safe anchor. The meeting's `updated_at` moves
   # on unrelated changes, and comparing the event's last-modified time against

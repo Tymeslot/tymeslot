@@ -44,6 +44,15 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   @update_unique_states [:available, :scheduled, :retryable]
   @exclusive_unique_states [:available, :scheduled, :executing, :retryable]
 
+  @unique_period_seconds 300
+
+  @doc """
+  For how long after it was enqueued a waiting calendar job takes in another
+  one for the same work, in seconds.
+  """
+  @spec unique_period() :: pos_integer()
+  def unique_period, do: @unique_period_seconds
+
   @doc """
   The Oban `unique` states a calendar job of `action` may be collapsed into.
 
@@ -66,7 +75,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
       # Medium priority for updates
       priority: 2,
       unique: [
-        period: 300,
+        period: @unique_period_seconds,
         fields: [:args, :queue],
         keys: [:action, :meeting_id],
         states: unique_states("update")
@@ -87,7 +96,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
       # High priority for deletions
       priority: 1,
       unique: [
-        period: 300,
+        period: @unique_period_seconds,
         fields: [:args, :queue],
         keys: [:action, :meeting_id],
         states: unique_states("delete")
@@ -117,7 +126,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
       queue: :calendar_events,
       priority: 2,
       unique: [
-        period: 300,
+        period: @unique_period_seconds,
         fields: [:args, :queue],
         keys: [:action, :meeting_id, :event_id],
         states: unique_states("replace")

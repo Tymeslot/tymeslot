@@ -232,6 +232,18 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
   end
 
   @doc """
+  Deletes the jobs of `worker_module` whose args contain `args_match`, that
+  are waiting to run and were inserted before `inserted_before`, on any queue.
+  """
+  @spec delete_older_jobs(module(), map(), DateTime.t()) :: {non_neg_integer(), nil}
+  def delete_older_jobs(worker_module, args_match, %DateTime{} = inserted_before) do
+    worker_module
+    |> pending_jobs_query(args_match)
+    |> where([j], j.inserted_at < ^inserted_before)
+    |> Repo.delete_all()
+  end
+
+  @doc """
   Deletes every pending job `worker_module` holds for one group-meeting seat,
   by its `"participant_id"` argument.
   """

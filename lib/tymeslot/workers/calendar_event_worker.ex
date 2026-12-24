@@ -27,6 +27,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
+  alias Tymeslot.Integrations.Calendar.CalendarEventScheduler
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.WriteDeadline
   alias Tymeslot.Integrations.Shared.ReauthHandling
@@ -258,6 +259,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     case result do
       :ok ->
         tidy_after_write(job)
+        drop_overtaken_updates(job)
         {:ok, nil}
 
       # Nothing was written, so a write another job queued is still to be made.
@@ -335,6 +337,24 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         )
     end
   end
+
+  # An update still waiting out an outage carries nothing this write did not,
+  # yet it would write the event again up to an hour later, over a change the
+  # host has made to it since. Dropped, unless it is recent enough to have
+  # taken in an update asked for after this run read the booking (Oban's
+  # `unique`): that one is still to be made.
+  defp drop_overtaken_updates(%Oban.Job{
+         args: %{"action" => action, "meeting_id" => meeting_id},
+         attempted_at: %DateTime{} = started
+       })
+       when action in ["create", "update"] do
+    asked_before = DateTime.add(started, -CalendarEventScheduler.unique_period(), :second)
+    waiting = %{"action" => "update", "meeting_id" => meeting_id}
+
+    Jobs.delete_older_jobs(__MODULE__, waiting, asked_before)
+  end
+
+  defp drop_overtaken_updates(_job), do: :ok
 
   defp action_to_atom("create"), do: :create
   defp action_to_atom("update"), do: :update
