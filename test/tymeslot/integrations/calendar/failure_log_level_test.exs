@@ -253,13 +253,19 @@ defmodule Tymeslot.Integrations.Calendar.FailureLogLevelTest do
       now = DateTime.utc_now()
       later = DateTime.add(now, 1, :day)
 
-      for answer <- [{:error, :timeout}, {:error, :network_error, "Connection refused"}] do
+      # A server that does not answer is read once; one that answers with a
+      # fault is asked for the wide range as well.
+      for {answer, fallback?} <- [
+            {{:error, :timeout}, false},
+            {{:error, :network_error, "Connection refused"}, false},
+            {{:error, :server_error, "Server error"}, true}
+          ] do
         assert ProviderAdapter.get_events(client(answer), now, later) == answer
         assert [{:warning, "Failed to get events in range"}] = failure_lines()
 
         EventsRead.fetch_events_with_fallback(client(answer), now, later)
         lines = failure_lines()
-        assert {:warning, "Fallback also failed for calendar"} in lines
+        assert {:warning, "Fallback also failed for calendar"} in lines == fallback?
         assert {:warning, "Failed to fetch from calendar"} in lines
         assert Enum.reject(lines, &match?({:warning, _line}, &1)) == []
       end

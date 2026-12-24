@@ -127,6 +127,22 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
     def convert_events(events), do: events
   end
 
+  # Fails every read with the client's `:answer`, counting its calls in the
+  # process dictionary, as `DegradedAggregateProvider` does.
+  defmodule FailingProvider do
+    @spec list_events(map(), keyword()) :: term()
+    def list_events(client, _opts) do
+      Process.put(:failing_provider_calls, calls() + 1)
+      client.answer
+    end
+
+    @spec calls() :: non_neg_integer()
+    def calls, do: Process.get(:failing_provider_calls, 0)
+
+    @spec convert_events([map()]) :: [map()]
+    def convert_events(events), do: events
+  end
+
   # Simulates a Google/Outlook provider whose own multi-calendar fetch
   # hard-failed on one selected calendar while another one succeeded, so the
   # `Outcome` carries the succeeded calendar's private event content
@@ -367,6 +383,39 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
       assert RefusedByBreakerProvider.calls() == 1
     end
 
+    # Each read of a server that hangs holds the visitor for the whole read
+    # budget, and no other range would be answered either.
+    for {name, answer, reason} <- [
+          {"timeout", {:error, :timeout}, :timeout},
+          {"timeout with a message", {:error, :timeout, "timed out"}, {:timeout, "timed out"}},
+          {"network error", {:error, :network_error, "refused"}, {:network_error, "refused"}},
+          {"unauthorised", {:error, :unauthorized, "no"}, {:unauthorized, "no"}},
+          {"not found", {:error, :not_found, "gone"}, {:not_found, "gone"}},
+          {"rate limited", {:error, :rate_limited, "wait"}, {:rate_limited, "wait"}},
+          {"response too large", {:error, :response_too_large, "big"},
+           {:response_too_large, "big"}},
+          {"HTTP 403", {:error, {:http_error, 403}}, {:http_error, 403}},
+          {"HTTP 429", {:error, {:http_error, 429, "wait"}}, {:http_error, 429, "wait"}}
+        ] do
+      test "reads once when no other range would do better: #{name}" do
+        assert read_failing(unquote(Macro.escape(answer))) ==
+                 {{:error, unquote(Macro.escape(reason)), "/cal/failing"}, 1}
+      end
+    end
+
+    for {name, answer} <- [
+          server_error: {:error, :server_error, "Server error"},
+          service_unavailable: {:error, :service_unavailable},
+          malformed_response: {:error, :malformed_response, "Not XML"},
+          http_500: {:error, {:http_error, 500, "boom"}},
+          unknown: {:error, :something_new}
+        ] do
+      test "tries the wide range when the query may be at fault: #{name}" do
+        assert {{:error, _reason, "/cal/failing"}, 2} =
+                 read_failing(unquote(Macro.escape(answer)))
+      end
+    end
+
     test "passes a partial outcome through without logging it again" do
       adapter_client = %{
         provider_type: :fake,
@@ -599,5 +648,22 @@ defmodule Tymeslot.Integrations.Calendar.EventsReadTest do
                ~U[2024-01-04 09:45:00Z]
              ]
     end
+  end
+
+  defp read_failing(answer) do
+    adapter_client = %{
+      provider_type: :fake,
+      provider_module: FailingProvider,
+      client: %{calendar_path: "/cal/failing", answer: answer}
+    }
+
+    result =
+      EventsRead.fetch_events_with_fallback(
+        adapter_client,
+        DateTime.add(@base_time, -3600, :second),
+        DateTime.add(@base_time, 3600, :second)
+      )
+
+    {result, FailingProvider.calls()}
   end
 end
