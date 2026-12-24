@@ -9,6 +9,11 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   the participant here rather than from the job args. Every copy uses the
   poll host's sending identity, frozen once per execution and never persisted
   in the job or copied from a recipient's settings.
+
+  An email that asks for votes (an invitation, a voting link, news of added
+  times) is dropped once voting has closed, as nobody can answer it any more.
+  A receipt, an update to the host and a cancellation report what has happened
+  and are sent after the deadline too.
   """
 
   require Logger
@@ -42,6 +47,8 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   @no_username "host has no username"
   @poll_gone "poll not found"
   @poll_closed "poll not open"
+  # Still open for the host to decide, but its deadline has passed.
+  @voting_closed "poll voting closed"
   # Scheduled for a deadline the host has since moved or removed.
   @stale_deadline "poll deadline changed"
   # An unconfirmed participant pruned before their email went out.
@@ -70,6 +77,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         @no_username,
         @poll_gone,
         @poll_closed,
+        @voting_closed,
         @participant_gone,
         @host_gone,
         @host_leaving,
@@ -80,27 +88,48 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   @spec handle_participant_link(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_participant_link(%{"participant_id" => participant_id}) do
-    with_participant(participant_id, "poll participant link", &PollParticipantLink.render/3)
+    with_voter(participant_id, "poll participant link", &PollParticipantLink.render/3)
   end
 
   @doc "Emails an invitee their invitation with their personal voting link."
   @spec handle_invitation(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_invitation(%{"participant_id" => participant_id}) do
-    with_participant(participant_id, "poll invitation", &PollInvitation.render/3)
+    with_voter(participant_id, "poll invitation", &PollInvitation.render/3)
   end
 
   @doc "Emails a newly confirmed participant the receipt for their responses."
   @spec handle_vote_receipt(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_vote_receipt(%{"participant_id" => participant_id}) do
-    with_participant(participant_id, "poll vote receipt", &PollVoteReceipt.render/3)
+    with_participant(participant_id, "poll vote receipt", fn poll, participant ->
+      deliver_to_participant(poll, participant, "poll vote receipt", &PollVoteReceipt.render/3)
+    end)
   end
 
-  # Loads the participant with their poll, and renders and sends `render`'s
-  # email with their personal link while the poll is open and its host has a
-  # public page to link to.
-  defp with_participant(participant_id, action, render) do
+  # An email that asks its recipient to vote, so only while they still can.
+  defp with_voter(participant_id, action, render) do
+    with_participant(participant_id, action, fn poll, participant ->
+      while_voting(poll, action, &deliver_to_participant(&1, participant, action, render))
+    end)
+  end
+
+  defp while_voting(poll, action, fun) do
+    if PollSchema.voting_open?(poll) do
+      fun.(poll)
+    else
+      Logger.info("Skipping poll email: voting has closed",
+        email_action: action,
+        poll_id: poll.id
+      )
+
+      {:discard, @voting_closed}
+    end
+  end
+
+  # Loads the participant with their poll, and runs `fun` with both while the
+  # poll is open.
+  defp with_participant(participant_id, action, fun) do
     case PollParticipantQueries.get_with_poll(participant_id) do
       nil ->
         Logger.info("Skipping poll email — participant no longer exists",
@@ -111,9 +140,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         {:discard, @participant_gone}
 
       %{poll: %{status: :open} = poll} = participant ->
-        with_host_staying(poll, action, fn poll ->
-          deliver_to_participant(poll, participant, action, render)
-        end)
+        with_host_staying(poll, action, &fun.(&1, participant))
 
       %{poll: poll} ->
         Logger.info("Skipping poll email — poll is not open",
@@ -126,6 +153,8 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
     end
   end
 
+  # `render`'s email with the participant's personal link, while the host has a
+  # public page to link to.
   defp deliver_to_participant(poll, participant, action, render) do
     case host_username(poll) do
       nil ->
@@ -273,7 +302,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
   def handle_new_times(%{"poll_id" => poll_id, "slot_ids" => slot_ids}, job_id) do
     with_open_poll(poll_id, "poll new times", fn poll ->
       with_host_staying(poll, "poll new times", fn poll ->
-        send_new_times(poll, slot_ids, job_id)
+        while_voting(poll, "poll new times", &send_new_times(&1, slot_ids, job_id))
       end)
     end)
   end

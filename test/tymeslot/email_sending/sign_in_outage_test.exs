@@ -3,7 +3,8 @@ defmodule Tymeslot.EmailSending.SignInOutageTest do
   A booking's confirmation job of an organiser whose connected account needs a
   new access token while the provider gives none: during an outage of its token
   endpoint, while it refuses this deployment's OAuth app, and once the organiser
-  has withdrawn their access.
+  has withdrawn their access; and what becomes of it when the booking is
+  cancelled or over by the time the provider gives one again.
   """
 
   use Tymeslot.DataCase, async: true
@@ -12,12 +13,17 @@ defmodule Tymeslot.EmailSending.SignInOutageTest do
   @moduletag :emails
   @moduletag :integration
 
+  import Ecto.Query, only: [from: 2]
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.EmailSendingTestHelpers
   import Tymeslot.Test.OAuthProviderStub, only: [stub_provider: 1]
+  import Tymeslot.TestMocks, only: [setup_calendar_mocks: 0]
 
+  alias Ecto.Changeset
+  alias Oban.Job
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Emails.EmailService
   alias Tymeslot.Workers.EmailWorker
 
@@ -75,6 +81,43 @@ defmodule Tymeslot.EmailSending.SignInOutageTest do
     assert Repo.reload!(context.identity).last_error == "reconnect_required"
   end
 
+  describe "a booking that changed while its confirmation waited" do
+    setup context do
+      stub_token_endpoint(401, %{"error" => "invalid_client"})
+      waited_seconds(context.job, 3)
+      :ok
+    end
+
+    test "is not confirmed once cancelled; the cancellation goes out instead", context do
+      setup_calendar_mocks()
+      assert {:ok, %{status: :cancelled}} = Cancel.execute(context.meeting, caller: :organizer)
+      issue_tokens()
+
+      Oban.drain_queue(queue: :emails, with_scheduled: true)
+
+      # One copy each, of the cancellation.
+      assert_told_once(context.meeting)
+      assert %{state: "discarded"} = Repo.reload!(context.job)
+
+      assert [%{state: "completed"}] =
+               Repo.all(from(j in Job, where: j.args["action"] == "send_cancellation_emails"))
+    end
+
+    test "is not confirmed once it is over", context do
+      ended_at = DateTime.add(DateTime.utc_now(:second), -1, :hour)
+
+      context.meeting
+      |> Changeset.change(start_time: DateTime.add(ended_at, -1, :hour), end_time: ended_at)
+      |> Repo.update!()
+
+      issue_tokens()
+
+      Oban.drain_queue(queue: :emails, with_scheduled: true)
+      refute_received {:accepted, _recipient}
+      assert %{state: "discarded"} = Repo.reload!(context.job)
+    end
+  end
+
   # How long the job waits over its next `runs` runs, each of which must end in
   # a wait.
   defp waited_seconds(job, runs) do
@@ -86,7 +129,23 @@ defmodule Tymeslot.EmailSending.SignInOutageTest do
 
   defp assert_sent_once_tokens_are_issued(%{meeting: meeting, job: job}) do
     refute_received {:accepted, _recipient}
+    issue_tokens()
 
+    assert %{snoozed: 0, failure: 0, discard: 0} = run_job()
+    assert %{state: "completed", attempt: 1, errors: []} = Repo.reload!(job)
+
+    assert_told_once(meeting)
+
+    # The organiser is told; the booking's own emails never leave from the platform.
+    assert_received {:email, %{subject: "Your booking emails are not being sent"}}
+    refute_received {:email, _platform_email}
+  end
+
+  defp assert_told_once(meeting) do
+    assert Enum.sort(recipients()) == Enum.sort([meeting.organizer_email, meeting.attendee_email])
+  end
+
+  defp issue_tokens do
     stub_provider(%{
       @token_path => %{
         "access_token" => "fresh-access-token",
@@ -95,15 +154,6 @@ defmodule Tymeslot.EmailSending.SignInOutageTest do
       },
       @send_path => accept_and_report(self())
     })
-
-    assert %{snoozed: 0, failure: 0, discard: 0} = run_job()
-    assert %{state: "completed", attempt: 1, errors: []} = Repo.reload!(job)
-
-    assert Enum.sort(recipients()) == Enum.sort([meeting.organizer_email, meeting.attendee_email])
-
-    # The organiser is told; the booking's own emails never leave from the platform.
-    assert_received {:email, %{subject: "Your booking emails are not being sent"}}
-    refute_received {:email, _platform_email}
   end
 
   defp stub_token_endpoint(status, body) do

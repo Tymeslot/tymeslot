@@ -43,6 +43,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Notifications.Email.MeetingEmails
   alias Tymeslot.Notifications.GuestNotifications
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
@@ -107,7 +108,7 @@ defmodule Tymeslot.Notifications.Email.VideoLinkEmails do
     cond do
       not MeetingState.confirmed?(meeting) -> @not_confirmed
       MeetingState.slot_void?(meeting) -> @slot_void
-      not DateTime.after?(meeting.end_time, Clock.utc_now()) -> @meeting_over
+      not Relevance.relevant?(Relevance.meeting_end(meeting)) -> @meeting_over
       is_nil(meeting.meeting_url) -> @room_gone
       true -> nil
     end

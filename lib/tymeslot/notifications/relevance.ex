@@ -2,15 +2,18 @@ defmodule Tymeslot.Notifications.Relevance do
   @moduledoc """
   When each time-bound notification stops mattering.
 
-  Most notifications are owed however late they run: they record that
-  somebody acted. A few exist only to prompt or inform somebody before a
-  moment (a reminder before the meeting, a nudge before an approval
-  deadline, word that a request expired),
-  and delivered after it they are noise. A sweep catching up on old rows, a
-  restored backup or a long outage would otherwise send them all at once.
+  Some notifications are owed however late they run: they record that
+  somebody acted. Others serve only until a moment (a reminder before the
+  meeting, a nudge before an approval deadline, a confirmation or a
+  cancellation while the meeting's time is not over, word that a request
+  expired), and delivered after it they are noise. A sweep catching up on old
+  rows, a restored backup or a long outage would otherwise send them all at
+  once.
 
   The moment travels with the job as `"relevant_until"`: email jobs are
-  checked by `Tymeslot.Notifications.EmailActions.relevant?/2` when they run. Slack
+  checked by `Tymeslot.Notifications.EmailActions.relevant?/2` when they run. A
+  moment that can move while the job waits is read from the meeting as the
+  email's handler runs instead. Slack
   and Telegram messages are checked as they are fanned out
   (`Tymeslot.Notifications.ChannelFanout`): their deliveries retry for
   seconds, not days, so the lateness that matters is upstream, a sweep or a
@@ -19,6 +22,7 @@ defmodule Tymeslot.Notifications.Relevance do
   late one is still the truth. `nil` means owed however late.
   """
 
+  alias Tymeslot.Clock
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.EventTypes
 
@@ -33,6 +37,7 @@ defmodule Tymeslot.Notifications.Relevance do
 
   @doc "Whether a notification relevant until `moment` is still worth sending at `now`."
   @spec relevant?(DateTime.t() | nil, DateTime.t()) :: boolean()
+  def relevant?(moment, now \\ Clock.utc_now())
   def relevant?(nil, %DateTime{}), do: true
   def relevant?(%DateTime{} = moment, %DateTime{} = now), do: DateTime.compare(now, moment) != :gt
 
@@ -49,6 +54,27 @@ defmodule Tymeslot.Notifications.Relevance do
   @doc "A reminder, or anything else about the meeting itself: its start."
   @spec meeting_start(map()) :: DateTime.t() | nil
   def meeting_start(%{start_time: start}), do: start
+
+  @doc """
+  An email that a meeting is taking place, with its details or its link: its
+  end, since somebody who missed the start can still join.
+  """
+  @spec meeting_end(map()) :: DateTime.t()
+  def meeting_end(%{end_time: end_time}), do: end_time
+
+  @doc """
+  The news that a meeting, or a seat on it, is cancelled: the end of its time,
+  after which nobody can turn up for it. When the host had asked for a new
+  time, the attendee was still to pick one, so it is owed until that request's
+  deadline if that is later.
+  """
+  @spec cancellation(map()) :: DateTime.t()
+  def cancellation(meeting) do
+    case MeetingState.reschedule_request_deadline(meeting) do
+      %DateTime{} = deadline -> Enum.max([deadline, meeting_end(meeting)], DateTime)
+      nil -> meeting_end(meeting)
+    end
+  end
 
   @doc """
   A reschedule request, asking the attendee to pick a new time: its deadline

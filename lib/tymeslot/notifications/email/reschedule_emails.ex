@@ -10,8 +10,11 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
       since the meeting row no longer has it, so the emails can show both;
     * a booking whose new time the host has just approved after a reschedule
       sent it back into the approval gate (no `"original"`): the time it
-      moved from is gone by then, so these notices carry the new time alone,
-      and only the guests who had been invited are written to.
+      moved from is gone by then, so these notices carry the new time alone.
+
+  A notice also stands in for a confirmation that had not gone out when the
+  booking moved, and records it as sent: it says all the confirmation would,
+  which must not follow it.
 
   Each copy is claimed on the job (`DeliveryClaims`), as for a cancellation:
   the organiser's and the attendee's (`ParticipantLegs`) and each guest's,
@@ -28,6 +31,7 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Meetings.HostManaged
+  alias Tymeslot.Meetings.MeetingDeliveryQueries
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
@@ -140,10 +144,11 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   end
 
   defp organizer_copy(meeting, service, content) do
-    service.send_reschedule_email_to_organizer(
-      content.organizer_email,
+    content.organizer_email
+    |> service.send_reschedule_email_to_organizer(
       AppointmentBuilder.organizer_copy(content, meeting)
     )
+    |> tap(&mark_confirmed(meeting, :organizer, &1))
   end
 
   # A meeting the host manages (confirmed from a poll) has no booker: the
@@ -152,8 +157,16 @@ defmodule Tymeslot.Notifications.Email.RescheduleEmails do
   defp attendee_copy(meeting, service, content) do
     if HostManaged.managed?(meeting),
       do: {:ok, :skipped},
-      else: service.send_reschedule_email_to_attendee(content.attendee_email, content)
+      else:
+        content.attendee_email
+        |> service.send_reschedule_email_to_attendee(content)
+        |> tap(&mark_confirmed(meeting, :attendee, &1))
   end
+
+  defp mark_confirmed(meeting, recipient, {:ok, _result}),
+    do: MeetingDeliveryQueries.mark_email_sent(meeting, recipient)
+
+  defp mark_confirmed(_meeting, _recipient, _failure), do: :ok
 
   defp content(meeting, nil), do: AppointmentBuilder.for_reapproval(meeting)
 

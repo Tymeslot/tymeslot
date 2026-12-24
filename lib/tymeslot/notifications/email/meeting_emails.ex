@@ -24,14 +24,17 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
   alias Tymeslot.Notifications.Email.GroupMeetingEmails
   alias Tymeslot.Notifications.Email.GuestEmails
   alias Tymeslot.Notifications.Email.Handler
+  alias Tymeslot.Notifications.Relevance
 
   @behaviour Handler
 
-  # The meeting is gone, started, cancelled, moved or asked to move since the
-  # email was scheduled.
+  # The meeting is gone, started, over, cancelled, moved, sent back for
+  # approval or asked to move since the email was scheduled.
   @meeting_started "Meeting already started"
+  @meeting_over "Meeting already over"
   @meeting_cancelled "Meeting cancelled"
   @meeting_gone "Meeting not found"
+  @not_confirmed "Meeting not confirmed"
   @reminder_overtaken "Reminder was for a time the meeting has moved from"
   @reschedule_requested "Reschedule requested"
 
@@ -40,16 +43,47 @@ defmodule Tymeslot.Notifications.Email.MeetingEmails do
     do:
       reason in [
         @meeting_started,
+        @meeting_over,
         @meeting_cancelled,
         @meeting_gone,
+        @not_confirmed,
         @reminder_overtaken,
         @reschedule_requested
       ]
 
+  @doc """
+  Confirms the booking to its organiser, its booker and its guests, unless it
+  has stopped standing since: cancelled, sent back to the host for approval, or
+  its attendee asked for a new time, of which each has its own email. A booking
+  that is over is not confirmed either; one under way still is, as its email
+  carries the link to join.
+  """
   @spec handle_confirmation_emails(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
   def handle_confirmation_emails(%{"meeting_id" => meeting_id}) do
-    with_meeting(meeting_id, "confirmation emails", &send_confirmation_emails/1)
+    with_meeting(meeting_id, "confirmation emails", fn meeting ->
+      case confirmation_overtaken(meeting) do
+        nil ->
+          send_confirmation_emails(meeting)
+
+        reason ->
+          Logger.info("Skipping confirmation emails overtaken by events",
+            meeting_id: meeting_id,
+            reason: reason
+          )
+
+          {:discard, reason}
+      end
+    end)
+  end
+
+  defp confirmation_overtaken(meeting) do
+    cond do
+      MeetingState.slot_void?(meeting) -> slot_void_reason(meeting)
+      not MeetingState.confirmed?(meeting) -> @not_confirmed
+      not Relevance.relevant?(Relevance.meeting_end(meeting)) -> @meeting_over
+      true -> nil
+    end
   end
 
   @spec handle_reminder_emails(%{String.t() => term()}) ::

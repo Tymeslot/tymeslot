@@ -15,10 +15,9 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     * **Rescheduled into the approval gate**: no email yet, since nobody has
       agreed to the new time; the answers were reset with the move all the
       same. Once the host approves the new time (`notify_reapproved/4`, from
-      the same job), the guests who had been invited get the reschedule
-      email. A request that was never approved has guests who were never
-      invited; the confirmation that follows its approval invites them as
-      usual.
+      the same job), every guest gets the reschedule email. A request that was
+      never approved has guests who were never invited; the confirmation that
+      follows its approval invites them as usual.
     * **Cancelled, declined or expired** (`notify_cancelled/3`): every guest gets
       a cancellation email, but only for a booking that was ever confirmed. A
       request that was never approved never invited anyone.
@@ -28,6 +27,11 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   email is rendered from their own participant's view of the meeting
   (`with_inviter_details/4`): that participant's language, timezone and seat
   calendar entry, not the slot row's.
+
+  A reschedule email also counts as the invitation of a guest who had not had
+  one, because the booking moved before its confirmation could go out: it
+  carries the same RSVP links and calendar entry, and stamps the guest as
+  invited, so reminders reach them and no confirmation follows it.
 
   Guest emails never fail the booking change that triggered them, nor undo the
   host's and booker's emails. A failed send is logged and, for the reschedule
@@ -82,11 +86,12 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   end
 
   @doc """
-  Sends the reschedule email to the guests who had been invited, once the host
-  approves a booking that a reschedule sent back into the approval gate.
+  Sends every guest the reschedule email, once the host approves a booking that
+  a reschedule sent back into the approval gate.
 
-  Only a booking that was confirmed before has invited guests, so for a first
-  approval this sends nothing and the confirmation invites the guests instead.
+  Only for a booking that was confirmed before: on a first approval the
+  confirmation invites the guests instead
+  (`Tymeslot.Notifications.Orchestrator.send_reapproval_notifications/1`).
   The previous time is no longer known at this point, so `details` (the
   booking's payload) states the new time without it; `build` builds it for a
   guest's own view, as in `notify_rescheduled/4`. `once` wraps each guest's
@@ -101,7 +106,6 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   def notify_reapproved(%{id: meeting_id} = meeting, details, build, once) do
     meeting_id
     |> GuestQueries.list_live_for_meeting()
-    |> Enum.reject(&is_nil(&1.confirmation_sent_at))
     |> send_reschedules(meeting, details, build, once)
   end
 
@@ -110,10 +114,17 @@ defmodule Tymeslot.Notifications.GuestNotifications do
     |> with_inviter_details(meeting, details, build)
     |> send_to_guests(meeting.id, "reschedule", fn guest, details ->
       once.("reschedule:guest:#{guest.id}", fn ->
-        Config.email_service_module().send_guest_reschedule(guest.email, details)
+        guest.email
+        |> Config.email_service_module().send_guest_reschedule(details)
+        |> tap(&stamp_invited(guest, &1))
       end)
     end)
   end
+
+  defp stamp_invited(%{confirmation_sent_at: nil} = guest, {:ok, _result}),
+    do: GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+
+  defp stamp_invited(_guest, _result), do: :ok
 
   @doc """
   Sends each guest the cancellation email, for a booking that was confirmed at

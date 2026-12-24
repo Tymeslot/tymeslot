@@ -5,6 +5,7 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   a booking.
   """
 
+  alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler.Helpers
   alias Tymeslot.Emails.Templates.CalendarSyncError
   alias Tymeslot.Workers.EmailWorker
@@ -29,6 +30,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   being cached when it runs, except the notes of an Exchange event, which it
   reads from the server where `event_notes` says
   (`Tymeslot.Meetings.AttendeeNotifications.ExchangeNotes.source/1`).
+
+  An email held back until a single event is over is dropped. One about an
+  event that is over already as it is scheduled is sent: its organiser asked
+  for that.
   """
   @spec schedule_calendar_invitation(map()) :: :ok | {:error, term()}
   def schedule_calendar_invitation(params) do
@@ -55,7 +60,8 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
       "method" => Atom.to_string(method),
       "sequence" => sequence,
       "event_series" => Map.get(params, :series, false),
-      "event_removed" => Map.get(params, :removed, false)
+      "event_removed" => Map.get(params, :removed, false),
+      "relevant_until" => params |> event_over_at() |> still_ahead() |> Helpers.relevant_until()
     }
     |> Map.merge(notes_source_args(params))
     |> EmailWorker.new(
@@ -190,6 +196,35 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
     |> Helpers.insert(meeting_id: meeting_id)
     |> Helpers.ok()
   end
+
+  # When the last of what the email is about is over; `nil` for a series, or an
+  # email that changes other entries as well, whose end is not known here.
+  defp event_over_at(%{series: true}), do: nil
+  defp event_over_at(%{event_recurrence_rule: rule}) when is_binary(rule), do: nil
+  defp event_over_at(%{other_entries: [_entry | _rest]}), do: nil
+
+  # The end date is exclusive, and the last place on earth to reach it does so
+  # twelve hours after UTC.
+  defp event_over_at(%{all_day: true, event_end_date: end_date}) when is_binary(end_date) do
+    case Date.from_iso8601(end_date) do
+      {:ok, date} -> DateTime.new!(date, ~T[12:00:00])
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp event_over_at(%{event_end_at: end_at}) when is_binary(end_at) do
+    case DateTime.from_iso8601(end_at) do
+      {:ok, moment, _offset} -> moment
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp event_over_at(_params), do: nil
+
+  defp still_ahead(nil), do: nil
+
+  defp still_ahead(moment),
+    do: if(DateTime.after?(moment, Clock.utc_now()), do: moment, else: nil)
 
   defp snapshot_args(%{event: %{} = event, series: series}) when series in [:following, :all],
     do: %{"event" => event, "series" => Atom.to_string(series)}

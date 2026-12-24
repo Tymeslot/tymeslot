@@ -353,6 +353,33 @@ defmodule Tymeslot.Notifications.GuestNotificationsTest do
       run_reschedule_emails()
     end
 
+    test "a booking sent back before its confirmation went out is announced once, by the notice" do
+      meeting = insert(:meeting, held(%{first_announced_at: DateTime.utc_now(:second)}))
+      {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["new@example.com"])
+      confirmation = %{"meeting_id" => meeting.id}
+
+      assert {:discard, "Meeting not confirmed" = reason} =
+               EmailHandlers.execute_email_action("send_confirmation_emails", confirmation)
+
+      assert EmailHandlers.expected_discard?(reason)
+
+      for fun <- [:send_reschedule_email_to_organizer, :send_reschedule_email_to_attendee] do
+        expect(EmailServiceMock, fun, fn _email, _details -> {:ok, :sent} end)
+      end
+
+      expect(EmailServiceMock, :send_guest_reschedule, fn "new@example.com", details ->
+        assert details.guest_accept_url
+        {:ok, :sent}
+      end)
+
+      assert {:ok, _confirmed} = Approval.approve(meeting)
+      run_reschedule_emails()
+
+      # Told, so reminded like the others, and not sent a confirmation on top.
+      assert [_guest] = GuestQueries.list_for_reminder(meeting.id, 1, "hours")
+      assert :ok = EmailHandlers.execute_email_action("send_confirmation_emails", confirmation)
+    end
+
     test "approving a first request leaves its guests to the confirmation invitation" do
       meeting = insert(:meeting, held(%{first_announced_at: nil}))
       {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["new@example.com"])
