@@ -3,7 +3,7 @@ defmodule Tymeslot.Integrations.Stripe.CheckoutSessions do
   Stripe `CheckoutSessions` calls; return shape and options are described in
   `Tymeslot.Integrations.Stripe`.
 
-  Operations, as named in telemetry and test stubs: `create_checkout_session`, `retrieve_checkout_session`, `expire_checkout_session`.
+  Operations, as named in telemetry and test stubs: `create_checkout_session`, `retrieve_checkout_session`, `list_checkout_sessions`, `expire_checkout_session`.
   """
 
   alias Tymeslot.Integrations.Stripe.Client
@@ -27,6 +27,14 @@ defmodule Tymeslot.Integrations.Stripe.CheckoutSessions do
     Client.run(
       Request.new(:retrieve_checkout_session, :get, ["checkout", "sessions", id], %{}, opts)
     )
+  end
+
+  @doc """
+  Lists Checkout sessions (GET /v1/checkout/sessions), such as the one behind a `subscription`; `Pagination` walks all pages.
+  """
+  @spec list(map() | keyword(), keyword()) :: Client.result()
+  def list(params, opts \\ []) do
+    Client.run(Request.new(:list_checkout_sessions, :get, ["checkout", "sessions"], params, opts))
   end
 
   @doc """
