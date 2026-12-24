@@ -176,6 +176,30 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
     assert has_element?(lv, "#calendar-toast", "Removed ada@example.com.")
   end
 
+  test "a guest invited, removed and invited again is emailed each time", %{lv: lv} do
+    invite(lv, "grace@example.com")
+    await_provider_update(lv)
+
+    lv
+    |> element(~s|#calendar-panel-guests button[phx-value-email="grace@example.com"]|)
+    |> render_click()
+
+    lv |> element("#calendar-remove-guest-confirm") |> render_click()
+    await_provider_update(lv)
+
+    invite(lv, "grace@example.com")
+    await_provider_update(lv)
+
+    sent =
+      [worker: EmailWorker, args: %{"attendee_email" => "grace@example.com"}]
+      |> all_enqueued()
+      |> Enum.sort_by(& &1.id)
+
+    assert Enum.map(sent, & &1.args["method"]) == ["request", "cancel", "request"]
+    assert [first, second, third] = Enum.map(sent, & &1.args["sequence"])
+    assert first < second and second < third
+  end
+
   # A live group booking is drawn as the booking, never as its calendar copy,
   # so the copy (and the seat lock that guards it) is out of reach here; the
   # lock itself is covered in `EditGuardTest`.

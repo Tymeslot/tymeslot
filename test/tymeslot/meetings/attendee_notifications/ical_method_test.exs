@@ -14,12 +14,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.IcalMethodTest do
     assert IcalMethod.for(:event_updated, current_sequence: 3) == {:request, 4}
   end
 
-  test "attendees_added → REQUEST, sequence unchanged" do
-    assert IcalMethod.for(:attendees_added, current_sequence: 3) == {:request, 3}
+  test "attendees_added → REQUEST, sequence + 1" do
+    assert IcalMethod.for(:attendees_added, current_sequence: 3) == {:request, 4}
   end
 
-  test "attendees_removed → CANCEL, sequence unchanged" do
-    assert IcalMethod.for(:attendees_removed, current_sequence: 3) == {:cancel, 3}
+  test "attendees_removed → CANCEL, sequence + 1" do
+    assert IcalMethod.for(:attendees_removed, current_sequence: 3) == {:cancel, 4}
   end
 
   test "event_deleted → CANCEL, sequence + 1" do

@@ -6,6 +6,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntriesTest do
 
   import Tymeslot.Factory
 
+  alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
 
@@ -115,6 +116,52 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntriesTest do
 
       assert SeriesEntries.forget_stale(@cutoff) == 0
       assert [%{uid: "first", sent_sequence: 4}] = SeriesEntries.recorded(series)
+    end
+
+    test "forgets a single event once it is over and gone from the cache", %{
+      integration: integration
+    } do
+      start = ~U[2025-06-03 09:30:00.000000Z]
+
+      event =
+        insert(:provider_calendar_event,
+          calendar_integration: integration,
+          provider: "google",
+          uid: "one-off",
+          start_at: start,
+          end_at: DateTime.add(start, 1, :hour)
+        )
+
+      SeriesEntries.record(event, [entry("one-off", start, 2)])
+      written_long_ago()
+
+      assert SeriesEntries.forget_stale(@cutoff) == 0
+      assert SeriesEntries.sent_sequence(event, "one-off") == 2
+
+      Repo.delete!(event)
+      assert SeriesEntries.forget_stale(@cutoff) == 1
+    end
+
+    test "keeps an Exchange item's record when a sync gives it its iCalendar UID" do
+      exchange = insert(:calendar_integration, provider: "exchange")
+      start = ~U[2025-06-03 09:30:00.000000Z]
+
+      stand_in =
+        insert(:provider_calendar_event,
+          calendar_integration: exchange,
+          provider: "exchange",
+          uid: "item-1",
+          provider_event_id: "item-1",
+          start_at: start,
+          end_at: DateTime.add(start, 1, :hour)
+        )
+
+      SeriesEntries.record(stand_in, [entry("item-1", start, 2)])
+      written_long_ago()
+      synced = stand_in |> Changeset.change(uid: "ical-1") |> Repo.update!()
+
+      assert SeriesEntries.sent_sequence(synced, "item-1") == 2
+      assert SeriesEntries.forget_stale(@cutoff) == 0
     end
 
     test "matches a CalDAV series by its resource" do

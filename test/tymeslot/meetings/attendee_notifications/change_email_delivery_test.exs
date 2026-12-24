@@ -25,8 +25,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeEmailDeliveryTest do
   import Tymeslot.Factory
   import Tymeslot.Test.AttendeeEmailDelivery
 
+  alias Ecto.Changeset
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
+  alias Tymeslot.SendingBudgetHelpers
   alias Tymeslot.Workers.EmailWorker
 
   setup do
@@ -310,6 +313,137 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.ChangeEmailDeliveryTest do
       refute email.text_body =~ "You're Invited"
       assert email.text_body =~ "If the event is still in your calendar, you can delete it there."
       assert calendar_attachment(email).data =~ "STATUS:CANCELLED"
+    end
+  end
+
+  # Each change is delivered before the next is made, as when the host takes
+  # minutes over them. A guest's calendar keeps the message with the highest
+  # SEQUENCE, so the last one sent must carry it.
+  describe "a guest added and removed in quick succession" do
+    setup %{integration: integration} do
+      without =
+        insert_timed_event(integration,
+          uid: "standup",
+          summary: "Standup",
+          start_at: ~U[2026-11-03 09:30:00.000000Z],
+          end_at: ~U[2026-11-03 09:45:00.000000Z],
+          attendees: [%{"email" => "ana@example.com"}]
+        )
+
+      with_ben = %{
+        without
+        | attendees: [%{"email" => "ana@example.com"}, %{"email" => "ben@example.com"}]
+      }
+
+      %{without: without, with_ben: with_ben}
+    end
+
+    test "added, removed and added again ends on an invitation", ctx do
+      sent = [
+        change_guests(ctx.without, ctx.with_ben, ctx.user),
+        change_guests(ctx.with_ben, ctx.without, ctx.user),
+        change_guests(ctx.without, ctx.with_ben, ctx.user)
+      ]
+
+      assert Enum.map(sent, & &1.status) == ["CONFIRMED", "CANCELLED", "CONFIRMED"]
+      assert rising?(sent)
+    end
+
+    test "removed, added and removed again ends on a cancellation", ctx do
+      sent = [
+        change_guests(ctx.with_ben, ctx.without, ctx.user),
+        change_guests(ctx.without, ctx.with_ben, ctx.user),
+        change_guests(ctx.with_ben, ctx.without, ctx.user)
+      ]
+
+      assert Enum.map(sent, & &1.status) == ["CANCELLED", "CONFIRMED", "CANCELLED"]
+      assert rising?(sent)
+    end
+
+    test "removed, added and then the event deleted ends on a cancellation", ctx do
+      removed = change_guests(ctx.with_ben, ctx.without, ctx.user)
+      added = change_guests(ctx.without, ctx.with_ben, ctx.user)
+
+      assert {:ok, :sent} =
+               AttendeeNotifications.event_deleted_confirm(
+                 ctx.with_ben,
+                 ctx.user.id,
+                 :occurrence
+               )
+
+      deleted = drained_for("ben@example.com")
+
+      assert Enum.map([removed, added, deleted], & &1.status) == [
+               "CANCELLED",
+               "CONFIRMED",
+               "CANCELLED"
+             ]
+
+      assert rising?([removed, added, deleted])
+    end
+
+    test "the next update of the event goes out above what each guest was sent", ctx do
+      change_guests(ctx.with_ben, ctx.without, ctx.user)
+      invited = change_guests(ctx.without, ctx.with_ben, ctx.user)
+
+      moved =
+        ctx.without
+        |> Changeset.change(
+          attendees: ctx.with_ben.attendees,
+          start_at: ~U[2026-11-03 10:30:00.000000Z],
+          end_at: ~U[2026-11-03 10:45:00.000000Z]
+        )
+        |> Repo.update!()
+
+      moved |> Repo.preload(:calendar_integration) |> SendingBudgetHelpers.invited_guests!()
+
+      assert :ok =
+               perform_job(Worker, %{
+                 "event_id" => moved.id,
+                 "kind" => "provider_calendar_event",
+                 "action" => "update"
+               })
+
+      assert rising?([invited, drained_for("ben@example.com")])
+    end
+
+    # Tells the guests of the change the way an accepted write does, delivers
+    # what that queued, and answers what Ben was sent.
+    defp change_guests(before, now, user) do
+      AttendeeNotifications.membership_changed(before, now, user.id)
+      drained_for("ben@example.com")
+    end
+
+    defp drained_for(address) do
+      assert %{failure: 0} = Oban.drain_queue(queue: :emails)
+
+      assert [email] = Enum.filter(received_emails(), &(&1.to == [{"", address}]))
+      ics = calendar_attachment(email).data
+
+      %{
+        status: ics_value(ics, "STATUS"),
+        sequence: ics |> ics_value("SEQUENCE") |> String.to_integer()
+      }
+    end
+
+    defp received_emails(received \\ []) do
+      receive do
+        {:email, email} -> received_emails([email | received])
+      after
+        0 -> Enum.reverse(received)
+      end
+    end
+
+    defp ics_value(ics, name) do
+      case Regex.run(~r/^#{name}:(.+?)\r?$/m, ics, capture: :all_but_first) do
+        [value] -> value
+        nil -> nil
+      end
+    end
+
+    defp rising?(sent) do
+      sequences = Enum.map(sent, & &1.sequence)
+      sequences == sequences |> Enum.uniq() |> Enum.sort()
     end
   end
 

@@ -2,6 +2,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.IcalMethod do
   @moduledoc """
   Single source of truth for the iCalendar METHOD and SEQUENCE used for each
   attendee-notification action. See the design spec for the full table.
+
+  `current_sequence` is the highest SEQUENCE any guest was last sent for the
+  entry. Every action after the first invitation goes out above it, a change
+  of who attends included: RFC 5546 has each CANCEL raise the SEQUENCE
+  (section 2.1.4) and a client keep the message with the highest one (section
+  2.1.5), so a guest removed and invited again must be sent a higher number
+  each time to end on the message that holds.
   """
 
   @type action ::
@@ -15,7 +22,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.IcalMethod do
   @spec for(action, current_sequence: non_neg_integer) :: {method, non_neg_integer}
   def for(:event_created, current_sequence: _n), do: {:request, 0}
   def for(:event_updated, current_sequence: n), do: {:request, n + 1}
-  def for(:attendees_added, current_sequence: n), do: {:request, n}
-  def for(:attendees_removed, current_sequence: n), do: {:cancel, n}
+  def for(:attendees_added, current_sequence: n), do: {:request, n + 1}
+  def for(:attendees_removed, current_sequence: n), do: {:cancel, n + 1}
   def for(:event_deleted, current_sequence: n), do: {:cancel, n + 1}
 end

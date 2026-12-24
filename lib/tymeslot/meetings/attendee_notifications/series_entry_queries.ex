@@ -1,7 +1,8 @@
 defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   @moduledoc """
   Data access for `attendee_series_entries`: the entries attendee emails put
-  in guests' calendars for each recurring series.
+  in guests' calendars for each recurring series, and for each single event,
+  which is a "series" of its own here (`event:<id>`).
   """
   import Ecto.Query
 
@@ -124,7 +125,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   # A cached row of the series the `:entry` row belongs to, as
   # `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1` addresses it: by its
   # master, which a master's own row carries as its provider id, or by its
-  # CalDAV resource. Matching an unrelated row only keeps a record longer.
+  # CalDAV resource; or of the single event it was recorded for, by its uid or
+  # Exchange item id. Matching an unrelated row only keeps a record longer.
   defp cached_occurrences do
     from(c in ProviderCalendarEventSchema,
       where:
@@ -132,7 +134,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
           (fragment("'master:' || ?", c.recurring_event_id) == parent_as(:entry).series_address or
              fragment("'master:' || ?", c.provider_event_id) == parent_as(:entry).series_address or
              fragment("'resource:' || ?", c.provider_event_id) ==
-               parent_as(:entry).series_address),
+               parent_as(:entry).series_address or
+             fragment("'event:' || ?", c.uid) == parent_as(:entry).series_address or
+             fragment("'event:' || ?", c.provider_event_id) == parent_as(:entry).series_address),
       select: 1
     )
   end

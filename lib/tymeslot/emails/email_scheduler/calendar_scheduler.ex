@@ -40,6 +40,10 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   An email held back until a single event is over is dropped. One about an
   event that is over already as it is scheduled is sent: its organiser asked
   for that.
+
+  Not unique: the callers schedule once per change of an event or of who
+  attends it, and a guest added, removed and added again within minutes is
+  owed all three emails, the last of which says whether they attend.
   """
   @spec schedule_calendar_invitation(map()) :: :ok | {:error, term()}
   def schedule_calendar_invitation(params) do
@@ -70,15 +74,7 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
       "relevant_until" => params |> event_over_at() |> still_ahead() |> Helpers.relevant_until()
     }
     |> Map.merge(notes_source_args(params))
-    |> EmailWorker.new(
-      queue: :emails,
-      priority: 0,
-      unique: [
-        period: 300,
-        fields: [:args, :queue],
-        keys: [:action, :attendee_email, :event_uid, :method]
-      ]
-    )
+    |> EmailWorker.new(queue: :emails, priority: 0)
     |> Helpers.insert(user_id: params.user_id, event_uid: params.event_uid)
     |> Helpers.ok()
   end

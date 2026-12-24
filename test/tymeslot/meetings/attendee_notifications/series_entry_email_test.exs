@@ -329,7 +329,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
       assert entry_sequences(email) == [{"series-g_20261110T093000Z", 2}]
     end
 
-    test "a guest added after the edit is invited at the revision the guests hold, " <>
+    test "a guest added after the edit is invited above the revision the guests hold, " <>
            "and the next update goes out above that",
          %{user: user, integration: integration} do
       # The occurrence was emailed about on its own twice.
@@ -373,13 +373,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryEmailTest do
 
       [invitation] = deliver_all("send_calendar_invitation")
       assert [{"series-g_20261110T093000Z", invited}] = entry_sequences(invitation)
-      assert invited == held
+      assert invited > held
       clear_jobs()
 
       email = run_update_to_delivery(moved(Repo.reload!(synced)))
 
       assert [{"series-g_20261110T093000Z", sequence}] = entry_sequences(email)
-      assert sequence > held
+      assert sequence > invited
     end
   end
 

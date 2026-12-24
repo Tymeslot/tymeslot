@@ -291,7 +291,7 @@ defmodule Tymeslot.Workers.EmailWorkerNotificationSchedulingTest do
       Map.fetch!(job.args, "relevant_until")
     end
 
-    test "prevents duplicate jobs within 5 minute window" do
+    test "schedules one job for every change, however soon after the last" do
       user = insert(:user)
 
       params = %{
@@ -312,7 +312,7 @@ defmodule Tymeslot.Workers.EmailWorkerNotificationSchedulingTest do
           args: %{"action" => "send_calendar_invitation", "event_uid" => "uid-abc-123"}
         )
 
-      assert length(jobs) == 1
+      assert length(jobs) == 2
     end
   end
 end

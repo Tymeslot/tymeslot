@@ -263,10 +263,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   defp cancelled_entries(_scope, _event, _sequence), do: []
 
-  # The revision the guest holds for `event`'s entry `ical_uid`: the
-  # event's own, or the one an email recorded for it when higher. A write to
-  # the whole series brings the event's row back at revision 0, while the
-  # guest keeps what it was last sent.
+  # The highest revision a guest was sent for `event`'s entry `ical_uid`:
+  # the event's own, or the one an email recorded for it when higher. A
+  # change of who attends advances the record alone, and a write to the whole
+  # series brings the event's row back at revision 0, while the guest keeps
+  # what it was last sent.
   @doc false
   @spec sent_sequence(event, String.t()) :: non_neg_integer()
   def sent_sequence(event, ical_uid),
@@ -484,12 +485,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
         attendees
         |> schedule_each(event, timing, ical_uid, method, sequence, extra)
         |> tap(fn
-          :ok when method == :request ->
+          :ok ->
             SeriesEntries.record(event, [
               event |> SeriesIdentity.timing() |> Map.merge(%{uid: ical_uid, sequence: sequence})
             ])
 
-          _cancel_or_failed ->
+          _failed ->
             :ok
         end)
 

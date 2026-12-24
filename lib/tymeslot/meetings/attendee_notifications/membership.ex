@@ -87,8 +87,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
 
   defp send_notice([], _event, _owner_user_id, _change, _charge), do: {:ok, :noop}
 
-  # Sent above the revision the guests already on the entry hold, which a
-  # write to the whole series leaves above the event's own.
+  # Sent above every revision a guest was sent for the entry
+  # (`AttendeeNotifications.sent_sequence/2`), so that a guest removed and
+  # invited again, or the other way round, ends on the later email.
   defp send_notice(recipients, event, owner_user_id, change, charge) do
     {method, sequence} =
       IcalMethod.for(change,
