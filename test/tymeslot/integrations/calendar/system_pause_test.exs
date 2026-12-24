@@ -299,6 +299,39 @@ defmodule Tymeslot.Integrations.Calendar.SystemPauseTest do
       assert Calendar.booking_page_health(ctx.user.id) == :no_calendar
     end
 
+    test "closes it without a read of the calendars still running", ctx do
+      insert(:calendar_integration,
+        user: ctx.user,
+        provider: "caldav",
+        base_url: "https://dav.example.com",
+        calendar_paths: ["/cal/running/"],
+        calendar_list: [%{id: "/cal/running/", path: "/cal/running/", selected: true}]
+      )
+
+      test_pid = self()
+
+      serve(fn path ->
+        send(test_pid, {:read, path})
+        nil
+      end)
+
+      read = fn ->
+        EventFetcher.get_events_for_range_fresh(ctx.user.id, ctx.date, Date.add(ctx.date, 1))
+      end
+
+      assert {:ok, []} = read.()
+      assert_received {:read, "/cal/running/"}
+
+      insert(:calendar_integration,
+        user: ctx.user,
+        provider: "caldav",
+        paused_by_system_at: DateTime.utc_now(:second)
+      )
+
+      assert {:error, :some_calendars_unavailable} = read.()
+      refute_received {:read, _path}
+    end
+
     test "frees the times when it is deleted", ctx do
       paused = pause(ctx.user, insert(:calendar_integration, user: ctx.user, provider: "caldav"))
 

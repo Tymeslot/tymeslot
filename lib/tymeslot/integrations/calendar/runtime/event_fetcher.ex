@@ -75,19 +75,38 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
     start_datetime = to_utc_datetime(start_date, ~T[00:00:00])
     end_datetime = to_utc_datetime(end_date, ~T[23:59:59])
 
-    # Fetch events from all configured calendars
-    {all_clients, unreadable_ids} = ClientManager.availability_sources(user_id)
+    case ClientManager.availability_sources(user_id) do
+      {clients, []} ->
+        clients
+        |> read_all(start_datetime, end_datetime)
+        |> resolve_availability_fetch(user_id)
 
-    all_clients
-    |> read_all(start_datetime, end_datetime)
-    |> resolve_availability_fetch(unreadable_ids, user_id)
+      {clients, unreadable_ids} ->
+        refuse_unread(clients, unreadable_ids, user_id)
+    end
+  end
+
+  # An integration whose credentials no longer decrypt, or that the system
+  # paused, counts as a calendar that could not be read, which refuses the
+  # whole answer (see `resolve_availability_fetch/2`). Nothing the other
+  # calendars hold would change that, so they are not asked.
+  defp refuse_unread(clients, unreadable_ids, user_id) do
+    Logger.warning("A calendar cannot be read, so availability is unknown; reading none",
+      user_id: user_id,
+      unreadable_integration_ids: unreadable_ids,
+      unread_client_count: length(clients)
+    )
+
+    if clients == [],
+      do: {:error, :all_calendars_unavailable},
+      else: {:error, :some_calendars_unavailable}
   end
 
   # Fetches events from each calendar in parallel. Each calendar runs unlinked
   # and is timed out individually via `async_stream_nolink/on_timeout:
   # :kill_task`, so one slow calendar can't discard every other calendar's
   # already-fetched result: it surfaces as a normal failed entry that
-  # `resolve_availability_fetch/3` classifies, and the coalesced fetch does
+  # `resolve_availability_fetch/2` classifies, and the coalesced fetch does
   # not die with `{:error, :timeout}`.
   #
   # Streams over indices, not over the clients themselves. A crashing task
@@ -121,19 +140,12 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventFetcher do
   # a partial `{:ok, _}` is indistinguishable from a complete one. The actual
   # "an unread calendar is not an empty calendar" policy lives once in
   # `FetchAggregate`; this function only classifies raw results and logs the
-  # outcome for this call site. An integration whose credentials no longer
-  # decrypt, or that the system paused, was never fetched, and counts as a
-  # calendar that could not be read.
-  defp resolve_availability_fetch(results, unreadable_ids, user_id) do
-    unreadable =
-      Enum.map(unreadable_ids, &{:error, :integration_unreadable, {:integration, &1}})
-
-    client_count = length(results) + length(unreadable)
-
-    (results ++ unreadable)
+  # outcome for this call site.
+  defp resolve_availability_fetch(results, user_id) do
+    results
     |> FetchAggregate.collect(&classify_fetch_result/1, user_id: user_id)
     |> FetchAggregate.require_complete()
-    |> log_and_dedupe_availability(user_id, client_count)
+    |> log_and_dedupe_availability(user_id, length(results))
   end
 
   # `fetch_events_from_client/1` fails with the 3-tuple `{:error, reason, path}`

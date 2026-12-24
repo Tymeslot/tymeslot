@@ -97,7 +97,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.MultiCalendarFetch do
   # hard failure whose busy time we simply don't know (timeout, auth error,
   # network error, killed task). This module does not apply fail-closed
   # policy itself (see `collect_events/2` below); that is reserved for the
-  # outermost availability boundary, `EventQueries.resolve_availability_fetch/3`.
+  # outermost availability boundary, `EventFetcher.resolve_availability_fetch/2`.
   defp classify_calendar_result({{:ok, {:ok, events}}, _calendar}), do: {:ok, events}
   defp classify_calendar_result({{:ok, {:error, :not_found, _message}}, _calendar}), do: :absent
 
