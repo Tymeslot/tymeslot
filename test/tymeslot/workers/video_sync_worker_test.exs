@@ -12,6 +12,7 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
 
   import Mox
   import Tymeslot.MeetingTestHelpers
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 2]
 
   alias Ecto.Changeset
   alias Ecto.UUID
@@ -507,18 +508,21 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       |> Repo.update!()
 
       for action <- ["update", "delete"] do
-        assert {:snooze, seconds} =
-                 perform_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => action})
+        # Recorded on the job, so the job has to exist.
+        job =
+          persisted_job(VideoSyncWorker, %{"meeting_id" => meeting.id, "action" => action})
 
+        assert {:snooze, seconds} = VideoSyncWorker.perform(job)
         assert seconds in 300..360
       end
 
-      assert {:error, :oauth_client_rejected} =
+      # The refusal itself is recorded where it is met; the job given up on is
+      # worded apart from it, so that it is recorded too.
+      assert {:error, "Video provider still refuses the app after the maximum wait"} =
                perform_job(
                  VideoSyncWorker,
                  %{"meeting_id" => meeting.id, "action" => "update"},
-                 attempt: 12,
-                 max_attempts: 20
+                 meta: %{"operator_waits" => 11, "snoozed" => 11}
                )
 
       refute Repo.reload!(integration).needs_reauth
@@ -536,6 +540,10 @@ defmodule Tymeslot.Workers.VideoSyncWorkerTest do
       args = %{"meeting_id" => meeting.id, "action" => "delete"}
 
       assert {:snooze, _seconds} = perform_job(VideoSyncWorker, args)
+
+      # A long wait for the operator took none of that budget.
+      waited = %{"operator_waits" => 11, "snoozed" => 11}
+      assert {:snooze, _seconds} = perform_job(VideoSyncWorker, args, meta: waited)
 
       assert {:discard, reason} =
                perform_job(VideoSyncWorker, args, meta: %{"snoozed" => 9})

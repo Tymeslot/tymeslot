@@ -15,6 +15,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
 
   import Tymeslot.AdminAlertsCaptureHelpers
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.WorkerTestHelpers, only: [persisted_job: 3]
 
   alias Swoosh.Email
   alias Tymeslot.Infrastructure.CircuitBreaker
@@ -211,11 +212,11 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     test "waits longer than a day for the operator, then fails the job" do
       waits =
         0..99
-        |> Stream.map(fn snoozed ->
+        |> Stream.map(fn waited ->
           TransactionalEmailDelivery.handle_failure(
             :oauth_client_rejected,
             "",
-            job(%{"snoozed" => snoozed})
+            stored_job(%{"operator_waits" => waited, "snoozed" => waited})
           )
         end)
         |> Enum.take_while(&match?({:snooze, _seconds}, &1))
@@ -226,10 +227,29 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
                TransactionalEmailDelivery.handle_failure(
                  :oauth_client_rejected,
                  "",
-                 job(%{"snoozed" => length(waits)})
+                 stored_job(%{"operator_waits" => length(waits)})
                )
 
       assert reason =~ "OAuth app still refused"
+    end
+
+    test "uses up none of the patience meant for the provider, nor the other way round" do
+      waited = job(%{"operator_waits" => 11, "snoozed" => 11})
+
+      assert {:snooze, 60} =
+               TransactionalEmailDelivery.handle_failure(:rate_limited, "", waited)
+
+      assert {:snooze, _seconds} =
+               TransactionalEmailDelivery.handle_failure(:circuit_open, "", waited)
+
+      assert {:snooze, seconds} =
+               TransactionalEmailDelivery.handle_failure(
+                 :oauth_client_rejected,
+                 "",
+                 stored_job(%{"snoozed" => 11})
+               )
+
+      assert seconds in 300..360
     end
   end
 
@@ -282,13 +302,12 @@ defmodule Tymeslot.Workers.TransactionalEmailDeliveryTest do
     end
   end
 
-  # The outcome for a stored job carrying `meta`.
-  defp wait_for_slot(meta) do
-    job =
-      %{"action" => "send_no_password_to_reset", "user_id" => 1}
-      |> EmailWorker.new(meta: meta)
-      |> Oban.insert!()
+  defp wait_for_slot(meta),
+    do: TransactionalEmailDelivery.handle_failure(:no_free_slot, "", stored_job(meta))
 
-    TransactionalEmailDelivery.handle_failure(:no_free_slot, "", %{job | attempt: 1})
+  # Waits for a slot and for the operator are recorded on the job.
+  defp stored_job(meta) do
+    args = %{"action" => "send_no_password_to_reset", "user_id" => 1}
+    persisted_job(EmailWorker, args, meta: meta)
   end
 end

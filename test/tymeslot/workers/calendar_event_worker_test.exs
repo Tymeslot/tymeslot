@@ -4,6 +4,7 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
   @moduletag :workers
 
   use Oban.Testing, repo: Tymeslot.Repo
+  import ExUnit.CaptureLog
   import Mox
   import Tymeslot.Factory
   import Tymeslot.WorkerTestHelpers
@@ -133,13 +134,17 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
       end)
 
       waits =
-        for attempt <- [1, 5] do
-          assert {:snooze, seconds} =
-                   perform_job(
-                     CalendarEventWorker,
-                     %{"action" => "create", "meeting_id" => meeting.id},
-                     attempt: attempt
-                   )
+        for waited <- [0, 4] do
+          # Recorded on the job, so the job has to exist.
+          job =
+            persisted_job(
+              CalendarEventWorker,
+              %{"action" => "create", "meeting_id" => meeting.id},
+              meta: %{"operator_waits" => waited, "snoozed" => waited + 11},
+              unique: false
+            )
+
+          assert {:snooze, seconds} = CalendarEventWorker.perform(job)
 
           seconds
         end
@@ -148,6 +153,55 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
       assert first in 300..360
       assert fifth in 4800..4860
       refute_enqueued(worker: EmailWorker)
+    end
+
+    test "tells the owner once the wait for the operator and the attempts are spent" do
+      meeting = insert(:meeting)
+      args = %{"action" => "create", "meeting_id" => meeting.id}
+      waited = %{"operator_waits" => 11, "snoozed" => 11}
+
+      stub(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, :oauth_client_rejected}
+      end)
+
+      assert {:error, reason} =
+               perform_job(CalendarEventWorker, args, attempt: 4, max_attempts: 5, meta: waited)
+
+      refute_enqueued(worker: EmailWorker)
+
+      # The refusal is recorded where it is met, so a job failing with it is
+      # not; the booking given up on has to be.
+      log =
+        capture_log(fn ->
+          assert {:error, ^reason} =
+                   perform_job(CalendarEventWorker, args,
+                     attempt: 5,
+                     max_attempts: 5,
+                     meta: waited
+                   )
+        end)
+
+      assert log =~ "JobDiscardedError"
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_calendar_sync_error", "meeting_id" => meeting.id}
+      )
+    end
+
+    test "a server's outage after a long wait for the operator is still waited out" do
+      meeting = insert(:meeting)
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _user_id ->
+        {:error, :circuit_open}
+      end)
+
+      assert {:snooze, _seconds} =
+               perform_job(
+                 CalendarEventWorker,
+                 %{"action" => "create", "meeting_id" => meeting.id},
+                 meta: %{"operator_waits" => 11, "snoozed" => 11}
+               )
     end
 
     test "discards on unauthorized" do

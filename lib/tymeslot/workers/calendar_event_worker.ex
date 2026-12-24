@@ -103,11 +103,26 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
   defp run(action, meeting_id, job, attempt) do
     action
     |> run_unbounded(meeting_id, job, attempt)
-    |> SnoozePolicy.bound(job,
+    |> bound_wait(job)
+    |> tap(&notify_if_create_abandoned(&1, action, meeting_id, job))
+  end
+
+  # Every write to this provider is refused until the operator fixes the OAuth
+  # app, which takes longer than the bound above allows a server. The refusal
+  # itself was reported where it was met; the booking given up on is reported
+  # as one a server never recovered for.
+  defp bound_wait(:wait_for_operator, job) do
+    case SnoozePolicy.wait_for_operator(job) do
+      {:snooze, _seconds} = snooze -> snooze
+      :exhausted -> {:error, @recovery_exhausted}
+    end
+  end
+
+  defp bound_wait(result, job) do
+    SnoozePolicy.bound(result, job,
       max_snoozes: @max_recovery_snoozes,
       reason: @recovery_exhausted
     )
-    |> tap(&notify_if_create_abandoned(&1, action, meeting_id, job))
   end
 
   defp notify_if_create_abandoned(
@@ -422,14 +437,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
     {:snooze, 600}
   end
 
-  # Every write to this provider is refused until the operator fixes the OAuth
-  # app. `run/4` bounds the wait like any other.
-  defp handle_error_result(:oauth_client_rejected = reason, job) do
-    case SnoozePolicy.wait_for_operator(SnoozePolicy.executions(job)) do
-      {:snooze, _seconds} = snooze -> snooze
-      :exhausted -> {:error, reason}
-    end
-  end
+  defp handle_error_result(:oauth_client_rejected, _job), do: :wait_for_operator
 
   defp handle_error_result(:connection_failed, _job) do
     # Network issues - use longer backoff

@@ -23,11 +23,12 @@ defmodule Tymeslot.WorkerTestHelpers do
 
   Calling the worker's `perform/1` twice with the returned job is how a test
   simulates a rescue: the same job, run again after its first run finished
-  its side effect but before Oban recorded the outcome.
+  its side effect but before Oban recorded the outcome. `opts` are the
+  worker's `new/2` options, such as the `:meta` of a job that has waited.
   """
-  @spec persisted_job(module(), map()) :: Oban.Job.t()
-  def persisted_job(worker, args) do
-    {:ok, job} = args |> worker.new() |> Oban.insert()
+  @spec persisted_job(module(), map(), keyword()) :: Oban.Job.t()
+  def persisted_job(worker, args, opts \\ []) do
+    {:ok, job} = args |> worker.new(opts) |> Oban.insert()
     %{job | attempt: 1}
   end
 

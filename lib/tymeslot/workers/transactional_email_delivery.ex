@@ -19,8 +19,9 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   A provider that refuses this deployment's OAuth app sends for no connected
   account until the operator replaces its secret, which takes a person and
   easily a night. The email waits for that as calendar and video work does
-  (`SnoozePolicy.wait_for_operator/1`), rather than being lost to a failure
-  neither the owner nor their guests can do anything about.
+  (`SnoozePolicy.wait_for_operator/1`, which counts those waits apart too),
+  rather than being lost to a failure neither the owner nor their guests can do
+  anything about.
 
   An owner whose sending slots (`Tymeslot.EmailSending.Connections`) are all
   taken is the ordinary state of a large group meeting's emails, not a failure:
@@ -157,13 +158,14 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   @doc """
   Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban
   outcome for it: snooze past a provider-side "come back later" signal, until
-  the operator has fixed a refused OAuth app or until the owner has a free sending slot, discard a permanently rejected
-  recipient, or fall back to an ordinary retry. `failure_message` is only used
-  for that last, generic case; `metadata` is logged.
+  the operator has fixed a refused OAuth app or until the owner has a free
+  sending slot, discard a permanently rejected recipient, or fall back to an
+  ordinary retry. `failure_message` is only used for that last, generic case;
+  `metadata` is logged.
 
   `job` bounds the snooze loops by how often it has run
-  (`SnoozePolicy.executions/1`), waits for a slot excepted: those have a bound
-  of their own, and are recorded on the job here.
+  (`SnoozePolicy.executions/1`), waits for the operator and for a slot excepted:
+  those have bounds of their own, and are recorded on the job.
   """
   @spec handle_failure(term(), String.t(), Oban.Job.t(), keyword()) :: failure()
   def handle_failure(reason, failure_message, job, metadata \\ [])
@@ -197,10 +199,7 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   end
 
   def handle_failure(:oauth_client_rejected, _failure_message, job, metadata) do
-    executions = provider_executions(job)
-    metadata = Keyword.put(metadata, :executions, executions)
-
-    case SnoozePolicy.wait_for_operator(executions) do
+    case SnoozePolicy.wait_for_operator(job) do
       {:snooze, snooze_seconds} ->
         Logger.warning(
           "OAuth app refused by the provider, email waits for the operator to fix it",
