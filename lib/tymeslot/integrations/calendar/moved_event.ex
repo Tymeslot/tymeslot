@@ -7,8 +7,9 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   moved it to another of their calendars. Outlook gives it another id there, so
   it is looked for by its iCalendar UID (`Outlook.BookedEvent`). Google keeps
   its id, by which the other calendars are asked (`Google.BookedEvent`), and a
-  CalDAV server the UID the booking gave it (`CalDAV.BookedEvent`). Any other
-  provider's answer is taken as it is.
+  CalDAV server the UID the booking gave it (`CalDAV.BookedEvent`).
+  Exchange gives it another id, too, and is asked by its iCalendar UID
+  (`Exchange.BookedEvent`). Any other provider's answer is taken as it is.
   """
 
   alias Tymeslot.Clock
@@ -16,6 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Exchange.BookedEvent, as: ExchangeBookedEvent
   alias Tymeslot.Integrations.Calendar.Google.BookedEvent, as: GoogleBookedEvent
   alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
@@ -57,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
       nil ->
         :gone
 
-      %{provider: provider} = integration when provider in ["outlook", "google"] ->
+      %{provider: provider} = integration when provider in ["outlook", "google", "exchange"] ->
         # An event Tymeslot has no id for was never known to be written.
         if event_id in [nil, ""],
           do: :gone,
@@ -81,6 +83,23 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   end
 
   defp locate_by_id("google", integration, meeting), do: locate_in_google(integration, meeting)
+
+  # The booking may have a new time since the item was written, which is then
+  # not where the search begins, but is still within all that it covers.
+  defp locate_by_id("exchange", integration, %{provider_event_id: event_id} = meeting) do
+    ref = %{
+      provider_event_id: event_id,
+      ical_uid: known_uid(integration, meeting, event_id),
+      start: meeting.start_time,
+      calendar_integration_id: integration.id
+    }
+
+    ExchangeBookedEvent.locate(
+      integration,
+      ref,
+      meeting.calendar_path || Defaults.booking_calendar_id(integration)
+    )
+  end
 
   defp answer({:ok, {_raw, :in_place}}, _ref), do: :in_place
   defp answer({:ok, {%{"id" => id}, {:moved, calendar_id}}}, _ref), do: {:moved, id, calendar_id}

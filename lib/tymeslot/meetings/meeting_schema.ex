@@ -344,7 +344,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     field(:calendar_sync_status_dismissed_at, :utc_datetime)
     field(:provider_event_id, :string)
     # The iCalendar UID of that event, by which it is found once the provider
-    # gives it another id (Outlook does when it moves to another calendar).
+    # gives it another id (Outlook and Exchange do when it is moved to another
+    # calendar).
     # nil where the provider reported none, and for one written before it was kept.
     field(:provider_event_ical_uid, :string)
     # The identifier of the event Tymeslot itself deleted, while the meeting

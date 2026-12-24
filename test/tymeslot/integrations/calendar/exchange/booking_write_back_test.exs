@@ -97,7 +97,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
 
     assert :ok = CalendarEventSync.create(meeting.id, 1)
 
-    body = sent_body()
+    body = sent_create()
     assert body =~ "<m:CreateItem"
     assert body =~ "<t:Subject>Intro call</t:Subject>"
     assert body =~ "<t:Start>2026-10-05T09:00:00Z</t:Start>"
@@ -192,7 +192,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   test "a reschedule updates the item the create returned", %{meeting: meeting} do
     capture_bodies(create_response())
     assert :ok = CalendarEventSync.create(meeting.id, 1)
-    sent_body()
+    sent_create()
 
     {:ok, created} = MeetingQueries.get_meeting(meeting.id)
 
@@ -217,7 +217,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   test "a cancellation removes the item, and a vanished one is not an error", %{meeting: meeting} do
     capture_bodies(create_response())
     assert :ok = CalendarEventSync.create(meeting.id, 1)
-    sent_body()
+    sent_create()
 
     # The deletion only runs once the meeting no longer expects an event, which
     # is what cancelling it establishes.
@@ -277,6 +277,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
 
   defp sent_body do
     assert_received {:request_body, body}
+    body
+  end
+
+  # The UID the server gave the item is read back after the create.
+  defp sent_create do
+    body = sent_body()
+    assert sent_body() =~ "<m:GetItem"
     body
   end
 

@@ -104,7 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   A written item is addressed afterwards by the **item id the server assigned**,
   never by a uid Tymeslot chose: EWS ignores a `t:UID` sent on create. So
   `create_event/2` answers a `CreatedEvent` carrying that id as its
-  `provider_event_id` and no iCalendar uid at all, which
+  `provider_event_id` and no `uid`, which
   `Meetings.CalendarEventSync` persists as the meeting's `provider_event_id`
   and hands back to `update_event/3` and `delete_event/3`.
 
@@ -123,6 +123,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
+  alias Tymeslot.Integrations.Calendar.Exchange.BookedEvent
   alias Tymeslot.Integrations.Calendar.Exchange.BookingFolder
   alias Tymeslot.Integrations.Calendar.Exchange.BusyIntervals
   alias Tymeslot.Integrations.Calendar.Exchange.Client
@@ -494,6 +495,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   update addresses the item by; Exchange has no iCalendar uid to answer with,
   so the `CreatedEvent` carries no `uid`. Its `calendar_id` is the folder
   written to: the one `event_data[:calendar_id]` names, or the booking folder.
+  A booking's, which is written under a `:creation_key`, carries the UID the
+  server gave the item as its `ical_uid` (`Exchange.BookedEvent`).
   """
   @impl Tymeslot.Integrations.Calendar.Provider
   def create_event(client, event_data) do
@@ -502,7 +505,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
     with {:ok, item_id} <-
            KeyedCreate.create_item(config, Writes.from_event_data(event_data), folder) do
-      {:ok, CreatedEvent.provider_minted(item_id, calendar_id: to_string(folder))}
+      {:ok,
+       CreatedEvent.provider_minted(item_id,
+         calendar_id: to_string(folder),
+         ical_uid: if(event_data[:creation_key], do: BookedEvent.ical_uid(config, item_id))
+       )}
     end
   end
 
