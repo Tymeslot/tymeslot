@@ -22,6 +22,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
+  alias Tymeslot.Integrations.Shared.Providers.Families
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Meetings.MeetingSchema
@@ -257,34 +258,59 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   @doc """
-  Flags the integration a booking's calendar writes go to for reconnection,
-  after the provider refused one of them as unauthorised: a Google connection
-  granted only read access, or any other grant that no longer covers writing
-  events. Retrying the write cannot help, and the owner would otherwise never
-  hear that bookings are missing from their calendar.
+  Settles a booking write the calendar refused as unauthorised, and returns
+  the reason the write failed with, which decides whether it is retried.
 
-  The owner is emailed once per flag (`ReauthHandling.flag_and_notify/4`), so
-  every booking refused while the integration awaits reconnection adds no
-  further mail. Flagging also takes the integration out of booking, so later
-  bookings go to another working calendar when there is one. Best-effort:
-  returns `:ok` whatever the outcome, and logs a flag that could not be
-  recorded.
+  `:unauthorized` when only the owner can help: Google or Outlook refused it
+  for a grant that does not cover writing events (a connection granted only
+  read access, say). Retrying cannot help, and the owner would otherwise never
+  hear that bookings are missing from their calendar, so the integration the
+  write went to is flagged for reconnection. The owner is emailed once per
+  flag (`ReauthHandling.flag_and_notify/4`), so every booking refused while
+  the integration awaits reconnection adds no further mail. Flagging also
+  takes the integration out of booking, so later bookings go to another
+  working calendar when there is one. Best-effort: a flag that could not be
+  recorded is logged.
+
+  `:login_refused` when the calendar signs in with a password
+  (`Families.password_login?/1`). Its server may accept the same login
+  minutes later, so the write is worth retrying, and it neither flags the
+  integration nor counts towards flagging it: its retries fit into one short
+  outage. The sync worker, which reads with the same password, decides
+  whether the login is gone (`Tymeslot.Workers.PasswordRejection`).
   """
-  @spec flag_write_unauthorized(MeetingSchema.t()) :: :ok
-  def flag_write_unauthorized(%MeetingSchema{} = meeting) do
+  @spec settle_refused_write(MeetingSchema.t()) :: :unauthorized | :login_refused
+  def settle_refused_write(%MeetingSchema{} = meeting) do
     case BookingIntegrationResolver.resolve(meeting) do
       %CalendarIntegrationSchema{} = integration ->
-        :calendar
-        |> ReauthHandling.flag_and_notify(
-          integration,
-          @write_unauthorized_message,
-          :write_unauthorized
-        )
-        |> log_write_unauthorized_flag(integration)
+        if integration.provider |> ProviderConfig.family_of() |> Families.password_login?(),
+          do: login_refused(integration),
+          else: flag_write_unauthorized(integration)
 
       _none ->
-        :ok
+        :unauthorized
     end
+  end
+
+  defp login_refused(integration) do
+    Logger.warning("Calendar server refused the login of a booking write; will retry",
+      calendar_integration_id: integration.id,
+      provider: integration.provider
+    )
+
+    :login_refused
+  end
+
+  defp flag_write_unauthorized(integration) do
+    :calendar
+    |> ReauthHandling.flag_and_notify(
+      integration,
+      @write_unauthorized_message,
+      :write_unauthorized
+    )
+    |> log_write_unauthorized_flag(integration)
+
+    :unauthorized
   end
 
   defp log_write_unauthorized_flag({:ok, _flagged}, integration) do

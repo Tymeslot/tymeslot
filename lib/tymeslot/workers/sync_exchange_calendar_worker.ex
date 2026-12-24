@@ -7,13 +7,18 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
 
   ## Failure handling
 
-  A 401 or 403 means the stored password no longer works or the account may
-  not read the mailbox, which no amount of retrying fixes: the integration is
-  flagged for reconnection and the job discarded. A 5xx is discarded too; the
-  retry that matters is the next scheduled cycle, not three attempts inside a
-  minute, and exhausting them raises a permanent-failure alert about an outage
-  no operator here can fix. The vocabulary is CalDAV's throughout, because
-  `Exchange.Client` answers in it.
+  A 401 or 403 means the stored password no longer works, the account may not
+  read the mailbox, or the server has briefly lost its sign-in backend (a
+  restarting domain controller, a locked account). The job is discarded, and
+  the integration is flagged for reconnection only once the rejection has
+  lasted a few cycles (`Tymeslot.Workers.PasswordRejection`). A 5xx is
+  discarded too; the retry that matters is the next scheduled cycle, not three
+  attempts inside a minute, and exhausting them raises a permanent-failure
+  alert about an outage no operator here can fix. The vocabulary is CalDAV's
+  throughout, because `Exchange.Client` answers in it.
+
+  An integration without a mailbox address is flagged at once: no server was
+  asked, and no later cycle can find one.
 
   `:circuit_open` is that host's breaker refusing the read because the server
   has already been failing (see `Exchange.Client`). No request was sent, so
@@ -52,6 +57,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import Tymeslot.Workers.PasswordRejection, only: [is_rejection: 1]
+
   # An open breaker or a rate limit is waited out with a snooze, which from
   # Oban 2.24 costs no attempt; without a bound a provider that never
   # recovers would keep this job snoozing for ever, with no alert.
@@ -67,6 +74,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.PasswordRejection
   alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SyncRequest
 
@@ -83,6 +91,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   # owner's server configuration.
   @integration_gone "Integration not found"
   @credentials_rejected "Exchange server rejected credentials — reauthentication required"
+  @credentials_rejected_unconfirmed "Exchange server rejected credentials; retrying next sync before reauth"
   @no_mailbox "Exchange integration has no addressable mailbox"
   @server_refused "Exchange server refused the sync request"
   @server_error "Exchange server returned a server error; the next scheduled sync will retry"
@@ -93,6 +102,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     reason in [
       @integration_gone,
       @credentials_rejected,
+      @credentials_rejected_unconfirmed,
       @no_mailbox,
       @server_error,
       @too_large
@@ -115,10 +125,17 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
 
   @impl Oban.Worker
   def perform(%Oban.Job{} = job) do
-    CalendarSyncJob.run(job, &(&1 |> SyncCycle.run() |> handle_result(&1)),
+    CalendarSyncJob.run(job, &sync/1,
       max_snoozes: @max_unavailable_snoozes,
       exhausted_reason: "Exchange server did not recover within the maximum wait"
     )
+  end
+
+  defp sync(integration) do
+    integration
+    |> SyncCycle.run()
+    |> tap(&PasswordRejection.break_streak(integration, &1))
+    |> handle_result(integration)
   end
 
   # --- Outcomes ---
@@ -126,20 +143,17 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   defp handle_result(:ok, _integration), do: :ok
 
   # The server rejected the stored credentials, or will not let this account
-  # read the mailbox. Retrying re-sends the same rejected credentials.
-  defp handle_result({:error, reason}, integration) when reason in [:unauthorized, :forbidden] do
-    Logger.warning("Exchange sync unauthorised; flagging for reconnection",
-      calendar_integration_id: integration.id
-    )
-
-    ReauthOutcome.flag_for_reconnection(
-      integration,
-      dgettext_noop(
-        "integrations_calendar",
-        "The Exchange server rejected the stored credentials. Please reconnect the integration."
-      ),
-      @credentials_rejected,
-      :rejected_credentials
+  # read the mailbox. The streak of rejected cycles decides whether that is
+  # believed yet.
+  defp handle_result({:error, reason}, integration) when is_rejection(reason) do
+    PasswordRejection.settle(integration,
+      message:
+        dgettext_noop(
+          "integrations_calendar",
+          "The Exchange server rejected the stored credentials. Please reconnect the integration."
+        ),
+      confirmed: @credentials_rejected,
+      unconfirmed: @credentials_rejected_unconfirmed
     )
   end
 

@@ -35,7 +35,9 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   # A repeat rule the provider has no pattern for, or one it would move onto
   # days the organiser never chose, is refused the same way every time, as is
-  # a request the provider declined outright.
+  # a request the provider declined outright. `:unauthorized` here is a grant
+  # that does not cover the write; a password server's refused login is
+  # `:login_refused`, which the next sync may find accepted again.
   @non_queueable_errors [
                           :unauthorized,
                           :not_found,

@@ -13,6 +13,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   """
 
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
@@ -26,10 +27,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.ExchangeCase
   alias Tymeslot.Integrations.Calendar.CalendarEntry
+  alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
   alias Tymeslot.Meetings.CalendarEventSync
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
   @folder_id "AAAAAHWP+wXiGGhNkiDQ+d65ZYgBAAEAAAA="
@@ -106,6 +110,31 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     # instead, every later update would address an item EWS never issued.
     assert reloaded.provider_event_id == @item_id
     assert reloaded.calendar_integration_id == integration.id
+  end
+
+  # A domain controller restarting refuses a login it accepts a minute later.
+  # The booking still reaches the mailbox, and the mailbox stays a booking
+  # target without its owner reconnecting anything.
+  test "a booking whose login is refused once is written by the retry", %{
+    integration: integration,
+    meeting: meeting
+  } do
+    ReqTest.stub(:tymeslot_http, fn conn -> Conn.resp(conn, 401, "Unauthorized") end)
+
+    job = %{"action" => "create", "meeting_id" => meeting.id}
+    assert {:error, :login_refused} = perform_job(CalendarEventWorker, job, attempt: 1)
+
+    refute_enqueued(worker: EmailWorker)
+    refute Repo.reload!(integration).needs_reauth
+    assert %{id: target} = BookingIntegrationResolver.resolve(meeting.organizer_user_id)
+    assert target == integration.id
+
+    capture_bodies(create_response())
+    assert :ok = perform_job(CalendarEventWorker, job, attempt: 2)
+
+    assert sent_body() =~ "<m:CreateItem"
+    {:ok, reloaded} = MeetingQueries.get_meeting(meeting.id)
+    assert reloaded.provider_event_id == @item_id
   end
 
   test "a reschedule updates the item the create returned", %{meeting: meeting} do

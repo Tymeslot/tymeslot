@@ -47,6 +47,27 @@ defmodule Tymeslot.Workers.CalendarEventWorkerOfflineQueueTest do
       assert cache_row.sync_state == "locally_created"
     end
 
+    test "a refused login leaves the write queued for the next sync" do
+      %{integration: integration, meeting: meeting} =
+        setup_calendar_scenario_with_paths()
+
+      expect(Tymeslot.CalendarMock, :create_event, fn _event_data, _context ->
+        {:error, :unauthorized}
+      end)
+
+      assert {:error, :login_refused} =
+               perform_job(
+                 CalendarEventWorker,
+                 %{"action" => "create", "meeting_id" => meeting.id},
+                 attempt: 1
+               )
+
+      assert {:ok, cache_row} =
+               ProviderCalendarEventQueries.get_by_uid(integration.id, meeting.calendar_uid)
+
+      assert cache_row.sync_state == "locally_created"
+    end
+
     test "failed update job tags the cache row as locally_modified" do
       %{integration: integration, meeting: meeting} =
         setup_calendar_scenario_with_paths()

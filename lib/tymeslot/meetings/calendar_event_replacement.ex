@@ -82,7 +82,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
 
     case CalendarEventConference.clear_under_lock(meeting.id, decide) do
       {:skipped, step} -> run_replacement_step(step, meeting, event_id, attempt)
-      result -> CalendarEventSync.flag_if_unauthorized(result, meeting)
+      result -> CalendarEventSync.settle_if_unauthorized(result, meeting)
     end
   end
 

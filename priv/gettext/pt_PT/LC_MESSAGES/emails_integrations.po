@@ -595,3 +595,8 @@ msgstr "O Tymeslot não tem conseguido ler a sua integração %{integration}, pe
 #, elixir-autogen, elixir-format
 msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
 msgstr "O Tymeslot não tem conseguido ler a sua integração %{integration}, pelo que deixou de tentar. A sua página de marcação não apresenta horas disponíveis até que volte a ligar a integração, porque o Tymeslot não oferece uma hora que não consiga confirmar neste calendário. Se tiver outro calendário ligado, pode, em alternativa, desativar ou remover esta integração. Nada foi eliminado e as suas marcações existentes não são afetadas."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
+msgstr "O seu servidor de calendário recusou o início de sessão do Tymeslot, mesmo após várias tentativas. Se alterou lá a sua palavra-passe, volte a ligar o calendário no Tymeslot."

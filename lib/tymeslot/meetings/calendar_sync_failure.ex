@@ -21,7 +21,9 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   # The calendar the meeting was booked into left its integration's list:
   # it was deleted, or its share or delegation was withdrawn. Deselecting a
   # calendar keeps it listed, so that alone never reaches this reason.
-  @owner_only [:booking_calendar_unavailable]
+  # `:login_refused` is a password calendar's server refusing the stored login
+  # through every attempt: changed there, or its sign-in is down.
+  @owner_only [:booking_calendar_unavailable, :login_refused]
 
   @doc """
   Schedules the owner's email for `meeting`, saying why in `error_reason`

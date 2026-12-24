@@ -150,22 +150,23 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
     meeting
     |> update_or_create_calendar_event(event_data, attempt)
-    |> flag_if_unauthorized(meeting)
+    |> settle_if_unauthorized(meeting)
     |> report_if_calendar_unavailable(meeting)
   end
 
-  # An update or delete refused as unauthorised is the same lost grant a
-  # create can meet (`handle_sync_failure/4`): only a reconnect recovers it.
+  # An update or delete can be refused as unauthorised as a create can
+  # (`handle_sync_failure/4`): a lost grant only a reconnect recovers, or a
+  # login the server may accept again, whose own reason is worth a retry.
   # Public for `Tymeslot.Meetings.CalendarEventReplacement`, whose conference
   # clear can meet it too.
   @doc false
-  @spec flag_if_unauthorized(result, MeetingSchema.t()) :: result when result: term()
-  def flag_if_unauthorized({:error, :unauthorized} = error, meeting) do
-    CalendarManagement.flag_write_unauthorized(meeting)
-    error
-  end
+  @spec settle_if_unauthorized(result, MeetingSchema.t()) ::
+          result | {:error, :unauthorized | :login_refused}
+        when result: term()
+  def settle_if_unauthorized({:error, :unauthorized}, meeting),
+    do: {:error, CalendarManagement.settle_refused_write(meeting)}
 
-  def flag_if_unauthorized(result, _meeting), do: result
+  def settle_if_unauthorized(result, _meeting), do: result
 
   # The calendar the meeting was booked into has left its integration's list
   # (`ClientManager` explains why no other calendar stands in for it), so the
@@ -223,7 +224,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
           meeting
           |> delete_event_for_meeting(meeting_id)
-          |> flag_if_unauthorized(meeting)
+          |> settle_if_unauthorized(meeting)
           |> report_if_calendar_unavailable(meeting)
         end
 
@@ -446,10 +447,13 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         {:error, waiting}
 
       # The connection may not write events (a read-only Google grant, say):
-      # discarded by the worker, so the owner is asked to reconnect now.
+      # discarded by the worker, so the owner is asked to reconnect now. A
+      # password calendar's refused login is retried like any other failure.
       :unauthorized ->
-        CalendarManagement.flag_write_unauthorized(meeting)
-        {:error, :unauthorized}
+        case CalendarManagement.settle_refused_write(meeting) do
+          :unauthorized -> {:error, :unauthorized}
+          reason -> retry_or_notify(reason, meeting, meeting_id, attempt)
+        end
 
       {:connection_failed, _details} ->
         {:error, :connection_failed}
@@ -465,16 +469,20 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         {:error, :refused}
 
       reason ->
-        Logger.error("Failed to create calendar event",
-          meeting_id: meeting_id,
-          reason: reason
-        )
-
-        if attempt >= 5 do
-          CalendarSyncFailure.notify_owner(meeting, reason)
-        end
-
-        {:error, reason}
+        retry_or_notify(reason, meeting, meeting_id, attempt)
     end
+  end
+
+  defp retry_or_notify(reason, meeting, meeting_id, attempt) do
+    Logger.error("Failed to create calendar event",
+      meeting_id: meeting_id,
+      reason: reason
+    )
+
+    if attempt >= 5 do
+      CalendarSyncFailure.notify_owner(meeting, reason)
+    end
+
+    {:error, reason}
   end
 end

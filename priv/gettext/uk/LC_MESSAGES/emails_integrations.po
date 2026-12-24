@@ -603,3 +603,8 @@ msgstr "Tymeslot не міг отримати дані з вашої інтег�
 #, elixir-autogen, elixir-format
 msgid "Tymeslot has not been able to read your %{integration} integration, so it has stopped trying. Your booking page offers no times until you reconnect it, because Tymeslot will not offer a time it cannot check against this calendar. If you have another calendar connected, you can switch this one off or remove it instead. Nothing has been deleted, and your existing bookings are not affected."
 msgstr "Tymeslot не міг отримати дані з вашої інтеграції %{integration}, тому припинив спроби. Ваша сторінка бронювання не пропонуватиме слотів, доки ви не перепідключите цю інтеграцію, бо Tymeslot не пропонує час, який не може звірити з цим календарем. Якщо у вас підключено інший календар, можете натомість вимкнути або видалити цю інтеграцію. Нічого не видалено, і наявних бронювань це не стосується."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
+msgstr "Ваш сервер календаря відхилив вхід Tymeslot навіть після кількох спроб. Якщо ви змінили там пароль, перепідключіть календар у Tymeslot."

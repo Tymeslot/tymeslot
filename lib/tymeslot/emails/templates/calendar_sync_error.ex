@@ -42,6 +42,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
     :refused,
     :calendar_event_not_updatable,
     :booking_calendar_unavailable,
+    :login_refused,
     :not_found,
     :server_error,
     :network_error,
@@ -190,6 +191,13 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
       dgettext(
         "emails_integrations",
         "The calendar this booking uses is no longer in your calendar list, so Tymeslot did not add or change its event there. Add the calendar back, or update the event in that calendar yourself."
+      )
+
+  defp describe_error(:login_refused),
+    do:
+      dgettext(
+        "emails_integrations",
+        "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
       )
 
   defp describe_error(:not_found),

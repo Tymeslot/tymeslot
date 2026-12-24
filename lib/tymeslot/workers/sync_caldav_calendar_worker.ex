@@ -27,22 +27,9 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   ## Auth errors (REQ-012)
 
-  A 401 or 403 always discards the cycle, since retrying it seconds later
-  re-sends the same credentials to the same server. Whether it also flags the
-  integration's `needs_reauth` field depends on how long the rejection has
-  lasted: only the cycle that makes it
-  `ReauthHandling.password_rejection_threshold/0` consecutive rejected cycles
-  (three by default) flags; see that function for why one 401 is not believed.
-  Any cycle that ends otherwise, a timeout or server error included, breaks
-  the streak `HealthCheck.record_credential_rejection/2` counts, so a server
-  recovering from an outage is not believed on its first stray 401 either.
-
-  Flagging on that one answer would be unrecoverable without the owner: the
-  sweep stops scheduling a flagged integration, so the successful sync that
-  would clear the flag (`SyncHealth.record_outcome/2`) never comes. Below the
-  threshold the cycle still counts toward the failed-sync badge like any
-  other failure, and the next scheduled sync tries again; a credential that
-  really was revoked is flagged a few cycles later.
+  A 401 or 403 always discards the cycle, and flags the integration's
+  `needs_reauth` field only once the rejection has lasted a few cycles
+  (`Tymeslot.Workers.PasswordRejection`).
 
   Once flagged, the owner has to reconnect. If writing the flag fails the
   worker returns `{:error, …}` so Oban retries and takes another shot at
@@ -64,6 +51,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
+  import Tymeslot.Workers.PasswordRejection, only: [is_rejection: 1]
+
   require Logger
 
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
@@ -72,10 +61,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalDAV.Sync
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
-  alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.CalendarSyncJob
+  alias Tymeslot.Workers.PasswordRejection
   alias Tymeslot.Workers.ReauthOutcome
   alias Tymeslot.Workers.SnoozePolicy
   alias Tymeslot.Workers.SyncRequest
@@ -110,7 +99,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # sync, as is a listing the deletion circuit breaker refused, and a refusal
   # (`@server_refused`) is the owner's server configuration.
   @integration_gone "Integration not found"
-  @rejections [:unauthorized, :forbidden]
 
   @credentials_rejected "CalDAV server rejected credentials — reauthentication required"
   @credentials_rejected_unconfirmed "CalDAV server rejected credentials; retrying next sync before reauth"
@@ -171,7 +159,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     integration
     |> Sync.run(force_full_fetch?)
     |> tap(&record_failure(integration, &1))
-    |> tap(&break_rejection_streak(integration, &1))
+    |> tap(&PasswordRejection.break_streak(integration, &1))
     |> check_bookings_again(job)
     |> handle_sync_result(integration)
   end
@@ -203,37 +191,14 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # no failure to count towards the unhealthy badge and the pause behind it.
   defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
 
-  # The server rejected the stored credentials. The cycle is discarded either
-  # way; the streak of rejected cycles decides whether the rejection is
-  # believed yet (see "Auth errors" in the moduledoc). Below the threshold no
-  # `sync_error` is recorded either (`@recorded_elsewhere`): the sentence for a
-  # rejection asks the owner to reconnect, which one 401 does not justify.
-  defp handle_sync_result({:error, reason}, integration)
-       when reason in @rejections do
-    rejected_cycles = HealthCheck.record_credential_rejection(:calendar, integration)
-    threshold = ReauthHandling.password_rejection_threshold()
-
-    if rejected_cycles >= threshold do
-      Logger.warning("CalDAV sync unauthorised; flagging for reauth",
-        calendar_integration_id: integration.id,
-        rejected_cycles: rejected_cycles
-      )
-
-      ReauthOutcome.flag_for_reconnection(
-        integration,
-        rejected_credentials_reason(integration.provider),
-        @credentials_rejected,
-        :rejected_credentials
-      )
-    else
-      Logger.warning("CalDAV sync unauthorised; not flagging for reauth yet",
-        calendar_integration_id: integration.id,
-        rejected_cycles: rejected_cycles,
-        threshold: threshold
-      )
-
-      {:discard, @credentials_rejected_unconfirmed}
-    end
+  # The server rejected the stored credentials. The streak of rejected cycles
+  # decides whether the rejection is believed yet.
+  defp handle_sync_result({:error, reason}, integration) when is_rejection(reason) do
+    PasswordRejection.settle(integration,
+      message: rejected_credentials_reason(integration.provider),
+      confirmed: @credentials_rejected,
+      unconfirmed: @credentials_rejected_unconfirmed
+    )
   end
 
   # The calendar bookings are written to is gone. Nothing can be synced into it
@@ -376,11 +341,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   # The failures that flag the integration for reconnection record their own
-  # reason with the flag, and the deletion breaker's refusal resolves itself
-  # without the owner, as do an outstanding booking check, an open host breaker,
-  # which sent nothing to learn from, and a node busy with other calendars. Every other failure is stored
-  # as the owner-facing sentence, which the integration card shows while the
-  # sync is unhealthy. A successful cycle clears it in
+  # reason with the flag (a rejection of the credentials once it is believed),
+  # and the deletion breaker's refusal resolves itself without the owner, as do
+  # an outstanding booking check, an open host breaker, which sent nothing to
+  # learn from, and a node busy with other calendars. Every other failure is
+  # stored as the owner-facing sentence, which the integration card shows while
+  # the sync is unhealthy. A successful cycle clears it in
   # `SyncHealth.record_outcome/2`.
   @recorded_elsewhere [
     :unauthorized,
@@ -398,16 +364,6 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   end
 
   defp record_failure(_integration, _result), do: :ok
-
-  # A cycle that synced, or failed any other way, ends the run of rejections
-  # the threshold counts: a 401 after it starts a new run rather than
-  # confirming the old one.
-  defp break_rejection_streak(_integration, {:error, reason})
-       when reason in [:circuit_open | @rejections],
-       do: :ok
-
-  defp break_rejection_streak(integration, _result),
-    do: HealthCheck.clear_credential_rejections(:calendar, integration.id)
 
   # Long enough to clear the longest `recovery_timeout` any CalDAV-based
   # breaker has (see `ProviderBreakers`), so the snoozed job wakes to a breaker

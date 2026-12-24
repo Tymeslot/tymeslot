@@ -95,7 +95,8 @@ defmodule Tymeslot.WorkerTestHelpers do
         }
   def setup_calendar_scenario(opts \\ []) do
     user = insert(:user)
-    integration = insert(:calendar_integration, user: user)
+    provider = Keyword.get(opts, :provider, "caldav")
+    integration = insert(:calendar_integration, user: user, provider: provider)
 
     meeting_attrs = %{
       organizer_user_id: user.id,

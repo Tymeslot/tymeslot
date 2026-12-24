@@ -135,22 +135,25 @@ defmodule Tymeslot.Integrations.Shared.ReauthHandling do
   def discard_reason, do: @discard_reason
 
   @doc """
-  How many consecutive credential rejections a password-based (CalDAV-family)
-  integration must see before it is flagged for reconnection. Three by default; configurable via
-  `:caldav_reauth_after_failed_cycles`, where `1` restores flagging on the
-  first rejection.
+  How many consecutive credential rejections a password calendar (the CalDAV
+  family and Exchange) must see before it is flagged for reconnection. Three by
+  default; configurable via `:caldav_reauth_after_failed_cycles`, where `1`
+  restores flagging on the first rejection.
 
-  A CalDAV server can answer a single request with a 401 it does not mean: a
+  Such a server can answer a single request with a 401 it does not mean: a
   shared host under load or mid-maintenance briefly loses its authentication
-  backend, and every account on it gets one 401 at the same moment. A flag is
+  backend (for Exchange, a domain controller restarting), and every account on
+  it gets one 401 at the same moment. A flag is
   costly to raise by mistake, because a flagged integration is neither synced
   nor probed back to health, so only its owner reconnecting clears it, and
   bookings are not written to it in the meantime. An OAuth grant that is
   refused is a different matter (the grant really is gone), so this does not
   apply to OAuth providers.
 
-  Shared by the CalDAV sync worker, which counts consecutive rejected sync
-  cycles, and the health probe, which counts consecutive hard failures.
+  Shared by the CalDAV and Exchange sync workers, which count consecutive
+  rejected sync cycles (`Tymeslot.Workers.PasswordRejection`), and the health
+  probe, which counts consecutive hard failures. A refused write of a booking
+  neither flags such a calendar nor counts.
   """
   @spec password_rejection_threshold() :: pos_integer()
   def password_rejection_threshold do

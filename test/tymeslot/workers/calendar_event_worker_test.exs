@@ -186,7 +186,8 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
     # A read-only grant (Google's "insufficient authentication scopes") can
     # never write the event: the owner is asked to reconnect, once.
     test "flags the integration for reconnection when a write is unauthorised, emailing once" do
-      %{integration: integration, meeting: meeting, user: user} = setup_calendar_scenario()
+      %{integration: integration, meeting: meeting, user: user} =
+        setup_calendar_scenario(provider: "google")
 
       second_meeting =
         insert(:meeting,
@@ -221,6 +222,32 @@ defmodule Tymeslot.Workers.CalendarEventWorkerTest do
                    "integration_id" => integration.id
                  }
                )
+    end
+
+    test "tells the owner of a password calendar once its login was refused on every attempt" do
+      %{integration: integration, meeting: meeting} = setup_calendar_scenario()
+
+      expect(Tymeslot.CalendarMock, :create_event, 2, fn _event_data, _ctx ->
+        {:error, :unauthorized}
+      end)
+
+      args = %{"action" => "create", "meeting_id" => meeting.id}
+
+      assert {:error, :login_refused} = perform_job(CalendarEventWorker, args, attempt: 4)
+      refute_enqueued(worker: EmailWorker)
+
+      assert {:error, :login_refused} = perform_job(CalendarEventWorker, args, attempt: 5)
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{
+          "action" => "send_calendar_sync_error",
+          "meeting_id" => meeting.id,
+          "error_reason" => "login_refused"
+        }
+      )
+
+      refute Repo.get!(CalendarIntegrationSchema, integration.id).needs_reauth
     end
 
     test "sends notification on final failure" do

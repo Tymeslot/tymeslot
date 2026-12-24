@@ -21,8 +21,8 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
     another reason gets the unhealthy email as usual, since the reauth path
     leaves `notification_sent_at` untouched.
   - Permanent auth failures (e.g. Google `invalid_grant`) bypass the 48-hour
-    threshold via the fast-path in `handle_check_result/5`. A CalDAV-family
-    calendar takes it only once `ReauthHandling.password_rejection_threshold/0`
+    threshold via the fast-path in `handle_check_result/5`. A password
+    calendar (the CalDAV family, Exchange) takes it only once `ReauthHandling.password_rejection_threshold/0`
     consecutive hard failures have accumulated; until then its rejection counts
     toward the badge like any other failure. On the fast-path the integration is
     flagged `needs_reauth: true`, which itself owns the notification (the
@@ -50,6 +50,7 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.Monitor
+  alias Tymeslot.Integrations.Shared.Providers.Families
   alias Tymeslot.Integrations.Shared.ReauthHandling
 
   @type integration_type :: :calendar | :video
@@ -188,10 +189,13 @@ defmodule Tymeslot.Integrations.HealthCheck.ResponseHandler do
 
     # A threshold of 1 means the first rejection, whatever state the caller
     # hands over.
-    not ProviderConfig.caldav_based?(provider) or threshold <= 1 or failures >= threshold
+    not password_login?(provider) or threshold <= 1 or failures >= threshold
   end
 
   defp rejection_confirmed?(_type, _integration, _health_state), do: true
+
+  defp password_login?(provider),
+    do: provider |> ProviderConfig.family_of() |> Families.password_login?()
 
   # Returns the integration as the rest of the check should see it: flagged
   # when the flag was written, untouched otherwise (the row has gone, or the
