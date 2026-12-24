@@ -33,6 +33,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
   alias Tymeslot.Integrations.Calendar.Management, as: CalendarManagement
+  alias Tymeslot.Integrations.Calendar.MovedEvent
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.CalendarEventBuilder
@@ -185,7 +186,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   @doc """
   Deletes the calendar event for the given meeting.
 
-  An already-deleted remote event counts as deleted. Without a meeting or a
+  An event the host has moved to another calendar is deleted there, and an
+  already-deleted remote event counts as deleted. Without a meeting or a
   calendar integration there is nothing to delete, and a meeting that expects
   an event again keeps it.
   """
@@ -331,8 +333,11 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   defp delete_event_for_meeting(meeting, meeting_id) do
     # The key finds an event whose create lost its answer: the meeting was
-    # never told its id.
-    opts = [creation_key: CalendarEventMapping.creation_key(meeting)]
+    # never told its id. The UID finds one the host has moved.
+    opts = [
+      creation_key: CalendarEventMapping.creation_key(meeting),
+      ical_uid: MovedEvent.ical_uid(meeting, meeting.provider_event_id)
+    ]
 
     case CalendarEvents.delete_event(calendar_event_identifier(meeting), meeting, opts) do
       {:error, :not_found} ->

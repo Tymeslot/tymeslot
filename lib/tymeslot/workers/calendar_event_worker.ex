@@ -248,7 +248,7 @@ defmodule Tymeslot.Workers.CalendarEventWorker do
         CalendarEventSync.delete(meeting_id, attempt)
 
       {"replace", %{"event_id" => id}} ->
-        CalendarEventReplacement.replace(meeting_id, id, attempt)
+        CalendarEventReplacement.replace(meeting_id, id, attempt, args["event_ical_uid"])
 
       _unknown ->
         {:discard, "Unknown action: #{action}"}

@@ -56,7 +56,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
         insert_meeting_for_user(user, %{
           video_provider: "teams",
           video_room_id: "AAMk-booking-event",
-          provider_event_id: "AAMk-booking-event"
+          provider_event_id: "AAMk-booking-event",
+          provider_event_ical_uid: "uid-of-the-event"
         })
 
       assert VideoRoomRelease.release(meeting) == {:ok, :calendar_event}
@@ -67,7 +68,8 @@ defmodule Tymeslot.Meetings.VideoRoomReleaseTest do
         args: %{
           "action" => "replace",
           "meeting_id" => meeting.id,
-          "event_id" => "AAMk-booking-event"
+          "event_id" => "AAMk-booking-event",
+          "event_ical_uid" => "uid-of-the-event"
         }
       )
     end

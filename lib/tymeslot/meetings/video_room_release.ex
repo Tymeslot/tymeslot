@@ -46,9 +46,11 @@ defmodule Tymeslot.Meetings.VideoRoomRelease do
   """
   @spec release(map()) ::
           {:ok, :calendar_event | :scheduled | :already_scheduled} | {:error, term()}
-  def release(%{id: meeting_id, video_room_id: room_id, provider_event_id: event_id})
+  def release(%{id: meeting_id, video_room_id: room_id, provider_event_id: event_id} = meeting)
       when is_binary(meeting_id) and is_event_room(room_id, event_id) do
-    case CalendarEventScheduler.schedule_calendar_replacement(meeting_id, event_id) do
+    ical_uid = Map.get(meeting, :provider_event_ical_uid)
+
+    case CalendarEventScheduler.schedule_calendar_replacement(meeting_id, event_id, ical_uid) do
       {:ok, _job} -> {:ok, :calendar_event}
       {:error, reason} -> {:error, reason}
     end

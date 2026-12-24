@@ -13,6 +13,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
 
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
+  alias Tymeslot.Integrations.Calendar.MovedEvent
   alias Tymeslot.Meetings
   alias Tymeslot.Meetings.CalendarEventBuilder
   alias Tymeslot.Meetings.CalendarEventCache
@@ -23,6 +24,10 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Repo
   require Logger
+
+  # The event to replace. `ical_uid` tells it from any other once the host has
+  # moved it to another calendar and Outlook has given it another id.
+  @typep replaced :: %{id: String.t(), ical_uid: String.t() | nil}
 
   @doc """
   Replaces the meeting's calendar event `event_id` with a new one written from
@@ -47,68 +52,91 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   new event is recorded, since a room can be attached to `event_id` while the
   new event is being written; the new event is then deleted again.
 
+  `ical_uid` is the iCalendar UID of `event_id`, where known. An event the host
+  has moved to another calendar meanwhile, where it has another id, is still
+  replaced when the meeting has followed it there, and deleted where it is.
+
   A Google event is not replaced: its Meet conference is taken off in place
   (`Tymeslot.Meetings.CalendarEventConference`).
 
   `:ok` says the booking was written to its event as it stands. `:skipped` says
   this run wrote none of it, though it may have deleted the old event.
   """
-  @spec replace(term(), String.t(), pos_integer()) :: :ok | :skipped | {:error, term()}
-  def replace(meeting_id, event_id, attempt) do
+  @spec replace(term(), String.t(), pos_integer(), String.t() | nil) ::
+          :ok | :skipped | {:error, term()}
+  def replace(meeting_id, event_id, attempt, ical_uid \\ nil) do
     case MeetingQueries.get_meeting(meeting_id) do
       {:ok, meeting} ->
         ErrorTracking.put_context(user_id: meeting.organizer_user_id)
-        replace_event(meeting, event_id, attempt)
+        replace_event(meeting, replaced(meeting, event_id, ical_uid), attempt)
 
       {:error, :not_found} ->
         {:error, :meeting_not_found}
     end
   end
 
-  defp replace_event(meeting, event_id, attempt) do
-    case replacement_step(meeting, event_id) do
-      :replace -> replace_or_clear(meeting, event_id, attempt)
-      step -> run_replacement_step(step, meeting, event_id, attempt)
+  # A UID only the last sync knows is asked for while the meeting is still on
+  # the event. Later there is no telling whether the meeting has been given
+  # another event or has followed this one, which must not be deleted then.
+  @spec replaced(map(), String.t(), String.t() | nil) :: replaced()
+  defp replaced(%{provider_event_id: event_id} = meeting, event_id, nil),
+    do: %{id: event_id, ical_uid: MovedEvent.ical_uid(meeting, event_id)}
+
+  defp replaced(_meeting, event_id, ical_uid), do: %{id: event_id, ical_uid: ical_uid}
+
+  defp replace_event(meeting, replaced, attempt) do
+    case replacement_step(meeting, replaced) do
+      :replace -> replace_or_clear(meeting, replaced, attempt)
+      step -> run_replacement_step(step, meeting, replaced, attempt)
     end
   end
 
-  defp replace_or_clear(meeting, event_id, attempt) do
+  defp replace_or_clear(meeting, replaced, attempt) do
     if CalendarEventConference.google?(meeting),
-      do: clear_conference(meeting, event_id, attempt),
-      else: create_replacement(meeting, event_id, attempt)
+      do: clear_conference(meeting, replaced, attempt),
+      else: create_replacement(meeting, replaced, attempt)
   end
 
   # Judged again from the meeting as it stands under the conference lock
   # (`CalendarEventConference.clear_under_lock/2`).
-  defp clear_conference(meeting, event_id, attempt) do
-    decide = fn current -> with :replace <- replacement_step(current, event_id), do: :clear end
+  defp clear_conference(meeting, replaced, attempt) do
+    decide = fn current -> with :replace <- replacement_step(current, replaced), do: :clear end
 
     case CalendarEventConference.clear_under_lock(meeting.id, decide) do
-      {:skipped, step} -> run_replacement_step(step, meeting, event_id, attempt)
+      {:skipped, step} -> run_replacement_step(step, meeting, replaced, attempt)
       result -> CalendarEventSync.settle_if_unauthorized(result, meeting)
     end
   end
 
-  # What replacing `event_id` still takes, judged from `meeting` as it stands.
+  # What replacing the event still takes, judged from `meeting` as it stands.
   # Asked twice: on the meeting the job read, and again under the row lock
   # before the new event is recorded, since the video queue does not wait for
   # this one and can attach a room to `event_id` while the new event is being
   # written.
-  defp replacement_step(%{video_room_id: room_id}, event_id)
-       when is_event_room(room_id, event_id),
-       do: :update
+  defp replacement_step(meeting, replaced) do
+    carried? = on_event?(meeting, replaced)
+    event_id = if carried?, do: meeting.provider_event_id, else: replaced.id
 
-  defp replacement_step(%{provider_event_id: event_id} = meeting, event_id) do
-    if MeetingState.expects_calendar_event?(meeting), do: :replace, else: :skip
+    cond do
+      room_on_event?(meeting, event_id) -> :update
+      # Recorded on an earlier attempt: only the old event is left to delete.
+      not carried? -> :delete
+      MeetingState.expects_calendar_event?(meeting) -> :replace
+      true -> :skip
+    end
   end
 
-  # Recorded on an earlier attempt: only the old event is left to delete.
-  defp replacement_step(_meeting, _event_id), do: :delete
+  defp room_on_event?(%{video_room_id: room_id}, event_id), do: is_event_room(room_id, event_id)
 
-  defp run_replacement_step(:update, meeting, _event_id, attempt),
+  # By its UID, a meeting that has followed the event to another calendar.
+  defp on_event?(%{provider_event_id: event_id}, %{id: event_id}), do: true
+  defp on_event?(_meeting, %{ical_uid: nil}), do: false
+  defp on_event?(meeting, %{ical_uid: uid}), do: meeting.provider_event_ical_uid == uid
+
+  defp run_replacement_step(:update, meeting, _replaced, attempt),
     do: CalendarEventSync.update(meeting.id, attempt)
 
-  defp run_replacement_step(:skip, meeting, _event_id, _attempt) do
+  defp run_replacement_step(:skip, meeting, _replaced, _attempt) do
     Logger.info("Meeting no longer expects a calendar event, skipping replacement",
       meeting_id: meeting.id
     )
@@ -116,11 +144,11 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
     :skipped
   end
 
-  defp run_replacement_step(:delete, meeting, event_id, _attempt) do
-    with :ok <- delete_replaced_event(meeting, event_id), do: :skipped
+  defp run_replacement_step(:delete, meeting, replaced, _attempt) do
+    with :ok <- delete_replaced_event(meeting, replaced), do: :skipped
   end
 
-  defp create_replacement(meeting, event_id, attempt) do
+  defp create_replacement(meeting, replaced, attempt) do
     Logger.info("Replacing calendar event", meeting_id: meeting.id)
 
     event_data =
@@ -129,15 +157,15 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
       |> CalendarEventMapping.with_creation_key(meeting)
 
     case CalendarEvents.create_event(event_data, meeting) do
-      {:ok, created} -> finish_replacement(meeting, event_id, created, attempt)
+      {:ok, created} -> finish_replacement(meeting, replaced, created, attempt)
       error -> CalendarEventSync.settle_if_unauthorized(error, meeting)
     end
   end
 
-  defp finish_replacement(meeting, event_id, created, attempt) do
-    case record_replacement(meeting, event_id, created) do
+  defp finish_replacement(meeting, replaced, created, attempt) do
+    case record_replacement(meeting, replaced, created) do
       {:ok, :recorded} ->
-        delete_replaced_event(meeting, event_id)
+        delete_replaced_event(meeting, replaced)
 
       # The meeting moved on while the new event was written, most often a
       # room attached to `event_id` meanwhile: the new event is not needed.
@@ -147,7 +175,7 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
         )
 
         CalendarEventMapping.discard(meeting, created)
-        run_replacement_step(step, meeting, event_id, attempt)
+        run_replacement_step(step, meeting, replaced, attempt)
 
       {:error, reason} ->
         CalendarEventMapping.compensate_orphan(meeting, created)
@@ -157,10 +185,10 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
 
   # The old id is cleared in the same write that records the new event, so
   # the meeting stops pointing at it whatever the new event is keyed by.
-  defp record_replacement(meeting, event_id, created) do
+  defp record_replacement(meeting, replaced, created) do
     Repo.transaction(fn ->
       with {:ok, locked} <- MeetingQueries.get_meeting_for_update(meeting.id),
-           :replace <- replacement_step(locked, event_id),
+           :replace <- replacement_step(locked, replaced),
            :ok <- CalendarEventMapping.persist(locked, created, %{provider_event_id: nil}) do
         :recorded
       else
@@ -174,8 +202,8 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   # `meeting` still names the calendar the old event lives in. Once it is
   # gone, its cached copy goes too: nothing links it to the meeting now, so
   # until inbound sync drops it the grid would show it beside the booking.
-  defp delete_replaced_event(meeting, event_id) do
-    case CalendarEvents.delete_event(event_id, meeting) do
+  defp delete_replaced_event(meeting, %{id: event_id, ical_uid: ical_uid}) do
+    case CalendarEvents.delete_event(event_id, meeting, ical_uid: ical_uid) do
       {:error, reason} = error when reason != :not_found ->
         CalendarEventSync.settle_if_unauthorized(error, meeting)
 

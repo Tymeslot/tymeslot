@@ -200,6 +200,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
 
   `creation_key:` names the create that wrote the event, as in `create_event/2`.
   Exchange looks for the event by it when there is none at the id given.
+  `ical_uid:` is the event's iCalendar UID, by which Outlook looks for one
+  that has moved to another calendar, where it has another id.
 
   On a CalDAV-family calendar, `occurrence:` (see
   `Tymeslot.Integrations.Calendar.CalDAV.Events.occurrence/0`) deletes only

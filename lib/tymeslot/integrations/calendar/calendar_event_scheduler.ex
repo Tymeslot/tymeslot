@@ -121,13 +121,19 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   `Tymeslot.Meetings.CalendarEventReplacement.replace/3`). The event's id travels in
   the args, so a retry after the new event was written still knows which one
   to delete, and a later replacement of that new event is its own job rather
-  than a duplicate of this one.
+  than a duplicate of this one. So does its iCalendar UID `ical_uid`, where
+  known, by which it is found if the host has moved it.
   """
-  @spec schedule_calendar_replacement(String.t(), String.t()) ::
+  @spec schedule_calendar_replacement(String.t(), String.t(), String.t() | nil) ::
           {:ok, Oban.Job.t()} | {:error, Ecto.Changeset.t()}
-  def schedule_calendar_replacement(meeting_id, event_id)
+  def schedule_calendar_replacement(meeting_id, event_id, ical_uid \\ nil)
       when is_binary(meeting_id) and is_binary(event_id) do
-    %{"action" => "replace", "meeting_id" => meeting_id, "event_id" => event_id}
+    %{
+      "action" => "replace",
+      "meeting_id" => meeting_id,
+      "event_id" => event_id,
+      "event_ical_uid" => ical_uid
+    }
     |> CalendarEventWorker.new(
       queue: :calendar_events,
       priority: 2,

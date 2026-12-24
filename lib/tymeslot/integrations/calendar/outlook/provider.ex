@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarOwner
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
+  alias Tymeslot.Integrations.Calendar.Outlook.EventDeletion
   alias Tymeslot.Integrations.Calendar.Outlook.EventLookup
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.SeriesExceptions
@@ -348,23 +349,13 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
 
   @impl OAuthProvider
   @spec call_delete_event(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
-          :ok | {:error, atom(), String.t()}
+          :ok | {:error, term()} | {:error, atom(), String.t()}
   def call_delete_event(integration, event_id, opts) do
     # The calendar the event is on, exactly as create and update already read
     # it; the integration's default booking calendar is only the fallback for
     # a caller that names none.
     calendar_id = opts[:calendar_id] || integration.default_booking_calendar_id
-
-    case {opts[:missing], calendar_id} do
-      {:error, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id, missing: :error)
-
-      {_missing, nil} ->
-        api_module().delete_event(integration, event_id)
-
-      {_missing, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id)
-    end
+    EventDeletion.delete(integration, calendar_id, event_id, opts)
   end
 
   @doc """
