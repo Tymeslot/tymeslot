@@ -218,15 +218,19 @@ defmodule Tymeslot.Emails.EmailServiceTest do
     end
   end
 
-  describe "send_email_change_confirmations/3" do
-    test "confirms to the old address first, then the new one" do
+  describe "send_email_change_confirmation/4" do
+    test "confirms to the address named" do
       user = build_user_data()
 
-      {old_result, new_result} =
-        EmailService.send_email_change_confirmations(user, "old@example.com", "new@example.com")
-
-      assert {:ok, _response} = old_result
-      assert {:ok, _response} = new_result
+      for role <- [:old, :new] do
+        assert {:ok, _response} =
+                 EmailService.send_email_change_confirmation(
+                   role,
+                   user,
+                   "old@example.com",
+                   "new@example.com"
+                 )
+      end
 
       old = next_email()
       assert old.to == [{"Test User", "old@example.com"}]

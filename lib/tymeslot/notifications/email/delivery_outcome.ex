@@ -112,9 +112,11 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
     end
   end
 
-  defp succeeded?(:ok), do: true
-  defp succeeded?({:ok, _result}), do: true
-  defp succeeded?(_result), do: false
+  @doc "Whether one copy went out, in this run of the job or an earlier one."
+  @spec succeeded?(term()) :: boolean()
+  def succeeded?(:ok), do: true
+  def succeeded?({:ok, _result}), do: true
+  def succeeded?(_result), do: false
 
   @doc """
   Whether no retry can change one copy's result: it went out (or an earlier

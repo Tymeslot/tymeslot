@@ -10,6 +10,7 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
   alias Tymeslot.Emails.EmailScheduler.LinkArg
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Jobs.DeliveryClaims
   alias Tymeslot.Notifications.Email.DeliveryOutcome
   alias Tymeslot.Notifications.Email.Handler
   alias Tymeslot.Utils.UrlBuilder
@@ -288,38 +289,37 @@ defmodule Tymeslot.Notifications.Email.AuthEmails do
     end
   end
 
-  @spec handle_email_change_confirmations(%{String.t() => term()}) ::
+  @doc """
+  Confirms an email change to the old and the new address. Each copy is claimed
+  on the job, so a retry for the one that failed does not send the other again.
+  """
+  @spec handle_email_change_confirmations(%{String.t() => term()}, DeliveryClaims.job_id()) ::
           :ok | {:error, term()} | {:discard, String.t()}
-  def handle_email_change_confirmations(%{
-        "user_id" => user_id,
-        "old_email" => old_email,
-        "new_email" => new_email
-      }) do
-    with {:ok, user} <- UserQueries.get_user_with_profile(user_id),
-         {old_result, new_result} <-
-           Config.email_service_module().send_email_change_confirmations(
-             user,
-             old_email,
-             new_email
-           ) do
-      organizer_success = match?({:ok, _result}, old_result)
-      new_success = match?({:ok, _result}, new_result)
+  def handle_email_change_confirmations(
+        %{"user_id" => user_id, "old_email" => old_email, "new_email" => new_email},
+        job_id
+      ) do
+    with {:ok, user} <- fetch_user(user_id, "email change confirmations") do
+      [old_result, new_result] =
+        results =
+        for role <- [:old, :new] do
+          DeliveryClaims.once(job_id, "email_change_confirmation:#{role}", fn ->
+            Config.email_service_module().send_email_change_confirmation(
+              role,
+              user,
+              old_email,
+              new_email
+            )
+          end)
+        end
 
       Logger.info("Email change confirmations sent",
         user_id: user_id,
-        old_sent: organizer_success,
-        new_sent: new_success
+        old_sent: DeliveryOutcome.succeeded?(old_result),
+        new_sent: DeliveryOutcome.succeeded?(new_result)
       )
 
-      if organizer_success and new_success do
-        :ok
-      else
-        {:error, "One or more emails failed"}
-      end
-    else
-      {:error, :not_found} ->
-        Logger.warning("User not found for email change confirmations", user_id: user_id)
-        {:discard, @user_gone}
+      DeliveryOutcome.from_results("email change confirmation", [user_id: user_id], results)
     end
   end
 

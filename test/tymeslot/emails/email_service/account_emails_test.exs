@@ -57,15 +57,18 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     end
   end
 
-  describe "send_email_change_confirmations/3" do
+  describe "send_email_change_confirmation/4" do
     test "sends both mails in the recipient's locale, to the right addresses" do
       user = german_user(%{locale: "de", email: "anja.neu@example.com"})
 
-      AccountEmails.send_email_change_confirmations(
-        user,
-        "anja.alt@example.com",
-        "anja.neu@example.com"
-      )
+      for role <- [:old, :new] do
+        AccountEmails.send_email_change_confirmation(
+          role,
+          user,
+          "anja.alt@example.com",
+          "anja.neu@example.com"
+        )
+      end
 
       assert_receive {:email, old_mail}
       assert_receive {:email, new_mail}
@@ -94,11 +97,14 @@ defmodule Tymeslot.Emails.EmailService.AccountEmailsTest do
     end
 
     test "is the clock's for the confirmations", %{user: user} do
-      AccountEmails.send_email_change_confirmations(
-        user,
-        "anja.alt@example.com",
-        "anja.neu@example.com"
-      )
+      for role <- [:old, :new] do
+        AccountEmails.send_email_change_confirmation(
+          role,
+          user,
+          "anja.alt@example.com",
+          "anja.neu@example.com"
+        )
+      end
 
       assert_receive {:email, old_mail}
       assert_receive {:email, new_mail}
