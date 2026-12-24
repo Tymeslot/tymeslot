@@ -6,8 +6,6 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   separated from primary calendar logic and discovery operations.
   """
 
-  use Gettext, backend: TymeslotWeb.Gettext
-
   alias Tymeslot.AccountLimits.AccountTotals
   alias Tymeslot.Availability
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries
@@ -21,18 +19,13 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   alias Tymeslot.Integrations.Calendar.PrimaryElection
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.UserRecovery
   alias Tymeslot.Integrations.Shared.Providers.Families
-  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Integrations.Telemetry
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   require Logger
-
-  @write_unauthorized_message dgettext_noop(
-                                "integrations_calendar",
-                                "Your calendar connection does not allow Tymeslot to add bookings to it. Please reconnect the integration and allow Tymeslot to create and edit events."
-                              )
 
   @type user_id :: integer()
   @type integration_id :: integer()
@@ -265,11 +258,10 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   for a grant that does not cover writing events (a connection granted only
   read access, say). Retrying cannot help, and the owner would otherwise never
   hear that bookings are missing from their calendar, so the integration the
-  write went to is flagged for reconnection. The owner is emailed once per
-  flag (`ReauthHandling.flag_and_notify/4`), so every booking refused while
-  the integration awaits reconnection adds no further mail. Flagging also
-  takes the integration out of booking, so later bookings go to another
-  working calendar when there is one. Best-effort: a flag that could not be
+  write went to is flagged (`WriteRefusal.flag/1`). The owner is emailed once
+  per flag, so every booking refused while the flag stands adds no further
+  mail. Flagging also takes the integration out of booking, so later bookings
+  go to another working calendar when there is one. Best-effort: a flag that could not be
   recorded is logged.
 
   `:login_refused` when the calendar signs in with a password
@@ -302,12 +294,8 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   end
 
   defp flag_write_unauthorized(integration) do
-    :calendar
-    |> ReauthHandling.flag_and_notify(
-      integration,
-      @write_unauthorized_message,
-      :write_unauthorized
-    )
+    integration
+    |> WriteRefusal.flag()
     |> log_write_unauthorized_flag(integration)
 
     :unauthorized
@@ -319,7 +307,7 @@ defmodule Tymeslot.Integrations.Calendar.Management do
     )
   end
 
-  # `flag_and_notify/4` has already logged the missing row.
+  # `ReauthHandling.flag_and_notify/4` has already logged the missing row.
   defp log_write_unauthorized_flag({:error, :not_found}, _integration), do: :ok
 
   defp log_write_unauthorized_flag({:error, reason}, integration) do

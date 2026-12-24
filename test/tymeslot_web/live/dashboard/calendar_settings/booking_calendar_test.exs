@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.BookingCalendarTest do
   import Tymeslot.Factory
 
   alias Ecto.Changeset
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Repo
 
   setup :setup_dashboard_user
@@ -176,6 +177,23 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.BookingCalendarTest do
 
       assert Repo.reload!(integration).default_booking_calendar_id == "work"
       assert has_element?(view, "[role='alert']", "This calendar cannot take bookings.")
+    end
+
+    test "puts a connection that refused a booking back into use", %{conn: conn, user: user} do
+      integration = google(user)
+      {:ok, _flagged} = WriteRefusal.flag(integration)
+
+      view = open_manage_modal(conn, integration)
+
+      refute has_element?(view, use_for_bookings(0))
+      assert has_element?(view, "#calendar-selection-default-booking", "Use for bookings makes")
+
+      view |> element(use_for_bookings(1)) |> render_click()
+
+      assert has_element?(view, row(1), "Default for bookings")
+
+      assert %{default_booking_calendar_id: "team", needs_reauth: false} =
+               Repo.reload!(integration)
     end
 
     test "is not offered on a connection that meeting types naming no calendar do not use",

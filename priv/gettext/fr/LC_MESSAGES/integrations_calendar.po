@@ -810,11 +810,6 @@ msgstr "Connexion à mailbox.org réussie"
 msgid "%{provider} refused the change. The connection is working, but the calendar would not accept this request."
 msgstr "%{provider} a refusé la modification. La connexion fonctionne, mais le calendrier n’a pas accepté cette requête."
 
-#: lib/tymeslot/integrations/calendar/domain/management.ex
-#, elixir-autogen, elixir-format
-msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Please reconnect the integration and allow Tymeslot to create and edit events."
-msgstr "Votre connexion de calendrier ne permet pas à Tymeslot d’y ajouter des réservations. Veuillez reconnecter l’intégration et autoriser Tymeslot à créer et modifier des événements."
-
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "Nextcloud refused the stored app password. It was most likely revoked, or the account password was changed. Create a new app password and reconnect."
@@ -906,3 +901,8 @@ msgstr "Le serveur CalDAV refuse l’accès au calendrier de réservation. Veuil
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
 msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calendar} ». Demandez à son propriétaire de le partager de nouveau avec vous, ou décochez-le dans Tymeslot."
+
+#: lib/tymeslot/integrations/calendar/write_refusal.ex
+#, elixir-autogen, elixir-format
+msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Reconnect the integration and allow Tymeslot to create and edit events, or choose another calendar for bookings."
+msgstr "Votre connexion de calendrier ne permet pas à Tymeslot d’y ajouter des réservations. Reconnectez l’intégration et autorisez Tymeslot à créer et modifier des événements, ou choisissez un autre calendrier pour les réservations."

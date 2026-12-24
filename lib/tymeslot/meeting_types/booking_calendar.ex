@@ -29,11 +29,27 @@ defmodule Tymeslot.MeetingTypes.BookingCalendar do
 
     if retargeted? and is_integer(user_id) and is_integer(integration_id) and
          is_binary(calendar_id) do
-      Blocking.promote_booking_target(user_id, integration_id, calendar_id)
+      Blocking.promote_booking_target(
+        user_id,
+        integration_id,
+        calendar_id,
+        moved_from(changeset.data, integration_id)
+      )
     else
       {:ok, :unchanged}
     end
   end
+
+  # Where the stored meeting type books into on the integration, as
+  # `Blocking.promote_booking_target/4` takes it. One naming no integration
+  # books into the default calendar of whichever takes those bookings.
+  defp moved_from(%{id: nil}, _integration_id), do: nil
+  defp moved_from(%{calendar_integration_id: nil}, _integration_id), do: :default
+
+  defp moved_from(%{calendar_integration_id: id, target_calendar_id: calendar_id}, id),
+    do: calendar_id || :default
+
+  defp moved_from(_books_elsewhere, _integration_id), do: nil
 
   @doc """
   The calendars of the user's integration `calendar_integration_id` that

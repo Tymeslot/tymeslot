@@ -16,8 +16,10 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
   alias Req.Test, as: ReqTest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.HealthCheck.IntegrationHealthStateQueries
   alias Tymeslot.Integrations.HealthCheck.SyncGating
+  alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Workers.FallbackSyncSweepWorker
   alias Tymeslot.Workers.RefreshOutlookCalendarWorker
@@ -65,6 +67,41 @@ defmodule Tymeslot.Workers.FallbackSyncSweepWorkerTest do
         worker: SyncGoogleCalendarWorker,
         args: %{"calendar_integration_id" => integration2.id}
       )
+    end
+  end
+
+  describe "perform/1 - an integration waiting to be reconnected" do
+    test "is synced when all that is wrong is that its provider refused a booking" do
+      refused = insert(:calendar_integration, provider: "google")
+      {:ok, _flagged} = WriteRefusal.flag(refused)
+
+      assert :ok = perform_job(FallbackSyncSweepWorker, %{})
+
+      assert_enqueued(
+        worker: SyncGoogleCalendarWorker,
+        args: %{"calendar_integration_id" => refused.id}
+      )
+    end
+
+    test "is left out for any other reason, whether or not it refused a booking too" do
+      refused = insert(:calendar_integration, provider: "google")
+      {:ok, _flagged} = WriteRefusal.flag(refused)
+
+      for integration <- [refused, insert(:calendar_integration, provider: "google")] do
+        {:ok, _flagged} =
+          ReauthHandling.flag_and_notify(
+            :calendar,
+            integration,
+            "The provider rejected the stored credentials.",
+            :rejected_credentials
+          )
+      end
+
+      insert(:calendar_integration, provider: "google", needs_reauth: true)
+
+      assert :ok = perform_job(FallbackSyncSweepWorker, %{})
+
+      refute_enqueued(worker: SyncGoogleCalendarWorker)
     end
   end
 

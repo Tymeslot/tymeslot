@@ -64,6 +64,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           needs_reauth: boolean(),
           reauth_flagged_at: DateTime.t() | nil,
           reauth_cause: Telemetry.reauth_cause() | nil,
+          writes_refused_at: DateTime.t() | nil,
           provider_account_id: String.t() | nil,
           provider_account_email: String.t() | nil,
           provider_tenant_id: String.t() | nil,
@@ -166,6 +167,11 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
         :other
       ]
     )
+
+    # When Google or Outlook last refused a booking as unauthorised; nil once
+    # the owner has reconnected or chosen another calendar for bookings
+    # (`WriteRefusal`). Written by the flagging queries and never cast.
+    field(:writes_refused_at, :utc_datetime)
 
     field(:provider_account_id, :string)
     field(:provider_account_email, :string)

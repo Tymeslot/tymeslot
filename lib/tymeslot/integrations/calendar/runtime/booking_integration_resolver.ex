@@ -30,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver do
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.Primary
   alias Tymeslot.Integrations.Calendar.SystemPause
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.MeetingTypes.MeetingTypeSchema
 
@@ -72,27 +73,45 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver do
 
   def resolve(%MeetingTypeSchema{user_id: user_id}), do: resolve(user_id)
 
-  def resolve(user_id) when is_integer(user_id) do
+  def resolve(user_id) when is_integer(user_id),
+    do: users_target(user_id, &booking_target?/1)
+
+  def resolve(_other), do: nil
+
+  @doc """
+  The integration `resolve/1` would answer for the user if no calendar had
+  refused a booking (`WriteRefusal`): the one it answers now, or one whose
+  bookings go elsewhere, or nowhere, until its owner gives them another of its
+  calendars. For offering that choice, never for writing a booking.
+  """
+  @spec resolve_past_write_refusal(user_id()) :: integration() | nil
+  def resolve_past_write_refusal(user_id) when is_integer(user_id) do
+    users_target(user_id, fn integration ->
+      booking_target?(integration) or
+        (WriteRefusal.only_problem?(integration) and
+           booking_target?(%{integration | needs_reauth: false}))
+    end)
+  end
+
+  defp users_target(user_id, target?) do
     case Primary.get_primary_calendar_integration(user_id) do
       {:ok, integration} when is_binary(integration.default_booking_calendar_id) ->
-        if booking_target?(integration),
+        if target?.(integration),
           do: integration,
-          else: fallback_integration(bookable_integrations(user_id))
+          else: fallback_integration(bookable_integrations(user_id, target?))
 
       {:ok, integration} ->
-        integrations = bookable_integrations(user_id)
+        integrations = bookable_integrations(user_id, target?)
 
         find_integration_with_booking_calendar(integrations) ||
-          if booking_target?(integration),
+          if target?.(integration),
             do: integration,
             else: fallback_integration(integrations)
 
       {:error, _reason} ->
-        fallback_integration(bookable_integrations(user_id))
+        fallback_integration(bookable_integrations(user_id, target?))
     end
   end
-
-  def resolve(_other), do: nil
 
   @doc """
   `integration` writing to `calendar_id` rather than its own default booking
@@ -138,10 +157,10 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.BookingIntegrationResolver do
     Enum.find(integrations, & &1.default_booking_calendar_id)
   end
 
-  defp bookable_integrations(user_id) do
+  defp bookable_integrations(user_id, target?) do
     user_id
     |> IntegrationLookup.list_active_calendar_integrations()
-    |> Enum.filter(&booking_target?/1)
+    |> Enum.filter(target?)
   end
 
   # The one answer to "can this integration take the booking?", asked by every

@@ -33,7 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.WriteUnauthorizedFlagTest do
 
     assert :unauthorized = Management.settle_refused_write(meeting)
 
-    assert Repo.reload!(integration).needs_reauth
+    assert %{needs_reauth: true, writes_refused_at: %DateTime{}} = Repo.reload!(integration)
 
     assert_received {[:tymeslot, :integration, :reauth_required], ^ref, %{count: 1},
                      %{kind: :calendar, provider: :google, cause: :write_unauthorized}}
