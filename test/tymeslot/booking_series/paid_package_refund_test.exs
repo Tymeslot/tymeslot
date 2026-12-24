@@ -192,6 +192,18 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
     Enum.map(ctx.dates, &by_meeting[&1.id])
   end
 
+  defp paid_too_long_ago(ctx) do
+    ctx.payment
+    |> Repo.reload!()
+    |> Changeset.change(paid_at: DateTime.add(DateTime.utc_now(:second), -61, :day))
+    |> Repo.update!()
+  end
+
+  # What the emails leave to the host to refund, by date, of those that do.
+  defp to_refund_by_hand(ctx) do
+    for %{"outside_window" => %{"totals" => [total]}} <- told(ctx), do: total["amount_cents"]
+  end
+
   defp outstanding(ctx),
     do:
       ctx.host.user.id |> BookingPayments.list_outstanding_refunds_for_host() |> Enum.map(& &1.id)
@@ -297,20 +309,34 @@ defmodule Tymeslot.BookingSeries.PaidPackageRefundTest do
       assert refunds_of(ctx.payment) == []
     end
 
-    test "leaves a payment past the refund window to the host, a date's share in each email",
+    # Nothing is recorded, so the emails are all the host has to go by: they
+    # add up to what is left to refund, the odd cent included.
+    test "past the refund window leaves the whole price to the host, split over the emails",
          ctx do
-      ctx.payment
-      |> Changeset.change(paid_at: DateTime.add(DateTime.utc_now(:second), -61, :day))
-      |> Repo.update!()
+      paid_too_long_ago(ctx)
 
       assert {:ok, _deleted} = MeetingTypes.delete_meeting_type(ctx.type)
       assert refunds_of(ctx.payment) == []
+      assert to_refund_by_hand(ctx) == [2_501, 2_500, 2_500, 2_500]
+    end
 
-      assert for(
-               %{"outside_window" => %{"totals" => [total]}} <- told(ctx),
-               do: total["amount_cents"]
-             ) ==
-               List.duplicate(@one_date, 4)
+    test "past the refund window leaves out what the host refunded before", ctx do
+      refunded_by_host(ctx, 6_000)
+      paid_too_long_ago(ctx)
+
+      assert {:ok, _deleted} = MeetingTypes.delete_meeting_type(ctx.type)
+
+      told = to_refund_by_hand(ctx)
+      assert told == [1_501, 2_500]
+      assert Enum.sum(told) == @whole - 6_000
+    end
+
+    test "past the refund window leaves the share of the dates to come once one was held", ctx do
+      first_date_held(ctx)
+      paid_too_long_ago(ctx)
+
+      assert {:ok, _deleted} = MeetingTypes.delete_meeting_type(ctx.type)
+      assert Enum.sum(to_refund_by_hand(ctx)) == @three_dates
     end
   end
 

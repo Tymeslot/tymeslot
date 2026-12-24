@@ -61,31 +61,40 @@ defmodule Tymeslot.MeetingPayments.PackageRefunds do
   leaving out those with nothing to give back and those a dispute holds.
   """
   @spec withdrawal_shares([booked()]) :: [share()]
-  def withdrawal_shares(packages), do: shares(packages, & &1.to_come)
+  def withdrawal_shares(packages), do: shares(packages, &share_cents(&1, &1.to_come))
 
   @doc """
   What the host is told of each of `packages` as one of its dates is
-  withdrawn: the whole refund where that records it, and the one date's share
-  where the refund window has passed, since every date's own email then says
-  what is left for the host to refund by hand.
+  withdrawn: the whole refund where that records it. Where the refund window
+  has passed nothing is recorded and every date's own email says what the host
+  is to refund by hand, so each is told what its date takes off the share still
+  to come: together they name exactly what `withdrawal_shares/1` gave before the
+  first date went.
   """
   @spec told_on_withdrawal([booked()]) :: [share()]
   def told_on_withdrawal(packages) do
     {refunded, by_hand} = Enum.split_with(packages, &Refunds.refundable?(&1.payment))
-    withdrawal_shares(refunded) ++ date_shares(by_hand)
+    withdrawal_shares(refunded) ++ shares(by_hand, &last_share_cents/1)
   end
 
   @doc "What one date of each of `packages` stands for, as `withdrawal_shares/1`."
   @spec date_shares([booked()]) :: [share()]
-  def date_shares(packages), do: shares(packages, fn _package -> 1 end)
+  def date_shares(packages), do: shares(packages, &share_cents(&1, 1))
 
-  defp shares(packages, dates) do
-    for %{payment: payment, series: series} = package <- packages,
+  defp shares(packages, cents_of) do
+    for %{payment: payment} = package <- packages,
         Refunds.refund_outstanding?(payment),
-        cents = Price.remaining_share_cents(series, payment, dates.(package)),
+        cents = cents_of.(package),
         cents > 0,
         do: {payment, cents}
   end
+
+  defp share_cents(%{payment: payment, series: series}, dates),
+    do: Price.remaining_share_cents(series, payment, dates)
+
+  # What one date fewer to come leaves off the package's share.
+  defp last_share_cents(%{to_come: to_come} = package),
+    do: share_cents(package, to_come) - share_cents(package, max(to_come - 1, 0))
 
   @doc """
   Records the refund that withdrawing the dates of `package` still to come
