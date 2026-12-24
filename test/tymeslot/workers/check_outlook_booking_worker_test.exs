@@ -122,6 +122,16 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
         assert_kept_and_host_told(ctx.meeting, "old", "own-default")
       end
 
+      test "follows the event by the UID the booking kept when no row has it", ctx do
+        Repo.delete_all(ProviderCalendarEventSchema)
+        ctx.meeting |> Changeset.change(provider_event_ical_uid: @uid) |> Repo.update!()
+        serve(%{"own-projects" => [booked("new")]})
+        report_gone(ctx)
+        assert :ok = check()
+
+        assert_kept(ctx.meeting, "new", "own-projects")
+      end
+
       test "tells nobody when its UID is not known but its id still answers", ctx do
         Repo.delete_all(ProviderCalendarEventSchema)
         serve(%{})

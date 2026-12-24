@@ -469,6 +469,7 @@ defmodule Tymeslot.Bookings.SeatRelease do
       reschedule_requested_at: nil,
       calendar_uid: UUID.generate(),
       provider_event_id: nil,
+      provider_event_ical_uid: nil,
       meeting_url: nil,
       video_room_id: nil,
       video_room_ical_uid: nil,

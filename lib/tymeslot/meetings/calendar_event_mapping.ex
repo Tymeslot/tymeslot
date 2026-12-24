@@ -194,11 +194,15 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   # not persisted here. `calendar_event_identifier/1` hands
   # `provider_event_id` back as the uid of the next write, and an href is not
   # one. It belongs on the cached grid row, which addresses events by URL.
+  #
+  # The iCalendar UID of an event with an id of its own always goes with that
+  # id: one left from an earlier event would find the wrong event.
   defp put_provider_mapping(attrs, %CreatedEvent{uid: uid}) when is_binary(uid),
-    do: Map.put(attrs, :calendar_uid, uid)
+    do: Map.merge(attrs, %{calendar_uid: uid, provider_event_ical_uid: nil})
 
-  defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id}) when is_binary(id),
-    do: Map.put(attrs, :provider_event_id, id)
+  defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id} = created)
+       when is_binary(id),
+       do: Map.merge(attrs, %{provider_event_id: id, provider_event_ical_uid: created.ical_uid})
 
   defp put_provider_mapping(attrs, %CreatedEvent{}), do: attrs
 end

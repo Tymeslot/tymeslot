@@ -1,0 +1,185 @@
+defmodule Tymeslot.Test.FakeOutlookGraph do
+  @moduledoc """
+  An Outlook mailbox behind Microsoft Graph, simulated over the HTTP client,
+  with the real Outlook calendar API and runtime in front of it.
+
+  It keeps the events it is sent, each in one of the account's two calendars
+  (`calendars/0`), and answers a create carrying a `transactionId` it has seen
+  with the event that id first wrote, deleted or not, which is what
+  `transactionId` is for. An event moved to the other calendar (`move/2`) gets
+  another id and keeps its iCalendar UID.
+
+  `lose_next_create_answer/1` has the next create store its event and then
+  answer with the `Req.TransportError` a receive timeout produces.
+  """
+
+  import Mox
+  import Tymeslot.ConfigTestHelpers
+
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
+  alias Tymeslot.Integrations.Calendar.Runtime.Operations
+
+  @booking_calendar "AAMk-calendar"
+  @other_calendar "AAMk-projects"
+
+  @type graph :: pid()
+
+  @doc "The calendar bookings are written to, and the account's other one."
+  @spec calendars() :: {String.t(), String.t()}
+  def calendars, do: {@booking_calendar, @other_calendar}
+
+  @doc "Starts the mailbox, and has every calendar call of the test reach it."
+  @spec start() :: graph()
+  def start do
+    with_scoped_config(:tymeslot,
+      calendar_module: Operations,
+      outlook_calendar_api_module: CalendarAPI
+    )
+
+    {:ok, graph} =
+      Agent.start_link(fn ->
+        %{events: %{}, lose_next: false, fail_searches: false, written: []}
+      end)
+
+    stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
+      uri = URI.parse(url)
+      sent = if is_binary(body) and body != "", do: Jason.decode!(body), else: %{}
+      query = URI.decode_query(uri.query || "")
+      "/v1.0/me/" <> path = uri.path
+      path = path |> String.split("/") |> Enum.map(&URI.decode/1)
+
+      Agent.get_and_update(graph, fn state ->
+        state =
+          if method == :get, do: state, else: %{state | written: [{method, path} | state.written]}
+
+        answer(state, method, path, if(method == :get, do: query, else: sent))
+      end)
+    end)
+
+    graph
+  end
+
+  @doc "The next create writes its event, and its answer never arrives."
+  @spec lose_next_create_answer(graph()) :: :ok
+  def lose_next_create_answer(graph), do: Agent.update(graph, &%{&1 | lose_next: true})
+
+  @doc "Whether searches of a calendar's events answer 503 from now on."
+  @spec fail_searches(graph(), boolean()) :: :ok
+  def fail_searches(graph, fail?), do: Agent.update(graph, &%{&1 | fail_searches: fail?})
+
+  @doc "Deletes the event `id`, as its owner would in Outlook."
+  @spec delete(graph(), String.t()) :: :ok
+  def delete(graph, id), do: Agent.update(graph, &put_deleted(&1, &1.events[id]))
+
+  @doc "Moves the event `id` to the other calendar, and returns its new id."
+  @spec move(graph(), String.t()) :: String.t()
+  def move(graph, id) do
+    Agent.get_and_update(graph, fn state ->
+      {event, events} = Map.pop!(state.events, id)
+      moved = Map.merge(event, %{"id" => id <> "-moved", "calendar" => @other_calendar})
+      {moved["id"], %{state | events: Map.put(events, moved["id"], moved)}}
+    end)
+  end
+
+  @doc "Puts `event` into the calendar for bookings, as somebody else's program would."
+  @spec put(graph(), map()) :: :ok
+  def put(graph, event) do
+    event = Map.put_new(event, "calendar", @booking_calendar)
+    Agent.update(graph, &put_in(&1.events[event["id"]], event))
+  end
+
+  @doc "The events that stand, in any calendar."
+  @spec live_events(graph()) :: [map()]
+  def live_events(graph), do: Agent.get(graph, &standing/1)
+
+  @doc "The event `id`, deleted or not."
+  @spec event(graph(), String.t()) :: map() | nil
+  def event(graph, id), do: Agent.get(graph, & &1.events[id])
+
+  @doc "The writes received, newest first: the method and the path under `/me`, in segments."
+  @spec written(graph()) :: [{atom(), [String.t()]}]
+  def written(graph), do: Agent.get(graph, & &1.written)
+
+  defp answer(state, :post, path, sent) do
+    event = replayed(state, sent["transactionId"]) || new_event(state, calendar(path), sent)
+
+    reply =
+      if state.lose_next,
+        do: {:error, %Req.TransportError{reason: :timeout}},
+        else: json(201, event)
+
+    {reply, %{put_in(state.events[event["id"]], event) | lose_next: false}}
+  end
+
+  defp answer(state, :get, ["calendars"], _query) do
+    calendars =
+      for id <- [@booking_calendar, @other_calendar], do: %{"id" => id, "canEdit" => true}
+
+    {json(200, %{"value" => calendars}), state}
+  end
+
+  defp answer(%{fail_searches: true} = state, :get, ["calendars", _id, "events"], _query),
+    do: {json(503, %{"error" => %{"code" => "ServiceUnavailable"}}), state}
+
+  defp answer(state, :get, ["calendars", calendar, "events"], %{"$filter" => filter}) do
+    found =
+      Enum.filter(standing(state), &(&1["calendar"] == calendar and matches?(&1, filter)))
+
+    {json(200, %{"value" => found}), state}
+  end
+
+  defp answer(state, method, path, sent) do
+    calendar = calendar(path)
+
+    case state.events[List.last(path)] do
+      %{"calendar" => in_calendar} = event when calendar in [nil, in_calendar] ->
+        if event["deleted"],
+          do: {not_found(), state},
+          else: answer_event(state, method, event, sent)
+
+      _none_there ->
+        {not_found(), state}
+    end
+  end
+
+  defp answer_event(state, :get, event, _query), do: {json(200, event), state}
+
+  defp answer_event(state, :patch, event, sent) do
+    event = Map.merge(event, sent)
+    {json(200, event), put_in(state.events[event["id"]], event)}
+  end
+
+  defp answer_event(state, :delete, event, _sent),
+    do: {{:ok, %Req.Response{status: 204, body: ""}}, put_deleted(state, event)}
+
+  defp calendar(["calendars", id | _rest]), do: id
+  defp calendar(["events" | _rest]), do: nil
+
+  defp matches?(event, "iCalUId eq '" <> uid),
+    do: event["iCalUId"] == String.trim_trailing(uid, "'")
+
+  defp replayed(_state, nil), do: nil
+
+  defp replayed(state, transaction_id),
+    do: state.events |> Map.values() |> Enum.find(&(&1["transactionId"] == transaction_id))
+
+  defp new_event(state, calendar, sent) do
+    id = "AAMk-event-#{map_size(state.events) + 1}"
+
+    Map.merge(sent, %{
+      "id" => id,
+      "iCalUId" => "ical-#{id}",
+      "calendar" => calendar || @booking_calendar,
+      "isOrganizer" => true
+    })
+  end
+
+  defp put_deleted(state, event),
+    do: put_in(state.events[event["id"]], Map.put(event, "deleted", true))
+
+  defp standing(state), do: state.events |> Map.values() |> Enum.reject(& &1["deleted"])
+
+  defp not_found, do: json(404, %{"error" => %{"code" => "ErrorItemNotFound"}})
+
+  defp json(status, body), do: {:ok, %Req.Response{status: status, body: Jason.encode!(body)}}
+end

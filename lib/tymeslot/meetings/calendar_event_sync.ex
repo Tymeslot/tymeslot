@@ -7,7 +7,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   and delete flows, including:
 
   - the create→update fallback when a meeting already carries a provider mapping,
-  - the update→create-on-404 recovery,
+  - the update→create-on-404 recovery, for an event that was deleted and not
+    moved (`Tymeslot.Meetings.MovedCalendarEvent`),
   - persistence of the resulting calendar UID / provider event-id mapping back
     onto the meeting, and deletion of an event whose mapping cannot be kept
     (both in `Tymeslot.Meetings.CalendarEventMapping`),
@@ -42,6 +43,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.MissingEventRoom
+  alias Tymeslot.Meetings.MovedCalendarEvent
   require Logger
 
   @doc """
@@ -113,9 +115,10 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   @doc """
-  Updates the calendar event for the given meeting, recreating it if the
-  provider reports it no longer exists. Does nothing for a meeting that no
-  longer expects an event.
+  Updates the calendar event for the given meeting, wherever the host has moved
+  it, and recreates one that was deleted. Does nothing for a meeting that no
+  longer expects an event, nor for an event that is not where it was when
+  nothing can tell whether it was moved or deleted: the host is asked to look.
   """
   @spec update(term(), pos_integer()) :: :ok | :skipped | {:error, term()}
   def update(meeting_id, _attempt) do
@@ -237,8 +240,17 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
 
   defp update_or_create_calendar_event(meeting, event_data) do
     case update_existing_event(meeting, event_data) do
-      {:error, :not_found} -> handle_missing_event(meeting.id, event_data, meeting)
+      {:error, :not_found} -> follow_or_recreate(meeting, event_data)
       result -> result
+    end
+  end
+
+  defp follow_or_recreate(meeting, event_data) do
+    case MovedCalendarEvent.follow(meeting) do
+      {:ok, followed} -> retry_update_after_recovery(followed, event_data)
+      :gone -> handle_missing_event(meeting.id, event_data, meeting)
+      :left -> :skipped
+      {:error, _reason} = error -> error
     end
   end
 
@@ -298,8 +310,8 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
     end
   end
 
-  # The create has just proved the event exists, so an update that still
-  # reports it missing is not the absence the worker may count as done: the
+  # A create or a search has just proved the event exists, so an update that
+  # still reports it missing is not the absence the worker may count as done: the
   # booking moved and its calendar event did not. It is returned as its own
   # error, so the job retries and the owner hears of it once retries run out,
   # rather than the job succeeding over an event left at the old time.
