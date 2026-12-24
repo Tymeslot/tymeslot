@@ -135,11 +135,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
 
   defp refuse_guest_copy(answer, _integration), do: answer
 
-  # Whoever is invited to a meeting has a copy of it with its UID, which the
-  # search reaches in a calendar they share with the host. Graph calls the
-  # event organised by the calendar's owner or not, so one moved into another
-  # person's calendar is not theirs either; the owner of a copy is invited.
-  defp guest_copy?(integration, %{"isOrganizer" => false} = raw, calendar_id) do
+  @doc """
+  Whether the raw Graph event, found in `calendar_id`, is a guest's copy.
+
+  Whoever is invited to a meeting has a copy of it with its UID, which the
+  search reaches in a calendar they share with the host. Graph calls the
+  event organised by the calendar's owner or not, so one moved into another
+  person's calendar is not theirs either; the owner of a copy is invited.
+  """
+  @spec guest_copy?(CalendarIntegrationSchema.t(), map(), String.t()) :: boolean()
+  def guest_copy?(integration, %{"isOrganizer" => false} = raw, calendar_id) do
     case calendar_owner(integration, calendar_id) do
       nil ->
         true
@@ -152,7 +157,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
     end
   end
 
-  defp guest_copy?(_integration, _raw, _calendar_id), do: false
+  def guest_copy?(_integration, _raw, _calendar_id), do: false
 
   defp calendar_owner(integration, calendar_id) do
     entry =

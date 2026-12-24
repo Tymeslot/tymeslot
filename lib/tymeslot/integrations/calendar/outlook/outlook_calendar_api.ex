@@ -375,6 +375,34 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
       "$select" => "id,iCalUId,isCancelled"
     }
 
+    search_calendars(integration, params)
+  end
+
+  @doc """
+  Finds the events written by the create named `creation_key`, by the mark it
+  put on them (`TymeslotFingerprint.creation_mark/1`), in the calendars and
+  with the answers of `find_events_by_ical_uid/2`. Only events that carry the
+  mark are answered, whatever Graph made of the filter.
+  """
+  @impl CalendarAPIBehaviour
+  @spec find_created_events(CalendarIntegrationSchema.t(), String.t()) ::
+          {:ok, [map()]} | api_error()
+  def find_created_events(%CalendarIntegrationSchema{} = integration, creation_key) do
+    property = "id eq '#{TymeslotFingerprint.creation_property_id()}'"
+    mark = TymeslotFingerprint.creation_mark(creation_key)
+
+    params = %{
+      "$filter" =>
+        "singleValueExtendedProperties/Any(ep: ep/#{property} and ep/value eq '#{mark}')",
+      "$select" => "id,isOrganizer,attendees",
+      "$expand" => "singleValueExtendedProperties($filter=#{property})"
+    }
+
+    with {:ok, events} <- search_calendars(integration, params),
+         do: {:ok, Enum.filter(events, &TymeslotFingerprint.created_by?(&1, creation_key))}
+  end
+
+  defp search_calendars(integration, params) do
     with {:ok, calendars} <- list_calendars(integration) do
       calendars
       |> CalendarOwner.owners(integration.provider_account_email)
@@ -410,33 +438,22 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
     first_refusal || error
   end
 
-  @doc "Deletes an event by its Graph id alone, as `delete_event/4` does without a calendar."
-  @impl CalendarAPIBehaviour
-  @spec delete_event(CalendarIntegrationSchema.t(), String.t()) ::
-          :ok | api_error()
-  def delete_event(%CalendarIntegrationSchema{} = integration, event_id),
-    do: delete_event(integration, nil, event_id, [])
-
   @doc """
   Deletes an event from a specific calendar, or wherever it is when
   `calendar_id` is nil or `"primary"`.
 
-  An event that is not there counts as deleted, unless `missing: :error`
-  asks for the `:not_found` error: Graph answers the old id of an event
-  moved to another calendar the same way.
+  An event that is not there answers `:not_found`, which does not say that it
+  is gone: Graph answers the old id of an event moved to another calendar the
+  same way (`Outlook.EventDeletion`).
   """
   @impl CalendarAPIBehaviour
-  @spec delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), keyword()) ::
+  @spec delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
           :ok | api_error()
-  def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id, opts \\ []) do
+  def delete_event(%CalendarIntegrationSchema{} = integration, calendar_id, event_id) do
     path = event_in(calendar_id, event_id)
 
     Tokens.with_access_token(integration, &__MODULE__.refresh_token/1, fn token ->
-      case {make_request(:delete, path, token, %{}), opts[:missing]} do
-        {{:ok, _response}, _missing} -> :ok
-        {{:error, :not_found, _msg}, missing} when missing != :error -> :ok
-        {error, _missing} -> error
-      end
+      with {:ok, _response} <- make_request(:delete, path, token, %{}), do: :ok
     end)
   end
 
@@ -630,10 +647,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   # A create's body also carries its `transactionId`, so a retried POST of the
-  # same create answers with the event Graph already wrote.
+  # same create answers with the event Graph already wrote, and a mark to find
+  # that event by when no retry comes.
   defp create_body(integration, calendar_id, event_data) do
-    with {:ok, body} <- event_body(event_data),
-         do:
-           {:ok, EventMapper.put_transaction_id(body, {integration.id, calendar_id}, event_data)}
+    with {:ok, body} <- event_body(event_data) do
+      {:ok,
+       body
+       |> EventMapper.put_creation_mark(event_data)
+       |> EventMapper.put_transaction_id({integration.id, calendar_id}, event_data)}
+    end
   end
 end

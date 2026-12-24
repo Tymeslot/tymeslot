@@ -5,7 +5,8 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
   (or the worker's deadline), so the job never learns the event's id and
   retries. The retry must find the event the lost attempt wrote rather than
   write a second copy, which the host would see twice and an attendee would
-  be invited to twice.
+  be invited to twice. A booking cancelled before any retry must not leave the
+  event behind.
 
   Graph is simulated over the HTTP client (`Tymeslot.Test.FakeOutlookGraph`).
   """
@@ -22,6 +23,8 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
 
   alias Ecto.Changeset
   alias Tymeslot.Bookings.Orchestrator
+  alias Tymeslot.Integrations.Calendar.Outlook.TymeslotFingerprint
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
@@ -38,22 +41,31 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
     %{user: user} = create_always_bookable_profile()
     {booking_calendar, _other} = FakeOutlookGraph.calendars()
 
-    insert(:calendar_integration,
-      user: user,
-      provider: "outlook",
-      oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
-      access_token_encrypted: Encryption.encrypt("graph-access-token"),
-      refresh_token_encrypted: Encryption.encrypt("graph-refresh-token"),
-      token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
-      default_booking_calendar_id: booking_calendar
-    )
+    integration =
+      insert(:calendar_integration,
+        user: user,
+        provider: "outlook",
+        oauth_scope: "https://graph.microsoft.com/Calendars.ReadWrite offline_access",
+        access_token_encrypted: Encryption.encrypt("graph-access-token"),
+        refresh_token_encrypted: Encryption.encrypt("graph-refresh-token"),
+        token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+        default_booking_calendar_id: booking_calendar
+      )
 
     meeting_type =
       insert(:meeting_type, user: user, name: "Consultation", duration_minutes: 30)
 
     # Booked against the stubbed calendar, so only the calendar job reaches
-    # the simulated Graph.
-    meeting = book(user, meeting_type)
+    # the simulated Graph. That calendar names no integration, as a real one does
+    # when the booking is made.
+    meeting =
+      user
+      |> book(meeting_type)
+      |> Changeset.change(
+        calendar_integration_id: integration.id,
+        calendar_path: booking_calendar
+      )
+      |> Repo.update!()
 
     %{meeting: meeting, graph: FakeOutlookGraph.start()}
   end
@@ -139,6 +151,101 @@ defmodule Tymeslot.Bookings.OutlookCreateTimeoutTest do
     assert Repo.get!(MeetingSchema, meeting.id).provider_event_id == event["id"]
     assert %{"location" => %{"displayName" => ^room_url}} = event
   end
+
+  describe "a booking cancelled after its create lost its answer" do
+    setup %{meeting: meeting, graph: graph} do
+      FakeOutlookGraph.put(graph, %{"id" => "AAMk-own", "subject" => "The host's own"})
+      FakeOutlookGraph.lose_next_create_answer(graph)
+      refute run_create(meeting, 1) == :ok
+
+      meeting |> Repo.reload!() |> Changeset.change(status: :cancelled) |> Repo.update!()
+      :ok
+    end
+
+    test "leaves no event in the calendar, and the host's others alone", ctx do
+      assert [_own, lost] =
+               ctx.graph |> FakeOutlookGraph.live_events() |> Enum.sort_by(& &1["start"])
+
+      assert lost["id"] != "AAMk-own"
+
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-own"] = live_ids(ctx.graph)
+
+      # The booking's own UID is no Graph id, and is not sent as one.
+      deletes = for {:delete, path} <- FakeOutlookGraph.written(ctx.graph), do: List.last(path)
+      assert deletes == [lost["id"]]
+    end
+
+    test "has the event deleted where the host has moved it", ctx do
+      [lost_id] = live_ids(ctx.graph) -- ["AAMk-own"]
+      FakeOutlookGraph.move(ctx.graph, lost_id)
+
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-own"] = live_ids(ctx.graph)
+    end
+
+    test "has the event looked for again when the search was not answered", ctx do
+      FakeOutlookGraph.fail_searches(ctx.graph, true)
+      assert {:snooze, _seconds} = run_delete(ctx.meeting)
+      assert length(live_ids(ctx.graph)) == 2
+
+      FakeOutlookGraph.fail_searches(ctx.graph, false)
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-own"] = live_ids(ctx.graph)
+    end
+
+    test "keeps the event of another booking whose create lost its answer too", ctx do
+      [lost_id] = live_ids(ctx.graph) -- ["AAMk-own"]
+      other = Map.merge(FakeOutlookGraph.event(ctx.graph, lost_id), %{"id" => "AAMk-other"})
+
+      FakeOutlookGraph.put(
+        ctx.graph,
+        Map.put(other, "singleValueExtendedProperties", [
+          %{
+            "id" => TymeslotFingerprint.creation_property_id(),
+            "value" => TymeslotFingerprint.creation_mark("another create")
+          }
+        ])
+      )
+
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-other", "AAMk-own"] = Enum.sort(live_ids(ctx.graph))
+    end
+  end
+
+  describe "a guest's copy that came with the mark of a create" do
+    test "is not deleted", ctx do
+      key = CalendarEventMapping.creation_key(ctx.meeting)
+
+      FakeOutlookGraph.put(ctx.graph, %{
+        "id" => "AAMk-copy",
+        "isOrganizer" => false,
+        "attendees" => [%{"emailAddress" => %{"address" => "ada@example.com"}}],
+        "singleValueExtendedProperties" => [
+          %{
+            "id" => TymeslotFingerprint.creation_property_id(),
+            "value" => TymeslotFingerprint.creation_mark(key)
+          }
+        ]
+      })
+
+      ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+
+      assert :ok = run_delete(ctx.meeting)
+      assert ["AAMk-copy"] = live_ids(ctx.graph)
+    end
+  end
+
+  test "a cancelled booking whose event was never written has nothing to delete", ctx do
+    ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
+    assert :ok = run_delete(ctx.meeting)
+    assert FakeOutlookGraph.written(ctx.graph) == []
+  end
+
+  defp live_ids(graph), do: graph |> FakeOutlookGraph.live_events() |> Enum.map(& &1["id"])
+
+  defp run_delete(meeting),
+    do: perform_job(CalendarEventWorker, %{"meeting_id" => meeting.id, "action" => "delete"})
 
   defp book(user, meeting_type) do
     params = %{

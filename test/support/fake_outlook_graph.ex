@@ -17,6 +17,7 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
   import Tymeslot.ConfigTestHelpers
 
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarAPI
+  alias Tymeslot.Integrations.Calendar.Outlook.TymeslotFingerprint
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
 
   @booking_calendar "AAMk-calendar"
@@ -157,6 +158,19 @@ defmodule Tymeslot.Test.FakeOutlookGraph do
 
   defp matches?(event, "iCalUId eq '" <> uid),
     do: event["iCalUId"] == String.trim_trailing(uid, "'")
+
+  # The one form Graph documents for a filter by an extended property.
+  defp matches?(event, filter) do
+    id = Regex.escape(TymeslotFingerprint.creation_property_id())
+
+    [_filter, value] =
+      Regex.run(
+        ~r/^singleValueExtendedProperties\/Any\(ep: ep\/id eq '#{id}' and ep\/value eq '(\w+)'\)$/,
+        filter
+      )
+
+    Enum.any?(event["singleValueExtendedProperties"] || [], &(&1["value"] == value))
+  end
 
   defp replayed(_state, nil), do: nil
 

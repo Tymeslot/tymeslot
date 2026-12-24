@@ -102,6 +102,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventMapper do
   def put_transaction_id(body, _scope, _event_data), do: body
 
   @doc """
+  Marks the body of an event create with the `:creation_key` that names it
+  (`TymeslotFingerprint.creation_mark/1`), so that the event can be found if
+  the answer with its id is lost. Without a key the body is returned
+  unchanged.
+  """
+  @spec put_creation_mark(map(), map()) :: map()
+  def put_creation_mark(body, %{creation_key: key}) when is_binary(key) do
+    mark = %{
+      "id" => TymeslotFingerprint.creation_property_id(),
+      "value" => TymeslotFingerprint.creation_mark(key)
+    }
+
+    Map.update(body, "singleValueExtendedProperties", [mark], &(&1 ++ [mark]))
+  end
+
+  def put_creation_mark(body, _event_data), do: body
+
+  @doc """
   Adds the Tymeslot fingerprint extended property to a Graph API event body,
   so that events created by Tymeslot can be identified later during sync.
   """

@@ -59,22 +59,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPIBehaviour do
             ) :: {:ok, [map()]} | api_error()
   @callback find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t()) ::
               {:ok, [map()]} | api_error()
+  @callback find_created_events(CalendarIntegrationSchema.t(), String.t()) ::
+              {:ok, [map()]} | api_error()
   @callback insert_event(CalendarIntegrationSchema.t(), String.t(), map()) ::
               {:ok, map()} | api_error()
   @callback get_event_calendar_id(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               {:ok, String.t()} | {:error, :unknown_calendar} | api_error()
   @callback patch_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), map()) ::
               {:ok, map()} | api_error()
-  @callback delete_event(CalendarIntegrationSchema.t(), String.t()) ::
-              :ok | api_error()
   @callback delete_event(CalendarIntegrationSchema.t(), String.t() | nil, String.t()) ::
               :ok | api_error()
-  @callback delete_event(
-              CalendarIntegrationSchema.t(),
-              String.t() | nil,
-              String.t(),
-              keyword()
-            ) :: :ok | api_error()
   @callback refresh_token(CalendarIntegrationSchema.t()) ::
               {:ok, {String.t(), String.t(), DateTime.t()}} | api_error()
   @callback token_valid?(CalendarIntegrationSchema.t()) :: boolean()

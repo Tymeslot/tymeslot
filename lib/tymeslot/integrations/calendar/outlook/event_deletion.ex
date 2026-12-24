@@ -1,6 +1,6 @@
 defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
   @moduledoc """
-  Deletes an Outlook event, wherever its owner has moved it.
+  Deletes an Outlook event that may not be at the id Tymeslot has for it.
 
   Graph answers 404 for an event that was deleted and for one that moved to
   another calendar, where it has another id. A delete that names the event's
@@ -8,12 +8,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
   before it counts the event as gone. An event found there is the booking's
   own: a guest's copy of it carries the same UID and is left alone.
 
+  An event whose create lost its answer has no id Tymeslot could know. It is
+  looked for by the mark its create put on it
+  (`CalendarAPI.find_created_events/2`), and only an event that carries the
+  mark, and is no guest's copy, is deleted. One written without a mark cannot
+  be found.
+
   A search that fails is no answer, and its error is returned for the job to
   retry.
   """
 
+  alias Ecto.UUID
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
   alias Tymeslot.Integrations.Calendar.Outlook.EventAddress
 
@@ -22,6 +30,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
 
     * `:ical_uid`: the event's iCalendar UID, to look for it by when there is
       none at `event_id`;
+    * `:creation_key`: the key of the create that may have written the event
+      without its id becoming known, to look for it by when it is found in no
+      other way;
     * `:missing`: with `:error`, an event that is not at `event_id` is
       `:not_found`, for a caller that settles what that means itself. Without
       it, an event that is gone counts as deleted.
@@ -29,54 +40,87 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.EventDeletion do
   @spec delete(CalendarIntegrationSchema.t(), String.t() | nil, String.t(), keyword()) ::
           :ok | {:error, term()} | {:error, atom(), String.t()}
   def delete(integration, calendar_id, event_id, opts) do
-    case {opts[:missing], opts[:ical_uid], calendar_id} do
-      {:error, _uid, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id, missing: :error)
+    ref = %{provider_event_id: event_id, ical_uid: opts[:ical_uid], calendar_id: calendar_id}
 
-      {_missing, uid, _calendar_id} when is_binary(uid) and uid != "" ->
-        delete_or_follow(integration, %{
-          provider_event_id: event_id,
-          ical_uid: uid,
-          calendar_id: calendar_id
-        })
-
-      {_missing, _uid, nil} ->
-        api_module().delete_event(integration, event_id)
-
-      {_missing, _uid, _calendar_id} ->
-        api_module().delete_event(integration, calendar_id, event_id)
+    if opts[:missing] == :error do
+      api_module().delete_event(integration, calendar_id, event_id)
+    else
+      with :gone <- delete_by_id(integration, ref),
+           :gone <- delete_moved(integration, ref),
+           :gone <- delete_created(integration, opts[:creation_key]),
+           do: :ok
     end
   end
 
-  defp delete_or_follow(integration, %{calendar_id: calendar_id} = ref) do
-    with {:error, :not_found, _message} <-
-           api_module().delete_event(integration, calendar_id, ref.provider_event_id,
-             missing: :error
-           ) do
-      case BookedEvent.locate(integration, ref) do
-        {:ok, {%{"id" => id}, {:moved, found_in}}} ->
-          delete_found(integration, found_in, id)
-
-        {:ok, {_event, :in_place}} ->
-          delete_found(
-            integration,
-            EventAddress.calendar(integration, calendar_id),
-            ref.provider_event_id
-          )
-
-        {:error, gone} when gone in [:not_found, :guest_copy] ->
-          :ok
-
-        failure ->
-          BookedEvent.search_error(failure)
-      end
+  # A booking that was given no event id goes by a UID of its own, which Graph
+  # never heard of: no event is at it, and Graph is not asked.
+  defp delete_by_id(integration, %{provider_event_id: event_id, calendar_id: calendar_id}) do
+    if own_uid?(event_id) do
+      :gone
+    else
+      with {:error, :not_found, _message} <-
+             api_module().delete_event(integration, calendar_id, event_id),
+           do: :gone
     end
+  end
+
+  # As text only: `UUID.cast/1` also takes any 16 bytes for a raw UUID.
+  defp own_uid?(event_id),
+    do: byte_size(event_id) == 36 and match?({:ok, _uid}, UUID.cast(event_id))
+
+  defp delete_moved(integration, %{ical_uid: uid} = ref) when is_binary(uid) and uid != "" do
+    case BookedEvent.locate(integration, ref) do
+      {:ok, {%{"id" => id}, {:moved, found_in}}} ->
+        delete_found(integration, found_in, id)
+
+      {:ok, {_event, :in_place}} ->
+        address = EventAddress.calendar(integration, ref.calendar_id)
+        delete_found(integration, address, ref.provider_event_id)
+
+      {:error, gone} when gone in [:not_found, :guest_copy] ->
+        :gone
+
+      failure ->
+        BookedEvent.search_error(failure)
+    end
+  end
+
+  defp delete_moved(_integration, _ref), do: :gone
+
+  defp delete_created(integration, creation_key) when is_binary(creation_key) do
+    answer =
+      CalendarCircuitBreaker.with_breaker(:outlook, [quiet: true], fn ->
+        api_module().find_created_events(integration, creation_key)
+      end)
+
+    case answer do
+      {:ok, events} ->
+        events
+        |> Enum.reject(&BookedEvent.guest_copy?(integration, &1, &1["calendarId"]))
+        |> then(&delete_each(integration, &1))
+
+      failure ->
+        BookedEvent.search_error(failure)
+    end
+  end
+
+  defp delete_created(_integration, _no_key), do: :gone
+
+  # More than one when the booking moved between two creates that both lost
+  # their answers.
+  defp delete_each(integration, events) do
+    Enum.reduce_while(events, :ok, fn event, :ok ->
+      case delete_found(integration, event["calendarId"], event["id"]) do
+        :ok -> {:cont, :ok}
+        error -> {:halt, error}
+      end
+    end)
   end
 
   # The search has just found it, so a 404 now does not say that it is gone.
   defp delete_found(integration, calendar_id, event_id) do
     with {:error, :not_found, _message} <-
-           api_module().delete_event(integration, calendar_id, event_id, missing: :error),
+           api_module().delete_event(integration, calendar_id, event_id),
          do: {:error, :event_search_refused}
   end
 
