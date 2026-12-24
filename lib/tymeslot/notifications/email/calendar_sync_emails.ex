@@ -56,9 +56,10 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
   @doc """
   Tells the calendar's owner that a booking's calendar event could not be
   written, or, with a `"change"` of `"update"` or `"delete"`, that the event
-  already there could not be changed. The latter is dropped once it no longer
-  matters (`CalendarChangeFailure.outstanding?/2`). `"error_reason"` is the
-  failure as the email states it.
+  already there could not be changed. Dropped once there is nothing left to do
+  by hand (`CalendarChangeFailure.outstanding?/2`): the booking was cancelled
+  while the email waited, say. `"error_reason"` is the failure as the email
+  states it.
   """
   @spec handle_calendar_sync_error(%{String.t() => term()}) ::
           :ok | {:error, term()} | {:discard, String.t()}
@@ -66,27 +67,19 @@ defmodule Tymeslot.Notifications.Email.CalendarSyncEmails do
         %{"meeting_id" => meeting_id, "error_reason" => error_reason} = args
       ) do
     MeetingEmails.with_meeting(meeting_id, "calendar sync error", fn meeting ->
-      case Map.fetch(@changes, args["change"]) do
-        {:ok, change} ->
-          send_change_error(meeting, change, error_reason)
+      change = Map.get(@changes, args["change"], :create)
 
-        :error ->
-          meeting
-          |> Config.email_service_module().send_calendar_sync_error(error_reason)
-          |> sent()
-      end
+      if CalendarChangeFailure.outstanding?(meeting, change),
+        do: meeting |> send_sync_error(change, error_reason) |> sent(),
+        else: {:discard, @change_overtaken}
     end)
   end
 
-  defp send_change_error(meeting, change, error_reason) do
-    if CalendarChangeFailure.outstanding?(meeting, change) do
-      meeting
-      |> Config.email_service_module().send_calendar_change_error(change, error_reason)
-      |> sent()
-    else
-      {:discard, @change_overtaken}
-    end
-  end
+  defp send_sync_error(meeting, :create, error_reason),
+    do: Config.email_service_module().send_calendar_sync_error(meeting, error_reason)
+
+  defp send_sync_error(meeting, change, error_reason),
+    do: Config.email_service_module().send_calendar_change_error(meeting, change, error_reason)
 
   defp sent({:ok, _result}), do: :ok
   defp sent({:error, _reason} = error), do: error

@@ -46,12 +46,14 @@ defmodule Tymeslot.Meetings.CalendarChangeFailure do
 
   @doc """
   Whether the owner still has to make `change` by hand: the meeting is not
-  over, and has not been cancelled since its event was to be updated, or booked
-  again since it was to be deleted.
+  over, and has not been cancelled since its event was to be written or
+  updated, or booked again since it was to be deleted. An event that was to be
+  written (`:create`) must not have been written since either.
   """
-  @spec outstanding?(MeetingSchema.t(), change()) :: boolean()
+  @spec outstanding?(MeetingSchema.t(), :create | change()) :: boolean()
   def outstanding?(meeting, change) do
-    MeetingState.expects_calendar_event?(meeting) == (change == :update) and
+    MeetingState.expects_calendar_event?(meeting) == (change != :delete) and
+      not (change == :create and CalendarEventMapping.recorded?(meeting)) and
       DateTime.after?(meeting.end_time, Clock.utc_now())
   end
 
