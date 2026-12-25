@@ -173,6 +173,10 @@ defmodule Tymeslot.Timezones.WindowsZones do
 
   def to_iana(_other), do: nil
 
+  @doc "The IANA zone of each Windows zone: one for every clock in use."
+  @spec iana_zones() :: [String.t()]
+  def iana_zones, do: @windows_to_iana |> Map.values() |> Enum.uniq() |> Enum.sort()
+
   # The time zone database's links, from each old or alias name to the zone
   # it names (`America/Montreal` to `America/Toronto`), read from the newest
   # release kept in `priv/tz`.

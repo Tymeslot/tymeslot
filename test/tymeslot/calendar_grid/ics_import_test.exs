@@ -205,24 +205,25 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
                IcsImport.plan(content, "Europe/Berlin")
     end
 
-    test "gives a timed event UTC as its zone in place of one the database does not know" do
-      plan =
-        plan!(
-          ics([
-            vevent([
-              "UID:m@x",
-              "SUMMARY:Mars",
-              "DTSTART;TZID=Mars/Olympus:20261102T100000",
-              "DTEND;TZID=Mars/Olympus:20261102T110000",
-              "RRULE:FREQ=DAILY;COUNT=2"
-            ]),
-            timed("z@x", "Zoneless series", "20261102T100000Z", "20261102T110000Z", [
-              "RRULE:FREQ=DAILY;COUNT=2"
-            ])
-          ])
-        )
+    test "gives a series in UTC that as its zone, and leaves out an event in an unknown one" do
+      mars =
+        vevent([
+          "UID:m@x",
+          "SUMMARY:Mars",
+          "DTSTART;TZID=Mars/Olympus:20261102T100000",
+          "DTEND;TZID=Mars/Olympus:20261102T110000"
+        ])
 
-      assert Enum.map(plan.events, & &1.timezone) == ["Etc/UTC", "Etc/UTC"]
+      zoneless =
+        timed("z@x", "Zoneless series", "20261102T100000Z", "20261102T110000Z", [
+          "RRULE:FREQ=DAILY;COUNT=2"
+        ])
+
+      plan = plan!(ics([mars, zoneless]))
+
+      assert [%{summary: "Zoneless series", timezone: "Etc/UTC"}] = plan.events
+      assert plan.unreadable == 1
+      assert IcsImport.plan(ics([mars])) == {:error, :unreadable_events}
     end
 
     test "gives an end the value type of its start" do

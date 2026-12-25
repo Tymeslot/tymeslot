@@ -19,8 +19,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   An imported event keeps its title, description, location, timing,
   recurrence and free/busy flag. A floating time (one with no zone) is read
   as a wall-clock time in the zone the file states for itself
-  (`X-WR-TIMEZONE`), or else in the importing user's, and a zone the time-zone
-  database does not know is not passed on to the provider. Its organiser and
+  (`X-WR-TIMEZONE`), or else in the importing user's, and an event in a zone only
+  the file knows is written in one with the same clock (`IcsImport.OwnZones`).
+  Its organiser and
   attendees are dropped: an import must never send invitations on someone
   else's behalf, and the attendees of a meeting the user was invited to are not
   theirs to invite.
@@ -35,6 +36,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   """
 
   alias Tymeslot.CalendarGrid.IcsImport.Cutoff
+  alias Tymeslot.CalendarGrid.IcsImport.OwnZones
   alias Tymeslot.CalendarGrid.IcsImport.Series
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar
@@ -137,7 +139,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   itself, or else in `timezone`.
 
   Cancelled events are left out and counted under `:cancelled`, and events
-  without a UID or a readable start under `:unreadable`; `:series` counts the
+  without a UID or a readable start, or in a time zone they cannot be written in,
+  under `:unreadable`; `:series` counts the
   recurring ones among `:events`. A file whose events are all unreadable is
   `{:error, :unreadable_events}`.
 
@@ -173,6 +176,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp build_plan(content, timezone, from) do
     with {:ok, raw_events, unreadable} <- parse(content) do
       zone = if Timezones.valid?(timezone), do: timezone, else: @utc
+
+      {raw_events, unplaced} = OwnZones.settle(raw_events, zone)
+      unreadable = unreadable + unplaced
 
       raw_events =
         Enum.map(raw_events, &FloatingTimes.place(&1, FloatingTimes.stated_zone(&1, zone)))
@@ -385,9 +391,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp clean_text(nil), do: nil
   defp clean_text(text), do: String.replace(text, "\x00", "")
 
-  # The parser keeps a TZID the database does not know, resolved through the
-  # file's own VTIMEZONE; the times are already UTC, and a provider would only
-  # refuse the name.
+  # An event keeps the name of a zone only the file knows when no other has the
+  # same clock (`OwnZones`); its time is already in UTC, and a provider would
+  # only refuse the name.
   defp known_zone(zone) when is_binary(zone), do: if(Timezones.valid?(zone), do: zone)
   defp known_zone(_zone), do: nil
 
