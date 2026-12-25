@@ -19,11 +19,16 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
   alias Ecto.Changeset
   alias Plug.Conn
   alias Req.Test, as: ReqTest
+  alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarMock
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Meetings.MeetingSchema
+  alias Tymeslot.Meetings.SessionMove
   alias Tymeslot.Test.CalDAVAccountStub
+  alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.EmailWorker
 
   @booking booking_uid()
   @unselected unselected()
@@ -111,6 +116,47 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
     assert %{sync_state: "locally_modified", sync_cancels_booking: false} = row(ctx.integration)
   end
 
+  test "a booking moved since stands at its new time, its event to be written afresh", ctx do
+    delete_while_down(ctx)
+    moved = move(ctx.meeting)
+    serve_deletes(204)
+
+    assert :ok = sync(ctx.integration)
+
+    # The old event goes; the update queued with the move writes the new one.
+    assert_received {:deleted, _path}
+    refute @booking in cached_uids(ctx.integration)
+    assert_standing_at(moved)
+  end
+
+  test "a booking moved while the server deletes its event stands", ctx do
+    delete_while_down(ctx)
+
+    serve_deletes(fn _path ->
+      send(self(), {:moved, move(ctx.meeting)})
+      204
+    end)
+
+    assert :ok = sync(ctx.integration)
+
+    assert_received {:moved, moved}
+    assert_standing_at(moved)
+  end
+
+  test "a planned session moved since stands at its new time", ctx do
+    session = ctx.meeting |> Changeset.change(planned: true) |> Repo.update!()
+    delete_while_down(ctx)
+
+    new_time = DateTime.add(session.start_time, 2, :day)
+    assert {:ok, moved} = SessionMove.move(session, session.organizer_user_id, new_time, nil)
+    serve_deletes(204)
+
+    assert :ok = sync(ctx.integration)
+
+    assert_received {:deleted, _path}
+    assert_standing_at(moved)
+  end
+
   test "a package date booked since the delete was queued is left alone", ctx do
     user = Repo.preload(ctx.integration, :user).user
     insert(:profile, user: user)
@@ -145,6 +191,31 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
 
     assert {:error, %{retry: :queued}} =
              Changes.delete_event(meeting.organizer_user_id, row(integration))
+  end
+
+  defp move(meeting) do
+    start_time = DateTime.add(meeting.start_time, 2, :day)
+
+    new_times = %{
+      start_time: start_time,
+      end_time: DateTime.add(start_time, 1, :hour),
+      duration_minutes: 60
+    }
+
+    assert {:ok, moved} = Reschedule.apply_new_time(meeting, new_times, nil, %{})
+    moved
+  end
+
+  defp assert_standing_at(%{id: id, start_time: start_time}) do
+    assert %{status: :confirmed, calendar_sync_status: nil, start_time: ^start_time} =
+             Repo.get!(MeetingSchema, id)
+
+    assert_enqueued(
+      worker: CalendarEventWorker,
+      args: %{"action" => "update", "meeting_id" => id}
+    )
+
+    refute_enqueued(worker: EmailWorker, args: %{"action" => "send_cancellation_emails"})
   end
 
   # Reports each DELETE to the test and answers it with `status`, or what

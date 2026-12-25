@@ -187,6 +187,28 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueQueries do
   end
 
   @doc """
+  Has the delete queued for the event `uid`, if any, no longer cancel the
+  booking (`sync_cancels_booking`). The delete itself stays queued.
+  """
+  @spec withdraw_cancellation(integer(), String.t()) :: :ok
+  def withdraw_cancellation(calendar_integration_id, uid) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id and e.uid == ^uid)
+    |> where([e], e.sync_cancels_booking)
+    |> Repo.update_all(set: [sync_cancels_booking: false])
+
+    :ok
+  end
+
+  @doc "Whether `row`, as it stands now, holds a delete that cancels its booking."
+  @spec cancels_booking?(ProviderCalendarEventSchema.t()) :: boolean()
+  def cancels_booking?(%ProviderCalendarEventSchema{id: id}),
+    do:
+      Repo.exists?(
+        from(e in ProviderCalendarEventSchema, where: e.id == ^id and e.sync_cancels_booking)
+      )
+
+  @doc """
   Marks the cache row of an event just written directly to the server as
   synced, whatever change it held: the direct write is the newer one.
 

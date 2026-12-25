@@ -565,7 +565,7 @@ defmodule Tymeslot.Bookings.Reschedule do
   end
 
   defp schedule_calendar_job(updated) do
-    CalendarJobs.schedule_job(updated, "update")
+    CalendarJobs.schedule_move(updated)
   end
 
   # Enqueues the video-sync job that updates the provider-side meeting (e.g.

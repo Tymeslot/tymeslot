@@ -8,23 +8,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   A host who deletes a booking's calendar copy cancels the booking. When the
   server could not be reached, the booking stands until the replay has deleted
   the event, and is then cancelled as it would have been at once
-  (`Tymeslot.Integrations.Calendar.Sync.reconcile/5`). Only a delete queued as
-  such cancels one (`sync_cancels_booking`): the queue also holds deletes
-  Tymeslot made itself.
+  (`Tymeslot.Meetings.ExternalCalendar.record_deletion/1`). Only a delete queued
+  as such cancels one (`sync_cancels_booking`): the queue also holds deletes
+  Tymeslot made itself, and a booking given a new time since the host deleted its
+  event stands (`QueueWiring.withdraw_cancellation/1`).
   """
 
   alias Tymeslot.Infrastructure.ErrorTracking
   alias Tymeslot.Integrations.Calendar.CalDAV.Base, as: CalDAVBase
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.MovedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
-  alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
+  alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Meetings.MeetingState
   alias Tymeslot.Meetings.PackageDates
+  alias Tymeslot.Repo
 
   @type row :: ProviderCalendarEventSchema.t()
 
@@ -97,7 +100,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   defp delete_booked(row, meeting, client, path, opts) do
     with :ok <- check_cancellable(meeting),
          :ok <- delete_wherever(row, meeting, client, path, opts) do
-      cancel(row)
+      cancel(row, meeting)
     end
   end
 
@@ -117,10 +120,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
     end
   end
 
-  # The uid as well as the href: a CalDAV booking is found by its uid alone.
-  defp cancel(row) do
-    _reported =
-      Sync.reconcile(row.calendar_integration_id, row.provider_event_id, row.uid, :deleted)
+  defp cancel(row, meeting) do
+    with {:ok, %MeetingSchema{} = recorded} <- record_deletion(row, meeting),
+         do: ExternalCalendar.cancel_recorded_deletion(recorded)
 
     :ok
   rescue
@@ -131,5 +133,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
       })
 
       :ok
+  end
+
+  # The delete took a while, in which the booking may have been moved. A move
+  # withdraws the cancellation under the lock taken here, so it has either done
+  # so by now, or it follows and leaves the recorded deletion owing nothing
+  # (`Tymeslot.Meetings.ExternalDeletion.resume/2`).
+  defp record_deletion(row, meeting) do
+    Repo.transaction(fn ->
+      with {:ok, current} <- MeetingQueries.get_meeting_for_update(meeting.id),
+           true <- QueueQueries.cancels_booking?(row) do
+        ExternalCalendar.record_deletion(current)
+      else
+        _moved_or_gone -> nil
+      end
+    end)
   end
 end

@@ -30,7 +30,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
                   a DELETE only needs the uid and the cached href.
                   `cancels_booking: true` in `event_data` marks the host's
                   own delete of a booking's calendar copy, whose replay
-                  cancels the booking (`CalDAV.QueuedBooking`).
+                  cancels the booking (`CalDAV.QueuedBooking`), unless the
+                  booking is moved first (`withdraw_cancellation/1`).
   """
 
   require Logger
@@ -110,6 +111,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
     _result = QueueQueries.mark_synced(integration_id, event_uid(meeting), etag)
     :ok
   end
+
+  @doc """
+  Has a delete the host queued for `meeting`'s event no longer cancel the
+  booking, which has been given a new time since. The delete itself still goes
+  out, and the update of the event then writes it afresh.
+
+  To be called in the transaction that moves the meeting, whose lock on the row
+  is what the replay of the delete waits for (`CalDAV.QueuedBooking`).
+  """
+  @spec withdraw_cancellation(MeetingSchema.t()) :: :ok
+  def withdraw_cancellation(%{calendar_integration_id: integration_id, calendar_uid: uid})
+      when is_integer(integration_id) and is_binary(uid),
+      do: QueueQueries.withdraw_cancellation(integration_id, uid)
+
+  def withdraw_cancellation(_meeting), do: :ok
 
   # The UID the provider event, and so its cache row, carries. A meeting's is
   # its `calendar_uid`: its `uid` is the booking's cancel/reschedule

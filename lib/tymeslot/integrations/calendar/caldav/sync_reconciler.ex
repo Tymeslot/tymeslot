@@ -415,6 +415,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
         case Sync.upsert_cache(integration, calendar_events) do
           {:ok, _count} ->
+            # A booking before the cached row of its event, the order in which
+            # moving it takes the two (`Bookings.CalendarJobs.schedule_move/1`).
+            gone = MissingBookings.record_gone(integration, deleted, answers)
             ProviderCalendarEventQueries.delete_by_uids(integration.id, uids(deleted))
 
             ProviderCalendarEventQueries.mark_missing(
@@ -424,7 +427,6 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
             )
 
             dropped = delete_dropped(integration, calendar_events, changed)
-            gone = MissingBookings.record_gone(integration, deleted, answers)
             {outstanding, deleted, dropped, gone, reread}
 
           {:error, reason} ->
