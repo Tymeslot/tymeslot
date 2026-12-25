@@ -19,9 +19,12 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
   alias Tymeslot.Integrations.Calendar.Blocking
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Deletion
+  alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.LastReads
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.Integrations.Calendar.Selection
+  alias Tymeslot.Test.LogCapture
 
   @now ~U[2030-06-01 00:00:00Z]
   @default "20300603T090000Z/20300603T100000Z"
@@ -200,16 +203,55 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
       freeze_clock(DateTime.add(@now, 23, :hour))
       assert published(ctx.profile) == @unread
 
+      assert left_out(ctx.integration) == []
+
       freeze_clock(DateTime.add(@now, 24, :hour))
+
+      LogCapture.attach(scope: :test)
+      assert published(ctx.profile) == [@default]
+      assert published(ctx.profile) == [@default]
+      assert left_out_logs() == 1
+      assert left_out(ctx.integration) == ["AAMk-pat"]
+
+      # Not even a restart, which forgets since when, brings the 503 back.
+      LastReads.forget(ctx.integration.id)
       assert published(ctx.profile) == [@default]
 
       # A read that succeeds starts the day afresh.
       run_out(:outcome, ctx.calendar)
       read_before(ctx.profile, ctx.calendar)
+      assert left_out(ctx.integration) == []
       run_out(:times, ctx.calendar)
       graph(@timeout)
       assert published(ctx.profile) == @unread
     end
+  end
+
+  defp left_out(integration),
+    do: integration |> Repo.reload!() |> UncachedCalendars.left_out() |> Enum.map(& &1.id)
+
+  defp left_out_logs(count \\ 0) do
+    receive do
+      {:captured_log, %{msg: {:string, message}}} ->
+        left_out_logs(if(to_string(message) =~ "left out of the", do: count + 1, else: count))
+    after
+      0 -> count
+    end
+  end
+
+  test "a feed switched off forgets what it read and could not read", ctx do
+    read_before(ctx.profile, ctx.calendar)
+    {:ok, profile} = FreeBusy.enable_feed(ctx.profile)
+    CalendarFeed.mark_left_out(ctx.integration, "AAMk-pat")
+    assert left_out(ctx.integration) == ["AAMk-pat"]
+
+    # A paused connection is resumed without its feed being read first.
+    ctx.integration |> Changeset.change(is_active: false) |> Repo.update!()
+
+    {:ok, _profile} = FreeBusy.disable_feed(profile)
+
+    assert left_out(ctx.integration) == []
+    assert LastReads.times(ctx.calendar, {@now, DateTime.add(@now, 1, :day)}) == :none
   end
 
   describe "a calendar the provider refuses" do

@@ -484,3 +484,10 @@ msgstr "Tymeslot konnte diese Kalender nicht auslesen und versucht es nicht mehr
 #, elixir-autogen, elixir-format
 msgid "read-only, doesn't block time and takes no bookings"
 msgstr "schreibgeschützt, blockiert keine Zeiten und nimmt keine Buchungen an"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or deselect it."
+msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or deselect them."
+msgstr[0] "Tymeslot kann den Kalender %{calendars} nicht lesen. Solange das so ist, bietet Ihre Buchungsseite keine Zeiten an, und in Ihrem Frei/Gebucht-Feed fehlen die Zeiten dieses Kalenders oder sind veraltet. Hat ihn jemand für Sie freigegeben, bitten Sie die betreffende Person, ihn erneut freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn auf „Nur anzeigen“ oder wählen Sie ihn ab."
+msgstr[1] "Tymeslot kann die Kalender %{calendars} nicht lesen. Solange das so ist, bietet Ihre Buchungsseite keine Zeiten an, und in Ihrem Frei/Gebucht-Feed fehlen die Zeiten dieser Kalender oder sind veraltet. Hat sie jemand für Sie freigegeben, bitten Sie die betreffende Person, sie erneut freizugeben. Um Zeiten ohne sie anzubieten, stellen Sie sie auf „Nur anzeigen“ oder wählen Sie sie ab."

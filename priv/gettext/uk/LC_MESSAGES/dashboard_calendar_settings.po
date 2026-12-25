@@ -489,3 +489,11 @@ msgstr "Tymeslot не зміг отримати дані з цих календ�
 #, elixir-autogen, elixir-format
 msgid "read-only, doesn't block time and takes no bookings"
 msgstr "лише для перегляду, не блокує час і не приймає бронювань"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or deselect it."
+msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or deselect them."
+msgstr[0] "Tymeslot не може прочитати календар %{calendars}. Поки це так, ваша сторінка бронювання не пропонує слотів, а у вашому фіді статусу зайнятості часу з цього календаря бракує або він застарілий. Якщо хтось надав вам доступ до нього, попросіть надати його знову. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або зніміть з нього позначку."
+msgstr[1] "Tymeslot не може прочитати календарі %{calendars}. Поки це так, ваша сторінка бронювання не пропонує слотів, а у вашому фіді статусу зайнятості часу з цих календарів бракує або він застарілий. Якщо хтось надав вам доступ до них, попросіть надати його знову. Щоб пропонувати слоти без цих календарів, виберіть для них «Лише показувати» або зніміть з них позначки."
+msgstr[2] "Tymeslot не може прочитати календарі %{calendars}. Поки це так, ваша сторінка бронювання не пропонує слотів, а у вашому фіді статусу зайнятості часу з цих календарів бракує або він застарілий. Якщо хтось надав вам доступ до них, попросіть надати його знову. Щоб пропонувати слоти без цих календарів, виберіть для них «Лише показувати» або зніміть з них позначки."

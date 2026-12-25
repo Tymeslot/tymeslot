@@ -76,11 +76,21 @@ defmodule Tymeslot.FreeBusy do
   def regenerate_token(%ProfileSchema{} = profile),
     do: ProfileQueries.update_freebusy_token(profile, Token.generate(@token_bytes))
 
-  @doc "Disables the feed by clearing the token."
+  @doc """
+  Disables the feed by clearing the token, and forgets what it read of the
+  profile's calendars.
+  """
   @spec disable_feed(ProfileSchema.t()) ::
           {:ok, ProfileSchema.t()} | {:error, Ecto.Changeset.t()}
-  def disable_feed(%ProfileSchema{} = profile),
-    do: ProfileQueries.update_freebusy_token(profile, nil)
+  def disable_feed(%ProfileSchema{} = profile) do
+    with {:ok, _disabled} = ok <- ProfileQueries.update_freebusy_token(profile, nil) do
+      profile.user_id
+      |> CalendarIntegrationQueries.list_all_for_user_encrypted()
+      |> Enum.each(&UncachedCalendars.stop_publishing/1)
+
+      ok
+    end
+  end
 
   @doc """
   Renders the `VFREEBUSY` document for the profile over a rolling window

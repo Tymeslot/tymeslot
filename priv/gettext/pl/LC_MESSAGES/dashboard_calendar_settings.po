@@ -487,3 +487,11 @@ msgstr "Tymeslot nie mógł odczytać tych kalendarzy i przestał próbować. Ka
 #, elixir-autogen, elixir-format
 msgid "read-only, doesn't block time and takes no bookings"
 msgstr "tylko do odczytu, nie blokuje terminów i nie przyjmuje rezerwacji"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or deselect it."
+msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or deselect them."
+msgstr[0] "Tymeslot nie może odczytać kalendarza %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tego kalendarza lub są one nieaktualne. Jeśli ktoś ci go udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tego kalendarza, ustaw dla niego opcję „Tylko pokazuj” lub go odznacz."
+msgstr[1] "Tymeslot nie może odczytać kalendarzy %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tych kalendarzy lub są one nieaktualne. Jeśli ktoś ci je udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tych kalendarzy, ustaw dla nich opcję „Tylko pokazuj” lub je odznacz."
+msgstr[2] "Tymeslot nie może odczytać kalendarzy %{calendars}. Dopóki to się nie zmieni, strona rezerwacji nie oferuje żadnych terminów, a w kanale zajętości brakuje terminów z tych kalendarzy lub są one nieaktualne. Jeśli ktoś ci je udostępnia, poproś o ponowne udostępnienie. Aby oferować terminy bez tych kalendarzy, ustaw dla nich opcję „Tylko pokazuj” lub je odznacz."

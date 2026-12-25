@@ -347,6 +347,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
         DateTime.utc_now(:second) |> DateTime.add(-30, :minute) |> DateTime.to_iso8601()
 
       put_feed(integration, "pat-cal", %{"failed_at" => half_hour_ago})
+      CalendarFeed.mark_left_out(integration, "pat-cal")
+      assert CalendarFeed.left_out?(reload(integration), "pat-cal")
 
       graph(%{
         {:start, "pat-cal"} =>
@@ -357,6 +359,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
 
       loaded = reload(integration)
       assert CalendarFeed.cached?(loaded, "pat-cal")
+      refute CalendarFeed.left_out?(loaded, "pat-cal")
 
       assert %{"failed_at" => nil, "failures" => nil, "failing_since" => nil} =
                loaded.graph_calendar_feeds["pat-cal"]

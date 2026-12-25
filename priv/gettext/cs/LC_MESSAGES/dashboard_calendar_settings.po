@@ -490,3 +490,11 @@ msgstr "Tymeslot nemohl tyto kalendáře načíst, a proto se o to přestal poko
 #, elixir-autogen, elixir-format
 msgid "read-only, doesn't block time and takes no bookings"
 msgstr "jen pro čtení, neblokuje čas a nepřijímá rezervace"
+
+#: lib/tymeslot_web/live/dashboard/calendar_settings/card_notice.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or deselect it."
+msgid_plural "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or deselect them."
+msgstr[0] "Tymeslot nemůže načíst kalendář %{calendars}. Dokud to nepůjde, vaše rezervační stránka nenabízí žádné termíny a ve vašem kanálu volno/obsazeno časy z tohoto kalendáře chybí nebo jsou zastaralé. Pokud ho s vámi někdo sdílí, požádejte ho, aby ho sdílel znovu. Pokud chcete nabízet termíny i bez něj, zvolte u něj „Jen zobrazit“ nebo zrušte jeho výběr."
+msgstr[1] "Tymeslot nemůže načíst kalendáře %{calendars}. Dokud to nepůjde, vaše rezervační stránka nenabízí žádné termíny a ve vašem kanálu volno/obsazeno časy z těchto kalendářů chybí nebo jsou zastaralé. Pokud je s vámi někdo sdílí, požádejte ho, aby je sdílel znovu. Pokud chcete nabízet termíny i bez nich, zvolte u nich „Jen zobrazit“ nebo zrušte jejich výběr."
+msgstr[2] "Tymeslot nemůže načíst kalendáře %{calendars}. Dokud to nepůjde, vaše rezervační stránka nenabízí žádné termíny a ve vašem kanálu volno/obsazeno časy z těchto kalendářů chybí nebo jsou zastaralé. Pokud je s vámi někdo sdílí, požádejte ho, aby je sdílel znovu. Pokud chcete nabízet termíny i bez nich, zvolte u nich „Jen zobrazit“ nebo zrušte jejich výběr."

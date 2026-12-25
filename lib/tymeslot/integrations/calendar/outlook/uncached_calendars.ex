@@ -34,7 +34,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
        subscriber replaces what it holds with whatever it is given, and would
        show the calendar's busy time as free;
     3. after a day of that, the rest without this calendar, as for a refused
-       one: a failure that lasts must not take the feed away for good.
+       one, until a read succeeds: a failure that lasts must not take the
+       feed away for good.
+
+  A calendar the feed goes without, refused or failing for so long, is
+  recorded once (`CalendarFeed.mark_left_out/2`), and its host sees so on the
+  connection's card (`left_out/1`).
 
   The same goes for a calendar there was no time to ask, when so many are
   slow that a subscriber would be kept waiting (`asking_until/0`).
@@ -202,6 +207,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   def forget_unused(integration),
     do: LastReads.keep_only(integration.id, Enum.map(calendars(integration), & &1.id))
 
+  @doc """
+  The calendars of `integration` the published feed goes without, because
+  they cannot be read.
+  """
+  @spec left_out(map()) :: [CalendarEntry.t()]
+  def left_out(integration),
+    do: integration |> calendars() |> Enum.filter(&CalendarFeed.left_out?(integration, &1.id))
+
+  @doc """
+  Forgets what the published feed read, or could not read, of the
+  integration's calendars, once its owner has switched the feed off.
+  """
+  @spec stop_publishing(map()) :: :ok
+  def stop_publishing(integration) do
+    LastReads.forget(integration.id)
+    integration |> left_out() |> Enum.each(&CalendarFeed.mark_read(integration, &1.id))
+  end
+
   # The breaker is asked but not told: a request anybody can make must not
   # open it for every account.
   defp read(integration, calendar, window, to_times) do
@@ -226,6 +249,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
       {:ok, raw_events} ->
         times = raw_events |> normalise(integration, calendar) |> to_times.(window)
         LastReads.keep_times({integration.id, calendar.id}, window, times, read_at)
+
+        if CalendarFeed.left_out?(integration, calendar.id),
+          do: CalendarFeed.mark_read(integration, calendar.id)
+
         :read
 
       failure ->
@@ -276,7 +303,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
   # What a calendar adds to the feed: its times as read at a given time, only
   # the rows cached of it (`:rows`), or no answer yet.
-  defp published({{:ok, :refused}, _calendar}, _integration, _window), do: :rows
+  defp published({{:ok, :refused}, calendar}, integration, _window),
+    do: leave_out(calendar, integration)
 
   defp published({{:ok, :gone}, calendar}, _integration, _window),
     do: {:answered, calendar.id, [], DateTime.utc_now()}
@@ -296,14 +324,31 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     key = {integration.id, calendar.id}
 
     with :none <- times_no_sync_followed(integration, calendar, window),
-         false <- CalendarFeed.cached_within?(integration, calendar.id, @hours),
-         now = Clock.utc_now(),
-         true <- DateTime.diff(now, LastReads.unread_since(key, now), :hour) < @hours do
-      :unread
+         false <- CalendarFeed.cached_within?(integration, calendar.id, @hours) do
+      if CalendarFeed.left_out?(integration, calendar.id) or unread_too_long?(key),
+        do: leave_out(calendar, integration),
+        else: :unread
     else
       {:ok, times, read_at} -> {:answered, calendar.id, times, read_at}
-      _cached_rows_or_unread_too_long -> :rows
+      true -> :rows
     end
+  end
+
+  defp unread_too_long?(key) do
+    now = Clock.utc_now()
+    DateTime.diff(now, LastReads.unread_since(key, now), :hour) >= @hours
+  end
+
+  defp leave_out(calendar, integration) do
+    if not CalendarFeed.left_out?(integration, calendar.id) do
+      Logger.warning("Outlook calendar left out of the free/busy feed until it can be read",
+        calendar_integration_id: integration.id
+      )
+
+      CalendarFeed.mark_left_out(integration, calendar.id)
+    end
+
+    :rows
   end
 
   # A sync that read the calendar since left rows that are newer.

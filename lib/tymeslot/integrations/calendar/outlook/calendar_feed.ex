@@ -12,7 +12,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   bootstrap that issued it ran (`"bootstrapped_at"`), the precedence of the
   feeds it decided its rows by then (`"precedence"`), when its last read
   failed, how many reads in a row have, and when the first of those did
-  (`"failed_at"`, `"failures"` and `"failing_since"`, nil once one succeeds), the copies of meetings it yielded to another
+  (`"failed_at"`, `"failures"` and `"failing_since"`, nil once one succeeds),
+  since when the published free/busy feed goes without it, if it does
+  (`"left_out_since"`, `mark_left_out/2`), the copies of meetings it yielded to another
   feed (`"yielded"`, `Outlook.FeedHoldings`) and, while a sweep after a
   bootstrap is still owed, when that read began (`"unswept_since"`,
   `Outlook.FeedSweep`). The default calendar's id keeps only the last two. Each feed's rows are
@@ -152,7 +154,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
     # A link cleared says nothing of the rows: those of a calendar whose reads
     # were failing are as old as they were.
-    fields = if link, do: Map.put(fields, "failing_since", nil), else: fields
+    fields =
+      if link,
+        do: Map.merge(fields, %{"failing_since" => nil, "left_out_since" => nil}),
+        else: fields
 
     CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, fields,
       existing_only: true
@@ -280,7 +285,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
              "precedence" => FeedHoldings.ranks(row),
              "failed_at" => nil,
              "failures" => nil,
-             "failing_since" => nil
+             "failing_since" => nil,
+             "left_out_since" => nil
            })}
         else
           {:ok, :deselected}
@@ -378,6 +384,36 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
     else
       _never_cached_or_unknown -> false
     end
+  end
+
+  @doc """
+  Whether the published free/busy feed goes without the calendar, having been
+  unable to read it (`mark_left_out/2`).
+  """
+  @spec left_out?(CalendarIntegrationSchema.t() | map(), String.t()) :: boolean()
+  def left_out?(integration, calendar_id),
+    do: is_binary(stored(integration, calendar_id)["left_out_since"])
+
+  @doc """
+  Records that the published free/busy feed goes without the calendar from now
+  on, until a sync or a live read has read it (`mark_read/2`).
+  """
+  @spec mark_left_out(CalendarIntegrationSchema.t(), String.t()) :: :ok
+  def mark_left_out(integration, calendar_id) do
+    CalendarIntegrationWebhookQueries.put_calendar_feed(integration, calendar_id, %{
+      "left_out_since" => DateTime.to_iso8601(DateTime.utc_now(:second))
+    })
+  end
+
+  @doc "Records that the published free/busy feed has the calendar again."
+  @spec mark_read(CalendarIntegrationSchema.t(), String.t()) :: :ok
+  def mark_read(integration, calendar_id) do
+    CalendarIntegrationWebhookQueries.put_calendar_feed(
+      integration,
+      calendar_id,
+      %{"left_out_since" => nil},
+      existing_only: true
+    )
   end
 
   @doc """
