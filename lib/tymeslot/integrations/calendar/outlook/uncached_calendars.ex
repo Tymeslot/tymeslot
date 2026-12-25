@@ -13,8 +13,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
   ## A calendar that cannot be read
 
-  One Graph refuses, or no longer has, is left out: it stays refused, and the
-  host's other busy time must not go with it.
+  One Graph no longer has is left out, the rows a sync cached of it
+  included, as the booking page stops asking for it.
+
+  One Graph refuses adds nothing, since the host's other busy time must not go
+  with it, but the rows a sync cached of it before stand, as they do on the
+  dashboard. The booking page offers no times at all while a calendar that
+  blocks refuses its read, so showing a time known to have been taken as free
+  would invite people to ask for one they cannot book.
 
   Any other failure may pass (`CancellationCheck.passing_failure?/1`, an
   open circuit breaker, a read that takes too long). What a subscriber then
@@ -48,8 +54,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedHoldings
   alias Tymeslot.Integrations.Calendar.Outlook.LastReads
   alias Tymeslot.Integrations.Calendar.Outlook.Provider
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.CalendarReads
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
@@ -75,6 +83,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
   @typedoc "Turns a calendar's events within a window into the times they make busy."
   @type to_times :: ([CalendarEvent.t()], window() -> [Intervals.t()])
+
+  @typedoc """
+  The busy times of calendars, and the uids of the integration's cached rows
+  they stand in for.
+  """
+  @type busy :: %{times: [Intervals.t()], superseded: MapSet.t(String.t())}
 
   @doc """
   The blocking calendars of `integration` its cache does not hold yet: none
@@ -112,9 +126,16 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   `to_times` is given each calendar's events as the sync would cache them.
   What it answers may be published for a day, so it leaves out whatever is
   known better from elsewhere by then.
+
+  A calendar whose sync fails can still have rows from when it did not. Once
+  a read has answered for it since, those say nothing any more, or a meeting
+  moved or deleted meanwhile would stay busy: they are the `superseded` ones.
+  A row written since the read, one with a change still to be sent to
+  Outlook, and one standing for another blocking calendar's copy of the
+  meeting too are not among them.
   """
   @spec busy_times(map(), window(), integer(), to_times()) ::
-          {:ok, [Intervals.t()]} | {:error, :unread}
+          {:ok, busy()} | {:error, :unread}
   def busy_times(integration, {from, to} = window, asking_until, to_times) do
     # More than is asked for, so that the times cover the window of a request
     # made a day later, and of one that began before this one and shares its
@@ -135,10 +156,41 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
         else: LastReads.known_outcome(key) || :unasked
     end)
     |> Enum.map(&published(&1, integration, window))
-    |> Enum.reduce_while({:ok, []}, fn
-      {:ok, times}, {:ok, others} -> {:cont, {:ok, times ++ others}}
-      :unread, _others -> {:halt, {:error, :unread}}
-    end)
+    |> together(integration, window)
+  end
+
+  defp together(published, integration, window) do
+    if :unread in published do
+      {:error, :unread}
+    else
+      answered = for {:answered, id, times, read_at} <- published, do: {id, times, read_at}
+
+      {:ok,
+       %{
+         times: Enum.flat_map(answered, fn {_id, times, _read_at} -> times end),
+         superseded: superseded(answered, integration, window)
+       }}
+    end
+  end
+
+  defp superseded([], _integration, _window), do: MapSet.new()
+
+  defp superseded(answered, integration, {from, to}) do
+    held = FeedHoldings.held_elsewhere(integration, Enum.map(answered, &elem(&1, 0)))
+
+    # A day more at each edge, for the all-day rows of the owner's timezone.
+    for {id, _times, read_at} <- answered,
+        %{uid: uid} <-
+          ProviderCalendarSweepQueries.list_candidates(
+            integration.id,
+            id,
+            DateTime.add(from, -1, :day),
+            DateTime.add(to, 1, :day),
+            read_at
+          ),
+        uid not in held,
+        into: MapSet.new(),
+        do: uid
   end
 
   @doc """
@@ -178,7 +230,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
       failure ->
         outcome = failed(integration, reason(failure))
-        if outcome == :refused, do: LastReads.forget_times({integration.id, calendar.id})
+        if outcome in [:refused, :gone], do: LastReads.forget_times({integration.id, calendar.id})
         outcome
     end
   end
@@ -215,10 +267,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
       reason: LogFormat.reason(reason)
     )
 
-    if CancellationCheck.passing_failure?(reason), do: :failed, else: :refused
+    cond do
+      reason in [:not_found, :gone] -> :gone
+      CancellationCheck.passing_failure?(reason) -> :failed
+      true -> :refused
+    end
   end
 
-  defp published({{:ok, :refused}, _calendar}, _integration, _window), do: {:ok, []}
+  # What a calendar adds to the feed: its times as read at a given time, only
+  # the rows cached of it (`:rows`), or no answer yet.
+  defp published({{:ok, :refused}, _calendar}, _integration, _window), do: :rows
+
+  defp published({{:ok, :gone}, calendar}, _integration, _window),
+    do: {:answered, calendar.id, [], DateTime.utc_now()}
 
   defp published({{:ok, outcome}, calendar}, integration, window)
        when outcome in [:read, :failed, :unasked],
@@ -240,8 +301,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
          true <- DateTime.diff(now, LastReads.unread_since(key, now), :hour) < @hours do
       :unread
     else
-      {:ok, times} -> {:ok, times}
-      _cached_rows_or_unread_too_long -> {:ok, []}
+      {:ok, times, read_at} -> {:answered, calendar.id, times, read_at}
+      _cached_rows_or_unread_too_long -> :rows
     end
   end
 
@@ -250,7 +311,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     with {:ok, times, read_at} <- LastReads.times({integration.id, calendar.id}, window) do
       if CalendarFeed.cached_since?(integration, calendar.id, read_at),
         do: :none,
-        else: {:ok, times}
+        else: {:ok, times, read_at}
     end
   end
 

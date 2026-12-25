@@ -129,8 +129,12 @@ defmodule Tymeslot.FreeBusy do
     window = {window_start, window_end}
     sources = sources(profile)
 
-    with {:ok, uncached} <- uncached_intervals(profile, sources, window),
-         do: {:ok, uncached ++ cached_intervals(profile, sources, window, include_hidden: true)}
+    with {:ok, uncached, superseded} <- uncached_intervals(profile, sources, window) do
+      cached =
+        cached_intervals(profile, sources, window, include_hidden: true, superseded: superseded)
+
+      {:ok, uncached ++ cached}
+    end
   end
 
   defp sources(profile) do
@@ -147,6 +151,7 @@ defmodule Tymeslot.FreeBusy do
     # published as free.
     ids = Enum.map(sources.integrations, & &1.id)
     rules = AvailabilityView.rules(sources.integrations)
+    {superseded, opts} = Keyword.pop(opts, :superseded, MapSet.new())
 
     # A series written from the calendar is cached as one row until its next
     # sync, so its later occurrences are previewed from that row.
@@ -154,6 +159,7 @@ defmodule Tymeslot.FreeBusy do
       ids
       |> CalendarEventQueries.in_range(window, rules)
       |> Enum.concat(SeriesPreview.blocking_events(ids, window, rules))
+      |> Enum.reject(&({&1.calendar_integration_id, &1.uid} in superseded))
       |> event_intervals(profile, sources, window, opts)
 
     intervals ++ booked ++ TimeOff.busy_intervals(profile, window_start, window_end)
@@ -161,6 +167,8 @@ defmodule Tymeslot.FreeBusy do
 
   # The bookings themselves come with the cached events, so that one made,
   # moved or cancelled since a calendar was read is published as it stands.
+  # With the intervals come the cached events they stand in for, each by its
+  # integration's id and its uid.
   defp uncached_intervals(profile, sources, window) do
     to_intervals = fn events, read_window ->
       {intervals, _booked} =
@@ -171,11 +179,16 @@ defmodule Tymeslot.FreeBusy do
 
     asking_until = UncachedCalendars.asking_until()
 
-    Enum.reduce_while(sources.integrations, {:ok, []}, fn integration, {:ok, others} ->
-      case UncachedCalendars.busy_times(integration, window, asking_until, to_intervals) do
-        {:ok, times} -> {:cont, {:ok, times ++ others}}
-        {:error, :unread} -> {:halt, {:error, {:retry_after, LastReads.ask_again_after()}}}
-      end
+    Enum.reduce_while(sources.integrations, {:ok, [], MapSet.new()}, fn
+      integration, {:ok, intervals, superseded} ->
+        case UncachedCalendars.busy_times(integration, window, asking_until, to_intervals) do
+          {:ok, busy} ->
+            uids = MapSet.new(busy.superseded, &{integration.id, &1})
+            {:cont, {:ok, busy.times ++ intervals, MapSet.union(superseded, uids)}}
+
+          {:error, :unread} ->
+            {:halt, {:error, {:retry_after, LastReads.ask_again_after()}}}
+        end
     end)
   end
 

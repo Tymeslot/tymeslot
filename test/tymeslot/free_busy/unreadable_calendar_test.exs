@@ -20,6 +20,7 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Deletion
   alias Tymeslot.Integrations.Calendar.Outlook.LastReads
+  alias Tymeslot.Integrations.Calendar.Runtime.EventFetcher
   alias Tymeslot.Integrations.Calendar.Selection
 
   @now ~U[2030-06-01 00:00:00Z]
@@ -288,6 +289,93 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
       failing_since(ctx.integration, 24)
 
       assert published(ctx.profile) == @unread
+    end
+  end
+
+  describe "the cached rows of a calendar whose sync fails" do
+    setup ctx do
+      row =
+        insert(:provider_calendar_event,
+          calendar_integration: ctx.integration,
+          provider: "outlook",
+          provider_calendar_id: "AAMk-pat",
+          start_at: ~U[2030-06-03 11:00:00Z],
+          end_at: ~U[2030-06-03 12:00:00Z]
+        )
+
+      failing_since(ctx.integration, 1)
+      %{row: row}
+    end
+
+    defp moved_meeting,
+      do:
+        pats_meeting(%{
+          "start" => %{"dateTime" => "2030-06-03T15:00:00", "timeZone" => "UTC"},
+          "end" => %{"dateTime" => "2030-06-03T16:00:00", "timeZone" => "UTC"}
+        })
+
+    test "give way to a live read, and to what is kept of it", ctx do
+      graph({:ok, [moved_meeting()]})
+      assert published(ctx.profile) == [@default, @moved]
+
+      run_out(:outcome, ctx.calendar)
+      graph(@timeout)
+      assert published(ctx.profile) == [@default, @moved]
+    end
+
+    test "are left out once the calendar is gone", ctx do
+      graph({:error, :not_found, "The specified object was not found."})
+
+      assert published(ctx.profile) == [@default]
+    end
+
+    test "stand while the calendar is refused, when the booking page offers no times", ctx do
+      stub(OutlookCalendarAPIMock, :list_events, fn
+        _integration, "AAMk-pat", _from, _to -> {:error, :forbidden, "Access is denied."}
+        _integration, "AAMk-default", _from, _to -> {:ok, []}
+      end)
+
+      assert published(ctx.profile) == [@default, @pat]
+
+      assert {:error, _reason} =
+               EventFetcher.get_events_for_range_fresh(
+                 ctx.profile.user_id,
+                 @now,
+                 DateTime.add(@now, 7, :day)
+               )
+    end
+
+    for {name, change} <- [
+          {"written since the read", quote(do: [updated_at: ~U[2100-01-01 00:00:00.000000Z]])},
+          {"with a change still to be sent", quote(do: [sync_state: "pending"])}
+        ] do
+      test "stand when #{name}", ctx do
+        ctx.row |> Changeset.change(unquote(change)) |> Repo.update!()
+        graph({:ok, []})
+
+        assert published(ctx.profile) == [@default, @pat]
+      end
+    end
+
+    test "stand for the copy of the meeting another blocking calendar holds", ctx do
+      own = %{id: "AAMk-own", selected: true}
+      feeds = Repo.reload!(ctx.integration).graph_calendar_feeds
+
+      own_feed = %{
+        "delta_link" => "https://graph.example/own",
+        "yielded" => %{ctx.row.uid => "own-copy"}
+      }
+
+      ctx.integration
+      |> Repo.reload!()
+      |> Changeset.change(
+        calendar_list: ctx.integration.calendar_list ++ [own],
+        graph_calendar_feeds: Map.put(feeds, "AAMk-own", own_feed)
+      )
+      |> Repo.update!()
+
+      graph({:ok, []})
+      assert published(ctx.profile) == [@default, @pat]
     end
   end
 
