@@ -127,7 +127,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
 
   Answers their events only when the server gave data for every one of them;
   one it no longer has or still withholds is `{:error, :incomplete}`. Data that
-  is not iCalendar counts as given: asking again brings the same.
+  is not iCalendar counts as given: asking again brings the same. An event is
+  `partly_read` when its resource holds another that could not be read.
   """
   @spec fetch_changed(map(), String.t(), [String.t()]) ::
           {:ok, [XmlHandler.parsed_event()]} | {:error, :incomplete | Base.error_reason()}
@@ -146,7 +147,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventListing do
         end
       end)
 
-    with {:ok, listing} <- result, do: {:ok, report_unread(listing).events}
+    with {:ok, listing} <- result do
+      %{events: events, unreadable_hrefs: unreadable} = report_unread(listing)
+
+      {:ok, Enum.map(events, &Map.put(&1, :partly_read, not_among([&1.href], unreadable) == []))}
+    end
   end
 
   defp all_given(requested, given) do

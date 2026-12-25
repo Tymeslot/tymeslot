@@ -288,7 +288,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       provider_metadata:
         Map.drop(
           raw,
-          [:raw_ical, :href, :duration_defaulted, :rdate_gap] ++ FloatingTimes.marker_keys()
+          [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap] ++
+            FloatingTimes.marker_keys()
         ),
       raw_ical: raw[:raw_ical],
       created_by_tymeslot: tymeslot_origin?(raw)

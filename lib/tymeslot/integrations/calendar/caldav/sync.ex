@@ -337,6 +337,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   end
 
   defp tier1_delta(integration, client, path, calendar_url, sync_token) do
+    read_at = DateTime.utc_now(:microsecond)
+
     case SyncCollectionReport.fetch(client, calendar_url, sync_token) do
       {:ok, {events, deleted_hrefs, new_sync_token}} ->
         changed_count = length(events)
@@ -351,7 +353,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
           deleted_count: deleted_count
         )
 
-        apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token)
+        apply_tier1_delta(integration, path, {events, deleted_hrefs, new_sync_token}, read_at)
 
       {:error, :sync_token_expired} ->
         Logger.info("CalDAV sync token expired; falling back to full fetch",
@@ -452,8 +454,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     end
   end
 
-  defp apply_tier1_delta(integration, path, events, deleted_hrefs, new_sync_token) do
-    case SyncReconciler.process_tier1(integration, events, deleted_hrefs) do
+  defp apply_tier1_delta(integration, path, delta, read_at) do
+    {events, deleted_hrefs, new_sync_token} = delta
+
+    case SyncReconciler.process_tier1(integration, events, deleted_hrefs, read_at: read_at) do
       :ok ->
         State.put(integration, sync_token: {path, new_sync_token})
         :ok

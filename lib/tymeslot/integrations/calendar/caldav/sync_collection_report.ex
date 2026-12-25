@@ -252,7 +252,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   # One resource yields one event per `VEVENT` in it, not one event: a
   # recurring event's resource carries the master and one `VEVENT` per
   # occurrence edited on its own. They share the resource's href and ETag,
-  # because that is what those identify.
+  # because that is what those identify. `partly_read` says that the resource
+  # holds more than its events show, so what is missing from them may stand.
   defp parse_event(response) do
     case ICalParser.parse_with_skipped(response.calendar_data) do
       {:ok, events, skipped} ->
@@ -262,6 +263,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
           events,
           &Map.merge(&1, %{
             href: response.href,
+            partly_read: skipped != [],
             etag: EventProcessor.clean_etag(response.etag),
             # The whole resource, as the full fetch keeps it: the cached row's
             # document, which a grid edit patches in place. Without it each

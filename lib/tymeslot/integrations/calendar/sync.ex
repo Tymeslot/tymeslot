@@ -430,9 +430,9 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   # caches for a series it has just written, or for an event it has just given
   # a repeat rule: a stand-in for the whole series, drawn on its first date.
   # Once the series' occurrences arrive it would show that date twice, so it
-  # goes. A full fetch would prune it as absent, but a delta sync only reports
-  # what changed, and the debug sync never prunes. Its video goes to the
-  # occurrences first, as a master's does above. Only a row the sync has
+  # goes. The debug sync prunes nothing, and a CalDAV one would drop the row
+  # together with its video, which here goes to the occurrences first, as a
+  # master's does above. Only a row the sync has
   # caught up with goes; one holding a queued edit or delete stays until the
   # queue has sent it.
   #

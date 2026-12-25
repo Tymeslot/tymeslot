@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries do
 
   import Ecto.Query, warn: false
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Repo
 
@@ -32,6 +33,20 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries do
       |> Repo.update_all(set: [raw_ical: document, etag: nil, updated_at: DateTime.utc_now()])
 
     count
+  end
+
+  @doc """
+  The `{uid, href}` of every cached event of the integration that overlaps
+  `{range_start, range_end}` and has an href.
+  """
+  @spec list_refs_in_window(integer(), {DateTime.t(), DateTime.t()}) :: [{String.t(), String.t()}]
+  def list_refs_in_window(calendar_integration_id, {range_start, range_end}) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], not is_nil(e.provider_event_id))
+    |> ProviderCalendarEventQueries.where_overlapping_range(range_start, range_end)
+    |> select([e], {e.uid, e.provider_event_id})
+    |> Repo.all()
   end
 
   @doc "Every href the CalDAV integrations `integration_ids` cache a row of, each with its integration."

@@ -81,6 +81,21 @@ defmodule Tymeslot.CalDAVSyncTestFixtures do
   end
 
   @doc """
+  `ical_at/2` repeating by `rule`, with `lines` besides, such as an `EXDATE`.
+  """
+  @spec series_ical(String.t(), DateTime.t(), String.t(), [String.t()]) :: String.t()
+  def series_ical(uid, start_at, rule, lines \\ []) do
+    uid
+    |> ical_at(start_at)
+    |> String.replace("SUMMARY:", Enum.join(["RRULE:#{rule}" | lines], "\n") <> "\nSUMMARY:")
+  end
+
+  @doc "The uid the occurrence of the series `uid` at `start_at` is cached under."
+  @spec occurrence_uid(String.t(), DateTime.t()) :: String.t()
+  def occurrence_uid(uid, start_at),
+    do: "#{uid}_#{Calendar.strftime(start_at, "%Y%m%dT%H%M%S")}"
+
+  @doc """
   Caches one event per uid on `path`, last confirmed an hour ago, so the
   deletion breaker treats an empty listing as suspicious.
   """
