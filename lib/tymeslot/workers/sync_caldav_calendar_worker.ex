@@ -70,7 +70,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Tymeslot.Workers.PasswordRejection, only: [is_rejection: 1]
+  import Tymeslot.Workers.PasswordRejection.Reasons, only: [is_rejection: 1]
 
   require Logger
 

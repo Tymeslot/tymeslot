@@ -41,18 +41,14 @@ defmodule Tymeslot.Workers.PasswordRejection do
   a write does instead is `Calendar.Management.settle_refused_write/1`'s.
   """
 
+  import Tymeslot.Workers.PasswordRejection.Reasons, only: [is_rejection: 1]
+
   require Logger
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.ReauthOutcome
-
-  @rejections [:unauthorized, :forbidden]
-  @counted [:booking_calendar_refused | @rejections]
-
-  @doc "Whether `reason` is a server rejecting the stored credentials."
-  defguard is_rejection(reason) when reason in @rejections
 
   @doc """
   Settles a cycle the server rejected the credentials of, or refused the
@@ -116,7 +112,7 @@ defmodule Tymeslot.Workers.PasswordRejection do
   """
   @spec break_streak(CalendarIntegrationSchema.t(), term()) :: :ok
   def break_streak(_integration, {:error, reason})
-      when reason in @counted or reason == :circuit_open,
+      when is_rejection(reason) or reason in [:booking_calendar_refused, :circuit_open],
       do: :ok
 
   def break_streak(_integration, {:error, {:meeting_type_calendar_refused, _path}}), do: :ok

@@ -63,7 +63,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
 
   use Gettext, backend: TymeslotWeb.Gettext
 
-  import Tymeslot.Workers.PasswordRejection, only: [is_rejection: 1]
+  import Tymeslot.Workers.PasswordRejection.Reasons, only: [is_rejection: 1]
 
   # An open breaker or a rate limit is waited out with a snooze, which from
   # Oban 2.24 costs no attempt; without a bound a provider that never
