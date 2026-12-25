@@ -320,6 +320,15 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     )
   end
 
+  @doc "The side panel closed: its event's series was changed elsewhere, and the event is no longer where it was."
+  @spec series_changed_message() :: String.t()
+  def series_changed_message do
+    dgettext(
+      "dashboard_calendar_events",
+      "This event's series has changed. Open the event again to keep editing it."
+    )
+  end
+
   @doc """
   Why a series could not be moved, for each reason `Changes.move_event/3`
   and `Changes.series_move_notes/2` give. Every one means the series is

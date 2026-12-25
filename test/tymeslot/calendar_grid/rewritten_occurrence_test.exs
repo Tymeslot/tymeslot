@@ -97,6 +97,14 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrenceTest do
     assert EditGuard.check(ctx.user.id, [ctx.google], event) == :ok
   end
 
+  test "an event its series came back without is lost", ctx do
+    event = occurrence(ctx.google)
+    Repo.delete!(event)
+    occurrence(ctx.google, uid: "friday", start_at: next_day())
+
+    assert Changes.find_rewritten(event) == :lost
+  end
+
   for {provider, answer, moved_to} <- [
         {"google", {:ok, %{tail: %{uid: "tail", id: "tail-id"}}}, {:master, "tail-id"}},
         {"outlook", {:ok, %{tail: %{uid: "tail", id: "tail-id"}}}, {:master, "tail-id"}},

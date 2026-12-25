@@ -39,7 +39,7 @@ defmodule Tymeslot.CalendarGrid.Changes do
   Where an event last shown is cached now that its series may have been
   written as a whole. See `Tymeslot.CalendarGrid.RewrittenOccurrence.find/1`.
   """
-  @spec find_rewritten(map()) :: :kept | {:ok, map()} | :gone
+  @spec find_rewritten(map()) :: :kept | {:ok, map()} | :gone | :lost
   defdelegate find_rewritten(event), to: RewrittenOccurrence, as: :find
 
   @doc """

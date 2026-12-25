@@ -163,18 +163,22 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   # A write to the series drops its rows, so the panel goes on from the event
   # it holds. "Tell guests" needs what the write answered of the entry they
   # hold, and finding the event again the series it is in now
-  # (`EventEdit.update_event/4`, `PanelFollow`).
+  # (`EventEdit.update_event/4`, `PanelFollow`). A write made to its event on the
+  # grid counts as the panel's own.
   defp keep_answer(
-         %{writes: writes, event: %{} = event} = panel,
+         %{event: %{} = event} = panel,
          ref,
          {:ok, %{written_series: {_kind, _id} = series, guest_entry: entry}}
        ) do
-    if ref in writes,
+    if ref in panel.writes or to_event?(ref, event),
       do: %{panel | event: Map.put(event, :written_series, series), guest_entry: entry},
       else: panel
   end
 
   defp keep_answer(panel, _ref, _outcome), do: panel
+
+  defp to_event?({{integration_id, uid}, _seq}, event),
+    do: match?(%{calendar_integration_id: ^integration_id, uid: ^uid}, event)
 
   @doc """
   Undoes an `:edit` entry: writes the values the change replaced, in the

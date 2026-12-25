@@ -530,3 +530,8 @@ msgstr "Váš kalendář tuto změnu nepotvrdil, takže není jisté, zda se ulo
 #, elixir-autogen, elixir-format
 msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
 msgstr "Nový kalendář přesun nepotvrdil. Série zůstává v původním kalendáři, ale v novém se může objevit její kopie. Pokud se tak stane, smažte prosím kopii, než budete sérii znovu přesouvat."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event's series has changed. Open the event again to keep editing it."
+msgstr "Série této události se změnila. Chcete-li událost dál upravovat, otevřete ji znovu."

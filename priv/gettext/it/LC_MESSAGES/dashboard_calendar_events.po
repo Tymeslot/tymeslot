@@ -524,3 +524,8 @@ msgstr "Il tuo calendario non ha confermato questa modifica, quindi potrebbe ess
 #, elixir-autogen, elixir-format
 msgid "The new calendar didn't confirm the move. The series is still on its original calendar, but a copy may appear on the new one. If it does, please delete the copy before moving the series again."
 msgstr "Il nuovo calendario non ha confermato lo spostamento. La serie si trova ancora nel suo calendario di origine, ma in quello nuovo potrebbe comparire una copia. In tal caso, elimina la copia prima di spostare di nuovo la serie."
+
+#: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
+#, elixir-autogen, elixir-format
+msgid "This event's series has changed. Open the event again to keep editing it."
+msgstr "La serie di questo evento è cambiata. Apri di nuovo l'evento per continuare a modificarlo."

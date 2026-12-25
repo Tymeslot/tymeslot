@@ -21,11 +21,14 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrence do
       written as a whole.
     * `{:ok, row}` - in another one.
     * `:gone` - nowhere, until a sync brings its series back.
+    * `:lost` - nowhere, though its series is back: the event was moved, taken out
+      of the series or split off with a part of it by somebody else, and nothing
+      says which row it is now.
 
   The series is the one a write to it left the event in (`:written_series`), or
   the one the event names.
   """
-  @spec find(map()) :: :kept | {:ok, map()} | :gone
+  @spec find(map()) :: :kept | {:ok, map()} | :gone | :lost
   def find(%{calendar_integration_id: integration_id, id: id} = event) do
     case address(event, Map.get(event, :written_series)) do
       {:ok, address} ->
@@ -34,7 +37,8 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrence do
         cond do
           Enum.any?(rows, &(&1.id == id)) -> :kept
           row = Enum.find(rows, &same_start?(&1, event)) -> {:ok, row}
-          true -> :gone
+          rows == [] -> :gone
+          true -> :lost
         end
 
       {:error, _of_no_series} ->

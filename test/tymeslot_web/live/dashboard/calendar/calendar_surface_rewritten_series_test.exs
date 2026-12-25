@@ -227,6 +227,75 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
     assert uid == friday.uid
   end
 
+  describe "when the panel's date is dragged on the grid, with every later one" do
+    setup %{lv: lv, thursday: thursday} do
+      canvas_push(lv, "calendar:move", %{
+        "id" => "event-#{thursday.id}",
+        "start" => "2026-10-16T09:30",
+        "end" => "2026-10-16T09:45"
+      })
+
+      :ok
+    end
+
+    test "the panel follows it into the series the split made", %{
+      lv: lv,
+      integration: integration
+    } do
+      split_series_on_write()
+      lv |> element("#calendar-scope-following") |> render_click()
+      assert_receive {:written, _uid, _payload}, 5_000
+      eventually(fn -> assert cached_uids(integration) == [] end)
+      cache_days(integration, [14])
+      [friday] = sync(lv, integration, [16], "tail")
+
+      delete_this_event(lv)
+
+      assert [%{args: %{"uid" => uid}}] = all_enqueued(worker: CalendarEventDeleteWorker)
+      assert uid == friday.uid
+    end
+
+    test "a window loaded before the answer does not put it on another date", %{
+      lv: lv,
+      integration: integration,
+      thursday: thursday
+    } do
+      writer = hold_split()
+      lv |> element("#calendar-scope-following") |> render_click()
+      assert_receive {:held, ^writer, task}, 5_000
+      # Friday's own row is still there, at the time Thursday's is going to.
+      Repo.delete!(thursday)
+      reload(lv)
+      lv |> element("#calendar-panel-delete") |> render_click()
+      refute has_element?(lv, "#calendar-series-scope")
+
+      send(task, :answer)
+      eventually(fn -> assert cached_uids(integration) == [] end)
+      [friday] = sync(lv, integration, [16], "tail")
+      delete_this_event(lv)
+
+      assert [%{args: %{"uid" => uid}}] = all_enqueued(worker: CalendarEventDeleteWorker)
+      assert uid == friday.uid
+    end
+  end
+
+  test "the panel closes, saying why, once its series is back without its date", %{
+    lv: lv,
+    integration: integration
+  } do
+    lv |> element("#calendar-panel-delete") |> render_click()
+    drop_rows(integration)
+    reload(lv)
+    assert has_element?(lv, "#calendar-panel")
+
+    # Split at an earlier date in another tab, which moved the later ones.
+    sync(lv, integration, [14])
+
+    refute has_element?(lv, "#calendar-panel")
+    refute has_element?(lv, "#calendar-series-scope")
+    assert has_element?(lv, "#app-flash-group", "Open the event again to keep editing it.")
+  end
+
   test "a series question left open answers for the date the panel shows", %{
     lv: lv,
     integration: integration,
@@ -330,6 +399,31 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
   defp nothing_written_or_sent do
     refute_receive {:written, _uid, _payload}, 100
     refute_enqueued(worker: EmailWorker)
+  end
+
+  # A split whose answer waits for `:answer`.
+  defp hold_split do
+    test_pid = self()
+    ref = make_ref()
+
+    stub(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context ->
+      send(test_pid, {:held, ref, self()})
+
+      receive do
+        :answer -> {:ok, %{tail: %{uid: "tail@google.com", id: "tail"}}}
+      end
+    end)
+
+    ref
+  end
+
+  defp cached_uids(integration) do
+    Repo.all(
+      from(e in ProviderCalendarEventSchema,
+        where: e.calendar_integration_id == ^integration.id,
+        select: e.uid
+      )
+    )
   end
 
   # A write to the whole series from another tab.

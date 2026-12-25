@@ -8,7 +8,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
   or whose uid is another date's by now. So `refresh/2` looks for its
   occurrence again (`Changes.find_rewritten/1`): once the series is back the
   panel goes on from the new row, and until then its event is marked
-  `:awaiting_sync`, which refuses every change to it (`EditGuard`).
+  `:awaiting_sync`, which refuses every change to it (`EditGuard`). It is not
+  looked for while a write of its own or to its series is on the way: the answer
+  says which series it is in, and its old one may show another date where it is
+  going.
+
+  A series that is back without the event, split at an earlier date for one,
+  closes the panel, saying so.
 
   A question the panel is waiting on (which events of the series, which
   guest to remove) follows it, so the answer lands on the date it was asked
@@ -19,6 +25,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
 
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EventPayload
+  alias TymeslotWeb.Dashboard.Calendar.PanelState
+  alias TymeslotWeb.Dashboard.Calendar.Writes
+  alias TymeslotWeb.Dashboard.CalendarEditMessages
 
   @type socket :: Phoenix.LiveView.Socket.t()
 
@@ -46,12 +55,34 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
   defp in_series(shown, _event), do: shown
 
   defp find_again(socket, panel, event) do
-    case Changes.find_rewritten(event) do
+    found =
+      if Writes.saving?(socket, event) or Writes.series_busy?(socket, event),
+        do: :gone,
+        else: Changes.find_rewritten(event)
+
+    case found do
       :kept -> socket
       :gone -> show(socket, panel, Map.put(event, :awaiting_sync, true))
+      :lost -> close(socket, panel)
       {:ok, row} -> show(socket, found(panel, event), row)
     end
   end
+
+  # The questions about the event go with it, the grid's own included.
+  defp close(socket, %{event_id: id}) do
+    send(self(), {:flash, {:warning, CalendarEditMessages.series_changed_message()}})
+
+    @prompts
+    |> Enum.reduce(socket, &drop_prompt(&2, &1, id))
+    |> PanelState.close()
+  end
+
+  defp drop_prompt(socket, key, id) do
+    if asks_about?(socket.assigns[key], id), do: assign(socket, key, nil), else: socket
+  end
+
+  defp asks_about?(%{event: %{} = event}, id), do: EventPayload.id(event) == id
+  defp asks_about?(_none, _id), do: false
 
   # An update held for the guests goes out before their series' rows are dropped,
   # so none is held for the new row. The entry they hold is known from the panel's own write alone: a series
@@ -72,12 +103,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
   end
 
   defp follow_prompt(socket, key, from, event) do
-    with %{event: %{} = asked_about} = prompt <- socket.assigns[key],
-         ^from <- EventPayload.id(asked_about) do
-      assign(socket, key, %{prompt | event: event})
-    else
-      _another_or_none -> socket
-    end
+    prompt = socket.assigns[key]
+    if asks_about?(prompt, from), do: assign(socket, key, %{prompt | event: event}), else: socket
   end
 
   defp follow_removal(socket, from, to) do
