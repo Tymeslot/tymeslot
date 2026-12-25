@@ -99,6 +99,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncErrors do
   # rather than given a second Exchange-flavoured sentence here.
   def message(reason), do: CalDAVErrors.describe_error(reason)
 
+  @doc """
+  Whether `sync_error` is the notice for days the server will not list in
+  full. The sync that leaves it completed, so the connection counts as healthy
+  and the notice is shown on its own (`Tymeslot.Workers.SyncHealth`).
+  """
+  @spec items_unlisted_notice?(String.t() | nil) :: boolean()
+  def items_unlisted_notice?(sync_error), do: sync_error == message(:items_unlisted)
+
   defp named_mailbox_notice(:permission) do
     dgettext_noop(
       "integrations_calendar",

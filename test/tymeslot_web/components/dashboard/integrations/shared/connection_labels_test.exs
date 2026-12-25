@@ -51,6 +51,14 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabelsT
       assert ConnectionLabels.calendar_notice(integration, @healthy) == notice
     end
 
+    test "shows that Exchange will not list some days while the connection is healthy" do
+      notice = ExchangeSyncErrors.message(:items_unlisted)
+      integration = %{is_active: true, needs_reauth: false, sync_error: notice}
+
+      assert ConnectionLabels.calendar_notice(integration, @healthy) =~
+               "hold more events than the server will list"
+    end
+
     test "names the mailbox a notice was stored for" do
       sync_error =
         ExchangeSyncErrors.message(
