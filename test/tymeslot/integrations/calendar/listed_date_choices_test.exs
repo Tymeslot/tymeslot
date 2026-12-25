@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoicesTest do
   alias Tymeslot.Integrations.Calendar.ColourOverrides
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
 
@@ -86,7 +87,8 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoicesTest do
     sync(ctx, ["RDATE;TZID=Europe/Berlin:#{nine(Date.add(start, 1))},#{nine(Date.add(start, 2))}"])
 
     assert cached_uids(integration) == dates
-    assert Bookability.for_user(user.id) == Map.new(dates, &{{integration.id, &1}, false})
+    # Whether it takes bookings stays one choice for all of them.
+    assert Bookability.for_user(user.id) == %{{integration.id, "shift"} => false}
 
     assert ColourOverrides.overrides_for(user.id) == %{
              external(integration, first) => "sage",
@@ -98,11 +100,43 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoicesTest do
   test "dates long over take none", ctx do
     %{user: user, integration: integration, start: start} = ctx
     sync(ctx, [])
-    :ok = Bookability.set(user.id, integration.id, "shift", true)
+
+    {:ok, _colour} =
+      ColourOverrides.set_event_colour(user.id, external(integration, "shift"), "sage")
 
     sync(ctx, ["RDATE;TZID=Europe/Berlin:#{nine(Date.add(start, -400))}"])
 
-    assert Bookability.for_user(user.id) == %{{integration.id, "shift_#{nine(start)}"} => true}
+    assert ColourOverrides.overrides_for(user.id) == %{
+             external(integration, "shift_#{nine(start)}") => "sage"
+           }
+  end
+
+  test "whether it takes bookings goes back to the calendar's say once it repeats by a rule",
+       ctx do
+    sync(ctx, [])
+    :ok = Bookability.set(ctx.user.id, ctx.integration.id, "shift", false)
+
+    sync(ctx, ["RRULE:FREQ=DAILY;COUNT=3"])
+
+    assert length(cached_uids(ctx.integration)) == 3
+    assert Bookability.for_user(ctx.user.id) == %{}
+  end
+
+  test "a choice for a whole series holds for dates cached later, and goes with the last", ctx do
+    %{user: user, integration: integration, start: start} = ctx
+    sync(ctx, ["RRULE:FREQ=DAILY;COUNT=2"])
+    :ok = Bookability.set_series(user.id, integration.id, "shift", false)
+    chosen = %{{integration.id, "shift"} => false}
+
+    sync(ctx, ["RRULE:FREQ=DAILY;COUNT=3"])
+    [first | later] = cached_uids(integration)
+    assert "shift_#{nine(Date.add(start, 2))}" in later
+
+    ProviderCalendarEventQueries.delete_by_uids(integration.id, later)
+    assert Bookability.for_user(user.id) == chosen
+
+    ProviderCalendarEventQueries.delete_by_uids(integration.id, [first])
+    assert Bookability.for_user(user.id) == %{}
   end
 
   defp external(integration, uid), do: {:external, integration.id, uid}

@@ -2,7 +2,9 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoiceQueries do
   @moduledoc """
   Hands the organiser's choices on an event, whether it takes bookings
   (`event_bookability_overrides`) and its colour (`event_colour_overrides`),
-  on to the dates it lists.
+  on to the dates it lists. In a CalDAV calendar only the colour: whether a
+  series there takes bookings is chosen for all its dates at once, under its UID
+  (`Tymeslot.Availability.Bookability.set_series/4`).
 
   An event cached under its own UID is cached as one row per date, each under
   the UID and that date's key, once it repeats on listed dates
@@ -18,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoiceQueries do
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideSchema
   alias Tymeslot.Integrations.Calendar.ColourOverride
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Repo
   alias Tymeslot.Utils.MapKeys
@@ -41,11 +44,15 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoiceQueries do
   @spec hand_on(integer(), [map()]) :: :ok
   def hand_on(integration_id, events) do
     dates = dates_by_uid(events)
-
-    if dates != %{},
-      do: Enum.each(@choices, fn choice -> hand_on(choice, integration_id, dates) end)
-
+    if dates != %{}, do: Enum.each(choices(events), &hand_on(&1, integration_id, dates))
     :ok
+  end
+
+  # The events of one integration are all of its provider.
+  defp choices([event | _events]) do
+    if ProviderConfig.resource_series?(event.provider),
+      do: List.keydelete(@choices, BookabilityOverrideSchema, 0),
+      else: @choices
   end
 
   defp hand_on({schema, field}, integration_id, dates) do

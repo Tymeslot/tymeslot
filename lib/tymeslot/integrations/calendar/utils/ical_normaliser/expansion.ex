@@ -264,6 +264,20 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec listed_key(Date.t() | DateTime.t(), String.t() | nil) :: String.t()
   def listed_key(date, timezone), do: date |> in_event_zone(timezone) |> occurrence_suffix()
 
+  @occurrence_uid ~r/\A(.+)_\d{8}(?:T\d{6})?\z/s
+
+  @doc """
+  The UID of the event an occurrence cached under `uid` belongs to; `nil` for a
+  uid that ends in no occurrence's key.
+  """
+  @spec series_uid(String.t()) :: String.t() | nil
+  def series_uid(uid) do
+    case Regex.run(@occurrence_uid, uid) do
+      [_all, series_uid] -> series_uid
+      nil -> nil
+    end
+  end
+
   defp own_suffix(raw), do: occurrence_suffix(raw[:dtstart] || raw[:start_time])
 
   defp parse_exdates(exdates) when is_list(exdates), do: exdates
