@@ -50,6 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
                           :conference_refused,
                           :booking_calendar_unavailable,
                           :former_calendar_refused,
+                          :event_search_refused,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++
@@ -483,8 +484,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   @doc """
   Whether a failed calendar write is worth queueing for a later retry.
 
-  Authorisation failures, missing events or meetings, and rate limiting are
-  not: replaying the same write cannot succeed, or must wait on the
+  Authorisation failures, missing events or meetings, a refused search for an
+  event that is not where it was, and rate limiting are not: replaying the same write cannot succeed, or must wait on the
   provider's own retry schedule rather than the next sync cycle.
   """
   @spec queueable_error?(term()) :: boolean()

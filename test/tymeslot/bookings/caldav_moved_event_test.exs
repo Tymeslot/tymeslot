@@ -133,6 +133,40 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
       assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
     end
 
+    test "has its event changed where it is by the sync that follows an outage", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
+      meeting = reschedule(ctx.meeting)
+      serve(ctx.server, %{@projects => 503})
+      refute run(meeting, "update") == :ok
+
+      replay_queue(meeting)
+      assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+
+      serve(ctx.server)
+      replay_queue(meeting)
+
+      assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+      document = CalDAVServer.document(ctx.server, @projects <> "moved.ics")
+      assert starts_at?(document, meeting.start_time)
+    end
+
+    test "has no second event when a calendar refuses to say, and its host is told", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
+      meeting = reschedule(ctx.meeting)
+      serve(ctx.server, %{@projects => 403})
+
+      refute perform_job(
+               CalendarEventWorker,
+               %{"meeting_id" => meeting.id, "action" => "update"},
+               attempt: 5
+             ) == :ok
+
+      assert_enqueued(worker: EmailWorker, args: %{"meeting_id" => meeting.id})
+
+      replay_queue(meeting)
+      assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+    end
+
     test "has its event written anew on a server that never lists its calendars", ctx do
       CalDAVServer.remove(ctx.server, ctx.href)
       serve(ctx.server, %{discovery: 403})

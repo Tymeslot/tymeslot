@@ -71,8 +71,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   A `locally_modified` flush that finds no resource at all is the one case
   the policies cannot express, since none of them has a server copy to
   reconcile against. When a meeting that still expects its calendar event
-  claims the row, the queue creates the event instead; see
-  `recreate_missing/5`.
+  claims the row, the queue looks for the event in the account's other
+  calendars, and creates it when none has it; see `recreate_missing/5`.
 
   ## Rows that belong to a repeating series
 
@@ -103,10 +103,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueQueries
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
+  alias Tymeslot.Integrations.Calendar.MovedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Recurrence.Series
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingState
 
@@ -339,45 +341,90 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # missing resource was handled at all: those had retried every cycle and
   # were, by construction, the ones outside the window.
   #
-  # A live event is recreated only when a meeting that still expects its
+  # A live event is written only when a meeting that still expects its
   # calendar event claims the row. The `created_by_tymeslot` flag cannot gate
   # this: it is also set on an event the organiser created from the grid, and
   # on one a sync once read as Tymeslot's, so recreating on the flag would
   # resurrect a deletion nobody here asked to undo. Resolving against the
-  # meeting itself is the rule the grid and the reconciler already use. A
+  # meeting itself is the rule the grid and the reconciler already use.
+  #
+  # And it is written anew only when no calendar of the account has it. The host
+  # may have moved it to another one, and a second event would leave the first at
+  # the old time, so it is looked for there and changed where it is found
+  # (`MovedEvent`). A calendar that does not answer leaves the row queued. A
   # create racing another writer comes back `:precondition_failed`, which
   # records a failure and leaves the row queued — the next cycle then finds
   # the resource present and the ordinary update succeeds.
   defp recreate_missing(row, integration, client, path, event_data) do
-    cond do
-      elapsed?(event_data.end_time) ->
-        ProviderCalendarEventQueries.delete_unchanged(row)
-        log_success(row, :dropped_elapsed)
+    if elapsed?(event_data.end_time) do
+      ProviderCalendarEventQueries.delete_unchanged(row)
+      log_success(row, :dropped_elapsed)
+    else
+      with %{} = meeting <- claiming_meeting(row, integration),
+           :gone <- whereabouts(meeting) do
+        create_missing(row, integration, client, path, event_data)
+      else
+        nil ->
+          record_failure(integration, row, :modified, :not_found)
 
-      expects_calendar_event?(row, integration) ->
-        case Events.create_calendar_event(client, path, event_data, events_opts()) do
-          {:ok, created} ->
-            written(integration, row, created.etag, :recreated)
+        {:document, event, calendar_id} ->
+          update_moved(row, integration, client, {event, calendar_id}, event_data)
 
-          {:error, reason} ->
-            record_failure(integration, row, :recreated, reason)
-        end
+        {:error, reason} ->
+          record_failure(integration, row, :modified, reason)
+      end
+    end
+  end
 
-      true ->
-        record_failure(integration, row, :modified, :not_found)
+  defp create_missing(row, integration, client, path, event_data) do
+    case Events.create_calendar_event(client, path, event_data, events_opts()) do
+      {:ok, created} -> written(integration, row, created.etag, :recreated)
+      {:error, reason} -> record_failure(integration, row, :recreated, reason)
+    end
+  end
+
+  # The booking follows its event at the next read of the calendars, which
+  # refiles the cached row as well (`CalDAV.MissingBookings`).
+  defp update_moved(row, integration, client, {event, calendar_id}, event_data) do
+    found = Map.take(event, [:provider_event_id, :raw_ical, :etag])
+    opts = events_opts() ++ [etag: event.etag, conflict_resolution: :keep_local]
+
+    case Events.update_calendar_event(
+           client,
+           calendar_id,
+           row.uid,
+           Map.merge(event_data, found),
+           opts
+         ) do
+      :ok -> written(integration, row, nil, :modified)
+      {:error, reason} -> record_failure(integration, row, :modified, reason)
+    end
+  end
+
+  # An event Tymeslot deleted itself needs no search.
+  defp whereabouts(meeting) do
+    if CalendarEventMapping.deleted?(meeting) do
+      :gone
+    else
+      case MovedEvent.locate(meeting) do
+        {:error, :out_of_time} -> {:error, :timeout}
+        # Only a copy that may be somebody else's was found.
+        :unknown -> {:error, :event_search_refused}
+        answer -> answer
+      end
     end
   end
 
   defp elapsed?(%DateTime{} = end_time), do: DateTime.before?(end_time, DateTime.utc_now())
   defp elapsed?(%Date{} = end_date), do: Date.before?(end_date, Date.utc_today())
 
-  defp expects_calendar_event?(row, integration) do
+  defp claiming_meeting(row, integration) do
     integration.id
     |> ExternalCalendar.list_meetings_by_calendar_identifiers(
       ExternalCalendar.calendar_event_identifiers(row)
     )
     |> Map.values()
-    |> Enum.any?(&MeetingState.expects_calendar_event?/1)
+    |> Enum.find(&MeetingState.expects_calendar_event?/1)
   end
 
   defp row_to_event_data(%ProviderCalendarEventSchema{} = row) do
