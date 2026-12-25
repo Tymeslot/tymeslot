@@ -103,7 +103,7 @@ defmodule Tymeslot.Integrations.Calendar.BookingCalendars do
   defp integration_id(nil), do: nil
 
   defp other_ids(integration, default_id) do
-    for cal <- integration.calendar_list || [],
+    for cal <- integration.calendar_list,
         entry = CalendarEntry.normalize(cal),
         not same?(default_id, entry.id),
         Blocking.takes_bookings?(integration, entry),
@@ -111,7 +111,7 @@ defmodule Tymeslot.Integrations.Calendar.BookingCalendars do
   end
 
   defp meeting_types(integration, named, {default_id, unassigned}) do
-    for cal <- integration.calendar_list || [],
+    for cal <- integration.calendar_list,
         entry = CalendarEntry.normalize(cal),
         count = count(entry.id, named) + if(same?(default_id, entry.id), do: unassigned, else: 0),
         count > 0,
