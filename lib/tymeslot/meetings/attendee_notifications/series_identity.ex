@@ -53,6 +53,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   alias Tymeslot.Integrations.Calendar.Recurrence.SeriesStart
   alias Tymeslot.Integrations.Calendar.SeriesRules
   alias Tymeslot.Meetings.AttendeeNotifications.LastNotifiedState
+  alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Utils.MapKeys
 
@@ -294,9 +295,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     end)
   end
 
-  @doc "Those of `entries` the guest at `address` may hold."
+  @doc "Those of `entries` the guest at `address`, as the event spells it, may hold."
   @spec held_by([entry()], String.t()) :: [entry()]
   def held_by(entries, address) do
+    address = Recipients.email(%{email: address})
+
     Enum.filter(entries, fn entry ->
       holders = Map.get(entry, :held_by)
       is_nil(holders) or address in holders

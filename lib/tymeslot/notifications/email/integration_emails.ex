@@ -424,7 +424,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
     with {:ok, user} <- Auth.get_user_with_profile(user_id),
          {:ok, details} <- CalendarEventDetails.invitation_details(user, with_notes(args)),
          {:ok, _email_result} <-
-           Config.email_service_module().send_calendar_invitation(args["attendee_email"], details) do
+           Config.email_service_module().send_calendar_invitation(
+             args["attendee_email"],
+             held_entries(details, args["attendee_email"])
+           ) do
       Logger.info("Calendar invitation sent",
         attendee_email: args["attendee_email"],
         event_uid: args["event_uid"]
@@ -549,11 +552,12 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp deliver_event_update(attendee_emails, details, {integration_id, event_uid}, job_id) do
     results =
       Enum.map(attendee_emails, fn email ->
-        held = Map.update!(details, :other_entries, &SeriesIdentity.held_by(&1, email))
-
         result =
           DeliveryClaims.once(job_id, "attendee:#{email}", fn ->
-            Config.email_service_module().send_event_update_notification(email, held)
+            Config.email_service_module().send_event_update_notification(
+              email,
+              held_entries(details, email)
+            )
           end)
 
         UndeliveredUpdates.note_delivery(integration_id, event_uid, email, result)
@@ -571,6 +575,10 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
       Logger.info("Event update notifications sent", metadata)
     end
   end
+
+  # `details` with the further entries the guest at `email` holds alone.
+  defp held_entries(details, email),
+    do: Map.update!(details, :other_entries, &SeriesIdentity.held_by(&1, email))
 
   # The owner and the integration a notice is about, both re-read at send
   # time; either one gone discards the job, as there is nobody left to tell.

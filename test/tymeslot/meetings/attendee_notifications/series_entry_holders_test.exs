@@ -111,6 +111,32 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryHoldersTest do
         do: assert(entry_uids(email) == ["series-g_20261110T093000Z", "series-g"])
   end
 
+  test "cancelling the series removes a date from the guests who hold it alone",
+       %{user: user, date: date, date_uid: date_uid, original: original} do
+    date |> moved() |> SendingBudgetHelpers.invited_guests!()
+    assert :ok = perform_job(Worker, update_args(date))
+    clear_jobs()
+    without_ben(Repo.reload!(date), user)
+
+    # The calendar may spell a guest's address with capitals.
+    original =
+      original
+      |> Changeset.change(
+        attendees: [%{"email" => "Ann@example.com"}, %{"email" => "Ben@example.com"}]
+      )
+      |> Repo.update!()
+
+    assert {:ok, :sent} = AttendeeNotifications.event_deleted_confirm(original, user.id, :series)
+
+    emails =
+      Map.new(deliver_all("send_calendar_invitation"), fn %{to: [{_name, to}]} = email ->
+        {String.downcase(to), entry_uids(email)}
+      end)
+
+    assert date_uid in emails["ann@example.com"]
+    refute date_uid in emails["ben@example.com"]
+  end
+
   defp clear_jobs, do: Repo.delete_all(Oban.Job)
 
   # Removes Ben from `date` and answers the SEQUENCE its cancellation carried.
