@@ -3,6 +3,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
   Works out what an `.ics` import writes for each recurring series in a file,
   given the overrides that change it. Part of `Tymeslot.CalendarGrid.IcsImport`.
 
+  A series repeats by a rule, on dates it lists (`RDATE`), or both. The rule is
+  written as a series, and each listed date it does not make as an event of its
+  own (`IcsImport.ListedDates`); without a rule the first date is one of them.
+
   An override (a VEVENT with a `RECURRENCE-ID`) replaces one occurrence of
   the series sharing its UID, its *slot*. When that series is in the file:
 
@@ -12,19 +16,22 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
       later occurrence, so the series is split there: the original ends just
       before the slot, and the override is written as the rest of the series,
       repeating by its own rule or else by the original's from its new start.
-      The exclusions after the slot move with it. Cancelling "this and
-      future" ends the series before the slot.
+      The exclusions and listed dates after the slot move with it. Cancelling
+      "this and future" ends the series before the slot.
 
   An override whose series is not in the file has nothing to replace and is
   written on its own. So is one whose slot cannot be read at all, which can
   then show beside the occurrence it was meant to replace; every form RFC
   5545 allows is read.
 
-  Each result is a `{raw_event, rule, exclusions}` to write, with the
-  exclusions in the value type of the event's start: dates for an all-day
-  series, UTC instants for a timed one.
+  Each result is an event and how to write it: `{:series, rule, exclusions}`,
+  or `{:on, starts}` for a single event on each of the starts. Both hold their
+  times in the value type of the event's start: dates for an all-day series,
+  UTC instants for a timed one.
   """
 
+  alias Tymeslot.CalendarGrid.IcsImport.ListedDates
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
   alias Tymeslot.Timezones
@@ -32,7 +39,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
   @utc "Etc/UTC"
 
   @type slot :: Date.t() | DateTime.t()
-  @type write :: {map(), String.t() | nil, [slot()]}
+  @type write :: {map(), {:series, String.t(), [slot()]} | {:on, [slot()]}}
 
   @doc """
   The writes for the `live` events of a file, given its `cancelled` ones,
@@ -40,7 +47,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
   """
   @spec resolve([map()], [map()]) :: [write()]
   def resolve(live, cancelled) do
-    masters = for raw <- live, series?(raw), not override?(raw), into: %{}, do: {raw.uid, raw}
+    masters = for raw <- live, Expansion.series?(raw), into: %{}, do: {raw.uid, raw}
     plans = plans(masters, live, cancelled)
     consumed = plans |> Map.values() |> Enum.flat_map(& &1.consumed) |> MapSet.new()
 
@@ -48,7 +55,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
       cond do
         MapSet.member?(consumed, raw) -> []
         masters[raw.uid] == raw -> master_writes(raw, plans)
-        true -> [{raw, nil, []}]
+        true -> [{raw, {:on, [raw.start_time]}}]
       end
     end)
   end
@@ -58,7 +65,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
     tagged = Enum.map(live, &{&1, true}) ++ Enum.map(cancelled, &{&1, false})
 
     for {raw, live?} <- tagged,
-        override?(raw),
+        Expansion.override?(raw),
         master = masters[raw.uid],
         slot = slot(raw, master) do
       %{raw: raw, live?: live?, slot: slot}
@@ -69,7 +76,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
 
   defp master_writes(master, plans) do
     case plans[master.uid] do
-      nil -> [{master, master.recurrence_rule, exclusions(master, [])}]
+      nil -> writes(master, master.recurrence_rule, exclusions(master, []), listed(master, []))
       plan -> plan.writes
     end
   end
@@ -83,21 +90,36 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
       {split, delta, tail_rule} ->
         # A later "this and future" is read as moving its own slot only.
         singles = singles ++ Enum.reject(futures, &(&1 == split))
-        split(master, split, delta, tail_rule, exclusions(master, singles))
+        dates = %{exclusions: exclusions(master, singles), listed: listed(master, singles)}
+        split(master, split, delta, tail_rule, dates)
 
       nil ->
-        %{
-          writes: [{master, master.recurrence_rule, exclusions(master, overrides)}],
-          consumed: []
-        }
+        exclusions = exclusions(master, overrides)
+        listed = listed(master, overrides)
+
+        %{writes: writes(master, master.recurrence_rule, exclusions, listed), consumed: []}
     end
   end
 
+  # An event as a series by `rule`, when it has one, and on each of `starts`.
+  defp writes(raw, rule, exclusions, starts) do
+    series = if rule?(rule), do: [{raw, {:series, rule, exclusions}}], else: []
+    if starts == [], do: series, else: series ++ [{raw, {:on, starts}}]
+  end
+
+  defp listed(master, overrides), do: ListedDates.starts(master, Enum.map(overrides, & &1.slot))
+
   # The earliest "this and future" the series can be split at: one whose new
-  # start shares the series' value type, and whose rest can be counted.
+  # start shares the series' value type, and whose rest can be counted. A rule
+  # does not carry on from a listed date it does not make.
+  defp split_point([], _master), do: nil
+
   defp split_point(futures, master) do
+    off_rule = if rule?(master.recurrence_rule), do: listed(master, []), else: []
+
     Enum.find_value(futures, fn future ->
-      with delta when is_integer(delta) <- delta(future.slot, future.raw.start_time),
+      with false <- future.slot in off_rule,
+           delta when is_integer(delta) <- delta(future.slot, future.raw.start_time),
            {:ok, rule} <- tail_rule(future, master) do
         {future, delta, rule}
       else
@@ -106,18 +128,26 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
     end)
   end
 
-  defp split(master, future, delta, tail_rule, exclusions) do
-    {before, from} = Enum.split_with(exclusions, &before?(&1, future.slot))
+  defp split(master, future, delta, tail_rule, dates) do
+    {before, from} = Enum.split_with(dates.exclusions, &before?(&1, future.slot))
+    {listed_before, listed_from} = Enum.split_with(dates.listed, &before?(&1, future.slot))
 
-    head =
-      if before?(master.start_time, future.slot),
-        do: [{master, RRule.end_before(master.recurrence_rule, future.slot), before}],
-        else: []
+    head_rule =
+      if rule?(master.recurrence_rule) and before?(master.start_time, future.slot),
+        do: RRule.end_before(master.recurrence_rule, future.slot)
+
+    head = writes(master, head_rule, before, listed_before)
 
     tail =
-      if future.live?,
-        do: [{future.raw, tail_rule, tail_exclusions(future.raw, from, delta)}],
-        else: []
+      if future.live? do
+        raw = future.raw
+        moved = for date <- listed_from, do: shift(date, delta)
+        first = if rule?(tail_rule), do: [], else: [raw.start_time]
+        starts = Enum.uniq(first ++ moved ++ ListedDates.starts(raw, []))
+        writes(raw, tail_rule, tail_exclusions(raw, from, delta), starts)
+      else
+        []
+      end
 
     %{writes: head ++ tail, consumed: [future.raw]}
   end
@@ -139,8 +169,11 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
     rule = master.recurrence_rule
 
     cond do
-      series?(raw) ->
+      rule?(raw.recurrence_rule) ->
         {:ok, raw.recurrence_rule}
+
+      not rule?(rule) ->
+        {:ok, nil}
 
       not Map.has_key?(RRule.options(rule), :count) ->
         {:ok, rule}
@@ -258,9 +291,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport.Series do
 
   defp future?(override), do: override.raw[:recurrence_id_range] == :this_and_future
 
-  defp override?(raw), do: is_binary(raw[:recurrence_id]) and raw[:recurrence_id] != ""
-
-  defp series?(raw), do: is_binary(raw[:recurrence_rule]) and raw[:recurrence_rule] != ""
+  defp rule?(rule), do: is_binary(rule) and rule != ""
 
   defp to_int(digits), do: String.to_integer(digits)
 end

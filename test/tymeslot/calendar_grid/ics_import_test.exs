@@ -413,6 +413,25 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       refute Map.has_key?(one, :attendees)
     end
 
+    test "writes an event that lists its dates on each of them, as separate events", ctx do
+      test_pid = self()
+
+      expect(Tymeslot.CalendarMock, :create_event, 3, fn data, _context ->
+        send(test_pid, {:written, data.uid, data.start_time, data.end_time})
+        {:ok, CreatedEvent.new(data.uid)}
+      end)
+
+      listed = ["RDATE:20261109T090000Z,20261112T130000Z"]
+      shift = timed("shift@x", "Shift", "20261105T090000Z", "20261105T100000Z", listed)
+
+      assert %{total: 3, created: 3} = IcsImport.run(ctx.target, plan!(ics([shift])))
+
+      assert_received {:written, first, ~U[2026-11-05 09:00:00Z], ~U[2026-11-05 10:00:00Z]}
+      assert_received {:written, second, ~U[2026-11-09 09:00:00Z], ~U[2026-11-09 10:00:00Z]}
+      assert_received {:written, third, ~U[2026-11-12 13:00:00Z], ~U[2026-11-12 14:00:00Z]}
+      assert [first, second, third] == Enum.uniq([first, second, third])
+    end
+
     test "counts a failed write and carries on with the rest", ctx do
       expect(Tymeslot.CalendarMock, :create_event, 2, fn
         %{summary: "One"}, _context -> {:error, :network_error}

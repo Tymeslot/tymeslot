@@ -304,4 +304,197 @@ defmodule Tymeslot.CalendarGrid.IcsImport.SeriesTest do
       assert [%{summary: "Standup, later", recurrence_rule: "FREQ=DAILY;COUNT=5"}] = plan.events
     end
   end
+
+  describe "plan/2 on an event that lists dates" do
+    # The starts of what is written, by title, the series apart.
+    defp starts(plan) do
+      singles = Enum.reject(plan.events, &Map.has_key?(&1, :recurrence_rule))
+      Enum.map(singles, &{&1.summary, &1.start_time})
+    end
+
+    test "writes each date as an event of its own, less those excluded or changed" do
+      plan =
+        plan!(
+          ics([
+            vevent([
+              "UID:shift@x",
+              "SUMMARY:Shift",
+              "DTSTART;TZID=Europe/Berlin:20261019T080000",
+              "DTEND;TZID=Europe/Berlin:20261019T160000",
+              "RDATE;TZID=Europe/Berlin:20261020T080000,20261102T100000,20261103T080000",
+              "RDATE;TZID=Europe/Berlin:20261104T080000,20261104T200000",
+              "RDATE;TZID=Europe/Berlin:20261106T003000",
+              "EXDATE;TZID=Europe/Berlin:20261020T080000",
+              "EXDATE;VALUE=DATE:20261104,20261106"
+            ]),
+            vevent([
+              "UID:shift@x",
+              "SUMMARY:Late shift",
+              "RECURRENCE-ID;TZID=Europe/Berlin:20261103T080000",
+              "DTSTART;TZID=Europe/Berlin:20261103T140000",
+              "DTEND;TZID=Europe/Berlin:20261103T220000"
+            ])
+          ])
+        )
+
+      # Berlin leaves summer time on 25 October.
+      assert starts(plan) == [
+               {"Shift", ~U[2026-10-19 06:00:00Z]},
+               {"Shift", ~U[2026-11-02 09:00:00Z]},
+               {"Late shift", ~U[2026-11-03 13:00:00Z]}
+             ]
+
+      assert Enum.map(plan.events, &DateTime.diff(&1.end_time, &1.start_time, :hour)) == [8, 8, 8]
+      assert Enum.all?(plan.events, &(&1.timezone == "Europe/Berlin"))
+      refute Enum.any?(plan.events, &Map.has_key?(&1, :recurrence_exceptions))
+      assert plan.series == 0
+    end
+
+    test "writes a change of the first date in its place, not beside it" do
+      plan =
+        plan!(
+          ics([
+            timed("a@x", "Shift", "20261102T080000Z", "20261102T090000Z", [
+              "RDATE:20261105T080000Z"
+            ]),
+            timed("a@x", "Moved", "20261102T120000Z", "20261102T130000Z", [
+              "RECURRENCE-ID:20261102T080000Z"
+            ])
+          ])
+        )
+
+      assert starts(plan) == [
+               {"Shift", ~U[2026-11-05 08:00:00Z]},
+               {"Moved", ~U[2026-11-02 12:00:00Z]}
+             ]
+    end
+
+    test "writes an all-day event on each day" do
+      plan =
+        plan!(
+          ics([
+            vevent([
+              "UID:off@x",
+              "SUMMARY:Office closed",
+              "DTSTART;VALUE=DATE:20261224",
+              "DTEND;VALUE=DATE:20261226",
+              "RDATE;VALUE=DATE:20270401,20270501",
+              "EXDATE;VALUE=DATE:20270401"
+            ])
+          ])
+        )
+
+      assert Enum.map(plan.events, &{&1.start_time, &1.end_time, &1.all_day}) == [
+               {~D[2026-12-24], ~D[2026-12-26], true},
+               {~D[2027-05-01], ~D[2027-05-03], true}
+             ]
+    end
+
+    test "writes those beside a rule that the rule does not make" do
+      for {rule, extra} <- [
+            {"FREQ=WEEKLY", []},
+            {"FREQ=WEEKLY;COUNT=3", [{"Standup", ~U[2026-11-23 09:00:00Z]}]},
+            {"FREQ=WEEKLY;UNTIL=20261117T000000Z", [{"Standup", ~U[2026-11-23 09:00:00Z]}]}
+          ] do
+        plan =
+          plan!(
+            ics([
+              timed("s@x", "Standup", "20261102T090000Z", "20261102T091500Z", [
+                "RRULE:#{rule}",
+                "RDATE:20261102T090000Z,20261109T090000Z,20261112T090000Z,20261123T090000Z",
+                "RDATE:20261113T090000Z",
+                "EXDATE:20261113T090000Z"
+              ])
+            ])
+          )
+
+        assert [%{recurrence_rule: ^rule} = series | _dates] = plan.events
+        assert series.start_time == ~U[2026-11-02 09:00:00Z]
+        assert series.recurrence_exceptions == [~U[2026-11-13 09:00:00Z]]
+        assert starts(plan) == [{"Standup", ~U[2026-11-12 09:00:00Z]} | extra]
+        assert plan.series == 1
+      end
+    end
+
+    test "writes one listed beside a rule it cannot follow" do
+      plan =
+        plan!(
+          ics([
+            timed("s@x", "Check", "20261102T090000Z", "20261102T091500Z", [
+              "RRULE:FREQ=DAILY;BYYEARDAY=306",
+              "RDATE:20261112T090000Z"
+            ])
+          ])
+        )
+
+      assert [%{recurrence_rule: _rule}, _date] = plan.events
+      assert starts(plan) == [{"Check", ~U[2026-11-12 09:00:00Z]}]
+    end
+
+    test "moves the later ones where a change takes in every later date" do
+      rdates = ["RDATE:20261103T120000Z,20261105T120000Z,20261106T090000Z"]
+
+      for {rule, earlier, later} <- [
+            {[], [{"Standup", ~U[2026-11-02 09:00:00Z]}], ~U[2026-11-04 14:00:00Z]},
+            {["RRULE:FREQ=DAILY;COUNT=5"], [], nil}
+          ] do
+        plan =
+          plan!(
+            ics([
+              timed("s@x", "Standup", "20261102T090000Z", "20261102T091500Z", rule ++ rdates),
+              later_from("20261104")
+            ])
+          )
+
+        expected =
+          earlier ++
+            [{"Standup", ~U[2026-11-03 12:00:00Z]}] ++
+            if(later, do: [{"Standup, later", later}], else: []) ++
+            [{"Standup, later", ~U[2026-11-05 17:00:00Z]}] ++
+            if(later, do: [{"Standup, later", ~U[2026-11-06 14:00:00Z]}], else: [])
+
+        assert starts(plan) == expected
+      end
+    end
+
+    test "moves one alone where the change of every later date starts on it, beside a rule" do
+      plan =
+        plan!(
+          ics([
+            timed("s@x", "Standup", "20261102T090000Z", "20261102T091500Z", [
+              "RRULE:FREQ=WEEKLY",
+              "RDATE:20261104T090000Z,20261105T090000Z"
+            ]),
+            later_from("20261104")
+          ])
+        )
+
+      assert [%{recurrence_rule: "FREQ=WEEKLY"} | _dates] = plan.events
+
+      assert starts(plan) == [
+               {"Standup", ~U[2026-11-05 09:00:00Z]},
+               {"Standup, later", ~U[2026-11-04 14:00:00Z]}
+             ]
+    end
+
+    test "counts and narrows them one by one" do
+      dates = for n <- 1..1_200, do: ~D[2026-01-01] |> Date.add(n) |> Date.to_iso8601(:basic)
+
+      file =
+        ics([
+          vevent([
+            "UID:d@x",
+            "SUMMARY:Shift",
+            "DTSTART;VALUE=DATE:20260101",
+            "RDATE;VALUE=DATE:#{Enum.join(dates, ",")}"
+          ])
+        ])
+
+      assert {:error, {:too_many_events, %{events: 1_201}}} = IcsImport.plan(file)
+
+      assert {:ok, plan} = IcsImport.plan(file, "Etc/UTC", from: ~D[2026-12-31])
+      assert plan.left_out == 364
+      assert length(plan.events) == 837
+    end
+  end
 end

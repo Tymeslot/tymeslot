@@ -28,8 +28,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   A series' cancelled occurrences, and those moved by an override, are carried
   across as exclusions on the series, and each moved occurrence is written as
   an event of its own at its new time; a change to an occurrence and every
-  later one splits the series there (see `IcsImport.Series`). Outlook takes no exclusions when a
-  series is created, so `run/3` reports how many series it wrote without them.
+  later one splits the series there. The dates an event lists to repeat on are
+  written as an event each (see `IcsImport.Series`). Outlook takes no
+  exclusions when a series is created, so `run/3` reports how many series it
+  wrote without them.
   """
 
   alias Tymeslot.CalendarGrid.IcsImport.Cutoff
@@ -337,8 +339,22 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp build_events(live, cancelled) do
     live
     |> Series.resolve(cancelled)
-    |> Enum.map(fn {raw, rule, exclusions} -> event_data(raw, rule, exclusions) end)
+    |> Enum.flat_map(fn
+      {raw, {:series, rule, exclusions}} ->
+        [event_data(raw, rule, exclusions)]
+
+      # What the event says is read once: it may be long, and the dates many.
+      {raw, {:on, starts}} ->
+        event = event_data(raw, nil, [])
+        Enum.map(starts, &on(event, &1))
+    end)
   end
+
+  defp on(%{start_time: %Date{} = from, end_time: to} = event, start),
+    do: %{event | start_time: start, end_time: Date.add(start, Date.diff(to, from))}
+
+  defp on(%{start_time: from, end_time: to} = event, start),
+    do: %{event | start_time: start, end_time: DateTime.add(start, DateTime.diff(to, from))}
 
   defp event_data(raw, rule, exclusions) do
     all_day = is_struct(raw.start_time, Date)
