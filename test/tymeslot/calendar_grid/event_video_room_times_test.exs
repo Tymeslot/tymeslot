@@ -175,6 +175,15 @@ defmodule Tymeslot.CalendarGrid.EventVideoRoomTimesTest do
                EventVideoRoomTimes.for_event(occurrence)
     end
 
+    test "a date of an event that lists its dates is a series with no known end" do
+      event = Map.put(timed(nil), :provider_metadata, %{"rdates" => ["2026-10-12T09:00:00Z"]})
+
+      assert EventVideoRoomTimes.for_event(event) == {:series, ~U[2026-10-05 09:00:00Z], nil}
+
+      assert {:exact, _lobby, _ends} =
+               EventVideoRoomTimes.for_event(%{event | provider_metadata: %{"rdates" => []}})
+    end
+
     # An occurrence of a series whose rule is not cached.
     test "an occurrence row naming its parent is a series with no known end" do
       event = Map.put(timed(nil), :recurring_event_id, "parent-event")

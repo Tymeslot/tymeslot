@@ -22,8 +22,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   `expand_all/3` adds these keys to the raw maps it returns, and
   `ICalNormaliser` reads them when it builds a `CalendarEvent`:
 
-    * `_recurring` — `true` on an occurrence generated from a series' RRULE.
-      Only such a map carries `_occ_start` and `_occ_end`.
+    * `_recurring` — `true` on an occurrence generated from a series
+      (`series?/1`), by its RRULE or its RDATEs. Only such a map carries
+      `_occ_start` and `_occ_end`.
     * `_occ_start`, `_occ_end` — the occurrence's own start and end, in the
       event's zone when timed, which replace the master's DTSTART/DTEND.
     * `_uid_suffix` — the occurrence's stamp, appended to the master's UID as
@@ -179,6 +180,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec override?(map()) :: boolean()
   def override?(raw), do: is_binary(raw[:recurrence_id]) and raw[:recurrence_id] != ""
 
+  @doc """
+  Whether `raw` is a series: a VEVENT that repeats by a rule (`RRULE`) or on
+  dates it lists (`RDATE`), and is no override of one.
+  """
+  @spec series?(map()) :: boolean()
+  def series?(raw),
+    do: not override?(raw) and (rule(raw) != nil or raw[:rdates] not in [nil, []])
+
+  defp rule(raw) do
+    rrule = raw[:rrule] || raw[:recurrence_rule]
+    if is_binary(rrule) and rrule != "", do: rrule
+  end
+
   # RFC 5545 §3.8.4.4 names an override's slot in the value type and zone of
   # the master's DTSTART, and the master's occurrences are keyed in that zone,
   # so a UTC `RECURRENCE-ID` is read in it too. The override's own DTSTART
@@ -186,9 +200,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # have written the override's timing in UTC or in any other zone.
   defp index_series_zones(raw_events) do
     for raw <- raw_events,
-        not override?(raw),
-        rrule = raw[:rrule] || raw[:recurrence_rule],
-        is_binary(rrule) and rrule != "",
+        series?(raw),
         into: %{},
         do: {raw[:uid], raw[:timezone]}
   end
@@ -198,8 +210,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   # The markers of each occurrence of `raw` in the range.
   defp expand_event(raw, range_start, range_end, overrides, series_zones) do
-    rrule = raw[:rrule] || raw[:recurrence_rule]
-
     cond do
       override?(raw) ->
         # The override replaces the occurrence its `RECURRENCE-ID` names, so it
@@ -210,21 +220,21 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         # the rest still come from its own properties.
         [%{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)}]
 
-      rrule && rrule != "" ->
-        expand_series(raw, rrule, range_start, range_end, overrides)
+      series?(raw) ->
+        expand_series(raw, range_start, range_end, overrides)
 
       true ->
         [%{}]
     end
   end
 
-  defp expand_series(raw, rrule, range_start, range_end, overrides) do
+  defp expand_series(raw, range_start, range_end, overrides) do
     timezone = raw[:timezone]
 
     expander_event = %{
       start_time: in_event_zone(raw[:dtstart] || raw[:start_time], timezone),
       end_time: in_event_zone(raw[:dtend] || raw[:end_time], timezone),
-      recurrence_rule: rrule
+      recurrence_rule: rule(raw)
     }
 
     exdates = parse_exdates(raw[:exdate] || raw[:exdates] || [])

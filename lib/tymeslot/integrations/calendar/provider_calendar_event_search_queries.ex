@@ -36,7 +36,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSearchQueries do
         CASE
           WHEN ? = ANY(?) AND COALESCE(?, '') <> '' THEN 'm:' || ?
           WHEN ? = ANY(?) AND COALESCE(?, '') <> '' AND COALESCE(?, '') <> '' THEN 'm:' || ?
-          WHEN ? = ANY(?) AND (COALESCE(?, '') <> '' OR COALESCE(?, '') <> '')
+          WHEN ? = ANY(?) AND (COALESCE(?, '') <> '' OR COALESCE(?, '') <> ''
+                 OR COALESCE(?->'rdates', '[]') NOT IN ('[]', 'null'))
                AND COALESCE(?, '') <> '' THEN 'r:' || ?
           ELSE 'row:' || ?::text
         END
@@ -54,6 +55,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSearchQueries do
         unquote(resource),
         unquote(e).recurring_event_id,
         unquote(e).recurrence_rule,
+        unquote(e).provider_metadata,
         unquote(e).provider_event_id,
         unquote(e).provider_event_id,
         unquote(e).id

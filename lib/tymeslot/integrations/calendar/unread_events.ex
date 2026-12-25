@@ -30,6 +30,7 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
 
   alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.ReadRefusal
@@ -123,16 +124,16 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
   # With a day's margin for the zone an end was meant in. An event none of
   # whose times can be read may be about to take place.
   defp over?(event) do
-    if event[:recurrence_rule] in [nil, ""] do
-      yesterday = Date.add(Clock.utc_today(), -1)
+    yesterday = Date.add(Clock.utc_today(), -1)
 
+    if Expansion.series?(event) do
+      false
+    else
       case event[:end_time] || event[:start_time] do
         %DateTime{} = last -> last |> DateTime.to_date() |> Date.before?(yesterday)
         %Date{} = last -> Date.before?(last, yesterday)
         nil -> false
       end
-    else
-      false
     end
   end
 

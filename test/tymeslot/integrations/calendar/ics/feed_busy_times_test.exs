@@ -163,6 +163,40 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
     end
   end
 
+  describe "an event that lists the dates it repeats on" do
+    test "blocks each of them, and none it excludes", %{date: date} = ctx do
+      next = Date.add(date, 7)
+
+      shifts =
+        event(Date.add(date, -7), "Shift", [
+          "RDATE:#{stamp(date, ~T[14:00:00])},#{stamp(next, ~T[12:00:00])}",
+          "RDATE:#{stamp(next, ~T[15:00:00])}",
+          "EXDATE:#{stamp(next, ~T[15:00:00])}"
+        ])
+
+      assert :ok = sync_feed(ctx, document([shifts]))
+
+      assert card_notice(ctx) == nil
+      refute "2:00 PM" in offered(ctx, date)
+      assert "12:00 PM" in offered(ctx, date)
+      refute "12:00 PM" in offered(ctx, next)
+      assert "3:00 PM" in offered(ctx, next)
+
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+      assert {:error, :slot_taken} = book(ctx, next, "12:00")
+      assert {:ok, _meeting} = book(ctx, next, "15:00")
+    end
+
+    test "is named on the card when one of them cannot be read", %{date: date} = ctx do
+      shifts = event(date, "Shift", ["RDATE:#{stamp(Date.add(date, 1), ~T[14:00:00])},soon"])
+      assert :ok = sync_feed(ctx, document([shifts]))
+
+      assert card_notice(ctx) =~ "such as “Shift”"
+      refute "2:00 PM" in offered(ctx, date)
+      refute "2:00 PM" in offered(ctx, Date.add(date, 1))
+    end
+  end
+
   describe "a series repeating by a rule that is not followed" do
     test "blocks its first date and is named on the card", %{date: date} = ctx do
       hourly = event(date, "Medication", ["RRULE:FREQ=HOURLY;INTERVAL=4"])

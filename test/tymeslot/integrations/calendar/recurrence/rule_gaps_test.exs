@@ -64,6 +64,14 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RuleGapsTest do
         do: assert(gap(rule) == nil, rule)
   end
 
+  test "dates that could not be read are reported while any that were are to come" do
+    listed = &RuleGaps.listed_reason(&1, &2, @now)
+
+    assert listed.("unreadable RDATE", [@start, ~U[2026-07-01 09:00:00Z]]) == "unreadable RDATE"
+    assert listed.("unreadable RDATE", [@start, ~D[2026-05-01]]) == nil
+    assert listed.(nil, [~U[2026-07-01 09:00:00Z]]) == nil
+  end
+
   test "a series that still runs is reported, whatever ends it" do
     for rule <- [
           "FREQ=HOURLY;UNTIL=20260602T000000Z",

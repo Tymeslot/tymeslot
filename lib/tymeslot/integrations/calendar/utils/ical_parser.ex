@@ -230,8 +230,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     dtstart = extract_datetime_property(lines, "DTSTART")
     dtend = lines |> extract_datetime_property("DTEND") |> in_zone_of(dtstart)
     exdates = extract_date_list(lines, "EXDATE", dtstart, vtimezones)
-    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2); a PERIOD value
-    # names no start this parser reads and is left out.
+    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
     rdates = extract_date_list(lines, "RDATE", dtstart, vtimezones)
 
     start_time = parse_datetime_property(dtstart, vtimezones)
@@ -260,6 +259,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
       exdates: dates(exdates),
       rdates: dates(rdates),
+      # Why the RDATE lines are read only in part, or `nil`. The normaliser
+      # reports it, as it reports the events it skips.
+      rdate_gap: rdate_gap(lines, rdates),
       start_time: start_time,
       end_time: end_time,
       # A DURATION that could not be read or an end before the start, so
@@ -737,7 +739,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   # EXDATE and RDATE: any number of lines, each a comma-separated list, each
   # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's
-  # zone when it names none. Each date comes with whether it is floating.
+  # zone when it names none. Each date comes with whether it is floating, and is
+  # `nil` when it cannot be read. A period (RDATE) is read by its start.
   defp extract_date_list(lines, property, dtstart, vtimezones) do
     lines
     |> Enum.filter(&property_line?(&1, property))
@@ -749,13 +752,28 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       |> String.trim()
       |> String.split(",", trim: true)
       |> Enum.map(fn str ->
-        listed = in_zone_of(%{value: String.trim(str), timezone: timezone}, dtstart)
+        [value | _period_end] = String.split(str, "/", parts: 2)
+        listed = in_zone_of(%{value: String.trim(value), timezone: timezone}, dtstart)
         {parse_datetime_property(listed, vtimezones), floating?(listed)}
       end)
-      |> Enum.reject(fn {date, _floating?} -> is_nil(date) end)
     end)
   end
 
-  defp dates(listed), do: Enum.map(listed, fn {date, _floating?} -> date end)
+  # A period lasts as long as it says, and not as long as the event (RFC 5545
+  # §5, item 2), but every occurrence of a series is given the event's length.
+  defp rdate_gap(lines, rdates) do
+    cond do
+      Enum.any?(rdates, &match?({nil, _floating?}, &1)) -> "unreadable RDATE"
+      Enum.any?(lines, &period_list?/1) -> "RDATE periods given the event's own length"
+      true -> nil
+    end
+  end
+
+  defp period_list?(line) do
+    property_line?(line, "RDATE") and
+      line |> ContentLines.split_value() |> elem(1) |> String.contains?("/")
+  end
+
+  defp dates(listed), do: for({date, _floating?} <- listed, date != nil, do: date)
   defp fixed_dates(listed), do: for({%DateTime{} = date, false} <- listed, do: date)
 end

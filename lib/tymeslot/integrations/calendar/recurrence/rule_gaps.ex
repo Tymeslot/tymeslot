@@ -4,9 +4,9 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RuleGaps do
   that has someone to tell when it does not.
 
   A rule `RRule.parse/1` cannot read (repeating hourly or more often, or
-  without a `FREQ`) gives a series' first date alone, and a part of a rule it
-  does not follow (several times a day by `BYHOUR`, days counted by
-  `BYYEARDAY`) is ignored.
+  without a `FREQ`) gives a series' first date and those it lists alone, and a
+  part of a rule it does not follow (several times a day by `BYHOUR`, days
+  counted by `BYYEARDAY`) is ignored.
   """
 
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
@@ -37,6 +37,19 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RuleGaps do
         if not unreadable_rule_over?(parts(rrule), start, now), do: "unsupported recurrence rule"
     end
   end
+
+  @doc """
+  `gap`, why `ICalParser` read the dates a series lists (`RDATE`) only in part,
+  or `nil` when it read them in full or the last of `starts`, those it read, was
+  over by `now`. A list cannot say when the dates missing from it are, so it is
+  taken to be over when what was read of it is.
+  """
+  @spec listed_reason(String.t() | nil, [DateTime.t() | Date.t()], DateTime.t()) ::
+          String.t() | nil
+  def listed_reason(nil, _starts, _now), do: nil
+
+  def listed_reason(gap, starts, now),
+    do: if(not Enum.all?(starts, &passed?(&1, now)), do: gap)
 
   # RFC 5545 §3.3.10 has the parts that name a time ignored for an all-day
   # series, and some programs write out the time the series starts at anyway.

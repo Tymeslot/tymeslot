@@ -53,8 +53,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   Events that fail validation are skipped, logged, and recorded with
   `UnreadEvents`, so one malformed entry never costs a whole sync and the
   sync run raises one operator alert for all of them. So is a series whose
-  repeat rule is not followed in full (`Recurrence.RuleGaps`), which is shown
-  on the dates that are. An event whose DURATION
+  repeat rule or listed dates are not followed in full (`Recurrence.RuleGaps`),
+  which is shown on the dates that are. An event whose DURATION
   could not be read, or whose end comes before its start, is kept with the
   parser's default length, and logged and recorded the same way.
 
@@ -91,7 +91,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   defp record_partly_read(expanded, context, provider) do
     now = Clock.utc_now()
 
-    for {raw, _marks} <- expanded, reason = rule_gap(raw, now) do
+    for {raw, _marks} <- expanded, reason = gap(raw, now) do
       Logger.warning("Calendar series shown on only some of its dates",
         provider: provider,
         reason: reason,
@@ -103,12 +103,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     end
   end
 
-  defp rule_gap(raw, now) do
+  defp gap(raw, now) do
     rrule = raw[:rrule] || raw[:recurrence_rule]
     start = Expansion.in_event_zone(raw[:dtstart] || raw[:start_time], raw[:timezone])
 
-    if (rrule not in [nil, ""] and start) && not Expansion.override?(raw),
-      do: RuleGaps.reason(rrule, start, now)
+    if start && not Expansion.override?(raw) do
+      if(rrule not in [nil, ""], do: RuleGaps.reason(rrule, start, now)) ||
+        RuleGaps.listed_reason(raw[:rdate_gap], [start | raw[:rdates] || []], now)
+    end
   end
 
   # What the occurrences of a series have in common is worked out once and
@@ -243,7 +245,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       etag: raw[:etag],
       colour: EventColour.nearest_key(raw[:colour]),
       provider_metadata:
-        Map.drop(raw, [:raw_ical, :href, :duration_defaulted] ++ FloatingTimes.marker_keys()),
+        Map.drop(
+          raw,
+          [:raw_ical, :href, :duration_defaulted, :rdate_gap] ++ FloatingTimes.marker_keys()
+        ),
       raw_ical: raw[:raw_ical],
       created_by_tymeslot: tymeslot_origin?(raw)
     }
