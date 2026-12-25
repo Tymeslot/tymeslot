@@ -25,4 +25,19 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.IcalMethod do
   def for(:attendees_added, current_sequence: n), do: {:request, n + 1}
   def for(:attendees_removed, current_sequence: n), do: {:cancel, n + 1}
   def for(:event_deleted, current_sequence: n), do: {:cancel, n + 1}
+
+  @doc """
+  The further `entries` an email changes, each with the `:sequence` it goes out
+  at: the one `action` gives after the entry's own `:sent_sequence`, and never
+  below `sequence`, the email's. A guest may hold one at a higher revision than
+  the event's, an occurrence emailed about on its own, and a client ignores a
+  VEVENT below the SEQUENCE it holds for that UID.
+  """
+  @spec sequenced([entry], action, non_neg_integer) :: [entry] when entry: map()
+  def sequenced(entries, action, sequence) do
+    Enum.map(entries, fn entry ->
+      {_method, own} = __MODULE__.for(action, current_sequence: entry[:sent_sequence] || 0)
+      Map.put(entry, :sequence, max(own, sequence))
+    end)
+  end
 end

@@ -243,7 +243,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # first is never among them, and the occurrences it moves are a series of
   # their own once split.
   defp other_entries(:all, original, updated, sequence),
-    do: original |> SeriesIdentity.moved_entries(updated) |> sequenced(:event_updated, sequence)
+    do:
+      original
+      |> SeriesIdentity.moved_entries(updated)
+      |> IcalMethod.sequenced(:event_updated, sequence)
 
   defp other_entries(:following, _original, _updated, _sequence), do: []
 
@@ -263,7 +266,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # A cancellation of every occurrence removes every entry of the series the
   # guest holds; one of a single occurrence, that occurrence's own.
   defp cancelled_entries(:series, event, sequence),
-    do: event |> SeriesIdentity.cancelled_entries() |> sequenced(:event_deleted, sequence)
+    do:
+      event
+      |> SeriesIdentity.cancelled_entries()
+      |> IcalMethod.sequenced(:event_deleted, sequence)
 
   defp cancelled_entries(_scope, _event, _sequence), do: []
 
@@ -276,20 +282,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @spec sent_sequence(event, String.t()) :: non_neg_integer()
   def sent_sequence(event, ical_uid),
     do: max(current_sequence(event), SeriesEntries.sent_sequence(event, ical_uid) || 0)
-
-  # A client ignores a VEVENT whose SEQUENCE is below the one it holds for
-  # that UID, and the guest may hold a further entry at a higher revision
-  # than the event's: one for an occurrence emailed about on its own. So
-  # each goes out at the SEQUENCE `action` gives after the one last sent for
-  # it, and never below the email's own `sequence`.
-  defp sequenced(entries, action, sequence) do
-    Enum.map(entries, fn entry ->
-      {_method, own} =
-        IcalMethod.for(action, current_sequence: Map.get(entry, :sent_sequence) || 0)
-
-      Map.put(entry, :sequence, max(own, sequence))
-    end)
-  end
 
   @type membership_result :: Membership.result()
 
@@ -413,7 +405,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     extra = %{
       user_id: owner_user_id,
       series: scope == :series,
-      other_entries: scope |> cancelled_entries(event, sequence) |> SeriesIdentity.to_arg()
+      other_entries: cancelled_entries(scope, event, sequence)
     }
 
     case send_immediate(event, recipients, method, sequence, extra, :charge_or_charged) do
@@ -471,7 +463,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   ## Internal helpers
 
   # `extra` overrides the defaults: the organiser a caller already knows,
-  # whether a cancellation takes the whole series, and a new series' rule.
+  # whether a cancellation takes the whole series, a new series' rule, and the
+  # further entries the email changes (`:other_entries`).
   # `charge` is how the sending budget is met (`Charges.for_send/4`). Answers
   # a refused charge (sending none) or the first failure to enqueue.
   @doc false
@@ -481,6 +474,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
     timing = invitation_timing(event)
     ical_uid = SeriesIdentity.entry_uid(event)
     owner_user_id = extra[:user_id] || user_id_for(event)
+    others = Map.get(extra, :other_entries, [])
+    extra = Map.put(extra, :other_entries, SeriesIdentity.to_arg(others))
 
     case Charges.for_send(charge, attendees, event, owner_user_id) do
       {:ok, []} ->
@@ -493,7 +488,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
           :ok ->
             entry = SeriesIdentity.sent_entry(event, ical_uid, sequence)
             told = if method == :cancel, do: :cancelled, else: :sent
-            SeriesEntries.record(event, [entry], {told, Enum.map(attendees, &Recipients.email/1)})
+            addresses = Enum.map(attendees, &Recipients.email/1)
+            SeriesEntries.record(event, [entry | others], {told, addresses})
 
           _failed ->
             :ok

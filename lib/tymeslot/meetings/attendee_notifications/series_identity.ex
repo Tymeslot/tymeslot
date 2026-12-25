@@ -27,11 +27,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   invitation's entry too (`series_entry/2`): an edit of all of them moves it
   as far as it moved the occurrence, along with every other occurrence's
   entry the guest was sent (`moved_entries/2`), and a cancellation of every
-  occurrence removes them all (`cancelled_entries/1`). Which entries the
-  guest was sent is recorded as each email goes out (`SeriesEntries`), since
-  a write to the whole series drops the rows that would otherwise tell. The
-  record also says which guests hold each entry, and an edit of every
-  occurrence changes for each guest only those they hold (`held_by/2`).
+  occurrence removes them all (`cancelled_entries/1`). A guest an edit takes off
+  all of them, or off one and every following one, loses each they hold for those
+  (`written_entries/1`). Which entries the guest was sent is recorded as each
+  email goes out (`SeriesEntries`), since a write to the whole series drops the
+  rows that would otherwise tell. The record also says which guests hold each
+  entry, and an edit of every occurrence changes for each guest only those they
+  hold (`held_by/2`).
 
   An event or a series moved to another calendar is filed there under a new
   UID, while its guests keep the entry they were sent. `SeriesEntries` records
@@ -216,6 +218,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   end
 
   @doc """
+  Every entry besides `event`'s own that is recorded for the series a write to
+  all of it, or to `event` and every following occurrence, left `event` in
+  (`:guest_entry`); none for an event no such write answered.
+  """
+  @spec written_entries(map()) :: [entry()]
+  def written_entries(%{guest_entry: %{}} = event),
+    do: event |> SeriesEntries.recorded() |> others(entry_uid(event))
+
+  def written_entries(_event), do: []
+
+  @doc """
   Every entry the guests of `event`, or of the series it belongs to, may
   hold: the invitation's, or `event`'s own outside a series, and those of
   every occurrence emailed about on its own (`cancelled_entries/1`).
@@ -241,7 +254,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   """
   @spec moved_entries(map(), map()) :: [entry()]
   def moved_entries(original, %{guest_entry: %{}} = updated),
-    do: others(moved(SeriesEntries.recorded(updated), original, updated), entry_uid(updated))
+    do: updated |> written_entries() |> moved(original, updated)
 
   def moved_entries(original, updated) do
     recorded = original |> row() |> SeriesEntries.recorded()

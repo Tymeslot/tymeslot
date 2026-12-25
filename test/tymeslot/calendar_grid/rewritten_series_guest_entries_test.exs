@@ -67,6 +67,16 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         assert rising?([held_third, third])
       end
 
+      test "takes every date it reached from a guest it removed", ctx do
+        [{third, held}] = retitle(ctx.third, ctx.user)
+
+        cancelled =
+          remove_guests(ctx.second, ctx.user, :following, {:ok, %{tail: split_off(ctx)}})
+
+        assert {_uid, sequence} = List.keyfind(cancelled, third, 0)
+        assert sequence > held
+      end
+
       test "cancels each date's entry with the half it went to", ctx do
         [{second, _sequence}] = retitle(ctx.second, ctx.user)
         [{third, _sequence}] = retitle(ctx.third, ctx.user)
@@ -195,6 +205,18 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
 
         {third_uid, _sequence} = held_third
         assert rising?([held_third, {third_uid, told[third_uid]}, updated_third])
+      end
+
+      test "takes every date from a guest the edit removed", %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        second = occurrence(integration, @series, @second)
+        [{third, held}] = integration |> occurrence(@series, @third) |> retitle(user)
+
+        cancelled = remove_guests(second, user, :all, whole_series_answer(integration))
+
+        assert {_uid, sequence} = List.keyfind(cancelled, third, 0)
+        assert sequence > held
       end
 
       test "keeps the entry of a date whose update was still held when it moved", %{user: user} do
@@ -342,6 +364,19 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     changes = %{start_at: move.(event.start_at), end_at: move.(event.end_at)}
     assert {:ok, updated} = Changes.update_event(user.id, event, changes, recurrence_scope: scope)
     updated
+  end
+
+  # Takes every guest off the occurrences in `scope`, which tells them.
+  defp remove_guests(event, user, scope, answer) do
+    expect(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context -> answer end)
+
+    assert {:ok, updated} =
+             Changes.update_event(user.id, event, %{attendees: []}, recurrence_scope: scope)
+
+    assert %{removed: {:ok, :sent}} =
+             AttendeeNotifications.membership_changed(event, updated, user.id)
+
+    delivered("send_calendar_invitation")
   end
 
   # Retitles the occurrence on its own and has its guests told.

@@ -15,6 +15,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   to the calendar. A change accepted at once while emails held for the event
   still wait for their job, which only checks for the replay now and then,
   sends them along with its own, so that nobody hears of a change twice.
+
+  A guest removed by a write to a whole series, or to one occurrence and every
+  following one, is off every date it reached, so their cancellation takes every
+  entry they hold for those (`SeriesIdentity.written_entries/1`).
   """
 
   alias Tymeslot.Integrations.Calendar.Attendee
@@ -153,6 +157,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
     extra = %{
       user_id: owner_user_id,
       removed: change == :attendees_removed,
+      other_entries: series_entries(event, change, sequence),
       event_notes: if(change == :attendees_added, do: ExchangeNotes.source(event)),
       event_recurrence_rule: new_series_rule(event, change, charge)
     }
@@ -169,6 +174,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  # An invitation brings the event's own entry alone.
+  defp series_entries(event, :attendees_removed, sequence),
+    do:
+      event
+      |> SeriesIdentity.written_entries()
+      |> IcalMethod.sequenced(:attendees_removed, sequence)
+
+  defp series_entries(_event, _change, _sequence), do: []
 
   # A change to a series is never saved to sync later, so guests told of one
   # that was are being invited to a series just created, as a whole.
