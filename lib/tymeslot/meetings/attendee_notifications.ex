@@ -361,7 +361,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   refused only when nobody was (`Charges.for_send/4`).
 
   `event` is the cached row as it was before the delete, whose attendees are
-  the recipients, less anyone who declined and the user `owner_user_id`
+  the recipients, with the guests who hold another entry of a series deleted
+  whole, less anyone who declined and the user `owner_user_id`
   (who made the delete). `scope` is `:series` when the whole series was
   deleted, which the email says, and which also cancels every other entry
   of the series the guests were sent (`SeriesIdentity.cancelled_entries/1`),
@@ -385,6 +386,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     recipients =
       (Map.get(event, :attendees) || [])
+      |> Enum.concat(holders(scope, event))
       |> Enum.map(&Attendee.normalise/1)
       |> Enum.reject(fn attendee ->
         email = Recipients.email(attendee)
@@ -394,6 +396,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     notify_deleted(event, recipients, owner_user_id, scope)
   end
+
+  # A guest taken off `event` alone still holds the other dates of its series,
+  # which go with it.
+  defp holders(:series, event) do
+    for %{held_by: [_one | _more] = holders} <- SeriesIdentity.cancelled_entries(event),
+        address <- holders,
+        do: %{email: address}
+  end
+
+  defp holders(_scope, _event), do: []
 
   defp notify_deleted(_event, [], _owner_user_id, _scope), do: {:ok, :noop}
 

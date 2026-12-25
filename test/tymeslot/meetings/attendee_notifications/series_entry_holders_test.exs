@@ -137,6 +137,26 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryHoldersTest do
     refute date_uid in emails["ben@example.com"]
   end
 
+  test "cancelling the series from a date reaches a guest who was taken off that date",
+       %{user: user, date: date, date_uid: date_uid, original: original} do
+    date |> moved() |> SendingBudgetHelpers.invited_guests!()
+    assert :ok = perform_job(Worker, update_args(date))
+    clear_jobs()
+    without_ben(original, user)
+
+    assert {:ok, :sent} =
+             AttendeeNotifications.event_deleted_confirm(
+               Repo.reload!(original),
+               user.id,
+               :series
+             )
+
+    emails = deliver_all("send_calendar_invitation")
+    assert date_uid in (emails |> Enum.find(&sent_to?(&1, "ben@example.com")) |> entry_uids())
+  end
+
+  defp sent_to?(%{to: recipients}, address), do: Enum.any?(recipients, &(elem(&1, 1) == address))
+
   defp clear_jobs, do: Repo.delete_all(Oban.Job)
 
   # Removes Ben from `date` and answers the SEQUENCE its cancellation carried.
