@@ -62,9 +62,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
       :gone
     else
       case MovedEvent.locate(meeting) do
+        :gone -> :gone
+        {:document, _event, _calendar_id} = found -> found
+        {:unclaimed, _event} = found -> found
         {:error, :out_of_time} -> {:error, :timeout}
-        :unknown -> {:error, :event_search_refused}
-        answer -> answer
+        {:error, _reason} = error -> error
+        # What only the other providers answer, which have no queue.
+        _not_caldav -> {:error, :event_search_refused}
       end
     end
   end
