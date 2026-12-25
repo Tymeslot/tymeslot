@@ -14,6 +14,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
   import Tymeslot.BusyTimeHelpers
 
+  alias Tymeslot.Availability.Bookability
+  alias Tymeslot.Integrations.Calendar.ColourOverrides
   alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
@@ -209,6 +211,60 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert {:error, :slot_taken} = book(ctx, date, "14:00")
       assert {:error, :slot_taken} = book(ctx, next, "12:00")
       assert {:ok, _meeting} = book(ctx, next, "15:00")
+    end
+
+    test "keeps on every date what the host chose for the event", %{date: date} = ctx do
+      %{user: user, integration: integration} = ctx
+      next = Date.add(date, 7)
+      later = Date.add(date, 1500)
+
+      day = fn uid, transparency, listed ->
+        dates = Enum.map_join(listed, ",", &Date.to_iso8601(&1, :basic))
+
+        [
+          "UID:#{uid}",
+          "DTSTART;VALUE=DATE:#{Date.to_iso8601(date, :basic)}",
+          "SUMMARY:#{uid}",
+          "TRANSP:#{transparency}"
+        ] ++ if(listed == [], do: [], else: ["RDATE;VALUE=DATE:#{dates}"])
+      end
+
+      assert :ok = sync_feed(ctx, document([day.("open", "TRANSPARENT", [])]))
+      assert "2:00 PM" in offered(ctx, date)
+
+      :ok = Bookability.set(user.id, integration.id, "open", true)
+
+      {:ok, _override} =
+        ColourOverrides.set_event_colour(user.id, {:external, integration.id, "open"}, "sage")
+
+      assert offered(ctx, date) == []
+
+      listed = document([day.("open", "TRANSPARENT", [next, later])])
+      assert :ok = sync_feed(ctx, listed)
+
+      for blocked <- [date, next] do
+        assert offered(ctx, blocked) == []
+        assert {:error, :slot_taken} = book(ctx, blocked, "14:00")
+      end
+
+      uids = Enum.map([date, next, later], &"open_#{Date.to_iso8601(&1, :basic)}")
+      assert Bookability.for_user(user.id) == Map.new(uids, &{{integration.id, &1}, true})
+
+      assert ColourOverrides.overrides_for(user.id) ==
+               Map.new(uids, &{{:external, integration.id, &1}, "sage"})
+
+      # From here on a date has its own choice, which the next refresh keeps.
+      :ok = Bookability.clear(user.id, integration.id, Enum.at(uids, 1))
+
+      assert :ok =
+               sync_feed(
+                 ctx,
+                 document([
+                   day.("other", "OPAQUE", []) | [day.("open", "TRANSPARENT", [next, later])]
+                 ])
+               )
+
+      assert "2:00 PM" in offered(ctx, next)
     end
 
     test "is named on the card when one of them cannot be read", %{date: date} = ctx do

@@ -29,6 +29,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
+  alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarSeriesQueries
@@ -376,6 +377,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
           count
         end)
 
+      ListedDateChoiceQueries.hand_on(integration.id, calendar_events)
       drop_replaced_masters(integration.id, calendar_events)
       drop_replaced_series_rows(integration.id, calendar_events)
       count

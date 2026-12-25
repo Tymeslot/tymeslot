@@ -256,6 +256,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     end)
   end
 
+  @doc """
+  The key a date an event lists (`RDATE`) is filed under, in the event's
+  `timezone`: what its occurrence's uid is suffixed with.
+  """
+  @spec listed_key(Date.t() | DateTime.t(), String.t() | nil) :: String.t()
+  def listed_key(date, timezone), do: date |> in_event_zone(timezone) |> occurrence_suffix()
+
   defp own_suffix(raw), do: occurrence_suffix(raw[:dtstart] || raw[:start_time])
 
   defp parse_exdates(exdates) when is_list(exdates), do: exdates
@@ -292,7 +299,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # the cache updates its row instead of growing a second one. Rows are keyed on
   # `(calendar_integration_id, uid)`, so changing this format changes identity
   # for every occurrence already cached and needs a migration to rewrite them,
-  # in `event_colour_overrides.provider_uid` as well as in the cache itself.
+  # in the `provider_uid` of `event_colour_overrides` and
+  # `event_bookability_overrides` as well as in the cache itself.
   # `20260904094944_strip_utc_label_from_occurrence_uids` is the pattern to
   # follow.
   defp occurrence_suffix(%Date{} = date), do: Calendar.strftime(date, "%Y%m%d")

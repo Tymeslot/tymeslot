@@ -85,6 +85,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
   alias Tymeslot.Integrations.Calendar.BookabilityOverrideQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.ProviderConfig
@@ -251,6 +252,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
           count
         end)
 
+      ListedDateChoiceQueries.hand_on(calendar_integration_id, events_attrs)
       drop_orphaned_overrides(calendar_integration_id, scope, Map.keys(replaced))
       count
     end)
