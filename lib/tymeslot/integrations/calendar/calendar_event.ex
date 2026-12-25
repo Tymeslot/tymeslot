@@ -5,6 +5,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   Every event in the cache is an instance of this struct. Providers produce
   these via `new/1` or `new!/1` during normalisation — validation happens at
   construction time so downstream code can trust the shape.
+
+  `former_uids` is not cached: it names uids the event's row may still be cached
+  under, for the write that caches the event (`FormerUidQueries`).
   """
 
   @type t :: %__MODULE__{
@@ -41,7 +44,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
           provider_updated_at: DateTime.t() | nil,
           provider_metadata: map(),
           raw_ical: String.t() | nil,
-          created_by_tymeslot: boolean()
+          created_by_tymeslot: boolean(),
+          former_uids: [String.t()]
         }
 
   @enforce_keys [
@@ -87,7 +91,8 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
     links: [],
     reminders: [],
     provider_metadata: %{},
-    created_by_tymeslot: false
+    created_by_tymeslot: false,
+    former_uids: []
   ]
 
   @spec new(map()) :: {:ok, t()} | {:error, String.t()}

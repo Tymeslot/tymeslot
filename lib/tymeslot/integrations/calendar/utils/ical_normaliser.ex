@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   alias Tymeslot.Integrations.Calendar.ICalBuilder.Timing
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.Recurrence.RuleGaps
@@ -109,7 +110,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
   defp gap(raw, now) do
     rrule = raw[:rrule] || raw[:recurrence_rule]
-    start = event_start(raw)
+    start = own_start(raw)
 
     if start && not Expansion.override?(raw) do
       if(rrule not in [nil, ""], do: RuleGaps.reason(rrule, start, now)) ||
@@ -138,7 +139,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   end
 
   defp ended?(raw, now) do
-    case event_start(raw) do
+    case own_start(raw) do
       nil ->
         false
 
@@ -148,6 +149,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
           [start | raw[:rdates] || []],
           now
         )
+    end
+  end
+
+  # The start on the clock the event's rule is followed on.
+  defp own_start(raw) do
+    case OwnClock.of(raw) do
+      nil -> event_start(raw)
+      clock -> OwnClock.first(clock)
     end
   end
 
@@ -257,6 +266,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     fields
     |> Map.put(:uid, build_uid(raw))
+    |> Map.put(:former_uids, Enum.map(raw[:_former_suffixes] || [], &"#{raw[:uid]}_#{&1}"))
     |> Map.merge(timing_fields(all_day, start_val, end_val))
     |> maybe_put_timezone(timezone)
     |> CalendarEvent.new()
@@ -285,15 +295,29 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       recurrence_id_range: raw[:recurrence_id_range],
       etag: raw[:etag],
       colour: EventColour.nearest_key(raw[:colour]),
-      provider_metadata:
-        Map.drop(
-          raw,
-          [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap] ++
-            FloatingTimes.marker_keys()
-        ),
+      provider_metadata: metadata(raw),
       raw_ical: raw[:raw_ical],
       created_by_tymeslot: tymeslot_origin?(raw)
     }
+  end
+
+  # Stored as JSON, which a zone's definition is not. The keys of the dates a
+  # series lists cannot be told without it, so they are kept instead.
+  defp metadata(raw) do
+    kept =
+      Map.drop(
+        raw,
+        [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :vtimezone] ++
+          FloatingTimes.marker_keys()
+      )
+
+    case {raw[:rdates], OwnClock.of(raw)} do
+      {[_date | _dates] = listed, %OwnClock{} = clock} ->
+        Map.put(kept, :rdate_keys, Enum.map(listed, &OwnClock.listed_key(clock, &1)))
+
+      _known_zone_or_none ->
+        kept
+    end
   end
 
   # A CalDAV batch can span several collections, but the sync builds one context

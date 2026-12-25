@@ -18,6 +18,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
       a replaced series master's room on;
     * an Exchange sync taking over the rows the dashboard wrote ahead of it
       (`Exchange.StandInQueries.settle/2` and `adopt/2`);
+    * a sync handing rows over to the uid their event now has
+      (`FormerUidQueries.take_over/2`);
     * the CalDAV reconciler's atomic upsert-and-delete;
     * the cache's pruning (`prune_ended_before/1`,
       `prune_inactive_integrations/0`), one integration at a time, since a

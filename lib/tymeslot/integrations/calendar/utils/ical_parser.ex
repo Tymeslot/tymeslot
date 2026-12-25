@@ -275,6 +275,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       # `nil` for UTC, floating, and DATE-valued events, none of which have a
       # zone to restore.
       timezone: dtstart_timezone(dtstart),
+      # That zone's definition, when only this file knows it: the zone database
+      # cannot restore it, so `ICalNormaliser.OwnClock` expands the series by it.
+      vtimezone: own_zone(start_time, dtstart, vtimezones),
       # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
       # which `start_time`/`end_time` above read as UTC.
       # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
@@ -666,6 +669,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     do: Map.has_key?(vtimezones, timezone) and not tz_database_known?(timezone)
 
   defp vtimezone_override?(_timezone, _vtimezones), do: false
+
+  defp own_zone(%DateTime{}, %{timezone: timezone}, vtimezones),
+    do: if(vtimezone_override?(timezone, vtimezones), do: Map.fetch!(vtimezones, timezone))
+
+  defp own_zone(_not_timed, _dtstart, _vtimezones), do: nil
 
   # Probes the configured time zone database at a fixed, transition-free instant
   # so a known zone never reports as unknown via a DST gap/ambiguity result.

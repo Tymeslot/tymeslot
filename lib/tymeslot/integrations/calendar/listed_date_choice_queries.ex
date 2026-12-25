@@ -116,11 +116,17 @@ defmodule Tymeslot.Integrations.Calendar.ListedDateChoiceQueries do
 
   defp listed_uids(%{provider_metadata: metadata} = event) do
     yesterday = Date.add(Clock.utc_today(), -1)
-    timezone = MapKeys.get(metadata, :timezone)
+    dates = MapKeys.get(metadata, :rdates)
 
-    for date <- MapKeys.get(metadata, :rdates),
+    for {date, key} <- Enum.zip(dates, listed_keys(metadata, dates)),
         Date.compare(date, yesterday) != :lt,
         into: MapSet.new(),
-        do: "#{own_uid(event)}_#{Expansion.listed_key(date, timezone)}"
+        do: "#{own_uid(event)}_#{key}"
+  end
+
+  # A series in a zone only its calendar knows comes with them.
+  defp listed_keys(metadata, dates) do
+    MapKeys.get(metadata, :rdate_keys) ||
+      Enum.map(dates, &Expansion.listed_key(&1, MapKeys.get(metadata, :timezone)))
   end
 end

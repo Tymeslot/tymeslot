@@ -28,6 +28,7 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   alias Tymeslot.Integrations.Calendar.CalendarEventQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ListedDateChoiceQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -358,6 +359,8 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   def upsert_cache(%CalendarIntegrationSchema{} = integration, calendar_events, role)
       when is_list(calendar_events) do
     IntegrationCacheQueries.under_lock(integration.id, fn ->
+      :ok = FormerUidQueries.take_over(integration.id, FormerUidQueries.claims(calendar_events))
+
       attrs_list =
         integration
         |> flag_tymeslot_owned(SeriesRules.stamp(integration.id, calendar_events))

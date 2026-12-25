@@ -40,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Ics.Feed
@@ -147,14 +148,16 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   defp refresh_cache(integration, document, zone, range) do
     read = fn -> read(integration, document, zone, range) end
 
-    with {:ok, any_event, rows, unread} <- LargeReads.run(document.body, read),
+    with {:ok, any_event, rows, unread, renamed} <- LargeReads.run(document.body, read),
          :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), any_event, range),
-         do: write_cache(integration, rows, unread)
+         :ok <- FormerUidQueries.take_over(integration.id, renamed) do
+      write_cache(integration, rows, unread)
+    end
   end
 
-  # The rows of the feed, one of its events or none, and the UIDs of those that
-  # could not be read. Everything else the feed was read into is given up here,
-  # before the rows are written.
+  # The rows of the feed, one of its events or none, the UIDs of those that could
+  # not be read, and the uids some of the rows may be cached under. Everything
+  # else the feed was read into is given up here, before the rows are written.
   defp read(integration, document, zone, range) do
     with {:ok, raw_events, skipped} <- Feed.parse(document) do
       UnreadEvents.unparsed(:ics_url, skipped)
@@ -169,7 +172,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
                 CalendarEvent.overlaps?(event, range),
                 do: ProviderCalendarEventSchema.from_calendar_event(event)
 
-          {:ok, Enum.take(events, 1), rows, unread}
+          {:ok, Enum.take(events, 1), rows, unread, FormerUidQueries.claims(events)}
         end
       end)
     end

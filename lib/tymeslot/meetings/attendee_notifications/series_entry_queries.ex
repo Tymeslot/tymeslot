@@ -109,6 +109,23 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     :ok
   end
 
+  @doc """
+  Files the entries of the event cached under `from_uid` under `to_uid`, the uid
+  its row has been given. The guests keep the entry they have.
+  """
+  @spec refile(integer(), String.t(), String.t()) :: :ok
+  def refile(integration_id, from_uid, to_uid) do
+    Repo.update_all(
+      from(e in SeriesEntrySchema,
+        where: e.calendar_integration_id == ^integration_id,
+        where: e.filed_uid == ^from_uid or (is_nil(e.filed_uid) and e.entry_uid == ^from_uid)
+      ),
+      set: [filed_uid: to_uid]
+    )
+
+    :ok
+  end
+
   @doc "Files the entry `id` under `filed_uid`, unless it was filed since it was read."
   @spec file(integer(), String.t()) :: :ok
   def file(id, filed_uid) do

@@ -57,6 +57,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   alias Tymeslot.Integrations.Calendar.CalDAV.MissingBookings
   alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.FormerUidQueries
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.LargeReads
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
@@ -134,7 +135,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     cached = read_cached.()
     missing = missing(cached, calendar_events)
 
-    case deletion_verdict(integration, cached, missing, calendar_events, sync_started_at) do
+    # A row to be handed over, or replaced, under a new uid is not a deletion.
+    renamed = calendar_events |> FormerUidQueries.claims() |> MapSet.new(&elem(&1, 0))
+    gone = Enum.reject(missing, &(&1.uid in renamed))
+
+    case deletion_verdict(integration, cached, gone, calendar_events, sync_started_at) do
       # The next cycle re-evaluates against a fresh fetch. The worker discards
       # rather than retrying: a retry within this cycle would refuse alike.
       :refuse ->

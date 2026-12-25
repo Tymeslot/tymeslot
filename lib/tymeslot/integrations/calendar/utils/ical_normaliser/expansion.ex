@@ -31,6 +31,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       `<uid>_<suffix>` to give each occurrence its own cache identity. Set on
       every generated occurrence and on every override (keyed by the slot its
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
+    * `_former_suffixes` — the stamps an occurrence of a series in a zone that
+      only its calendar knows may be cached under from before
+      (`ICalNormaliser.OwnClock`). Absent on any other.
 
   The markers are internal, and nothing that is stored or handed on carries
   them.
@@ -51,9 +54,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   busy hours open for booking.
   """
 
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
 
-  @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix]
+  @expansion_keys [:_occ_start, :_occ_end, :_recurring, :_uid_suffix, :_former_suffixes]
 
   @doc """
   Expands `raw_events`, a batch as `ICalParser` emits it, into the events that
@@ -78,10 +82,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   defp with_occurrence_times(%{_recurring: true} = raw) do
     raw
     |> Map.merge(%{start_time: in_utc(raw._occ_start), end_time: in_utc(raw._occ_end)})
-    |> Map.drop(@expansion_keys)
+    |> Map.drop([:vtimezone | @expansion_keys])
   end
 
-  defp with_occurrence_times(raw), do: Map.drop(raw, @expansion_keys)
+  defp with_occurrence_times(raw), do: Map.drop(raw, [:vtimezone | @expansion_keys])
 
   defp in_utc(%DateTime{} = datetime), do: DateTime.shift_zone!(datetime, "Etc/UTC")
   defp in_utc(value), do: value
@@ -145,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   # About what one row of `raw` takes: what the event says, in the row's columns
   # and again in its metadata, and the document it came in.
   defp stored_bytes(raw) do
-    {document, said} = Map.pop(raw, :raw_ical)
+    {document, said} = raw |> Map.delete(:vtimezone) |> Map.pop(:raw_ical)
     {dates, said} = Map.split(said, [:exdates, :rdates])
     dates = dates |> Map.values() |> Enum.sum_by(&length(List.wrap(&1)))
 
@@ -203,11 +207,17 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
     for raw <- raw_events,
         series?(raw),
         into: %{},
-        do: {raw[:uid], raw[:timezone]}
+        do: {raw[:uid], OwnClock.of(raw) || raw[:timezone]}
   end
 
-  defp override_key(raw, series_zones),
-    do: occurrence_key(raw[:recurrence_id], Map.get(series_zones, raw[:uid], raw[:timezone]))
+  defp override_key(raw, series_zones) do
+    case Map.get(series_zones, raw[:uid], raw[:timezone]) do
+      %OwnClock{} = clock -> OwnClock.override_key(clock, raw) || written_key(raw)
+      timezone -> occurrence_key(raw[:recurrence_id], timezone)
+    end
+  end
+
+  defp written_key(raw), do: occurrence_key(raw[:recurrence_id], raw[:timezone])
 
   # The markers of each occurrence of `raw` in the range.
   defp expand_event(raw, range_start, range_end, overrides, series_zones) do
@@ -219,17 +229,51 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
         # occurrence it stands in for, and suffixing from it would file the row
         # beside that occurrence instead of over it. Its timing, summary and
         # the rest still come from its own properties.
-        [%{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)}]
+        [
+          put_former(
+            %{_uid_suffix: override_key(raw, series_zones) || own_suffix(raw)},
+            former_override_suffixes(raw, series_zones)
+          )
+        ]
 
       series?(raw) ->
-        expand_series(raw, range_start, range_end, overrides)
+        expand_series(raw, OwnClock.of(raw), range_start, range_end, overrides)
 
       true ->
         [%{}]
     end
   end
 
-  defp expand_series(raw, range_start, range_end, overrides) do
+  defp former_override_suffixes(raw, series_zones) do
+    if is_struct(series_zones[raw[:uid]], OwnClock),
+      do: [written_key(raw) || own_suffix(raw)],
+      else: []
+  end
+
+  defp put_former(marks, suffixes) do
+    case suffixes -- [marks._uid_suffix] do
+      [] -> marks
+      former -> Map.put(marks, :_former_suffixes, former)
+    end
+  end
+
+  defp expand_series(raw, %OwnClock{} = clock, range_start, range_end, overrides) do
+    for occurrence <- OwnClock.occurrences(clock, raw, range_start, range_end),
+        suffix = OwnClock.key(clock, occurrence.wall),
+        not MapSet.member?(overrides, {raw[:uid], suffix}) do
+      put_former(
+        %{
+          _occ_start: occurrence.start,
+          _occ_end: occurrence.finish,
+          _recurring: true,
+          _uid_suffix: suffix
+        },
+        OwnClock.former_keys(clock, raw, occurrence)
+      )
+    end
+  end
+
+  defp expand_series(raw, nil, range_start, range_end, overrides) do
     timezone = raw[:timezone]
 
     expander_event = %{
@@ -307,7 +351,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   def in_event_zone(value, _timezone), do: value
 
-  # Local wall-clock time, deliberately not UTC. `_occ_start` has already been
+  # Local wall-clock time, deliberately not UTC (`OwnClock.key/2` says what it is
+  # in a zone only the calendar knows). `_occ_start` has already been
   # shifted into the event's own zone, so a `Z` here would label a local time as
   # UTC. The wall clock is also the more stable of the two: it does not move
   # across a DST transition, so an occurrence keeps one identity all year and
