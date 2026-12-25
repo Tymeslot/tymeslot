@@ -50,7 +50,17 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
     GoogleMeetFake.start()
 
     original = book_onto_meet_then_move_off(meeting)
+
+    # As when Tymeslot had deleted the event before.
+    MeetingSchema
+    |> Repo.get!(meeting.id)
+    |> Changeset.change(deleted_calendar_event_id: original.provider_event_id)
+    |> Repo.update!()
+
     run_calendar_jobs()
+
+    # The event has just been written, so it stands.
+    assert Repo.get!(MeetingSchema, meeting.id).deleted_calendar_event_id == nil
 
     # Written in place, with the conference left out at
     # `conferenceDataVersion=1`: a new event at the booking's id would be

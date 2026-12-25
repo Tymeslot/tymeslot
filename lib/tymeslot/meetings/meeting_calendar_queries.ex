@@ -68,6 +68,20 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   end
 
   @doc """
+  Clears what `put_deleted_event/2` recorded for the meetings of the integration
+  whose deleted event is one of `identifiers`.
+  """
+  @spec clear_deleted_events(integer(), [String.t()]) :: :ok
+  def clear_deleted_events(calendar_integration_id, identifiers) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where([m], m.deleted_calendar_event_id in ^identifiers)
+    |> Repo.update_all(set: [deleted_calendar_event_id: nil])
+
+    :ok
+  end
+
+  @doc """
   Points the meeting at `event_id` in the calendar `calendar_path`, the event
   the provider gave a new id when the host moved it there, while the meeting
   still names the event it was read with. A room that is the booking's own

@@ -98,6 +98,14 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :put_moved_event
 
   @doc """
+  Records that the event one of `identifiers` names was written to its calendar,
+  so that a meeting whose event Tymeslot had deleted counts it as standing.
+  """
+  defdelegate record_event_standing(calendar_integration_id, identifiers),
+    to: MeetingCalendarQueries,
+    as: :clear_deleted_events
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """

@@ -30,6 +30,7 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
   alias Tymeslot.Meetings.{
     CalendarEventBuilder,
     CalendarEventCache,
+    CalendarEventMapping,
     MeetingQueries,
     MeetingSchema,
     MeetingState
@@ -180,8 +181,12 @@ defmodule Tymeslot.Meetings.CalendarEventConference do
       |> Map.put(:conference_data, conference_data)
 
     case CalendarEvents.update_event(meeting.provider_event_id, event_data, meeting) do
-      {:error, _reason} = error -> error
-      _updated -> CalendarEventCache.write_through_update(meeting, event_data)
+      {:error, _reason} = error ->
+        error
+
+      _updated ->
+        :ok = CalendarEventMapping.record_standing(meeting)
+        CalendarEventCache.write_through_update(meeting, event_data)
     end
   end
 end

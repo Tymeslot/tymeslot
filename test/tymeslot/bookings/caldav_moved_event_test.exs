@@ -21,9 +21,14 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.RescheduleRequest
   alias Tymeslot.CalDAVServer
   alias Tymeslot.HTTPClientMock
+  alias Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue
+  alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.TestMocks
@@ -150,6 +155,43 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     end
   end
 
+  # The request deletes the event, and the new time writes it again under the
+  # same name, here by the sync that follows an outage.
+  describe "a booking given a new time during an outage, after its host asked for one" do
+    setup ctx do
+      assert :ok = RescheduleRequest.send_reschedule_request(ctx.meeting)
+      assert :ok = run(ctx.meeting, "delete")
+      assert CalDAVServer.hrefs(ctx.server) == []
+
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(reschedule_requested_at: nil)
+      |> Repo.update!()
+      |> reschedule()
+
+      CalDAVServer.script(ctx.server, :put, List.duplicate({:lost, 503}, 5))
+      refute run(ctx.meeting, "update") == :ok
+      assert CalDAVServer.hrefs(ctx.server) == []
+
+      CalDAVServer.script(ctx.server, :put, [])
+      replay_queue(ctx.meeting)
+      assert CalDAVServer.hrefs(ctx.server) == [ctx.href]
+      :ok
+    end
+
+    test "is cancelled when its host then deletes the event", ctx do
+      assert ctx.meeting |> Repo.reload!() |> CancellationCheck.cancellable?()
+    end
+
+    test "keeps to its one event when the host then moves it", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
+
+      ctx.meeting |> Repo.reload!() |> reschedule()
+      assert :ok = run(ctx.meeting, "update")
+      assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+    end
+  end
+
   describe "a booking cancelled" do
     setup ctx do
       ctx.meeting |> Changeset.change(status: :cancelled) |> Repo.update!()
@@ -205,6 +247,12 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
         body
       )
     end)
+  end
+
+  # The start of every sync.
+  defp replay_queue(meeting) do
+    {:ok, integration} = CalendarIntegrationQueries.get(meeting.calendar_integration_id)
+    OfflineQueue.flush(integration, CaldavCommon.client_for_integration(integration))
   end
 
   defp edit(server, href, line) do

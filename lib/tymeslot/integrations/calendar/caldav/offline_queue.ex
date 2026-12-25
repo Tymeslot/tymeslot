@@ -187,8 +187,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
          {:ok, event_data} <- sendable_event_data(row) do
       case Events.create_calendar_event(client, path, event_data, events_opts()) do
         {:ok, created} ->
-          QueueQueries.mark_replayed(row, created.etag)
-          log_success(row, :created)
+          written(integration, row, created.etag, :created)
 
         {:error, :precondition_failed} ->
           update_arrived(row, integration, client, path, event_data)
@@ -218,8 +217,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
       case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
         :ok ->
-          QueueQueries.mark_replayed(row, nil)
-          log_success(row, :modified)
+          written(integration, row, nil, :modified)
 
         {:error, :not_found} ->
           recreate_missing(row, integration, client, path, event_data)
@@ -293,8 +291,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
 
     case Events.update_calendar_event(client, path, row.uid, event_data, opts) do
       :ok ->
-        QueueQueries.mark_replayed(row, nil)
-        log_success(row, :created)
+        written(integration, row, nil, :created)
 
       {:error, reason} ->
         record_failure(integration, row, :created, reason)
@@ -304,6 +301,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # ---------------------------------------------------------------------------
   # Helpers
   # ---------------------------------------------------------------------------
+
+  # The event stands from now on, so a booking whose earlier one Tymeslot
+  # deleted, under the same UID, no longer counts it as deleted.
+  defp written(integration, row, etag, operation) do
+    QueueQueries.mark_replayed(row, etag)
+
+    :ok =
+      ExternalCalendar.record_event_standing(
+        integration.id,
+        ExternalCalendar.calendar_event_identifiers(row)
+      )
+
+    log_success(row, operation)
+  end
 
   # Asked of the stored row, which is all the queue holds and the only copy
   # that carries the series markers: an override's recurrence id lives in
@@ -346,8 +357,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
       expects_calendar_event?(row, integration) ->
         case Events.create_calendar_event(client, path, event_data, events_opts()) do
           {:ok, created} ->
-            QueueQueries.mark_replayed(row, created.etag)
-            log_success(row, :recreated)
+            written(integration, row, created.etag, :recreated)
 
           {:error, reason} ->
             record_failure(integration, row, :recreated, reason)
