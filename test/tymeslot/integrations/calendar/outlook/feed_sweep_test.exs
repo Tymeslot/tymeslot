@@ -158,6 +158,41 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweepTest do
     end
   end
 
+  describe "meetings another calendar holds copies of, deleted from the default one" do
+    # More than one removal reads again, so some rows are handed over unread.
+    test "are all shown from there, though that calendar is swept in the same cycle", ctx do
+      ids = for n <- 1..25, do: "shared-#{n}"
+      for id <- ids, do: cache(ctx, id)
+
+      copies = for id <- ids, do: listed(ctx, "copy-#{id}", %{"iCalUId" => "ical-#{id}"})
+
+      graph(
+        %{
+          {:link, "default"} => expired(),
+          {:start, "own-default"} => page([], "default"),
+          {:link, "projects"} => expired(),
+          {:start, "own-projects"} => page(copies, "projects")
+        },
+        Map.new(copies, &{"/me/events/#{&1["id"]}", json(&1)})
+      )
+
+      assert :ok = SyncCycle.run(ctx.integration)
+
+      assert cached(ctx) == Map.new(ids, &{"copy-#{&1}", "own-projects"})
+    end
+  end
+
+  describe "rows filed under the name the default calendar has before discovery" do
+    test "are swept with it, though the same cycle files them under its id", ctx do
+      for id <- ~w(gone stands), do: cache(ctx, id, "primary")
+      relist(ctx, ["stands"])
+
+      assert :ok = SyncCycle.run(ctx.integration)
+
+      assert cached(ctx) == %{"stands" => "own-default"}
+    end
+  end
+
   describe "while another calendar cannot be read" do
     test "an event moved there is shown until it can, then once", ctx do
       cache(ctx, "old")

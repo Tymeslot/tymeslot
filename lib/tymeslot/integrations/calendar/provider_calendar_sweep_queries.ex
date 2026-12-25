@@ -7,13 +7,15 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries do
 
   A row is a candidate only while nothing has written it since the listing
   began, and while it holds no local change still waiting for the server.
-  "Written" is read from `updated_at`, which every write to the table
-  stamps: the sync's upsert (`upsert_batch/1` sets it along with
-  `synced_at`), and the calendar grid's creates and edits, which leave
-  `synced_at` as the last sync set it. `delete_candidates/4` checks both again, so
-  a row written between reading the candidates and deleting them is kept.
-  `Outlook.FeedSweep` deletes through `Outlook.FeedHoldings` instead, which
-  checks only that the row is still filed as it was.
+  "Written" is read from `updated_at`, which every write of an event stamps, but
+  not a change of the calendar's label alone
+  (`ProviderCalendarLabelQueries.relabel/4`): the sync's upsert
+  (`upsert_batch/1` sets it along with `synced_at`), and the calendar grid's
+  creates and edits, which leave `synced_at` as the last sync set it.
+  `delete_candidates/4` checks both again, so a row written between reading the
+  candidates and deleting them is kept. `Outlook.FeedSweep` deletes through
+  `Outlook.FeedHoldings` instead, which checks only that the row is still filed
+  as it was.
   """
 
   import Ecto.Query, warn: false
