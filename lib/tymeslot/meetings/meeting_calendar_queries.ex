@@ -226,6 +226,36 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> MeetingState.where_drawn()
   end
 
+  # A host's bookings of a year fit; more are taken in turn, run by run.
+  @max_outside 500
+
+  @doc """
+  The meetings of `calendar_integration_id` not over at `now` that have an event
+  in another calendar than `calendar_ids`. One that names no calendar is in
+  `default_calendar_id`. At most #{@max_outside}, picked at random.
+  """
+  @spec list_upcoming_outside_calendars(integer(), [String.t()], String.t(), DateTime.t()) ::
+          [Meeting.t()]
+  def list_upcoming_outside_calendars(
+        calendar_integration_id,
+        calendar_ids,
+        default_calendar_id,
+        %DateTime{} = now
+      ) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where([m], m.end_time > ^now)
+    |> where([m], not is_nil(m.provider_event_id) and m.provider_event_id != "")
+    |> where(
+      [m],
+      fragment("COALESCE(NULLIF(?, ''), ?)", m.calendar_path, ^default_calendar_id) not in ^calendar_ids
+    )
+    |> MeetingState.where_expects_calendar_event()
+    |> order_by(fragment("RANDOM()"))
+    |> limit(@max_outside)
+    |> Repo.all()
+  end
+
   @doc """
   The calendar links of the meetings on any of `integration_ids` whose
   provider event id is one of `provider_event_ids` or whose `calendar_uid` is

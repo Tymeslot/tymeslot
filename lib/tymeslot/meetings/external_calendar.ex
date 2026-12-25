@@ -144,6 +144,18 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     to: MeetingCalendarQueries
 
   @doc """
+  The integration's meetings yet to be over whose event is in another calendar
+  than `calendar_ids`, a bounded number of them.
+  """
+  defdelegate list_upcoming_outside_calendars(
+                calendar_integration_id,
+                calendar_ids,
+                default_calendar_id,
+                now
+              ),
+              to: MeetingCalendarQueries
+
+  @doc """
   Returns the subset of `identifiers` carried by any meeting the organiser
   `organizer_user_id` organises, in any status and through any integration.
   """

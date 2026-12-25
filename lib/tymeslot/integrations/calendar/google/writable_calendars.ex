@@ -25,6 +25,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.WritableCalendars do
     for %{"id" => id} = calendar <- calendars, not Enum.any?(asked, &names?(calendar, &1)), do: id
   end
 
+  @doc "Whether `calendar_id` names one of `calendars`."
+  @spec any_named?([map()], String.t()) :: boolean()
+  def any_named?(calendars, calendar_id), do: Enum.any?(calendars, &names?(&1, calendar_id))
+
   # The calendar list names the primary calendar by its address, never by
   # the "primary" alias an event may have been recorded under.
   defp names?(%{"id" => calendar_id}, calendar_id), do: true

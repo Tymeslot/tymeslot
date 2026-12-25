@@ -71,6 +71,30 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
     @shared_calendar
   end
 
+  @doc "Drops the cancelled events of the booking calendar, which Google's delta reports once."
+  @spec forget_reported(google()) :: :ok
+  def forget_reported(google) do
+    Agent.update(google, fn state ->
+      reported? = fn {{calendar, _id}, event} ->
+        calendar == @booking_calendar and event["status"] == "cancelled"
+      end
+
+      %{state | events: Map.reject(state.events, reported?)}
+    end)
+  end
+
+  @doc "Ends the account's access to `calendar`, whose events it then cannot find."
+  @spec lose_calendar(google(), String.t()) :: :ok
+  def lose_calendar(google, calendar) do
+    Agent.update(google, fn state ->
+      %{
+        state
+        | calendars: List.delete(state.calendars, calendar),
+          events: Map.reject(state.events, fn {{held_in, _id}, _event} -> held_in == calendar end)
+      }
+    end)
+  end
+
   @doc "Has requests for one event of `calendar` answer `status` from now on, nil for as usual."
   @spec fail_lookups(google(), String.t(), pos_integer() | nil) :: :ok
   def fail_lookups(google, calendar, status),

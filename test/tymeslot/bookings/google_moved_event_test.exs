@@ -234,6 +234,147 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     end
   end
 
+  for whereabouts <- ["followed its event", "was made"] do
+    describe "a booking that #{whereabouts} into a calendar no sync reads" do
+      setup ctx do
+        if unquote(whereabouts) == "was made" do
+          start = DateTime.add(ctx.meeting.start_time, 1, :day)
+
+          meeting =
+            insert(:meeting,
+              organizer_user_id: ctx.integration.user_id,
+              calendar_integration_id: ctx.integration.id,
+              calendar_path: ctx.other_calendar,
+              start_time: start,
+              end_time: DateTime.add(start, 30, :minute)
+            )
+
+          assert :ok = run(meeting, "create")
+          %{meeting: Repo.reload!(meeting)}
+        else
+          FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+          assert :ok = sync(ctx.integration)
+          FakeGoogleCalendar.forget_reported(ctx.google)
+          %{meeting: Repo.reload!(ctx.meeting)}
+        end
+      end
+
+      test "is cancelled once its event is deleted", ctx do
+        assert ctx.meeting.calendar_path == ctx.other_calendar
+        FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, ctx.meeting.provider_event_id)
+
+        assert :ok = sync(ctx.integration)
+        # Not before it has been looked for once more.
+        assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+
+        assert :ok = check()
+        assert Repo.reload!(ctx.meeting).status == :cancelled
+      end
+
+      test "stands, and nobody is told, while its event does", ctx do
+        assert :ok = sync(ctx.integration)
+
+        assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+        refute_enqueued(worker: CheckGoogleBookingWorker)
+        refute_enqueued(worker: EmailWorker)
+      end
+
+      test "takes the new end of its event", ctx do
+        new_end = DateTime.add(ctx.meeting.end_time, 900, :second)
+
+        FakeGoogleCalendar.change(
+          ctx.google,
+          ctx.other_calendar,
+          ctx.meeting.provider_event_id,
+          %{"end" => %{"dateTime" => DateTime.to_iso8601(new_end)}}
+        )
+
+        assert :ok = sync(ctx.integration)
+        assert Repo.reload!(ctx.meeting).end_time == new_end
+      end
+
+      test "stands while Google does not answer for its event", ctx do
+        FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, ctx.meeting.provider_event_id)
+
+        for status <- [503, 403] do
+          FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, status)
+          assert :ok = sync(ctx.integration)
+        end
+
+        refute_enqueued(worker: CheckGoogleBookingWorker)
+        assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+      end
+
+      # The colleague's calendar then answers as if it had no event.
+      test "stands, and its host is told once, when the account loses the calendar", ctx do
+        FakeGoogleCalendar.lose_calendar(ctx.google, ctx.other_calendar)
+
+        for _run <- 1..2 do
+          assert :ok = sync(ctx.integration)
+          if all_enqueued(worker: CheckGoogleBookingWorker) != [], do: assert(:ok = check())
+        end
+
+        assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+        assert [%{args: %{"discrepancy" => "deleted"}}] = all_enqueued(worker: EmailWorker)
+      end
+    end
+  end
+
+  test "asks for no more than twenty events of bookings in other calendars in one sync", ctx do
+    for days <- 1..25 do
+      start = DateTime.add(ctx.meeting.start_time, days, :day)
+
+      insert(:meeting,
+        organizer_user_id: ctx.integration.user_id,
+        calendar_integration_id: ctx.integration.id,
+        calendar_path: ctx.other_calendar,
+        provider_event_id: "booking-#{days}",
+        start_time: start,
+        end_time: DateTime.add(start, 30, :minute)
+      )
+    end
+
+    assert :ok = sync(ctx.integration)
+    assert length(lookups(ctx.google, ctx.other_calendar)) == 20
+  end
+
+  # Every sync finds the event missing for as long as the booking stands.
+  test "looks for a missing event once an hour at most", ctx do
+    ctx.meeting |> Changeset.change(calendar_path: ctx.other_calendar) |> Repo.update!()
+    assert :ok = sync(ctx.integration)
+    assert [job] = all_enqueued(worker: CheckGoogleBookingWorker)
+
+    job
+    |> Changeset.change(state: "completed", completed_at: DateTime.utc_now())
+    |> Repo.update!()
+
+    assert :ok = sync(ctx.integration)
+    refute_enqueued(worker: CheckGoogleBookingWorker)
+
+    job |> Changeset.change(inserted_at: hours_ago(2)) |> Repo.update!()
+    assert :ok = sync(ctx.integration)
+    assert_enqueued(worker: CheckGoogleBookingWorker)
+  end
+
+  test "asks for no event that a listing has just returned", ctx do
+    list =
+      Enum.map(ctx.integration.calendar_list, &%{Map.from_struct(&1) | selected: true})
+
+    integration = ctx.integration |> Changeset.change(calendar_list: list) |> Repo.update!()
+    FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+    assert :ok = sync(integration)
+    FakeGoogleCalendar.forget_reported(ctx.google)
+    asked = length(lookups(ctx.google, ctx.other_calendar))
+
+    assert :ok = sync(integration)
+    assert length(lookups(ctx.google, ctx.other_calendar)) == asked
+
+    FakeGoogleCalendar.delete(ctx.google, ctx.other_calendar, ctx.meeting.provider_event_id)
+    assert :ok = sync(integration)
+    assert :ok = check()
+    assert Repo.reload!(ctx.meeting).status == :cancelled
+  end
+
   describe "a change made before a sync has heard of the move" do
     setup ctx do
       FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
@@ -363,6 +504,12 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     result = perform_job(CheckGoogleBookingWorker, job.args, opts)
     unless match?({:snooze, _seconds}, result), do: Repo.delete!(job)
     result
+  end
+
+  defp lookups(google, calendar) do
+    for {:get, ["calendars", ^calendar, "events", _id]} = asked <-
+          FakeGoogleCalendar.requests(google),
+        do: asked
   end
 
   defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(), -hours, :hour)

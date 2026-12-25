@@ -22,6 +22,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   full first and takes those it holds. A calendar that is gone is de-selected
   only after that: until the booking calendar could be read, its rows go on
   blocking their time, and the next run finds it gone again.
+
+  None of those reads tells that the event of a booking in another calendar was
+  deleted, so a run ends by asking for such events by their id
+  (`Tymeslot.Integrations.Calendar.Google.BookingsElsewhere`).
   """
 
   require Logger
@@ -32,6 +36,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Defaults
+  alias Tymeslot.Integrations.Calendar.Google.BookingsElsewhere
   alias Tymeslot.Integrations.Calendar.Google.CacheSweep
   alias Tymeslot.Integrations.Calendar.Google.CalendarCopies
   alias Tymeslot.Integrations.Calendar.Google.CancelledBookings
@@ -267,11 +272,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     CalendarCopies.drop_released(copies)
     :ok = persist_sync_state(copies.integration, token)
 
-    with {:ok, listed} <- read do
-      CacheSweep.sweep(copies.integration, listed, copies.started_at)
-      SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
-      :ok
-    end
+    result =
+      with {:ok, listed} <- read do
+        CacheSweep.sweep(copies.integration, listed, copies.started_at)
+        SyncBroadcast.broadcast_sync_complete(copies.integration.user_id, copies.integration.id)
+        :ok
+      end
+
+    # Last, since it may ask for twenty events one after the other.
+    BookingsElsewhere.check(copies.integration, copies.started_at)
+    result
   end
 
   # Rows of another calendar that a sweep is about to delete, or whose

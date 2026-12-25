@@ -44,19 +44,35 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
   @give_up_after_hours 72
   @retry_seconds [120, 300, 900, 1800, 3600]
 
+  # A sync finds the event missing on every run, and a check that Google
+  # refused would find no more a moment later.
+  @unique_recent [
+    period: 3600,
+    keys: [:calendar_integration_id, :meeting_id, :event_id, :calendar_id],
+    states: [:available, :scheduled, :executing, :retryable, :completed]
+  ]
+
   @impl ExpectedJobOutcome
   def expected_outcome?(reason), do: reason == @integration_gone
 
   @doc "Queues a check of the event `meeting` names, unless one is waiting to run."
   @spec enqueue(pos_integer(), MeetingSchema.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(integration_id, meeting) do
+  def enqueue(integration_id, meeting), do: insert(integration_id, meeting, [])
+
+  @doc "As `enqueue/2`, but not again within an hour of the last check."
+  @spec enqueue_unless_recent(pos_integer(), MeetingSchema.t()) ::
+          {:ok, Oban.Job.t()} | {:error, term()}
+  def enqueue_unless_recent(integration_id, meeting),
+    do: insert(integration_id, meeting, unique: @unique_recent)
+
+  defp insert(integration_id, meeting, opts) do
     %{
       "calendar_integration_id" => integration_id,
       "meeting_id" => meeting.id,
       "event_id" => meeting.provider_event_id,
       "calendar_id" => MissingBookings.calendar_of(meeting)
     }
-    |> new(schedule_in: @settle_seconds)
+    |> new([schedule_in: @settle_seconds] ++ opts)
     |> Oban.insert()
   end
 

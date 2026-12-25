@@ -45,7 +45,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.CacheSweep do
       and a booking's event is the one row whose loss means something beyond
       the cache. The sweep neither cancels the meeting nor emails anyone, as
       `Sync.reconcile_deletions/3` would, and it keeps the meeting's row so
-      the two stay consistent; an explicit cancellation still retires both.
+      the two stay consistent. The event is asked for by its id instead
+      (`Google.BookingsElsewhere`), and Google's answer that it is gone
+      retires both, as an explicit cancellation does.
 
   A row may also stand for a meeting another of the integration's calendars
   holds a copy of. The sync has the others take such rows before the sweep

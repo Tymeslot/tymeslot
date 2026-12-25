@@ -618,7 +618,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
       integration = integration([calendar(@booking), calendar(@own)])
       meeting = booking(integration, @own)
 
-      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+      stub(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
         {:error, :refused, "Forbidden"}
       end)
 
@@ -630,7 +630,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
       integration = integration([calendar(@booking), calendar(@own)])
       meeting = booking(integration, @own)
 
-      expect(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
+      stub(GoogleCalendarAPIMock, :get_event, fn _integration, @own, "planning" ->
         {:error, :server_error, "HTTP 503"}
       end)
 

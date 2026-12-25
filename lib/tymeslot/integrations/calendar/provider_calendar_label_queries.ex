@@ -83,6 +83,22 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries do
   end
 
   @doc """
+  Those of the events `event_ids` whose row in the integration
+  `calendar_integration_id` has been written since `written_since`, each with
+  the calendar the row is filed under.
+  """
+  @spec written_since(pos_integer(), [String.t()], DateTime.t()) ::
+          MapSet.t({String.t(), String.t() | nil})
+  def written_since(calendar_integration_id, event_ids, %DateTime{} = written_since) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.provider_event_id in ^event_ids and e.updated_at >= ^written_since)
+    |> select([e], {e.provider_event_id, e.provider_calendar_id})
+    |> Repo.all()
+    |> MapSet.new()
+  end
+
+  @doc """
   Whether the integration `calendar_integration_id` has a row filed under one
   of `calendar_ids`.
   """

@@ -1,7 +1,8 @@
 defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   @moduledoc """
-  Decides what becomes of a booking whose Google event the booking calendar's
-  delta reports cancelled (`Google.CancelledBookings`).
+  Decides what becomes of a booking whose Google event is reported missing: by
+  the booking calendar's delta (`Google.CancelledBookings`) or by a request for
+  the event in the calendar the booking is in (`Google.BookingsElsewhere`).
 
   The booking's own calendar is asked first, then the others the account can
   write to (`Google.BookedEvent`):
@@ -10,6 +11,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       reported, and the booking is left alone.
     * One found in another calendar was moved there, and the booking follows it.
     * One that no calendar has was deleted, and the booking is cancelled.
+
+  A calendar the account no longer reaches, one a colleague has stopped sharing
+  say, answers as if it had no event. So an event is only taken for deleted
+  while the booking's own calendar is among those the account can write to.
 
   ## When Google does not say
 
@@ -124,18 +129,24 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   defp event_id(meeting), do: CalendarEventMapping.event_identifier(meeting)
 
   defp search(integration, meeting, calendars, opts) do
-    asked = Enum.reject([calendar_of(meeting), opts[:reported_by]], &is_nil/1)
+    own_calendar = calendar_of(meeting)
+    asked = Enum.reject([own_calendar, opts[:reported_by]], &is_nil/1)
 
     with {:ok, listed} <- calendars,
          {:error, :not_found} <-
-           BookedEvent.elsewhere(integration, listed, event_id(meeting), asked) do
+           BookedEvent.elsewhere(integration, listed, event_id(meeting), asked),
+         true <-
+           reported_by?(integration, own_calendar, opts[:reported_by]) or
+             WritableCalendars.any_named?(listed, own_calendar) do
       :gone
     else
       {:ok, {event, calendar_id}} ->
         follow(integration, meeting, event, calendar_id)
         :stands
 
-      failure ->
+      unproven ->
+        failure = if unproven, do: unproven, else: {:error, :calendar_out_of_reach}
+
         unsettled(integration, meeting, failure, calendars, opts, fn ->
           ExternalCalendar.notify_event_missing(meeting)
         end)
@@ -152,14 +163,28 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       meeting_id: meeting.id
     )
 
-    {:ok, events} =
-      EventNormaliser.normalise_events([event], %{
-        calendar_integration_id: integration.id,
-        provider_calendar_id: calendar_id,
-        synced_at: DateTime.utc_now(:microsecond)
-      })
+    reconcile_times(integration, [{event, calendar_id}])
+  end
 
-    Sync.post_commit_reconciliation(integration, events)
+  @doc """
+  Reconciles the bookings with the times of their `events`, each given with the
+  calendar it was read from.
+  """
+  @spec reconcile_times(CalendarIntegrationSchema.t(), [{map(), String.t()}]) :: :ok
+  def reconcile_times(integration, events) do
+    normalised =
+      Enum.flat_map(events, fn {event, calendar_id} ->
+        {:ok, normalised} =
+          EventNormaliser.normalise_events([event], %{
+            calendar_integration_id: integration.id,
+            provider_calendar_id: calendar_id,
+            synced_at: DateTime.utc_now(:microsecond)
+          })
+
+        normalised
+      end)
+
+    Sync.post_commit_reconciliation(integration, normalised)
   end
 
   defp unsettled(integration, meeting, failure, calendars, opts, tell_host) do
