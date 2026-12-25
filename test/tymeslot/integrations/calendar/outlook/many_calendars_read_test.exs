@@ -81,7 +81,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ManyCalendarsReadTest do
     # The default calendar is answered from the cache.
     release(6)
 
-    assert Task.await(read) =~ "BEGIN:VFREEBUSY"
+    assert {:ok, feed} = Task.await(read)
+    assert feed =~ "BEGIN:VFREEBUSY"
   end
 
   test "a calendar Graph throttles for a moment does not leave the page without times", %{

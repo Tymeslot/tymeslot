@@ -11,6 +11,7 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
   alias Tymeslot.Integrations.Calendar.CalendarSelectionQueries
   alias Tymeslot.Integrations.Calendar.EventSelection
   alias Tymeslot.Integrations.Calendar.IntegrationWrites
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.RemovedCalendars
   alias Tymeslot.Utils.UriUtils
@@ -354,9 +355,11 @@ defmodule Tymeslot.Integrations.Calendar.Selection do
 
   # Dropped once the write commits, never inside a caller's transaction,
   # where a read in between would cache the old answer again.
-  defp invalidate_after_commit({:ok, %{user_id: user_id}} = ok) do
-    unless CalendarIntegrationLockQueries.in_transaction?(),
-      do: Availability.changed(user_id)
+  defp invalidate_after_commit({:ok, %{user_id: user_id} = integration} = ok) do
+    unless CalendarIntegrationLockQueries.in_transaction?() do
+      UncachedCalendars.forget_unused(integration)
+      Availability.changed(user_id)
+    end
 
     ok
   end

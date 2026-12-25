@@ -293,6 +293,42 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
   end
 
   describe "a calendar whose reads keep failing" do
+    # The rows it cached are complete as of the first failure, however many
+    # follow and whether or not its link had to be dropped.
+    test "keeps when the first of them failed" do
+      integration = outlook()
+      pat = {:calendar, "pat-cal"}
+
+      hours_ago =
+        &(DateTime.utc_now(:second) |> DateTime.add(-&1, :hour) |> DateTime.to_iso8601())
+
+      outlook_feeds(integration, %{"pat-cal" => %{"bootstrapped_at" => hours_ago.(30)}})
+      refute CalendarFeed.cached_within?(reload(integration), "pat-cal", 24)
+
+      CalendarFeed.mark_failed(reload(integration), pat)
+      assert CalendarFeed.cached_within?(reload(integration), "pat-cal", 24)
+
+      put_feed(integration, "pat-cal", %{"failing_since" => hours_ago.(25)})
+      CalendarFeed.store_link(reload(integration), pat, nil)
+      CalendarFeed.mark_failed(reload(integration), pat)
+      refute CalendarFeed.cached_within?(reload(integration), "pat-cal", 24)
+
+      # An entry written without it: one failure tells when, more do not.
+      put_feed(integration, "pat-cal", %{
+        "failing_since" => nil,
+        "failed_at" => hours_ago.(3),
+        "failures" => 1
+      })
+
+      CalendarFeed.mark_failed(reload(integration), pat)
+      assert CalendarFeed.cached_within?(reload(integration), "pat-cal", 4)
+      refute CalendarFeed.cached_within?(reload(integration), "pat-cal", 3)
+
+      put_feed(integration, "pat-cal", %{"failing_since" => nil})
+      CalendarFeed.mark_failed(reload(integration), pat)
+      refute CalendarFeed.cached_within?(reload(integration), "pat-cal", 24)
+    end
+
     test "is read again less often, and as usual once a read succeeds" do
       graph(%{{:start, "pat-cal"} => forbidden()})
       integration = outlook(calendar_list: List.delete_at(calendar_list(), 1))
@@ -321,7 +357,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeedsSyncTest do
 
       loaded = reload(integration)
       assert CalendarFeed.cached?(loaded, "pat-cal")
-      assert %{"failed_at" => nil, "failures" => nil} = loaded.graph_calendar_feeds["pat-cal"]
+
+      assert %{"failed_at" => nil, "failures" => nil, "failing_since" => nil} =
+               loaded.graph_calendar_feeds["pat-cal"]
     end
   end
 end

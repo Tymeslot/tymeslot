@@ -11,22 +11,51 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   calendar live, as the booking page reads every calendar
   (`Shared.MultiCalendarFetch`), or its busy time is published as free.
 
-  A calendar whose read fails is logged and left out: the caller has no way
-  to publish "unknown", and the next read asks again.
+  ## A calendar that cannot be read
+
+  One Graph refuses, or no longer has, is left out: it stays refused, and the
+  host's other busy time must not go with it.
+
+  Any other failure may pass (`CancellationCheck.passing_failure?/1`, an
+  open circuit breaker, a read that takes too long). What a subscriber then
+  gets, by what is known of the calendar:
+
+    1. the times last read of it, for up to a day: those of an earlier live
+       read (`Outlook.LastReads`), or the rows a sync cached before its
+       reads began to fail, which the reader of the cache publishes anyway;
+    2. with neither, no answer at all (`{:error, :unread}`), since a
+       subscriber replaces what it holds with whatever it is given, and would
+       show the calendar's busy time as free;
+    3. after a day of that, the rest without this calendar, as for a refused
+       one: a failure that lasts must not take the feed away for good.
   """
 
   require Logger
 
+  alias Tymeslot.Availability.Intervals
+  alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
+  alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.LastReads
   alias Tymeslot.Integrations.Calendar.Outlook.Provider
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Shared.CalendarReads
+  alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
+
+  # How long the times last read are published for, and how long a calendar
+  # with none keeps the feed from answering.
+  @hours 24
+
+  @type window :: {DateTime.t(), DateTime.t()}
+
+  @typedoc "Turns a calendar's events within a window into the times they make busy."
+  @type to_times :: ([CalendarEvent.t()], window() -> [Intervals.t()])
 
   @doc """
   The blocking calendars of `integration` its cache does not hold yet: none
@@ -48,29 +77,70 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   def calendars(_integration), do: []
 
   @doc """
-  The events of `integration`'s uncached blocking calendars (`calendars/1`)
-  between `window_start` and `window_end`, as the sync would cache them, each
-  filed under the calendar it was read from.
+  The busy times within `window` of `integration`'s uncached blocking
+  calendars (`calendars/1`), or `{:error, :unread}` when one of them is
+  unknown for the moment (see the moduledoc).
+
+  `to_times` is given each calendar's events as the sync would cache them.
+  What it answers may be published for a day, so it leaves out whatever is
+  known better from elsewhere by then.
   """
-  @spec events(map(), {DateTime.t(), DateTime.t()}) :: [CalendarEvent.t()]
-  def events(integration, {window_start, window_end}) do
-    case calendars(integration) do
-      [] ->
-        []
+  @spec busy_times(map(), window(), to_times()) :: {:ok, [Intervals.t()]} | {:error, :unread}
+  def busy_times(integration, {from, to} = window, to_times) do
+    # A day more than is asked for, so that the times still cover the window
+    # of a request made a day later.
+    read_window = {from, DateTime.add(to, @hours, :hour)}
 
-      calendars ->
-        api = Config.outlook_calendar_api_module()
+    integration
+    |> calendars()
+    |> CalendarReads.each(Provider.concurrent_reads(), fn calendar ->
+      LastReads.outcome({integration.id, calendar.id}, fn ->
+        read(integration, calendar, read_window, to_times)
+      end)
+    end)
+    |> Enum.map(&published(&1, integration, window))
+    |> Enum.reduce_while({:ok, []}, fn
+      {:ok, times}, {:ok, others} -> {:cont, {:ok, times ++ others}}
+      :unread, _others -> {:halt, {:error, :unread}}
+    end)
+  end
 
-        calendars
-        |> CalendarReads.each(
-          Provider.concurrent_reads(),
-          &api.list_events(integration, &1.id, window_start, window_end)
-        )
-        |> Enum.flat_map(&normalise(&1, integration))
+  @doc """
+  Forgets what was last read of the calendars `busy_times/3` does not read
+  for `integration` as it stands: deselected, set not to block, or cached.
+  """
+  @spec forget_unused(map()) :: :ok
+  def forget_unused(integration),
+    do: LastReads.keep_only(integration.id, Enum.map(calendars(integration), & &1.id))
+
+  # The breaker is asked but not told: a request anybody can make must not
+  # open it for every account.
+  defp read(integration, calendar, window, to_times) do
+    if CalendarCircuitBreaker.refusing?(:outlook) do
+      failed(integration, :circuit_open)
+    else
+      ask(integration, calendar, window, to_times)
     end
   end
 
-  defp normalise({{:ok, {:ok, raw_events}}, calendar}, integration) do
+  defp ask(integration, calendar, {from, to} = window, to_times) do
+    api = Config.outlook_calendar_api_module()
+
+    # The one retry is made here, inside the read the requests share.
+    case CalendarReads.once(fn -> api.list_events(integration, calendar.id, from, to) end) do
+      {:ok, raw_events} ->
+        times = raw_events |> normalise(integration, calendar) |> to_times.(window)
+        LastReads.keep_times({integration.id, calendar.id}, window, times)
+        :read
+
+      failure ->
+        outcome = failed(integration, reason(failure))
+        if outcome == :refused, do: LastReads.forget_times({integration.id, calendar.id})
+        outcome
+    end
+  end
+
+  defp normalise(raw_events, integration, calendar) do
     {:ok, events} =
       EventNormaliser.normalise_events(raw_events, %{
         calendar_integration_id: integration.id,
@@ -81,15 +151,43 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     events
   end
 
-  defp normalise({{_ran_or_exit, failure}, _calendar}, integration),
-    do: unread(integration, failure)
+  defp reason({:error, reason, _message}), do: reason
+  defp reason({:error, reason}), do: reason
+  defp reason(_other), do: :unexpected_result
 
-  defp unread(integration, reason) do
+  defp failed(integration, reason) do
     Logger.warning("Outlook calendar could not be read for published busy time",
       calendar_integration_id: integration.id,
       reason: LogFormat.reason(reason)
     )
 
-    []
+    if CancellationCheck.passing_failure?(reason), do: :failed, else: :refused
+  end
+
+  defp published({{:ok, :refused}, _calendar}, _integration, _window), do: {:ok, []}
+
+  defp published({{:ok, outcome}, calendar}, integration, window)
+       when outcome in [:read, :failed],
+       do: last_read(calendar, integration, window)
+
+  # A read that took too long or crashed left no outcome behind.
+  defp published({{_ran_or_exit, reason}, calendar}, integration, window) do
+    failed(integration, reason)
+    LastReads.record_outcome({integration.id, calendar.id}, :failed)
+    last_read(calendar, integration, window)
+  end
+
+  defp last_read(calendar, integration, window) do
+    key = {integration.id, calendar.id}
+
+    with :none <- LastReads.times(key, window),
+         false <- CalendarFeed.cached_within?(integration, calendar.id, @hours),
+         now = Clock.utc_now(),
+         true <- DateTime.diff(now, LastReads.unread_since(key, now), :hour) < @hours do
+      :unread
+    else
+      {:ok, times} -> {:ok, times}
+      _cached_rows_or_unread_too_long -> {:ok, []}
+    end
   end
 end

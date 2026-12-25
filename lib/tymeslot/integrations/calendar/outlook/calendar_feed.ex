@@ -11,8 +11,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   under the calendar's id: its delta link (`"delta_link"`), when the
   bootstrap that issued it ran (`"bootstrapped_at"`), the precedence of the
   feeds it decided its rows by then (`"precedence"`), when its last read
-  failed and how many reads in a row have (`"failed_at"` and `"failures"`,
-  nil once one succeeds), the copies of meetings it yielded to another
+  failed, how many reads in a row have, and when the first of those did
+  (`"failed_at"`, `"failures"` and `"failing_since"`, nil once one succeeds), the copies of meetings it yielded to another
   feed (`"yielded"`, `Outlook.FeedHoldings`) and, while a sweep after a
   bootstrap is still owed, when that read began (`"unswept_since"`,
   `Outlook.FeedSweep`). The default calendar's id keeps only the last two. Each feed's rows are
@@ -147,14 +147,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
     end
   end
 
-  def store_link(integration, {:calendar, id}, link),
-    do:
-      CalendarIntegrationWebhookQueries.put_calendar_feed(
-        integration,
-        id,
-        %{"delta_link" => link, "failed_at" => nil, "failures" => nil},
-        existing_only: true
-      )
+  def store_link(integration, {:calendar, id}, link) do
+    fields = %{"delta_link" => link, "failed_at" => nil, "failures" => nil}
+
+    # A link cleared says nothing of the rows: those of a calendar whose reads
+    # were failing are as old as they were.
+    fields = if link, do: Map.put(fields, "failing_since", nil), else: fields
+
+    CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, fields,
+      existing_only: true
+    )
+  end
 
   @doc """
   Records that a read of the calendar feed `feed` failed just now, so the
@@ -163,11 +166,24 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   """
   @spec mark_failed(CalendarIntegrationSchema.t(), {:calendar, String.t()}) :: :ok
   def mark_failed(integration, {:calendar, id}) do
+    now = DateTime.to_iso8601(DateTime.utc_now(:second))
+    failures = failures(integration, id)
+
     CalendarIntegrationWebhookQueries.put_calendar_feed(integration, id, %{
-      "failed_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
-      "failures" => failures(integration, id) + 1
+      "failed_at" => now,
+      "failures" => failures + 1,
+      "failing_since" => failing_since(stored(integration, id), failures, now)
     })
   end
+
+  # Entries written before it was recorded tell when their last read failed,
+  # which is when the first did only if there was one.
+  defp failing_since(%{"failing_since" => since}, _failures, _now) when is_binary(since),
+    do: since
+
+  defp failing_since(_entry, 0, now), do: now
+  defp failing_since(entry, 1, _now), do: entry["failed_at"]
+  defp failing_since(_entry, _failures, _now), do: nil
 
   @doc """
   Whether a sync reads the feed now. A calendar whose last read failed is
@@ -263,7 +279,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
              "bootstrapped_at" => DateTime.to_iso8601(DateTime.utc_now(:second)),
              "precedence" => FeedHoldings.ranks(row),
              "failed_at" => nil,
-             "failures" => nil
+             "failures" => nil,
+             "failing_since" => nil
            })}
         else
           {:ok, :deselected}
@@ -327,6 +344,22 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
     case stored(integration, calendar_id) do
       %{"delta_link" => link} = entry when is_binary(link) -> is_nil(entry["failed_at"])
       _uncached -> false
+    end
+  end
+
+  @doc """
+  Whether the rows the calendar's feed cached are complete as of a time less
+  than `hours` ago, although it is not `cached?/2` now: it was bootstrapped,
+  and its reads began to fail since.
+  """
+  @spec cached_within?(CalendarIntegrationSchema.t() | map(), String.t(), pos_integer()) ::
+          boolean()
+  def cached_within?(integration, calendar_id, hours) do
+    with %{"bootstrapped_at" => at} when is_binary(at) <- stored(integration, calendar_id),
+         %DateTime{} = since <- stored_time(integration, calendar_id, "failing_since") do
+      DateTime.diff(DateTime.utc_now(), since, :hour) < hours
+    else
+      _never_cached_or_unknown -> false
     end
   end
 

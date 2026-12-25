@@ -56,8 +56,10 @@ defmodule Tymeslot.FreeBusy.BookingsTest do
 
   # The starts the feed publishes, one for each period.
   defp published(profile) do
+    {:ok, feed} = FreeBusy.feed(profile, now: @from)
+
     ~r/FREEBUSY;FBTYPE=BUSY:(\S+)\/\S+/
-    |> Regex.scan(FreeBusy.feed(profile, now: @from), capture: :all_but_first)
+    |> Regex.scan(feed, capture: :all_but_first)
     |> List.flatten()
   end
 
@@ -216,7 +218,7 @@ defmodule Tymeslot.FreeBusy.BookingsTest do
       )
     end
 
-    ics = FreeBusy.feed(ctx.profile, now: @from)
+    {:ok, ics} = FreeBusy.feed(ctx.profile, now: @from)
 
     for period <- ~w(20300603T090000Z/20300603T100000Z 20300610T090000Z/20300610T100000Z
                      20300617T090000Z/20300617T100000Z) do

@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.CopyHandover
   alias Tymeslot.Integrations.Calendar.IntegrationWrites
+  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
@@ -680,9 +681,11 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
     end)
   end
 
-  defp invalidate_on_success({:ok, %{user_id: user_id}} = ok) do
-    unless CalendarIntegrationLockQueries.in_transaction?(),
-      do: Availability.changed(user_id)
+  defp invalidate_on_success({:ok, %{user_id: user_id} = integration} = ok) do
+    unless CalendarIntegrationLockQueries.in_transaction?() do
+      UncachedCalendars.forget_unused(integration)
+      Availability.changed(user_id)
+    end
 
     ok
   end

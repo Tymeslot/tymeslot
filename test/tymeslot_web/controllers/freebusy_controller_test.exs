@@ -107,6 +107,32 @@ defmodule TymeslotWeb.FreebusyControllerTest do
       end
     end
 
+    test "answers 503, never cached, while a calendar cannot be read", %{conn: conn} do
+      {:ok, profile} = FreeBusy.enable_feed(insert(:profile))
+
+      insert(:calendar_integration,
+        user: profile.user,
+        provider: "outlook",
+        calendar_list: [
+          %{id: "AAMk-default", primary: true, selected: true},
+          %{id: "AAMk-pat", selected: true}
+        ]
+      )
+
+      Mox.stub(OutlookCalendarAPIMock, :list_events, fn _integration, "AAMk-pat", _from, _to ->
+        {:error, :timeout, "Request timed out"}
+      end)
+
+      for request <- [&get/2, &head/2] do
+        conn = request.(conn, ~p"/free-busy/#{profile.freebusy_token}")
+
+        assert response(conn, 503) == ""
+        assert get_resp_header(conn, "retry-after") == ["120"]
+        assert get_resp_header(conn, "cache-control") == ["no-store"]
+        refute conn |> get_resp_header("content-type") |> List.first() =~ "text/calendar"
+      end
+    end
+
     test "returns 404 for an unknown token", %{conn: conn} do
       conn = get(conn, ~p"/free-busy/does-not-exist")
 
