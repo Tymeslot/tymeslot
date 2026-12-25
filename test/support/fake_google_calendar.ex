@@ -44,6 +44,7 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
           calendars: [@booking_calendar, @other_calendar],
           events: %{},
           failing: %{},
+          after_lookup: %{},
           requests: []
         }
       end)
@@ -55,10 +56,14 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
       "/calendar/v3/" <> path = uri.path
       path = path |> String.split("/") |> Enum.map(&URI.decode/1)
 
-      Agent.get_and_update(google, fn state ->
-        state = %{state | requests: [{method, path} | state.requests]}
-        answer(state, method, path, if(method == :get, do: query, else: sent))
-      end)
+      answer =
+        Agent.get_and_update(google, fn state ->
+          state = %{state | requests: [{method, path} | state.requests]}
+          answer(state, method, path, if(method == :get, do: query, else: sent))
+        end)
+
+      run_after_lookup(google, method, path)
+      answer
     end)
 
     google
@@ -99,6 +104,23 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
   @spec fail_lookups(google(), String.t(), pos_integer() | nil) :: :ok
   def fail_lookups(google, calendar, status),
     do: Agent.update(google, &put_in(&1.failing[calendar], status))
+
+  @doc "Runs `fun` once, after the next request for one event of `calendar` was answered."
+  @spec after_lookup(google(), String.t(), (-> term())) :: :ok
+  def after_lookup(google, calendar, fun),
+    do: Agent.update(google, &put_in(&1.after_lookup[calendar], fun))
+
+  defp run_after_lookup(google, :get, ["calendars", calendar, "events", _id]) do
+    fun =
+      Agent.get_and_update(google, fn state ->
+        {fun, waiting} = Map.pop(state.after_lookup, calendar)
+        {fun, %{state | after_lookup: waiting}}
+      end)
+
+    if fun, do: fun.()
+  end
+
+  defp run_after_lookup(_google, _method, _path), do: :ok
 
   @doc "Moves the event `id` of the booking calendar to the account's other one."
   @spec move(google(), String.t()) :: :ok

@@ -98,10 +98,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
 
   defp ask(integration, meeting, found) do
     calendar_id = MissingBookings.calendar_of(meeting)
+    read_at = DateTime.utc_now(:microsecond)
 
     case BookedEvent.in_calendar(integration, calendar_id, meeting.provider_event_id) do
       {:ok, event} ->
-        {:cont, [{event, calendar_id} | found]}
+        {:cont, [{event, calendar_id, read_at} | found]}
 
       {:error, :not_found} ->
         queue_check(integration, meeting)

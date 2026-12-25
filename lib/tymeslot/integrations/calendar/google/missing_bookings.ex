@@ -131,6 +131,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   defp search(integration, meeting, calendars, opts) do
     own_calendar = calendar_of(meeting)
     asked = Enum.reject([own_calendar, opts[:reported_by]], &is_nil/1)
+    read_at = DateTime.utc_now(:microsecond)
 
     with {:ok, listed} <- calendars,
          {:error, :not_found} <-
@@ -141,7 +142,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       :gone
     else
       {:ok, {event, calendar_id}} ->
-        follow(integration, meeting, event, calendar_id)
+        follow(integration, meeting, {event, calendar_id, read_at})
         :stands
 
       unproven ->
@@ -155,7 +156,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
 
   # The calendar moved into may not be synced, so a change of time made along
   # with the move is reconciled here.
-  defp follow(integration, meeting, event, calendar_id) do
+  defp follow(integration, meeting, {event, calendar_id, _read_at} = read) do
     :ok = ExternalCalendar.record_moved_event(meeting, event["id"], calendar_id)
 
     Logger.info("A booking's Google event is in another calendar; keeping the booking",
@@ -163,22 +164,23 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       meeting_id: meeting.id
     )
 
-    reconcile_times(integration, [{event, calendar_id}])
+    reconcile_times(integration, [read])
   end
 
   @doc """
-  Reconciles the bookings with the times of their `events`, each given with the
-  calendar it was read from.
+  Reconciles the bookings with the times of their events, each given with the
+  calendar it was read from and when that read began: a time Tymeslot has
+  written to the event since is not in it (`ExternalCalendarChanges.apply_change/5`).
   """
-  @spec reconcile_times(CalendarIntegrationSchema.t(), [{map(), String.t()}]) :: :ok
-  def reconcile_times(integration, events) do
+  @spec reconcile_times(CalendarIntegrationSchema.t(), [{map(), String.t(), DateTime.t()}]) :: :ok
+  def reconcile_times(integration, reads) do
     normalised =
-      Enum.flat_map(events, fn {event, calendar_id} ->
+      Enum.flat_map(reads, fn {event, calendar_id, read_at} ->
         {:ok, normalised} =
           EventNormaliser.normalise_events([event], %{
             calendar_integration_id: integration.id,
             provider_calendar_id: calendar_id,
-            synced_at: DateTime.utc_now(:microsecond)
+            synced_at: read_at
           })
 
         normalised

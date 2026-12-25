@@ -116,6 +116,19 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       assert Repo.reload!(ctx.meeting).end_time == new_end
     end
 
+    test "takes no time the guest gave the booking during the search for the host's", ctx do
+      FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+
+      FakeGoogleCalendar.after_lookup(ctx.google, ctx.other_calendar, fn ->
+        reschedule_in_calendar(ctx.meeting)
+      end)
+
+      assert :ok = sync(ctx.integration)
+
+      assert Repo.reload!(ctx.meeting).calendar_path == ctx.other_calendar
+      refute_enqueued(worker: EmailWorker)
+    end
+
     test "cancels the booking when no calendar has the event", ctx do
       FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
 
@@ -303,6 +316,18 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
 
         refute_enqueued(worker: CheckGoogleBookingWorker)
         assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+      end
+
+      test "is not taken for moved by its host when its guest moves it meanwhile", ctx do
+        FakeGoogleCalendar.after_lookup(ctx.google, ctx.other_calendar, fn ->
+          reschedule_in_calendar(ctx.meeting)
+        end)
+
+        assert :ok = sync(ctx.integration)
+
+        assert Repo.reload!(ctx.meeting).start_time != ctx.meeting.start_time
+        assert Repo.reload!(ctx.meeting).calendar_sync_status == nil
+        refute_enqueued(worker: EmailWorker)
       end
 
       # The colleague's calendar then answers as if it had no event.
@@ -526,6 +551,17 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       end_time: DateTime.add(meeting.end_time, 3600, :second)
     )
     |> Repo.update!()
+  end
+
+  # The guest's new time, written to the event by a job that has finished.
+  defp reschedule_in_calendar(meeting) do
+    reschedule(meeting)
+    assert :ok = run(meeting, "update")
+
+    %{"meeting_id" => meeting.id, "action" => "update"}
+    |> CalendarEventWorker.new()
+    |> Changeset.change(state: "completed", completed_at: DateTime.utc_now())
+    |> Repo.insert!()
   end
 
   defp starts_at(event) do
