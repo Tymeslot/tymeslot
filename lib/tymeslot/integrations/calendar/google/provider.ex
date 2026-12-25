@@ -152,8 +152,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   end
 
   @impl OAuthProvider
-  @spec call_create_event(CalendarIntegrationSchema.t(), map()) ::
-          {:ok, map()} | {:error, atom(), String.t()}
+  @spec call_create_event(CalendarIntegrationSchema.t(), map()) :: KeyedCreate.result()
   def call_create_event(integration, event_attrs) do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)

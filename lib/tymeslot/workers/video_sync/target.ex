@@ -134,7 +134,7 @@ defmodule Tymeslot.Workers.VideoSync.Target do
   def reached(_target), do: :ok
 
   @doc "Lets go of a room its provider no longer has."
-  @spec clear(t()) :: :ok | {:error, term()}
+  @spec clear(t()) :: :ok
   # The booking's join links are dead and go with the room. Its calendar event
   # is left alone: every booking whose room this job deletes was released or
   # has ended (see `Tymeslot.Meetings.VideoRoomAttachment.forget/2`).

@@ -14,12 +14,18 @@ defmodule Tymeslot.Integrations.Calendar.Providers.ProviderAdapter do
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderRegistry
   alias Tymeslot.Integrations.Calendar.Shared.FetchAggregate.Outcome
+  alias Tymeslot.Integrations.Calendar.WriteRefusal
   alias Tymeslot.Integrations.Shared.FailureLevel
 
+  @typedoc """
+  A provider's client. One a meeting's event is created with also names where
+  it writes, in `:sent_to`.
+  """
   @type adapter_client :: %{
           required(:provider_type) => atom(),
           required(:client) => term(),
-          required(:provider_module) => module()
+          required(:provider_module) => module(),
+          optional(:sent_to) => WriteRefusal.sent_to()
         }
 
   @doc """

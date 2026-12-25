@@ -509,7 +509,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SeriesWrites do
     result =
       Breaker.run(client, opts, fn ->
         with {:ok, url} <- UrlBuilder.event_url(client, calendar_path, nil, href) do
-          SeriesRewrite.run(client, url, occurrence, edit, opts)
+          SeriesRewrite.run(client, url, Map.take(occurrence, [:document, :etag]), edit, opts)
         end
       end)
 
