@@ -23,6 +23,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.KeyedCreate do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPIBehaviour
+  alias Tymeslot.Integrations.Calendar.Google.EventMapper
 
   @type result :: {:ok, map()} | CalendarAPIBehaviour.api_error() | {:error, term()}
 
@@ -72,7 +73,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.KeyedCreate do
   end
 
   defp live_event({api, integration, calendar_id}, uid) do
-    case api.get_event(integration, calendar_id, uid) do
+    google_id = EventMapper.uuid_to_google_event_id(uid)
+
+    case api.get_event(integration, calendar_id, google_id) do
       {:ok, %{"status" => "cancelled"}} -> {:error, :gone, "Event deleted"}
       result -> result
     end

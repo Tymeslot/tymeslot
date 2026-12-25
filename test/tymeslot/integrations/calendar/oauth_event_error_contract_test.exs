@@ -46,7 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
 
   describe "typed provider errors through Operations" do
     test "a 404 on update surfaces as :not_found", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event-123", _attrs ->
+      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event123", _attrs ->
         {:error, :not_found, "Event not found"}
       end)
 
@@ -59,7 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     end
 
     test "a 404 on delete surfaces as :not_found", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "event-123" ->
+      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "event123" ->
         {:error, :not_found, "Event not found"}
       end)
 
@@ -68,7 +68,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     end
 
     test "an expired token surfaces as :unauthorized", %{user: user, integration: integration} do
-      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event-123", _attrs ->
+      expect(GoogleCalendarAPIMock, :update_event, fn _int, "primary", "event123", _attrs ->
         {:error, :unauthorized, "Token expired or invalid"}
       end)
 
@@ -178,7 +178,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
       } do
         expect(GoogleCalendarAPIMock, :update_event, fn %CalendarIntegrationSchema{},
                                                         "primary",
-                                                        "event-123",
+                                                        "event123",
                                                         _attrs ->
           {:error, :unauthorized, "Request had insufficient authentication scopes."}
         end)
@@ -197,7 +197,7 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
       } do
         expect(GoogleCalendarAPIMock, :delete_event, fn %CalendarIntegrationSchema{},
                                                         "primary",
-                                                        "event-123" ->
+                                                        "event123" ->
           {:error, :unauthorized, "Request had insufficient authentication scopes."}
         end)
 

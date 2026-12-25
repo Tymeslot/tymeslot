@@ -27,6 +27,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.IntegrationLookup
   alias Tymeslot.Integrations.Calendar.PermanentRefusal
+  alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Providers.ProviderAdapter
   alias Tymeslot.Integrations.Calendar.Runtime.ClientManager
   alias Tymeslot.Integrations.Calendar.Shared.EventSearch
@@ -189,7 +190,7 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
       with %{} = client <- ClientManager.resolve_client(context),
            {:deleted, deleted} <-
              client
-             |> ProviderAdapter.delete_event(uid, opts)
+             |> ProviderAdapter.delete_event(uid, name_booking_id(opts, client, uid, context))
              |> mark_refusal(client, context)
              |> deleted() do
         Logger.info("Successfully deleted calendar event", uid: uid)
@@ -288,7 +289,8 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   # calendar, exactly as it would have without a cache, and its own
   # `:not_found` is what lets `CalendarEventSync` recreate a deleted event.
   defp write_update(client, uid, event_data, context) do
-    event_data = as_booking(event_data, context)
+    event_data =
+      event_data |> as_booking(context) |> name_booking_id(client, uid, context)
 
     case BookingDocument.for_update(client, uid, event_data, context) do
       {:ok, patched} ->
@@ -307,6 +309,19 @@ defmodule Tymeslot.Integrations.Calendar.Runtime.EventOperations do
   # not tell (`Google.Provider.call_update_event/3`).
   defp as_booking(event_data, %MeetingSchema{}), do: Map.put(event_data, :only_standing, true)
   defp as_booking(event_data, _context), do: event_data
+
+  # A booking hands over whichever identifier it has as the uid. Where that is the
+  # id its provider gave the event, it is named as one, so that it is not taken
+  # for a UID to derive an id from (`Google.Provider`). A CalDAV event's
+  # `:provider_event_id` is its href, which a booking never holds.
+  defp name_booking_id(fields, client, uid, %MeetingSchema{provider_event_id: uid})
+       when is_binary(uid) and uid != "" do
+    if ProviderConfig.caldav_based?(client.provider_type),
+      do: fields,
+      else: put_in(fields[:provider_event_id], uid)
+  end
+
+  defp name_booking_id(fields, _client, _uid, _context), do: fields
 
   # A whole event is written with `:ok`; one CalDAV occurrence of a series
   # with the document the series now lives in; a Google/Outlook split (the

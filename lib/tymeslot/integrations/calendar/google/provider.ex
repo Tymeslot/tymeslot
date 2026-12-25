@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   alias Tymeslot.Integrations.Calendar.Defaults
   alias Tymeslot.Integrations.Calendar.Google.BookedEvent
   alias Tymeslot.Integrations.Calendar.Google.ConferenceData
+  alias Tymeslot.Integrations.Calendar.Google.EventMapper
   alias Tymeslot.Integrations.Calendar.Google.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Google.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Google.SeriesExceptions
@@ -161,7 +162,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
   end
 
   @doc """
-  Writes `event_attrs` to the event.
+  Writes `event_attrs` to the event, addressed by the Google event id in
+  `:provider_event_id`, and without one by the id Tymeslot creates an event
+  of the UID `event_id` under.
 
   An `:occurrence` of scope `:all` in `event_attrs` (see
   `Recurrence.SeriesMove.edit/0`, naming the series in `:master_id`) edits
@@ -203,20 +206,28 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    effective_id = event_attrs[:provider_event_id] || event_id
-    api_module().patch_event_colour(integration, calendar_id, effective_id, event_attrs[:colour])
+    google_id = google_id(event_id, event_attrs[:provider_event_id])
+    api_module().patch_event_colour(integration, calendar_id, google_id, event_attrs[:colour])
   end
 
   def call_update_event(integration, event_id, event_attrs) do
     calendar_id =
       event_attrs[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    # Prefer the provider-native event ID when available (avoids iCalUID→ID conversion)
-    effective_id = event_attrs[:provider_event_id] || event_id
+    google_id = google_id(event_id, event_attrs[:provider_event_id])
 
-    with :ok <- confirm_standing(integration, calendar_id, effective_id, event_attrs),
-         do: api_module().update_event(integration, calendar_id, effective_id, event_attrs)
+    with :ok <- confirm_standing(integration, calendar_id, google_id, event_attrs),
+         do: api_module().update_event(integration, calendar_id, google_id, event_attrs)
   end
+
+  # An id Google gave is opaque, and not always of the form it asks of the ids
+  # it is given (an imported event's begins with an underscore), so it is used
+  # as it is. Only a UID is turned into the id Tymeslot creates its event under.
+  defp google_id(_uid, provider_event_id)
+       when is_binary(provider_event_id) and provider_event_id != "",
+       do: provider_event_id
+
+  defp google_id(uid, _unknown), do: EventMapper.uuid_to_google_event_id(uid)
 
   defp confirm_standing(integration, calendar_id, event_id, %{only_standing: true}) do
     case BookedEvent.in_calendar(integration, calendar_id, event_id) do
@@ -331,7 +342,9 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
     calendar_id =
       opts[:calendar_id] || Defaults.booking_calendar_id(integration)
 
-    api_module().delete_event(integration, calendar_id, event_id)
+    google_id = google_id(event_id, opts[:provider_event_id])
+
+    api_module().delete_event(integration, calendar_id, google_id)
   end
 
   @doc """

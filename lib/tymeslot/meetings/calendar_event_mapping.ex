@@ -171,12 +171,16 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def discard(meeting, %CreatedEvent{} = created) do
     case CreatedEvent.local_uid(created) do
       nil -> :ok
-      identifier -> delete_orphan(meeting, identifier)
+      identifier -> delete_orphan(meeting, identifier, address(created))
     end
   end
 
-  defp delete_orphan(meeting, identifier) do
-    case CalendarEvents.delete_event(identifier, meeting) do
+  # The id a provider minted is named as one: it is not a UID.
+  defp address(%CreatedEvent{uid: nil, provider_event_id: id}), do: [provider_event_id: id]
+  defp address(_keyed_by_uid), do: []
+
+  defp delete_orphan(meeting, identifier, opts) do
+    case CalendarEvents.delete_event(identifier, meeting, opts) do
       :ok ->
         :ok
 

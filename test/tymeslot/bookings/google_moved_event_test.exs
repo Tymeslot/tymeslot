@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.RescheduleRequest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
+  alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.CalendarEventMapping
@@ -400,6 +401,38 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     assert :ok = sync(integration)
     assert :ok = check()
     assert Repo.reload!(ctx.meeting).status == :cancelled
+  end
+
+  # The ids Tymeslot derives from a UID of another form have letters which Google
+  # does not use in its own.
+  describe "an event whose id is not of Google's own form" do
+    setup ctx do
+      id = "wxyz234567abcdefghijklmnopqrstuv"
+      [{calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      FakeGoogleCalendar.delete(ctx.google, calendar, event["id"])
+      FakeGoogleCalendar.put_copy(ctx.google, calendar, %{event | "id" => id})
+
+      %{id: id, calendar: calendar}
+    end
+
+    test "is changed and deleted with its booking", ctx do
+      meeting = ctx.meeting |> Changeset.change(provider_event_id: ctx.id) |> Repo.update!()
+      reschedule(meeting)
+
+      assert :ok = run(meeting, "update")
+      assert [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert event["id"] == ctx.id
+      assert starts_at(event) == Repo.reload!(meeting).start_time
+
+      meeting |> Repo.reload!() |> Changeset.change(status: :cancelled) |> Repo.update!()
+      assert :ok = run(meeting, "delete")
+      assert FakeGoogleCalendar.live_events(ctx.google) == []
+    end
+
+    test "is deleted again when its booking cannot carry it", ctx do
+      assert :ok = CalendarEventMapping.discard(ctx.meeting, CreatedEvent.provider_minted(ctx.id))
+      assert FakeGoogleCalendar.live_events(ctx.google) == []
+    end
   end
 
   describe "a change made before a sync has heard of the move" do
