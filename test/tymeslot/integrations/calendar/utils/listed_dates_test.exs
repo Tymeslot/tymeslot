@@ -123,6 +123,25 @@ defmodule Tymeslot.Integrations.Calendar.ListedDatesTest do
              [~D[2026-11-03], ~D[2026-11-05], ~D[2026-11-10]]
   end
 
+  test "a date listed or excluded with a time names, for an all-day event, the day it is written with" do
+    all_day = ["UID:leave", "DTSTART;VALUE=DATE:20261103", "DTEND;VALUE=DATE:20261104"]
+
+    listed =
+      all_day ++
+        [
+          "RDATE;TZID=Europe/Berlin:20261105T000000,20261110T000000",
+          "RDATE;TZID=America/New_York:20261112T230000",
+          "EXDATE;TZID=Europe/Berlin:20261110T000000"
+        ]
+
+    assert starts([listed]) == [~D[2026-11-03], ~D[2026-11-05], ~D[2026-11-12]]
+
+    excluded =
+      all_day ++ ["RRULE:FREQ=DAILY;COUNT=3", "EXDATE;TZID=Europe/Berlin:20261104T000000"]
+
+    assert starts([excluded]) == [~D[2026-11-03], ~D[2026-11-05]]
+  end
+
   test "several dates a day are all kept, beside a rule as well" do
     listed =
       for day <- 1..30, hour <- 8..17 do

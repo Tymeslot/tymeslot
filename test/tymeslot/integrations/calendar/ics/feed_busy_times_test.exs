@@ -267,6 +267,24 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert "2:00 PM" in offered(ctx, next)
     end
 
+    test "blocks, all day, the day a date is written with", %{date: date} = ctx do
+      day = fn days -> date |> Date.add(days) |> Date.to_iso8601(:basic) end
+
+      leave = [
+        "UID:leave",
+        "SUMMARY:Leave",
+        "DTSTART;VALUE=DATE:#{day.(-7)}",
+        "RDATE;TZID=Europe/Berlin:#{day.(0)}T000000,#{day.(7)}T000000",
+        "EXDATE;TZID=Europe/Berlin:#{day.(7)}T000000"
+      ]
+
+      assert :ok = sync_feed(ctx, document([leave]))
+
+      assert offered(ctx, date) == []
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+      assert "2:00 PM" in offered(ctx, Date.add(date, 7))
+    end
+
     test "is named on the card when one of them cannot be read", %{date: date} = ctx do
       shifts = event(date, "Shift", ["RDATE:#{stamp(Date.add(date, 1), ~T[14:00:00])},soon"])
       assert :ok = sync_feed(ctx, document([shifts]))

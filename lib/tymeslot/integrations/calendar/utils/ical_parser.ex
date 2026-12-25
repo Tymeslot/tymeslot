@@ -229,11 +229,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     # Parse dates with timezone support
     dtstart = extract_datetime_property(lines, "DTSTART")
     dtend = lines |> extract_datetime_property("DTEND") |> in_zone_of(dtstart)
-    exdates = extract_date_list(lines, "EXDATE", dtstart, vtimezones)
-    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
-    rdates = extract_date_list(lines, "RDATE", dtstart, vtimezones)
-
     start_time = parse_datetime_property(dtstart, vtimezones)
+
+    list_dates = &extract_date_list(lines, &1, dtstart, is_struct(start_time, Date), vtimezones)
+    exdates = list_dates.("EXDATE")
+    # Occurrences added beside the rule's (RFC 5545 §3.8.5.2).
+    rdates = list_dates.("RDATE")
 
     {end_time, duration_defaulted} =
       case parse_datetime_property(dtend, vtimezones) do
@@ -748,7 +749,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's
   # zone when it names none. Each date comes with whether it is floating, and is
   # `nil` when it cannot be read. A period (RDATE) is read by its start.
-  defp extract_date_list(lines, property, dtstart, vtimezones) do
+  defp extract_date_list(lines, property, dtstart, all_day?, vtimezones) do
     lines
     |> Enum.filter(&property_line?(&1, property))
     |> Enum.flat_map(fn line ->
@@ -761,10 +762,19 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       |> Enum.map(fn str ->
         [value | _period_end] = String.split(str, "/", parts: 2)
         listed = in_zone_of(%{value: String.trim(value), timezone: timezone}, dtstart)
-        {parse_datetime_property(listed, vtimezones), floating?(listed)}
+        date = parse_datetime_property(listed, vtimezones)
+        {if(all_day?, do: written_date(date, listed), else: date), floating?(listed)}
       end)
     end)
   end
+
+  # An all-day event has no time in any zone, so a date-time listed for one
+  # names the day it is written with: midnight in Berlin is still the day before
+  # in UTC.
+  defp written_date(%DateTime{}, %{value: <<day::binary-size(8), _time::binary>>}),
+    do: all_day_date(day)
+
+  defp written_date(date, _listed), do: date
 
   # A period lasts as long as it says, and not as long as the event (RFC 5545
   # §5, item 2), but every occurrence of a series is given the event's length.
