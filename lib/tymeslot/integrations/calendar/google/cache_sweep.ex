@@ -5,7 +5,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CacheSweep do
 
   Google reports a deletion as a `cancelled` entry only in a sync-token
   delta. The windowed listings the sync also makes, every secondary calendar
-  on every run and the booking calendar's bootstrap and requested runs,
+  on every run and the booking calendar's bootstrap, requested and weekly runs,
   return what exists and nothing about what has gone, so an event deleted in
   Google stayed in the cache (grid, agenda, search, reminders, the free/busy
   feed) until the prune dropped it long after it ended. Each occurrence of a
