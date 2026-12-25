@@ -23,20 +23,35 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
     do: update_as_read(meeting, deleted_calendar_event_id: identifier)
 
   @doc """
-  Records that the event `identifier` names, the meeting's own, stands in its
-  calendar, while the meeting still carries the event it was read with.
+  Records that the event `identifier` names, the meeting's own, was written to
+  its calendar, while the meeting still carries the event it was read with. The
+  write also brings back one Tymeslot had deleted.
   """
   @spec put_seen(Meeting.t(), String.t() | nil) :: :ok
-  def put_seen(%Meeting{} = meeting, identifier) do
-    update_as_read(meeting,
+  def put_seen(%Meeting{} = meeting, identifier),
+    do: update_as_read(meeting, standing(identifier))
+
+  @doc """
+  As `put_seen/2`, for an event a read of its calendar found. One Tymeslot has
+  deleted stays deleted: the read may have come first.
+  """
+  @spec put_seen_by_read(Meeting.t(), String.t() | nil) :: :ok
+  def put_seen_by_read(%Meeting{} = meeting, identifier) do
+    Meeting
+    |> where([m], fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, ^identifier))
+    |> update_as_read(meeting, standing(identifier))
+  end
+
+  defp standing(identifier) do
+    [
       seen_calendar_event_id: identifier,
       deleted_calendar_event_id: nil,
       missing_event_notice: nil
-    )
+    ]
   end
 
-  defp update_as_read(meeting, changes) do
-    Meeting
+  defp update_as_read(query \\ Meeting, meeting, changes) do
+    query
     |> where([m], m.id == ^meeting.id)
     |> where(
       [m],

@@ -384,6 +384,26 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     end
   end
 
+  # The read then says that the event stands, which was so when it was made.
+  test "keeps the mark of an event Tymeslot deletes while a sync reads it", ctx do
+    FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+    FakeGoogleCalendar.forget_reported(ctx.google)
+
+    meeting =
+      ctx.meeting
+      |> Changeset.change(calendar_path: ctx.other_calendar, seen_calendar_event_id: nil)
+      |> Repo.update!()
+
+    FakeGoogleCalendar.after_lookup(ctx.google, ctx.other_calendar, fn ->
+      CalendarEventMapping.record_deleted(meeting)
+    end)
+
+    assert :ok = sync(ctx.integration)
+
+    assert [_asked] = lookups(ctx.google, ctx.other_calendar)
+    assert CalendarEventMapping.deleted?(Repo.reload!(meeting))
+  end
+
   test "asks for no event that a listing has just returned", ctx do
     list =
       Enum.map(ctx.integration.calendar_list, &%{Map.from_struct(&1) | selected: true})

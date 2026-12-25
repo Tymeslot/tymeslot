@@ -70,18 +70,32 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   def seen?(%{seen_calendar_event_id: id} = meeting), do: event_identifier(meeting) == id
 
   @doc """
-  Records that the event `meeting` carries stands, written to or found there
-  (`seen?/1`), which takes back that it was deleted (`deleted?/1`) or that the
-  host was told it is missing (`missing_notice/1`).
+  Records that the event `meeting` carries stands, Tymeslot having just written
+  to it (`seen?/1`), which takes back that it was deleted (`deleted?/1`) or that
+  the host was told it is missing (`missing_notice/1`).
   """
   @spec record_standing(MeetingSchema.t()) :: :ok
-  def record_standing(%{deleted_calendar_event_id: nil, missing_event_notice: nil} = meeting),
-    do: if(seen?(meeting), do: :ok, else: put_seen(meeting))
+  def record_standing(meeting) do
+    if known_to_stand?(meeting),
+      do: :ok,
+      else: CalendarEventStandingQueries.put_seen(meeting, event_identifier(meeting))
+  end
 
-  def record_standing(meeting), do: put_seen(meeting)
+  @doc """
+  As `record_standing/1`, for an event a read of its calendar found, but for one
+  Tymeslot has deleted: the read may have begun before the deletion.
+  """
+  @spec record_found(MeetingSchema.t()) :: :ok
+  def record_found(meeting) do
+    if known_to_stand?(meeting),
+      do: :ok,
+      else: CalendarEventStandingQueries.put_seen_by_read(meeting, event_identifier(meeting))
+  end
 
-  defp put_seen(meeting),
-    do: CalendarEventStandingQueries.put_seen(meeting, event_identifier(meeting))
+  defp known_to_stand?(%{deleted_calendar_event_id: nil, missing_event_notice: nil} = meeting),
+    do: seen?(meeting)
+
+  defp known_to_stand?(_meeting), do: false
 
   @doc """
   What a host told that the meeting's event is missing was told: which event,
