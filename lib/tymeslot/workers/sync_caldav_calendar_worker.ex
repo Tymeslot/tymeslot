@@ -25,6 +25,10 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   a check outstanding snoozes and runs once more, with the same args. What that
   run leaves open is left to the poll.
 
+  A calendar that was refused, or whose busy times could not be read, does not
+  stand in the way: the repeat meets it again and reports it. Any other failure
+  is reported at once, and the check left to the poll.
+
   ## Unread events
 
   A sync that met events it could not read is a completed cycle with a notice
@@ -191,19 +195,31 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
     result
     |> tap(&record_failure(integration, &1))
     |> tap(&PasswordRejection.break_streak(integration, &1))
-    |> check_bookings_again(job)
+    |> check_bookings_again(reads, job)
     |> handle_sync_result(integration)
   end
 
   # One early repeat per job: a check still outstanding after it is waiting for
   # a server that does not answer, or for its turn among many.
-  defp check_bookings_again({:error, :booking_checks_outstanding} = result, job) do
-    if SnoozePolicy.executions(job) == 1,
+  defp check_bookings_again({:error, reason} = result, %{checks_outstanding?: true}, job) do
+    if repeatable?(reason) and SnoozePolicy.executions(job) == 1,
       do: {:snooze, MissingBookings.settle_seconds() + @booking_check_margin_seconds},
       else: result
   end
 
-  defp check_bookings_again(result, _job), do: result
+  defp check_bookings_again(result, _reads, _job), do: result
+
+  # The results of a sync that applied the events of every calendar it was let
+  # read, so that a repeat has only the check, and the same report, to add.
+  defp repeatable?(reason)
+       when reason in [:booking_checks_outstanding, :booking_calendar_refused],
+       do: true
+
+  defp repeatable?({kind, _detail})
+       when kind in [:calendar_refused, :meeting_type_calendar_refused, :free_busy_unreadable],
+       do: true
+
+  defp repeatable?(_reason), do: false
 
   # Every clause below that discards is a failure no operator or user would
   # otherwise hear about, which is why the verdict they produce is fed to

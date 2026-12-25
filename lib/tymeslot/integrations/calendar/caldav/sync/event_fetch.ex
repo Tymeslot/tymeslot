@@ -103,8 +103,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
 
   So is a calendar with a check of a missing booking still outstanding
   (`:booking_checks_outstanding`): the calendar the booking was moved to may
-  be one of those left to read. Its events are in, so it is reported only
-  when no calendar failed or was refused.
+  be one of those left to read. Its events are in, so it is the result only
+  when no calendar failed or was refused; the reads say so in any case
+  (`checks_outstanding?`).
   """
   @spec each_path(struct(), map(), (String.t() -> result() | :not_found)) ::
           {result(), Reads.t()}
@@ -112,7 +113,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     do: {{:error, :no_calendar_paths}, Reads.none()}
 
   def each_path(integration, client, sync_path) do
-    walk = %{status: :ok, missing: [], refused: [], read: [], halted?: false}
+    walk = %{
+      status: :ok,
+      missing: [],
+      refused: [],
+      read: [],
+      halted?: false,
+      checks_outstanding?: false
+    }
 
     walk =
       Enum.reduce_while(client.calendar_paths, walk, fn path, walk ->
@@ -127,7 +135,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
             {:cont, %{walk | refused: walk.refused ++ [path]}}
 
           {:error, reason} = error when reason in @one_calendar_failures ->
-            {:cont, %{walk | status: graver(walk.status, error), read: [path | walk.read]}}
+            {:cont,
+             %{
+               walk
+               | status: graver(walk.status, error),
+                 read: [path | walk.read],
+                 checks_outstanding?:
+                   walk.checks_outstanding? or reason == :booking_checks_outstanding
+             }}
 
           # Ends the sync, and is its result whatever was refused before it.
           error ->
@@ -138,8 +153,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
     booking_path = CalendarPathResolver.resolve(integration)
     status = with_refusals(walk, integration, booking_path)
 
+    reads = reads(walk, client.calendar_paths, integration, booking_path)
+
     {handle_missing_paths(integration, booking_path, walk.missing, status),
-     reads(walk, client.calendar_paths, integration, booking_path)}
+     %{reads | checks_outstanding?: walk.checks_outstanding?}}
   end
 
   # A refusal is the calendar's own only once another was read.

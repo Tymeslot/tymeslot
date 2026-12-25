@@ -88,7 +88,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   Syncs one integration, broadcasting completion to the owner's dashboard.
 
   Beside the result it returns which calendars the server refused
-  (`Sync.Reads`), whatever else failed: the result names one failure at most.
+  and whether a missing booking's check is still outstanding (`Sync.Reads`),
+  whatever else failed: the result names one failure at most.
 
   Pending local changes are replayed *before* remote changes are fetched. That
   ordering is what preserves local edits across transient network failures: a
@@ -142,7 +143,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   defp first_failure(:ok, free_busy_result), do: free_busy_result
 
   # The caller takes these two for a completed sync, which one that could not
-  # read the busy times is not.
+  # read the busy times is not. The reads still carry the refusal and the
+  # outstanding check.
   defp first_failure({:error, :booking_checks_outstanding}, {:error, _reason} = failure),
     do: failure
 
