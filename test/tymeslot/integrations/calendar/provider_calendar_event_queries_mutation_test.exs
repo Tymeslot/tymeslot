@@ -588,6 +588,57 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventQueriesMutationTes
                ProviderCalendarEventQueries.get_by_uid(integration.id, "just-created")
     end
 
+    test "leaves the rows of a stretch of a calendar the read could not list" do
+      integration = insert(:calendar_integration, user: insert(:user))
+      from = ~U[2030-05-06 00:00:00Z]
+      to = ~U[2030-05-07 00:00:00Z]
+
+      within = [start_at: ~U[2030-05-06 09:00:00Z], end_at: ~U[2030-05-06 10:00:00Z]]
+      after_it = [start_at: ~U[2030-05-07 09:00:00Z], end_at: ~U[2030-05-07 10:00:00Z]]
+
+      all_day = [
+        all_day: true,
+        start_at: nil,
+        end_at: nil,
+        start_date: ~D[2030-05-05],
+        end_date: ~D[2030-05-07]
+      ]
+
+      for {uid, calendar, times} <- [
+            {"within", "crowded", within},
+            {"all-day", "crowded", all_day},
+            {"after", "crowded", after_it},
+            {"other-calendar", "quiet", within}
+          ] do
+        insert(
+          :provider_calendar_event,
+          [
+            calendar_integration: integration,
+            uid: uid,
+            role: "display_only",
+            provider_calendar_id: calendar
+          ] ++ times
+        )
+      end
+
+      assert {:ok, 0} =
+               IntegrationCacheQueries.replace_cached_rows(
+                 integration.id,
+                 {:role, "display_only"},
+                 [],
+                 unlisted: [{"crowded", from, to}]
+               )
+
+      assert Enum.sort(
+               Repo.all(
+                 from(e in ProviderCalendarEventSchema,
+                   where: e.calendar_integration_id == ^integration.id,
+                   select: e.uid
+                 )
+               )
+             ) == ["all-day", "within"]
+    end
+
     test "rejects a role the column's constraint would not admit" do
       integration = insert(:calendar_integration, user: insert(:user))
 

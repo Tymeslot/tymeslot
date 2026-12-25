@@ -131,6 +131,52 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscoveryTest do
     end
   end
 
+  describe "list_readable_ids/4" do
+    test "names the days it cannot list, and answers the rest and what it got of them" do
+      # Two days: too full as one view and on the first of them.
+      answer_find_items(fn
+        n when n in [1, 2] -> cut_find_item_response("early")
+        3 -> ExchangeFixtures.find_item_response([{"late", "ck"}])
+      end)
+
+      assert ItemDiscovery.list_readable_ids(
+               config(),
+               :calendar,
+               ~U[2026-01-01 00:00:00Z],
+               ~U[2026-01-03 00:00:00Z]
+             ) ==
+               {:ok, [{"early", "ck"}, {"late", "ck"}],
+                [{~U[2026-01-01 00:00:00Z], ~U[2026-01-02 00:00:00Z]}]}
+    end
+
+    test "stops asking after ten such days, and names the rest of the range" do
+      answer_find_items(fn _any -> cut_find_item_response("early") end)
+      from = ~U[2026-01-01 00:00:00Z]
+      to = ~U[2026-03-06 00:00:00Z]
+
+      assert {:ok, [{"early", "ck"}], unlisted} =
+               ItemDiscovery.list_readable_ids(config(), :calendar, from, to)
+
+      assert Enum.count(unlisted, fn {from, to} -> DateTime.diff(to, from, :day) == 1 end) == 10
+
+      # Together they are the whole range, without a gap.
+      assert Enum.reduce(Enum.reverse(unlisted), from, fn {at, until}, at -> until end) == to
+    end
+
+    test "fails when a view fails for any other reason" do
+      answer_find_items(fn _any ->
+        ExchangeFixtures.failed_response("FindItem", "ErrorAccessDenied")
+      end)
+
+      assert ItemDiscovery.list_readable_ids(
+               config(),
+               :calendar,
+               ~U[2026-01-01 00:00:00Z],
+               ~U[2026-01-03 00:00:00Z]
+             ) == {:error, {:response_code, "ErrorAccessDenied"}}
+    end
+  end
+
   describe "fetch_items/2" do
     test "fetches a large window in batches of 100 ids, answering items in id order" do
       answer_get_item_with(fn ids -> Enum.map(ids, &{:ok, id: &1}) end)

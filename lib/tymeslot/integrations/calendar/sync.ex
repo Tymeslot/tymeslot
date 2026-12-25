@@ -242,9 +242,10 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   `CalDAV.OfflineQueue`-style recovery keyed on that flag never applies to it.
 
   `read_at: datetime` in `opts` leaves a row written since the read began
-  (`IntegrationCacheQueries.replace_cached_rows/4`), and
+  (`IntegrationCacheQueries.replace_cached_rows/4`),
   `except_calendars: provider_calendar_ids` the rows of calendars the read
-  could not answer for, which keep their last rows.
+  could not answer for, which keep their last rows, and `unlisted: stretches`
+  those of the stretches of a calendar it could not.
   """
   @spec full_refresh_for_role(
           CalendarIntegrationSchema.t(),

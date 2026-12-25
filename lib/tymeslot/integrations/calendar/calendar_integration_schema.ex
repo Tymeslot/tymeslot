@@ -89,6 +89,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           caldav_sync_tokens: %{optional(String.t()) => String.t()} | nil,
           caldav_sync_timezone: String.t() | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
+          items_unlisted_at: DateTime.t() | nil,
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -259,6 +260,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # Google and Graph hand out one token per account. Keyed by folder id, with
     # the mailbox's default calendar under `"calendar"`.
     field(:exchange_sync_states, :map, default: %{})
+
+    # When the last full read of an Exchange mailbox's items met a day the
+    # server would not list in full; nil once one has listed them all.
+    field(:items_unlisted_at, :utc_datetime)
 
     # Integration sync health
     field(:last_external_sync_at, :utc_datetime)

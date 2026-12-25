@@ -32,8 +32,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
       ids in range, then a batched `GetItem` for their fields. It answers
       *what* each event is: identity, subject, location, change key, which is
       what the dashboard grid renders, and its items are cached as
-      `display_only` rows. `item_client_configs/1` builds the one client per
-      selected folder that read fans out over.
+      `display_only` rows. The sync asks through `list_readable_items/3`, which
+      goes on past a day the server will not list. `item_client_configs/1`
+      builds the one client per selected folder that read fans out over.
 
   The split exists because the item path cannot be relied on to see a
   recurring series. Exchange and current grommunio versions expand it into
@@ -140,6 +141,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   alias Tymeslot.Integrations.Calendar.Exchange.KeyedCreate
   alias Tymeslot.Integrations.Calendar.Exchange.MailboxNames
   alias Tymeslot.Integrations.Calendar.Exchange.Requests
+  alias Tymeslot.Integrations.Calendar.Exchange.RequestWindows
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
   alias Tymeslot.Integrations.Calendar.Exchange.Writes
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
@@ -417,6 +419,23 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
 
     with {:ok, ids} <- ItemDiscovery.list_item_ids(config, folder, from, to),
          do: ItemDiscovery.fetch_items(config, ids)
+  end
+
+  @doc """
+  `list_calendar_items/2` for the sync, over `client`'s own folder, which keeps the rows it has of what the
+  server will not list: the items it could read, and the stretches of the range
+  that hold more of them than the server lists at once
+  (`ItemDiscovery.list_readable_ids/4`).
+  """
+  @spec list_readable_items(map() | CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
+          {:ok, [term()], [RequestWindows.window()]} | {:error, term()}
+  def list_readable_items(client, from, to) do
+    config = ClientConfig.new(client)
+    folder = config.calendar_id || :calendar
+
+    with {:ok, ids, unlisted} <- ItemDiscovery.list_readable_ids(config, folder, from, to),
+         {:ok, items} <- ItemDiscovery.fetch_items(config, ids),
+         do: {:ok, items, unlisted}
   end
 
   @doc """

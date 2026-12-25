@@ -919,5 +919,5 @@ msgstr "Le serveur de calendrier a refusé l’accès au calendrier « %{calenda
 
 #: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
-msgid "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
-msgstr "Une journée de votre calendrier Exchange contient plus d’événements que le serveur n’accepte d’en lister ; la vue calendrier n’a donc pas pu être mise à jour. Elle affiche toujours les événements de la dernière synchronisation."
+msgid "One or more days in your Exchange calendar hold more events than the server will list, so the calendar view may be missing some of them. Your availability is not affected."
+msgstr "Une ou plusieurs journées de votre calendrier Exchange contiennent plus d’événements que le serveur n’accepte d’en lister ; certains peuvent donc manquer dans la vue calendrier. Vos disponibilités ne sont pas affectées."

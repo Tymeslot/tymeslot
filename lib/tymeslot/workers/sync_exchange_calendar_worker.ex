@@ -39,6 +39,9 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   would read the login's own mailbox again, and the next cycle reads this one
   again anyway.
 
+  A day with more events than the server lists ends a completed cycle in the
+  same way.
+
   The empty-response guard mirrors `SyncIcsCalendarWorker`'s and is applied
   per role. A successful call that returns nothing is far more likely a bad
   read than a genuinely emptied mailbox once the cache already holds rows, and
@@ -106,7 +109,6 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   @server_refused "Exchange server refused the sync request"
   @server_error "Exchange server returned a server error; the next scheduled sync will retry"
   @too_large "Exchange server returned more data than Tymeslot can process at once"
-  @day_too_full "Exchange server will not list a day holding this many events"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason) when is_binary(reason) do
@@ -116,8 +118,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       @credentials_rejected_unconfirmed,
       @no_mailbox,
       @server_error,
-      @too_large,
-      @day_too_full
+      @too_large
     ] or
       reason == ReauthHandling.discard_reason() or
       String.starts_with?(reason, @server_refused <> ": ")
@@ -232,12 +233,16 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     {:discard, @too_large}
   end
 
-  # Likewise a day with more items than the server lists at once
-  # (`ItemDiscovery.list_item_ids/5`).
-  defp handle_result({:error, :truncated}, integration) do
-    record_failure(integration, :truncated)
+  # A day holds more items than the server lists at once. The rest of the cycle
+  # has completed and the day's last known events stay cached (`SyncCycle`), so
+  # the connection is not failing: counted against it, a mailbox no retry can
+  # make smaller would end up paused.
+  defp handle_result({:error, :items_unlisted}, integration) do
+    Logger.info("Exchange will not list every item of a day",
+      calendar_integration_id: integration.id
+    )
 
-    {:discard, @day_too_full}
+    {:completed, SyncErrors.message(:items_unlisted)}
   end
 
   # Another person's mailbox the login lists could not be read: it refused

@@ -216,6 +216,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
     * `:keep` - further columns a row put back keeps;
     * `:read_at` - when the read behind `events_attrs` began. A row written
       since is not deleted: the read may have been too early to hold it.
+    * `:unlisted` - stretches of a calendar the read could not answer for in
+      full, as `{provider_calendar_id, from, to}`. The calendar's rows
+      overlapping one are not deleted.
   """
   @spec replace_cached_rows(pos_integer(), scope(), [map()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
@@ -230,6 +233,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
         |> where([e], e.calendar_integration_id == ^calendar_integration_id)
         |> where_scope(scope)
         |> where_written_before(opts[:read_at])
+        |> where_listed(calendar_integration_id, Keyword.get(opts, :unlisted, []))
         |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | local_fields])})
         |> Repo.delete_all()
 
@@ -251,6 +255,19 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
 
   defp where_written_before(query, nil), do: query
   defp where_written_before(query, read_at), do: where(query, [e], e.updated_at < ^read_at)
+
+  defp where_listed(query, calendar_integration_id, unlisted) do
+    Enum.reduce(unlisted, query, fn {provider_calendar_id, from, to}, query ->
+      kept =
+        ProviderCalendarEventSchema
+        |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+        |> where([e], e.provider_calendar_id == ^provider_calendar_id)
+        |> ProviderCalendarEventQueries.where_overlapping_range(from, to)
+        |> select([e], e.id)
+
+      where(query, [e], e.id not in subquery(kept))
+    end)
+  end
 
   defp keep_local_fields(attrs, nil, _local_fields), do: attrs
 

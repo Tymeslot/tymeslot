@@ -29,8 +29,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   1,000 by default, and cuts a fuller view short or refuses it
   (`item_ids/1`). Pages are no way out: `FindItem` takes a `CalendarView` or
   an indexed page view, not both. So such a view is read as two halves, down to
-  one of `@min_view_days`; if that is still too full, the read fails, since a
-  part of a calendar must never pass for the whole of it.
+  one of `@min_view_days`. A day that is still too full cannot be listed, and a
+  part of a calendar must never pass for the whole of it: `list_item_ids/5`
+  fails, and `list_readable_ids/4` names the views it could not list, for a
+  caller that can keep what it has of them.
 
   ## Fetching the fields lives here too
 
@@ -65,6 +67,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
 
   @min_view_days 1
 
+  # How many such days a read finds, at some ten requests each, before it takes
+  # the rest of the range for unlisted too.
+  @max_unlisted_views 10
+
   @typedoc """
   An item id and the change key stating which version of it was seen. The
   change key is `""` where the server stated none.
@@ -88,28 +94,57 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
           keyword()
         ) :: {:ok, [id_pair()]} | {:error, term()}
   def list_item_ids(config, folder, from, to, opts \\ []) do
-    read = &find_items(config, folder, &1, opts[:deadline])
-    views = RequestWindows.tile(from, to, @max_view_days)
-
-    with {:ok, ids} <- ids_in_views(views, read),
-         do: {:ok, Enum.uniq_by(ids, &elem(&1, 0))}
+    case read_range(config, folder, {from, to}, opts[:deadline], 1) do
+      {:ok, ids, []} -> {:ok, ids}
+      {:ok, _part, _unlisted} -> {:error, :truncated}
+      {:error, _reason} = error -> error
+    end
   end
 
-  defp ids_in_views(views, read) do
-    Enum.reduce_while(views, {:ok, []}, fn view, {:ok, acc} ->
-      case ids_in_view(view, read) do
-        {:ok, ids} -> {:cont, {:ok, acc ++ ids}}
+  @doc """
+  `list_item_ids/5` for a caller that can do with a part: the ids the server
+  lists, and the views it has more items in than it lists, latest first. What
+  it did list of those is among the ids.
+  """
+  @spec list_readable_ids(Client.config(), :calendar | String.t(), DateTime.t(), DateTime.t()) ::
+          {:ok, [id_pair()], [RequestWindows.window()]} | {:error, term()}
+  def list_readable_ids(config, folder, from, to),
+    do: read_range(config, folder, {from, to}, nil, @max_unlisted_views)
+
+  defp read_range(config, folder, {from, to}, deadline, max_unlisted) do
+    read = &find_items(config, folder, &1, deadline)
+    views = RequestWindows.tile(from, to, @max_view_days)
+
+    with {:ok, {ids, unlisted}} <- read_views(views, read, max_unlisted, {[], []}),
+         do: {:ok, Enum.uniq_by(ids, &elem(&1, 0)), unlisted}
+  end
+
+  defp read_views(views, read, max_unlisted, acc) do
+    Enum.reduce_while(views, {:ok, acc}, fn view, {:ok, acc} ->
+      case read_view(view, read, max_unlisted, acc) do
+        {:ok, _read} = ok -> {:cont, ok}
         {:error, _reason} = error -> {:halt, error}
       end
     end)
   end
 
-  defp ids_in_view(view, read) do
-    with {:error, :truncated} = too_full <- read.(view) do
-      case RequestWindows.halve(view, @min_view_days) do
-        {:ok, {earlier, later}} -> ids_in_views([earlier, later], read)
-        :error -> too_full
-      end
+  defp read_view(view, _read, max_unlisted, {ids, unlisted})
+       when length(unlisted) >= max_unlisted,
+       do: {:ok, {ids, [view | unlisted]}}
+
+  defp read_view(view, read, max_unlisted, {ids, unlisted} = acc) do
+    case read.(view) do
+      {:ok, more} ->
+        {:ok, {ids ++ more, unlisted}}
+
+      {:truncated, part} ->
+        case RequestWindows.halve(view, @min_view_days) do
+          {:ok, {earlier, later}} -> read_views([earlier, later], read, max_unlisted, acc)
+          :error -> {:ok, {ids ++ part, [view | unlisted]}}
+        end
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -125,8 +160,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
     do: if(Clock.monotonic_ms() < deadline, do: :ok, else: {:error, :timeout})
 
   @doc """
-  Extracts every calendar item id a parsed `FindItem` response carries, and
-  `{:error, :truncated}` when the view holds more than the server answers.
+  Extracts every calendar item id a parsed `FindItem` response carries, as
+  `{:truncated, ids}` when the view holds more than the server answers.
 
   A server says so in one of two ways: it refuses the view with
   `ErrorExceededFindCountLimit`, or answers a part of it marked with
@@ -134,16 +169,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   `false` reads as cut: a server that states nothing is taken at its word.
   """
   @spec item_ids(Soap.document()) ::
-          {:ok, [id_pair()]} | {:error, :truncated} | {:error, Soap.failure()}
+          {:ok, [id_pair()]} | {:truncated, [id_pair()]} | {:error, Soap.failure()}
   def item_ids(doc) do
     case Soap.require_success(doc, "FindItemResponseMessage") do
       {:ok, messages} ->
-        if Enum.any?(messages, &truncated?/1),
-          do: {:error, :truncated},
-          else: {:ok, ids_in_messages(messages)}
+        outcome = if Enum.any?(messages, &truncated?/1), do: :truncated, else: :ok
+        {outcome, ids_in_messages(messages)}
 
       {:error, {:response_code, "ErrorExceededFindCountLimit"}} ->
-        {:error, :truncated}
+        {:truncated, []}
 
       failure ->
         failure

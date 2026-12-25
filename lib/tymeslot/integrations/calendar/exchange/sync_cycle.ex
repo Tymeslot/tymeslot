@@ -119,6 +119,18 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   the fallback sweep would keep re-enqueueing it, and the availability half
   would be re-read in full each time for a grid half that could never succeed.
 
+  ## A day the server will not list
+
+  EWS lists only so many items at once, and a single day can hold more
+  (`Exchange.ItemDiscovery`). The full read then takes in everything else, and
+  what the server did list of that day, and leaves the rows it holds for it.
+  The cycle completes, so the login's busy time and the rest of the grid stay
+  current, and a change to that day still comes with the feed. The read counts
+  as the day's full read, so the listing is not tried again on every cycle.
+  `items_unlisted_at` remembers it, and until a full read has listed
+  everything each cycle's outcome is `{:error, :items_unlisted}`, for the
+  owner to be told.
+
   The busy half has no incremental form — `GetUserAvailability` takes a window
   and answers intervals, with no token and no change feed — so it re-reads and
   replaces wholesale on every cycle.
@@ -188,22 +200,28 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
 
   Returns `:ok`, or `{:error, reason}` in the CalDAV vocabulary
   `Exchange.Client` answers in, plus `:no_mailbox_address`,
-  `{:empty_feed_with_populated_cache, role}` and
+  `{:empty_feed_with_populated_cache, role}`, `:items_unlisted` and
   `{:delegated_mailbox_unreachable, address, reason}`. Nothing is recorded
   against the integration on a failure: what a failure means is the
   caller's. A failure of another person's mailbox alone is returned after
   the cycle has completed for the rest, and always as
   `{:delegated_mailbox_unreachable, address, reason}`
   (`DelegatedMailboxes.read_failure/2`), so it is never taken for a failure
-  of the login's own.
+  of the login's own. `:items_unlisted` is returned after a completed cycle
+  too, when no such failure is there to tell of.
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration) do
     with {:ok, uids, item_read, delegated_failure} <- sync(integration) do
       complete(integration, uids, item_read)
-      delegated_failure || :ok
+      delegated_failure || listing_outcome(integration, item_read)
     end
   end
+
+  defp listing_outcome(_integration, :full), do: :ok
+  defp listing_outcome(_integration, :full_but_unlisted), do: {:error, :items_unlisted}
+  defp listing_outcome(%{items_unlisted_at: nil}, :incremental), do: :ok
+  defp listing_outcome(_integration, :incremental), do: {:error, :items_unlisted}
 
   # The order is the design, not an accident: availability first, and a
   # failure of the login's own read stops the run before the item half is
@@ -354,48 +372,54 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   defp full_refresh_items(integration, from, to, pending) do
     read_at = DateTime.utc_now()
 
-    with {:ok, events, unread, failure} <- fetch_all_calendars(integration, from, to),
-         {:ok, _adopted} <- StandInQueries.adopt(integration.id, events),
+    with {:ok, read} <- fetch_all_calendars(integration, from, to),
+         {:ok, _adopted} <- StandInQueries.adopt(integration.id, read.events),
          {:ok, uids} <-
-           write(integration, events, {from, to}, read_at: read_at, except_calendars: unread) do
+           write(integration, read.events, {from, to},
+             read_at: read_at,
+             except_calendars: read.unread,
+             unlisted: read.unlisted
+           ) do
       ItemCache.bootstrap_sync_states(integration, pending)
-      {:ok, uids, :full, failure}
+      item_read = if read.unlisted == [], do: :full, else: :full_but_unlisted
+      {:ok, uids, item_read, read.failure}
     end
   end
 
   # Answers the events read, the folders of other people's mailboxes that
-  # could not be, and the first of their failures.
+  # could not be, the first of their failures, and the stretches of the folders
+  # read that the server would not list.
   defp fetch_all_calendars(integration, from, to) do
     integration
     |> Provider.item_client_configs()
-    |> Enum.reduce_while({:ok, [], [], nil}, fn client, {:ok, acc, unread, failed} ->
-      case fetch_one_calendar(integration, client, from, to) do
-        {:ok, events} ->
-          {:cont, {:ok, acc ++ events, unread, failed}}
+    |> Enum.reduce_while(
+      {:ok, %{events: [], unread: [], unlisted: [], failure: nil}},
+      fn client, {:ok, read} ->
+        case fetch_one_calendar(integration, client, from, to) do
+          {:ok, events, unlisted} ->
+            {:cont,
+             {:ok, %{read | events: read.events ++ events, unlisted: read.unlisted ++ unlisted}}}
 
-        {:error, reason} = error ->
-          case ItemCache.delegated_failure(integration, client, reason) do
-            nil ->
-              {:halt, error}
-
-            failure ->
-              {:cont, {:ok, acc, [to_string(client.calendar_id) | unread], failed || failure}}
-          end
+          {:error, reason} = error ->
+            skip_delegated(integration, client, reason, read) || {:halt, error}
+        end
       end
-    end)
+    )
+  end
+
+  defp skip_delegated(integration, client, reason, read) do
+    if failure = ItemCache.delegated_failure(integration, client, reason) do
+      unread = [to_string(client.calendar_id) | read.unread]
+      {:cont, {:ok, %{read | unread: unread, failure: read.failure || failure}}}
+    end
   end
 
   defp fetch_one_calendar(integration, client, from, to) do
-    calendar_id = client.calendar_id
     context = ItemCache.item_context(integration, client)
 
-    with {:ok, items} <-
-           Provider.list_calendar_items(client,
-             start_time: from,
-             end_time: to,
-             calendar_id: calendar_id
-           ) do
-      Provider.normalise_events(items, context)
+    with {:ok, items, unlisted} <- Provider.list_readable_items(client, from, to),
+         {:ok, events} <- Provider.normalise_events(items, context) do
+      {:ok, events, for({from, to} <- unlisted, do: {context.provider_calendar_id, from, to})}
     end
   end
 
@@ -404,7 +428,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
   # Guarded per role. Asking whether the integration holds *any* rows would
   # have a populated availability half veto an honestly empty grid half, and
   # the rows kept for folders that could not be read are not the ones being
-  # replaced either.
+  # replaced either. A server with too many items to list is not one that
+  # answers with none, so nothing is guarded against then.
   defp write(integration, events, window, opts) do
     scope =
       case Keyword.fetch!(opts, :except_calendars) do
@@ -412,8 +437,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
         unread -> {:role_except_calendars, @display_only, unread}
       end
 
-    with {:guard, :ok} <-
-           {:guard, Sync.refuse_empty_over_populated(integration, scope, events, window)},
+    with {:guard, :ok} <- {:guard, guard(integration, scope, events, window, opts[:unlisted])},
          {:ok, _count} <- Sync.full_refresh_for_role(integration, @display_only, events, opts) do
       {:ok, Enum.map(events, & &1.uid)}
     else
@@ -421,6 +445,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
       {:error, reason} -> {:error, reason}
     end
   end
+
+  defp guard(integration, scope, events, window, []),
+    do: Sync.refuse_empty_over_populated(integration, scope, events, window)
+
+  defp guard(_integration, _scope, _events, _window, _unlisted), do: :ok
 
   # --- Completing ---
 
@@ -467,6 +496,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncCycle do
     end
   end
 
-  defp full_read_stamp(:full, now), do: %{last_full_sync_at: now}
+  defp full_read_stamp(:full, now), do: %{last_full_sync_at: now, items_unlisted_at: nil}
+
+  defp full_read_stamp(:full_but_unlisted, now),
+    do: %{last_full_sync_at: now, items_unlisted_at: now}
+
   defp full_read_stamp(:incremental, _now), do: %{}
 end

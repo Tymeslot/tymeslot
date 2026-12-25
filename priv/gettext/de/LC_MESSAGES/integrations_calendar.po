@@ -919,5 +919,5 @@ msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ ve
 
 #: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format
-msgid "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
-msgstr "Ein Tag in Ihrem Exchange-Kalender enthält mehr Termine, als der Server auflistet. Die Kalenderansicht konnte daher nicht aktualisiert werden und zeigt weiterhin die Termine der letzten Synchronisierung."
+msgid "One or more days in your Exchange calendar hold more events than the server will list, so the calendar view may be missing some of them. Your availability is not affected."
+msgstr "An einem oder mehreren Tagen enthält Ihr Exchange-Kalender mehr Ereignisse, als der Server auflistet. In der Kalenderansicht fehlen daher möglicherweise einige davon. Ihre Verfügbarkeit ist nicht betroffen."
