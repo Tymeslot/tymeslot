@@ -26,6 +26,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # line limit does not bound them.
   @max_listed_dates 100_000
 
+  # What stands in lower case, in whole or in part, where RFC 5545 §2 ignores
+  # case: the name of a component after its BEGIN or END, and that of a
+  # property. Extension properties are left as they are: a calendar may be full
+  # of them, and none says when an event takes place.
+  @lower_case_name ~r/^(?:(?i:begin|end):(?=[A-Z0-9-]*+[a-z])[A-Za-z0-9-]++|(?!X-|x-)[A-Z0-9-]*+[a-z][A-Za-z0-9-]*+(?=[;:]))/m
+
   @doc """
   Parses iCal content and returns a list of events.
 
@@ -113,7 +119,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     |> String.replace("\r\n", "\n")
     |> String.replace("\r", "\n")
     |> String.trim()
+    |> upcase_names()
   end
+
+  # Done once for the document, so that everything reading it can look for a
+  # name in upper case.
+  defp upcase_names(content), do: Regex.replace(@lower_case_name, content, &String.upcase/1)
 
   defp valid_ical_format?(content) do
     String.contains?(content, "BEGIN:VCALENDAR") &&
@@ -292,9 +303,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       organizer: extract_organizer(lines),
       attendees: extract_attendees(lines),
       contacts: extract_contacts(lines),
-      transparency: normalize_transp(extract_property(lines, "TRANSP")),
-      status: extract_property(lines, "STATUS"),
-      class: extract_property(lines, "CLASS"),
+      transparency: normalize_transp(enumerated_property(lines, "TRANSP")),
+      status: enumerated_property(lines, "STATUS"),
+      class: enumerated_property(lines, "CLASS"),
       colour:
         extract_property(lines, "COLOR") || extract_property(lines, "X-APPLE-CALENDAR-COLOR")
     }
@@ -559,6 +570,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     else
       _no_range -> nil
     end
+  end
+
+  # A property whose value is one of a set of names, which RFC 5545 §3.1 has
+  # read in any case.
+  defp enumerated_property(lines, property_name) do
+    with value when is_binary(value) <- extract_property(lines, property_name),
+         do: String.upcase(value)
   end
 
   defp normalize_transp("TRANSPARENT"), do: "transparent"
