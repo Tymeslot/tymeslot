@@ -51,6 +51,23 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RuleGaps do
   def listed_reason(gap, starts, now),
     do: if(not Enum.all?(starts, &passed?(&1, now)), do: gap)
 
+  @doc """
+  Whether the series starting at the first of `starts`, repeating by `rrule`
+  (`nil` without a rule) and listing the rest of them, was over by `now`.
+  """
+  @spec ended?(String.t() | nil, [DateTime.t() | Date.t(), ...], DateTime.t()) :: boolean()
+  def ended?(rrule, [start | _listed] = starts, now),
+    do: Enum.all?(starts, &passed?(&1, now)) and rule_ended?(rrule, start, now)
+
+  defp rule_ended?(rrule, _start, _now) when rrule in [nil, ""], do: true
+
+  defp rule_ended?(rrule, start, now) do
+    case RRule.parse(rrule) do
+      {:ok, rule} -> over?(rule, rrule, start, now)
+      :error -> unreadable_rule_over?(parts(rrule), start, now)
+    end
+  end
+
   # RFC 5545 §3.3.10 has the parts that name a time ignored for an all-day
   # series, and some programs write out the time the series starts at anyway.
   # RSCALE and SKIP (RFC 7529) are often written with their default.

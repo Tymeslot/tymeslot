@@ -309,6 +309,38 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
     end
   end
 
+  describe "a change of one date of a series and all later ones" do
+    defp moved_from(start, slot, rule) do
+      change = [
+        "UID:Rota",
+        "RECURRENCE-ID;RANGE=THISANDFUTURE:#{stamp(slot, ~T[14:00:00])}",
+        "DTSTART:#{stamp(slot, ~T[12:00:00])}",
+        "DTEND:#{stamp(slot, ~T[13:00:00])}",
+        "SUMMARY:Rota, earlier"
+      ]
+
+      [event(start, "Rota", ["RRULE:" <> rule]), change]
+    end
+
+    test "is made on that date and named on the card", %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document(moved_from(Date.add(date, -7), date, "FREQ=DAILY")))
+
+      assert card_notice(ctx) =~ "such as “Rota, earlier”"
+      refute "12:00 PM" in offered(ctx, date)
+      assert {:error, :slot_taken} = book(ctx, date, "12:00")
+      # Later dates keep the time they had.
+      refute "2:00 PM" in offered(ctx, Date.add(date, 1))
+    end
+
+    test "is not named once the series is over", %{date: date} = ctx do
+      start = Date.add(date, -400)
+      ended = moved_from(start, Date.add(start, 2), "FREQ=DAILY;COUNT=5")
+
+      assert :ok = sync_feed(ctx, document([event(date, "today") | ended]))
+      assert card_notice(ctx) == nil
+    end
+  end
+
   describe "a series repeating by a rule that is not followed" do
     test "blocks its first date and is named on the card", %{date: date} = ctx do
       hourly = event(date, "Medication", ["RRULE:FREQ=HOURLY;INTERVAL=4"])

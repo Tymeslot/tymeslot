@@ -174,8 +174,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
 
   An override is never expanded: even one written with `RANGE=THISANDFUTURE`,
   which replaces its occurrence and every later one, is applied to its own slot
-  only — the wider reading needs the master's rule truncated as well and is not
-  attempted here.
+  only: the wider reading needs the master's rule truncated as well and is not
+  attempted here. `ICalNormaliser.normalise_events/3` reports it as a series
+  read only in part.
   """
   @spec override?(map()) :: boolean()
   def override?(raw), do: is_binary(raw[:recurrence_id]) and raw[:recurrence_id] != ""

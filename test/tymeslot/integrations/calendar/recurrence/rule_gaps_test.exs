@@ -72,6 +72,17 @@ defmodule Tymeslot.Integrations.Calendar.Recurrence.RuleGapsTest do
     assert listed.(nil, [~U[2026-07-01 09:00:00Z]]) == nil
   end
 
+  test "a series is over once its rule and every date it lists are" do
+    ended? = &RuleGaps.ended?(&1, [@start | &2], @now)
+
+    assert ended?.(nil, [])
+    assert ended?.("FREQ=DAILY;COUNT=5", [~D[2026-05-01]])
+    assert ended?.("FREQ=HOURLY;COUNT=5", [])
+    refute ended?.("FREQ=DAILY;COUNT=5", [~U[2026-07-01 09:00:00Z]])
+    refute ended?.("FREQ=DAILY", [])
+    refute ended?.("FREQ=HOURLY", [])
+  end
+
   test "a series that still runs is reported, whatever ends it" do
     for rule <- [
           "FREQ=HOURLY;UNTIL=20260602T000000Z",
