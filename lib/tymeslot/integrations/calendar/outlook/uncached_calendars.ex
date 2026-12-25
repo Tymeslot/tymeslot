@@ -21,8 +21,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   gets, by what is known of the calendar:
 
     1. the times last read of it, for up to a day: those of an earlier live
-       read (`Outlook.LastReads`), or the rows a sync cached before its
-       reads began to fail, which the reader of the cache publishes anyway;
+       read (`Outlook.LastReads`), or, when a sync read it later than that,
+       the rows it cached before its reads began to fail, which the reader of
+       the cache publishes anyway;
     2. with neither, no answer at all (`{:error, :unread}`), since a
        subscriber replaces what it holds with whatever it is given, and would
        show the calendar's busy time as free;
@@ -141,8 +142,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   end
 
   @doc """
-  Forgets what was last read of the calendars `busy_times/3` does not read
-  for `integration` as it stands: deselected, set not to block, or cached.
+  Forgets what was last read of the calendars `busy_times/4` does not read
+  for `integration` as it stands, once its owner has deselected one or set it
+  not to block.
   """
   @spec forget_unused(map()) :: :ok
   def forget_unused(integration),
@@ -160,6 +162,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
   defp ask(integration, calendar, {from, to} = window, to_times) do
     api = Config.outlook_calendar_api_module()
+    read_at = DateTime.utc_now()
 
     # The one retry is made here, inside the read the requests share.
     answer =
@@ -170,7 +173,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     case answer do
       {:ok, raw_events} ->
         times = raw_events |> normalise(integration, calendar) |> to_times.(window)
-        LastReads.keep_times({integration.id, calendar.id}, window, times)
+        LastReads.keep_times({integration.id, calendar.id}, window, times, read_at)
         :read
 
       failure ->
@@ -231,7 +234,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   defp last_read(calendar, integration, window) do
     key = {integration.id, calendar.id}
 
-    with :none <- LastReads.times(key, window),
+    with :none <- times_no_sync_followed(integration, calendar, window),
          false <- CalendarFeed.cached_within?(integration, calendar.id, @hours),
          now = Clock.utc_now(),
          true <- DateTime.diff(now, LastReads.unread_since(key, now), :hour) < @hours do
@@ -239,6 +242,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     else
       {:ok, times} -> {:ok, times}
       _cached_rows_or_unread_too_long -> {:ok, []}
+    end
+  end
+
+  # A sync that read the calendar since left rows that are newer.
+  defp times_no_sync_followed(integration, calendar, window) do
+    with {:ok, times, read_at} <- LastReads.times({integration.id, calendar.id}, window) do
+      if CalendarFeed.cached_since?(integration, calendar.id, read_at),
+        do: :none,
+        else: {:ok, times}
     end
   end
 

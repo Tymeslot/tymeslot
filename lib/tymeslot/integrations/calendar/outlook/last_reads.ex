@@ -57,22 +57,26 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.LastReads do
   @spec record_outcome(calendar(), atom()) :: :ok
   def record_outcome(calendar, outcome), do: put({:outcome, calendar}, outcome)
 
-  @doc "Keeps `times`, all the busy time `calendar` has within `window`, as just read."
-  @spec keep_times(calendar(), window(), [Intervals.t()]) :: :ok
-  def keep_times(calendar, window, times) do
+  @doc """
+  Keeps `times`, all the busy time `calendar` has within `window`, as a read
+  begun at `read_at` found it.
+  """
+  @spec keep_times(calendar(), window(), [Intervals.t()], DateTime.t()) :: :ok
+  def keep_times(calendar, window, times, read_at) do
     times = for {from, to} <- Intervals.merge(times), do: {unix(from), unix(to)}
 
     invalidate({:unread_since, calendar})
-    put({:times, calendar}, {window, times}, @kept_for)
+    put({:times, calendar}, {window, times, read_at}, @kept_for)
   end
 
   @doc """
-  The busy times of `calendar` that overlap `window`, as last read, or
-  `:none` when nothing is kept that covers the whole of it.
+  The busy times of `calendar` that overlap `window`, as last read, and when
+  that read began, or `:none` when nothing is kept that covers the whole of
+  it.
   """
-  @spec times(calendar(), window()) :: {:ok, [Intervals.t()]} | :none
+  @spec times(calendar(), window()) :: {:ok, [Intervals.t()], DateTime.t()} | :none
   def times(calendar, {from, to}) do
-    with {:ok, {{read_from, read_to}, times}} <-
+    with {:ok, {{read_from, read_to}, times, read_at}} <-
            CacheStore.lookup(@table_name, {:times, calendar}),
          true <- Intervals.covers?([{read_from, read_to}], from, to) do
       {:ok,
@@ -80,7 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.LastReads do
          {starts, ends} <- times,
          starts < unix(to) and ends > unix(from),
          do: {DateTime.from_unix!(starts), DateTime.from_unix!(ends)}
-       )}
+       ), read_at}
     else
       _none_or_too_short -> :none
     end

@@ -364,6 +364,23 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   end
 
   @doc """
+  Whether a sync read the calendar whole at some time after `at`, although
+  its reads fail now: the first failure in a row follows a read that
+  succeeded.
+  """
+  @spec cached_since?(CalendarIntegrationSchema.t() | map(), String.t(), DateTime.t()) ::
+          boolean()
+  def cached_since?(integration, calendar_id, at) do
+    with %{"bootstrapped_at" => bootstrapped} when is_binary(bootstrapped) <-
+           stored(integration, calendar_id),
+         %DateTime{} = since <- stored_time(integration, calendar_id, "failing_since") do
+      DateTime.after?(since, at)
+    else
+      _never_cached_or_unknown -> false
+    end
+  end
+
+  @doc """
   Forgets the feeds of the calendars no longer selected, and drops the rows
   they cached: the rows go first, so that a failure leaves the feed to be
   forgotten on the next run. A row of a meeting another selected feed holds

@@ -25,6 +25,7 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
   @now ~U[2030-06-01 00:00:00Z]
   @default "20300603T090000Z/20300603T100000Z"
   @pat "20300603T110000Z/20300603T120000Z"
+  @moved "20300603T150000Z/20300603T160000Z"
   @unread {:error, {:retry_after, 120}}
   @timeout {:error, :timeout, "Request timed out"}
 
@@ -106,6 +107,15 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
     assert published(profile) == [@default, @pat]
     run_out(:outcome, calendar)
     times_asked()
+  end
+
+  # As if the calendar had been read live `hours` ago.
+  defp read_hours_ago(calendar, hours) do
+    [{key, {window, times, read_at}, _expires_at}] =
+      :ets.lookup(:outlook_last_reads, {:times, calendar})
+
+    read = {window, times, DateTime.add(read_at, -hours, :hour)}
+    assert :ets.update_element(:outlook_last_reads, key, {2, read})
   end
 
   defp trip_breaker do
@@ -253,6 +263,27 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
       assert published(ctx.profile) == [@default, @pat]
     end
 
+    test "is published from them alone when the sync followed the last live read", ctx do
+      graph(
+        {:ok,
+         [
+           pats_meeting(%{
+             "start" => %{"dateTime" => "2030-06-03T15:00:00", "timeZone" => "UTC"},
+             "end" => %{"dateTime" => "2030-06-03T16:00:00", "timeZone" => "UTC"}
+           })
+         ]}
+      )
+
+      assert @moved in published(ctx.profile)
+      run_out(:outcome, ctx.calendar)
+      read_hours_ago(ctx.calendar, 3)
+      graph(@timeout)
+
+      # The meeting was moved, a sync cached it, and its reads fail since.
+      failing_since(ctx.integration, 2)
+      assert published(ctx.profile) == [@default, @pat]
+    end
+
     test "is unknown once they are older", ctx do
       failing_since(ctx.integration, 24)
 
@@ -324,7 +355,7 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
 
       published(ctx.profile)
 
-      assert [{_key, {_window, kept}, _expires_at}] =
+      assert [{_key, {_window, kept, _read_at}, _expires_at}] =
                :ets.lookup(:outlook_last_reads, {:times, ctx.calendar})
 
       assert kept == [
@@ -372,13 +403,13 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
         read_before(ctx.profile, ctx.calendar)
         window = {@now, DateTime.add(@now, 1, :day)}
         other = {-ctx.integration.id, "AAMk-pat"}
-        LastReads.keep_times(other, window, [])
-        assert {:ok, _times} = LastReads.times(ctx.calendar, window)
+        LastReads.keep_times(other, window, [], @now)
+        assert {:ok, _times, _read_at} = LastReads.times(ctx.calendar, window)
 
         unquote(forget).(ctx.integration)
 
         assert LastReads.times(ctx.calendar, window) == :none
-        assert LastReads.times(other, window) == {:ok, []}
+        assert LastReads.times(other, window) == {:ok, [], @now}
       end
     end
 
@@ -387,7 +418,8 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
 
       {:ok, _updated} = Selection.deselect_missing(ctx.integration, ["another"])
 
-      assert {:ok, [_pat]} = LastReads.times(ctx.calendar, {@now, DateTime.add(@now, 7, :day)})
+      assert {:ok, [_pat], _read_at} =
+               LastReads.times(ctx.calendar, {@now, DateTime.add(@now, 7, :day)})
     end
   end
 end
