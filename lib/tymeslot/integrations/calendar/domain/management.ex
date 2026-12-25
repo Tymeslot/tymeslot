@@ -129,7 +129,10 @@ defmodule Tymeslot.Integrations.Calendar.Management do
   Ensures that primary rules are preserved even under concurrent updates.
 
   Reactivating clears the health state row and enqueues an immediate probe so
-  the badge can't lie about an integration the user has just turned back on.
+  the badge can't lie about an integration the user has just turned back on,
+  and has the next sync read its calendars in full
+  (`CalendarIntegrationActivationQueries.require_full_read/1`), as does a
+  reconnect that reactivates (`reconnect_integration/2`).
   """
   @spec toggle_with_primary_rebalance(CalendarIntegrationSchema.t()) ::
           {:ok, CalendarIntegrationSchema.t()} | {:error, any()}
@@ -178,6 +181,9 @@ defmodule Tymeslot.Integrations.Calendar.Management do
 
       case toggle_stored(integration) do
         {:ok, updated} ->
+          if updated.is_active,
+            do: CalendarIntegrationActivationQueries.require_full_read(updated)
+
           maybe_rebalance_primary(updated, current_primary_id)
           updated
 
@@ -416,6 +422,9 @@ defmodule Tymeslot.Integrations.Calendar.Management do
       with {:ok, stored} <- stored_for_reconnect(integration),
            :ok <- reactivation_allowed(stored, attrs),
            {:ok, updated} <- IntegrationWrites.update(stored, attrs) do
+        if updated.is_active and not stored.is_active,
+          do: CalendarIntegrationActivationQueries.require_full_read(updated)
+
         if updated.is_active, do: PrimaryElection.adopt_if_vacant(updated)
         updated
       else

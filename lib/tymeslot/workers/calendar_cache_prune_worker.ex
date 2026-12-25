@@ -16,7 +16,9 @@ defmodule Tymeslot.Workers.CalendarCachePruneWorker do
   2. **Inactive integrations** — removes events belonging to integrations the
      user has deactivated. These events are invisible in the UI and would only
      be cleaned up when the integration is fully deleted (via cascade), so
-     pruning them proactively keeps the table lean. A subscribed feed or an
+     pruning them proactively keeps the table lean. Once switched on again,
+     the calendars are read in full
+     (`CalendarIntegrationActivationQueries.require_full_read/1`). A subscribed feed or an
      Exchange mailbox keeps its events, which block again as soon as it is
      switched back on; the first pass still removes those that are over.
 
