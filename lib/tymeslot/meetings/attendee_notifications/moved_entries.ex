@@ -31,10 +31,14 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   @typedoc "The event the entries were read for, as it was cached, and the entries."
   @opaque t :: %{event: map(), entries: [SeriesIdentity.entry()]}
 
-  @typedoc "The entries a write to a whole series files elsewhere, each with its address there."
+  @typedoc """
+  The entries a write to a whole series files elsewhere, each with its address
+  there, and where it leaves the entry of the event it was made from.
+  """
   @opaque rewrite :: %{
             event: map(),
-            moves: [{Occurrence.series_address(), SeriesIdentity.entry()}]
+            moves: [{Occurrence.series_address(), SeriesIdentity.entry()}],
+            edited: SeriesEntries.guest_entry() | nil
           }
 
   @typedoc "The event on its new calendar, as its cached row there identifies it."
@@ -64,32 +68,60 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   end
 
   @doc """
-  The entries a write to the whole series of `event`, made by the user
-  `user_id`, files elsewhere: `refile` answers, for the UID an entry is filed
-  under, the series' address and the UID it has once written. `event`'s own
-  entry is among them, held by nobody when no email about it went out on its
-  own, for the email about the write that may follow
-  (`SeriesEntries.record_where_filed/3`).
+  The entries a write to the whole series of `row`, made by the user `user_id`,
+  files elsewhere. `row` is the cached row as it was before the write.
+  `refile` answers, for the UID an entry is filed under, the series' address
+  and the UID it has once written. An entry known from the cached rows alone,
+  which the write is about to delete, is recorded even where it stays. `row`'s
+  own entry is among those moved, held by nobody when no email about it went
+  out on its own.
   """
   @spec rewritten(map(), pos_integer(), (String.t() -> {Occurrence.series_address(), String.t()})) ::
           rewrite()
-  def rewritten(event, user_id, refile) do
-    row = Occurrence.cached_row(event)
-
-    with true <- carried?(row, user_id),
+  def rewritten(row, user_id, refile) do
+    with true <- Recipients.organised_by?(row, user_id),
          {:ok, address} <- Occurrence.series_address(row) do
-      moves =
-        for entry <- with_own(SeriesIdentity.held_entries(row), row),
-            {to, filed_uid} = refile.(entry.filed_uid),
-            {to, filed_uid} != {address, entry.filed_uid} do
-          {to, Map.merge(entry, %{filed_uid: filed_uid, sequence: entry.sent_sequence})}
-        end
+      recorded = SeriesEntries.recorded(row)
 
-      %{event: row, moves: moves}
+      %{
+        event: row,
+        moves: if(carried?(row, user_id), do: moves(row, recorded, address, refile), else: []),
+        edited: edited(row, recorded, refile)
+      }
     else
-      _nothing_held -> %{event: row, moves: []}
+      _not_told_of -> %{event: row, moves: [], edited: nil}
     end
   end
+
+  defp moves(row, recorded, address, refile) do
+    known = MapSet.new(recorded, & &1.uid)
+
+    for entry <- with_own(SeriesIdentity.held_entries(row), row),
+        {to, filed_uid} = refile.(entry.filed_uid),
+        {to, filed_uid} != {address, entry.filed_uid} or
+          (entry.uid not in known and entry.held_by != []) do
+      {to, Map.merge(entry, %{filed_uid: filed_uid, sequence: entry.sent_sequence})}
+    end
+  end
+
+  defp edited(row, recorded, refile) do
+    {to, filed_uid} = refile.(SeriesIdentity.filed_uid(row))
+
+    %{
+      address: SeriesEntries.address_key(to),
+      uid: SeriesIdentity.held_uid(row, recorded),
+      filed_uid: filed_uid
+    }
+  end
+
+  @doc """
+  The entry of the event a write to its series was made from, as `rewritten/3`
+  read it, for the event the write answers (`:guest_entry`): the UID the guests
+  hold, and where it is filed once `refile/1` ran. The event's own uid finds
+  neither: no occurrence has it any more, or another one does.
+  """
+  @spec edited(rewrite()) :: SeriesEntries.guest_entry() | nil
+  def edited(%{edited: edited}), do: edited
 
   defp with_own(entries, row) do
     case SeriesIdentity.own_entry(row, SeriesEntries.recorded(row)) do

@@ -22,6 +22,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
   alias Ecto.Changeset
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
   alias Tymeslot.Repo
   alias Tymeslot.Workers.EmailWorker
@@ -395,7 +396,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
       assert has_element?(lv, "#calendar-toast", "Guests will get an update.")
     end
 
-    test "a change to one and every following event is told once its rows have gone", %{
+    test "a change to one and every following event is told as an entry of the series it made", %{
       conn: conn,
       integration: integration
     } do
@@ -429,6 +430,11 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
         worker: EmailWorker,
         args: %{"action" => "send_event_update_notification", "ical_uid" => standup.uid}
       )
+
+      assert [%{uid: uid, held_by: ["ada@example.com"]}] =
+               SeriesEntries.recorded(%{standup | recurring_event_id: "tail"})
+
+      assert uid == standup.uid
     end
 
     test "a later change brings the note back after Tell guests cleared it", %{

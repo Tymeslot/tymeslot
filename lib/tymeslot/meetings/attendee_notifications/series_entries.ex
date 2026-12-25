@@ -54,6 +54,14 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   @typedoc "Who an email went to, by address trimmed and lower-cased (see `record/3`)."
   @type told :: {:sent, [String.t()]} | {:cancelled, [String.t()]} | :holders
 
+  @typedoc """
+  Where the entry of an event is once a write to its series refiled it: the
+  `:address` it is recorded at (`address_key/1`), the `:uid` its guests hold it
+  under and the `:filed_uid` of the event there. An event carries it as
+  `:guest_entry` from the write until a sync caches the event anew.
+  """
+  @type guest_entry :: %{address: String.t(), uid: String.t(), filed_uid: String.t()}
+
   @doc """
   Records `entries`, each sent at its `:sequence`, as entries of the series
   `event` (a cached row, or the map of one) belongs to, or of `event` itself
@@ -68,20 +76,6 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   def record(event, entries, told \\ :holders) do
     with {:ok, integration_id, address} <- address(event),
          do: put(integration_id, address, event, entries, told)
-
-    :ok
-  end
-
-  @doc """
-  Records `entry`, sent for `event` as it was before a write split it off its
-  series, where the split filed it (`refile/2`). Nothing when it is not
-  recorded there.
-  """
-  @spec record_where_filed(map(), SeriesIdentity.entry(), told()) :: :ok
-  def record_where_filed(%{calendar_integration_id: integration_id} = event, entry, told) do
-    with address when is_binary(address) <-
-           SeriesEntryQueries.address_of(integration_id, entry.uid),
-         do: put(integration_id, address, event, [entry], told)
 
     :ok
   end
@@ -160,6 +154,22 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
       if entry.filed_uid == filed_uid, do: entry.uid
     end)
   end
+
+  @doc """
+  `uid` for a new entry of the event filed under `filed_uid` in the
+  integration, or a variant of it when the guests already hold `uid` as the
+  entry of another event: a series moved by a day gives each occurrence the uid
+  its neighbour's entry was sent under.
+  """
+  @spec free_uid(map(), String.t() | nil, String.t() | nil) :: String.t() | nil
+  def free_uid(%{calendar_integration_id: integration_id}, uid, filed_uid)
+      when is_integer(integration_id) and is_binary(uid) do
+    [uid]
+    |> Stream.concat(Stream.map(Stream.iterate(2, &(&1 + 1)), &"#{uid}-#{&1}"))
+    |> Enum.find(&(not SeriesEntryQueries.held_elsewhere?(integration_id, &1, filed_uid)))
+  end
+
+  def free_uid(_event, uid, _filed_uid), do: uid
 
   @doc """
   Moves the record of the series `event` belongs to, or of `event` itself
@@ -243,6 +253,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
     :ok
   end
 
+  defp address(%{calendar_integration_id: integration_id, guest_entry: %{address: address}})
+       when is_integer(integration_id),
+       do: {:ok, integration_id, address}
+
   defp address(%{calendar_integration_id: integration_id} = event)
        when is_integer(integration_id) do
     case Occurrence.series_address(event) do
@@ -276,7 +290,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
     end
   end
 
-  defp address_key({kind, id}), do: "#{kind}:#{id}"
+  @doc "How a record names the series, or the single event, at an address."
+  @spec address_key({atom(), String.t()}) :: String.t()
+  def address_key({kind, id}), do: "#{kind}:#{id}"
 
   defp attrs(%{uid: uid, start: from, end: to} = entry) do
     [

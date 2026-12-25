@@ -101,6 +101,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
           video_integration_id: integer() | nil,
           preview_of: t() | nil,
           preview_key: String.t() | nil,
+          guest_entry: map() | nil,
           video_integration:
             Tymeslot.Integrations.Video.VideoIntegrationSchema.t()
             | Ecto.Association.NotLoaded.t()
@@ -197,6 +198,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     # the slot's key. Never stored.
     field :preview_of, :any, virtual: true
     field :preview_key, :string, virtual: true
+
+    # On an event a write to its series answered, the entry its guests hold for
+    # it, which its uid no longer finds once the series was refiled
+    # (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries.edited/1`).
+    field :guest_entry, :map, virtual: true
 
     belongs_to :calendar_integration, CalendarIntegrationSchema
 

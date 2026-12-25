@@ -73,11 +73,13 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   that date, recorded under the uid its occurrence is filed under
   (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`). An edit of every
   occurrence that moves it, or a split, files the occurrence under another
-  uid, so the record follows it there as an override does. The edited
-  occurrence of a split is the first of the new series, whose entry is filed
-  under that series' UID. The record files an Outlook occurrence by its slot
-  too, so there is nothing Outlook's own uids would lose. A move to another
-  calendar carries the record itself (`SeriesTransfer`).
+  uid, so the record follows it there as an override does. An email about the
+  edit itself is sent afterwards, so the write answers which entry is the
+  edited occurrence's (`guest_entry/1`). The edited occurrence of a split is the
+  first of the new series, whose entry is filed under that series' UID. The
+  record files an Outlook occurrence by its slot too, so there is nothing
+  Outlook's own uids would lose. A move to another calendar carries the record
+  itself (`SeriesTransfer`).
 
   ## Uids that cannot be followed
 
@@ -103,6 +105,7 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.MeetingProvisioning
   alias Tymeslot.Meetings.AttendeeNotifications.MovedEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Utils.MapKeys
   alias Tymeslot.Workers.SeriesVideoWorker
@@ -157,6 +160,14 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
             video_to: [series()],
             entries: MovedEntries.rewrite() | nil
           }
+
+  @doc """
+  The entry the guests of the event `plan/3` was read for hold, as `carry/1`
+  files it (`MovedEntries.edited/1`), nil when it could not be read.
+  """
+  @spec guest_entry(plan()) :: SeriesEntries.guest_entry() | nil
+  def guest_entry(%{entries: nil}), do: nil
+  def guest_entry(%{entries: entries}), do: MovedEntries.edited(entries)
 
   @doc """
   Reads what `write` of the series `stored` (the cached row of one of its

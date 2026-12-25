@@ -172,7 +172,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   Call it only once the calendar has accepted the write. `original_event` is
   the occurrence the organiser edited, as it was; `updated_event` is that
-  occurrence as the write left it, whose attendees are the recipients, less
+  occurrence as the write answered it, which says which entry its guests hold
+  (`:guest_entry`), and whose attendees are the recipients, less
   anyone who declined and the user `owner_user_id`. `{:ok, :noop}` when
   nobody is left to tell.
   """
@@ -196,7 +197,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   defp notify_series_updated(_original, _updated, [], _owner_user_id, _scope), do: {:ok, :noop}
 
   defp notify_series_updated(original, updated, recipients, owner_user_id, scope) do
-    ical_uid = SeriesIdentity.entry_uid(original)
+    ical_uid = SeriesIdentity.entry_uid(updated)
 
     {method, sequence} =
       IcalMethod.for(:event_updated, current_sequence: sent_sequence(original, ical_uid))
@@ -226,7 +227,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
     case EmailScheduler.schedule_event_update_notification(params) do
       :ok ->
-        record_series_update(scope, original, updated, {ical_uid, sequence, recipients}, others)
+        record_series_update(scope, updated, {ical_uid, sequence, recipients}, others)
         {:ok, :sent}
 
       {:error, reason} ->
@@ -246,24 +247,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   defp other_entries(:following, _original, _updated, _sequence), do: []
 
-  # What an email about every occurrence sent is recorded, so a later one,
-  # or a cancellation, finds it once the series' rows are gone. A split
-  # leaves the edited occurrence in a series of its own, and its entry is
-  # recorded there.
-  defp record_series_update(scope, original, updated, {ical_uid, sequence, recipients}, others) do
-    own =
-      original
-      |> SeriesIdentity.sent_entry(ical_uid, sequence)
-      |> Map.merge(SeriesIdentity.timing(updated))
+  # What the email sent is recorded, so a later one, or a cancellation, finds
+  # it once the series' rows are gone. A split leaves the edited occurrence in
+  # a series of its own, which only the write's answer names.
+  defp record_series_update(:following, updated, _sent, _none)
+       when not is_map_key(updated, :guest_entry) or is_nil(updated.guest_entry),
+       do: :ok
 
-    case scope do
-      :all ->
-        SeriesEntries.record(original, [own], {:sent, recipients})
-        SeriesEntries.record(original, others, :holders)
-
-      :following ->
-        SeriesEntries.record_where_filed(original, own, {:sent, recipients})
-    end
+  defp record_series_update(_scope, updated, {ical_uid, sequence, recipients}, others) do
+    own = SeriesIdentity.sent_entry(updated, ical_uid, sequence)
+    SeriesEntries.record(updated, [own], {:sent, recipients})
+    SeriesEntries.record(updated, others, :holders)
   end
 
   # A cancellation of every occurrence removes every entry of the series the

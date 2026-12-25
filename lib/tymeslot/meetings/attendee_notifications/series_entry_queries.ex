@@ -109,15 +109,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     :ok
   end
 
-  @doc "The address the integration's entry `uid` was last recorded under, nil when none is."
-  @spec address_of(integer(), String.t()) :: String.t() | nil
-  def address_of(integration_id, uid) do
-    Repo.one(
+  @doc """
+  Whether the integration's entry `uid` is recorded for an event filed under
+  another UID than both `uid` and `filed_uid`.
+  """
+  @spec held_elsewhere?(integer(), String.t(), String.t() | nil) :: boolean()
+  def held_elsewhere?(integration_id, uid, filed_uid) do
+    Repo.exists?(
       from(e in SeriesEntrySchema,
         where: e.calendar_integration_id == ^integration_id and e.entry_uid == ^uid,
-        order_by: [desc: e.id],
-        limit: 1,
-        select: e.series_address
+        where: not is_nil(e.filed_uid) and e.filed_uid != ^(filed_uid || uid)
       )
     )
   end

@@ -150,10 +150,27 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   @spec settled(socket(), WriteQueue.ref(), WriteQueue.outcome()) :: socket()
   def settled(%{assigns: %{panel: %{} = panel}} = socket, ref, outcome) do
     account = account_name(socket.assigns, panel)
-    assign(socket, :panel, PanelStatus.settled(panel, ref, outcome, account))
+
+    assign(
+      socket,
+      :panel,
+      panel |> keep_guest_entry(ref, outcome) |> PanelStatus.settled(ref, outcome, account)
+    )
   end
 
   def settled(socket, _ref, _outcome), do: socket
+
+  # A write to the series drops its rows, so the panel goes on from the event
+  # it holds. "Tell guests" needs what the write answered of the entry they
+  # hold (`EventEdit.update_event/4`).
+  defp keep_guest_entry(%{writes: writes, event: %{} = event} = panel, ref, {:ok, updated})
+       when is_map(updated) do
+    if ref in writes,
+      do: %{panel | event: Map.put(event, :guest_entry, Map.get(updated, :guest_entry))},
+      else: panel
+  end
+
+  defp keep_guest_entry(panel, _ref, _outcome), do: panel
 
   @doc """
   Undoes an `:edit` entry: writes the values the change replaced, in the

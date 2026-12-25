@@ -457,8 +457,9 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
          do: {:ok, Map.put(occurrence, :slot, slot)}
   end
 
-  # Runs once the provider accepted the write, with what it answered.
-  defp after_write(:this_only, _user_id, _stored, _changes, _answer), do: :ok
+  # Runs once the provider accepted the write, with what it answered. Answers
+  # what the write leaves the edited event with besides the edit.
+  defp after_write(:this_only, _user_id, _stored, _changes, _answer), do: %{}
 
   defp after_write(:all, user_id, stored, changes, _answer),
     do: resync_series(user_id, stored, {:edited, changes})
@@ -501,7 +502,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
   #
   # What only Tymeslot knows of the series, its video and the organiser's
   # colours, is read before the rows go and carried to the series as the
-  # write left it (`SeriesCarry`), for the sync to find.
+  # write left it (`SeriesCarry`), for the sync to find. The edited event
+  # keeps which entry its guests hold, for an email about the edit.
   defp resync_series(user_id, %{calendar_integration_id: integration_id} = stored, write) do
     # Sent first: what it tells the guests is part of what is carried.
     GuestUpdate.send_held_in_series(stored)
@@ -513,6 +515,8 @@ defmodule Tymeslot.CalendarGrid.SeriesEdit do
     SeriesCarry.carry(carried)
     Availability.changed(user_id)
     request_sync(stored.provider, integration_id)
+
+    %{guest_entry: SeriesCarry.guest_entry(carried)}
   end
 
   @doc """

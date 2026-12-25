@@ -24,6 +24,8 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
   alias Tymeslot.Meetings.AttendeeNotifications
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
 
   @first ~U[2026-11-03 09:30:00.000000Z]
@@ -82,6 +84,96 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         [updated] = ctx.integration |> occurrence(ctx.tail, later(@second)) |> retitle(ctx.user)
 
         assert rising?([told, updated])
+      end
+    end
+
+    describe "a #{provider} series whose guests hold a date under another uid" do
+      setup %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        %{integration: integration, second: occurrence(integration, @series, @second)}
+      end
+
+      test "is changed and cancelled by that uid after a split from the date", ctx do
+        hold(ctx.second, "from-before-the-move", 2)
+        tail = %{uid: "tail", id: "/cal/tail.ics", start: later(@second)}
+
+        assert [{"from-before-the-move", sequence}] = split(Map.put(ctx, :tail, tail))
+        assert sequence > 2
+
+        cancelled =
+          ctx.integration
+          |> occurrence(tail, later(@third))
+          |> cancel_series(ctx.user)
+          |> List.keyfind("from-before-the-move", 0)
+
+        assert rising?([{"from-before-the-move", sequence}, cancelled])
+      end
+
+      test "is changed by the same uid each time the date is moved with the others", ctx do
+        moved = %{@series | start: later(@first)}
+        entry_uid = SeriesIdentity.entry_uid(ctx.second)
+
+        first_told =
+          Map.new(edit(ctx.second, ctx.user, :all, whole_series_answer(ctx.integration)))
+
+        cache_rule(ctx.integration, moved)
+        second = occurrence(ctx.integration, moved, later(@second))
+        second_told = Map.new(edit(second, ctx.user, :all, whole_series_answer(ctx.integration)))
+
+        assert Map.keys(first_told) == Map.keys(second_told)
+        assert second_told[entry_uid] > first_told[entry_uid]
+      end
+
+      test "keeps two dates apart when one is moved to where the other was", ctx do
+        [{second_uid, _sequence} = held] = retitle(ctx.second, ctx.user)
+        third = occurrence(ctx.integration, @series, @third)
+
+        told =
+          edit(
+            third,
+            ctx.user,
+            :all,
+            whole_series_answer(ctx.integration),
+            &DateTime.add(&1, 7, :day)
+          )
+
+        # The series' first date, the second and the edited third.
+        assert length(uids(told)) == 3
+        assert rising?([held, {second_uid, Map.new(told)[second_uid]}])
+
+        moved = %{@series | start: @second}
+        cache_rule(ctx.integration, moved)
+        [again] = ctx.integration |> occurrence(moved, @third) |> retitle(ctx.user)
+        assert elem(again, 0) == second_uid
+      end
+
+      test "gives a date a uid of its own when the guests hold its uid for another", ctx do
+        third = occurrence(ctx.integration, @series, @third)
+        [{third_uid, _sequence}] = retitle(third, ctx.user)
+
+        third_told =
+          edit(
+            third,
+            ctx.user,
+            :all,
+            whole_series_answer(ctx.integration),
+            &DateTime.add(&1, 7, :day)
+          )
+
+        assert third_uid in uids(third_told)
+
+        moved = %{@series | start: @second}
+        cache_rule(ctx.integration, moved)
+
+        [{new_uid, _sequence}] =
+          ctx.integration
+          |> occurrence(moved, @third)
+          |> Changeset.change(uid: third.uid)
+          |> Repo.update!()
+          |> retitle(ctx.user)
+
+        refute new_uid in uids(third_told)
       end
     end
 
@@ -211,6 +303,14 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     ]
   end
 
+  # Records that the guests hold `event`'s entry under `uid`, as after a move
+  # from another calendar.
+  defp hold(event, uid, sequence) do
+    entry = SeriesIdentity.sent_entry(event, uid, sequence)
+    guests = Enum.map(event.attendees, & &1["email"])
+    :ok = SeriesEntries.record(event, [entry], {:sent, guests})
+  end
+
   # Splits the series at its second occurrence, the rest an hour later.
   defp split(ctx) do
     entries = edit(ctx.second, ctx.user, :following, {:ok, %{tail: split_off(ctx)}})
@@ -228,17 +328,18 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   defp whole_series_answer(%{provider: "caldav"}), do: {:ok, %{document: "DOCUMENT"}}
   defp whole_series_answer(_integration), do: :ok
 
-  # Moves the occurrence an hour later in `scope` and tells its guests.
-  defp edit(event, user, scope, answer) do
-    updated = write(event, user, scope, answer)
+  # Moves the occurrence in `scope`, an hour later unless `move` says
+  # otherwise, and tells its guests.
+  defp edit(event, user, scope, answer, move \\ &later/1) do
+    updated = write(event, user, scope, answer, move)
     integrations = CalendarGrid.list_active_integrations(user.id)
     assert {:ok, :sent} = Changes.tell_guests(user.id, integrations, event, updated, scope)
     delivered("send_event_update_notification")
   end
 
-  defp write(event, user, scope, answer) do
+  defp write(event, user, scope, answer, move \\ &later/1) do
     expect(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context -> answer end)
-    changes = %{start_at: later(event.start_at), end_at: later(event.end_at)}
+    changes = %{start_at: move.(event.start_at), end_at: move.(event.end_at)}
     assert {:ok, updated} = Changes.update_event(user.id, event, changes, recurrence_scope: scope)
     updated
   end

@@ -91,18 +91,29 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   first occurrence, its item id on Exchange, its own uid otherwise; or the
   one that UID replaced when the event was moved from another calendar.
   `event` is the cached row, or a map naming its integration and uid, which
-  is read back.
+  is read back, or the event as a write to its series left it, which says so
+  itself (`:guest_entry`).
   """
   @spec entry_uid(map()) :: String.t() | nil
+  def entry_uid(%{guest_entry: %{uid: uid}}), do: uid
+
   def entry_uid(event) do
     row = row(event)
     held_uid(row, SeriesEntries.recorded(row))
   end
 
-  # The UID an email about `row` names if it was never moved, where nothing in
-  # `recorded` says the guests hold another.
-  defp held_uid(row, recorded),
-    do: SeriesEntries.held_uid(recorded, filed_uid(row)) || own_uid(row)
+  @doc """
+  `entry_uid/1` for the cached row `row`, given the entries `recorded` for its
+  series. One no email named yet is `row`'s own, or a variant of it where the
+  guests hold that UID as another occurrence's (`SeriesEntries.free_uid/3`).
+  """
+  @spec held_uid(map(), [entry()]) :: String.t() | nil
+  def held_uid(row, recorded) do
+    filed_uid = filed_uid(row)
+
+    SeriesEntries.held_uid(recorded, filed_uid) ||
+      SeriesEntries.free_uid(row, own_uid(row), filed_uid)
+  end
 
   @doc """
   The UID `event` is filed under where it is now, which its record finds it
@@ -116,6 +127,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   which the copy keeps, the way Google writes its uids.
   """
   @spec filed_uid(map()) :: String.t() | nil
+  def filed_uid(%{guest_entry: %{filed_uid: filed_uid}}), do: filed_uid
+
   def filed_uid(event) do
     row = row(event)
     outlook_slot_uid(row) || own_uid(row)
@@ -221,27 +234,33 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   the edit left it: the invitation's (`series_entry/2`), and every other
   entry an email recorded for the series, each moved as far as the edit
   moved `original` and given its new length. Read from the record, which
-  the edit's write leaves in place: by the time the email is built the
-  series' rows are gone.
+  the edit's write leaves complete (`MovedEntries.rewritten/3`): by the time
+  the email is built the series' rows are gone, or a sync has brought them
+  back where the edit put them.
   """
   @spec moved_entries(map(), map()) :: [entry()]
+  def moved_entries(original, %{guest_entry: %{}} = updated),
+    do: others(moved(SeriesEntries.recorded(updated), original, updated), entry_uid(updated))
+
   def moved_entries(original, updated) do
-    row = row(original)
+    recorded = original |> row() |> SeriesEntries.recorded()
 
-    recorded =
-      with {:ok, moved_by} <- moved_by(original, updated),
-           {:ok, duration} <- duration(updated) do
-        row
-        |> SeriesEntries.recorded()
-        |> Enum.map(fn entry ->
-          start = shift(entry.start, moved_by)
-          %{entry | start: start, end: shift(start, duration)}
-        end)
-      else
-        _untimed -> []
-      end
+    others(
+      [series_entry(original, updated) | moved(recorded, original, updated)],
+      entry_uid(original)
+    )
+  end
 
-    others([series_entry(original, updated) | recorded], entry_uid(original))
+  defp moved(entries, original, updated) do
+    with {:ok, moved_by} <- moved_by(original, updated),
+         {:ok, duration} <- duration(updated) do
+      Enum.map(entries, fn entry ->
+        start = shift(entry.start, moved_by)
+        %{entry | start: start, end: shift(start, duration)}
+      end)
+    else
+      _untimed -> []
+    end
   end
 
   @doc """
