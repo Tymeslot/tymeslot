@@ -138,6 +138,7 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
          @european_winter <> ";UNTIL=20101031T000000Z"}
       ])
 
+    assert VTimezone.to_utc(zone, ~N[2010-12-10 10:00:00]) == ~U[2010-12-10 07:00:00Z]
     assert VTimezone.to_utc(zone, ~N[2026-01-10 10:00:00]) == ~U[2026-01-10 06:00:00Z]
   end
 
@@ -168,15 +169,64 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
     end
   end
 
-  test "a definition of more changes than any zone has had is not followed" do
-    [{_name, berlin} | _known] = @known
-    refute zone(List.flatten(List.duplicate(berlin, 300))).readable?
+  describe "a definition of any length" do
+    test "costs the same to convert a time by" do
+      [{_name, berlin} | _known] = @known
+      long = zone(List.flatten(List.duplicate(berlin, 20)))
+      assert long.readable?
+
+      assert cost_of_converting(long) < 2 * cost_of_converting(zone(berlin))
+    end
+
+    test "is not followed when it has more rules or dates than any zone needs" do
+      [{_name, berlin} | _known] = @known
+      refute zone(List.flatten(List.duplicate(berlin, 21))).readable?
+
+      dates = for n <- 1..501, do: {"DAYLIGHT", "2026#{day(n)}T020000", "+0100", "+0200", nil}
+      refute zone([{"STANDARD", "19700101T000000", "+0100", "+0100", nil} | dates]).readable?
+    end
+
+    test "is followed for the first zones of a document alone" do
+      [{_name, berlin} | _known] = @known
+      zones = 1..60 |> Enum.map_join(&definition("Zone #{&1}", berlin)) |> VTimezone.parse()
+
+      assert map_size(zones) == 60
+      assert Enum.count(zones, fn {_name, zone} -> zone.readable? end) == 50
+      assert Enum.all?(zones, fn {_name, zone} -> zone.standard == 3600 end)
+    end
+  end
+
+  test "an offset of a day or more cannot be read" do
+    zone =
+      zone([
+        {"STANDARD", "19700101T000000", "+0100", "+0100", nil},
+        {"DAYLIGHT", "20260329T020000", "+0100", "+2400", nil}
+      ])
+
+    refute zone.readable?
+  end
+
+  test "a zone the database knows is left to it" do
+    assert VTimezone.parse(definition("Europe/Berlin", elem(hd(@known), 1))) == %{}
   end
 
   test "the last year of the calendar can be converted" do
     [{_name, berlin} | _known] = @known
     zone = zone(berlin)
     assert %DateTime{} = VTimezone.to_utc(zone, ~N[9999-12-31 10:00:00])
+  end
+
+  defp day(n), do: ~D[2026-01-01] |> Date.add(rem(n, 300)) |> Calendar.strftime("%m%d")
+
+  # In reductions, which do not depend on how busy the machine is.
+  defp cost_of_converting(zone) do
+    {:reductions, before} = Process.info(self(), :reductions)
+
+    for n <- 1..1_000,
+        do: VTimezone.to_utc(zone, NaiveDateTime.add(~N[2026-01-01 10:00:00], n, :day))
+
+    {:reductions, now} = Process.info(self(), :reductions)
+    now - before
   end
 
   defp zone(parts) do

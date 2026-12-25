@@ -137,10 +137,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp extract_events(content) do
-    # Build the embedded VTIMEZONE map once per VCALENDAR. It carries only the
-    # custom, non-IANA zones bundled in the payload (RFC 5545 §3.6.5) and is
-    # consulted by `parse_datetime_property/2` solely for TZIDs the configured
-    # time zone database can't resolve — IANA zones never touch it.
+    # The custom zones bundled in the payload (RFC 5545 §3.6.5), read once for
+    # the whole of it. Those of the time zone database are not among them, which
+    # has their full history.
     vtimezones = VTimezone.parse(content)
 
     blocks = extract_vevent_blocks(content)
@@ -655,25 +654,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # A wall-clock time in a property's TZID, as a UTC DateTime: through the
   # file's VTIMEZONE when it overrides the zone, else the time zone database.
   defp wall_clock_to_utc(naive, timezone, vtimezones) do
-    if vtimezone_override?(timezone, vtimezones) do
-      {:ok, VTimezone.to_utc(Map.fetch!(vtimezones, timezone), naive)}
-    else
-      DateTimeUtils.convert_to_utc(naive, timezone)
+    case vtimezones do
+      %{^timezone => own} -> {:ok, VTimezone.to_utc(own, naive)}
+      _known_or_none -> DateTimeUtils.convert_to_utc(naive, timezone)
     end
   end
 
-  # A bundled VTIMEZONE only takes precedence when the TZID is one the
-  # configured time zone database cannot resolve. Genuine IANA zones (and the
-  # `Etc/GMT∓N` zones `Timezones.sanitize/1` maps offset TZIDs to) keep the
-  # richer database-backed conversion, including full DST history.
-  defp vtimezone_override?(timezone, vtimezones) when is_binary(timezone),
-    do: Map.has_key?(vtimezones, timezone) and not tz_database_known?(timezone)
-
-  defp vtimezone_override?(_timezone, _vtimezones), do: false
-
-  defp own_zone(%DateTime{}, %{timezone: timezone}, vtimezones),
-    do: if(vtimezone_override?(timezone, vtimezones), do: Map.fetch!(vtimezones, timezone))
-
+  defp own_zone(%DateTime{}, %{timezone: timezone}, vtimezones), do: vtimezones[timezone]
   defp own_zone(_not_timed, _dtstart, _vtimezones), do: nil
 
   # Why the times of an event were read at a guess, or `nil`. The normaliser
@@ -683,7 +670,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp zone_unread(%{value: value, timezone: timezone}, vtimezones) when is_binary(timezone) do
     cond do
-      not String.match?(value, ~r/T\d{6}$/) or tz_database_known?(timezone) -> nil
+      not String.match?(value, ~r/T\d{6}$/) or VTimezone.database_knows?(timezone) -> nil
       not is_map_key(vtimezones, timezone) -> "unknown time zone"
       not vtimezones[timezone].readable? -> "unreadable time zone definition"
       true -> nil
@@ -691,15 +678,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp zone_unread(_no_zone, _vtimezones), do: nil
-
-  # Probes the configured time zone database at a fixed, transition-free instant
-  # so a known zone never reports as unknown via a DST gap/ambiguity result.
-  defp tz_database_known?(timezone) do
-    case DateTime.from_naive(~N[2020-06-15 12:00:00], timezone) do
-      {:error, _reason} -> false
-      _resolved -> true
-    end
-  end
 
   defp all_day_date(value) do
     with true <- is_binary(value),

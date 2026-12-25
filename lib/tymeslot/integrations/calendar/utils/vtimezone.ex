@@ -1,4 +1,15 @@
 defmodule Tymeslot.Integrations.Calendar.VTimezone do
+  # The years a yearly rule is followed in.
+  @years 1970..2070
+
+  # Room for the whole history of any zone. Each rule is a change for every one
+  # of the years above.
+  @max_rules 40
+  @max_dates 500
+
+  # A calendar has a few at most. Each costs its changes to work out.
+  @max_zones 50
+
   @moduledoc """
   A clock a calendar defines itself: the `VTIMEZONE` components (RFC 5545
   §3.6.5) of raw iCalendar text, for the `TZID`s no time zone database knows.
@@ -15,7 +26,8 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   that comes into force on its `DTSTART`, on its `RDATE`s, or once a year by
   its `RRULE` until that ends. The offset of the part that came into force last
   applies, so a zone whose rules changed over the years is read by those of the
-  year in question.
+  year in question. The changes are worked out once, when the definition is read,
+  so converting a time costs the same however long the definition is.
 
     * **No `DAYLIGHT` part**: one offset all year.
     * **Before the first onset**, which the RFC leaves undefined and clients that
@@ -26,9 +38,13 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
       do. A zone of the database is read the same way
       (`Tymeslot.Utils.DateTimeUtils.resolve_local/3`).
     * **A part that cannot be read** (no `TZOFFSETTO`, neither a `DTSTART` nor a
-      rule, a rule that does not name a day of the year) leaves the changes of the clock unknown. The zone
-      then has its standard offset all year and `readable?` is false, for the
-      caller to tell. A definition without any offset is left out.
+      rule, a rule that does not name a day of the year) leaves the changes of
+      the clock unknown. The zone then has its standard offset all year and
+      `readable?` is false, for the caller to tell. So does a definition far
+      longer than any zone needs, and each past the #{@max_zones}th of a document. A definition
+      without any offset is left out.
+    * **Outside #{@years.first} to #{@years.last}** no rule is followed: the clock stays as it was
+      last set, and is standard before.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -39,28 +55,27 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   # Where a long content line was folded (RFC 5545 §3.1).
   @folds ["\r\n ", "\r\n\t", "\n ", "\n\t"]
 
-  # No zone has changed its clocks this often, and every part and date is looked
-  # at for each time converted.
-  @max_changes 500
-
   @day 86_400
 
   # The start of a yearly rule whose part names none.
   @always ~N[1601-01-01 00:00:00]
 
-  @enforce_keys [:standard, :parts]
-  defstruct [:standard, :parts, readable?: true]
+  # The size of a change in `changes`.
+  @change_bytes 12
 
-  # Offsets are seconds east of UTC. `from` is the offset the part takes over
-  # from, by which its onsets are written. `dates` are its onsets that no rule
-  # makes.
+  @enforce_keys [:standard]
+  defstruct [:standard, changes: <<>>, readable?: true]
+
+  # Offsets are seconds east of UTC, and times seconds of the Gregorian calendar.
+  # `from` is the offset the part takes over from, by which its onsets are
+  # written. `dates` are its onsets that no rule makes.
   @typep part :: %{
            from: integer(),
            to: integer(),
-           first: NaiveDateTime.t(),
+           first: integer(),
            rule: yearly() | nil,
-           until: DateTime.t() | nil,
-           dates: [NaiveDateTime.t()]
+           until: integer() | nil,
+           dates: [integer()]
          }
 
   # The day of the year: the nth weekday of a month, the first such weekday among
@@ -70,11 +85,17 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
            | {:among, month :: 1..12, days :: [integer()], weekday :: 1..7}
            | {:day, month :: 1..12, day :: integer()}
 
-  @type t :: %__MODULE__{standard: integer(), parts: [part()], readable?: boolean()}
+  @typedoc """
+  `changes` holds the changes of the clock in order, each the instant and the
+  offset from there on. It is a binary because every event read in the zone
+  carries it: one is searched by halves, and shared between processes rather
+  than copied for each event.
+  """
+  @type t :: %__MODULE__{standard: integer(), changes: binary(), readable?: boolean()}
 
   @doc """
-  Extracts every `VTIMEZONE` component from raw iCalendar `content` into a map
-  of sanitised `TZID` → `t()`. Keys are sanitised with `Timezones.sanitize/1` so
+  Extracts the `VTIMEZONE` components of raw iCalendar `content` whose `TZID` the
+  time zone database does not know into a map of sanitised `TZID` → `t()`. Keys are sanitised with `Timezones.sanitize/1` so
   lookups line up with the parser's already-sanitised `TZID` parameter values.
   """
   @spec parse(binary()) :: %{optional(String.t()) => t()}
@@ -83,17 +104,29 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     |> Regex.scan(content)
     |> Enum.flat_map(fn [_match, body] -> body |> String.replace(@folds, "") |> parse_zone() end)
     |> Map.new()
+    |> Enum.with_index(fn {tzid, {standard, parts}}, index ->
+      {tzid, zone(standard, parts, index < @max_zones)}
+    end)
+    |> Map.new()
   end
+
+  @doc "Whether the time zone database knows `tzid`."
+  @spec database_knows?(String.t()) :: boolean()
+  # Probed at a fixed instant without a change of the clock, so that a known zone
+  # never reports as unknown by a gap or an ambiguity.
+  def database_knows?(tzid),
+    do: not match?({:error, _reason}, DateTime.from_naive(~N[2020-06-15 12:00:00], tzid))
 
   @doc "The wall-clock time `naive` in the zone, as a UTC DateTime."
   @spec to_utc(t(), NaiveDateTime.t()) :: DateTime.t()
-  def to_utc(%__MODULE__{} = zone, %NaiveDateTime{} = naive) do
+  def to_utc(%__MODULE__{changes: changes} = zone, %NaiveDateTime{} = naive) do
     wall = seconds(naive)
-    offsets = offsets_around(zone, naive)
+    # No offset is a whole day, so the changes further off do not matter.
+    next = count_until(changes, wall - @day)
 
     zone
-    |> Map.fetch!(:standard)
-    |> instant(offsets, wall)
+    |> offset_after(next)
+    |> instant(changes_until(changes, next, wall + @day), wall)
     |> DateTime.from_gregorian_seconds()
   end
 
@@ -101,13 +134,7 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   @spec to_local(t(), DateTime.t()) :: NaiveDateTime.t()
   def to_local(%__MODULE__{} = zone, %DateTime{} = datetime) do
     {at, _microsecond} = DateTime.to_gregorian_seconds(datetime)
-
-    offset =
-      zone
-      |> offsets_around(DateTime.to_naive(datetime))
-      |> Enum.take_while(fn {onset, _offset} -> onset <= at end)
-      |> List.last({nil, zone.standard})
-      |> elem(1)
+    offset = offset_after(zone, count_until(zone.changes, at))
 
     NaiveDateTime.from_gregorian_seconds(at + offset)
   end
@@ -126,84 +153,128 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     end
   end
 
-  # The changes of the clock that decide the offset at `naive`, on either side of
-  # it, in order: each the instant, in seconds, and the offset from there on.
-  defp offsets_around(zone, naive) do
-    changes = changes(zone.parts, naive.year, &in_force?/3)
-    before = seconds(naive) - @day
+  defp offset_after(zone, 0), do: zone.standard
+  defp offset_after(zone, count), do: zone.changes |> change(count - 1) |> elem(1)
 
-    if Enum.any?(changes, fn {onset, _offset} -> onset <= before end),
-      do: changes,
-      else: changes(zone.parts, naive.year, fn _part, _onset, _at -> true end)
+  # How many of the changes had been made at the instant `at`.
+  defp count_until(changes, at), do: count_until(changes, at, 0, count(changes))
+
+  defp count_until(_changes, _at, count, count), do: count
+
+  defp count_until(changes, at, low, high) do
+    middle = div(low + high, 2)
+
+    case change(changes, middle) do
+      {onset, _offset} when onset <= at -> count_until(changes, at, middle + 1, high)
+      _later -> count_until(changes, at, low, middle)
+    end
   end
 
-  defp changes(parts, year, in_force?) do
-    parts
-    |> Enum.flat_map(fn part ->
-      for onset <- onsets(part, year),
-          at = seconds(onset) - part.from,
-          in_force?.(part, onset, at),
-          do: {at, part.to}
-    end)
-    |> Enum.sort()
+  # The changes from the `index`th on, up to the instant `at`.
+  defp changes_until(changes, index, at) do
+    if index < count(changes) do
+      {onset, _offset} = change = change(changes, index)
+      if onset <= at, do: [change | changes_until(changes, index + 1, at)], else: []
+    else
+      []
+    end
   end
 
-  # The years around `year`, and the last of a rule that ended before them.
-  defp onsets(%{rule: nil, dates: dates}, _year), do: dates
+  defp count(changes), do: div(byte_size(changes), @change_bytes)
 
-  defp onsets(%{until: until} = part, year) do
-    years =
-      if until && until.year < year,
-        do: [until.year - 1, until.year],
-        else: [year - 1, year, year + 1]
+  defp change(changes, index) do
+    <<onset::signed-64, offset::signed-32>> =
+      binary_part(changes, index * @change_bytes, @change_bytes)
 
-    for(year <- years, onset = onset(part, year), do: onset) ++ part.dates
+    {onset, offset}
   end
 
-  defp in_force?(part, onset, at) do
-    NaiveDateTime.compare(onset, part.first) != :lt and
-      (is_nil(part.until) or at <= part.until |> DateTime.to_gregorian_seconds() |> elem(0))
+  # --- When the clock changes ---
+
+  # Every change the parts make. Before the first of them, the yearly rules are
+  # taken to have been in force already.
+  @spec changes([part()]) :: binary()
+  defp changes(parts) do
+    made = parts |> Enum.flat_map(&made/1) |> Enum.sort()
+    first = List.first(made)
+
+    before =
+      for part <- parts,
+          at <- yearly_onsets(part, years_before(first)),
+          change = {at, part.to},
+          is_nil(first) or change < first,
+          do: change
+
+    for {at, offset} <- Enum.sort(before) ++ made,
+        into: <<>>,
+        do: <<at::signed-64, offset::signed-32>>
   end
 
-  defp onset(%{rule: rule, first: first}, year) do
-    with {:ok, date} <- date_in(rule, year),
-         do: NaiveDateTime.new!(date, NaiveDateTime.to_time(first))
+  defp made(part) do
+    for at <- Enum.map(part.dates, &(&1 - part.from)) ++ yearly_onsets(part, years_of(part)),
+        at >= part.first - part.from,
+        is_nil(part.until) or at <= part.until,
+        do: {at, part.to}
   end
 
-  defp date_in({:day, month, day}, year), do: valid_date(year, month, day)
+  # The years a rule can make a change in, by when it starts and ends.
+  defp years_of(part) do
+    ends = if part.until, do: year(part.until) + 1, else: @years.last
+    max(year(part.first), @years.first)..min(ends, @years.last)//1
+  end
 
-  defp date_in({:among, month, days, weekday}, year) do
+  defp years_before(nil), do: @years
+  defp years_before({at, _offset}), do: @years.first..min(year(at) + 1, @years.last)//1
+
+  defp year(seconds) do
+    {year, _month, _day} =
+      seconds |> Integer.floor_div(@day) |> :calendar.gregorian_days_to_date()
+
+    year
+  end
+
+  defp yearly_onsets(%{rule: nil}, _years), do: []
+
+  defp yearly_onsets(part, years) do
+    for year <- years,
+        day = day_in(part.rule, year),
+        do: day * @day + Integer.mod(part.first, @day) - part.from
+  end
+
+  # The day a rule names in `year`, counted as the Gregorian calendar does, or
+  # nil when that year has none.
+  defp day_in({:day, month, day}, year) do
+    if :calendar.valid_date(year, month, day),
+      do: :calendar.date_to_gregorian_days(year, month, day)
+  end
+
+  defp day_in({:among, month, days, weekday}, year) do
+    {first, last} = month_days(year, month)
+
     days
     |> Enum.sort()
-    |> Enum.find_value(fn day ->
-      with {:ok, date} <- valid_date(year, month, day),
-           true <- Date.day_of_week(date) == weekday,
-           do: {:ok, date},
-           else: (_other_day -> nil)
-    end)
+    |> Enum.map(&(first + &1 - 1))
+    |> Enum.find(&(&1 in first..last and weekday(&1) == weekday))
   end
 
-  defp date_in({:nth, month, ordinal, weekday}, year) when ordinal > 0 do
-    with {:ok, first} <- valid_date(year, month, 1) do
-      offset = Integer.mod(weekday - Date.day_of_week(first), 7)
-      valid_date(year, month, 1 + offset + (ordinal - 1) * 7)
-    end
+  defp day_in({:nth, month, ordinal, weekday}, year) do
+    {first, last} = month_days(year, month)
+
+    day =
+      if ordinal > 0,
+        do: first + Integer.mod(weekday - weekday(first), 7) + (ordinal - 1) * 7,
+        else: last - Integer.mod(weekday(last) - weekday, 7) + (ordinal + 1) * 7
+
+    if day in first..last, do: day
   end
 
-  defp date_in({:nth, month, ordinal, weekday}, year) do
-    with {:ok, first} <- valid_date(year, month, 1) do
-      last = Date.end_of_month(first)
-      offset = Integer.mod(Date.day_of_week(last) - weekday, 7)
-      valid_date(year, month, last.day - offset + (ordinal + 1) * 7)
-    end
+  defp month_days(year, month) do
+    first = :calendar.date_to_gregorian_days(year, month, 1)
+    {first, first + :calendar.last_day_of_the_month(year, month) - 1}
   end
 
-  defp valid_date(year, month, day) do
-    case Date.new(year, month, day) do
-      {:ok, date} -> {:ok, date}
-      {:error, _reason} -> nil
-    end
-  end
+  # The first day counted is a Saturday.
+  defp weekday(day), do: Integer.mod(day + 5, 7) + 1
 
   defp seconds(naive), do: naive |> NaiveDateTime.to_gregorian_seconds() |> elem(0)
 
@@ -218,8 +289,9 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
       end)
 
     with tzid when is_binary(tzid) <- tzid(body),
+         false <- database_knows?(tzid),
          offset when is_integer(offset) <- standard_offset(parts) do
-      [{tzid, zone(offset, Enum.map(parts, &elem(&1, 1)))}]
+      [{tzid, {offset, Enum.map(parts, &elem(&1, 1))}}]
     else
       _unusable -> []
     end
@@ -235,21 +307,23 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   end
 
   # When parts of one offset come into force makes no difference.
-  defp zone(standard, parts) do
+  defp zone(standard, parts, followed?) do
     cond do
       Enum.all?(parts, &(&1.to == standard)) ->
-        %__MODULE__{standard: standard, parts: []}
+        %__MODULE__{standard: standard}
 
-      Enum.all?(parts, & &1.readable?) and few_changes?(parts) ->
-        %__MODULE__{standard: standard, parts: parts}
+      followed? and Enum.all?(parts, & &1.readable?) and short?(parts) ->
+        %__MODULE__{standard: standard, changes: changes(parts)}
 
       true ->
-        %__MODULE__{standard: standard, parts: [], readable?: false}
+        %__MODULE__{standard: standard, readable?: false}
     end
   end
 
-  defp few_changes?(parts),
-    do: Enum.sum_by(parts, &(1 + length(&1.dates))) <= @max_changes
+  defp short?(parts) do
+    Enum.count(parts, & &1.rule) <= @max_rules and
+      Enum.sum_by(parts, &length(&1.dates)) <= @max_dates
+  end
 
   # A `TEXT` value, so its commas are escaped.
   defp tzid(body) do
@@ -269,10 +343,10 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     %{
       to: to,
       from: offset(value(lines, "TZOFFSETFROM")) || to,
-      first: first,
+      first: first && seconds(first),
       rule: yearly && elem(yearly, 0),
       until: yearly && elem(yearly, 1),
-      dates: if(yearly, do: dates, else: [first | dates]),
+      dates: Enum.map(if(yearly, do: dates, else: [first | dates]), &(&1 && seconds(&1))),
       readable?:
         is_integer(to) and first != nil and (rule == nil or yearly != nil) and
           nil not in dates
@@ -284,7 +358,8 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     with {:ok, %RRule{freq: :yearly, interval: 1, count: nil, other: []} = rule} <-
            RRule.parse(value),
          {:ok, day} <- day_of_year(rule, first) do
-      {day, RRule.until_instant(rule, "Etc/UTC")}
+      until = RRule.until_instant(rule, "Etc/UTC")
+      {day, until && until |> DateTime.to_gregorian_seconds() |> elem(0)}
     else
       _unreadable -> nil
     end
@@ -343,7 +418,7 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
           Enum.map([hours, minutes, List.first(rest, "0")], &String.to_integer/1)
 
         total = hours * 3600 + minutes * 60 + seconds
-        if sign == "-", do: -total, else: total
+        if total < @day, do: if(sign == "-", do: -total, else: total)
 
       _unreadable ->
         nil
