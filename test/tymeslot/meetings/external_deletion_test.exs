@@ -1,0 +1,192 @@
+defmodule Tymeslot.Meetings.ExternalDeletionTest do
+  @moduledoc """
+  A booking whose calendar event the host deleted, when cancelling it fails or
+  is cut short: it is cancelled later and its guest told, once, though the
+  calendar never reports the deletion again.
+
+  `:meck` stands in for the cancellation failing, or its process stopping, for
+  which there is no other seam; it replaces the module for the whole VM, hence
+  `async: false`.
+  """
+
+  use Tymeslot.DataCase, async: false
+
+  @moduletag :calendar
+  @moduletag :meetings
+  @moduletag :integration
+  @moduletag sync: :meck
+
+  import Tymeslot.CalDAVMissingBookingHelpers
+  import Tymeslot.CalDAVSyncTestFixtures
+  import Tymeslot.ConfigTestHelpers
+
+  alias Ecto.Changeset
+  alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Meetings.Workers.ExternalDeletionWorker
+  alias Tymeslot.Test.JobRefusal
+  alias Tymeslot.Workers.EmailWorker
+
+  describe "a booking in a CalDAV calendar" do
+    setup do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+
+      integration = integration(1)
+      meeting = booking(integration, path1())
+      serve(%{deltas: %{path1() => deleted()}})
+      %{integration: integration, meeting: meeting}
+    end
+
+    test "is cancelled later when its cancellation fails, and the sync goes on", ctx do
+      failing(fn _meeting -> {:error, :unavailable} end, fn ->
+        sync_until_settled(ctx.integration)
+      end)
+
+      assert_standing(ctx.meeting)
+      assert tokens(ctx.integration)[path1()] == "new"
+
+      serve(%{})
+      assert :ok = sync(ctx.integration)
+      assert_standing(ctx.meeting)
+
+      assert :ok = run_queued(ctx.meeting)
+      assert_cancelled(ctx.meeting)
+    end
+
+    test "is cancelled later when the process stops before cancelling it", ctx do
+      failing(fn _meeting -> exit(:stopped) end, fn ->
+        assert {:snooze, wait} = sync(ctx.integration)
+        later(wait)
+        assert_raise Oban.CrashError, fn -> sync(ctx.integration) end
+      end)
+
+      assert_standing(ctx.meeting)
+      assert :ok = run_queued(ctx.meeting)
+      assert_cancelled(ctx.meeting)
+    end
+  end
+
+  describe "a booking known by its provider's id" do
+    setup do
+      integration = insert(:calendar_integration, provider: "google")
+      start_time = DateTime.add(DateTime.utc_now(:second), 3, :day)
+
+      meeting =
+        insert(:meeting,
+          organizer_user_id: integration.user_id,
+          calendar_integration_id: integration.id,
+          provider_event_id: "booked",
+          start_time: start_time,
+          end_time: DateTime.add(start_time, 1, :hour)
+        )
+
+      %{integration: integration, meeting: meeting}
+    end
+
+    test "goes on being tried, and its guest is told once", ctx do
+      cancellation_fails(ctx)
+      assert_standing(ctx.meeting)
+
+      failing(fn _meeting -> {:error, :unavailable} end, fn ->
+        assert {:error, :unavailable} = run_queued(ctx.meeting)
+      end)
+
+      assert_standing(ctx.meeting)
+      assert :ok = run_queued(ctx.meeting)
+      assert :ok = run_queued(ctx.meeting)
+
+      assert_cancelled(ctx.meeting)
+      assert [_told_once] = all_enqueued(worker: EmailWorker)
+    end
+
+    test "is left alone once it was given a new time", ctx do
+      cancellation_fails(ctx)
+
+      start_time = DateTime.add(ctx.meeting.start_time, 2, :day)
+
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(start_time: start_time, end_time: DateTime.add(start_time, 1, :hour))
+      |> Repo.update!()
+
+      assert :ok = run_queued(ctx.meeting)
+      assert_standing(ctx.meeting)
+    end
+
+    test "is left alone when it ended before it could be cancelled", ctx do
+      cancellation_fails(ctx)
+      later(4 * 86_400)
+
+      assert :ok = run_queued(ctx.meeting)
+      assert_standing(ctx.meeting)
+    end
+
+    test "is left alone once the mark was withdrawn", ctx do
+      cancellation_fails(ctx)
+
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(calendar_sync_status: nil)
+      |> Repo.update!()
+
+      assert :ok = run_queued(ctx.meeting)
+      assert %{status: :confirmed} = Repo.reload!(ctx.meeting)
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "marked as deleted long ago, with nothing queued, stays as it is", ctx do
+      marked =
+        ctx.meeting
+        |> Changeset.change(calendar_sync_status: :externally_deleted)
+        |> Repo.update!()
+
+      assert :ok = report_deleted(ctx)
+      assert_standing(marked)
+      refute_enqueued(worker: ExternalDeletionWorker)
+    end
+
+    test "is cancelled at once even when no later try can be queued", ctx do
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExternalDeletionWorker), :unavailable)
+
+      assert :ok = report_deleted(ctx)
+
+      assert_cancelled(ctx.meeting)
+      refute_enqueued(worker: ExternalDeletionWorker)
+    end
+  end
+
+  defp report_deleted(%{integration: integration}),
+    do: Sync.reconcile(integration.id, "booked", nil, :deleted)
+
+  defp cancellation_fails(ctx) do
+    failing(fn _meeting -> {:error, :unavailable} end, fn ->
+      assert {:error, :unavailable} = report_deleted(ctx)
+    end)
+  end
+
+  # `:no_link`, so that it outlives a sync that exits.
+  defp failing(cancel, fun) do
+    :meck.new(Cancel, [:passthrough, :no_link])
+    :meck.expect(Cancel, :execute_external, cancel)
+    fun.()
+  after
+    :meck.unload(Cancel)
+  end
+
+  # The job queued when the deletion was recorded.
+  defp run_queued(meeting) do
+    assert [%{args: %{"meeting_id" => meeting_id} = args}] =
+             all_enqueued(worker: ExternalDeletionWorker)
+
+    assert meeting_id == meeting.id
+    perform_job(ExternalDeletionWorker, args)
+  end
+
+  defp assert_standing(meeting) do
+    assert %{status: :confirmed, calendar_sync_status: :externally_deleted} =
+             Repo.reload!(meeting)
+
+    refute_enqueued(worker: EmailWorker)
+  end
+end

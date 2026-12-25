@@ -70,7 +70,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   booking, since the delete was queued is refused as it is in the calendar grid
   (`PackageDates.check_can_cancel/2`), with nothing sent.
 
-  A cancellation that fails is reported and not an error here: the event is gone.
+  A cancellation that fails is not an error here, since the event is gone; it is
+  tried again later (`Tymeslot.Meetings.ExternalDeletion`).
   Makes requests and announces the cancellation, so never to be called inside a
   transaction.
   """
