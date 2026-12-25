@@ -1,94 +1,205 @@
 defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
   use ExUnit.Case, async: true
   @moduletag :integrations
+  @moduletag :calendar
 
   alias Tymeslot.Integrations.Calendar.VTimezone
+  alias Tymeslot.Utils.DateTimeUtils
+
+  @european_summer "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3"
+  @european_winter "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10"
+
+  # Each as the zone of the database it describes, and its parts.
+  @known [
+    {"Europe/Berlin",
+     [
+       {"DAYLIGHT", "19810329T020000", "+0100", "+0200", @european_summer},
+       {"STANDARD", "19961027T030000", "+0200", "+0100", @european_winter}
+     ]},
+    {"America/New_York",
+     [
+       {"STANDARD", "20071104T020000", "-0400", "-0500", "FREQ=YEARLY;BYDAY=1SU;BYMONTH=11"},
+       {"DAYLIGHT", "20070311T020000", "-0500", "-0400",
+        "FREQ=YEARLY;BYMONTH=3;BYDAY=SU;BYMONTHDAY=8,9,10,11,12,13,14"}
+     ]},
+    {"Australia/Sydney",
+     [
+       {"STANDARD", "20080406T030000", "+1100", "+1000",
+        "FREQ=YEARLY;BYDAY=SU;BYSETPOS=1;BYMONTH=4"},
+       {"DAYLIGHT", "20081005T020000", "+1000", "+1100", "FREQ=YEARLY;BYDAY=1SU;BYMONTH=10"}
+     ]},
+    {"Asia/Kolkata", [{"STANDARD", "19700101T000000", "+0530", "+0530", nil}]}
+  ]
+
+  for {name, parts} <- @known do
+    test "reads #{name}'s rules as the database has them, at every change of the clock too" do
+      zone = zone(unquote(Macro.escape(parts)))
+      assert zone.readable?
+
+      for days <- 0..1_500, minutes <- [0, 90, 120, 150, 180, 720] do
+        wall =
+          ~N[2024-01-01 00:00:00]
+          |> NaiveDateTime.add(days, :day)
+          |> NaiveDateTime.add(minutes, :minute)
+
+        {:ok, local} =
+          DateTimeUtils.resolve_local(
+            NaiveDateTime.to_date(wall),
+            NaiveDateTime.to_time(wall),
+            unquote(name)
+          )
+
+        instant = local |> DateTime.shift_zone!("Etc/UTC") |> DateTime.truncate(:second)
+
+        assert {wall, VTimezone.to_utc(zone, wall)} == {wall, instant}
+
+        assert VTimezone.to_local(zone, instant) ==
+                 local |> DateTime.to_naive() |> NaiveDateTime.truncate(:second)
+      end
+    end
+  end
 
   describe "parse/1" do
-    test "keys the map by the sanitised TZID and skips components without a STANDARD offset" do
-      content = """
-      BEGIN:VTIMEZONE
-      TZID: 1
-      BEGIN:STANDARD
-      TZOFFSETTO:+0100
-      RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
-      DTSTART:16010101T030000
-      END:STANDARD
-      END:VTIMEZONE
-      BEGIN:VTIMEZONE
-      TZID:Broken
-      BEGIN:STANDARD
-      RRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10
-      END:STANDARD
-      END:VTIMEZONE
-      """
+    test "keys the map by the sanitised TZID and leaves out a definition without any offset" do
+      parsed =
+        VTimezone.parse(
+          definition(" 1", [{"STANDARD", "16010101T030000", nil, "+0100", nil}]) <>
+            definition("Broken", [{"STANDARD", "16010101T030000", nil, nil, @european_winter}])
+        )
 
-      parsed = VTimezone.parse(content)
+      assert Map.keys(parsed) == ["1"]
+    end
 
-      assert Map.has_key?(parsed, "1")
-      refute Map.has_key?(parsed, "Broken")
+    test "finds a name that is folded over two lines and has a comma escaped" do
+      content = definition("Amsterdam\\, \n Berlin", [{"STANDARD", nil, nil, "+0100", nil}])
+      assert %{"Amsterdam, Berlin" => zone} = VTimezone.parse(content)
+      assert zone.readable?
     end
   end
 
-  describe "to_utc/2 — fixed offset (no DAYLIGHT)" do
-    test "applies the standard offset year-round" do
-      tz = standard_only(7200)
+  test "a zone without a DAYLIGHT part has one offset all year" do
+    zone = zone([{"STANDARD", "19700101T000000", "+0200", "+0200", nil}])
 
-      assert {:ok, ~U[2025-07-01 08:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-07-01 10:00:00])
-      assert {:ok, ~U[2025-01-01 08:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-01-01 10:00:00])
+    assert VTimezone.to_utc(zone, ~N[2025-07-01 10:00:00]) == ~U[2025-07-01 08:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2025-01-01 10:00:00]) == ~U[2025-01-01 08:00:00Z]
+  end
+
+  test "a zone with several parts of a kind is read by those of the year in question" do
+    zone =
+      zone([
+        {"DAYLIGHT", "19870405T020000", "-0500", "-0400",
+         "FREQ=YEARLY;BYDAY=1SU;BYMONTH=4;UNTIL=20060402T070000Z"},
+        {"DAYLIGHT", "20070311T020000", "-0500", "-0400", "FREQ=YEARLY;BYDAY=2SU;BYMONTH=3"},
+        {"STANDARD", "19671029T020000", "-0400", "-0500",
+         "FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10;UNTIL=20061029T060000Z"},
+        {"STANDARD", "20071104T020000", "-0400", "-0500", "FREQ=YEARLY;BYDAY=1SU;BYMONTH=11"}
+      ])
+
+    assert zone.readable?
+    assert VTimezone.to_utc(zone, ~N[2005-03-20 10:00:00]) == ~U[2005-03-20 15:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2026-03-20 10:00:00]) == ~U[2026-03-20 14:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2026-10-28 10:00:00]) == ~U[2026-10-28 14:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2026-11-02 10:00:00]) == ~U[2026-11-02 15:00:00Z]
+  end
+
+  test "a zone that lists its changes one by one follows the last of them" do
+    content = """
+    BEGIN:VTIMEZONE
+    TZID:Listed
+    BEGIN:STANDARD
+    DTSTART:20251026T030000
+    RDATE:20261025T030000,20271031T030000
+    TZOFFSETFROM:+0200
+    TZOFFSETTO:+0100
+    END:STANDARD
+    BEGIN:DAYLIGHT
+    DTSTART:20260329T020000
+    RDATE:20270328T020000
+    TZOFFSETFROM:+0100
+    TZOFFSETTO:+0200
+    END:DAYLIGHT
+    END:VTIMEZONE
+    """
+
+    %{"Listed" => zone} = VTimezone.parse(content)
+
+    assert zone.readable?
+    assert VTimezone.to_utc(zone, ~N[2026-07-01 10:00:00]) == ~U[2026-07-01 08:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2026-12-01 10:00:00]) == ~U[2026-12-01 09:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2031-07-01 10:00:00]) == ~U[2031-07-01 09:00:00Z]
+  end
+
+  test "a rule that has ended leaves its last offset in force" do
+    zone =
+      zone([
+        {"DAYLIGHT", "19810329T020000", "+0300", "+0400",
+         @european_summer <> ";UNTIL=20110327T000000Z"},
+        {"STANDARD", "19961027T030000", "+0400", "+0300",
+         @european_winter <> ";UNTIL=20101031T000000Z"}
+      ])
+
+    assert VTimezone.to_utc(zone, ~N[2026-01-10 10:00:00]) == ~U[2026-01-10 06:00:00Z]
+  end
+
+  test "a time before the first part comes into force is read by the yearly rules" do
+    zone =
+      zone([
+        {"DAYLIGHT", "20260329T020000", "+0100", "+0200", @european_summer},
+        {"STANDARD", "20261025T030000", "+0200", "+0100", @european_winter}
+      ])
+
+    assert VTimezone.to_utc(zone, ~N[2026-01-15 10:00:00]) == ~U[2026-01-15 09:00:00Z]
+    assert VTimezone.to_utc(zone, ~N[2025-07-15 10:00:00]) == ~U[2025-07-15 08:00:00Z]
+  end
+
+  test "a definition whose changes cannot be read keeps the standard offset and says so" do
+    summer = {"DAYLIGHT", "19810329T020000", "+0100", "+0200", @european_summer}
+
+    for unreadable <- [
+          {"STANDARD", "19961027T030000", "+0200", "+0100", "FREQ=YEARLY;BYWEEKNO=43"},
+          {"STANDARD", "19961027T030000", "+0200", "+0100", "FREQ=YEARLY;BYDAY=SU"},
+          {"STANDARD", "19961027T030000", "+0200", "+0100", "FREQ=MONTHLY"},
+          {"STANDARD", nil, "+0200", "+0100", nil}
+        ] do
+      zone = zone([summer, unreadable])
+
+      refute zone.readable?
+      assert VTimezone.to_utc(zone, ~N[2026-07-01 10:00:00]) == ~U[2026-07-01 09:00:00Z]
     end
-
-    test "handles a TZOFFSETTO carrying seconds" do
-      # +000000 form seen in real Nextcloud historical blocks → zero offset.
-      tz = standard_only(0)
-      assert {:ok, ~U[2025-07-01 10:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-07-01 10:00:00])
-    end
   end
 
-  describe "to_utc/2 — northern-hemisphere DST" do
-    test "selects DAYLIGHT offset in summer and STANDARD in winter" do
-      tz = cet()
-
-      # Summer → CEST (UTC+2): 10:00 local is 08:00 UTC
-      assert {:ok, ~U[2025-07-01 08:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-07-01 10:00:00])
-      # Winter → CET (UTC+1): 10:00 local is 09:00 UTC
-      assert {:ok, ~U[2025-01-01 09:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-01-01 10:00:00])
-    end
+  test "a definition of more changes than any zone has had is not followed" do
+    [{_name, berlin} | _known] = @known
+    refute zone(List.flatten(List.duplicate(berlin, 300))).readable?
   end
 
-  describe "to_utc/2 — southern-hemisphere DST" do
-    test "selects DAYLIGHT across the year boundary (window wraps)" do
-      # Sydney-style: DST Oct–Apr. STANDARD +10 (Apr), DAYLIGHT +11 (Oct).
-      tz = sydney()
-
-      # January is inside the wrapped DST window → +11: 10:00 local is 23:00 UTC prior day
-      assert {:ok, ~U[2024-12-31 23:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-01-01 10:00:00])
-      # July is standard → +10: 10:00 local is 00:00 UTC
-      assert {:ok, ~U[2025-07-01 00:00:00Z]} = VTimezone.to_utc(tz, ~N[2025-07-01 10:00:00])
-    end
+  test "the last year of the calendar can be converted" do
+    [{_name, berlin} | _known] = @known
+    zone = zone(berlin)
+    assert %DateTime{} = VTimezone.to_utc(zone, ~N[9999-12-31 10:00:00])
   end
 
-  defp standard_only(offset) do
-    %VTimezone{standard: %{offset: offset, transition: nil}, daylight: nil}
+  defp zone(parts) do
+    %{"Test" => zone} = VTimezone.parse(definition("Test", parts))
+    zone
   end
 
-  defp cet do
-    %VTimezone{
-      standard: %{offset: 3600, transition: last_sunday(10, {3, 0, 0})},
-      daylight: %{offset: 7200, transition: last_sunday(3, {2, 0, 0})}
-    }
+  defp definition(name, parts) do
+    lines =
+      for {kind, start, from, to, rule} <- parts do
+        [
+          "BEGIN:#{kind}",
+          start && "DTSTART:#{start}",
+          from && "TZOFFSETFROM:#{from}",
+          to && "TZOFFSETTO:#{to}",
+          rule && "RRULE:#{rule}",
+          "END:#{kind}"
+        ]
+      end
+
+    ["BEGIN:VTIMEZONE", "TZID:#{name}", lines, "END:VTIMEZONE", ""]
+    |> List.flatten()
+    |> Enum.reject(&is_nil/1)
+    |> Enum.join("\n")
   end
-
-  defp sydney do
-    %VTimezone{
-      standard: %{offset: 36_000, transition: first_sunday(4, {3, 0, 0})},
-      daylight: %{offset: 39_600, transition: first_sunday(10, {2, 0, 0})}
-    }
-  end
-
-  defp last_sunday(month, time),
-    do: %{month: month, ordinal: -1, weekday: 7, time: time}
-
-  defp first_sunday(month, time),
-    do: %{month: month, ordinal: 1, weekday: 7, time: time}
 end

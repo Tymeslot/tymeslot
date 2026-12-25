@@ -652,7 +652,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # file's VTIMEZONE when it overrides the zone, else the time zone database.
   defp wall_clock_to_utc(naive, timezone, vtimezones) do
     if vtimezone_override?(timezone, vtimezones) do
-      VTimezone.to_utc(Map.fetch!(vtimezones, timezone), naive)
+      {:ok, VTimezone.to_utc(Map.fetch!(vtimezones, timezone), naive)}
     else
       DateTimeUtils.convert_to_utc(naive, timezone)
     end

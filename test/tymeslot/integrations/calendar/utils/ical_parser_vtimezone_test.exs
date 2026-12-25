@@ -41,6 +41,37 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserVTimezoneTest do
   end
 
   describe "parse/1 with a VTIMEZONE-defined custom TZID" do
+    test "resolves an event by the rules of its year when the zone lists its past ones first" do
+      history = """
+      BEGIN:STANDARD
+      DTSTART:19790930T030000
+      TZOFFSETFROM:+0200
+      TZOFFSETTO:+0100
+      END:STANDARD
+      BEGIN:DAYLIGHT
+      DTSTART:19800406T020000
+      TZOFFSETFROM:+0100
+      TZOFFSETTO:+0200
+      END:DAYLIGHT
+      """
+
+      content =
+        ical(
+          "BEGIN:VTIMEZONE\nTZID:/example.org/Europe/Berlin\n#{history}#{@cet_vtimezone}\nEND:VTIMEZONE",
+          """
+          BEGIN:VEVENT
+          UID:summer@example.com
+          DTSTART;TZID=/example.org/Europe/Berlin:20250523T200000
+          DTEND;TZID=/example.org/Europe/Berlin:20250523T223000
+          END:VEVENT
+          """
+        )
+
+      assert {:ok, [event]} = ICalParser.parse(content)
+      assert event.start_time == ~U[2025-05-23 18:00:00Z]
+      assert event.end_time == ~U[2025-05-23 20:30:00Z]
+    end
+
     test "resolves a summer 'Customized Time Zone' event via its CEST (UTC+2) offset" do
       content =
         ical(

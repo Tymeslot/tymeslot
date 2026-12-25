@@ -1,190 +1,352 @@
 defmodule Tymeslot.Integrations.Calendar.VTimezone do
   @moduledoc """
-  Parses embedded `VTIMEZONE` components (RFC 5545 §3.6.5) from raw iCalendar
-  text and resolves naive local datetimes for the custom, non-IANA `TZID`s they
-  define.
+  A clock a calendar defines itself: the `VTIMEZONE` components (RFC 5545
+  §3.6.5) of raw iCalendar text, for the `TZID`s no time zone database knows.
 
-  Some calendar clients — notably Microsoft Outlook exporting to CalDAV — emit
-  `TZID`s that no time zone database recognises (`Customized Time Zone`, a bare
-  numeric `1`, …) and, as the RFC requires, bundle the offset rules inline as a
-  `VTIMEZONE` component. The main datetime path
-  (`Tymeslot.Utils.DateTimeUtils.ICal`) is consulted first; the iCal parser only
-  falls back to this resolver when the configured time zone database cannot
-  resolve a `TZID`, so genuine IANA zones always win.
+  Some calendar clients, notably Microsoft Outlook exporting to CalDAV, name a
+  zone in a way of their own (`Customized Time Zone`, a bare numeric `1`, …)
+  and, as the RFC requires, define it in the document. The iCal parser turns to
+  this module only for a `TZID` the configured time zone database cannot
+  resolve, so genuine IANA zones always win.
 
-  Supports the common Outlook/EU shape: a single `STANDARD` plus optional
-  `DAYLIGHT` sub-component, each carrying a `TZOFFSETTO` and an `RRULE` of the
-  form `FREQ=YEARLY;BYMONTH=m;BYDAY=[-]nDD`. The applicable offset is selected
-  per the event's own year, so daylight-saving events resolve to the correct
-  UTC instant rather than a single fixed offset. Sub-components without a usable
-  recurrence rule collapse to their fixed `TZOFFSETTO`.
+  ## How a definition is read
+
+  A definition is a list of `STANDARD` and `DAYLIGHT` parts, each an offset
+  that comes into force on its `DTSTART`, on its `RDATE`s, or once a year by
+  its `RRULE` until that ends. The offset of the part that came into force last
+  applies, so a zone whose rules changed over the years is read by those of the
+  year in question.
+
+    * **No `DAYLIGHT` part**: one offset all year.
+    * **Before the first onset**, which the RFC leaves undefined and clients that
+      date their parts in the current year run into: the yearly rules as if they
+      had always been in force, else the standard offset.
+    * **A time that happens twice**, when the clocks go back, is the first of the
+      two; **one that never happens**, when they go forward, is the moment they
+      do. A zone of the database is read the same way
+      (`Tymeslot.Utils.DateTimeUtils.resolve_local/3`).
+    * **A part that cannot be read** (no `TZOFFSETTO`, neither a `DTSTART` nor a
+      rule, a rule that does not name a day of the year) leaves the changes of the clock unknown. The zone
+      then has its standard offset all year and `readable?` is false, for the
+      caller to tell. A definition without any offset is left out.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Timezones
+  alias Tymeslot.Utils.DateTimeUtils.ICal
 
   # Where a long content line was folded (RFC 5545 §3.1).
   @folds ["\r\n ", "\r\n\t", "\n ", "\n\t"]
 
-  @enforce_keys [:standard]
-  defstruct [:standard, :daylight]
+  # No zone has changed its clocks this often, and every part and date is looked
+  # at for each time converted.
+  @max_changes 500
 
-  @typep sub :: %{offset: integer(), transition: transition() | nil}
-  @typep transition :: %{
-           month: 1..12,
-           ordinal: integer(),
-           weekday: 1..7,
-           time: {non_neg_integer(), non_neg_integer(), non_neg_integer()}
+  @day 86_400
+
+  # The start of a yearly rule whose part names none.
+  @always ~N[1601-01-01 00:00:00]
+
+  @enforce_keys [:standard, :parts]
+  defstruct [:standard, :parts, readable?: true]
+
+  # Offsets are seconds east of UTC. `from` is the offset the part takes over
+  # from, by which its onsets are written. `dates` are its onsets that no rule
+  # makes.
+  @typep part :: %{
+           from: integer(),
+           to: integer(),
+           first: NaiveDateTime.t(),
+           rule: yearly() | nil,
+           until: DateTime.t() | nil,
+           dates: [NaiveDateTime.t()]
          }
 
-  @type t :: %__MODULE__{standard: sub(), daylight: sub() | nil}
+  # The day of the year: the nth weekday of a month, the first such weekday among
+  # some days of it, or one day.
+  @typep yearly ::
+           {:nth, month :: 1..12, ordinal :: integer(), weekday :: 1..7}
+           | {:among, month :: 1..12, days :: [integer()], weekday :: 1..7}
+           | {:day, month :: 1..12, day :: integer()}
+
+  @type t :: %__MODULE__{standard: integer(), parts: [part()], readable?: boolean()}
 
   @doc """
   Extracts every `VTIMEZONE` component from raw iCalendar `content` into a map
-  of sanitised `TZID` → `t()`. Components lacking a usable `STANDARD` offset are
-  skipped. Keys are sanitised with `Timezones.sanitize/1` so lookups line up
-  with the parser's already-sanitised `TZID` parameter values.
+  of sanitised `TZID` → `t()`. Keys are sanitised with `Timezones.sanitize/1` so
+  lookups line up with the parser's already-sanitised `TZID` parameter values.
   """
   @spec parse(binary()) :: %{optional(String.t()) => t()}
   def parse(content) when is_binary(content) do
     ~r/BEGIN:VTIMEZONE\r?\n(.*?)\r?\nEND:VTIMEZONE/s
     |> Regex.scan(content)
-    |> Enum.flat_map(fn [_match, body] -> parse_block(body) end)
+    |> Enum.flat_map(fn [_match, body] -> body |> String.replace(@folds, "") |> parse_zone() end)
     |> Map.new()
   end
 
-  @doc """
-  Converts a naive local datetime to UTC using the offset in effect on that
-  datetime's own date. Returns `{:ok, DateTime.t()}`.
-  """
-  @spec to_utc(t(), NaiveDateTime.t()) :: {:ok, DateTime.t()}
-  def to_utc(%__MODULE__{} = vtz, %NaiveDateTime{} = naive) do
-    offset = offset_seconds(vtz, naive)
+  @doc "The wall-clock time `naive` in the zone, as a UTC DateTime."
+  @spec to_utc(t(), NaiveDateTime.t()) :: DateTime.t()
+  def to_utc(%__MODULE__{} = zone, %NaiveDateTime{} = naive) do
+    wall = seconds(naive)
+    offsets = offsets_around(zone, naive)
 
-    # UTC has no gaps or ambiguities, so the conversion cannot fail.
-    utc =
-      naive
-      |> NaiveDateTime.add(-offset, :second)
-      |> DateTime.from_naive!("Etc/UTC")
-
-    {:ok, utc}
+    zone
+    |> Map.fetch!(:standard)
+    |> instant(offsets, wall)
+    |> DateTime.from_gregorian_seconds()
   end
 
-  # --- offset resolution -----------------------------------------------------
+  @doc "The instant `datetime` on the zone's clock."
+  @spec to_local(t(), DateTime.t()) :: NaiveDateTime.t()
+  def to_local(%__MODULE__{} = zone, %DateTime{} = datetime) do
+    {at, _microsecond} = DateTime.to_gregorian_seconds(datetime)
 
-  defp offset_seconds(%__MODULE__{standard: standard, daylight: nil}, _naive), do: standard.offset
+    offset =
+      zone
+      |> offsets_around(DateTime.to_naive(datetime))
+      |> Enum.take_while(fn {onset, _offset} -> onset <= at end)
+      |> List.last({nil, zone.standard})
+      |> elem(1)
 
-  defp offset_seconds(%__MODULE__{standard: standard, daylight: daylight}, naive) do
-    with %{transition: %{} = dst_rule} <- daylight,
-         %{transition: %{} = std_rule} <- standard,
-         %NaiveDateTime{} = dst_start <- onset(dst_rule, naive.year),
-         %NaiveDateTime{} = std_start <- onset(std_rule, naive.year) do
-      if in_daylight?(naive, dst_start, std_start), do: daylight.offset, else: standard.offset
-    else
-      _missing_rule -> standard.offset
+    NaiveDateTime.from_gregorian_seconds(at + offset)
+  end
+
+  # --- Which offset applies ---
+
+  # The first instant the clock shows `wall`: the one under an offset that is
+  # still in force then, or the change of the clock that skips it.
+  defp instant(offset, [], wall), do: wall - offset
+
+  defp instant(offset, [{onset, next} | later], wall) do
+    cond do
+      wall - offset < onset -> wall - offset
+      wall - next < onset -> onset
+      true -> instant(next, later, wall)
     end
   end
 
-  defp in_daylight?(naive, dst_start, std_start) do
-    if NaiveDateTime.compare(dst_start, std_start) == :lt do
-      # Northern hemisphere: DST runs from spring (dst_start) to autumn (std_start)
-      after_or_eq?(naive, dst_start) and before?(naive, std_start)
-    else
-      # Southern hemisphere: the DST window wraps across the new year
-      after_or_eq?(naive, dst_start) or before?(naive, std_start)
-    end
+  # The changes of the clock that decide the offset at `naive`, on either side of
+  # it, in order: each the instant, in seconds, and the offset from there on.
+  defp offsets_around(zone, naive) do
+    changes = changes(zone.parts, naive.year, &in_force?/3)
+    before = seconds(naive) - @day
+
+    if Enum.any?(changes, fn {onset, _offset} -> onset <= before end),
+      do: changes,
+      else: changes(zone.parts, naive.year, fn _part, _onset, _at -> true end)
   end
 
-  defp after_or_eq?(a, b), do: NaiveDateTime.compare(a, b) != :lt
-  defp before?(a, b), do: NaiveDateTime.compare(a, b) == :lt
-
-  defp onset(%{month: month, ordinal: ordinal, weekday: weekday, time: {h, m, s}}, year) do
-    with {:ok, date} <- nth_weekday_date(year, month, weekday, ordinal),
-         {:ok, time} <- Time.new(h, m, s),
-         {:ok, naive} <- NaiveDateTime.new(date, time) do
-      naive
-    else
-      _invalid -> nil
-    end
+  defp changes(parts, year, in_force?) do
+    parts
+    |> Enum.flat_map(fn part ->
+      for onset <- onsets(part, year),
+          at = seconds(onset) - part.from,
+          in_force?.(part, onset, at),
+          do: {at, part.to}
+    end)
+    |> Enum.sort()
   end
 
-  defp nth_weekday_date(year, month, weekday, -1) do
-    with {:ok, first} <- Date.new(year, month, 1) do
-      last_day = Date.days_in_month(first)
-      {:ok, last} = Date.new(year, month, last_day)
-      offset = Integer.mod(Date.day_of_week(last) - weekday, 7)
-      Date.new(year, month, last_day - offset)
-    end
+  # The years around `year`, and the last of a rule that ended before them.
+  defp onsets(%{rule: nil, dates: dates}, _year), do: dates
+
+  defp onsets(%{until: until} = part, year) do
+    years =
+      if until && until.year < year,
+        do: [until.year - 1, until.year],
+        else: [year - 1, year, year + 1]
+
+    for(year <- years, onset = onset(part, year), do: onset) ++ part.dates
   end
 
-  defp nth_weekday_date(year, month, weekday, ordinal) when ordinal >= 1 do
-    with {:ok, first} <- Date.new(year, month, 1) do
+  defp in_force?(part, onset, at) do
+    NaiveDateTime.compare(onset, part.first) != :lt and
+      (is_nil(part.until) or at <= part.until |> DateTime.to_gregorian_seconds() |> elem(0))
+  end
+
+  defp onset(%{rule: rule, first: first}, year) do
+    with {:ok, date} <- date_in(rule, year),
+         do: NaiveDateTime.new!(date, NaiveDateTime.to_time(first))
+  end
+
+  defp date_in({:day, month, day}, year), do: valid_date(year, month, day)
+
+  defp date_in({:among, month, days, weekday}, year) do
+    days
+    |> Enum.sort()
+    |> Enum.find_value(fn day ->
+      with {:ok, date} <- valid_date(year, month, day),
+           true <- Date.day_of_week(date) == weekday,
+           do: {:ok, date},
+           else: (_other_day -> nil)
+    end)
+  end
+
+  defp date_in({:nth, month, ordinal, weekday}, year) when ordinal > 0 do
+    with {:ok, first} <- valid_date(year, month, 1) do
       offset = Integer.mod(weekday - Date.day_of_week(first), 7)
-      Date.new(year, month, 1 + offset + (ordinal - 1) * 7)
+      valid_date(year, month, 1 + offset + (ordinal - 1) * 7)
     end
   end
 
-  defp nth_weekday_date(_year, _month, _weekday, _ordinal), do: :error
+  defp date_in({:nth, month, ordinal, weekday}, year) do
+    with {:ok, first} <- valid_date(year, month, 1) do
+      last = Date.end_of_month(first)
+      offset = Integer.mod(Date.day_of_week(last) - weekday, 7)
+      valid_date(year, month, last.day - offset + (ordinal + 1) * 7)
+    end
+  end
 
-  # --- block parsing ---------------------------------------------------------
+  defp valid_date(year, month, day) do
+    case Date.new(year, month, day) do
+      {:ok, date} -> {:ok, date}
+      {:error, _reason} -> nil
+    end
+  end
 
-  defp parse_block(body) do
-    with tzid when is_binary(tzid) <- extract_tzid(body),
-         %{} = standard <- parse_sub(body, "STANDARD") do
-      [{tzid, %__MODULE__{standard: standard, daylight: parse_sub(body, "DAYLIGHT")}}]
+  defp seconds(naive), do: naive |> NaiveDateTime.to_gregorian_seconds() |> elem(0)
+
+  # --- Reading a definition ---
+
+  defp parse_zone(body) do
+    parts =
+      ~r/BEGIN:(STANDARD|DAYLIGHT)\r?\n(.*?)\r?\nEND:\1/s
+      |> Regex.scan(body)
+      |> Enum.map(fn [_match, kind, lines] ->
+        {kind, lines |> String.split(["\r\n", "\n"], trim: true) |> parse_part()}
+      end)
+
+    with tzid when is_binary(tzid) <- tzid(body),
+         offset when is_integer(offset) <- standard_offset(parts) do
+      [{tzid, zone(offset, Enum.map(parts, &elem(&1, 1)))}]
     else
       _unusable -> []
     end
   end
 
-  # A `TEXT` value, so a long name may be folded and its commas escaped.
-  defp extract_tzid(body) do
-    case Regex.run(~r/^TZID:(.+?)\r?$/m, String.replace(body, @folds, "")) do
+  defp standard_offset(parts) do
+    offsets = for {kind, %{to: to}} when is_integer(to) <- parts, do: {kind, to}
+
+    case List.keyfind(offsets, "STANDARD", 0) || List.first(offsets) do
+      {_kind, offset} -> offset
+      nil -> nil
+    end
+  end
+
+  # When parts of one offset come into force makes no difference.
+  defp zone(standard, parts) do
+    cond do
+      Enum.all?(parts, &(&1.to == standard)) ->
+        %__MODULE__{standard: standard, parts: []}
+
+      Enum.all?(parts, & &1.readable?) and few_changes?(parts) ->
+        %__MODULE__{standard: standard, parts: parts}
+
+      true ->
+        %__MODULE__{standard: standard, parts: [], readable?: false}
+    end
+  end
+
+  defp few_changes?(parts),
+    do: Enum.sum_by(parts, &(1 + length(&1.dates))) <= @max_changes
+
+  # A `TEXT` value, so its commas are escaped.
+  defp tzid(body) do
+    case Regex.run(~r/^TZID:(.+?)\r?$/m, body) do
       [_match, raw] -> raw |> ContentLines.unescape() |> Timezones.sanitize()
       _none -> nil
     end
   end
 
-  defp parse_sub(body, kind) do
-    with [_match, sub] <- Regex.run(~r/BEGIN:#{kind}\r?\n(.*?)\r?\nEND:#{kind}/s, body),
-         offset when is_integer(offset) <- parse_offset(sub) do
-      %{offset: offset, transition: parse_transition(sub)}
+  defp parse_part(lines) do
+    to = offset(value(lines, "TZOFFSETTO"))
+    rule = value(lines, "RRULE")
+    first = local_time(value(lines, "DTSTART")) || (rule && @always)
+    dates = listed(lines)
+    yearly = rule && first && yearly(rule, first)
+
+    %{
+      to: to,
+      from: offset(value(lines, "TZOFFSETFROM")) || to,
+      first: first,
+      rule: yearly && elem(yearly, 0),
+      until: yearly && elem(yearly, 1),
+      dates: if(yearly, do: dates, else: [first | dates]),
+      readable?:
+        is_integer(to) and first != nil and (rule == nil or yearly != nil) and
+          nil not in dates
+    }
+  end
+
+  # Of a rule only the day of the year it names is followed, and when it ends.
+  defp yearly(value, first) do
+    with {:ok, %RRule{freq: :yearly, interval: 1, count: nil, other: []} = rule} <-
+           RRule.parse(value),
+         {:ok, day} <- day_of_year(rule, first) do
+      {day, RRule.until_instant(rule, "Etc/UTC")}
     else
-      _missing -> nil
+      _unreadable -> nil
     end
   end
 
-  defp parse_offset(sub) do
-    case Regex.run(~r/^TZOFFSETTO:([+-])(\d{2})(\d{2})(\d{2})?\r?$/m, sub) do
-      [_match, sign, hh, mm | rest] ->
-        seconds =
-          String.to_integer(hh) * 3600 + String.to_integer(mm) * 60 + trailing_seconds(rest)
+  defp day_of_year(%RRule{by_month: by_month} = rule, first) when by_month in [nil, []],
+    do: if(rule.by_day, do: :error, else: day_of_year(%{rule | by_month: [first.month]}, first))
 
-        if sign == "-", do: -seconds, else: seconds
+  defp day_of_year(%RRule{by_month: [month]} = rule, first) do
+    case {rule.by_day, rule.by_month_day, rule.by_set_pos} do
+      {nil, nil, nil} -> {:ok, {:day, month, first.day}}
+      {nil, [day], nil} when day > 0 -> {:ok, {:day, month, day}}
+      {[{nil, weekday}], nil, [ordinal]} -> nth(month, ordinal, weekday)
+      {[{nil, weekday}], [_day | _days] = days, nil} -> {:ok, {:among, month, days, weekday}}
+      {[{ordinal, weekday}], nil, nil} when is_integer(ordinal) -> nth(month, ordinal, weekday)
+      _several_days -> :error
+    end
+  end
 
-      _none ->
+  defp day_of_year(_several_months, _first), do: :error
+
+  defp nth(month, ordinal, weekday) when ordinal in [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5],
+    do: {:ok, {:nth, month, ordinal, weekday}}
+
+  defp nth(_month, _ordinal, _weekday), do: :error
+
+  defp value(lines, name) do
+    with line when is_binary(line) <- ContentLines.find(name, lines),
+         do: line |> ContentLines.split_value() |> elem(1) |> String.trim()
+  end
+
+  # A date that cannot be read is nil. A period is placed by its start.
+  defp listed(lines) do
+    for line <- lines,
+        ContentLines.property_name(line) == "RDATE",
+        value <- line |> ContentLines.split_value() |> elem(1) |> String.split(",", trim: true),
+        do: value |> String.split("/") |> hd() |> String.trim() |> local_time()
+  end
+
+  defp local_time(nil), do: nil
+
+  defp local_time(value) do
+    case ICal.parse_ical_datetime(value) do
+      {:ok, %NaiveDateTime{} = naive} -> naive
+      {:ok, %Date{} = date} -> NaiveDateTime.new!(date, ~T[00:00:00])
+      {:error, _reason} -> nil
+    end
+  end
+
+  defp offset(nil), do: nil
+
+  defp offset(value) do
+    case Regex.run(~r/^([+-])(\d{2})(\d{2})(\d{2})?$/, value) do
+      [_match, sign, hours, minutes | rest] ->
+        [hours, minutes, seconds] =
+          Enum.map([hours, minutes, List.first(rest, "0")], &String.to_integer/1)
+
+        total = hours * 3600 + minutes * 60 + seconds
+        if sign == "-", do: -total, else: total
+
+      _unreadable ->
         nil
-    end
-  end
-
-  defp trailing_seconds([ss]) when ss != "", do: String.to_integer(ss)
-  defp trailing_seconds(_none), do: 0
-
-  defp parse_transition(sub) do
-    with [_match, rrule] <- Regex.run(~r/^RRULE:(.+?)\r?$/m, sub),
-         {:ok, %RRule{by_month: [month | _more], by_day: [{ordinal, weekday}]}}
-         when is_integer(ordinal) <- RRule.parse(rrule) do
-      %{month: month, ordinal: ordinal, weekday: weekday, time: dtstart_time(sub)}
-    else
-      _no_rule -> nil
-    end
-  end
-
-  defp dtstart_time(sub) do
-    case Regex.run(~r/^DTSTART:\d{8}T(\d{2})(\d{2})(\d{2})/m, sub) do
-      [_match, h, m, s] -> {String.to_integer(h), String.to_integer(m), String.to_integer(s)}
-      _none -> {0, 0, 0}
     end
   end
 end
