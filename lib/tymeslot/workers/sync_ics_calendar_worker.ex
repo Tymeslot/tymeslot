@@ -74,6 +74,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   @integration_gone "Integration not found"
   @blocked_url "Subscription URL blocked by SSRF protection"
   @too_large "Calendar feed holds more than Tymeslot can process at once"
+  @took_too_long "Reading the calendar feed took longer than it may"
   @transient "Calendar feed unavailable; the next scheduled sweep will retry"
 
   @busy_snooze_seconds 60
@@ -86,7 +87,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@integration_gone, @blocked_url, @too_large, @transient] or
+      reason in [@integration_gone, @blocked_url, @too_large, @took_too_long, @transient] or
         reason == ReauthHandling.discard_reason()
 
   @impl Oban.Worker
@@ -132,6 +133,10 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
       {:error, :too_large} ->
         record_failure(integration, :too_large)
         {:discard, @too_large}
+
+      {:error, :took_too_long} ->
+        record_failure(integration, :took_too_long)
+        {:discard, @took_too_long}
 
       {:error, reason} ->
         record_failure(integration, reason)

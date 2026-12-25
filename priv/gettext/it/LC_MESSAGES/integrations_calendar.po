@@ -945,3 +945,8 @@ msgid "Calendar feed reached: 1 event found."
 msgid_plural "Calendar feed reached: %{count} events found."
 msgstr[0] "Feed del calendario raggiunto: 1 evento trovato."
 msgstr[1] "Feed del calendario raggiunto: %{count} eventi trovati."
+
+#: lib/tymeslot/integrations/calendar/ics/feed.ex
+#, elixir-autogen, elixir-format
+msgid "Reading that calendar feed took too long, so Tymeslot stopped. It will try again on the next sync. If this keeps happening, subscribe to a calendar with fewer events."
+msgstr "La lettura di questo feed di calendario ha richiesto troppo tempo, quindi Tymeslot l'ha interrotta. Riproverà alla prossima sincronizzazione. Se il problema persiste, abbonati a un calendario con meno eventi."

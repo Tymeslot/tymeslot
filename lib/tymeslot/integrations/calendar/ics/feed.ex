@@ -208,11 +208,15 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   translated, and an exception's own text is not written for the owner (the
   worker logs it). That is why the status is left out here while
   `error_message/1` names it for the connect form, which shows it at once.
-  A rescued exception and the guarded empty-feed refusal are outside the
-  fetch vocabulary, so each gets a sentence of its own.
+  A rescued exception, the guarded empty-feed refusal and a run stopped at its
+  time limit are outside the fetch vocabulary, so each gets a sentence of its own.
   """
-  @spec sync_error_message(error() | :empty_feed_with_populated_cache | Exception.t()) ::
-          String.t()
+  @spec sync_error_message(
+          error()
+          | :empty_feed_with_populated_cache
+          | :took_too_long
+          | Exception.t()
+        ) :: String.t()
   def sync_error_message(exception) when is_exception(exception) do
     dgettext_noop(
       "integrations_calendar",
@@ -227,6 +231,13 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
     dgettext_noop(
       "integrations_calendar",
       "The calendar feed came back empty, but the cache still holds previously synced events. Keeping the cache in place and retrying rather than emptying your diary."
+    )
+  end
+
+  def sync_error_message(:took_too_long) do
+    dgettext_noop(
+      "integrations_calendar",
+      "Reading that calendar feed took too long, so Tymeslot stopped. It will try again on the next sync. If this keeps happening, subscribe to a calendar with fewer events."
     )
   end
 

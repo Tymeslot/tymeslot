@@ -76,6 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.SyncErrorMessagesTest do
     {:transport, :econnrefused},
     {:blocked, :private_ip},
     :empty_feed_with_populated_cache,
+    :took_too_long,
     %RuntimeError{message: "boom"}
   ]
 

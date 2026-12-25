@@ -80,8 +80,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   Returns `:ok`, or `{:error, reason}`: `:unauthorised` for a feed URL the
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
-  populated cache, `:too_large` for one that would take more memory or time, or
-  make more events, than a feed may, `:busy` for a large one whose turn to be read
+  populated cache, `:too_large` for one that would take more memory, or make more
+  events, than a feed may, `:took_too_long` for a run stopped at its time limit, `:busy` for a large one whose turn to be read
   did not come (`LargeReads`), or a fetch or write failure. Nothing is recorded
   against the integration on a failure: what a failure means is the caller's.
   """
@@ -102,7 +102,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
           reason: limit
         )
 
-        {:error, :too_large}
+        {:error, if(limit == :timeout, do: :took_too_long, else: :too_large)}
     end
   end
 
