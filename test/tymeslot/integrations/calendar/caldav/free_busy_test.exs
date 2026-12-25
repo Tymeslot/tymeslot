@@ -4,6 +4,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyTest do
   @moduletag :calendar
 
   alias Tymeslot.Integrations.Calendar.CalDAV.FreeBusy
+  alias Tymeslot.Test.LogCapture
 
   @path "/calendars/colleague/availability/"
 
@@ -78,6 +79,34 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyTest do
              ]
     end
 
+    test "takes any type but FREE for busy, in quotes or not" do
+      body =
+        vfreebusy([
+          "FREEBUSY;FBTYPE=X-TRAVEL:20260810T090000Z/PT1H",
+          ~s(FREEBUSY;FBTYPE="BUSY":20260810T110000Z/PT1H),
+          ~s(FREEBUSY;FBTYPE="X-AT:HOME":20260810T130000Z/PT1H),
+          ~s(FREEBUSY;FBTYPE="FREE":20260810T150000Z/PT1H),
+          "FREEBUSY;FBTYPE= free :20260810T170000Z/PT1H"
+        ])
+
+      assert Enum.map(intervals(body), &elem(&1, 0)) == [
+               ~U[2026-08-10 09:00:00Z],
+               ~U[2026-08-10 11:00:00Z],
+               ~U[2026-08-10 13:00:00Z]
+             ]
+    end
+
+    test "reads a duration written with a plus sign" do
+      assert intervals(vfreebusy(["FREEBUSY:20260810T090000Z/+PT1H"])) ==
+               [{~U[2026-08-10 09:00:00Z], ~U[2026-08-10 10:00:00Z]}]
+    end
+
+    test "reads an answer written in lower case" do
+      body = "begin:vcalendar\r\nbegin:vfreebusy\r\nfreebusy:20260810T090000Z/PT1H\r\n"
+
+      assert intervals(body) == [{~U[2026-08-10 09:00:00Z], ~U[2026-08-10 10:00:00Z]}]
+    end
+
     test "reads a line folded across two" do
       body = vfreebusy(["FREEBUSY;FBTYPE=BUSY:20260810T090000Z/20260810T1", " 00000Z"])
 
@@ -88,6 +117,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.FreeBusyTest do
       body = vfreebusy(["FREEBUSY:20260810T090000/PT1H,nonsense,20260810T110000Z/PT1H"])
 
       assert intervals(body) == [{~U[2026-08-10 11:00:00Z], ~U[2026-08-10 12:00:00Z]}]
+    end
+
+    test "logs how many periods it could not read, and not when they are" do
+      LogCapture.attach(scope: :test)
+
+      {:ok, _events} =
+        FreeBusy.parse(
+          vfreebusy([
+            "FREEBUSY:20260810T090000/PT1H,20260810T100000Z/-PT1H",
+            "FREEBUSY;FBTYPE=FREE:nonsense"
+          ]),
+          @path
+        )
+
+      assert [entry] = LogCapture.drain()
+      assert entry.meta.count == 2
+      refute LogCapture.dump(entry) =~ "20260810"
     end
 
     test "keeps two periods that start together apart" do
