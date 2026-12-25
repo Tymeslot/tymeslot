@@ -21,9 +21,14 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
+  alias Plug.Conn
+  alias Req.Test, as: ReqTest
   alias Tymeslot.Bookings.Cancel
+  alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Meetings.ExternalDeletion
   alias Tymeslot.Meetings.Workers.ExternalDeletionWorker
+  alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
 
@@ -124,6 +129,47 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
     end
   end
 
+  describe "a booking whose event's delete was queued" do
+    setup do
+      with_scoped_config(:tymeslot, :http_client_module, Tymeslot.Infrastructure.HTTPClient)
+      with_scoped_config(:tymeslot, :req_test_plug, {Req.Test, :tymeslot_http})
+
+      integration = integration(3)
+      meeting = booking(integration, path1())
+      assert :ok = QueueWiring.tag(meeting, :delete, %{cancels_booking: true})
+      %{integration: integration, meeting: meeting}
+    end
+
+    test "is cancelled by the next sync when its deletion could not be recorded", ctx do
+      serve_delete(204)
+
+      replacing(ExternalDeletion, :record, fn _meeting -> raise "no connection" end, fn ->
+        assert {:snooze, _wait} = sync(ctx.integration)
+      end)
+
+      assert_kept(ctx.meeting, path1())
+      assert booking_uid() in cached_uids(ctx.integration)
+
+      serve_delete(404)
+      assert :ok = sync(ctx.integration)
+
+      assert_cancelled(ctx.meeting)
+      refute booking_uid() in cached_uids(ctx.integration)
+    end
+
+    test "is cancelled later when its cancellation is cut short", ctx do
+      serve_delete(204)
+
+      failing(fn _meeting -> exit(:stopped) end, fn ->
+        assert_raise Oban.CrashError, fn -> sync(ctx.integration) end
+      end)
+
+      assert_standing(ctx.meeting)
+      assert :ok = run_queued(ctx.meeting)
+      assert_cancelled(ctx.meeting)
+    end
+  end
+
   describe "a booking known by its provider's id" do
     setup do
       integration = insert(:calendar_integration, provider: "google")
@@ -211,6 +257,16 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
       assert_cancelled(ctx.meeting)
       refute_enqueued(worker: ExternalDeletionWorker)
     end
+  end
+
+  # The account without the booking's event, answering its DELETE with `status`.
+  defp serve_delete(status) do
+    account = account(%{})
+
+    ReqTest.stub(:tymeslot_http, fn
+      %{method: "DELETE"} = conn -> Conn.send_resp(conn, status, "")
+      conn -> CalDAVAccountStub.serve(conn, account)
+    end)
   end
 
   defp report_deleted(%{integration: integration}),

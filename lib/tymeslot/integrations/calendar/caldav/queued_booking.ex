@@ -73,8 +73,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   booking, since the delete was queued is refused as it is in the calendar grid
   (`PackageDates.check_can_cancel/2`), with nothing sent.
 
-  A cancellation that fails is not an error here, since the event is gone; it is
-  tried again later (`Tymeslot.Meetings.ExternalDeletion`).
+  A deletion that could not be recorded on the booking is an error, though the
+  event is gone: `row` is all that says the booking is to be cancelled, so it
+  has to be replayed, and then finds no event. Once recorded, a cancellation that
+  fails is not one: it is tried again later
+  (`Tymeslot.Meetings.ExternalDeletion`).
   Makes requests and announces the cancellation, so never to be called inside a
   transaction.
   """
@@ -121,18 +124,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   end
 
   defp cancel(row, meeting) do
-    with {:ok, %MeetingSchema{} = recorded} <- record_deletion(row, meeting),
-         do: ExternalCalendar.cancel_recorded_deletion(recorded)
-
-    :ok
-  rescue
-    error ->
-      ErrorTracking.report_error(error, __STACKTRACE__, %{
-        calendar_integration_id: row.calendar_integration_id,
-        uid: row.uid
-      })
-
+    with {:ok, recorded} <- record_deletion(row, meeting) do
+      if recorded, do: ExternalCalendar.cancel_recorded_deletion(recorded)
       :ok
+    end
   end
 
   # The delete took a while, in which the booking may have been moved. A move
@@ -148,5 +143,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
         _moved_or_gone -> nil
       end
     end)
+  rescue
+    error ->
+      ErrorTracking.report_error(error, __STACKTRACE__, %{
+        calendar_integration_id: row.calendar_integration_id,
+        uid: row.uid
+      })
+
+      {:error, :cancellation_not_recorded}
   end
 end
