@@ -139,25 +139,24 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
     outcomes = attendees ++ guests
     metadata = [meeting_id: meeting.id]
 
-    result =
-      DeliveryOutcome.combine("end change", metadata, [
-        DeliveryOutcome.from_results("end change", metadata, failures(attendees)),
-        DeliveryOutcome.from_guest_results("guest end change", metadata, failures(guests))
-      ])
+    attendees_result = DeliveryOutcome.from_results("end change", metadata, failures(attendees))
+
+    guests_result =
+      DeliveryOutcome.from_guest_results("guest end change", metadata, failures(guests))
 
     cond do
       outcomes == [] ->
         {:discard, @nothing_to_tell}
 
-      not (result == :ok or match?({:error, {:guest_emails_failed, _count}}, result)) ->
-        result
+      attendees_result != :ok ->
+        DeliveryOutcome.combine("end change", metadata, [attendees_result, guests_result])
 
       Enum.any?(outcomes, &match?({:sent, _who, _told}, &1)) ->
         told_host = notify_host(meeting, outcomes, host_from, job_id)
-        DeliveryOutcome.combine("end change", metadata, [told_host, result])
+        DeliveryOutcome.combine("end change", metadata, [told_host, guests_result])
 
-      result != :ok ->
-        result
+      guests_result != :ok ->
+        guests_result
 
       true ->
         Logger.warning("End change reached no attendee; the host is not told it did",
@@ -286,7 +285,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   # that the end a reached seat knew. A group meeting, or one the host
   # manages, has no booker seat, so its record is moved on here, once the
   # host's notice has gone out or been refused for good: before that, a retry
-  # could find it already moved.
+  # could find it already moved. A record that no longer holds the end the
+  # host's notice replaced was moved on by an earlier run, and stays: the end
+  # may have changed again since, which a job of its own tells the host.
   defp notify_host(meeting, outcomes, host_from, job_id) do
     reached = for {:sent, who, _known_end} <- outcomes, do: who
 
@@ -310,8 +311,9 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
         DeliveryOutcome.from_error(reason, "End change notice to the host failed")
 
       _sent_or_rejected ->
-        if MeetingSchema.group?(meeting) or HostManaged.managed?(meeting),
-          do: MeetingCalendarQueries.put_notified_end(meeting.id, meeting.end_time)
+        if meeting.notified_end_time == host_from and
+             (MeetingSchema.group?(meeting) or HostManaged.managed?(meeting)),
+           do: MeetingCalendarQueries.put_notified_end(meeting.id, meeting.end_time)
 
         :ok
     end
