@@ -11,7 +11,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.DisplayHelpers
-  alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
+  alias Tymeslot.Integrations.Calendar.SyncNotice
   alias Tymeslot.Integrations.Calendar.SystemPause
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
@@ -94,7 +94,7 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
   # its calendars, and says so itself.
   defp left_out_notice(%{is_active: true, needs_reauth: false} = integration) do
     if not SystemPause.paused?(integration),
-      do: integration |> UncachedCalendars.left_out() |> left_out_text()
+      do: integration |> SyncNotice.left_out_calendars() |> left_out_text()
   end
 
   defp left_out_notice(_integration), do: nil

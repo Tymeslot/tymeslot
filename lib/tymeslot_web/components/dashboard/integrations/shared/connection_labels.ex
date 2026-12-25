@@ -8,10 +8,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   alike.
   """
 
-  alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
-  alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
-  alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors, as: ExchangeSyncErrors
-  alias Tymeslot.Integrations.Calendar.UnreadEvents
+  alias Tymeslot.Integrations.Calendar.SyncNotice
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.StoredReason
 
@@ -39,28 +36,16 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   The failure is shown only once `HealthCheck.attention_status/2` calls the
   connection `:unhealthy` (a streak of failed syncs), not after a single one,
   and a successful sync clears it. A sync that completed with something to tell
-  the owner leaves a notice there, shown however healthy the connection is:
-  another person's mailbox that could not be read
-  (`DelegatedMailboxes.mailbox_notice?/1`), a CalDAV calendar the server
-  refuses (`CalDAV.Errors.refused_calendar_notice?/1`), days Exchange will not
-  list in full (`Exchange.SyncErrors.items_unlisted_notice?/1`), or events
-  that could not be read (`UnreadEvents.notice?/1`). Every
-  calendar sync writer stores a fixed msgid (some with the name of what it is
+  the owner leaves a notice there (`SyncNotice.completed_sync?/1`), shown however
+  healthy the connection is. Every calendar sync writer stores a fixed msgid (some with the name of what it is
   about beside it), so it is translated here like a reconnection reason.
   """
   @spec calendar_notice(map(), map() | nil) :: String.t() | nil
   def calendar_notice(integration, health_state) do
     reconnect_reason(integration) ||
       if HealthCheck.attention_status(integration, health_state) == :unhealthy or
-           completed_sync_notice?(Map.get(integration, :sync_error)),
+           SyncNotice.completed_sync?(Map.get(integration, :sync_error)),
          do: stored_reason(integration)
-  end
-
-  defp completed_sync_notice?(sync_error) do
-    DelegatedMailboxes.mailbox_notice?(sync_error) or
-      CalDAVErrors.refused_calendar_notice?(sync_error) or
-      ExchangeSyncErrors.items_unlisted_notice?(sync_error) or
-      UnreadEvents.notice?(sync_error)
   end
 
   defp stored_reason(%{sync_error: reason}) when is_binary(reason) do
