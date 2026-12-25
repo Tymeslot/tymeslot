@@ -5,7 +5,8 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   an end before the start, replaced by the default length), and the series it
   shows only on some of their dates (a repeat rule Tymeslot does not follow),
   and raises one `:invalid_calendar_event` operator alert per integration for
-  the run. Where the host has to hear of it too,
+  the run. Nothing about it is urgent for the operator, so the alert is one for
+  the daily digest. Where the host has to hear of it too,
   `Tymeslot.Integrations.Calendar.UnreadEvents` records it here and there.
 
   Alerting once per bad event from inside the normalise loop would make a feed
@@ -45,8 +46,8 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   the most common reason in the run, ties broken by the alphabetically first so the dedup key stays stable
   across runs; `reasons` lists all distinct reasons. The dedup key is
   provider, integration and that most common reason, so a feed that keeps
-  producing the same bad events alerts once per window, while a new failure
-  mode on the same integration alerts again.
+  producing the same bad events makes one entry of the digest, while a new
+  failure mode on the same integration makes another.
   """
 
   alias Tymeslot.Infrastructure.AdminAlerts

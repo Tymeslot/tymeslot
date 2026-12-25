@@ -1,14 +1,18 @@
 defmodule Tymeslot.Integrations.Calendar.UnreadEventsTest do
   use Tymeslot.DataCase, async: true
+  use Oban.Testing, repo: Tymeslot.Repo
 
   @moduletag :calendar
   @moduletag :integrations
 
   import Tymeslot.AdminAlertsCaptureHelpers
+  import Tymeslot.ConfigTestHelpers
 
+  alias Tymeslot.AdminAlertDelivery.DigestEntrySchema
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
   alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.StoredReason
+  alias Tymeslot.Workers.EmailWorker
 
   @work "/calendars/host/work/"
   @team "/calendars/host/team/"
@@ -143,12 +147,14 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEventsTest do
     assert UnreadEvents.verdict(integration) == :ok
   end
 
-  test "the operator hears of every one, past and free events too", %{integration: integration} do
+  test "the operator hears of every one still to come, free events too", %{
+    integration: integration
+  } do
     InvalidEventReport.collect(fn ->
       sync(integration, [
         %{},
         %{uid: "past", end_time: ~U[2020-01-01 09:00:00Z]},
-        %{summary: "No UID", start_time: ~U[2020-01-01 09:00:00Z]},
+        %{summary: "No UID", start_time: DateTime.add(DateTime.utc_now(), 7, :day)},
         %{uid: "no-start", transparency: "transparent"}
       ])
 
@@ -161,15 +167,35 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEventsTest do
     end)
 
     assert_received {:send_alert, :invalid_calendar_event, payload}
-    assert payload.count == 4
+    assert payload.count == 3
     assert payload.partial == 1
 
     assert payload.summary ==
-             "4 invalid caldav calendar event(s) skipped, 1 shown on only some of their dates"
+             "3 invalid caldav calendar event(s) skipped, 1 shown on only some of their dates"
 
     assert payload.sample_events =~ "rota (unsupported recurrence rule)"
+    refute payload.sample_events =~ "past"
     assert payload.reasons =~ "missing UID"
     assert payload.reasons =~ "no readable calendar data"
+  end
+
+  test "the operator reads of them in the daily digest, and not of events that are over", %{
+    integration: integration
+  } do
+    with_scoped_config(:tymeslot,
+      admin_alerts_impl: Tymeslot.AdminAlertDelivery.EmailNotifier,
+      admin_alerts_enabled: true,
+      admin_alert_email: "ops@example.com"
+    )
+
+    collect = fn events -> InvalidEventReport.collect(fn -> sync(integration, events) end) end
+
+    collect.([%{uid: "past", end_time: ~U[2020-01-01 09:00:00Z]}])
+    assert Repo.all(DigestEntrySchema) == []
+
+    collect.([%{uid: "to come"}])
+    assert [%{alert_type: "invalid_calendar_event"}] = Repo.all(DigestEntrySchema)
+    assert all_enqueued(worker: EmailWorker) == []
   end
 
   test "recognises its own notices" do

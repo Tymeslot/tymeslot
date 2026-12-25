@@ -4,9 +4,12 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
   (`skipped/4`), or some of the dates of a series (`partly_read/4`). Visitors
   can book the time such an event takes, so two people are told:
 
-    * the operator, through `InvalidEventReport`, which counts every one;
+    * the operator, through `InvalidEventReport`;
     * the host, by a notice on the calendar's card (`verdict/1`), for an event
-      that would have blocked a time still to come.
+      that would have blocked its time.
+
+  Neither is told of an event that is over: a calendar keeps its past for
+  years, and nothing is left to book over it.
 
   One such event does not close a host's booking page, nor block time at a
   guess: it may stay in the calendar for years. The host is the one who can
@@ -60,11 +63,17 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
   defp unparsed_reason(event) when event == %{}, do: "no readable calendar data"
   defp unparsed_reason(event), do: ICalParser.skip_reason(event)
 
-  @doc "Records `event`, as `ICalParser` reads one, as skipped for `reason`."
+  @doc """
+  Records `event`, as `ICalParser` reads one, as skipped for `reason`, unless
+  it is over.
+  """
   @spec skipped(atom(), %{calendar_integration_id: term()}, map(), term()) :: :ok
   def skipped(provider, context, event, reason) do
-    InvalidEventReport.record(provider, context, event[:uid], reason)
-    if not over?(event), do: note(event)
+    if not over?(event) do
+      InvalidEventReport.record(provider, context, event[:uid], reason)
+      note(event)
+    end
+
     :ok
   end
 
