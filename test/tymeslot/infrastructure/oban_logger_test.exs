@@ -13,6 +13,13 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
   alias Tymeslot.Infrastructure.ObanLogger
   alias Tymeslot.Test.LogCapture
 
+  defmodule CrashingPlugin do
+    @moduledoc false
+
+    @spec format_logger_output(Config.t(), map()) :: no_return()
+    def format_logger_output(_conf, _metadata), do: raise("no output for jane.doe@example.com")
+  end
+
   # Runs job:start in a fresh process, as Oban does, and returns the user_id
   # it left in Logger metadata and in the ErrorTracker context.
   defp start_context(job) do
@@ -342,6 +349,13 @@ defmodule Tymeslot.Infrastructure.ObanLoggerTest do
       assert [stopped, crashed] = drain_plugin_events()
       assert report(stopped).error == "** (RuntimeError) row j***@example.com"
       assert report(crashed).error == "** (RuntimeError) row j***@example.com"
+    end
+
+    test "masks the address quoted by a crash of the handler itself" do
+      plugin_event(:stop, %{plugin: CrashingPlugin})
+
+      assert %{meta: %{error: error}} = LogCapture.await_log("ObanLogger handler failed")
+      assert error == "no output for j***@example.com"
     end
 
     test "logs nothing for a clean run of a plugin with no output to report" do

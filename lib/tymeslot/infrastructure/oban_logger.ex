@@ -104,7 +104,7 @@ defmodule Tymeslot.Infrastructure.ObanLogger do
   defp log_handler_failure(category, exception) do
     Logger.error("ObanLogger handler failed",
       event_category: category,
-      error: Exception.message(exception)
+      error: LogFormat.text(Exception.message(exception))
     )
 
     :ok
