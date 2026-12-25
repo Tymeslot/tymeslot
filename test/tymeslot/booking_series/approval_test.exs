@@ -403,6 +403,25 @@ defmodule Tymeslot.BookingSeries.ApprovalTest do
     assert Enum.sort(args["occurrence_ids"]) == meetings() |> Enum.map(& &1.id) |> Enum.sort()
   end
 
+  test "a series stays held when its booker's withdrawal could tell nobody" do
+    %{series: series} = book_three()
+    refused = JobRefusal.action("send_series_cancellation")
+
+    JobRefusal.with_refused_inserts(refused, :unavailable, fn ->
+      assert {:error, :unavailable} =
+               BookingSeries.cancel_remaining(series, caller: :attendee, expect: :withdraw)
+    end)
+
+    assert statuses() == [:awaiting_approval, :awaiting_approval, :awaiting_approval]
+    assert [_still_due] = expiry_jobs()
+
+    assert {:ok, _withdrawn} =
+             BookingSeries.cancel_remaining(series, caller: :attendee, expect: :withdraw)
+
+    assert statuses() == [:cancelled, :cancelled, :cancelled]
+    assert [_told_once] = email_jobs("send_series_cancellation")
+  end
+
   test "an external calendar delete of one member withdraws the whole series" do
     book_three()
     [first, _second, _third] = meetings()

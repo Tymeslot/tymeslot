@@ -26,6 +26,7 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
   alias Tymeslot.Bookings.Cancel
   alias Tymeslot.Integrations.Calendar.CalDAV.QueueWiring
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Meetings.Approval
   alias Tymeslot.Meetings.ExternalDeletion
   alias Tymeslot.Meetings.Workers.ExternalDeletionWorker
   alias Tymeslot.Notifications.Events
@@ -294,6 +295,74 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
 
       assert_cancelled(ctx.meeting)
       refute_enqueued(worker: ExternalDeletionWorker)
+    end
+  end
+
+  describe "a session of a series awaiting approval" do
+    setup do
+      integration = insert(:calendar_integration, provider: "google")
+      series = insert(:booking_series, organizer_user: integration.user, occurrences_count: 3)
+      first_start = DateTime.add(DateTime.utc_now(:second), 7, :day)
+      requested_at = DateTime.utc_now(:second)
+
+      sessions =
+        for {event, position} <- Enum.with_index(["booked", "second", "third"], 1) do
+          start_time = DateTime.add(first_start, 7 * (position - 1), :day)
+
+          insert(:meeting,
+            series_id: series.id,
+            series_position: position,
+            organizer_user_id: integration.user_id,
+            calendar_integration_id: integration.id,
+            provider_event_id: event,
+            start_time: start_time,
+            end_time: DateTime.add(start_time, 1, :hour),
+            status: :awaiting_approval,
+            approval_requested_at: requested_at,
+            approval_deadline_at: DateTime.add(requested_at, 1, :day)
+          )
+        end
+
+      %{integration: integration, series: series, sessions: sessions, meeting: hd(sessions)}
+    end
+
+    test "has everyone told of the whole series though the process stops", ctx do
+      stop = fn _session -> exit(:stopped) end
+
+      replacing(Approval, :clear_released_request, stop, fn ->
+        assert catch_exit(report_deleted(ctx)) == :stopped
+      end)
+
+      assert_series_cancelled(ctx)
+      assert :ok = run_queued(ctx.meeting)
+      assert_series_cancelled(ctx)
+    end
+
+    test "is withdrawn with it later when nobody could be told", ctx do
+      JobRefusal.with_refused_inserts(
+        JobRefusal.action("send_series_cancellation"),
+        :unavailable,
+        fn -> assert {:error, :unavailable} = report_deleted(ctx) end
+      )
+
+      assert Enum.all?(ctx.sessions, &(Repo.reload!(&1).status == :awaiting_approval))
+      assert Repo.reload!(ctx.series).cancelled_at == nil
+      refute_enqueued(worker: EmailWorker)
+
+      assert :ok = run_queued(ctx.meeting)
+      assert :ok = run_queued(ctx.meeting)
+      assert_series_cancelled(ctx)
+    end
+
+    defp assert_series_cancelled(%{sessions: sessions, series: series}) do
+      assert Enum.all?(sessions, &(Repo.reload!(&1).status == :cancelled))
+
+      assert [%{args: %{"action" => "send_series_cancellation"} = args}] =
+               all_enqueued(worker: EmailWorker)
+
+      assert args["series_id"] == series.id
+      assert args["cancelled_by"] == "organizer"
+      assert Enum.sort(args["occurrence_ids"]) == sessions |> Enum.map(& &1.id) |> Enum.sort()
     end
   end
 

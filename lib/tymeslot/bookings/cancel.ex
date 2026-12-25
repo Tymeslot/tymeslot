@@ -428,7 +428,8 @@ defmodule Tymeslot.Bookings.Cancel do
     )
 
     # A series request is withdrawn whole, without running this
-    # (`Approval.withdraw_settling/3`), and told whole.
+    # (`Approval.withdraw_settling/3`), and queues one email for all of it in
+    # that same transaction.
     queue_emails = fn released, _refund ->
       with {:error, reason} <- Events.schedule_cancellation_emails(released),
            do: Repo.rollback(reason)
