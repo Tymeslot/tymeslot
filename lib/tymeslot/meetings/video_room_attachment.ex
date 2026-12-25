@@ -346,8 +346,8 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   def release_unattached_room(_meeting, _video_room_attrs), do: :ok
 
   @doc """
-  Lets go of a room the provider no longer has: clears it off `meeting`, so
-  the clean-up scans stop finding it and nothing shows its dead join links,
+  Lets go of a room the provider no longer has: clears it off `meeting`, unless
+  the booking has let go of it since (`VideoRoomRelease.clear/1`), so the clean-up scans stop finding it and nothing shows its dead join links,
   then has calendar sync refresh the booking's event, which still carries
   them. Nobody is emailed, and no other room is made: whoever deleted the
   rooms of upcoming bookings, by disconnecting their integration, was told
@@ -362,7 +362,10 @@ defmodule Tymeslot.Meetings.VideoRoomAttachment do
   """
   @spec forget(MeetingSchema.t(), DateTime.t()) :: :ok
   def forget(%MeetingSchema{} = meeting, now \\ Clock.utc_now()) do
-    case MeetingQueries.clear_video_room(meeting) do
+    case VideoRoomRelease.clear(meeting) do
+      {:ok, :changed} ->
+        :ok
+
       {:ok, updated} ->
         if MeetingState.expects_calendar_event?(updated) and
              DateTime.after?(updated.end_time, now),
