@@ -110,11 +110,18 @@ defmodule Tymeslot.BusyTimeHelpers do
 
   @doc "Has the CalDAV server list `documents`, each as a resource of its own."
   @spec serve_calendar([String.t()]) :: :ok
-  def serve_calendar(documents) do
-    listing =
-      for {document, index} <- Enum.with_index(documents), do: {"#{@path}#{index}.ics", document}
+  def serve_calendar(documents), do: serve_calendars(%{@path => documents})
 
+  @doc "Has the CalDAV server list the documents given for the path of each calendar."
+  @spec serve_calendars(%{String.t() => [String.t()]}) :: :ok
+  def serve_calendars(calendars) do
     ReqTest.stub(:tymeslot_http, fn conn ->
+      path = conn.request_path
+      documents = Map.fetch!(calendars, path)
+
+      listing =
+        for {document, index} <- Enum.with_index(documents), do: {"#{path}#{index}.ics", document}
+
       conn
       |> Conn.put_resp_header("content-type", "application/xml")
       |> Conn.send_resp(207, caldav_report_xml(listing))

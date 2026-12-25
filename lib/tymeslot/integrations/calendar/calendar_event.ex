@@ -137,13 +137,25 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   The live-read `events` (plain maps) with the copies of one event, which
   share a uid and a start, reduced to one. A copy that blocks is kept over one
   that does not: the host may have declined a meeting on one calendar and
-  accepted it on another, and the time is busy.
+  accepted it on another, and the time is busy. Of those alike in that, the
+  one that ends last is kept: a copy may have been lengthened, or missed the
+  organiser's change, and the time is busy while any of them runs.
   """
   @spec unique_copies([map()]) :: [map()]
   def unique_copies(events) do
     events
-    |> Enum.sort_by(&blocking?/1, :desc)
+    |> Enum.sort_by(&{blocking?(&1), last_second(&1)}, :desc)
     |> Enum.uniq_by(&{&1[:uid], &1[:start_time]})
+  end
+
+  # Copies share their start, so an all-day event's dates, which begin when its
+  # owner's day does, are only ever compared with each other.
+  defp last_second(event) do
+    case event[:end_time] || event[:start_time] do
+      %DateTime{} = last -> DateTime.to_unix(last)
+      %Date{} = last -> Date.to_gregorian_days(last) * 86_400
+      _unknown -> 0
+    end
   end
 
   @doc """
