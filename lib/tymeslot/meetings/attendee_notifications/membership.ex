@@ -12,7 +12,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   caller already knows. `membership_changed/4` works the change out from the
   event before and after a write, and holds the emails back
   (`Dispatcher.schedule_membership/4`) while the write waits to be replayed
-  to the calendar.
+  to the calendar. A change accepted at once while emails held for the event
+  still wait for their job, which only checks for the replay now and then,
+  sends them along with its own, so that nobody hears of a change twice.
   """
 
   alias Tymeslot.Integrations.Calendar.Attendee
@@ -23,6 +25,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
   alias Tymeslot.Meetings.AttendeeNotifications.ReplayWait
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+  alias Tymeslot.Repo
 
   @type result :: {:ok, :sent | :noop | :not_organiser} | {:error, term}
 
@@ -63,12 +66,62 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
       ReplayWait.awaiting_replay?(updated_event) ->
         after_replay(before, updated_event, owner_user_id, added, removed)
 
+      charge == :charged_only ->
+        notify_both(updated_event, added, removed, owner_user_id, :charged_only)
+
       true ->
-        %{
-          added: notify(updated_event, added, owner_user_id, :attendees_added, charge),
-          removed: notify(updated_event, removed, owner_user_id, :attendees_removed, charge)
-        }
+        with_held(updated_event, added, removed, owner_user_id)
     end
+  end
+
+  # Tells the guests this change added or removed, after those of the changes
+  # held for `event`, which has been replayed by now. When those cannot be
+  # scheduled they stay held, and this change's with them: the job compares
+  # with who attended before any of it.
+  defp with_held(event, added, removed, owner_user_id) do
+    case send_held(event, added, removed, owner_user_id) do
+      {:ok, {added, removed}} -> notify_both(event, added, removed, owner_user_id, :charge)
+      {:error, _reason} = error -> %{added: error, removed: error}
+    end
+  end
+
+  # Answers whom of `added` and `removed` there is still to tell: a guest a held
+  # change added and this one removed was never invited, and is not cancelled.
+  defp send_held(event, added, removed, owner_user_id) do
+    Repo.transaction(fn ->
+      case Dispatcher.take_membership(event) do
+        nil ->
+          {added, removed}
+
+        before_held ->
+          now = attendee_list(event)
+          before_held = attendee_list(before_held)
+          {added, held_added} = own_and_held(missing_from(now, before_held), added)
+          {removed, held_removed} = own_and_held(missing_from(before_held, now), removed)
+
+          with {:ok, _told} <-
+                 notify(event, held_added, owner_user_id, :attendees_added, :charged_only),
+               {:ok, _told} <-
+                 notify(event, held_removed, owner_user_id, :attendees_removed, :charged_only) do
+            {added, removed}
+          else
+            {:error, reason} -> Repo.rollback(reason)
+          end
+      end
+    end)
+  end
+
+  # The guests `owed` a notice, those this change is about first.
+  defp own_and_held(owed, own) do
+    own = MapSet.new(own, &Recipients.email/1)
+    Enum.split_with(owed, &(Recipients.email(&1) in own))
+  end
+
+  defp notify_both(event, added, removed, owner_user_id, charge) do
+    %{
+      added: notify(event, added, owner_user_id, :attendees_added, charge),
+      removed: notify(event, removed, owner_user_id, :attendees_removed, charge)
+    }
   end
 
   # A guest may change their own copy of someone else's event, but inviting or
@@ -151,8 +204,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Membership do
   defp unless_none([], _result), do: {:ok, :noop}
   defp unless_none(_attendees, result), do: result
 
-  defp attendee_list(event),
-    do: Enum.map(Map.get(event, :attendees) || [], &Attendee.normalise/1)
+  defp attendee_list(%{} = event), do: attendee_list(Map.get(event, :attendees) || [])
+  defp attendee_list(attendees), do: Enum.map(attendees, &Attendee.normalise/1)
 
   # The attendees of `list` whose address `other` does not carry, once each.
   defp missing_from(list, other) do

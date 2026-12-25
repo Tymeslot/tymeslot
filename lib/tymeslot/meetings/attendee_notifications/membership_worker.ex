@@ -10,7 +10,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MembershipWorker do
   job snoozes (`ReplayWait`); once it has, the emails are worked out from
   those attendees and the event as the replay left it, so a guest added and
   removed again before the replay hears nothing, and a later saved change
-  does not invite or cancel anyone twice. An event created while the calendar
+  does not invite or cancel anyone twice. A change made once the replay has
+  succeeded, but before the job checks again, takes the job over and sends
+  its emails at once. An event created while the calendar
   could not be reached waits here too (`AttendeeNotifications.event_queued/3`),
   with nobody attending before it.
 

@@ -124,6 +124,55 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest do
     end
   end
 
+  # The held job checks for the replay every few minutes.
+  describe "a change made after the replay, before the held emails go out" do
+    setup %{conn: conn, integration: integration, review: review} do
+      lv = open_event(conn, review)
+      invite(lv, "new@example.com")
+      unreachable()
+      settled(lv)
+      replay(integration)
+
+      %{lv: lv}
+    end
+
+    test "invites each guest once when another is added", %{lv: lv} do
+      invite(lv, "second@example.com")
+      accepted()
+
+      told = eventually_told(2)
+
+      assert Enum.sort(told) == [
+               {"new@example.com", "request"},
+               {"second@example.com", "request"}
+             ]
+
+      assert all_enqueued(worker: MembershipWorker) == []
+    end
+
+    test "tells a removed guest at once, and invites the held one", %{lv: lv} do
+      remove(lv, "guest@example.com")
+      accepted()
+
+      told = eventually_told(2)
+
+      assert Enum.sort(told) == [{"guest@example.com", "cancel"}, {"new@example.com", "request"}]
+      assert all_enqueued(worker: MembershipWorker) == []
+    end
+
+    test "tells nobody of a held guest removed again", %{lv: lv} do
+      remove(lv, "new@example.com")
+      accepted()
+      settled(lv)
+
+      eventually(fn -> assert all_enqueued(worker: MembershipWorker) == [] end,
+        timeout: @write_timeout
+      )
+
+      assert invitations() == []
+    end
+  end
+
   describe "removing a guest while the calendar is unreachable" do
     test "tells them once, after the replay", %{
       conn: conn,
@@ -159,6 +208,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceQueuedGuestEmailTest do
   defp unreachable do
     assert_receive {:write_started, write, _uid, _payload}, @write_timeout
     answer(write, {:error, :network_error})
+  end
+
+  defp accepted do
+    assert_receive {:write_started, write, _uid, _payload}, @write_timeout
+    answer(write, :ok)
+  end
+
+  # Whom the emails queued so far go to and what each is, once `count` are.
+  defp eventually_told(count) do
+    eventually(fn -> assert length(invitations()) == count end, timeout: @write_timeout)
+    Enum.map(invitations(), &{&1["attendee_email"], &1["method"]})
   end
 
   defp replay(integration) do

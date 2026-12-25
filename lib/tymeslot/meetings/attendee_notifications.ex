@@ -322,7 +322,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
 
   While the event's cached row holds a change not yet replayed to the
   calendar, the emails wait for that replay (`MembershipWorker`), and each
-  side that has anyone to tell answers `{:ok, :after_sync}`.
+  side that has anyone to tell answers `{:ok, :after_sync}`. A change the
+  calendar accepted while such emails still wait sends them with its own.
 
   With `sent_later: true`, for a job sending what was asked for earlier,
   nothing is charged and only guests already charged for the event are told

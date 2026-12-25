@@ -2,7 +2,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.DispatcherQueries do
   @moduledoc """
   Ecto queries over the `Oban.Job` rows of the worker
   `Tymeslot.Meetings.AttendeeNotifications.Dispatcher` schedules, which each
-  function takes as `worker`, found by the `event_id` and `kind` in their args.
+  function takes as `worker`, found by the `event_id` and `kind` in their args,
+  or by the event's integration and uid (`take_membership/3`).
   """
 
   import Ecto.Query, warn: false
@@ -98,6 +99,27 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.DispatcherQueries do
     |> where([j], fragment("?->>'kind' = ?", j.args, ^kind))
     |> select([j], fragment("(?->>'event_id')::bigint", j.args))
     |> Repo.all()
+  end
+
+  @doc """
+  Deletes the `worker` job waiting to tell of a change of who attends the
+  event `uid` of the integration, and answers its args, nil when none waits.
+  One already running is left to finish.
+  """
+  @spec take_membership(module(), integer(), String.t()) :: map() | nil
+  def take_membership(worker, integration_id, uid) do
+    integration_id = Integer.to_string(integration_id)
+
+    {_count, args} =
+      Oban.Job
+      |> where([j], j.worker == ^Worker.to_string(worker))
+      |> where([j], j.state in ~w(available scheduled retryable))
+      |> where([j], fragment("?->>'calendar_integration_id' = ?", j.args, ^integration_id))
+      |> where([j], fragment("?->>'uid' = ?", j.args, ^uid))
+      |> select([j], j.args)
+      |> Repo.delete_all()
+
+    List.first(args)
   end
 
   defp event_jobs(worker, event_id, kind) when is_integer(event_id) and is_binary(kind) do
