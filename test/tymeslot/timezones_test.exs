@@ -335,6 +335,25 @@ defmodule Tymeslot.TimezonesTest do
       assert Timezones.sanitize("UTC") == "Etc/UTC"
     end
 
+    test "finds the IANA name behind the prefix a calendar program gives its zones" do
+      for {tzid, zone} <- [
+            {"/freeassociation.sourceforge.net/Europe/London", "Europe/London"},
+            {"/freeassociation.sourceforge.net/Tzfile/Europe/London", "Europe/London"},
+            {"/citadel.org/20190914_1/America/Argentina/Buenos_Aires",
+             "America/Argentina/Buenos_Aires"},
+            {~s("/citadel.org/20190914_1/Europe/Kiev"), "Europe/Kyiv"},
+            {"/Europe/London", "Europe/London"}
+          ] do
+        assert Timezones.sanitize(tzid) == zone
+      end
+    end
+
+    test "leaves a prefixed name that is no IANA zone as it is" do
+      for tzid <- ["/example.org/Head Office", "/example.org/1/EST", "/"] do
+        assert Timezones.sanitize(tzid) == tzid
+      end
+    end
+
     test "leaves unrecognised strings as-is (validation is downstream)" do
       assert Timezones.sanitize("not-a-real-zone") == "not-a-real-zone"
       assert Timezones.sanitize("Mars/Olympus_Mons") == "Mars/Olympus_Mons"

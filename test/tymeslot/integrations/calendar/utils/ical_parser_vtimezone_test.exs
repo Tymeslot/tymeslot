@@ -57,12 +57,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserVTimezoneTest do
 
       content =
         ical(
-          "BEGIN:VTIMEZONE\nTZID:/example.org/Europe/Berlin\n#{history}#{@cet_vtimezone}\nEND:VTIMEZONE",
+          "BEGIN:VTIMEZONE\nTZID:/example.org/Berlin\n#{history}#{@cet_vtimezone}\nEND:VTIMEZONE",
           """
           BEGIN:VEVENT
           UID:summer@example.com
-          DTSTART;TZID=/example.org/Europe/Berlin:20250523T200000
-          DTEND;TZID=/example.org/Europe/Berlin:20250523T223000
+          DTSTART;TZID=/example.org/Berlin:20250523T200000
+          DTEND;TZID=/example.org/Berlin:20250523T223000
           END:VEVENT
           """
         )
@@ -70,6 +70,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserVTimezoneTest do
       assert {:ok, [event]} = ICalParser.parse(content)
       assert event.start_time == ~U[2025-05-23 18:00:00Z]
       assert event.end_time == ~U[2025-05-23 20:30:00Z]
+    end
+
+    test "reads a zone named with a program's own prefix by the time zone database" do
+      zone = "/freeassociation.sourceforge.net/Europe/London"
+
+      # Another clock altogether, so that the event shows which one was read.
+      content =
+        ical(
+          "BEGIN:VTIMEZONE\nTZID:#{zone}\n#{@cet_vtimezone}\nEND:VTIMEZONE",
+          """
+          BEGIN:VEVENT
+          UID:london@example.com
+          DTSTART;TZID=#{zone}:20250523T200000
+          DTEND;TZID=#{zone}:20250523T223000
+          END:VEVENT
+          """
+        )
+
+      assert {:ok, [event]} = ICalParser.parse(content)
+      assert event.start_time == ~U[2025-05-23 19:00:00Z]
+      assert event.timezone == "Europe/London"
     end
 
     test "resolves a summer 'Customized Time Zone' event via its CEST (UTC+2) offset" do
