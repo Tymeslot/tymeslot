@@ -254,9 +254,10 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   end
 
   @doc """
-  Writes what `plan` carries: moves the colour overrides, the undelivered
-  update notices and the entries the guests hold, and hands the series' video to `Tymeslot.Workers.SeriesVideoWorker` for each series it
-  goes to. Always `:ok`; a failure is logged.
+  Writes what `plan` carries: moves the colour overrides, the undelivered update
+  notices and the entries the guests hold, and hands the series' video to
+  `Tymeslot.Workers.SeriesVideoWorker` for each series it goes to. Always `:ok`;
+  a failure is logged.
   """
   @spec carry(plan()) :: :ok
   def carry(%{user_id: user_id} = plan) do

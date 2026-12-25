@@ -422,10 +422,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   end
 
   @doc """
-  `list_calendar_items/2` for the sync, over `client`'s own folder, which keeps the rows it has of what the
-  server will not list: the items it could read, and the stretches of the range
-  that hold more of them than the server lists at once
-  (`ItemDiscovery.list_readable_ids/4`).
+  `list_calendar_items/2` for the sync, over `client`'s own folder, which keeps
+  the rows it has of what the server will not list: the items it could read, and
+  the stretches of the range that hold more of them than the server lists at
+  once (`ItemDiscovery.list_readable_ids/4`).
   """
   @spec list_readable_items(map() | CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
           {:ok, [term()], [RequestWindows.window()]} | {:error, term()}

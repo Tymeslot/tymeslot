@@ -168,12 +168,12 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   end
 
   @doc """
-  Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban
-  outcome for it: snooze past a provider-side "come back later" signal, until
-  the operator has fixed a refused OAuth app or until the owner has a free
-  sending slot, or before trying the guests who are left again, discard a permanently rejected recipient, or fall back to an
-  ordinary retry. `failure_message` is only used for that last, generic case;
-  `metadata` is logged.
+  Translates a `Tymeslot.Emails.Delivery` failure `reason` into the Oban outcome
+  for it: snooze past a provider-side "come back later" signal, until the
+  operator has fixed a refused OAuth app or until the owner has a free sending
+  slot, or before trying the guests who are left again, discard a permanently
+  rejected recipient, or fall back to an ordinary retry. `failure_message` is
+  only used for that last, generic case; `metadata` is logged.
 
   `job` bounds the snooze loops by how often it has run
   (`SnoozePolicy.executions/1`), waits for the operator, for a slot and for

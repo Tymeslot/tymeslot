@@ -62,11 +62,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.DeltaSync do
 
   `{:error, :unauthorized}` means Graph refused the stored credentials, and
   `{:error, :oauth_client_rejected}` that Microsoft refused this deployment's
-  own OAuth app, which says nothing about them. Any other class distinguishes a remote that is briefly unwell (`:transient` — a
-  Graph 5xx, a timeout, an open circuit) from one that needs somebody to act
-  (`:hard` — bad credentials, a failed local write). The caller decides what to
-  do with a job that runs out of retries; only `:transient` is safe to abandon
-  to the next scheduled sweep.
+  own OAuth app, which says nothing about them. Any other class distinguishes a
+  remote that is briefly unwell (`:transient`: a Graph 5xx, a timeout, an open
+  circuit) from one that needs somebody to act (`:hard`: bad credentials, a
+  failed local write). The caller decides what to do with a job that runs out of
+  retries; only `:transient` is safe to abandon to the next scheduled sweep.
 
   The default feed's failure is logged here. Another calendar's is logged
   once a sync by the caller, so its error carries what went wrong as a third

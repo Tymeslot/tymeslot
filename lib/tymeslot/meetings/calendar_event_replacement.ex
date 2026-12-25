@@ -46,11 +46,12 @@ defmodule Tymeslot.Meetings.CalendarEventReplacement do
   was recorded finds the meeting no longer on `event_id` and only deletes it.
 
   Nothing is replaced when the meeting holds a room on `event_id` again (the
-  booking moved back to Teams before this ran), which is an ordinary update,
-  or when it no longer expects a calendar event, whose events are then deleted
-  as its own delete job deletes them. Both are checked again under the meeting's row lock before the
-  new event is recorded, since a room can be attached to `event_id` while the
-  new event is being written; the new event is then deleted again.
+  booking moved back to Teams before this ran), which is an ordinary update, or
+  when it no longer expects a calendar event, whose events are then deleted as
+  its own delete job deletes them. Both are checked again under the meeting's
+  row lock before the new event is recorded, since a room can be attached to
+  `event_id` while the new event is being written; the new event is then deleted
+  again.
 
   `ical_uid` is the iCalendar UID of `event_id`, where known. An event the host
   has moved to another calendar meanwhile, where it has another id, is still

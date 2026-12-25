@@ -64,7 +64,9 @@ defmodule Tymeslot.Workers.VideoSync.Persistence do
   Whether something else picks the work up when `job` gives up on it.
 
   A booking's room is updated by `Tymeslot.Integrations.Video.Reconnect` once
-  the integration is back, and one left undeleted is found again by the
+  its integration is connected again. That covers an integration that was
+  disconnected or refused, and not a provider that did not answer. One left
+  undeleted is found again by the
   nightly scans, as is a grid event's room that has outlived its event. A
   grid event's own update or delete, and a room no record holds, are known
   to their job alone.

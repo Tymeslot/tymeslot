@@ -27,10 +27,10 @@ defmodule Tymeslot.MeetingTypes.BookingCalendar do
 
   @doc """
   Makes the booking calendar `changeset` names block, when the write changes
-  which calendar that is or brings the type back from the archive, and ends
-  the refused write of an integration the type leaves (`leave/1`). Call it
-  inside the meeting type's transaction, before the write. `{:ok, :promoted | :unchanged}`, or `{:error, reason}`
-  to roll the write back.
+  which calendar that is or brings the type back from the archive, and ends the
+  refused write of an integration the type leaves (`leave/1`). Call it inside
+  the meeting type's transaction, before the write.
+  `{:ok, :promoted | :unchanged}`, or `{:error, reason}` to roll the write back.
   """
   @spec promote(Changeset.t()) :: {:ok, :promoted | :unchanged} | {:error, term()}
   def promote(%Changeset{} = changeset) do

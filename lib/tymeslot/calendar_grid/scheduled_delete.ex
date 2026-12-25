@@ -75,9 +75,9 @@ defmodule Tymeslot.CalendarGrid.ScheduledDelete do
   # The failures that may pass on their own, as the providers report them: a
   # request or the connection timing out, a server failing or refusing for the
   # moment (`{:http_error, status}` is the CalDAV shape for a status it has no
-  # name for), or a token endpoint refusing a refresh without naming a cause,
-  # so that the delete was never sent. Everything else is a refusal or a missing address, and says the
-  # same thing next time.
+  # name for), or a token endpoint refusing a refresh without naming a cause, so
+  # that the delete was never sent. Everything else is a refusal or a missing
+  # address, and says the same thing next time.
   @transient [
     :timeout,
     :network_error,

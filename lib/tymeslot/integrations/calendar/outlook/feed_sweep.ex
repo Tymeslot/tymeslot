@@ -9,9 +9,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweep do
   deleted in between, on an installation Graph cannot notify, is known by its
   absence alone.
 
-  `sweep/4` runs at the end of a cycle, not as each feed is read: an event moved to another calendar is then cached from there, or noted
-  as that feed's copy, before its old row goes, and its time is never shown as
-  free in between. A row is swept when all of these hold:
+  `sweep/4` runs at the end of a cycle, not as each feed is read: an event moved
+  to another calendar is then cached from there, or noted as that feed's copy,
+  before its old row goes, and its time is never shown as free in between. A row
+  is swept when all of these hold:
 
     * **it is filed under the calendar read, and overlaps the window read
       inset by a day at each edge**, as in `Google.CacheSweep`.

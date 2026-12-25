@@ -19,15 +19,15 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.Dispatcher do
 
   ## Semantics
 
-    * `schedule_update(event_id, kind)` — enqueue (or replace) an `:update`
+    * `schedule_update(event_id, kind)`: enqueue (or replace) an `:update`
       job scheduled `@debounce_seconds` in the future.
-    * `cancel_pending/3` — delete any scheduled/available Worker jobs for the
+    * `cancel_pending/3`: delete any scheduled/available Worker jobs for the
       given event + kind, including a legacy `:delete` job.
-    * `send_pending/2` — do the work of the jobs waiting for the given events
+    * `send_pending/2`: do the work of the jobs waiting for the given events
       + kind now, before the rows they would read are deleted.
-    * `schedule_membership/4` and `take_membership/1` — hold a change of who
+    * `schedule_membership/4` and `take_membership/1`: hold a change of who
       attends for the event, and take over what is held.
-    * `pending?/2` — whether any scheduled/available Worker job exists for
+    * `pending?/2`: whether any scheduled/available Worker job exists for
       the given event + kind.
 
   Uniqueness is keyed on `{event_id, kind, action}`. Direct `Repo.*` calls for

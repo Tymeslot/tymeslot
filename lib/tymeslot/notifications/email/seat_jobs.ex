@@ -3,11 +3,12 @@ defmodule Tymeslot.Notifications.Email.SeatJobs do
   The liveness check every per-seat email job of a group meeting makes
   before it sends anything.
 
-  A seat job is scheduled at one moment and runs at another: after a retry,
-  a snooze, which can last a day and more, or simply behind a queue. In between
+  A seat job is scheduled at one moment and runs at another: after a retry, a
+  snooze, which can last a day and more, or simply behind a queue. In between
   the host can cancel the meeting or ask everyone to move, the participant can
-  cancel or move their seat, and the meeting can end. Each job therefore re-reads the meeting and the
-  participant when it runs and states what it needs of both:
+  cancel or move their seat, and the meeting can end. Each job therefore
+  re-reads the meeting and the participant when it runs and states what it needs
+  of both:
 
     * the meeting: `:live_slot` (not cancelled, its time still holds and is
       not over), `:not_cancelled`, `:cancelled` (the copy of a whole-meeting

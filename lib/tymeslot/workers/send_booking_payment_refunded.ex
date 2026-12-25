@@ -89,7 +89,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
   defp run(%Oban.Job{args: %{"booking_payment_id" => booking_payment_id}} = job) do
     case BookingPayments.get_payment(booking_payment_id) do
       nil ->
-        Logger.warning("Refund email skipped — booking_payment not found",
+        Logger.warning("Refund email skipped: booking_payment not found",
           booking_payment_id: booking_payment_id
         )
 
@@ -98,7 +98,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
       %BookingPaymentSchema{} = payment ->
         cond do
           MeetingPayments.refunds_made_cents(payment) == 0 ->
-            Logger.info("Refund email skipped — no refund recorded on booking_payment",
+            Logger.info("Refund email skipped: no refund recorded on booking_payment",
               booking_payment_id: booking_payment_id
             )
 
@@ -131,7 +131,7 @@ defmodule Tymeslot.Workers.SendBookingPaymentRefunded do
       DeliveryClaims.once(job, "refund_email", fn -> deliver(context, payment, job) end)
     else
       {:error, :missing_attendee_email} ->
-        Logger.warning("Refund email skipped — booking_payment has no attendee_email",
+        Logger.warning("Refund email skipped: booking_payment has no attendee_email",
           booking_payment_id: payment.id
         )
 

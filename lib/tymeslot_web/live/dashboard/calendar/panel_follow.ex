@@ -99,9 +99,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
   defp asks_about?(%{event: %{} = event}, id), do: EventPayload.id(event) == id
   defp asks_about?(_none, _id), do: false
 
-  # An update held for the guests goes out before their series' rows are dropped,
-  # so none is held for the new row. The entry they hold is known from the panel's own write alone: a series
-  # written from another of its dates may have moved it.
+  # An update held for the guests goes out before their series' rows are
+  # dropped, so none is held for the new row. The entry they hold is known from
+  # the panel's own write alone: a series written from another of its dates may
+  # have moved it.
   defp found(panel, event) do
     entry = if Map.get(event, :written_series), do: panel.guest_entry
 

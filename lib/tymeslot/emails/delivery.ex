@@ -57,10 +57,10 @@ defmodule Tymeslot.Emails.Delivery do
 
   Retries are delegated to Oban (a single retry authority) rather than retried
   here — re-sending the same message on a flaky transport is what produces
-  duplicate emails. A timeout that may have come after the message was
-  handed over is treated as delivered for the same reason (see
-  `DeliveryFailure.timeout_error?/1`). Display names and the subject are stripped of control
-  characters before the adapter sees them.
+  duplicate emails. A timeout that may have come after the message was handed
+  over is treated as delivered for the same reason (see
+  `DeliveryFailure.timeout_error?/1`). Display names and the subject are
+  stripped of control characters before the adapter sees them.
 
   Returns `{:error, {:recipient_rejected, %{reason: reason, recipients_masked: masked}}}`
   when the provider rejects the address permanently; callers should give up

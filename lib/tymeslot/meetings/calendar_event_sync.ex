@@ -165,12 +165,12 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   end
 
   # An update or delete can be refused as unauthorised as a create can
-  # (`handle_sync_failure/4`): a lost grant only a reconnect recovers, a
-  # login the server may accept again, whose own reason is worth a retry, or
-  # a calendar new bookings no longer go to, whose reason says that this one
-  # event alone was not changed. The create that recreates a missing event names where it was sent.
-  # Public for `Tymeslot.Meetings.CalendarEventReplacement`, whose writes can
-  # meet it too.
+  # (`handle_sync_failure/4`): a lost grant only a reconnect recovers, a login
+  # the server may accept again, whose own reason is worth a retry, or a
+  # calendar new bookings no longer go to, whose reason says that this one event
+  # alone was not changed. The create that recreates a missing event names where
+  # it was sent. Public for `Tymeslot.Meetings.CalendarEventReplacement`, whose
+  # writes can meet it too.
   @doc false
   @spec settle_if_unauthorized(result, MeetingSchema.t()) ::
           result | {:error, CalendarManagement.write_refusal()}

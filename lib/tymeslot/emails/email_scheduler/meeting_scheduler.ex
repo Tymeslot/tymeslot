@@ -95,11 +95,11 @@ defmodule Tymeslot.Emails.EmailScheduler.MeetingScheduler do
   swallowed by the first pair's completed job nor by one still executing.
 
   A pending pair for the same request (identical args) swallows this one,
-  however long it has waited, so a repeated call sends nothing twice. A pending pair for an earlier
-  request (another deadline or previous time: a reschedule sent the booking
-  back into the gate while the first pair was waiting or retrying) is
-  deleted first, as the nudge's is: left in place it would swallow this
-  pair and be dropped at the old deadline, or tell both sides the old time.
+  however long it has waited, so a repeated call sends nothing twice. A pending
+  pair for an earlier request (another deadline or previous time: a reschedule
+  sent the booking back into the gate while the first pair was waiting or
+  retrying) is deleted first, as the nudge's is: left in place it would swallow
+  this pair and be dropped at the old deadline, or tell both sides the old time.
   The new pair is a new job, so its legs are claimed afresh.
   """
   @spec schedule_request_emails(term(), keyword()) :: :ok | {:error, term()}

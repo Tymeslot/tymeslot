@@ -3,10 +3,11 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   A calendar whose CalDAV server will not let Tymeslot read it, while the
   account's other calendars sync: usually one whose owner stopped sharing it.
 
-  The connection works, so nothing is flagged for reconnection. But when the calendar blocks times, the booking page cannot tell when the host
-  is busy and offers none (`Runtime.EventFetcher`). The calendar is then
-  recorded in `reads_refused_calendar_id`, which
-  `Calendar.booking_page_health/1` reports, and its host is emailed.
+  The connection works, so nothing is flagged for reconnection. But when the
+  calendar blocks times, the booking page cannot tell when the host is busy and
+  offers none (`Runtime.EventFetcher`). The calendar is then recorded in
+  `reads_refused_calendar_id`, which `Calendar.booking_page_health/1` reports,
+  and its host is emailed.
 
   One email per refusal: every sync that meets one its host has not been told
   of (`reads_refused_told_at`) sees to it that the email is scheduled, and the

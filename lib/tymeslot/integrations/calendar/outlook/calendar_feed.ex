@@ -5,21 +5,20 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
 
   `:default` is the feed of the account's default calendar,
   `/me/calendarView/delta`, whose link is `graph_delta_link`. Every other
-  selected calendar, the account's own and the ones other people share with
-  it, has a feed of its own, `{:calendar, id}`, reading
+  selected calendar, the account's own and the ones other people share with it,
+  has a feed of its own, `{:calendar, id}`, reading
   `/me/calendars/{id}/calendarView/delta`, stored in `graph_calendar_feeds`
-  under the calendar's id: its delta link (`"delta_link"`), when the
-  bootstrap that issued it ran (`"bootstrapped_at"`), the precedence of the
-  feeds it decided its rows by then (`"precedence"`), when its last read
-  failed, how many reads in a row have, and when the first of those did
-  (`"failed_at"`, `"failures"` and `"failing_since"`, nil once one succeeds),
-  since when the published free/busy feed goes without it, if it does
-  (`"left_out_since"`, `mark_left_out/2`), the copies of meetings it yielded to another
-  feed (`"yielded"`, `Outlook.FeedHoldings`) and, while a sweep after a
-  bootstrap is still owed, when that read began (`"unswept_since"`,
-  `Outlook.FeedSweep`). The default calendar's id keeps only the last two. Each feed's rows are
-  filed under its calendar's id, but for the meetings another feed stands
-  for.
+  under the calendar's id: its delta link (`"delta_link"`), when the bootstrap
+  that issued it ran (`"bootstrapped_at"`), the precedence of the feeds it
+  decided its rows by then (`"precedence"`), when its last read failed, how many
+  reads in a row have, and when the first of those did (`"failed_at"`,
+  `"failures"` and `"failing_since"`, nil once one succeeds), since when the
+  published free/busy feed goes without it, if it does (`"left_out_since"`,
+  `mark_left_out/2`), the copies of meetings it yielded to another feed
+  (`"yielded"`, `Outlook.FeedHoldings`) and, while a sweep after a bootstrap is
+  still owed, when that read began (`"unswept_since"`, `Outlook.FeedSweep`). The
+  default calendar's id keeps only the last two. Each feed's rows are filed
+  under its calendar's id, but for the meetings another feed stands for.
 
   A calendar never bootstrapped has never been read. Its first bootstrap
   caches what it finds and takes what each event shows as the starting

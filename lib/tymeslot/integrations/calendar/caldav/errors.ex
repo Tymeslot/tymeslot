@@ -24,13 +24,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   which is where diagnostics belong.
 
   Every answer is one of a fixed set of msgids, never text built from the
-  reason: the sentence is stored on the integration (`sync_error`) in
-  English and translated where it is shown, by looking it up as a msgid, so
-  an interpolated or passed-through string could never be translated, and a
-  string reason is internal English rather than anything written for the
-  owner. A calendar the sentence names is stored beside the msgid
-  (`StoredReason.with_bindings/2`). String reasons and unrecognised terms therefore collapse to a
-  generic sentence rather than being shown or inspected.
+  reason: the sentence is stored on the integration (`sync_error`) in English
+  and translated where it is shown, by looking it up as a msgid, so an
+  interpolated or passed-through string could never be translated, and a string
+  reason is internal English rather than anything written for the owner. A
+  calendar the sentence names is stored beside the msgid
+  (`StoredReason.with_bindings/2`). String reasons and unrecognised terms
+  therefore collapse to a generic sentence rather than being shown or inspected.
 
   The answer is the untranslated msgid (`dgettext_noop/2`), whatever the
   locale of the process asking: translating here would store the locale of

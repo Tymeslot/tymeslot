@@ -81,7 +81,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Options:
 
-    * `:unreadable_hrefs` — the hrefs of resources the server listed but whose
+    * `:unreadable_hrefs`: the hrefs of resources the server listed but whose
       data could not be read. Cached rows under one of them are left as they
       are, neither deleted nor counted by the circuit breaker.
   """
@@ -163,7 +163,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   Options:
 
-    * `:read_at` — when the server was asked, by default now. A cached row
+    * `:read_at`: when the server was asked, by default now. A cached row
       written since may hold a change the read predates, and is kept.
   """
   @spec process_tier1(map(), list(map()), list(String.t()), keyword()) :: :ok | {:error, term()}

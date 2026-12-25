@@ -20,14 +20,14 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEventScheduler do
   # *executing* has read it, and nothing it learns afterwards can reach the
   # event it is writing.
   #
-  # For a create that costs nothing: whatever changes once it has begun asks
-  # for an update or a deletion of its own. An update carries the meeting's
-  # current state, so collapsing one into a running job silently drops whatever
-  # prompted it. That is how a video link goes missing from the host's calendar entry: approving a
-  # booking enqueues an update, the video room is created moments later while
-  # that update is still in flight, and the update `Meetings.VideoRooms` then
-  # enqueues to carry the link is dropped as a duplicate of the one that has
-  # already read the meeting without it.
+  # For a create that costs nothing: whatever changes once it has begun asks for
+  # an update or a deletion of its own. An update carries the meeting's current
+  # state, so collapsing one into a running job silently drops whatever prompted
+  # it. That is how a video link goes missing from the host's calendar entry:
+  # approving a booking enqueues an update, the video room is created moments
+  # later while that update is still in flight, and the update
+  # `Meetings.VideoRooms` then enqueues to carry the link is dropped as a
+  # duplicate of the one that has already read the meeting without it.
   #
   # A replacement is the same case. It decides between replacing the event and
   # only updating it on the meeting it reads, so one collapsed into a running

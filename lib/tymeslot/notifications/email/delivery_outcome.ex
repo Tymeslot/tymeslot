@@ -7,20 +7,20 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   failed, which is what an operator wants to read. That flattening also erased
   reasons the worker must treat differently from an ordinary retry:
 
-    * `:circuit_open` — the provider's breaker is open, so every attempt made
+    * `:circuit_open`: the provider's breaker is open, so every attempt made
       inside the recovery window fails instantly. The worker snoozes past the
       window rather than spending attempts on a provider it knows is unavailable.
-    * `:oauth_client_rejected` — the provider refuses this deployment's own
+    * `:oauth_client_rejected`: the provider refuses this deployment's own
       OAuth app, for every account sending through it, until the operator fixes
       the app. The worker snoozes for a day and more.
-    * `:rate_limited` — the provider refused the message for now. The worker
+    * `:rate_limited`: the provider refused the message for now. The worker
       snoozes with its bounded rate-limit policy.
-    * `:no_free_slot` — the owner already has as many sends under way as their
+    * `:no_free_slot`: the owner already has as many sends under way as their
       account takes at once (`Tymeslot.EmailSending.Connections`). The worker
       comes back shortly.
-    * `{:recipient_rejected, _}` — the address is permanently undeliverable, so
+    * `{:recipient_rejected, _}`: the address is permanently undeliverable, so
       no number of retries can succeed. The worker discards.
-    * `{:guest_emails_failed, count}` — only guests are still to be reached
+    * `{:guest_emails_failed, count}`: only guests are still to be reached
       (`from_guest_results/3`), or a guest's address may be dead
       (`slow_retries_in_doubt/2`). The worker comes back a few times, minutes
       apart, rather than spending its quick retries on them.
@@ -198,16 +198,15 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   already do for their other branches, or `nil` when nothing here overrides
   an ordinary retry.
 
-  `:circuit_open` always wins: the provider is down for every recipient, so
-  the worker snoozes past the outage regardless of what else is in the list.
-  The other waits (a refused OAuth app, a rate limit, a sending slot, in that
-  order) come before ordinary errors and recipient rejection, so that neither can consume every delivery attempt
-  immediately.
-  A permanent rejection is only returned when *every* result that isn't a
-  success is a rejection — i.e. no recipient in the list still needs a
-  retryable attempt. A rejection mixed with a genuinely retryable failure
-  must not surface here, or the caller's retry-worthy recipient gets
-  discarded along with the dead one.
+  `:circuit_open` always wins: the provider is down for every recipient, so the
+  worker snoozes past the outage regardless of what else is in the list. The
+  other waits (a refused OAuth app, a rate limit, a sending slot, in that order)
+  come before ordinary errors and recipient rejection, so that neither can
+  consume every delivery attempt immediately. A permanent rejection is only
+  returned when *every* result that isn't a success is a rejection, so no
+  recipient in the list still needs a retryable attempt. A rejection mixed with
+  a genuinely retryable failure must not surface here, or the caller's
+  retry-worthy recipient gets discarded along with the dead one.
 
   `{:guest_emails_failed, count}` is returned when guests are all that is
   left to reach, rejected addresses aside.

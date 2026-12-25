@@ -4,15 +4,15 @@ defmodule Tymeslot.Integrations.Calendar.Blocking do
   `CalendarEntry.blocks_availability`), and the rule that a booking calendar
   always does.
 
-  A calendar bookings are written to must block, or the host's own events in
-  it would be ignored when slots are offered. A booking calendar is the one
-  `Defaults.booking_target/1` names for an integration (its stored default,
-  else the provider's primary) and any calendar an unarchived meeting type
-  names as its `target_calendar_id`. So `set/3` refuses to make one show only, and choosing
-  a calendar as a booking target (`promote_booking_target/4`,
+  A calendar bookings are written to must block, or the host's own events in it
+  would be ignored when slots are offered. A booking calendar is the one
+  `Defaults.booking_target/1` names for an integration (its stored default, else
+  the provider's primary) and any calendar an unarchived meeting type names as
+  its `target_calendar_id`. So `set/3` refuses to make one show only, and
+  choosing a calendar as a booking target (`promote_booking_target/4`,
   `set_default_booking_calendar/2`) makes it block in the same write. Nothing
-  demotes it again: a calendar stays blocking when a meeting type stops
-  naming it, or is archived or deleted.
+  demotes it again: a calendar stays blocking when a meeting type stops naming
+  it, or is archived or deleted.
 
   ## Lock order
 

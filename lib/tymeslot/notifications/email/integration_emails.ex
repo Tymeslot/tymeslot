@@ -544,11 +544,11 @@ defmodule Tymeslot.Notifications.Email.IntegrationEmails do
   defp nothing_to_announce?(_changes, _args), do: false
 
   # A guest the email fails for is recorded on the event for the organiser
-  # (`UndeliveredUpdates`), and a guest it reaches cleared, so a retry that
-  # gets through takes the notice down again. A failure retries the job,
-  # snoozes it past an open circuit or for a guest whose address may be dead,
-  # or discards it when every remaining address is rejected outright; the guests already reached are not
-  # re-mailed, as each holds its claim.
+  # (`UndeliveredUpdates`), and a guest it reaches cleared, so a retry that gets
+  # through takes the notice down again. A failure retries the job, snoozes it
+  # past an open circuit or for a guest whose address may be dead, or discards
+  # it when every remaining address is rejected outright; the guests already
+  # reached are not re-mailed, as each holds its claim.
   defp deliver_event_update(attendee_emails, details, {integration_id, event_uid}, job_id) do
     results =
       Enum.map(attendee_emails, fn email ->

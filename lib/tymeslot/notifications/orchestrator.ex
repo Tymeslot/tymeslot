@@ -402,13 +402,13 @@ defmodule Tymeslot.Notifications.Orchestrator do
   Sends the reschedule notices for a booking whose new time the host has just
   approved.
 
-  A reschedule of a confirmed booking on a meeting type requiring approval
-  holds the new time until the host answers, so the move is only final — and
-  only announced as such — on approval. To both sides it is a move of a
-  meeting they already have, so it goes out as the reschedule notice with an
-  updated calendar entry, and `Activation` schedules its reminders but no
-  "new booking" confirmation. The time it was moved from is not kept
-  past the request emails, so these notices carry the new time alone.
+  A reschedule of a confirmed booking on a meeting type requiring approval holds
+  the new time until the host answers, so the move is final, and announced as
+  such, only on approval. To both sides it is a move of a meeting they already
+  have, so it goes out as the reschedule notice with an updated calendar entry,
+  and `Activation` schedules its reminders but no "new booking" confirmation.
+  The time it was moved from is not kept past the request emails, so these
+  notices carry the new time alone.
 
   A first approval (no `first_announced_at`) sends nothing here: the regular
   confirmation announces it.

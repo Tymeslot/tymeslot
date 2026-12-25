@@ -55,7 +55,8 @@ defmodule Tymeslot.Integrations.Video.Providers.NextcloudTalk.Client do
 
     * `:unauthorized`: Nextcloud refused the login name or app password (401)
     * `:not_found`: no such endpoint or conversation (404)
-    * `:route_missing`: a 404 Nextcloud words as knowing no such API, as it does while the Talk app is switched off for the account
+    * `:route_missing`: a 404 Nextcloud words as knowing no such API, as it does
+      while the Talk app is switched off for the account
     * `{:redirected, location}`: the server answered with a redirect, never followed
     * `{:rejected, status, error}`: a 400 or 403 Talk itself answered, with the OCS `error` key when the body has one
     * `:rate_limited`: Nextcloud's rate limit or brute-force protection refused the calling address (429)

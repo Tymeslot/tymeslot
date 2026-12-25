@@ -129,7 +129,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   @credentials_rejected "CalDAV server rejected credentials — reauthentication required"
   @credentials_rejected_unconfirmed "CalDAV server rejected credentials; retrying next sync before reauth"
   @calendar_gone "CalDAV booking calendar not found — user action required"
-  @booking_calendar_refused "CalDAV server refuses access to the booking calendar — user action required"
+  @booking_calendar_refused "CalDAV server refuses access to the booking calendar: user action required"
   @booking_calendar_refused_unconfirmed "CalDAV server refused access to the booking calendar; retrying next sync before reauth"
   @no_calendar "CalDAV integration has no calendar selected — user action required"
   @server_error "CalDAV server returned a server error; the next scheduled sync will retry"

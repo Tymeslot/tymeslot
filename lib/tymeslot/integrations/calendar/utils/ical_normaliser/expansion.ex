@@ -22,16 +22,16 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   `expand_all/3` adds these keys to the raw maps it returns, and
   `ICalNormaliser` reads them when it builds a `CalendarEvent`:
 
-    * `_recurring` — `true` on an occurrence generated from a series
+    * `_recurring`: `true` on an occurrence generated from a series
       (`series?/1`), by its RRULE or its RDATEs. Only such a map carries
       `_occ_start` and `_occ_end`.
-    * `_occ_start`, `_occ_end` — the occurrence's own start and end, in the
+    * `_occ_start`, `_occ_end`: the occurrence's own start and end, in the
       event's zone when timed, which replace the master's DTSTART/DTEND.
-    * `_uid_suffix` — the occurrence's stamp, appended to the master's UID as
+    * `_uid_suffix`: the occurrence's stamp, appended to the master's UID as
       `<uid>_<suffix>` to give each occurrence its own cache identity. Set on
       every generated occurrence and on every override (keyed by the slot its
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
-    * `_former_suffixes` — the stamps an occurrence of a series in a zone that
+    * `_former_suffixes`: the stamps an occurrence of a series in a zone that
       only its calendar knows may be cached under from before
       (`ICalNormaliser.OwnClock.former_keys/3`). Absent on any other.
 

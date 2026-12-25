@@ -268,7 +268,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       duration_defaulted: duration_defaulted,
       # The DTSTART TZID as written on the wire, already sanitised to an IANA
       # name. `start_time`/`end_time` above are converted to UTC, which throws
-      # the zone away — recurring events need it back to expand occurrences in
+      # the zone away. Recurring events need it back to expand occurrences in
       # local wall-clock time across a DST transition (see
       # `Tymeslot.Integrations.Calendar.ICalNormaliser.expand_occurrences/3`).
       # `nil` for UTC, floating, and DATE-valued events, none of which have a

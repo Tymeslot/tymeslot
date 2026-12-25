@@ -86,8 +86,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
 
   @doc """
   Files entries of the series `from` under other addresses and UIDs, with the
-  timing they have there, each given as its new address and its attrs. An entry not recorded under `from`
-  is recorded at its new address.
+  timing they have there, each given as its new address and its attrs. An entry
+  not recorded under `from` is recorded at its new address.
   """
   @spec refile_all(integer(), String.t(), [{String.t(), map()}]) :: :ok
   def refile_all(integration_id, from, moves) do

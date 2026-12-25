@@ -13,13 +13,13 @@ defmodule Tymeslot.Workers.SyncHealth do
   A completed cycle is evidence in the other direction, and it settles two
   things rather than one: the failure streak, and the `needs_reauth` flag that
   keeps a flagged integration out of booking. A completed cycle clears the flag
-  for every sync worker, so an integration that starts working again on its
-  own (a CalDAV password fixed on the server, a provider outage that resolved)
-  is not left flagged until its owner reconnects it by hand, with every
-  booking refusing it. The one flag it leaves is for a booking Google or
-  Outlook refused, since reading says nothing about writing there
-  (`Tymeslot.Integrations.Calendar.WriteRefusal`). Both halves live here for the same reason: five copies
-  of the rule drift apart.
+  for every sync worker, so an integration that starts working again on its own
+  (a CalDAV password fixed on the server, a provider outage that resolved) is
+  not left flagged until its owner reconnects it by hand, with every booking
+  refusing it. The one flag it leaves is for a booking Google or Outlook
+  refused, since reading says nothing about writing there
+  (`Tymeslot.Integrations.Calendar.WriteRefusal`). Both halves live here for the
+  same reason: five copies of the rule drift apart.
 
   ## Call it once, at the job boundary
 

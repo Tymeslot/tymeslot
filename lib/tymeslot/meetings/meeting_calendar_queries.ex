@@ -289,10 +289,10 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   `"externally_modified"`.
 
   Never `"externally_deleted"`: such a meeting has been cancelled for it, or is
-  about to be, and its status is the record of why, so it must survive. Filtering in the `WHERE` rather
-  than round-tripping the row keeps this safe to call for every event of a
-  sync pass, which is how it is used — the overwhelmingly common outcome is
-  that there was nothing to clear.
+  about to be, and its status is the record of why, so it must survive.
+  Filtering in the `WHERE` rather than round-tripping the row keeps this safe to
+  call for every event of a sync pass, which is how it is used — the
+  overwhelmingly common outcome is that there was nothing to clear.
 
   Always returns `:ok`; a meeting that is not flagged, or no longer exists, is
   not an error at this call site.

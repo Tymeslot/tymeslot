@@ -31,8 +31,9 @@ defmodule Tymeslot.Meetings.CalendarChangeFailure do
   @told_otherwise [:unauthorized, :meeting_not_found]
 
   @doc """
-  Emails the owner that a job with `args` was given up on for `reason`, unless they are told in another way, have no calendar to write to, or the
-  change no longer matters (`outstanding?/2`).
+  Emails the owner that a job with `args` was given up on for `reason`, unless
+  they are told in another way, have no calendar to write to, or the change no
+  longer matters (`outstanding?/2`).
   """
   @spec report(map(), term()) :: :ok
   def report(%{"meeting_id" => meeting_id} = args, reason) do

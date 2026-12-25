@@ -11,10 +11,10 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   Each row in `provider_calendar_events` carries a `sync_state` column
   set by the code that writes the row:
 
-    * `"synced"`           — no pending work, skipped by the flush
-    * `"locally_created"`  — PUT with `If-None-Match: *`
-    * `"locally_modified"` — PUT with `If-Match: <cached etag>`
-    * `"locally_deleted"`  — DELETE, which cancels the booking the event was
+    * `"synced"`: no pending work, skipped by the flush
+    * `"locally_created"`: PUT with `If-None-Match: *`
+    * `"locally_modified"`: PUT with `If-Match: <cached etag>`
+    * `"locally_deleted"`: DELETE, which cancels the booking the event was
       the copy of when the host asked for that (`CalDAV.QueuedBooking`)
 
   ## Success / failure
@@ -342,8 +342,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OfflineQueue do
   # the old time, so it is looked for there and changed where it is found
   # (`QueuedBooking.whereabouts/1`). A calendar that does not answer leaves the
   # row queued. A create racing another writer comes back
-  # `:precondition_failed`, which records a failure and leaves the row queued —
-  # the next cycle then finds the resource present and the ordinary update
+  # `:precondition_failed`, which records a failure and leaves the row queued.
+  # The next cycle then finds the resource present and the ordinary update
   # succeeds.
   defp recreate_missing(row, integration, client, path, event_data) do
     if elapsed?(event_data.end_time) do

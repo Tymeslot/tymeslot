@@ -36,9 +36,10 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   The failure is shown only once `HealthCheck.attention_status/2` calls the
   connection `:unhealthy` (a streak of failed syncs), not after a single one,
   and a successful sync clears it. A sync that completed with something to tell
-  the owner leaves a notice there (`SyncNotice.completed_sync?/1`), shown however
-  healthy the connection is. Every calendar sync writer stores a fixed msgid (some with the name of what it is
-  about beside it), so it is translated here like a reconnection reason.
+  the owner leaves a notice there (`SyncNotice.completed_sync?/1`), shown
+  however healthy the connection is. Every calendar sync writer stores a fixed
+  msgid (some with the name of what it is about beside it), so it is translated
+  here like a reconnection reason.
   """
   @spec calendar_notice(map(), map() | nil) :: String.t() | nil
   def calendar_notice(integration, health_state) do

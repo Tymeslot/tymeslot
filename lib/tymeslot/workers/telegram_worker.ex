@@ -5,10 +5,10 @@ defmodule Tymeslot.Workers.TelegramWorker do
   Resolves the bot token at execution time — never from job args.
   Handles Telegram API error codes per REQ-006.
 
-  A delivery failure is counted against the integration once per job, on
-  its final attempt, about 42 minutes after the first
-  (`Tymeslot.Workers.ChatMessageJob`), and a plan that no longer covers automations switches
-  the integration off.
+  A delivery failure is counted against the integration once per job, on its
+  final attempt, about 42 minutes after the first
+  (`Tymeslot.Workers.ChatMessageJob`), and a plan that no longer covers
+  automations switches the integration off.
 
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims` before it is
   made, so a job the Oban lifeline rescues after the message reached Telegram

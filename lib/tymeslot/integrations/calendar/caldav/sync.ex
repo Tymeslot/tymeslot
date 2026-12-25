@@ -70,12 +70,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   @typedoc """
   `:unauthorized`, `:forbidden`, `:booking_calendar_missing`,
   `:booking_calendar_refused`, `{:meeting_type_calendar_refused, path}`,
-  `{:calendar_refused, path}` and `:circuit_open` are the reasons the caller is expected to interpret, and to log. A refused
-  calendar (`Sync.EventFetch`) is the only one that was not synced: the others
-  were read and applied. `:booking_checks_outstanding` is a sync that applied everything it read
-  but has yet to learn whether a missing booking was deleted or moved
-  (`CalDAV.MissingBookings`): no sync token went past it, so the next sync
-  asks again. Anything else is a transport or server failure worth retrying.
+  `{:calendar_refused, path}` and `:circuit_open` are the reasons the caller is
+  expected to interpret, and to log. A refused calendar (`Sync.EventFetch`) is
+  the only one that was not synced: the others were read and applied.
+  `:booking_checks_outstanding` is a sync that applied everything it read but
+  has yet to learn whether a missing booking was deleted or moved
+  (`CalDAV.MissingBookings`): no sync token went past it, so the next sync asks
+  again. Anything else is a transport or server failure worth retrying.
   """
   @type result :: :ok | {:error, term()}
 

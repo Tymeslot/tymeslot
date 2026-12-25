@@ -11,7 +11,7 @@ defmodule Tymeslot.Emails.DeliveryFailure do
   alias Tymeslot.Mailer.SMTPResult
 
   # Postmark reports an API-level rejection as `{422, %{"ErrorCode" => code}}`.
-  # 300 (invalid email address) and 406 (inactive recipient — a prior hard
+  # 300 (invalid email address) and 406 (inactive recipient: a prior hard
   # bounce, spam complaint, or manual suppression) can never succeed on retry.
   # Server, auth, and configuration codes are deliberately excluded so genuine
   # operational problems still surface as retryable failures.
@@ -43,7 +43,7 @@ defmodule Tymeslot.Emails.DeliveryFailure do
   @doc """
   Returns true when a delivery error reason is a permanent recipient rejection.
 
-  A permanent rejection means the address itself is undeliverable — an invalid
+  A permanent rejection means the address itself is undeliverable: an invalid
   address, or one the provider has suppressed after a hard bounce or spam
   complaint. No number of retries can succeed, so callers should stop rather
   than back off.

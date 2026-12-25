@@ -4,13 +4,13 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   cache (`Tymeslot.Integrations.Calendar.Ics.SyncCycle`) and turns the
   outcome into the job's verdict.
 
-  A 401 or 403 means the feed URL has been revoked or rotated, which no
-  amount of retrying will fix: the integration is flagged `needs_reauth` and
-  the job discarded so the user is prompted to paste a fresh link. A feed
-  address the SSRF guard refuses is just as final, and so is a feed that is too
-  large, or whose run was stopped for taking too long, which would only be
-  downloaded again to be refused again: the error is recorded and the job
-  discarded, and the cached events keep blocking. Everything else records a sync error and
+  A 401 or 403 means the feed URL has been revoked or rotated, which no amount
+  of retrying will fix: the integration is flagged `needs_reauth` and the job
+  discarded so the user is prompted to paste a fresh link. A feed address the
+  SSRF guard refuses is just as final, and so is a feed that is too large, or
+  whose run was stopped for taking too long, which would only be downloaded
+  again to be refused again: the error is recorded and the job discarded, and
+  the cached events keep blocking. Everything else records a sync error and
   retries.
 
   A publisher that is unreachable or failing through every attempt ends in a
