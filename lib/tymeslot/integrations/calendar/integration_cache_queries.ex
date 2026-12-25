@@ -20,7 +20,9 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
       (`Exchange.StandInQueries.settle/2` and `adopt/2`);
     * a sync handing rows over to the uid their event now has
       (`FormerUidQueries.take_over/2`);
-    * the CalDAV reconciler's atomic upsert-and-delete;
+    * the CalDAV reconciler's atomic upsert-and-delete, which then updates the
+      meetings whose events it found deleted (nothing takes this lock while it
+      holds a meeting row);
     * the cache's pruning (`prune_ended_before/1`,
       `prune_inactive_integrations/0`), one integration at a time, since a
       multi-row delete across the table could meet a reconciler's rows in

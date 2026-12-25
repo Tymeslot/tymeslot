@@ -34,9 +34,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   whose check is outstanding keeps its row, and the rest of the batch is
   applied all the same.
 
-  Meeting-level reconciliation and PubSub broadcasts run **after** the
-  commit, because they have observable side effects (emails, cancellation
-  workflows) that must not be rolled back. They are best-effort. An event that
+  A booking is found through the cached row of its event, so the deletion of a
+  booked event is recorded on the booking in that same transaction, with a job
+  that cancels it should this run stop before it does.
+
+  Meeting-level reconciliation, the cancellations and PubSub broadcasts run
+  **after** the commit, because they have observable side effects (emails,
+  cancellation workflows) that must not be rolled back. An event that
   only moved because it is read on another clock (`CalDAV.FloatingRereads`) is
   no change to the booking linked to it.
 
@@ -420,14 +424,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
             )
 
             dropped = delete_dropped(integration, calendar_events, changed)
-            {outstanding, deleted, dropped, reread}
+            gone = MissingBookings.record_gone(integration, deleted, answers)
+            {outstanding, deleted, dropped, gone, reread}
 
           {:error, reason} ->
             Repo.rollback(reason)
         end
       end)
 
-    with {:ok, {outstanding, deleted, dropped, reread}} <- txn_result do
+    with {:ok, {outstanding, deleted, dropped, gone, reread}} <- txn_result do
       # Taken as they stand first, so the reconciliation finds no change in them.
       Sync.accept_calendar_timing(integration, reread)
       Sync.post_commit_reconciliation(integration, calendar_events)
@@ -438,7 +443,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
         Sync.invalidate_cache_for_user(integration)
       end
 
-      MissingBookings.settle(integration, deleted, answers)
+      MissingBookings.settle(integration, deleted, answers, gone)
       MissingBookings.follow_arrivals(integration, calendar_events)
       report_outstanding(integration, outstanding)
     end

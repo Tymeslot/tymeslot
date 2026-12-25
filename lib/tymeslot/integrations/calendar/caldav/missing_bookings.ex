@@ -37,9 +37,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     2. `outstanding/3`, inside the transaction, names the events whose cached
        rows have to stay. The row is the only link from a deleted resource to
        its booking, so once it is gone the question cannot be asked again.
-    3. `settle/3`, after the commit, cancels the bookings whose events are
-       gone, points the moved ones at their new calendar, and tells the host
-       of those it could not decide about.
+    3. `record_gone/3`, in the same transaction, records on the bookings that
+       their events were deleted, so that a run that stops at any point after
+       the rows are gone still has them cancelled.
+    4. `settle/4`, after the commit, cancels those bookings, points the moved
+       ones at their new calendar, and tells the host of those it could not
+       decide about.
 
   A moved event read in its new calendar first is never missing: its cached
   row is the new calendar's by the time the old one is read. Its booking is
@@ -81,6 +84,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Meetings.ExternalCalendar
+  alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Utils.UriUtils
 
   @max_lookups 20
@@ -201,13 +205,32 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   end
 
   @doc """
-  Acts on `answers` for the bookings linked to `refs`, whose cached rows are
-  deleted. Sends emails, so only to be called once that deletion is committed.
+  Records the deletion of the events of the bookings linked to `refs` that
+  `answers` says are gone, and answers those bookings, for `settle/4`. To be
+  called in the transaction that deletes their cached rows.
   """
-  @spec settle(CalendarIntegrationSchema.t(), [ref()], answers()) :: :ok
-  def settle(_integration, _refs, answers) when answers == %{}, do: :ok
+  @spec record_gone(CalendarIntegrationSchema.t(), [ref()], answers()) :: [MeetingSchema.t()]
+  def record_gone(_integration, _refs, answers) when answers == %{}, do: []
 
-  def settle(integration, refs, answers) do
+  def record_gone(integration, refs, answers) do
+    # In one order, as every transaction holding several meetings takes them.
+    for {meeting, _refs} <- integration |> linked_bookings(refs) |> Enum.sort_by(&booking_id/1),
+        answers[meeting.id] == :gone,
+        recorded = ExternalCalendar.record_deletion(meeting),
+        do: recorded
+  end
+
+  defp booking_id({meeting, _refs}), do: meeting.id
+
+  @doc """
+  Acts on `answers` for the bookings linked to `refs`, whose cached rows are
+  deleted, and cancels those `record_gone/3` answered. Sends emails, so only to
+  be called once that transaction is committed.
+  """
+  @spec settle(CalendarIntegrationSchema.t(), [ref()], answers(), [MeetingSchema.t()]) :: :ok
+  def settle(_integration, _refs, answers, _gone) when answers == %{}, do: :ok
+
+  def settle(integration, refs, answers, gone) do
     bookings = linked_bookings(integration, refs)
 
     for {meeting, _refs} <- bookings, {:found, events} <- [answers[meeting.id]] do
@@ -218,13 +241,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
       end
     end
 
-    # By what the booking names, which the uid of an occurrence is not.
-    gone =
-      for {meeting, _refs} <- bookings,
-          answers[meeting.id] == :gone,
-          do: %{uid: meeting.calendar_uid, provider_event_id: meeting.provider_event_id}
-
-    :ok = Sync.reconcile_deletions(integration, gone, delete_cache: false)
+    Enum.each(gone, &ExternalCalendar.cancel_recorded_deletion/1)
 
     for {meeting, _refs} <- bookings,
         answers[meeting.id] == :refused,

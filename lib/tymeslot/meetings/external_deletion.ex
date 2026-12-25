@@ -6,7 +6,9 @@ defmodule Tymeslot.Meetings.ExternalDeletion do
   so that of two reports of it only one cancels the booking and tells its guest.
   A provider may never report it again, so the record is written together with a
   job (`Tymeslot.Meetings.Workers.ExternalDeletionWorker`) that cancels the
-  booking later should this process stop in between or the cancellation fail.
+  booking later should this process stop in between or the cancellation fail. A
+  caller that gives up its own trace of the deletion records it in the same
+  transaction, and cancels once that has committed (`cancel_recorded/1`).
 
   A booking recorded as deleted with no such job is left alone: its deletion may
   lie far back.
@@ -28,32 +30,31 @@ defmodule Tymeslot.Meetings.ExternalDeletion do
 
   @doc """
   Records that the event of `meeting` was deleted, and queues the job that
-  cancels the booking should `cancel/1` not. Without the job when it cannot be
-  queued: the caller cancels at once either way.
+  cancels the booking should its caller not. Without the job when it cannot be
+  queued: the caller cancels as soon as it can either way.
+
+  Makes no request and tells nobody, so it may run in a caller's transaction.
   """
   @spec record(Meeting.t()) :: {:ok, Meeting.t()} | {:ok, :already_set} | {:error, term()}
   def record(%Meeting{} = meeting) do
-    recorded =
+    {:ok, recorded} =
       Repo.transaction(fn ->
         with {:ok, %Meeting{} = marked} = result <- mark(meeting) do
-          case ExternalDeletionWorker.enqueue(marked, deletion(marked)) do
-            {:ok, _job} -> result
-            {:error, reason} -> Repo.rollback({:not_queued, reason})
-          end
+          queue_retry(marked)
+          result
         end
       end)
 
-    case recorded do
-      {:ok, result} ->
-        result
+    recorded
+  end
 
-      {:error, {:not_queued, reason}} ->
-        Logger.warning("Could not queue the retry of an external deletion's cancellation",
-          meeting_id: meeting.id,
-          error: LogFormat.reason(reason)
-        )
-
-        mark(meeting)
+  # A refused job must not undo the mark, nor the transaction of a caller.
+  defp queue_retry(marked) do
+    with {:error, reason} <- ExternalDeletionWorker.enqueue(marked, deletion(marked)) do
+      Logger.warning("Could not queue the retry of an external deletion's cancellation",
+        meeting_id: marked.id,
+        error: LogFormat.reason(reason)
+      )
     end
   end
 
@@ -88,6 +89,13 @@ defmodule Tymeslot.Meetings.ExternalDeletion do
         {:error, reason}
     end
   end
+
+  @doc """
+  Cancels `recorded`, as `record/1` returned it in a transaction since
+  committed, when that is still owed (`resume/2`).
+  """
+  @spec cancel_recorded(Meeting.t()) :: :ok | {:error, term()}
+  def cancel_recorded(%Meeting{} = recorded), do: resume(recorded.id, deletion(recorded))
 
   @doc """
   Cancels the booking `meeting_id` when that is still owed for `deletion`, as

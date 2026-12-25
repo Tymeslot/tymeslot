@@ -8,6 +8,7 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
 
   The public entry point for the calendar integrations and the calendar grid;
   the work lives in `Tymeslot.Meetings.ExternalCalendarChanges`,
+  `Tymeslot.Meetings.ExternalDeletion`,
   `Tymeslot.Meetings.CalendarEventLink`,
   `Tymeslot.Meetings.MeetingCalendarQueries` and
   `Tymeslot.Meetings.BusyPeriods`.
@@ -18,6 +19,7 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     CalendarEventLink,
     CalendarEventStandingQueries,
     ExternalCalendarChanges,
+    ExternalDeletion,
     MeetingCalendarQueries
   }
 
@@ -53,6 +55,16 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   defdelegate apply_external_calendar_change_to_meeting(meeting, signal),
     to: ExternalCalendarChanges,
     as: :apply_change_to_meeting
+
+  @doc """
+  Records that a meeting's event was deleted, inside the caller's transaction.
+  The booking is cancelled after the commit (`cancel_recorded_deletion/1`), or
+  by a job should that never run.
+  """
+  defdelegate record_deletion(meeting), to: ExternalCalendarChanges
+
+  @doc "Cancels the booking of a deletion `record_deletion/1` recorded, now committed."
+  defdelegate cancel_recorded_deletion(recorded), to: ExternalDeletion, as: :cancel_recorded
 
   @doc """
   Tells the host, by email, that a meeting's event is gone from their calendar

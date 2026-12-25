@@ -83,6 +83,24 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   end
 
   @doc """
+  Records that `meeting`'s event was deleted, as `apply_change_to_meeting/2`
+  does before it cancels the booking, for a caller that can only cancel it once
+  its own transaction has committed
+  (`Tymeslot.Meetings.ExternalDeletion.cancel_recorded/1`). Answers the
+  meeting recorded, or nil when nothing is owed: the deletion does not concern
+  the meeting, or was recorded before.
+  """
+  @spec record_deletion(Meeting.t()) :: Meeting.t() | nil
+  def record_deletion(%Meeting{} = meeting) do
+    with nil <- disqualified(meeting, :deleted, nil),
+         {:ok, %Meeting{} = recorded} <- ExternalDeletion.record(meeting) do
+      recorded
+    else
+      _nothing_owed -> nil
+    end
+  end
+
+  @doc """
   Tells the host that `meeting`'s event is gone from their calendar while the
   booking stands, for a sync that could not learn whether the event was
   deleted or moved: only the host can say whether the meeting is off.
@@ -358,24 +376,32 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
         ) ::
           :ok | {:error, term()}
   defp apply_status_change(meeting, new_status, signal, snapshot_at) do
+    case disqualified(meeting, signal, snapshot_at) do
+      nil -> update_calendar_sync_status(meeting, new_status, signal)
+      reason -> ignore(meeting, signal, reason)
+    end
+  end
+
+  # Why `signal` does not concern `meeting`, or nil when it does.
+  defp disqualified(meeting, signal, snapshot_at) do
     cond do
       not MeetingState.expects_calendar_event?(meeting) ->
-        ignore(meeting, signal, "meeting has no expected calendar event")
+        "meeting has no expected calendar event"
 
       ExternalDeletion.slot_elapsed?(meeting) ->
-        ignore(meeting, signal, "meeting slot has already elapsed")
+        "meeting slot has already elapsed"
 
       # A booking brought back whose new event is still to be written: what the
       # calendar reports gone is the event Tymeslot deleted when it lapsed.
       signal == :deleted and CalendarEventMapping.deleted?(meeting) ->
-        ignore(meeting, signal, "Tymeslot deleted the event itself")
+        "Tymeslot deleted the event itself"
 
       # Other deletions stay unguarded: a removed event is gone whatever is queued.
       signal == :modified and own_write_unseen?(meeting, snapshot_at) ->
-        ignore(meeting, signal, "the event read may predate a Tymeslot calendar write")
+        "the event read may predate a Tymeslot calendar write"
 
       true ->
-        update_calendar_sync_status(meeting, new_status, signal)
+        nil
     end
   end
 

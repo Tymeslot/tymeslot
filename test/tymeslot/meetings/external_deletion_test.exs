@@ -65,6 +65,63 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
       assert :ok = run_queued(ctx.meeting)
       assert_cancelled(ctx.meeting)
     end
+
+    # What the sync does between dropping the event from its cache, by which
+    # alone it could find the booking again, and cancelling the booking.
+    for step <- [accept_calendar_timing: 2, post_commit_reconciliation: 2] do
+      @step step
+
+      test "is cancelled later when the sync stops at #{elem(step, 0)}", ctx do
+        stopping_at(@step, fn ->
+          assert_raise Oban.CrashError, fn -> sync_until_settled(ctx.integration) end
+        end)
+
+        refute booking_uid() in cached_uids(ctx.integration)
+        assert_standing(ctx.meeting)
+
+        # The delta reports the deletion again, and the sync carries on.
+        assert :ok = sync(ctx.integration)
+        assert_standing(ctx.meeting)
+
+        assert :ok = run_queued(ctx.meeting)
+        assert_cancelled(ctx.meeting)
+        assert [_told_once] = all_enqueued(worker: EmailWorker)
+      end
+    end
+
+    test "is cancelled by the sync even when no later try can be queued", ctx do
+      JobRefusal.refuse_inserts(JobRefusal.worker(ExternalDeletionWorker), :unavailable)
+      sync_until_settled(ctx.integration)
+
+      assert_cancelled(ctx.meeting)
+      refute booking_uid() in cached_uids(ctx.integration)
+    end
+
+    test "is left alone when it was given a new time as the sync ran", ctx do
+      start_time = DateTime.add(ctx.meeting.start_time, 2, :day)
+
+      moving = fn _integration, _events ->
+        ctx.meeting
+        |> Repo.reload!()
+        |> Changeset.change(
+          start_time: start_time,
+          end_time: DateTime.add(start_time, 1, :hour),
+          calendar_sync_status: nil
+        )
+        |> Repo.update!()
+
+        :ok
+      end
+
+      replacing(Sync, :post_commit_reconciliation, moving, fn ->
+        assert {:snooze, wait} = sync(ctx.integration)
+        later(wait)
+        assert :ok = sync(ctx.integration)
+      end)
+
+      assert %{status: :confirmed, start_time: ^start_time} = Repo.reload!(ctx.meeting)
+      refute_enqueued(worker: EmailWorker)
+    end
   end
 
   describe "a booking known by its provider's id" do
@@ -165,13 +222,26 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
     end)
   end
 
+  defp failing(cancel, fun), do: replacing(Cancel, :execute_external, cancel, fun)
+
+  # The first sync of a missing event stops at nothing: it only looks it up.
+  defp stopping_at({function, 2}, fun) do
+    stop = fn integration, events ->
+      if booking_uid() in cached_uids(integration),
+        do: :meck.passthrough([integration, events]),
+        else: exit(:stopped)
+    end
+
+    replacing(Sync, function, stop, fun)
+  end
+
   # `:no_link`, so that it outlives a sync that exits.
-  defp failing(cancel, fun) do
-    :meck.new(Cancel, [:passthrough, :no_link])
-    :meck.expect(Cancel, :execute_external, cancel)
+  defp replacing(module, function, replacement, fun) do
+    :meck.new(module, [:passthrough, :no_link])
+    :meck.expect(module, function, replacement)
     fun.()
   after
-    :meck.unload(Cancel)
+    :meck.unload(module)
   end
 
   # The job queued when the deletion was recorded.
