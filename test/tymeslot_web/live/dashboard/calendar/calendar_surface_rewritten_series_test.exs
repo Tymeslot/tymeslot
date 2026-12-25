@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
   import Ecto.Query
   import Mox
   import Phoenix.LiveView, only: [send_update: 3]
+  import Tymeslot.Factory, only: [insert: 2]
   import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
@@ -38,6 +39,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
       :ok
     end)
 
+    insert(:video_integration, user: context.user, name: "MiroTalk", is_active: true)
     [_wednesday, thursday, friday] = cache_days(context.integration, 14..16)
     {:ok, lv, _html} = live(context.conn, ~p"/dashboard/calendar")
     canvas_push(lv, "calendar:edit", %{"id" => "event-#{thursday.id}"})
@@ -258,6 +260,76 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
 
     eventually(fn -> assert has_element?(lv, "#app-flash-group", @not_found) end)
     refute_received {:written, _uid, _payload}
+  end
+
+  describe "right after a write to the whole series, before the sync" do
+    test "inviting a guest is refused, saying why", %{lv: lv} do
+      move_to_friday(lv, "all")
+
+      lv |> form("#calendar-panel-guest-form") |> render_submit(%{"email" => "grace@example.com"})
+
+      assert has_element?(lv, "#app-flash-group", @not_found)
+      nothing_written_or_sent()
+    end
+
+    test "asking to remove a guest is refused, saying why", %{lv: lv} do
+      move_to_friday(lv, "all")
+
+      ask_to_remove_ada(lv)
+
+      assert has_element?(lv, "#app-flash-group", @not_found)
+      refute has_element?(lv, "#calendar-remove-guest")
+    end
+
+    test "a removal asked about before it is refused, saying why", %{
+      lv: lv,
+      integration: integration
+    } do
+      ask_to_remove_ada(lv)
+      drop_rows(integration)
+      reload(lv)
+
+      lv |> element("#calendar-remove-guest-confirm") |> render_click()
+
+      assert has_element?(lv, "#app-flash-group", @not_found)
+      assert has_element?(lv, "#calendar-panel-guests li", "ada@example.com")
+      nothing_written_or_sent()
+    end
+
+    test "adding a video call is refused, saying why", %{lv: lv} do
+      move_to_friday(lv, "all")
+
+      lv |> element("#calendar-panel-video-add") |> render_click()
+
+      assert has_element?(lv, "#app-flash-group", @not_found)
+      nothing_written_or_sent()
+    end
+  end
+
+  test "a removal asked about before the series was written removes the guest once it is back", %{
+    lv: lv,
+    integration: integration
+  } do
+    ask_to_remove_ada(lv)
+    drop_rows(integration)
+    reload(lv)
+    [again] = sync(lv, integration, [15])
+
+    lv |> element("#calendar-remove-guest-confirm") |> render_click()
+
+    assert_receive {:written, uid, %{attendees: []}}, 5_000
+    assert uid == again.uid
+  end
+
+  defp ask_to_remove_ada(lv) do
+    lv
+    |> element(~s|#calendar-panel-guests button[phx-value-email="ada@example.com"]|)
+    |> render_click()
+  end
+
+  defp nothing_written_or_sent do
+    refute_receive {:written, _uid, _payload}, 100
+    refute_enqueued(worker: EmailWorker)
   end
 
   # A write to the whole series from another tab.

@@ -108,6 +108,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
          true <- Enum.any?(of(event), &(&1.email == email)),
          :ok <- Transfer.not_moving(socket, event),
          :ok <- guest_gate(socket, event),
+         :ok <- EditGuard.addressable(event),
          :ok <- EditGuard.seat_lock(socket.assigns.current_user.id, event) do
       assign(socket, :remove_guest_prompt, %{
         email: email,
@@ -132,7 +133,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     socket = assign(socket, :remove_guest_prompt, nil)
 
     with %{event_id: ^id} <- socket.assigns.panel,
-         {:ok, event} <- Map.fetch(socket.assigns.events_by_id, id),
+         {:ok, event} <- panel_event(socket),
          :ok <- gates(socket, event),
          {[_first | _rest] = removed, kept} <- Enum.split_with(of(event), &(&1.email == email)),
          :ok <- Charges.charge(event, removed, socket.assigns.current_user.id) do
@@ -401,8 +402,10 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
          dgettext("dashboard_calendar_editing", "Couldn't tell guests. Your changes are saved.")}
       )
 
-  defp panel_event(%{assigns: %{panel: %{mode: :edit, event_id: id}}} = socket),
-    do: Map.fetch(socket.assigns.events_by_id, id)
+  # The panel's own event where the window holds none, so that a change to it
+  # is refused with its reason rather than ignored (`PanelFollow`).
+  defp panel_event(%{assigns: %{panel: %{mode: :edit, event_id: id}} = assigns}),
+    do: PanelState.fetch_event(assigns, id)
 
   defp panel_event(_socket), do: :error
 
@@ -410,14 +413,12 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   # its rows from the window, and the panel still offers to tell of it. The
   # guests' entry goes with that update only: an email about this event alone
   # would otherwise reach every date it names.
-  defp told_event(%{assigns: %{panel: %{mode: :edit, event_id: id} = panel} = assigns}) do
-    with {:ok, event} <- PanelState.fetch_event(assigns, id),
-         do: {:ok, if(panel.guest_entry, do: put_entry(event, panel.guest_entry), else: event)}
+  defp told_event(socket) do
+    case {panel_event(socket), socket.assigns.panel} do
+      {{:ok, event}, %{guest_entry: %{} = entry}} -> {:ok, Map.put(event, :guest_entry, entry)}
+      {found_or_not, _no_entry} -> found_or_not
+    end
   end
-
-  defp told_event(_socket), do: :error
-
-  defp put_entry(event, entry), do: Map.put(event, :guest_entry, entry)
 
   # The create path's own check of guest addresses (trimmed, lower-cased,
   # valid, never the organiser's own), so inviting here and creating agree.
