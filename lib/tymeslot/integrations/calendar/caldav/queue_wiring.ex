@@ -28,6 +28,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
                   `"locally_created"` (`QueueQueries.upsert_queue_entry/1`).
     * `:delete` → `sync_state: "locally_deleted"`; minimum fields only —
                   a DELETE only needs the uid and the cached href.
+                  `cancels_booking: true` in `event_data` marks the host's
+                  own delete of a booking's calendar copy, whose replay
+                  cancels the booking (`CalDAV.QueuedBooking`).
   """
 
   require Logger
@@ -146,7 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
   # The attrs are the write: `QueueQueries.upsert_queue_entry/1` replaces
   # exactly the columns present here and leaves every other one on the existing
   # row untouched. So a field is supplied only when the local change actually
-  # carried one. A queued delete, whose callers pass `%{}`, therefore writes
+  # carried one. A queued delete, whose callers pass no content, therefore writes
   # nothing but the queue marker, leaving the `etag`, `provider_event_id` and
   # `raw_ical` the replay needs to address the event.
   #
@@ -170,7 +173,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueueWiring do
       sync_attempts: 0,
       sync_last_attempt_at: now,
       sync_last_error: nil,
-      sync_deferred_since: nil
+      sync_deferred_since: nil,
+      sync_cancels_booking: action == :delete and event_data[:cancels_booking] == true
     }
     |> Map.merge(ownership_attrs(meeting, action))
     |> Map.merge(content_attrs(event_data))

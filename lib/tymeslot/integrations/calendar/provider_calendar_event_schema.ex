@@ -94,6 +94,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
           sync_last_error: String.t() | nil,
           sync_deferred_since: DateTime.t() | nil,
           sync_reminders_changed: boolean(),
+          sync_cancels_booking: boolean(),
           created_by_tymeslot: boolean(),
           ical_sequence: integer(),
           last_notified_state: map(),
@@ -187,6 +188,10 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     # Whether the queued change edits the reminders, so the replay sends them
     # even when it removed every one. See `OfflineQueue`.
     field :sync_reminders_changed, :boolean, default: false
+    # Whether the queued delete is the host's own delete of a booking's
+    # calendar copy, which cancels the booking once replayed. See
+    # `CalDAV.QueuedBooking`.
+    field :sync_cancels_booking, :boolean, default: false
 
     # Notification tracking
     field :ical_sequence, :integer, default: 0
@@ -260,6 +265,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     :sync_last_error,
     :sync_deferred_since,
     :sync_reminders_changed,
+    :sync_cancels_booking,
     :created_by_tymeslot,
     :ical_sequence,
     :last_notified_state,
