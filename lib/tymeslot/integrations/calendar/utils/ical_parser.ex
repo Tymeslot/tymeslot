@@ -511,33 +511,40 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   end
 
   defp calendar_user_address(line) do
-    case Regex.run(~r/:mailto:(.+)$/i, line) do
+    {_name_and_params, value} = ContentLines.split_value(line)
+
+    case Regex.run(~r/(?:^|:)mailto:(.+)$/i, value) do
       [_match, addr] -> String.trim(addr)
       nil -> nil
     end
   end
 
+  # A parameter value has no escapes (RFC 5545 §3.2), but calendars hold names
+  # whose commas are escaped as in a text, some of them written by Tymeslot.
   defp common_name(line) do
-    case Regex.run(~r/(?:^|;)CN=([^;:]+)/i, line) do
-      [_match, cn] -> cn |> String.trim() |> String.trim("\"")
-      nil -> nil
+    case user_parameter(line, "CN") do
+      name when name in [nil, ""] -> nil
+      name -> String.replace(name, "\\,", ",")
     end
   end
+
+  defp user_parameter(line, name),
+    do: line |> ContentLines.split_value() |> elem(0) |> ContentLines.parameter(name)
 
   # RFC 5545 §3.2.17. Only an explicit `RSVP=FALSE` reads as `false`: the
   # standard makes it the default, but many organisers who do expect a reply
   # leave the parameter out, so an absent one says nothing either way.
   defp rsvp(line) do
-    case Regex.run(~r/(?:^|;)RSVP=([^;:]+)/i, line) do
-      [_match, value] -> if String.upcase(String.trim(value)) == "FALSE", do: false, else: true
+    case user_parameter(line, "RSVP") do
       nil -> nil
+      value -> String.upcase(value) != "FALSE"
     end
   end
 
   defp partstat(line) do
-    case Regex.run(~r/(?:^|;)PARTSTAT=([^;:]+)/i, line) do
-      [_match, status] -> status |> String.trim() |> String.downcase()
+    case user_parameter(line, "PARTSTAT") do
       nil -> nil
+      status -> String.downcase(status)
     end
   end
 

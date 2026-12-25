@@ -310,7 +310,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
 
@@ -344,7 +344,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
 
@@ -370,7 +370,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
           :attendee
         )
 
-      assert "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com" in lines(
+      assert ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com) in lines(
                patched
              )
     end
@@ -403,7 +403,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.PatcherTest do
 
       assert attendee_lines == [
                "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Ada:mailto:ada@example.com",
-               "ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN=Bob:mailto:bob@example.com"
+               ~s(ATTENDEE;SCHEDULE-AGENT=CLIENT;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=FALSE;CN="Bob":mailto:bob@example.com)
              ]
     end
   end
