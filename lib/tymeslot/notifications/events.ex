@@ -17,6 +17,7 @@ defmodule Tymeslot.Notifications.Events do
   alias Tymeslot.Notifications.Events.Guard
   alias Tymeslot.Notifications.Events.Seats
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Repo
 
   @doc """
@@ -367,16 +368,9 @@ defmodule Tymeslot.Notifications.Events do
   def meeting_cancelled(meeting, opts \\ []) do
     # Send email notifications
     result =
-      if Keyword.get(opts, :emails, true) do
-        Guard.send_notifications(:meeting_cancelled, meeting, fn ->
-          Orchestrator.send_cancellation_notifications(
-            meeting,
-            Keyword.take(opts, [:seat_refund])
-          )
-        end)
-      else
-        {:ok, :announced_with_series}
-      end
+      if Keyword.get(opts, :emails, true),
+        do: cancellation_emails(meeting, opts),
+        else: {:ok, :announced_with_series}
 
     # Cancel pending reminders — a cancellation event already tells us the
     # slot is void, so call the canceller directly. Failures are logged but
@@ -387,6 +381,40 @@ defmodule Tymeslot.Notifications.Events do
       do: dispatch_integrations(:meeting_cancelled, meeting, opts[:acted_by])
 
     result
+  end
+
+  @doc """
+  The email step of `meeting_cancelled/2` alone, for the transaction that
+  cancels `meeting`: the emails are then owed once the cancellation is, whatever
+  becomes of the process. The rest is owed after the commit, by
+  `meeting_cancelled/2` with `emails: false`.
+
+  An error is one a retry can help, for the caller to roll back. A meeting that
+  can never be emailed answers `{:ok, :not_sendable}`.
+  """
+  @spec schedule_cancellation_emails(MeetingSchema.t(), keyword()) ::
+          {:ok, term()} | {:error, term()}
+  def schedule_cancellation_emails(meeting, opts \\ []) do
+    case Recipients.validate(meeting, :recipients) do
+      :ok ->
+        meeting
+        |> cancellation_emails(opts)
+        |> Guard.retryable_only(:meeting_cancelled, meeting)
+
+      {:error, reason} ->
+        Logger.error("Cancelled meeting cannot be emailed",
+          meeting_id: meeting.id,
+          reason: reason
+        )
+
+        {:ok, :not_sendable}
+    end
+  end
+
+  defp cancellation_emails(meeting, opts) do
+    Guard.send_notifications(:meeting_cancelled, meeting, fn ->
+      Orchestrator.send_cancellation_notifications(meeting, Keyword.take(opts, [:seat_refund]))
+    end)
   end
 
   @doc """

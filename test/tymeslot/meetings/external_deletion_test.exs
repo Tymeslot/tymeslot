@@ -28,6 +28,7 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Meetings.ExternalDeletion
   alias Tymeslot.Meetings.Workers.ExternalDeletionWorker
+  alias Tymeslot.Notifications.Events
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.Workers.EmailWorker
@@ -249,6 +250,43 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
       refute_enqueued(worker: ExternalDeletionWorker)
     end
 
+    test "has its guest told though the process stops as it is cancelled", ctx do
+      cut_short(ctx)
+      assert_cancelled(ctx.meeting)
+
+      assert :ok = run_queued(ctx.meeting)
+      assert [_told_once] = all_enqueued(worker: EmailWorker)
+    end
+
+    test "still awaiting approval has its guest told though the process stops", ctx do
+      hold(ctx.meeting)
+      cut_short(ctx)
+      assert_cancelled(ctx.meeting)
+
+      assert :ok = run_queued(ctx.meeting)
+      assert [_told_once] = all_enqueued(worker: EmailWorker)
+    end
+
+    for status <- [:confirmed, :awaiting_approval] do
+      @status status
+
+      test "#{status} is cancelled later when its guest could not be told", ctx do
+        if @status == :awaiting_approval, do: hold(ctx.meeting)
+
+        JobRefusal.with_refused_inserts(
+          JobRefusal.action("send_cancellation_emails"),
+          :unavailable,
+          fn -> assert {:error, :unavailable} = report_deleted(ctx) end
+        )
+
+        assert %{status: @status} = Repo.reload!(ctx.meeting)
+
+        assert :ok = run_queued(ctx.meeting)
+        assert_cancelled(ctx.meeting)
+        assert [_told_once] = all_enqueued(worker: EmailWorker)
+      end
+    end
+
     test "is cancelled at once even when no later try can be queued", ctx do
       JobRefusal.refuse_inserts(JobRefusal.worker(ExternalDeletionWorker), :unavailable)
 
@@ -271,6 +309,25 @@ defmodule Tymeslot.Meetings.ExternalDeletionTest do
 
   defp report_deleted(%{integration: integration}),
     do: Sync.reconcile(integration.id, "booked", nil, :deleted)
+
+  # The process stops once the cancellation has committed.
+  defp cut_short(ctx) do
+    replacing(Events, :meeting_cancelled, fn _meeting, _opts -> exit(:stopped) end, fn ->
+      assert catch_exit(report_deleted(ctx)) == :stopped
+    end)
+  end
+
+  defp hold(meeting) do
+    now = DateTime.utc_now(:second)
+
+    meeting
+    |> Changeset.change(
+      status: :awaiting_approval,
+      approval_requested_at: now,
+      approval_deadline_at: DateTime.add(now, 1, :day)
+    )
+    |> Repo.update!()
+  end
 
   defp cancellation_fails(ctx) do
     failing(fn _meeting -> {:error, :unavailable} end, fn ->
