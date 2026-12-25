@@ -14,10 +14,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is
   the UID the event is filed under
   (`Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity.filed_uid/1`),
-  where it is another than `entry_uid`; nil otherwise. `held_by` lists the
-  addresses, trimmed and lower-cased, of the guests who hold the entry: none
-  for one every guest it was sent to has been removed from, and nil where that
-  was never recorded, so any guest of the event may.
+  where it is another than `entry_uid`; nil otherwise, and on a row of
+  v1.66.0 or older nil whichever it is, until
+  `Tymeslot.Meetings.AttendeeNotifications.UnfiledEntries` finds it out.
+  `held_by` lists the addresses, trimmed and lower-cased, of the guests who
+  hold the entry: none for one every guest it was sent to has been removed
+  from, and nil where that was never recorded, so any guest of the event may.
   """
   use Ecto.Schema
 

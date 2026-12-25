@@ -109,6 +109,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
     :ok
   end
 
+  @doc "Files the entry `id` under `filed_uid`, unless it was filed since it was read."
+  @spec file(integer(), String.t()) :: :ok
+  def file(id, filed_uid) do
+    Repo.update_all(
+      from(e in SeriesEntrySchema, where: e.id == ^id and is_nil(e.filed_uid)),
+      set: [filed_uid: filed_uid]
+    )
+
+    :ok
+  end
+
   @doc """
   Whether the integration's entry `uid` is recorded for an event filed under
   another UID than both `uid` and `filed_uid`.

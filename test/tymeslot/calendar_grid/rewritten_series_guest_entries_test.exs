@@ -22,15 +22,18 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   alias Ecto.Changeset
   alias Tymeslot.CalendarGrid
   alias Tymeslot.CalendarGrid.Changes
+  alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Integrations.Calendar.SeriesRuleQueries
   alias Tymeslot.Meetings.AttendeeNotifications
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntries
+  alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
   alias Tymeslot.Meetings.AttendeeNotifications.Worker
 
   @first ~U[2026-11-03 09:30:00.000000Z]
   @second ~U[2026-11-10 09:30:00.000000Z]
   @third ~U[2026-11-17 09:30:00.000000Z]
+  @fourth ~U[2026-11-24 09:30:00.000000Z]
   @rule "FREQ=WEEKLY;BYDAY=TU"
 
   @series %{uid: "series", id: "/cal/series.ics", start: @first}
@@ -247,6 +250,82 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
     end
   end
 
+  # Up to v1.66.0 a write to the whole series recorded each entry at its new
+  # start, under the uid it had before, and said neither who holds it nor
+  # which uid the occurrence has once synced.
+  for provider <- ["google", "caldav"] do
+    describe "a #{provider} series an older release moved an hour" do
+      setup %{user: user} do
+        integration = calendar(user, unquote(provider))
+        moved = %{@series | start: later(@first)}
+        cache_rule(integration, moved)
+        old_uid = filed(unquote(provider), @series, stamp(@second), @second)[:uid]
+        second = occurrence(integration, moved, later(@second))
+        recorded_by_older_release(second, old_uid, later(@second), 4)
+
+        %{integration: integration, moved: moved, second: second, old_uid: old_uid}
+      end
+
+      test "changes the entry the guests hold when a date is edited", ctx do
+        [{uid, sequence}] = retitle(ctx.second, ctx.user)
+
+        assert uid == ctx.old_uid
+        assert sequence > 4
+      end
+
+      test "still changes it after every date has moved again", ctx do
+        third = occurrence(ctx.integration, ctx.moved, later(@third))
+        told = edit(third, ctx.user, :all, whole_series_answer(ctx.integration))
+
+        moved = %{@series | start: later(ctx.moved.start)}
+        cache_rule(ctx.integration, moved)
+
+        [updated] =
+          ctx.integration |> occurrence(moved, later(later(@second))) |> retitle(ctx.user)
+
+        assert rising?([{ctx.old_uid, 4}, List.keyfind(told, ctx.old_uid, 0), updated])
+      end
+
+      test "leaves an entry alone whose uid a date still has", ctx do
+        third = occurrence(ctx.integration, ctx.moved, later(@third))
+        fourth = occurrence(ctx.integration, ctx.moved, later(@fourth))
+        recorded_by_older_release(third, third.uid, fourth.start_at, 3)
+
+        [{uid, _sequence}] = retitle(third, ctx.user)
+        assert uid == third.uid
+      end
+    end
+  end
+
+  test "an Outlook date an older release emailed about keeps its entry after a split", %{
+    user: user
+  } do
+    integration = calendar(user, "outlook")
+    cache_rule(integration, @series)
+    second = occurrence(integration, @series, @second)
+    third = occurrence(integration, @series, @third)
+    recorded_by_older_release(third, third.uid, @third, 4)
+    tail = %{uid: "tail", id: "/cal/tail.ics", start: later(@second)}
+
+    told = split(%{user: user, integration: integration, second: second, tail: tail})
+    [updated] = integration |> occurrence(tail, later(@third)) |> retitle(user)
+
+    assert rising?([{third.uid, 4}, List.keyfind(told, third.uid, 0), updated])
+  end
+
+  defp recorded_by_older_release(event, uid, start, sequence) do
+    {:ok, address} = Occurrence.series_address(event)
+
+    Repo.insert!(%SeriesEntrySchema{
+      calendar_integration_id: event.calendar_integration_id,
+      series_address: SeriesEntries.address_key(address),
+      entry_uid: uid,
+      start_at: start,
+      end_at: later(start),
+      sent_sequence: sequence
+    })
+  end
+
   defp calendar(user, provider),
     do: insert(:calendar_integration, user: user, provider: provider, calendar_paths: ["/cal/"])
 
@@ -277,8 +356,6 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   # UTC by Google, on the series' wall clock by a CalDAV server, and under a uid
   # of its own by Outlook.
   defp occurrence(%{provider: provider} = integration, series, start) do
-    stamp = Calendar.strftime(start, "%Y%m%dT%H%M%S")
-
     insert_timed_event(
       integration,
       [
@@ -290,9 +367,11 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         # An address of the test's own: how often one is emailed is limited.
         attendees: [%{"email" => "guest-#{integration.id}@example.com"}],
         sync_state: "synced"
-      ] ++ filed(provider, series, stamp, start)
+      ] ++ filed(provider, series, stamp(start), start)
     )
   end
+
+  defp stamp(start), do: Calendar.strftime(start, "%Y%m%dT%H%M%S")
 
   defp filed("google", series, stamp, _start) do
     [

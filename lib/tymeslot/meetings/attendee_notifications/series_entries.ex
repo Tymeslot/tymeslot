@@ -52,6 +52,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity
+  alias Tymeslot.Meetings.AttendeeNotifications.UnfiledEntries
 
   @typedoc "Who an email went to, by address trimmed and lower-cased (see `record/3`)."
   @type told :: {:sent, [String.t()]} | {:cancelled, [String.t()]} | :holders
@@ -119,13 +120,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   @doc """
   The entries recorded for the series `event` belongs to, or for `event`
   itself outside one, each with the SEQUENCE it was last sent at as
-  `:sent_sequence`.
+  `:sent_sequence`. One recorded without the uid it is filed under is filed
+  first, where the cache tells it (`UnfiledEntries.file/2`).
   """
   @spec recorded(map()) :: [SeriesIdentity.entry()]
   def recorded(event) do
     case address(event) do
       {:ok, integration_id, address} ->
-        integration_id |> SeriesEntryQueries.list(address) |> Enum.map(&to_entry/1)
+        integration_id
+        |> SeriesEntryQueries.list(address)
+        |> UnfiledEntries.file(event)
+        |> Enum.map(&to_entry/1)
 
       :none ->
         []
