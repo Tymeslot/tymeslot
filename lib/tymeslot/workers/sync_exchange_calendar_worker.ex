@@ -106,6 +106,7 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
   @server_refused "Exchange server refused the sync request"
   @server_error "Exchange server returned a server error; the next scheduled sync will retry"
   @too_large "Exchange server returned more data than Tymeslot can process at once"
+  @day_too_full "Exchange server will not list a day holding this many events"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason) when is_binary(reason) do
@@ -115,7 +116,8 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
       @credentials_rejected_unconfirmed,
       @no_mailbox,
       @server_error,
-      @too_large
+      @too_large,
+      @day_too_full
     ] or
       reason == ReauthHandling.discard_reason() or
       String.starts_with?(reason, @server_refused <> ": ")
@@ -228,6 +230,14 @@ defmodule Tymeslot.Workers.SyncExchangeCalendarWorker do
     record_failure(integration, :response_too_large)
 
     {:discard, @too_large}
+  end
+
+  # Likewise a day with more items than the server lists at once
+  # (`ItemDiscovery.list_item_ids/5`).
+  defp handle_result({:error, :truncated}, integration) do
+    record_failure(integration, :truncated)
+
+    {:discard, @day_too_full}
   end
 
   # Another person's mailbox the login lists could not be read: it refused

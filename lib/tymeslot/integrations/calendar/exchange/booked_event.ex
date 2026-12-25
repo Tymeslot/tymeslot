@@ -75,7 +75,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookedEvent do
   end
 
   # What the server would answer every time: a folder it does not let the login
-  # read, one too full to be read whole, or a request it cannot serve.
+  # read, a day in it too full to be listed, or a request it cannot serve.
   defp search_error({:error, :truncated}), do: {:error, :event_search_refused}
   defp search_error({:error, {:soap_fault, _message}}), do: {:error, :event_search_refused}
 

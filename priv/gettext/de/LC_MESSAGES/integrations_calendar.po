@@ -916,3 +916,8 @@ msgstr "Ein nur mit belegten Zeiten für Sie freigegebener Kalender konnte nicht
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
 msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, daher bietet Ihre Buchungsseite keine Zeiten an. Bitten Sie die betreffende Person, ihn erneut für Sie freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn auf „Nur anzeigen“ oder wählen Sie ihn ab."
+
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
+#, elixir-autogen, elixir-format
+msgid "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
+msgstr "Ein Tag in Ihrem Exchange-Kalender enthält mehr Termine, als der Server auflistet. Die Kalenderansicht konnte daher nicht aktualisiert werden und zeigt weiterhin die Termine der letzten Synchronisierung."

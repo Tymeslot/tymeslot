@@ -27,4 +27,20 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.RequestWindows do
       [{from, to}]
     end
   end
+
+  @doc """
+  The two halves of `window`, or `:error` for one of `min_days` days or less,
+  which is not to be sliced further.
+  """
+  @spec halve(window(), pos_integer()) :: {:ok, {window(), window()}} | :error
+  def halve({from, to}, min_days) do
+    seconds = DateTime.diff(to, from, :second)
+
+    if seconds > min_days * 86_400 do
+      middle = DateTime.add(from, div(seconds, 2), :second)
+      {:ok, {{from, middle}, {middle, to}}}
+    else
+      :error
+    end
+  end
 end

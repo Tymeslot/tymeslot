@@ -21,6 +21,7 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   alias Tymeslot.Integrations.Calendar.Google.BookedEvent, as: GoogleBookedEvent
   alias Tymeslot.Integrations.Calendar.Google.WritableCalendars
   alias Tymeslot.Integrations.Calendar.Outlook.BookedEvent
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Meetings.MeetingSchema
@@ -84,13 +85,13 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
 
   defp locate_by_id("google", integration, meeting), do: locate_in_google(integration, meeting)
 
-  # The booking may have a new time since the item was written, which is then
-  # not where the search begins, but is still within all that it covers.
   defp locate_by_id("exchange", integration, %{provider_event_id: event_id} = meeting) do
+    ical_uid = known_uid(integration, meeting, event_id)
+
     ref = %{
       provider_event_id: event_id,
-      ical_uid: known_uid(integration, meeting, event_id),
-      start: meeting.start_time,
+      ical_uid: ical_uid,
+      start: written_start(integration, meeting, ical_uid),
       calendar_integration_id: integration.id
     }
 
@@ -99,6 +100,17 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
       ref,
       meeting.calendar_path || Defaults.booking_calendar_id(integration)
     )
+  end
+
+  # When the item starts, which is not when the booking does while a new time is
+  # still to be written: the cached row has the time last read or written.
+  defp written_start(integration, %{provider_event_id: event_id} = meeting, ical_uid) do
+    identifiers = Enum.reject([event_id, ical_uid], &is_nil/1)
+
+    case ProviderCalendarEventQueries.get_by_identifiers(integration.id, identifiers) do
+      {:ok, %{start_at: %DateTime{} = start}} -> start
+      _uncached_or_all_day -> meeting.start_time
+    end
   end
 
   defp answer({:ok, {_raw, :in_place}}, _ref), do: :in_place

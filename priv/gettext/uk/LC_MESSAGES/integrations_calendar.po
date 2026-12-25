@@ -917,3 +917,8 @@ msgstr "Не вдалося прочитати календар, наданий 
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
 msgstr "Сервер календаря відмовив у доступі до календаря «%{calendar}», тому ваша сторінка бронювання не пропонує слотів. Попросіть його власника знову надати вам доступ. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або зніміть з нього позначку."
+
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
+#, elixir-autogen, elixir-format
+msgid "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
+msgstr "Один день у вашому календарі Exchange містить більше подій, ніж сервер може показати у списку, тож вигляд календаря не вдалося оновити. Він і далі показує події з останньої синхронізації."

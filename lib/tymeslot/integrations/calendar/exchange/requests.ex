@@ -30,17 +30,12 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   `Exchange.FreeBusy` reads its answer; the item path feeds the dashboard grid
   rather than availability.
 
-  ## Paging is not implemented
+  ## A calendar view cannot be paged
 
-  `find_item/3` requests no indexed page view, so `FindItem` returns at most
-  the server's `FindCountLimit` worth of items and truncates the rest, marking
-  the response `IncludesLastItemInRange="false"`. The sync does not read the
-  attribute, so a folder or sync window larger than that limit is silently
-  short rather than an error, and the events past the cut never reach it.
-  `Exchange.EventLookup`, which reads absence from the answer, refuses a view
-  cut short (`ItemDiscovery.all_item_ids/1`). Paging is not implemented; it
-  would need an `m:IndexedPageItemView` on `find_item/3` and a loop driven by
-  that attribute.
+  `FindItem` answers at most the server's `EWSFindCountLimit` worth of items,
+  and takes an `m:CalendarView` or an `m:IndexedPageItemView`, never both. So
+  `find_item/3` asks for no pages, and a view fuller than that is asked for
+  again as two shorter ones (`Exchange.ItemDiscovery`).
   """
 
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape

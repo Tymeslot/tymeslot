@@ -23,8 +23,8 @@ defmodule Tymeslot.ExchangeMailbox do
   item a new id and keeps its UID, as a live server does.
 
   `FindItem` answers the folder's items its `CalendarView` overlaps, earliest
-  first, all of them unless `limit_find/2` sets a `FindCountLimit`; a view cut
-  short says so with `IncludesLastItemInRange="false"`, as a live server does.
+  first, all of them unless `limit_find/3` sets a `FindCountLimit`; a view cut
+  short says so with `IncludesLastItemInRange="false"`, or is refused.
   One with a restriction instead answers the items of the folder marked with the
   creation key it names, whatever their times, and says what they are marked
   with.
@@ -42,6 +42,7 @@ defmodule Tymeslot.ExchangeMailbox do
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
+  alias Tymeslot.Test.ClockHelpers
 
   @base_url "https://mail.example.com/EWS/Exchange.asmx"
 
@@ -67,6 +68,8 @@ defmodule Tymeslot.ExchangeMailbox do
              faulted: nil,
              restricts: true,
              find_limit: nil,
+             past_limit: :cut,
+             seconds_taken: 0,
              folders: %{"main-folder" => true, "second-folder" => true},
              calendars: %{"user@example.com" => "main-folder"}
            }
@@ -75,6 +78,8 @@ defmodule Tymeslot.ExchangeMailbox do
 
     ReqTest.stub(:tymeslot_http, fn conn ->
       {:ok, body, conn} = Conn.read_body(conn)
+
+      take_time(mailbox)
 
       case Agent.get_and_update(mailbox, &respond(record(&1, body), body)) do
         {:transport_error, reason} ->
@@ -157,12 +162,14 @@ defmodule Tymeslot.ExchangeMailbox do
   @doc """
   Puts `count` hour-long items in `folder`, ten days apart and the last ten
   days before `before`, which a `FindItem` reaching back before them answers
-  ahead of anything later.
+  ahead of anything later. With `:at_once` they all start at `before`.
   """
-  @spec crowd(pid(), String.t(), DateTime.t(), pos_integer()) :: :ok
-  def crowd(mailbox, folder, before, count) do
+  @spec crowd(pid(), String.t(), DateTime.t(), pos_integer(), :spread | :at_once) :: :ok
+  def crowd(mailbox, folder, before, count, times \\ :spread) do
+    days_apart = if times == :spread, do: 10, else: 0
+
     for step <- 1..count do
-      start = DateTime.add(before, -10 * step, :day)
+      start = DateTime.add(before, -days_apart * step, :day)
       finish = DateTime.add(start, 1, :hour)
 
       fields = %{
@@ -238,9 +245,18 @@ defmodule Tymeslot.ExchangeMailbox do
   @spec ignore_restrictions(pid()) :: :ok
   def ignore_restrictions(mailbox), do: Agent.update(mailbox, &%{&1 | restricts: false})
 
-  @doc "Answers at most `count` items to a `FindItem`, as a server's `FindCountLimit`."
-  @spec limit_find(pid(), pos_integer()) :: :ok
-  def limit_find(mailbox, count), do: Agent.update(mailbox, &%{&1 | find_limit: count})
+  @doc """
+  Answers at most `count` items to a `FindItem`, as a server's
+  `FindCountLimit`: a view that has more is cut short (`:cut`) or refused with
+  `ErrorExceededFindCountLimit` (`:refused`).
+  """
+  @spec limit_find(pid(), pos_integer(), :cut | :refused) :: :ok
+  def limit_find(mailbox, count, past_limit \\ :cut),
+    do: Agent.update(mailbox, &%{&1 | find_limit: count, past_limit: past_limit})
+
+  @doc "Moves the test's clock on by `seconds` with each request, as a slow server does."
+  @spec slow_down(pid(), pos_integer()) :: :ok
+  def slow_down(mailbox, seconds), do: Agent.update(mailbox, &%{&1 | seconds_taken: seconds})
 
   @doc "The mailbox's items by id, each a map of EWS element names."
   @spec items(pid()) :: %{String.t() => map()}
@@ -252,6 +268,13 @@ defmodule Tymeslot.ExchangeMailbox do
     mailbox
     |> Agent.get(&Enum.reverse(&1.requests))
     |> Enum.filter(&(&1 =~ "<m:#{operation}"))
+  end
+
+  defp take_time(mailbox) do
+    case Agent.get(mailbox, & &1.seconds_taken) do
+      0 -> :ok
+      seconds -> ClockHelpers.advance_clock(seconds)
+    end
   end
 
   defp record(state, body), do: %{state | requests: [body | state.requests]}
@@ -428,6 +451,12 @@ defmodule Tymeslot.ExchangeMailbox do
       |> Enum.sort_by(fn {_id, item} -> item["Start"] end)
       |> Enum.split(state.find_limit || length(in_view))
 
+    if cut != [] and state.past_limit == :refused,
+      do: ExchangeFixtures.failed_response("FindItem", "ErrorExceededFindCountLimit"),
+      else: find_item_answer(answered, cut == [])
+  end
+
+  defp find_item_answer(answered, whole?) do
     items =
       Enum.map_join(answered, fn {id, _item} ->
         ~s(<t:CalendarItem><t:ItemId Id="#{id}" ChangeKey="ck"/></t:CalendarItem>)
@@ -435,7 +464,7 @@ defmodule Tymeslot.ExchangeMailbox do
 
     ExchangeCase.response_envelope(
       "FindItem",
-      ~s(<m:RootFolder IncludesLastItemInRange="#{cut == []}">) <>
+      ~s(<m:RootFolder IncludesLastItemInRange="#{whole?}">) <>
         "<t:Items>#{items}</t:Items></m:RootFolder>"
     )
   end

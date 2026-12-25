@@ -45,6 +45,13 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SyncErrors do
     )
   end
 
+  def message(:truncated) do
+    dgettext_noop(
+      "integrations_calendar",
+      "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
+    )
+  end
+
   def message(:no_response_code) do
     dgettext_noop(
       "integrations_calendar",

@@ -48,8 +48,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Provider do
   lists must never be merged: they are different populations, and the item one
   is known to be short.
 
-  `list_calendar_items/2` costs one `FindItem` for each two years of the range
-  (`ItemDiscovery.list_item_ids/4`) and one `GetItem` for each batch of the
+  `list_calendar_items/2` costs one `FindItem` for each two years of the range,
+  more where a view is too full to be answered (`ItemDiscovery.list_item_ids/5`),
+  and one `GetItem` for each batch of the
   ids found. `FindItem` is used purely to enumerate: it cannot return an
   item's iCalendar `UID` — the property is silently dropped rather than
   faulted — and a cached event needs a stable uid.

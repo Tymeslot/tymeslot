@@ -916,3 +916,8 @@ msgstr "No se pudo leer un calendario compartido contigo en el que solo se ven l
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
 msgstr "El servidor de calendario denegó el acceso al calendario «%{calendar}», así que tu página de reservas no ofrece horarios. Pide a su propietario que vuelva a compartirlo contigo o, para ofrecer horarios sin ese calendario, ponlo en «Solo mostrar» o desmárcalo."
+
+#: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
+#, elixir-autogen, elixir-format
+msgid "One day in your Exchange calendar holds more events than the server will list, so the calendar view could not be updated. It keeps showing the events of the last sync."
+msgstr "Un día de tu calendario de Exchange tiene más eventos de los que el servidor puede listar, así que no se pudo actualizar la vista del calendario. Sigue mostrando los eventos de la última sincronización."
