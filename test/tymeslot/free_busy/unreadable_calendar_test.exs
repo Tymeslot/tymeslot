@@ -296,6 +296,16 @@ defmodule Tymeslot.FreeBusy.UnreadableCalendarTest do
     end
   end
 
+  describe "requests that began in different seconds" do
+    test "share a read the later of them made", ctx do
+      graph({:ok, [pats_meeting()]})
+
+      assert published(ctx.profile, DateTime.add(@now, 5, :second)) == [@default, @pat]
+      assert published(ctx.profile, @now) == [@default, @pat]
+      assert times_asked() == 1
+    end
+  end
+
   describe "what is kept of a calendar" do
     test "is its busy times alone, merged", ctx do
       graph(

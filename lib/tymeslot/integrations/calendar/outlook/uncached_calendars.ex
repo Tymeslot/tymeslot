@@ -52,6 +52,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   # with none keeps the feed from answering.
   @hours 24
 
+  # How much longer than the one that reads a calendar another request that
+  # shares the read may have been under way.
+  @begun_before_hours 1
+
   @type window :: {DateTime.t(), DateTime.t()}
 
   @typedoc "Turns a calendar's events within a window into the times they make busy."
@@ -87,9 +91,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   """
   @spec busy_times(map(), window(), to_times()) :: {:ok, [Intervals.t()]} | {:error, :unread}
   def busy_times(integration, {from, to} = window, to_times) do
-    # A day more than is asked for, so that the times still cover the window
-    # of a request made a day later.
-    read_window = {from, DateTime.add(to, @hours, :hour)}
+    # More than is asked for, so that the times cover the window of a request
+    # made a day later, and of one that began before this one and shares its
+    # read.
+    read_window =
+      {DateTime.add(from, -@begun_before_hours, :hour), DateTime.add(to, @hours, :hour)}
 
     integration
     |> calendars()
