@@ -219,6 +219,8 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
     * `:unlisted` - stretches of a calendar the read could not answer for in
       full, as `{provider_calendar_id, from, to}`. The calendar's rows
       overlapping one are not deleted.
+    * `:unread` - the `provider_event_id`s of events the read could not make
+      anything of. Their rows, every occurrence's included, are not deleted.
   """
   @spec replace_cached_rows(pos_integer(), scope(), [map()], keyword()) ::
           {:ok, non_neg_integer()} | {:error, term()}
@@ -234,6 +236,7 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
         |> where_scope(scope)
         |> where_written_before(opts[:read_at])
         |> where_listed(calendar_integration_id, Keyword.get(opts, :unlisted, []))
+        |> where_read(Keyword.get(opts, :unread, []))
         |> select([e], {e.uid, map(e, ^[:created_by_tymeslot | local_fields])})
         |> Repo.delete_all()
 
@@ -268,6 +271,11 @@ defmodule Tymeslot.Integrations.Calendar.IntegrationCacheQueries do
       where(query, [e], e.id not in subquery(kept))
     end)
   end
+
+  defp where_read(query, []), do: query
+
+  defp where_read(query, unread),
+    do: where(query, [e], is_nil(e.provider_event_id) or e.provider_event_id not in ^unread)
 
   defp keep_local_fields(attrs, nil, _local_fields), do: attrs
 

@@ -67,6 +67,35 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert {:error, :slot_taken} = book(ctx, date, "14:00")
     end
 
+    test "keeps blocking the time it had when it could be read", %{date: date} = ctx do
+      daily = event(date, "broken", ["RRULE:FREQ=DAILY"])
+      assert :ok = sync_feed(ctx, document([daily, event(date, "gone")]))
+
+      other = event(Date.add(date, 1), "rota")
+      assert :ok = sync_feed(ctx, document([@unreadable, other]))
+
+      assert card_notice(ctx) =~ "“Night shift”"
+      refute "2:00 PM" in offered(ctx, date)
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+      refute Repo.get_by(ProviderCalendarEventSchema, summary: "gone")
+
+      # Deleted from the calendar, it goes like any other event.
+      assert :ok = sync_feed(ctx, document([other]))
+      assert "2:00 PM" in offered(ctx, date)
+    end
+
+    test "does not keep a series alive that could be read but for one date", ctx do
+      daily = event(ctx.date, "broken", ["RRULE:FREQ=DAILY"])
+      assert :ok = sync_feed(ctx, document([daily]))
+      refute "2:00 PM" in offered(ctx, ctx.date)
+
+      moved = Enum.map(daily, &String.replace(&1, ["T14", "T15"], fn "T1" <> h -> "T0" <> h end))
+      changed_date = ["RECURRENCE-ID:#{stamp(ctx.date, ~T[04:00:00])}" | @unreadable]
+      assert :ok = sync_feed(ctx, document([moved, changed_date]))
+
+      assert "2:00 PM" in offered(ctx, ctx.date)
+    end
+
     test "stays on the card while the feed is unchanged, and goes once it is read", ctx do
       document = document([@unreadable, event(ctx.date, "rota")])
 

@@ -146,16 +146,18 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   defp refresh_cache(integration, document, zone, range) do
     read = fn -> read(integration, document, zone, range) end
 
-    with {:ok, any_event, rows} <- LargeReads.run(document.body, read),
+    with {:ok, any_event, rows, unread} <- LargeReads.run(document.body, read),
          :ok <- Sync.refuse_empty_over_populated(integration, EventRole.both(), any_event, range),
-         do: write_cache(integration, rows)
+         do: write_cache(integration, rows, unread)
   end
 
-  # The rows of the feed, and one of its events or none. Everything else the
-  # feed was read into is given up here, before the rows are written.
+  # The rows of the feed, one of its events or none, and the UIDs of those that
+  # could not be read. Everything else the feed was read into is given up here,
+  # before the rows are written.
   defp read(integration, document, zone, range) do
     with {:ok, raw_events, skipped} <- Feed.parse(document) do
       UnreadEvents.unparsed(:ics_url, skipped)
+      unread = unread_uids(skipped, raw_events)
 
       LargeReads.run(raw_events, fn ->
         raw_events = FloatingTimes.anchor_feed(raw_events, zone)
@@ -166,10 +168,18 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
                 CalendarEvent.overlaps?(event, range),
                 do: ProviderCalendarEventSchema.from_calendar_event(event)
 
-          {:ok, Enum.take(events, 1), rows}
+          {:ok, Enum.take(events, 1), rows, unread}
         end
       end)
     end
+  end
+
+  # An event that could be read before keeps the times it had then: they are
+  # the best guess at the ones it has now. Not a series of which one changed
+  # date alone could not be read, as the rest of it answers for its rows.
+  defp unread_uids(skipped, raw_events) do
+    unread = for %{uid: uid} when is_binary(uid) <- skipped, uniq: true, do: uid
+    if unread == [], do: [], else: unread -- Enum.map(raw_events, & &1.uid)
   end
 
   defp normalise(integration, raw_events) do
@@ -183,8 +193,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     Provider.normalise_events(raw_events, context)
   end
 
-  defp write_cache(integration, rows) do
-    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows) do
+  defp write_cache(integration, rows, unread) do
+    case IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows, unread: unread) do
       {:ok, count} ->
         # Deliberately not `Sync.post_commit_reconciliation/2`: that also
         # rewrites linked meetings whose times moved externally, which a
