@@ -27,13 +27,14 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
   invitation's entry too (`series_entry/2`): an edit of all of them moves it
   as far as it moved the occurrence, along with every other occurrence's
   entry the guest was sent (`moved_entries/2`), and a cancellation of every
-  occurrence removes them all (`cancelled_entries/1`). A guest an edit takes off
-  all of them, or off one and every following one, loses each they hold for those
-  (`written_entries/1`). Which entries the guest was sent is recorded as each
-  email goes out (`SeriesEntries`), since a write to the whole series drops the
-  rows that would otherwise tell. The record also says which guests hold each
-  entry, and an edit of every occurrence changes for each guest only those they
-  hold (`held_by/2`).
+  occurrence removes them all (`cancelled_entries/1`). An edit of one
+  occurrence and every following one does the same for those, which are a series
+  of their own by then, and a guest an edit takes off all of them loses each
+  they hold (`written_entries/1`). Which entries the guest was sent is
+  recorded as each email goes out (`SeriesEntries`), since a write to the whole
+  series drops the rows that would otherwise tell. The record also says which
+  guests hold each entry, and an edit of every occurrence changes for each guest
+  only those they hold (`held_by/2`).
 
   An event or a series moved to another calendar is filed there under a new
   UID, while its guests keep the entry they were sent. `SeriesEntries` records
@@ -244,13 +245,13 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
 
   @doc """
   Every entry besides `original`'s own that an edit of every occurrence of
-  the series `original` belongs to changes, `updated` being `original` as
-  the edit left it: the invitation's (`series_entry/2`), and every other
-  entry an email recorded for the series, each moved as far as the edit
-  moved `original` and given its new length. Read from the record, which
-  the edit's write leaves complete (`MovedEntries.rewritten/3`): by the time
-  the email is built the series' rows are gone, or a sync has brought them
-  back where the edit put them.
+  the series `original` belongs to, or of `original` and every following one,
+  changes, `updated` being `original` as the edit left it: the invitation's
+  (`series_entry/2`), and every other entry an email recorded for the series,
+  each moved as far as the edit moved `original` and given its new length.
+  Read from the record, which the edit's write leaves complete
+  (`MovedEntries.rewritten/3`): by the time the email is built the series' rows
+  are gone, or a sync has brought them back where the edit put them.
   """
   @spec moved_entries(map(), map()) :: [entry()]
   def moved_entries(original, %{guest_entry: %{}} = updated),

@@ -71,6 +71,10 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   @type attendee ::
           Attendee.t() | %{optional(:email) => String.t(), optional(:name) => String.t() | nil}
 
+  # An event no write to its series answered (`:guest_entry`).
+  defguardp unanswered(event)
+            when not is_map_key(event, :guest_entry) or is_nil(event.guest_entry)
+
   @doc """
   Whether the user `user_id` organises `event`, so that its attendees may be
   told about it in their name. See `Recipients.organised_by?/2`.
@@ -239,23 +243,20 @@ defmodule Tymeslot.Meetings.AttendeeNotifications do
   # guest holds besides the edited occurrence's own: the one the series'
   # invitation made, and each recorded for an occurrence emailed about on
   # its own (`SeriesIdentity.moved_entries/2`), for the guests who hold it.
-  # One about this occurrence and the following ones leaves them: the series'
-  # first is never among them, and the occurrences it moves are a series of
-  # their own once split.
-  defp other_entries(:all, original, updated, sequence),
-    do:
-      original
-      |> SeriesIdentity.moved_entries(updated)
-      |> IcalMethod.sequenced(:event_updated, sequence)
+  # One about this occurrence and the following ones changes those of the
+  # series they are once split, which only the write's answer names.
+  defp other_entries(:following, _original, updated, _sequence) when unanswered(updated), do: []
 
-  defp other_entries(:following, _original, _updated, _sequence), do: []
+  defp other_entries(_scope, original, updated, sequence) do
+    original
+    |> SeriesIdentity.moved_entries(updated)
+    |> IcalMethod.sequenced(:event_updated, sequence)
+  end
 
   # What the email sent is recorded, so a later one, or a cancellation, finds
   # it once the series' rows are gone. A split leaves the edited occurrence in
   # a series of its own, which only the write's answer names.
-  defp record_series_update(:following, updated, _sent, _none)
-       when not is_map_key(updated, :guest_entry) or is_nil(updated.guest_entry),
-       do: :ok
+  defp record_series_update(:following, updated, _sent, _none) when unanswered(updated), do: :ok
 
   defp record_series_update(_scope, updated, {ical_uid, sequence, recipients}, others) do
     own = SeriesIdentity.sent_entry(updated, ical_uid, sequence)

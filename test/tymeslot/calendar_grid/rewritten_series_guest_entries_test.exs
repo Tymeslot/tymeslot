@@ -58,13 +58,23 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         [held_second] = retitle(ctx.second, ctx.user)
         [held_third] = retitle(ctx.third, ctx.user)
 
-        [told] = split(ctx)
+        [told_second, told_third] = split(ctx)
 
         [second] = ctx.integration |> occurrence(ctx.tail, later(@second)) |> retitle(ctx.user)
         [third] = ctx.integration |> occurrence(ctx.tail, later(@third)) |> retitle(ctx.user)
 
-        assert rising?([held_second, told, second])
-        assert rising?([held_third, third])
+        assert rising?([held_second, told_second, second])
+        assert rising?([held_third, told_third, third])
+      end
+
+      test "moves the entries of the following dates with the edited one", ctx do
+        [{third, held}] = retitle(ctx.third, ctx.user)
+
+        told = split(ctx)
+
+        assert {_uid, moved} = List.keyfind(told, third, 0)
+        assert moved > held
+        assert length(told) == 2
       end
 
       test "takes every date it reached from a guest it removed", ctx do
