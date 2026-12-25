@@ -343,7 +343,13 @@ defmodule Tymeslot.Integrations.Calendar.Google.Provider do
 
     google_id = google_id(event_id, opts[:provider_event_id])
 
-    api_module().delete_event(integration, calendar_id, google_id)
+    KeyedCreate.delete_event(
+      api_module(),
+      integration,
+      calendar_id,
+      google_id,
+      opts[:creation_key]
+    )
   end
 
   @doc """

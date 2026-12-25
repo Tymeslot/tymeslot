@@ -129,7 +129,12 @@ defmodule Tymeslot.Integrations.Calendar.OAuthEventErrorContractTest do
     test "cancelling succeeds when the event is already gone", %{meeting: meeting} do
       {:ok, meeting} = MeetingQueries.update_meeting(meeting, %{status: :cancelled})
 
-      expect(GoogleCalendarAPIMock, :delete_event, fn _int, "primary", "google-event-gone" ->
+      # Neither the booking's event nor one written by a create that lost its answer.
+      GoogleCalendarAPIMock
+      |> expect(:delete_event, fn _int, "primary", "google-event-gone" ->
+        {:error, :not_found, "Event not found"}
+      end)
+      |> expect(:delete_event, fn _int, "primary", _spare_id ->
         {:error, :not_found, "Event not found"}
       end)
 

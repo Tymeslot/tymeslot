@@ -19,6 +19,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.KeyedCreate do
 
   Without a key nothing says whose event holds the id, and the create is
   refused.
+
+  A create under the derived id can lose its answer as well, and the booking is
+  then never told that id. `delete_event/5` deletes what it wrote along with the
+  booking's own event.
   """
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
@@ -34,6 +38,39 @@ defmodule Tymeslot.Integrations.Calendar.Google.KeyedCreate do
   @spec create_event(module(), CalendarIntegrationSchema.t(), String.t(), map()) :: result()
   def create_event(api, integration, calendar_id, event_data) do
     insert({api, integration, calendar_id}, event_data, spare_ids(event_data))
+  end
+
+  @doc """
+  Deletes the event `event_id` of `calendar_id` through `api`, and the one a
+  create named by `creation_key` may have written under the id derived from it.
+
+  `:not_found` when neither is there. A failure to delete either is returned, and
+  the call can then be made again: what is already deleted counts as done.
+  Without a key only `event_id` is deleted.
+  """
+  @spec delete_event(
+          module(),
+          CalendarIntegrationSchema.t(),
+          String.t(),
+          String.t(),
+          String.t() | nil
+        ) :: :ok | CalendarAPIBehaviour.api_error()
+  def delete_event(api, integration, calendar_id, event_id, nil),
+    do: api.delete_event(integration, calendar_id, event_id)
+
+  def delete_event(api, integration, calendar_id, event_id, creation_key) do
+    case api.delete_event(integration, calendar_id, event_id) do
+      :ok ->
+        with {:error, :not_found, _message} <-
+               api.delete_event(integration, calendar_id, derived_id(creation_key)),
+             do: :ok
+
+      {:error, :not_found, _message} ->
+        api.delete_event(integration, calendar_id, derived_id(creation_key))
+
+      failure ->
+        failure
+    end
   end
 
   defp spare_ids(%{creation_key: key}) when is_binary(key), do: [derived_id(key), nil]

@@ -255,10 +255,12 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingTest do
     assert for({_method, %URI{host: "meet.googleapis.com"} = uri, _body} <- requests, do: uri) ==
              []
 
-    assert [{:delete, delete_uri, _body}] =
+    # The second is for an event a create that lost its answer may have left.
+    assert [{:delete, delete_uri, _body}, {:delete, spare_uri, _spare_body}] =
              for({method, _uri, _body} = req <- requests, method != :get, do: req)
 
     assert delete_uri.path =~ "/events/#{booked.provider_event_id}"
+    refute spare_uri.path =~ "/events/#{booked.provider_event_id}"
   end
 
   test "a calendar refusing the Meet still gets the booking's event, without it", %{

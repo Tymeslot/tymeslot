@@ -433,10 +433,12 @@ defmodule Tymeslot.Bookings.GoogleMeetBookingMoveTest do
 
     assert end_uri.path == "/v2/spaces/legacy-space:endActiveConference"
 
-    assert [{:delete, delete_uri, _body}] =
+    # The second is for an event a create that lost its answer may have left.
+    assert [{:delete, delete_uri, _body}, {:delete, spare_uri, _spare_body}] =
              for({:delete, _uri, _body} = req <- requests, do: req)
 
     assert delete_uri.path =~ "/events/#{original.provider_event_id}"
+    refute spare_uri.path =~ "/events/#{original.provider_event_id}"
   end
 
   # The booking's event is written with its Meet and the booking takes it;

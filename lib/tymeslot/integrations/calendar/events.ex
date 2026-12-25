@@ -201,8 +201,8 @@ defmodule Tymeslot.Integrations.Calendar.Events do
   `missing: :error` asks for `{:error, :not_found}`, as Google always answers.
 
   `creation_key:` names the create that wrote the event, as in `create_event/2`.
-  Exchange and Outlook look for the event by it when there is none at the id
-  given.
+  Exchange looks for the event by it when there is none at the id given.
+  Outlook and Google delete the event it wrote as well as the one at that id.
   `ical_uid:` is the event's iCalendar UID, by which Outlook looks for one
   that has moved to another calendar, where it has another id. Asked with it,
   Outlook has looked everywhere before it counts an event as deleted; for any

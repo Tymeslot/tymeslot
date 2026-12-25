@@ -167,6 +167,57 @@ defmodule Tymeslot.Bookings.GoogleCreateTimeoutTest do
     assert recorded_id(meeting) == id
   end
 
+  describe "a booking cancelled after the create of its second event lost its answer" do
+    setup %{meeting: meeting, integration: integration, google: google} do
+      lose_next_create_answer(google)
+      refute run_job(meeting, "create", 1) == :ok
+      assert [first] = live_events(google)
+      delete_in_google(google, first["id"])
+
+      lose_next_create_answer(google)
+      refute run_job(meeting, "create", 2) == :ok
+      assert [second] = live_events(google)
+      assert second["id"] != first["id"]
+
+      # The calendar is recorded when a booking is made against a real one.
+      MeetingSchema
+      |> Repo.get!(meeting.id)
+      |> Changeset.change(
+        status: :cancelled,
+        calendar_integration_id: integration.id,
+        calendar_path: "organiser@example.com"
+      )
+      |> Repo.update!()
+
+      %{first: first, second: second}
+    end
+
+    test "leaves no event behind", %{meeting: meeting, google: google} do
+      assert :ok = run_job(meeting, "delete", 1)
+      assert live_events(google) == []
+    end
+
+    test "leaves none when the host has restored the first one either", ctx do
+      Agent.update(ctx.google, &put_in(&1.events[ctx.first["id"]]["status"], "confirmed"))
+
+      assert :ok = run_job(ctx.meeting, "delete", 1)
+      assert live_events(ctx.google) == []
+    end
+
+    test "is deleted again when Google fails to delete either of them", ctx do
+      for id <- [ctx.second["id"], ctx.first["id"]] do
+        Agent.update(ctx.google, &%{&1 | undeletable: id})
+        refute run_job(ctx.meeting, "delete", 1) == :ok
+        assert [%{"id" => left}] = live_events(ctx.google)
+        assert left == ctx.second["id"]
+      end
+
+      Agent.update(ctx.google, &%{&1 | undeletable: nil})
+      assert :ok = run_job(ctx.meeting, "delete", 2)
+      assert live_events(ctx.google) == []
+    end
+  end
+
   test "a Meet asked for with the lost create is kept, not asked for again", %{
     integration: integration,
     google: google
@@ -261,7 +312,10 @@ defmodule Tymeslot.Bookings.GoogleCreateTimeoutTest do
   end
 
   defp start_fake_google do
-    {:ok, google} = Agent.start_link(fn -> %{events: %{}, lose_next: false, revives: false} end)
+    {:ok, google} =
+      Agent.start_link(fn ->
+        %{events: %{}, lose_next: false, revives: false, undeletable: nil}
+      end)
 
     stub(Tymeslot.HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
       sent = if is_binary(body) and body != "", do: Jason.decode!(body), else: %{}
@@ -315,6 +369,23 @@ defmodule Tymeslot.Bookings.GoogleCreateTimeoutTest do
 
       _missing ->
         {error(404, "Not Found"), state}
+    end
+  end
+
+  defp answer(%{undeletable: id} = state, :delete, id, _sent),
+    do: {error(503, "Backend Error"), state}
+
+  defp answer(state, :delete, id, _sent) do
+    case state.events[id] do
+      nil ->
+        {error(404, "Not Found"), state}
+
+      %{"status" => "cancelled"} ->
+        {error(410, "Resource has been deleted"), state}
+
+      _live ->
+        {{:ok, %Req.Response{status: 204, body: ""}},
+         put_in(state.events[id]["status"], "cancelled")}
     end
   end
 
