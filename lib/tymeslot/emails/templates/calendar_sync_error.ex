@@ -42,6 +42,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
     :refused,
     :former_calendar_refused,
     :calendar_event_not_updatable,
+    :event_search_refused,
     :booking_calendar_unavailable,
     :login_refused,
     :access_refused,
@@ -190,6 +191,13 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
       dgettext(
         "emails_integrations",
         "The event exists in your calendar but could not be updated, so it may still show the old details."
+      )
+
+  def describe_error(:event_search_refused),
+    do:
+      dgettext(
+        "emails_integrations",
+        "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
       )
 
   # Reached on a new booking as well as on a change, so it cannot say that

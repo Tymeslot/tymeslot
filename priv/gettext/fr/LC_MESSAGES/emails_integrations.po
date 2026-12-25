@@ -797,3 +797,8 @@ msgstr "Tymeslot n’a pas trouvé la réunion vidéo de la réservation « %{ti
 #, elixir-autogen, elixir-format
 msgid "Tymeslot did not find the video meetings of these bookings on the %{provider} account you have connected, so it cannot keep the meetings up to date:"
 msgstr "Tymeslot n’a pas trouvé les réunions vidéo de ces réservations sur le compte %{provider} que vous avez connecté et ne peut donc pas les tenir à jour :"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+msgstr "L’événement n’est plus là où Tymeslot l’avait ajouté. Il se trouve peut-être dans un autre de vos calendriers, mais tous n’ont pas pu être parcourus ; Tymeslot n’y a donc rien modifié."

@@ -810,3 +810,8 @@ msgstr "Tymeslot не знайшов відеозустріч для броню�
 #, elixir-autogen, elixir-format
 msgid "Tymeslot did not find the video meetings of these bookings on the %{provider} account you have connected, so it cannot keep the meetings up to date:"
 msgstr "Tymeslot не знайшов відеозустрічей для цих бронювань у підключеному вами обліковому записі %{provider}, тому не може підтримувати дані відеозустрічей в актуальному стані:"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+msgstr "Події вже немає там, куди її додав Tymeslot. Можливо, вона в іншому з ваших календарів, але не всі вдалося перевірити, тож Tymeslot нічого в них не змінив."

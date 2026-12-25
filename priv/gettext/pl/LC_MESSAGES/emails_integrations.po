@@ -810,3 +810,8 @@ msgstr "Na podłączonym koncie %{provider} Tymeslot nie znalazł spotkania wide
 #, elixir-autogen, elixir-format
 msgid "Tymeslot did not find the video meetings of these bookings on the %{provider} account you have connected, so it cannot keep the meetings up to date:"
 msgstr "Na podłączonym koncie %{provider} Tymeslot nie znalazł spotkań wideo z poniższych rezerwacji, więc nie może na bieżąco aktualizować tych spotkań:"
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+msgstr "Wydarzenia nie ma już tam, gdzie dodał je Tymeslot. Może być w innym z twoich kalendarzy, ale nie wszystkie udało się przeszukać, więc Tymeslot niczego w nich nie zmienił."
