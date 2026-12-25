@@ -15,6 +15,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.WeeklyListingTest do
 
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Google.FullListing
+  alias Tymeslot.Integrations.Calendar.OwnerActions
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Workers.SyncGoogleCalendarWorker
 
@@ -89,6 +90,24 @@ defmodule Tymeslot.Integrations.Calendar.Google.WeeklyListingTest do
 
     assert :ok = sync(connected)
     assert_listed_now(connected)
+  end
+
+  test "one with no recorded listing is listed by the first sync once switched on again", ctx do
+    integration = google(last_full_sync_at: nil, is_active: false)
+
+    assert {:ok, %{is_active: true}} =
+             OwnerActions.toggle_integration(integration.user_id, integration.id)
+
+    # Whichever day of the week that is.
+    switched_on = Repo.reload!(integration)
+    now = DateTime.utc_now()
+    assert Enum.all?(0..6, &FullListing.due?(switched_on, DateTime.add(now, &1, :day)))
+
+    expect_delta([])
+    expect_listing({:ok, [ctx.occurrence]})
+    assert :ok = sync(integration)
+    assert [%{recurring_event_id: "standup"}] = cached(integration)
+    assert_listed_now(integration)
   end
 
   for {name, answer} <- [

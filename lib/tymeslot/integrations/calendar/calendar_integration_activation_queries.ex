@@ -69,6 +69,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries do
   with no recorded read counts as never read, and what its next read finds
   changed is then not acted on. The sync positions stay, since the changes
   pending on them report the events deleted while it was off.
+
+  One never read in full stays so, but for a Google integration, which without a
+  recorded listing would wait up to a week for one (`Google.FullListing.due?/2`).
   """
   @spec require_full_read(CalendarIntegrationSchema.t()) :: :ok
   def require_full_read(%CalendarIntegrationSchema{id: id}) do
@@ -79,8 +82,9 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationActivationQueries do
           set: [
             last_full_sync_at:
               fragment(
-                "CASE WHEN ? IS NOT NULL THEN ? END",
+                "CASE WHEN ? IS NOT NULL OR ? = 'google' THEN ? END",
                 ci.last_full_sync_at,
+                ci.provider,
                 type(^@long_ago, ci.last_full_sync_at)
               ),
             graph_calendar_feeds:
