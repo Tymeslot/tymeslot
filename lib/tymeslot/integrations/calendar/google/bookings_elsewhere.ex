@@ -87,12 +87,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
 
   defp bookings(integration) do
     booking_calendar = Defaults.booking_calendar_id(integration)
-    default_calendar = MissingBookings.calendar_of(%{calendar_path: nil})
 
     integration.id
     |> ExternalCalendar.list_upcoming_outside_calendars(
       CalendarCopies.labels(integration, booking_calendar),
-      default_calendar,
+      MissingBookings.default_calendar(),
       Clock.utc_now()
     )
     |> Enum.filter(&CancellationCheck.cancellable?/1)

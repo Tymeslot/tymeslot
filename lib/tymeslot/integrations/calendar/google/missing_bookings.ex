@@ -129,8 +129,11 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   @spec calendar_of(MeetingSchema.t()) :: String.t()
   def calendar_of(%{calendar_path: path}) when is_binary(path) and path != "", do: path
 
-  def calendar_of(_meeting),
-    do: Defaults.booking_calendar_id(%{default_booking_calendar_id: nil})
+  def calendar_of(_meeting), do: default_calendar()
+
+  @doc "The calendar of a booking that names none: the account's default one."
+  @spec default_calendar() :: String.t()
+  def default_calendar, do: Defaults.booking_calendar_id(%{default_booking_calendar_id: nil})
 
   defp in_own_calendar(integration, meeting, own_calendar, reported_by) do
     if reported_by?(integration, own_calendar, reported_by),
