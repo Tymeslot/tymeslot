@@ -25,6 +25,11 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   # the report's to count as newer.
   @reread_delay_seconds 2
 
+  # How long the restriction email waits when the report's order is unknown:
+  # well past that second read, after which the email is not sent if the
+  # restriction turned out to be the older state.
+  @unordered_email_delay_seconds 60
+
   @typedoc "Where an account is in its connection's lifecycle (`display_state/1`)."
   @type display_state ::
           :not_connected
@@ -115,7 +120,9 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
         record(local, account, event_at)
 
       :eq ->
-        with :ok <- record(local, account, event_at), do: read_again(local)
+        with :ok <-
+               record(local, account, event_at, schedule_in: @unordered_email_delay_seconds),
+             do: read_again(local)
 
       :lt ->
         read_again(local)
@@ -125,7 +132,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
   defp compare_to_last(_event_at, nil), do: :gt
   defp compare_to_last(event_at, last), do: DateTime.compare(event_at, last)
 
-  defp record(local, account, event_at) do
+  defp record(local, account, event_at, email_opts \\ []) do
     with {:ok, updated} <-
            ConnectAccountQueries.update(local, %{
              charges_enabled: account.charges_enabled,
@@ -135,7 +142,7 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
              last_synced_at: DateTime.utc_now(:second),
              last_account_event_at: event_at
            }) do
-      maybe_notify_restriction(updated, local.disabled_reason)
+      maybe_notify_restriction(updated, local.disabled_reason, email_opts)
     end
   end
 
@@ -160,24 +167,28 @@ defmodule Tymeslot.MeetingPayments.ConnectAccounts do
            disabled_reason: new_reason,
            details_submitted: true
          } = account,
-         previous_reason
+         previous_reason,
+         email_opts
        )
        when is_integer(user_id) and is_binary(new_reason) and new_reason != "" and
               new_reason != previous_reason do
     job =
-      SendConnectAccountRestricted.new(%{
-        connect_account_id: account.id,
-        user_id: user_id,
-        stripe_account_id: account.provider_account_id,
-        disabled_reason: new_reason,
-        previous_disabled_reason: previous_reason,
-        dashboard_url: Providers.module_for(account).dashboard_url()
-      })
+      SendConnectAccountRestricted.new(
+        %{
+          connect_account_id: account.id,
+          user_id: user_id,
+          stripe_account_id: account.provider_account_id,
+          disabled_reason: new_reason,
+          previous_disabled_reason: previous_reason,
+          dashboard_url: Providers.module_for(account).dashboard_url()
+        },
+        email_opts
+      )
 
     with {:ok, _job} <- Oban.insert(job), do: :ok
   end
 
-  defp maybe_notify_restriction(_updated, _previous), do: :ok
+  defp maybe_notify_restriction(_updated, _previous, _email_opts), do: :ok
 
   @doc """
   Maps a host's account (or `nil`) to its onboarding display state.

@@ -289,6 +289,48 @@ defmodule Tymeslot.MeetingPayments.ConnectAccountsEventsTest do
       assert DateTime.diff(due, event_at) >= 1
     end
 
+    # The clearing of a restriction delivered before the restriction itself.
+    test "a restriction of the same second is emailed only after the account is read again" do
+      user = insert(:user)
+      event_at = DateTime.utc_now(:second)
+
+      insert(:connect_account,
+        user: user,
+        provider_account_id: "acct_LIFTED",
+        details_submitted: true,
+        last_account_event_at: event_at
+      )
+
+      restricted = %Account{
+        provider: :stripe,
+        id: "acct_LIFTED",
+        charges_enabled: false,
+        payouts_enabled: false,
+        details_submitted: true,
+        disabled_reason: "requirements.past_due"
+      }
+
+      assert :ok = ConnectAccounts.apply_account_event(restricted, event_at)
+
+      assert [reread] = rereads("acct_LIFTED")
+      assert [email] = all_enqueued(worker: SendConnectAccountRestricted)
+      assert DateTime.diff(email.scheduled_at, reread.scheduled_at) >= 30
+
+      # What the second read finds.
+      current = %Account{
+        restricted
+        | charges_enabled: true,
+          payouts_enabled: true,
+          disabled_reason: nil
+      }
+
+      assert :ok =
+               ConnectAccounts.apply_account_event(current, DateTime.add(event_at, 2, :second))
+
+      assert {:discard, "restriction lifted"} =
+               perform_job(SendConnectAccountRestricted, email.args)
+    end
+
     test "a newer event needs no second read of the account" do
       user = insert(:user)
       now = DateTime.utc_now(:second)

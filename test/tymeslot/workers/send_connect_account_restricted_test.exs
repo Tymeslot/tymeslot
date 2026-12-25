@@ -106,6 +106,18 @@ defmodule Tymeslot.Workers.SendConnectAccountRestrictedTest do
       assert email.text_body =~ "Bob Profile,"
     end
 
+    test "sends nothing once the restriction has been lifted" do
+      account = insert_account(%{disabled_reason: nil, charges_enabled: true})
+
+      assert {:discard, "restriction lifted"} =
+               perform_job(SendConnectAccountRestricted, %{
+                 "connect_account_id" => account.id,
+                 "disabled_reason" => "requirements.past_due"
+               })
+
+      refute_received {:email, _email}
+    end
+
     test "discards when connect_account is missing" do
       assert {:discard, "connect_account not found"} =
                perform_job(SendConnectAccountRestricted, %{

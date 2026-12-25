@@ -8,7 +8,8 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
   that records it.
 
   Loads the row inside `perform/1` so the email reflects the committed
-  account state, even if a follow-up event has already updated the row.
+  account state, even if a follow-up event has already updated the row. An
+  account whose restriction has been lifted by then gets no email.
 
   The send is claimed through `Tymeslot.Jobs.DeliveryClaims`, so a job the
   Oban lifeline rescues after the email went out does not send it again.
@@ -41,15 +42,17 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
 
   @behaviour ExpectedJobOutcome
 
-  # The account or its user is gone, or the recipient already raised its own
-  # alert; missing ids and a user without an email address are recorded.
+  # The account or its user is gone, the restriction was lifted, or the
+  # recipient already raised its own alert; missing ids and a user without an
+  # email address are recorded.
   @account_gone "connect_account not found"
   @user_gone "user not found"
+  @restriction_lifted "restriction lifted"
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason),
     do:
-      reason in [@account_gone, @user_gone] or
+      reason in [@account_gone, @user_gone, @restriction_lifted] or
         TransactionalEmailDelivery.recipient_rejected?(reason)
 
   @impl Oban.Worker
@@ -71,6 +74,13 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
         )
 
         {:discard, "missing user_id"}
+
+      %ConnectAccountSchema{disabled_reason: nil} ->
+        Logger.info("Connect-restricted email not sent, the restriction was lifted",
+          connect_account_id: id
+        )
+
+        {:discard, @restriction_lifted}
 
       %ConnectAccountSchema{} = account ->
         send_email(account, args, job)
@@ -121,7 +131,7 @@ defmodule Tymeslot.Workers.SendConnectAccountRestricted do
       host_email: user.email,
       host_name: Profiles.user_display_name(user),
       host_user_id: user.id,
-      disabled_reason: account.disabled_reason || args["disabled_reason"],
+      disabled_reason: account.disabled_reason,
       previous_disabled_reason: args["previous_disabled_reason"],
       charges_enabled: account.charges_enabled,
       payouts_enabled: account.payouts_enabled,

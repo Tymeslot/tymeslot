@@ -140,6 +140,7 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: [
        "connect_account not found",
        "user not found",
+       "restriction lifted",
        "Recipient permanently undeliverable"
      ],
      recorded: ["missing user_id", "missing connect_account_id", "user has no email"]},
