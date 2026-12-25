@@ -12,9 +12,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   bootstrap that issued it ran (`"bootstrapped_at"`), the precedence of the
   feeds it decided its rows by then (`"precedence"`), when its last read
   failed and how many reads in a row have (`"failed_at"` and `"failures"`,
-  nil once one succeeds) and the copies of meetings it yielded to another
-  feed (`"yielded"`, `Outlook.FeedHoldings`). The default calendar's id
-  keeps only the copies the default feed yielded. Each feed's rows are
+  nil once one succeeds), the copies of meetings it yielded to another
+  feed (`"yielded"`, `Outlook.FeedHoldings`) and, while a sweep after a
+  bootstrap is still owed, when that read began (`"unswept_since"`,
+  `Outlook.FeedSweep`). The default calendar's id keeps only the last two. Each feed's rows are
   filed under its calendar's id, but for the meetings another feed stands
   for.
 
@@ -125,14 +126,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   @spec bootstrapped_at(CalendarIntegrationSchema.t(), t()) :: DateTime.t() | nil
   def bootstrapped_at(integration, :default), do: integration.last_full_sync_at
 
-  def bootstrapped_at(integration, {:calendar, id}) do
-    with value when is_binary(value) <- stored(integration, id)["bootstrapped_at"],
-         {:ok, at, _offset} <- DateTime.from_iso8601(value) do
-      at
-    else
-      _unrecorded -> nil
-    end
-  end
+  def bootstrapped_at(integration, {:calendar, id}),
+    do: stored_time(integration, id, "bootstrapped_at")
 
   @doc """
   Stores `link`, the delta link a delta read of the feed ended with. Nil
@@ -279,6 +274,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
   end
 
   @doc """
+  When the bootstrap of the feed began that its calendar has yet to be swept
+  after (`Outlook.FeedSweep`), or nil when no sweep is owed.
+  """
+  @spec unswept_since(CalendarIntegrationSchema.t(), t()) :: DateTime.t() | nil
+  def unswept_since(integration, feed),
+    do: stored_time(integration, calendar_id(integration, feed), "unswept_since")
+
+  @doc """
+  Records that a sweep is owed after the bootstrap begun at `read_at`, or with
+  nil that none is any more. A calendar feed dropped meanwhile stays dropped.
+  """
+  @spec store_unswept(CalendarIntegrationSchema.t(), t(), DateTime.t() | nil) :: :ok
+  def store_unswept(integration, feed, read_at) do
+    CalendarIntegrationWebhookQueries.put_calendar_feed(
+      integration,
+      calendar_id(integration, feed),
+      %{"unswept_since" => read_at && DateTime.to_iso8601(read_at)},
+      existing_only: feed != :default
+    )
+  end
+
+  @doc """
   Files the rows with `uids`, which a read of the feed just returned, under
   its calendar. For the default feed, every row still filed under
   `"primary"` too (`FeedCalendar.relabel/2`).
@@ -354,6 +371,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarFeed do
         )
 
         error
+    end
+  end
+
+  defp stored_time(integration, calendar_id, field) do
+    with value when is_binary(value) <- stored(integration, calendar_id)[field],
+         {:ok, at, _offset} <- DateTime.from_iso8601(value) do
+      at
+    else
+      _unrecorded -> nil
     end
   end
 

@@ -158,6 +158,92 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweepTest do
     end
   end
 
+  describe "while another calendar cannot be read" do
+    test "an event moved there is shown until it can, then once", ctx do
+      cache(ctx, "old")
+      relist(ctx, [], %{}, forbidden())
+      assert :ok = SyncCycle.run(ctx.integration)
+      assert cached(ctx) == %{"old" => "own-default"}
+
+      moved = listed(ctx, "new", %{"iCalUId" => "ical-old"})
+
+      graph(%{{:link, "projects"} => page([moved], "projects")}, %{
+        "/me/events/new" => json(moved)
+      })
+
+      assert :ok = SyncCycle.run(reload(ctx.integration))
+
+      assert cached(ctx) == %{"new" => "own-projects"}
+    end
+
+    test "a deleted event goes with the first cycle that reads them all, once", ctx do
+      cache(ctx, "gone")
+      relist(ctx, [], %{}, forbidden())
+      assert :ok = SyncCycle.run(ctx.integration)
+      assert cached(ctx) == %{"gone" => "own-default"}
+
+      graph(%{{:link, "projects"} => page([], "projects")})
+      assert :ok = SyncCycle.run(reload(ctx.integration))
+      assert cached(ctx) == %{}
+
+      # No sweep is owed any more, and no later cycle makes one.
+      cache(ctx, "later")
+      written_days_ago(ctx, 1)
+      assert :ok = SyncCycle.run(reload(ctx.integration))
+      assert cached(ctx) == %{"later" => "own-default"}
+    end
+
+    test "nor is it taken to be read while it waits to be tried again", ctx do
+      cache(ctx, "gone")
+
+      integration =
+        put_feed(ctx.integration, "own-projects", %{
+          "failures" => 5,
+          "failed_at" => DateTime.to_iso8601(DateTime.utc_now(:second))
+        })
+
+      relist(ctx, [])
+      assert :ok = SyncCycle.run(integration)
+
+      assert cached(ctx) == %{"gone" => "own-default"}
+    end
+
+    test "a booking's deleted event is looked for at once, and its guest told", ctx do
+      meeting = booked(ctx, "booked")
+      relist(ctx, [], searches([], []), forbidden())
+
+      assert :ok = SyncCycle.run(ctx.integration)
+      assert :ok = check()
+
+      assert %{status: :cancelled} = Repo.reload!(meeting)
+      assert cached(ctx) == %{}
+    end
+
+    test "for days on end, the others are swept without it", ctx do
+      owing(ctx, 2)
+      graph(%{{:link, "projects"} => forbidden()})
+      assert :ok = SyncCycle.run(reload(ctx.integration))
+      assert cached(ctx) == %{"gone" => "own-default"}
+
+      owing(ctx, 3)
+      assert :ok = SyncCycle.run(reload(ctx.integration))
+      assert cached(ctx) == %{}
+    end
+
+    test "the default one is waited for, however long", ctx do
+      cache(ctx, "gone", "own-projects")
+      owing(ctx, 10, "own-projects")
+
+      graph(%{
+        {:link, "default"} => {:ok, %Req.Response{status: 503, body: "{}"}},
+        {:link, "projects"} => page([], "projects")
+      })
+
+      assert {:error, _reason} = SyncCycle.run(reload(ctx.integration))
+      assert cached(ctx) == %{"gone" => "own-projects"}
+    end
+  end
+
   describe "a booking whose event the full read does not return" do
     test "stands while Graph cannot say, and is asked about again", ctx do
       meeting = booked(ctx, "booked")
@@ -262,14 +348,40 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.FeedSweepTest do
   # --- The account -----------------------------------------------------------
 
   # The default calendar's link has expired, and the full read finds `ids`.
-  defp relist(ctx, ids, events \\ %{}) do
+  defp relist(ctx, ids, events \\ %{}, projects \\ page([], "projects")) do
     graph(
       %{
         {:link, "default"} => expired(),
         {:start, "own-default"} => page(Enum.map(ids, &listed(ctx, &1)), "default"),
-        {:link, "projects"} => page([], "projects")
+        {:link, "projects"} => projects
       },
       events
+    )
+  end
+
+  # A sweep of `calendar_id`, whose event "gone" a read made `days` ago missed.
+  defp owing(ctx, days, calendar_id \\ "own-default") do
+    if cached(ctx) == %{}, do: cache(ctx, "gone", calendar_id)
+    written_days_ago(ctx, days + 1)
+    read_at = DateTime.add(DateTime.utc_now(:microsecond), -days, :day)
+
+    feeds =
+      Map.update(
+        reload(ctx.integration).graph_calendar_feeds,
+        calendar_id,
+        %{"unswept_since" => read_at},
+        &Map.put(&1, "unswept_since", read_at)
+      )
+
+    outlook_feeds(ctx.integration, feeds)
+  end
+
+  defp written_days_ago(ctx, days) do
+    Repo.update_all(
+      from(e in ProviderCalendarEventSchema,
+        where: e.calendar_integration_id == ^ctx.integration.id
+      ),
+      set: [updated_at: DateTime.add(DateTime.utc_now(:microsecond), -days, :day)]
     )
   end
 

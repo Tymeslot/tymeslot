@@ -23,9 +23,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   current as the old link can make it, and the next refresh tries the
   bootstrap again.
 
-  Once every feed has been read, the calendars bootstrapped are swept of the
-  events their read no longer returned (`Outlook.FeedSweep`), which is how a
-  deletion made while no link was tracking the calendar is noticed.
+  At the end, the calendars bootstrapped are swept of the events their read no
+  longer returned (`Outlook.FeedSweep`), which is how a deletion made while no
+  link was tracking the calendar is noticed. When a selected calendar was not
+  read, the sweep waits for a cycle that reads them all.
 
   The default feed's result is the cycle's. Another calendar's feed that
   fails, whatever the reason, is logged once and read again on the next
@@ -86,7 +87,9 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
 
       outcome ->
         outcomes = [{:default, outcome} | refresh_calendars(integration)]
-        FeedSweep.sweep(integration, for({feed, :bootstrapped} <- outcomes, do: feed), started_at)
+        bootstrapped = for {feed, :bootstrapped} <- outcomes, do: feed
+        unread = for {feed, outcome} <- outcomes, not done?(outcome), do: feed
+        FeedSweep.sweep(integration, bootstrapped, unread, started_at)
 
         if done?(outcome), do: broadcast_complete(integration)
         without_answer(outcome)
@@ -101,21 +104,27 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   defp without_answer(:bootstrapped), do: :ok
   defp without_answer(outcome), do: outcome
 
-  # Each feed read, with its outcome.
+  # Each feed with its outcome, `:not_due` for one that failed before and is
+  # not read again yet.
   defp refresh_calendars(integration) do
     CalendarFeed.drop_unselected(integration)
 
-    for feed <- CalendarFeed.calendar_feeds(integration),
-        CalendarFeed.read_due?(integration, feed) do
-      outcome = refresh(integration, feed)
-
-      if not done?(outcome) do
-        CalendarFeed.mark_failed(integration, feed)
-        log_calendar_failure(integration, outcome)
-      end
-
-      {feed, outcome}
+    for feed <- CalendarFeed.calendar_feeds(integration) do
+      if CalendarFeed.read_due?(integration, feed),
+        do: {feed, refresh_calendar(integration, feed)},
+        else: {feed, :not_due}
     end
+  end
+
+  defp refresh_calendar(integration, feed) do
+    outcome = refresh(integration, feed)
+
+    if not done?(outcome) do
+      CalendarFeed.mark_failed(integration, feed)
+      log_calendar_failure(integration, outcome)
+    end
+
+    outcome
   end
 
   # `:ok` when the feed's link was followed, `:bootstrapped` when the calendar
