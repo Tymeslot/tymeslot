@@ -34,6 +34,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
   alias TymeslotWeb.Dashboard.Calendar.BookableLayer
   alias TymeslotWeb.Dashboard.Calendar.Deletion
   alias TymeslotWeb.Dashboard.Calendar.LastView
+  alias TymeslotWeb.Dashboard.Calendar.PanelFollow
   alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.PendingDeletes
   alias TymeslotWeb.Dashboard.Calendar.PowerSettings
@@ -218,6 +219,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
     window = window_for(socket.assigns)
 
     events = list_events(socket.assigns, window)
+    in_panel = PanelState.current_event(socket.assigns)
 
     socket
     |> assign(
@@ -226,6 +228,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
       locked_uids: locked_uids(socket.assigns, events)
     )
     |> filter_events()
+    |> PanelFollow.refresh(in_panel)
     |> BookableLayer.load()
   end
 

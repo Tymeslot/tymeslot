@@ -60,6 +60,11 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   (`Tymeslot.Integrations.Calendar.SeriesPreview`) is refused as `:syncing`
   by every gate: it has no identity on the calendar to write to. The series
   itself is changed from its own row, which opening the preview opens.
+
+  An occurrence still shown after a write to its whole series dropped its
+  cached row (`:awaiting_sync`) is refused as `:unaddressable_occurrence` by
+  every gate of a change, not by `writable/2` and `guest_update/3`: it stays
+  drawn as it was, and its guests can still be told of that write.
   """
 
   alias Tymeslot.CalendarGrid.BookingCopy
@@ -74,7 +79,13 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   @timing_fields [:all_day, :start_at, :end_at, :start_date, :end_date]
 
   @type refusal ::
-          {:error, :booking | :unauthorized | :read_only | :group_booking | :syncing}
+          {:error,
+           :booking
+           | :unauthorized
+           | :read_only
+           | :group_booking
+           | :syncing
+           | :unaddressable_occurrence}
           | {:error, :rate_limited, String.t()}
 
   @doc "Whether `event` may be changed, for drawing the affordance; no query."
@@ -189,10 +200,19 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
     end
   end
 
+  @doc """
+  Refuses an occurrence whose cached row a write to its series dropped, until
+  a sync brings the series back: the uid it had may be another date's by now.
+  """
+  @spec addressable(map()) :: :ok | {:error, :unaddressable_occurrence}
+  def addressable(%{awaiting_sync: true}), do: {:error, :unaddressable_occurrence}
+  def addressable(_event), do: :ok
+
   @doc "Every gate a change to `event` passes, in order."
   @spec check(pos_integer(), [map()], map()) :: :ok | refusal()
   def check(user_id, integrations, event) do
     with :ok <- writable(integrations, event),
+         :ok <- addressable(event),
          :ok <- seat_lock(user_id, event),
          do: rate_limit(user_id)
   end
@@ -224,6 +244,7 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
   @spec transfer_gates(pos_integer(), [map()], map()) :: :ok | refusal()
   def transfer_gates(user_id, integrations, event) do
     with :ok <- writable(integrations, event),
+         :ok <- addressable(event),
          :ok <- not_booking_copy(event),
          do: seat_lock(user_id, event)
   end
@@ -260,10 +281,12 @@ defmodule Tymeslot.CalendarGrid.EditGuard do
              | :read_only
              | :group_booking
              | :syncing
+             | :unaddressable_occurrence
              | :package_booked
              | :package_held}
   def write_gates(user_id, event, kind) when kind in [:change, :timing, :delete] do
     with :ok <- writable(own_integration(user_id, event), event),
+         :ok <- addressable(event),
          :ok <- if(kind == :timing, do: not_booking_copy(event), else: :ok),
          :ok <- seat_lock(user_id, event),
          do: if(kind == :delete, do: BookingCopy.check_deletable(event), else: :ok)

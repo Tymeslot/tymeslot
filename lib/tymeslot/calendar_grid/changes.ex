@@ -19,6 +19,7 @@ defmodule Tymeslot.CalendarGrid.Changes do
   alias Tymeslot.CalendarGrid.Moves
   alias Tymeslot.CalendarGrid.NewEvent
   alias Tymeslot.CalendarGrid.RepeatRefusal
+  alias Tymeslot.CalendarGrid.RewrittenOccurrence
   alias Tymeslot.CalendarGrid.ScheduledDelete
   alias Tymeslot.CalendarGrid.SeriesEdit
   alias Tymeslot.CalendarGrid.WriteQueue.SeriesActivity
@@ -33,6 +34,13 @@ defmodule Tymeslot.CalendarGrid.Changes do
   @spec update_event(pos_integer(), map(), EventEdit.changes(), keyword()) ::
           {:ok, map()} | {:error, EventEdit.failure()}
   defdelegate update_event(user_id, event, changes, opts \\ []), to: EventEdit
+
+  @doc """
+  Where an event last shown is cached now that its series may have been
+  written as a whole. See `Tymeslot.CalendarGrid.RewrittenOccurrence.find/1`.
+  """
+  @spec find_rewritten(map()) :: :kept | {:ok, map()} | :gone
+  defdelegate find_rewritten(event), to: RewrittenOccurrence, as: :find
 
   @doc """
   Moves an event to another calendar, creating it on the destination before

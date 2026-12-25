@@ -13,7 +13,14 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
   # What the domain's write gates refuse a move with
   # (`Tymeslot.CalendarGrid.EditGuard.write_gates/3`), worded as `refusal/1`
   # words them.
-  @write_gate_refusals [:booking, :unauthorized, :read_only, :group_booking, :syncing]
+  @write_gate_refusals [
+    :booking,
+    :unauthorized,
+    :read_only,
+    :group_booking,
+    :syncing,
+    :unaddressable_occurrence
+  ]
 
   @doc "The flash level and words for a refusal."
   @spec refusal(term()) :: {:error | :warning, String.t()}
@@ -50,6 +57,8 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessages do
     do:
       {:warning,
        dgettext("dashboard_calendar", "This is a booking. Reschedule or cancel it from Bookings.")}
+
+  def refusal({:error, :unaddressable_occurrence}), do: {:warning, unmatched_series_message()}
 
   def refusal({:error, :moving}), do: {:warning, moving_message()}
 

@@ -26,6 +26,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   alias Tymeslot.CalendarGrid.EventPayload
   alias Tymeslot.CalendarGrid.RecurrenceScope
   alias Tymeslot.CalendarGrid.WriteQueue
+  alias TymeslotWeb.Dashboard.Calendar.PanelFollow
   alias TymeslotWeb.Dashboard.Calendar.PanelRepeat
   alias TymeslotWeb.Dashboard.Calendar.PanelState
   alias TymeslotWeb.Dashboard.Calendar.PanelStatus
@@ -150,27 +151,30 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelEdits do
   @spec settled(socket(), WriteQueue.ref(), WriteQueue.outcome()) :: socket()
   def settled(%{assigns: %{panel: %{} = panel}} = socket, ref, outcome) do
     account = account_name(socket.assigns, panel)
+    panel = panel |> keep_answer(ref, outcome) |> PanelStatus.settled(ref, outcome, account)
+    socket = assign(socket, :panel, panel)
 
-    assign(
-      socket,
-      :panel,
-      panel |> keep_guest_entry(ref, outcome) |> PanelStatus.settled(ref, outcome, account)
-    )
+    # A sync may have been quicker than the answer.
+    PanelFollow.refresh(socket, PanelState.current_event(socket.assigns))
   end
 
   def settled(socket, _ref, _outcome), do: socket
 
   # A write to the series drops its rows, so the panel goes on from the event
   # it holds. "Tell guests" needs what the write answered of the entry they
-  # hold (`EventEdit.update_event/4`).
-  defp keep_guest_entry(%{writes: writes, event: %{} = event} = panel, ref, {:ok, updated})
-       when is_map(updated) do
+  # hold, and finding the event again the series it is in now
+  # (`EventEdit.update_event/4`, `PanelFollow`).
+  defp keep_answer(
+         %{writes: writes, event: %{} = event} = panel,
+         ref,
+         {:ok, %{written_series: {_kind, _id} = series, guest_entry: entry}}
+       ) do
     if ref in writes,
-      do: %{panel | event: Map.put(event, :guest_entry, Map.get(updated, :guest_entry))},
+      do: %{panel | event: Map.put(event, :written_series, series), guest_entry: entry},
       else: panel
   end
 
-  defp keep_guest_entry(panel, _ref, _outcome), do: panel
+  defp keep_answer(panel, _ref, _outcome), do: panel
 
   @doc """
   Undoes an `:edit` entry: writes the values the change replaced, in the

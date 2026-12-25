@@ -102,6 +102,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
           preview_of: t() | nil,
           preview_key: String.t() | nil,
           guest_entry: map() | nil,
+          written_series: {:master | :resource, String.t()} | nil,
+          awaiting_sync: boolean(),
           video_integration:
             Tymeslot.Integrations.Video.VideoIntegrationSchema.t()
             | Ecto.Association.NotLoaded.t()
@@ -203,6 +205,16 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     # it, which its uid no longer finds once the series was refiled
     # (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries.edited/1`).
     field :guest_entry, :map, virtual: true
+
+    # On the same event, the series the write left it in, as its provider
+    # addresses it (`Recurrence.Occurrence.series_address/1`).
+    field :written_series, :any, virtual: true
+
+    # Set on an event still shown after a write to its series dropped its
+    # cached row, until a sync has brought the series back: its uid may be
+    # another date's by now, so nothing is written to it
+    # (`Tymeslot.CalendarGrid.EditGuard`).
+    field :awaiting_sync, :boolean, virtual: true, default: false
 
     belongs_to :calendar_integration, CalendarIntegrationSchema
 

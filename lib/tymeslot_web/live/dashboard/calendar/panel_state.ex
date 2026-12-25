@@ -11,7 +11,8 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
   `panel` keeps the latest version of its event (`:event`), so a window
   reload that drops the event (a series write empties its cached rows) does
   not close the panel; the loaded event wins whenever it is there
-  (`current_event/1`).
+  (`current_event/1`). `:guest_entry` is the entry the event's guests hold
+  since the panel last wrote the whole series, for "Tell guests" alone.
   """
 
   import Phoenix.Component, only: [assign: 2, assign: 3]
@@ -214,6 +215,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelState do
       mode: :edit,
       event_id: EventPayload.id(event),
       event: event,
+      guest_entry: nil,
       draft: nil,
       draft_id: nil,
       form: %{},

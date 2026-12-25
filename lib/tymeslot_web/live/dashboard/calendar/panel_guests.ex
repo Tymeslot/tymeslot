@@ -407,11 +407,17 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   defp panel_event(_socket), do: :error
 
   # A write to the whole series, or to one event and every following one, drops
-  # its rows from the window, and the panel still offers to tell of it.
-  defp told_event(%{assigns: %{panel: %{mode: :edit, event_id: id}} = assigns}),
-    do: PanelState.fetch_event(assigns, id)
+  # its rows from the window, and the panel still offers to tell of it. The
+  # guests' entry goes with that update only: an email about this event alone
+  # would otherwise reach every date it names.
+  defp told_event(%{assigns: %{panel: %{mode: :edit, event_id: id} = panel} = assigns}) do
+    with {:ok, event} <- PanelState.fetch_event(assigns, id),
+         do: {:ok, if(panel.guest_entry, do: put_entry(event, panel.guest_entry), else: event)}
+  end
 
   defp told_event(_socket), do: :error
+
+  defp put_entry(event, entry), do: Map.put(event, :guest_entry, entry)
 
   # The create path's own check of guest addresses (trimmed, lower-cased,
   # valid, never the organiser's own), so inviting here and creating agree.
