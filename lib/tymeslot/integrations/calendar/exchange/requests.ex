@@ -18,7 +18,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Requests do
   `IncludeMimeContent` is deliberately never requested. It returns a base64
   MIME multipart message whose `text/calendar` part is quoted-printable
   encoded, so reaching the iCalendar inside costs a MIME parse and a QP decode
-  to obtain fields that `BaseShape=Default` already returns as typed XML.
+  to obtain fields that `GetItem` answers as typed XML when they are named.
 
   ## Busy time comes from a different operation
 

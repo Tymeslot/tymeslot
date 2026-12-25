@@ -56,10 +56,10 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ItemDiscovery do
   alias Tymeslot.Integrations.Calendar.Exchange.RequestWindows
   alias Tymeslot.Integrations.Calendar.Exchange.Soap
 
-  # `GetItem` answers with `BaseShape=Default`, which carries each item's full
-  # body, so one request for a whole window (up to the server's
-  # `FindCountLimit`, 1000 by default) could run to tens of megabytes. A
-  # hundred ids keeps every response comfortably inside the EWS byte budget.
+  # A window can hold as many items as the server's `FindCountLimit` allows
+  # (1000 by default), and a title or a location can be long. A hundred ids a
+  # request keeps every response comfortably inside the EWS byte budget
+  # (`Exchange.Client`), though `Requests.get_item/1` leaves the bodies out.
   @get_item_batch_size 100
 
   # Two years, counted without a leap day so that no such span exceeds them.
