@@ -40,6 +40,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.EventRole
+  alias Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.FeedValidators
@@ -176,10 +177,14 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
   # An event that could be read before keeps the times it had then: they are
   # the best guess at the ones it has now. Not a series of which one changed
-  # date alone could not be read, as the rest of it answers for its rows.
+  # date alone could not be read, as the rest of it answers for its rows; a
+  # changed date that was read answers for no date but its own.
   defp unread_uids(skipped, raw_events) do
     unread = for %{uid: uid} when is_binary(uid) <- skipped, uniq: true, do: uid
-    if unread == [], do: [], else: unread -- Enum.map(raw_events, & &1.uid)
+
+    if unread == [],
+      do: [],
+      else: unread -- for(raw <- raw_events, not Expansion.override?(raw), do: raw.uid)
   end
 
   defp normalise(integration, raw_events) do

@@ -97,6 +97,30 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert "2:00 PM" in offered(ctx, date)
     end
 
+    test "keeps blocking a series' other dates when only a changed date can be read",
+         %{date: date} = ctx do
+      daily = event(date, "broken", ["RRULE:FREQ=DAILY"])
+      assert :ok = sync_feed(ctx, document([daily]))
+
+      changed_date = [
+        "UID:broken",
+        "RECURRENCE-ID:#{stamp(date, ~T[14:00:00])}",
+        "DTSTART:#{stamp(date, ~T[16:00:00])}",
+        "DTEND:#{stamp(date, ~T[17:00:00])}",
+        "SUMMARY:Later"
+      ]
+
+      assert :ok = sync_feed(ctx, document([@unreadable, changed_date]))
+
+      assert card_notice(ctx) =~ "“Night shift”"
+      refute "4:00 PM" in offered(ctx, date)
+      assert "2:00 PM" in offered(ctx, date)
+
+      next_day = Date.add(date, 1)
+      refute "2:00 PM" in offered(ctx, next_day)
+      assert {:error, :slot_taken} = book(ctx, next_day, "14:00")
+    end
+
     test "does not keep a series alive that could be read but for one date", ctx do
       daily = event(ctx.date, "broken", ["RRULE:FREQ=DAILY"])
       assert :ok = sync_feed(ctx, document([daily]))
