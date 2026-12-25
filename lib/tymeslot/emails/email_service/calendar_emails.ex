@@ -122,9 +122,11 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
   def send_calendar_invitation(attendee_email, invitation_details) do
     Logger.info("Sending calendar invitation")
 
-    BookingDelivery.deliver(invitation_details, fn details ->
-      CalendarInvitation.render(attendee_email, details)
-    end)
+    BookingDelivery.deliver(
+      invitation_details,
+      &CalendarInvitation.render(attendee_email, &1),
+      recipient: :guest
+    )
   end
 
   @doc """
@@ -136,9 +138,11 @@ defmodule Tymeslot.Emails.EmailService.CalendarEmails do
   def send_event_update_notification(attendee_email, update_details) do
     Logger.info("Sending event update notification")
 
-    BookingDelivery.deliver(update_details, fn details ->
-      EventUpdateNotification.render(attendee_email, details)
-    end)
+    BookingDelivery.deliver(
+      update_details,
+      &EventUpdateNotification.render(attendee_email, &1),
+      recipient: :guest
+    )
   end
 
   @doc """

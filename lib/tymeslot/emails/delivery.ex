@@ -50,6 +50,7 @@ defmodule Tymeslot.Emails.Delivery do
   @ambiguous_policy {__MODULE__, :ambiguous_timeouts}
   @email_job {__MODULE__, :email_job}
   @ambiguous_seen {__MODULE__, :ambiguous_timeout_seen}
+  @doubt_counted {__MODULE__, :recipient_in_doubt_counted}
 
   @doc """
   Delivers an email using the configured mailer, wrapped in a circuit breaker.
@@ -81,6 +82,13 @@ defmodule Tymeslot.Emails.Delivery do
   `{:error, :oauth_client_rejected}`.
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
+
+  `recipient: :guest` says that somebody else gave the address, which may well
+  be dead. Some providers answer for a dead address as they do in an outage
+  (`DeliveryFailure.recipient_in_doubt?/1`), so of the guests' copies one run
+  of a job sends, only the first such answer counts towards the breaker. An
+  outage still opens it: it fails other jobs' copies too, and a provider that
+  cannot be reached counts every time.
   """
   @spec deliver(Swoosh.Email.t(), keyword()) :: {:ok, any()} | {:error, any()}
   def deliver(email, opts \\ []) do
@@ -94,7 +102,7 @@ defmodule Tymeslot.Emails.Delivery do
     end
   end
 
-  defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, _opts) do
+  defp deliver_selected(email, %Sender{kind: :custom_sender} = sender, opts) do
     with :ok <- check_sender_identity(email, sender) do
       Connections.with_owner(
         sender.owner_id,
@@ -108,7 +116,7 @@ defmodule Tymeslot.Emails.Delivery do
                   EmailSending.record_delivery_outcome(sender, result)
                   user_delivery_result(result, email)
                 end,
-                classify: &classify_outcome/1
+                classify: classifier(opts)
               )
               |> delivery_result()
 
@@ -152,7 +160,7 @@ defmodule Tymeslot.Emails.Delivery do
     breaker
     |> CircuitBreaker.call(
       fn -> email |> deliver_within_deadline() |> handle_delivery_result(email) end,
-      classify: &classify_outcome/1
+      classify: classifier(opts)
     )
     |> delivery_result()
   end
@@ -195,10 +203,12 @@ defmodule Tymeslot.Emails.Delivery do
 
   defp marked(mark, fun) do
     previous = Process.put(@email_job, mark)
+    Process.delete(@doubt_counted)
 
     try do
       fun.()
     after
+      Process.delete(@doubt_counted)
       if previous, do: Process.put(@email_job, previous), else: Process.delete(@email_job)
     end
   end
@@ -247,6 +257,22 @@ defmodule Tymeslot.Emails.Delivery do
       Process.delete(@ambiguous_seen)
     end
   end
+
+  # What the breaker hears of a delivery, judged in the process that sends.
+  defp classifier(opts) do
+    case Keyword.get(opts, :recipient) do
+      :guest -> &classify_guest_outcome/1
+      nil -> &classify_outcome/1
+    end
+  end
+
+  defp classify_guest_outcome({:error, reason} = result) do
+    if DeliveryFailure.recipient_in_doubt?(reason) and Process.put(@doubt_counted, true),
+      do: :ignore,
+      else: classify_outcome(result)
+  end
+
+  defp classify_guest_outcome(result), do: classify_outcome(result)
 
   # `BreakerOutcome`'s default classifier only recognises a narrow set of
   # transport/HTTP error shapes; Tymeslot supports several mail adapters

@@ -31,15 +31,16 @@ defmodule Tymeslot.Emails.BookingDelivery do
 
   @doc """
   Renders and delivers a scheduling message with its owner's selected identity
-  and booking-page colour.
+  and booking-page colour. `opts` go to `Tymeslot.Emails.Delivery.deliver/2`,
+  such as `recipient: :guest`.
   """
-  @spec deliver(map(), (map() -> Email.t())) :: {:ok, term()} | {:error, term()}
-  def deliver(resource, render) when is_function(render, 1) do
+  @spec deliver(map(), (map() -> Email.t()), keyword()) :: {:ok, term()} | {:error, term()}
+  def deliver(resource, render, opts \\ []) when is_function(render, 1) do
     with {:ok, prepared, sender} <- prepare(resource) do
       prepared
       |> HostAccent.for_resource()
       |> BrandPalette.with_seed(fn -> render.(prepared) end)
-      |> Delivery.deliver(sender: sender)
+      |> Delivery.deliver(Keyword.put(opts, :sender, sender))
     end
   end
 end

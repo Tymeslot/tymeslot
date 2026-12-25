@@ -43,13 +43,15 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     @impl Swoosh.ApiClient
     def init, do: :ok
 
-    # Answers with `:refused_recipient_reply` for the refused address, and
+    # Answers with `:refused_recipient_reply` for the refused addresses, and
     # accepts the rest with a body every adapter reads.
     @impl Swoosh.ApiClient
     def post(_url, _headers, _body, %{to: [{_name, address}]}) do
-      if address == "refused@example.com" do
-        {status, body} = Application.fetch_env!(:tymeslot, :refused_recipient_reply)
-        {:ok, status, [], Jason.encode!(body)}
+      if String.starts_with?(address, "refused") do
+        case Application.fetch_env!(:tymeslot, :refused_recipient_reply) do
+          {:error, _reason} = error -> error
+          {status, body} -> {:ok, status, [], Jason.encode!(body)}
+        end
       else
         send(Application.fetch_env!(:tymeslot, :refused_recipient_test), {:accepted, address})
         {:ok, 200, [], ~s({"id":"message"})}
@@ -162,7 +164,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   end
 
   # AhaSend answers a suppressed address as it answers during an outage, so
-  # the breaker counts it.
+  # the breaker counts it, once a run of the job.
   describe "a guest whose address the provider refuses like an outage" do
     @outage {500, %{"message" => "failed to queue messages"}}
 
@@ -203,6 +205,73 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     end
   end
 
+  describe "several guests one job writes to" do
+    @refused_guests ["refused@example.com", "refused.too@example.com", "refused.3@example.com"]
+
+    setup do
+      setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+      setup_config(:tymeslot, :refused_recipient_reply, @outage)
+    end
+
+    for action <- ["send_guest_invitations", "send_event_update_notification"] do
+      test "whom the provider all refuses like an outage never open the breaker (#{action})",
+           context do
+        job = guest_job(unquote(action), @refused_guests)
+
+        assert {:discard, _reason} = run_until_done(job, context.breaker)
+
+        assert :ok = run(context.other_job, 1)
+        assert_received {:accepted, "other@example.net"}
+      end
+    end
+
+    test "open the breaker when other jobs meet the outage too", context do
+      jobs = for _job <- 1..3, do: guest_job("send_guest_invitations", @refused_guests)
+
+      for job <- jobs, do: assert({:snooze, _seconds} = run(job, 1))
+
+      assert CircuitBreaker.status(context.breaker).status == :open
+    end
+
+    test "open the breaker by themselves when the provider cannot be reached", context do
+      setup_config(:tymeslot, :refused_recipient_reply, {:error, :econnrefused})
+      job = guest_job("send_guest_invitations", @refused_guests)
+
+      assert {:snooze, _seconds} = run(job, 1)
+
+      assert CircuitBreaker.status(context.breaker).status == :open
+    end
+  end
+
+  describe "a job for one address somebody gave" do
+    setup do
+      setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+    end
+
+    for action <- [
+          "send_poll_invitation",
+          "send_poll_participant_link",
+          "send_poll_vote_receipt",
+          "send_calendar_invitation"
+        ] do
+      test "gives it up without opening the breaker when refused like an outage (#{action})",
+           context do
+        setup_config(:tymeslot, :refused_recipient_reply, @outage)
+        job = single_guest_job(unquote(action))
+
+        assert {:discard, _reason} = run_until_done(job, context.breaker)
+
+        assert :ok = run(context.other_job, 1)
+      end
+
+      test "is retried at once when the provider cannot be reached (#{action})", _context do
+        setup_config(:tymeslot, :refused_recipient_reply, {:error, :econnrefused})
+
+        assert {:error, _reason} = run(single_guest_job(unquote(action)), 1)
+      end
+    end
+  end
+
   # Runs the job as Oban would, each run after the wait the last one asked
   # for. The wait must outlast the breaker's window, which the reset stands
   # for, and a run may count one failure in it.
@@ -222,7 +291,60 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     end
   end
 
-  defp guest_job(action) do
+  defp single_guest_job("send_calendar_invitation" = action) do
+    user = insert(:user)
+
+    insert_job(%{
+      "action" => action,
+      "user_id" => user.id,
+      "attendee_email" => @refused,
+      "event_title" => "Sync",
+      "event_uid" => "evt-invitation",
+      "event_start_at" => "2030-10-29T15:00:00Z",
+      "event_end_at" => "2030-10-29T16:00:00Z"
+    })
+  end
+
+  defp single_guest_job(action) do
+    user = insert(:user)
+    insert(:profile, user: user, username: "refused-recipient-#{user.id}")
+    poll = insert(:poll, status: :open, user: user)
+    participant = insert(:poll_participant, poll: poll, email: @refused)
+
+    insert_job(%{"action" => action, "participant_id" => participant.id})
+  end
+
+  defp insert_job(args), do: args |> EmailWorker.new() |> Oban.insert!()
+
+  defp guest_job(action, guests \\ [@refused])
+
+  defp guest_job("send_event_update_notification" = action, guests) do
+    user = insert(:user)
+    integration = insert(:calendar_integration, user: user)
+
+    event =
+      insert(:provider_calendar_event,
+        calendar_integration: integration,
+        summary: "New title",
+        start_at: ~U[2030-04-10 14:00:00.000000Z],
+        end_at: ~U[2030-04-10 15:00:00.000000Z]
+      )
+
+    insert_job(%{
+      "action" => action,
+      "user_id" => user.id,
+      "integration_id" => integration.id,
+      "event_uid" => event.uid,
+      "attendee_emails" => guests,
+      "before_title" => "Old title",
+      "before_location" => nil,
+      "before_description" => nil,
+      "before_start_at" => "2030-04-10T14:00:00Z",
+      "before_end_at" => "2030-04-10T15:00:00Z"
+    })
+  end
+
+  defp guest_job(action, addresses) do
     start_time = DateTime.add(DateTime.utc_now(:second), 1, :day)
     status = if action == "send_cancellation_emails", do: :cancelled, else: :confirmed
     announced? = action != "send_confirmation_emails"
@@ -237,20 +359,20 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
         attendee_email_sent: announced?
       )
 
-    {:ok, [guest]} = Guests.create_for_meeting(meeting.id, [@refused])
+    {:ok, guests} = Guests.create_for_meeting(meeting.id, addresses)
 
     if action not in ["send_confirmation_emails", "send_guest_invitations"],
-      do: GuestQueries.mark_confirmation_sent(guest, DateTime.utc_now(:second))
+      do: Enum.each(guests, &GuestQueries.mark_confirmation_sent(&1, DateTime.utc_now(:second)))
 
     %{"action" => action, "meeting_id" => meeting.id}
-    |> Map.merge(extra_args(action, meeting, guest))
-    |> EmailWorker.new()
-    |> Oban.insert!()
+    |> Map.merge(extra_args(action, meeting, guests))
+    |> insert_job()
   end
 
-  defp extra_args("send_guest_invitations", _meeting, guest), do: %{"guest_ids" => [guest.id]}
+  defp extra_args("send_guest_invitations", _meeting, guests),
+    do: %{"guest_ids" => Enum.map(guests, & &1.id)}
 
-  defp extra_args("send_reminder_emails", meeting, _guest) do
+  defp extra_args("send_reminder_emails", meeting, _guests) do
     %{
       "reminder_value" => 24,
       "reminder_unit" => "hours",
@@ -258,7 +380,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     }
   end
 
-  defp extra_args("send_reschedule_emails", meeting, _guest) do
+  defp extra_args("send_reschedule_emails", meeting, _guests) do
     %{
       "rescheduled_to" => DateTime.to_iso8601(meeting.start_time),
       "status" => "confirmed",
@@ -270,7 +392,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     }
   end
 
-  defp extra_args(_action, _meeting, _guest), do: %{}
+  defp extra_args(_action, _meeting, _guests), do: %{}
 
   defp use_relay(refusal) do
     relay = FakeSmtpRelay.start(rcpt_replies: %{@refused => refusal})

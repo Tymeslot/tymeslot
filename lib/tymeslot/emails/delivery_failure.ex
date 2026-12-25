@@ -76,8 +76,8 @@ defmodule Tymeslot.Emails.DeliveryFailure do
     * AhaSend: a 400 that opens with the recipient's address, for content that
       cannot be filled in for them
       (https://ahasend.com/docs/api-reference/messages/create-message). An
-      address it will not send to is a 500 no different from an outage's, so
-      that one counts as an outage;
+      address it will not send to is a 500 no different from an outage's
+      (`recipient_in_doubt?/1`);
     * SMTP: `Tymeslot.Mailer.SMTPResult.recipient_refused?/1`.
 
   An answer that fits none of these counts as the provider's failure.
@@ -94,6 +94,27 @@ defmodule Tymeslot.Emails.DeliveryFailure do
     do: message =~ @mailgun_recipient or message =~ @ahasend_recipient
 
   def recipient_refusal?(reason), do: SMTPResult.recipient_refused?(reason)
+
+  @doc """
+  Whether a failure may be about its recipient or about the provider, which the
+  answer does not tell: a refusal of this one message for no reason this module
+  knows. `:delivery_failed` is what one is reduced to for an owner's own sender.
+
+  Not so for a provider that could not be reached, timed out, refused the
+  credentials or said that it is unavailable, nor for a refusal that names its
+  recipient (`recipient_refusal?/1`).
+  """
+  @spec recipient_in_doubt?(term()) :: boolean()
+  def recipient_in_doubt?(:delivery_failed), do: true
+
+  def recipient_in_doubt?({status, _body} = reason) when status in [400, 422, 500],
+    do: not permanent_rejection?(reason) and not recipient_refusal?(reason)
+
+  def recipient_in_doubt?({:send, {kind, _host, message}} = reason)
+      when kind in [:permanent_failure, :temporary_failure] and is_binary(message),
+      do: classify(reason) == :transient and not recipient_refusal?(reason)
+
+  def recipient_in_doubt?(_reason), do: false
 
   @doc """
   Returns true when a delivery error reason is a timeout that may have come

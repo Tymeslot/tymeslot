@@ -21,7 +21,8 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
     * `{:recipient_rejected, _}` — the address is permanently undeliverable, so
       no number of retries can succeed. The worker discards.
     * `{:guest_emails_failed, count}` — only guests are still to be reached
-      (`from_guest_results/3`). The worker comes back a few times, minutes
+      (`from_guest_results/3`), or a guest's address may be dead
+      (`slow_retries_in_doubt/2`). The worker comes back a few times, minutes
       apart, rather than spending its quick retries on them.
 
   Any other reason keeps the caller's message and retries exactly as before.
@@ -103,9 +104,10 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   A copy `guest_settled?/1` accepts is done with. Whatever else failed is a
   wait, kept as it is, or `{:guest_emails_failed, count}`, which the worker
   retries slowly and few times. Some providers refuse a dead address with the
-  answer an outage gets (`Tymeslot.Emails.DeliveryFailure.recipient_refusal?/1`),
-  and each such answer counts towards the circuit breaker every other email
-  shares: tried again within its window, one dead guest would open it.
+  answer an outage gets (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`),
+  and the first such answer of every run counts towards the circuit breaker
+  every other email shares: tried again within its window, one dead guest would
+  open it.
   """
   @spec from_guest_results(String.t(), keyword(), [term()]) ::
           :ok | {:error, wait() | {:guest_emails_failed, pos_integer()}}
@@ -118,6 +120,27 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
       {:error, _reason} -> {:error, {:guest_emails_failed, length(failures)}}
     end
   end
+
+  @doc """
+  `outcome`, a job's to people somebody else gave the address of, with its
+  retries slowed as those of `{:guest_emails_failed, count}` when any of the
+  copies' `results` may mean a dead address
+  (`Tymeslot.Emails.DeliveryFailure.recipient_in_doubt?/1`): tried again
+  within seconds, such an address would open the circuit breaker by itself.
+  Any other failure, and a wait, retries as `outcome` says.
+  """
+  @spec slow_retries_in_doubt(outcome, [term()]) :: outcome | {:error, term()}
+        when outcome: term()
+  def slow_retries_in_doubt({:error, reason}, results) when not is_wait(reason) do
+    if Enum.any?(results, &recipient_in_doubt?/1),
+      do: {:error, {:guest_emails_failed, Enum.count(results, &(not settled?(&1)))}},
+      else: {:error, reason}
+  end
+
+  def slow_retries_in_doubt(outcome, _results), do: outcome
+
+  defp recipient_in_doubt?({:error, reason}), do: DeliveryFailure.recipient_in_doubt?(reason)
+  defp recipient_in_doubt?(_result), do: false
 
   @doc """
   One outcome for a job's several legs (the participants' copies, the

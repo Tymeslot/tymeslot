@@ -166,12 +166,17 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         {:discard, @no_username}
 
       username ->
-        poll
-        |> render.(participant, personal_url(poll, username, participant))
-        |> Delivery.deliver(sender: poll.email_sender)
-        |> delivery_outcome()
+        result =
+          poll
+          |> render.(participant, personal_url(poll, username, participant))
+          |> send_to_participant(poll)
+
+        result |> delivery_outcome() |> DeliveryOutcome.slow_retries_in_doubt([result])
     end
   end
+
+  defp send_to_participant(email, poll),
+    do: Delivery.deliver(email, sender: poll.email_sender, recipient: :guest)
 
   defp delivery_outcome({:ok, _result}), do: :ok
   defp delivery_outcome({:error, reason}), do: {:error, reason}
@@ -213,7 +218,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
         DeliveryClaims.once(job_id, "participant:#{participant.id}", fn ->
           poll
           |> PollDeadlineReminder.render(participant, personal_url(poll, username, participant))
-          |> Delivery.deliver(sender: poll.email_sender)
+          |> send_to_participant(poll)
         end)
       end)
 
@@ -327,7 +332,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
                 slots,
                 personal_url(poll, username, participant)
               )
-              |> Delivery.deliver(sender: poll.email_sender)
+              |> send_to_participant(poll)
             end)
           end)
 
@@ -393,7 +398,7 @@ defmodule Tymeslot.Notifications.Email.PollEmails do
 
   defp deliver_cancellation(poll, participant, job_id) do
     DeliveryClaims.once(job_id, "participant:#{participant.id}", fn ->
-      poll |> PollCancelled.render(participant) |> Delivery.deliver(sender: poll.email_sender)
+      poll |> PollCancelled.render(participant) |> send_to_participant(poll)
     end)
   end
 

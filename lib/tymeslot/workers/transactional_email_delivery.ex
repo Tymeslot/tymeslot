@@ -33,9 +33,9 @@ defmodule Tymeslot.Workers.TransactionalEmailDelivery do
   Guests are the one kind of recipient a job may have left over once everybody
   else is written to, and some providers refuse a dead address no differently
   than in an outage. A job with only guests to reach comes back a few times, after
-  waits well over the mail breaker's one-minute window, so that one such
-  address cannot open the breaker and hold up everybody's email, and then gives
-  them up. Those waits are counted apart too.
+  waits well over the mail breaker's one-minute window, so that such addresses,
+  which count towards the breaker once a run, cannot open it and hold up
+  everybody's email, and then gives them up. Those waits are counted apart too.
 
   A permanently rejected recipient is discarded for the matching reason: no
   number of retries can reach a dead address, and exhausting the attempts

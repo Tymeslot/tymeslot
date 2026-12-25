@@ -98,6 +98,35 @@ defmodule Tymeslot.Emails.DeliveryFailureTest do
     end
   end
 
+  describe "recipient_in_doubt?/1" do
+    test "is true for an answer that may be about the recipient or the provider" do
+      for reason <- [
+            {500, %{"message" => "failed to queue messages"}},
+            {422, %{"ErrorCode" => 405}},
+            {:send, {:temporary_failure, "smtp.example.com", "451 4.7.1 Try again later"}},
+            :delivery_failed
+          ] do
+        assert DeliveryFailure.recipient_in_doubt?(reason), inspect(reason)
+      end
+    end
+
+    test "is false once the answer tells which of the two it is about" do
+      for reason <- [
+            {422, %{"ErrorCode" => 406}},
+            {400, %{"message" => "'to' parameter is not a valid address"}},
+            {:send, {:permanent_failure, "smtp.example.com", "552 5.2.2 Mailbox full"}},
+            {401, %{}},
+            {503, %{}},
+            {504, %{}},
+            {:retries_exceeded, {:network_failure, "smtp.example.com", {:error, :econnrefused}}},
+            :provider_unavailable,
+            :econnrefused
+          ] do
+        refute DeliveryFailure.recipient_in_doubt?(reason), inspect(reason)
+      end
+    end
+  end
+
   describe "classify/1" do
     test "a recipient put off for now is deferred" do
       for reply <- ["452 4.2.2 Mailbox full\r\n", "450-4.2.1 Receiving too fast\r\n450 4.2.1 x"] do
