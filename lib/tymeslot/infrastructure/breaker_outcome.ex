@@ -32,17 +32,21 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   # What an OAuth token endpoint's error code says, by who can put it right.
   #
   # The grant: expired, revoked, or waiting for its owner to sign in or
-  # consent again. Only the owner reconnecting fixes it.
-  @oauth_grant_codes ~w(invalid_grant interaction_required consent_required access_denied)
+  # consent again. Only the owner reconnecting fixes it. `unauthorized_client`
+  # is one too, although it names the client: Google answers it for a token
+  # issued to another client id than the one configured now, and Microsoft for an
+  # app the account's own organisation does not have (AADSTS700016). Neither says
+  # anything about the provider's other accounts.
+  @oauth_grant_codes ~w(invalid_grant interaction_required consent_required access_denied
+                        unauthorized_client)
 
   # The deployment's own app registration: its client secret is wrong or has
-  # expired, or the app was deleted, disabled or never allowed this grant.
+  # expired, or the app was deleted or disabled.
   # Every account of the provider is refused alike until the operator fixes
   # it, and all of them work again once they have; reconnecting is refused the
   # same way. `oauth_client_rejected` is the reason atom callers carry this
   # as, listed so a message that embeds the atom is recognised too.
-  @oauth_client_codes ~w(invalid_client unauthorized_client deleted_client disabled_client
-                         oauth_client_rejected)
+  @oauth_client_codes ~w(invalid_client deleted_client disabled_client oauth_client_rejected)
 
   # The provider's own trouble, sent as an OAuth error rather than a 5xx.
   @oauth_outage_codes ~w(temporarily_unavailable server_error)
@@ -121,9 +125,9 @@ defmodule Tymeslot.Infrastructure.BreakerOutcome do
   Splits an error reason into whole-word, lowercased tokens for marker
   matching (used by `permanent_credential_error?/1` and
   `client_rejected?/1`). Exposed so other modules doing the same kind of
-  matching (e.g. `HealthCheck.ResponseHandler`) can share this rather than carrying their own copy. Non-UTF-8 reasons (some
-  providers hand back raw bytes) tokenise to nothing rather than blowing up
-  `String.downcase/1`.
+  matching (e.g. `HealthCheck.ResponseHandler`) can share this rather than
+  carrying their own copy. Non-UTF-8 reasons (some providers hand back raw
+  bytes) tokenise to nothing rather than blowing up `String.downcase/1`.
   """
   @spec error_tokens(term()) :: [String.t()]
   def error_tokens(reason) do

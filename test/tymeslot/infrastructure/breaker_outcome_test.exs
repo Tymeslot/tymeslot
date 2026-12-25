@@ -231,7 +231,7 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
   end
 
   describe "client_rejected?/1" do
-    @client_refusals ~w(invalid_client unauthorized_client deleted_client disabled_client)
+    @client_refusals ~w(invalid_client deleted_client disabled_client)
 
     test "recognises a refusal of the app itself, which is no account owner's to fix" do
       reasons =
@@ -240,6 +240,13 @@ defmodule Tymeslot.Infrastructure.BreakerOutcomeTest do
 
       assert Enum.reject(reasons, &BreakerOutcome.client_rejected?/1) == []
       assert Enum.filter(reasons, &BreakerOutcome.permanent_credential_error?/1) == []
+    end
+
+    test "leaves a client refused for one account to that account's owner" do
+      reason = "Token refresh failed: unauthorized_client"
+
+      refute BreakerOutcome.client_rejected?(reason)
+      assert BreakerOutcome.permanent_credential_error?(reason)
     end
 
     test "does not take a refused grant, an outage or another term for one" do
