@@ -931,3 +931,17 @@ msgstr ""
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
 msgstr ""
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] ""
+msgstr[1] ""
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] ""
+msgstr[1] ""

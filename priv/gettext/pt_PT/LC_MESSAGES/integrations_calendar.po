@@ -925,9 +925,23 @@ msgstr "Um ou mais dias do seu calendário do Exchange têm mais eventos do que 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "O Tymeslot não conseguiu ler alguns eventos ou algumas das suas datas neste calendário, pelo que essas horas podem estar disponíveis para marcação. Verifique os eventos na sua aplicação de calendário."
+msgstr "O Tymeslot não conseguiu ler alguns eventos deste calendário ou algumas das datas em que se repetem, por isso é possível que os visitantes façam marcações nessas horas. Verifique os eventos na sua aplicação de calendário."
 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "O Tymeslot não conseguiu ler alguns eventos ou algumas das suas datas neste calendário, como «%{event}», pelo que essas horas podem estar disponíveis para marcação. Verifique os eventos na sua aplicação de calendário."
+msgstr "O Tymeslot não conseguiu ler alguns eventos deste calendário, como «%{event}», ou algumas das datas em que se repetem, por isso é possível que os visitantes façam marcações nessas horas. Verifique os eventos na sua aplicação de calendário."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] "Não foi possível ler 1 evento, que por isso não bloqueia a agenda."
+msgstr[1] "Não foi possível ler %{count} eventos, que por isso não bloqueiam a agenda."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] "Ligação ao feed de calendário bem-sucedida: 1 evento encontrado."
+msgstr[1] "Ligação ao feed de calendário bem-sucedida: %{count} eventos encontrados."

@@ -78,7 +78,18 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceImportTest do
       summary = lv |> element(~s([data-testid="calendar-import-summary"])) |> render()
       assert summary =~ "Found 2 events."
       assert summary =~ "1 of them repeats."
+      refute summary =~ "could not be read"
       assert has_element?(lv, "#calendar-import-choose", "dropped.ics")
+    end
+
+    test "a file with an event that cannot be read says one is left out", %{conn: conn} do
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      upload(lv, String.replace(@two_events, "DTSTART:20261105T090000Z", "DTSTART:tomorrow"))
+
+      summary = lv |> element(~s([data-testid="calendar-import-summary"])) |> render()
+      assert summary =~ "Found 1 event."
+      assert summary =~ "1 event could not be read and is left out."
     end
   end
 

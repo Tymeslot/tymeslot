@@ -94,13 +94,18 @@ defmodule Tymeslot.BusyTimeHelpers do
   @doc "Refreshes the host's feed from `document`, answering what the sync worker does."
   @spec sync_feed(map(), String.t()) :: term()
   def sync_feed(%{integration: integration}, document) do
+    stub_feed(document)
+    perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
+  end
+
+  @doc "Has every feed answer with `document`."
+  @spec stub_feed(String.t()) :: :ok
+  def stub_feed(document) do
     ReqTest.stub(:tymeslot_http, fn conn ->
       conn
       |> Conn.put_resp_header("content-type", "text/calendar; charset=utf-8")
       |> Conn.send_resp(200, document)
     end)
-
-    perform_job(SyncIcsCalendarWorker, %{"calendar_integration_id" => integration.id})
   end
 
   @doc "Has the CalDAV server list `documents`, each as a resource of its own."

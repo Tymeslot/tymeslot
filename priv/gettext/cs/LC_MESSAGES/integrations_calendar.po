@@ -926,9 +926,25 @@ msgstr "V jednom nebo více dnech je ve vašem kalendáři Exchange víc udál
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot nemohl přečíst některé události nebo jejich data v tomto kalendáři, takže tyto časy si možná může někdo rezervovat. Zkontrolujte je ve své kalendářové aplikaci."
+msgstr "Tymeslot nemohl v tomto kalendáři přečíst některé události nebo výskyty opakujících se událostí, takže si návštěvníci možná mohou tyto časy rezervovat. Zkontrolujte události ve své kalendářové aplikaci."
 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot nemohl přečíst některé události nebo jejich data v tomto kalendáři, například „%{event}“, takže tyto časy si možná může někdo rezervovat. Zkontrolujte je ve své kalendářové aplikaci."
+msgstr "Tymeslot nemohl v tomto kalendáři přečíst některé události nebo výskyty opakujících se událostí (týká se to například události „%{event}“), takže si návštěvníci možná mohou tyto časy rezervovat. Zkontrolujte události ve své kalendářové aplikaci."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] "1 událost se nepodařilo přečíst, takže neblokuje čas."
+msgstr[1] "%{count} události se nepodařilo přečíst, takže neblokují čas."
+msgstr[2] "%{count} událostí se nepodařilo přečíst, takže neblokují čas."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] "Kanál kalendáře je dostupný: nalezena 1 událost."
+msgstr[1] "Kanál kalendáře je dostupný: nalezeny %{count} události."
+msgstr[2] "Kanál kalendáře je dostupný: nalezeno %{count} událostí."

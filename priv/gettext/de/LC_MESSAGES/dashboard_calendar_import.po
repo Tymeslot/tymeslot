@@ -280,3 +280,15 @@ msgid "1 repeating event was not imported, because Tymeslot can't add repeating 
 msgid_plural "%{number} repeating events were not imported, because Tymeslot can't add repeating events to an Exchange calendar."
 msgstr[0] "1 wiederkehrendes Ereignis wurde nicht importiert, weil Tymeslot einem Exchange-Kalender keine wiederkehrenden Ereignisse hinzufügen kann."
 msgstr[1] "%{number} wiederkehrende Ereignisse wurden nicht importiert, weil Tymeslot einem Exchange-Kalender keine wiederkehrenden Ereignisse hinzufügen kann."
+
+#: lib/tymeslot_web/live/dashboard/calendar/import_modal.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and is left out."
+msgid_plural "%{number} events could not be read and are left out."
+msgstr[0] "1 Ereignis konnte nicht gelesen werden und wird ausgelassen."
+msgstr[1] "%{number} Ereignisse konnten nicht gelesen werden und werden ausgelassen."
+
+#: lib/tymeslot_web/live/dashboard/ics_import_flow.ex
+#, elixir-autogen, elixir-format
+msgid "None of the events in this file could be read."
+msgstr "Keines der Ereignisse in dieser Datei konnte gelesen werden."

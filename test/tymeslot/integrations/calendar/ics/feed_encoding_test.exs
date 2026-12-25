@@ -60,7 +60,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedEncodingTest do
 
       assert [%{summary: unquote(expected)}] = cached(integration)
       assert Repo.reload!(integration).sync_error == nil
-      assert {:ok, "Subscribed calendar reachable (1 events)"} = connection_test()
+      assert {:ok, "Calendar feed reached: 1 event found."} = connection_test()
     end
   end
 

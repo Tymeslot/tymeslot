@@ -925,9 +925,23 @@ msgstr "Uno o más días de tu calendario de Exchange tienen más eventos de los
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot no pudo leer algunos eventos o algunas de sus fechas en este calendario, así que es posible que se puedan reservar esas horas. Revisa los eventos en tu aplicación de calendario."
+msgstr "Tymeslot no pudo leer algunos eventos de este calendario o algunas fechas de eventos periódicos, así que los visitantes quizá puedan reservar esas horas. Revisa los eventos en tu aplicación de calendario."
 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot no pudo leer algunos eventos o algunas de sus fechas en este calendario, como «%{event}», así que es posible que se puedan reservar esas horas. Revisa los eventos en tu aplicación de calendario."
+msgstr "Tymeslot no pudo leer algunos eventos de este calendario o algunas fechas de eventos periódicos, como en el caso de «%{event}», así que los visitantes quizá puedan reservar esas horas. Revisa los eventos en tu aplicación de calendario."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] "No se pudo leer 1 evento, así que no bloquea tiempo."
+msgstr[1] "No se pudieron leer %{count} eventos, así que no bloquean tiempo."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] "Se pudo acceder al feed de calendario: se encontró 1 evento."
+msgstr[1] "Se pudo acceder al feed de calendario: se encontraron %{count} eventos."

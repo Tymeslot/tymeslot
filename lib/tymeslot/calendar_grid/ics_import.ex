@@ -83,6 +83,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
           events: [event_data()],
           series: non_neg_integer(),
           cancelled: non_neg_integer(),
+          unreadable: non_neg_integer(),
           from: Date.t() | nil,
           left_out: non_neg_integer()
         }
@@ -98,6 +99,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
           | :busy
           | :invalid_file
           | :no_events
+          | :unreadable_events
           | :too_many_events
           | {:too_many_events, Cutoff.overview()}
 
@@ -132,8 +134,10 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   any floating time as a wall-clock time in the zone the document states for
   itself, or else in `timezone`.
 
-  Cancelled events are left out and counted under `:cancelled`; `:series`
-  counts the recurring ones among `:events`.
+  Cancelled events are left out and counted under `:cancelled`, and events
+  without a UID or a readable start under `:unreadable`; `:series` counts the
+  recurring ones among `:events`. A file whose events are all unreadable is
+  `{:error, :unreadable_events}`.
 
   A plan holds at most `max_events/0` events. A file with more is
   `{:error, {:too_many_events, overview}}`, where the overview
@@ -165,7 +169,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   end
 
   defp build_plan(content, timezone, from) do
-    with {:ok, raw_events} <- parse(content) do
+    with {:ok, raw_events, unreadable} <- parse(content) do
       zone = if Timezones.valid?(timezone), do: timezone, else: @utc
 
       raw_events =
@@ -176,6 +180,9 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
       {kept, left_out} = Cutoff.narrow(events, from, zone)
 
       cond do
+        raw_events == [] and unreadable > 0 ->
+          {:error, :unreadable_events}
+
         kept == [] ->
           {:error, :no_events}
 
@@ -188,6 +195,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
              events: kept,
              series: count_series(kept),
              cancelled: length(cancelled),
+             unreadable: unreadable,
              from: from,
              left_out: left_out
            }}
@@ -195,7 +203,8 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
     end
   end
 
-  defp vevent_count(content), do: length(:binary.matches(content, "BEGIN:VEVENT"))
+  defp vevent_count(content),
+    do: length(:binary.matches(content, ["BEGIN:VEVENT", "begin:vevent"]))
 
   @doc """
   Resolves where an import is written: `calendar_id` on the user's active,
@@ -313,7 +322,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   defp parse(content) do
     if String.valid?(content) do
       case ICalParser.parse_document(content) do
-        {:ok, raw_events, _skipped} -> {:ok, raw_events}
+        {:ok, raw_events, skipped} -> {:ok, raw_events, length(skipped)}
         {:error, reason} when reason in [:too_large, :busy] -> {:error, reason}
         {:error, _reason} -> {:error, :invalid_file}
       end

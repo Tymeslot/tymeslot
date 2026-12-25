@@ -119,10 +119,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   end
 
   @doc """
-  Fetches the feed and reports how many events it holds. The scheduled health
-  probe (`connection_test_scope: :background`) reads none of it and reports
-  only that it answers (`Feed.probe/2`): the sync job reads the same feed, and
-  records one it cannot use.
+  Fetches the feed and reports how many events it holds, and how many of them
+  could not be read. The scheduled health probe (`connection_test_scope:
+  :background`) reads none of it and reports only that it answers
+  (`Feed.probe/2`): the sync job reads the same feed, and records one it
+  cannot use.
 
   Pure I/O — the caller (`Tymeslot.Integrations.Calendar.Connection`) decides
   whether and to whom the test is rate-limited.
@@ -137,13 +138,34 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   def perform_connection_test(config) do
     case config |> feed_url() |> normalise() |> fetch_feed(config) do
-      {:ok, events, _skipped} ->
-        {:ok, "Subscribed calendar reachable (#{length(events)} events)"}
+      {:ok, events, skipped} ->
+        {:ok, Enum.join([events_found(length(events)) | events_unread(length(skipped))], " ")}
 
       {:error, reason} ->
         {:error, reason}
     end
   end
+
+  defp events_found(count),
+    do:
+      dngettext(
+        "integrations_calendar",
+        "Calendar feed reached: 1 event found.",
+        "Calendar feed reached: %{count} events found.",
+        count
+      )
+
+  defp events_unread(0), do: []
+
+  defp events_unread(count),
+    do: [
+      dngettext(
+        "integrations_calendar",
+        "1 event could not be read and does not block time.",
+        "%{count} events could not be read and do not block time.",
+        count
+      )
+    ]
 
   @impl Tymeslot.Integrations.Calendar.Provider
   def check_connectivity(client) do

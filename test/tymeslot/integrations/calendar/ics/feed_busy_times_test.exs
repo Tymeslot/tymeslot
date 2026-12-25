@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
   import Tymeslot.BusyTimeHelpers
 
+  alias Tymeslot.Integrations.Calendar.Ics.Provider
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
@@ -65,6 +66,18 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert card_notice(ctx) =~ "such as “Night shift”"
       refute "2:00 PM" in offered(ctx, date)
       assert {:error, :slot_taken} = book(ctx, date, "14:00")
+    end
+
+    test "is counted by the connection test", ctx do
+      stub_feed(document([@unreadable, event(ctx.date, "rota")]))
+
+      assert {:ok, message} =
+               Provider.perform_connection_test(%{
+                 subscription_url: "https://feeds.example.com/rota.ics"
+               })
+
+      assert message ==
+               "Calendar feed reached: 1 event found. 1 event could not be read and does not block time."
     end
 
     test "keeps blocking the time it had when it could be read", %{date: date} = ctx do

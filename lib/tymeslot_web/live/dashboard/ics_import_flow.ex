@@ -77,13 +77,14 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
           events: non_neg_integer(),
           series: non_neg_integer(),
           cancelled: non_neg_integer(),
+          unreadable: non_neg_integer(),
           from: Date.t() | nil,
           left_out: non_neg_integer()
         }
   def summary(%{events: events} = plan),
     do:
       plan
-      |> Map.take([:series, :cancelled, :from, :left_out])
+      |> Map.take([:series, :cancelled, :unreadable, :from, :left_out])
       |> Map.put(:events, length(events))
 
   @doc "Why the upload refused a file (an `upload_errors/2` reason)."
@@ -106,8 +107,14 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
   Why a file could not be planned. A file `{:too_many_events, overview}` can
   still be narrowed, which the import modal offers instead of a message.
   """
-  @spec plan_error(:too_large | :busy | :invalid_file | :no_events | :too_many_events) ::
-          String.t()
+  @spec plan_error(
+          :too_large
+          | :busy
+          | :invalid_file
+          | :no_events
+          | :unreadable_events
+          | :too_many_events
+        ) :: String.t()
   def plan_error(:too_large), do: upload_error(:too_large)
   def plan_error(:busy), do: ImageUploadErrors.busy_message()
 
@@ -120,6 +127,9 @@ defmodule TymeslotWeb.Dashboard.IcsImportFlow do
 
   def plan_error(:no_events),
     do: dgettext("dashboard_calendar_import", "This file contains no events to import.")
+
+  def plan_error(:unreadable_events),
+    do: dgettext("dashboard_calendar_import", "None of the events in this file could be read.")
 
   def plan_error(:too_many_events),
     do:

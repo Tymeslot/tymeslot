@@ -925,9 +925,23 @@ msgstr "Uno o più giorni del tuo calendario Exchange contengono più eventi di 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot non è riuscito a leggere alcuni eventi o alcune loro date in questo calendario, quindi quegli orari potrebbero risultare prenotabili. Controlla gli eventi nella tua app di calendario."
+msgstr "In questo calendario Tymeslot non è riuscito a leggere alcuni eventi o alcune date di eventi ricorrenti, quindi i visitatori potrebbero prenotare quegli orari. Controlla gli eventi nella tua app di calendario."
 
 #: lib/tymeslot/integrations/calendar/unread_events.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
-msgstr "Tymeslot non è riuscito a leggere alcuni eventi o alcune loro date in questo calendario, ad esempio «%{event}», quindi quegli orari potrebbero risultare prenotabili. Controlla gli eventi nella tua app di calendario."
+msgstr "In questo calendario Tymeslot non è riuscito a leggere alcuni eventi o alcune date di eventi ricorrenti, ad esempio «%{event}», quindi i visitatori potrebbero prenotare quegli orari. Controlla gli eventi nella tua app di calendario."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "1 event could not be read and does not block time."
+msgid_plural "%{count} events could not be read and do not block time."
+msgstr[0] "1 evento non è leggibile e non blocca l'orario."
+msgstr[1] "%{count} eventi non sono leggibili e non bloccano gli orari."
+
+#: lib/tymeslot/integrations/calendar/ics/provider.ex
+#, elixir-autogen, elixir-format
+msgid "Calendar feed reached: 1 event found."
+msgid_plural "Calendar feed reached: %{count} events found."
+msgstr[0] "Feed del calendario raggiunto: 1 evento trovato."
+msgstr[1] "Feed del calendario raggiunto: %{count} eventi trovati."
