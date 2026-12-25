@@ -19,16 +19,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
 
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
-  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.EventNormaliser
   alias Tymeslot.Integrations.Calendar.Outlook.FeedCalendar
+  alias Tymeslot.Integrations.Calendar.Outlook.Provider
   alias Tymeslot.Integrations.Calendar.Selection
-
-  @max_concurrency 10
-  @timeout 30_000
+  alias Tymeslot.Integrations.Calendar.Shared.CalendarReads
 
   @doc """
   The blocking calendars of `integration` its cache does not hold yet: none
@@ -63,31 +61,28 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
       calendars ->
         api = Config.outlook_calendar_api_module()
 
-        Tymeslot.TaskSupervisor
-        |> Tasks.async_stream_nolink(
-          calendars,
-          &{&1.id, api.list_events(integration, &1.id, window_start, window_end)},
-          max_concurrency: @max_concurrency,
-          timeout: @timeout,
-          on_timeout: :kill_task
+        calendars
+        |> CalendarReads.each(
+          Provider.concurrent_reads(),
+          &api.list_events(integration, &1.id, window_start, window_end)
         )
         |> Enum.flat_map(&normalise(&1, integration))
     end
   end
 
-  defp normalise({:ok, {calendar_id, {:ok, raw_events}}}, integration) do
+  defp normalise({{:ok, {:ok, raw_events}}, calendar}, integration) do
     {:ok, events} =
       EventNormaliser.normalise_events(raw_events, %{
         calendar_integration_id: integration.id,
-        provider_calendar_id: calendar_id,
+        provider_calendar_id: calendar.id,
         synced_at: DateTime.utc_now()
       })
 
     events
   end
 
-  defp normalise({:ok, {_calendar_id, failure}}, integration), do: unread(integration, failure)
-  defp normalise({:exit, reason}, integration), do: unread(integration, reason)
+  defp normalise({{_ran_or_exit, failure}, _calendar}, integration),
+    do: unread(integration, failure)
 
   defp unread(integration, reason) do
     Logger.warning("Outlook calendar could not be read for published busy time",

@@ -188,6 +188,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
   @spec get_calendar_api_module() :: module()
   def get_calendar_api_module, do: api_module()
 
+  # Microsoft serves an app four requests at a time per mailbox
+  # (https://learn.microsoft.com/en-us/graph/throttling-limits#outlook-service-limits);
+  # the fourth is left to a sync or a booking at the same moment.
+  @concurrent_reads 3
+
+  @doc "How many calendars of one account are read at once."
+  @spec concurrent_reads() :: pos_integer()
+  def concurrent_reads, do: @concurrent_reads
+
   @impl OAuthProvider
   @spec call_list_events(CalendarIntegrationSchema.t(), DateTime.t(), DateTime.t()) ::
           {:ok, list(map())} | {:error, Outcome.t()} | {:error, atom(), String.t()}
@@ -196,7 +205,8 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.Provider do
       integration,
       start_time,
       end_time,
-      api_module()
+      api_module(),
+      max_concurrency: @concurrent_reads
     )
   end
 
