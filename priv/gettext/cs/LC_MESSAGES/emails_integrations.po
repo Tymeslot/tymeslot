@@ -624,7 +624,7 @@ msgstr "Tymeslot nemohl načíst data z vaší integrace %{integration}, a proto
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
-msgstr "Váš kalendářový server odmítl přihlášení aplikace Tymeslot, a to i po několika pokusech. Pokud jste si tam změnili heslo, připojte kalendář v aplikaci Tymeslot znovu."
+msgstr "Váš kalendářový server odmítl přihlášení aplikace Tymeslot, a to i po několika pokusech. Pokud se tam vaše heslo změnilo, připojte kalendář v aplikaci Tymeslot znovu."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
@@ -709,32 +709,32 @@ msgstr "Váš kalendář není aktuální"
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Tymeslot no longer has permission to change this calendar. Reconnect the calendar in Tymeslot and allow it to create and edit events."
-msgstr "Tymeslot už nemá oprávnění měnit tento kalendář. Připojte kalendář v aplikaci Tymeslot znovu a povolte jí vytvářet a upravovat události."
+msgstr "Tymeslot už nemá oprávnění měnit tento kalendář. Připojte kalendář v aplikaci Tymeslot znovu a povolte jí vytvářet a upravovat události."
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "A duplicate event in your calendar"
-msgstr "Duplicitní událost ve vašem kalendáři"
+msgstr "Duplicitní událost ve vašem kalendáři"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "Action required: remove the old event of \"%{title}\" from your calendar (%{date})"
-msgstr "Vyžaduje pozornost: odeberte starou událost rezervace „%{title}“ ze svého kalendáře (%{date})"
+msgstr "Vyžaduje pozornost: odeberte starou událost rezervace „%{title}“ ze svého kalendáře (%{date})"
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "Open your calendar. If it shows two events for this booking, delete the one that does not match the details above and keep the other."
-msgstr "Otevřete svůj kalendář. Pokud v něm jsou pro tuto rezervaci dvě události, smažte tu, která neodpovídá výše uvedeným údajům, a druhou ponechte."
+msgstr "Otevřete svůj kalendář. Pokud v něm jsou pro tuto rezervaci dvě události, smažte tu, která neodpovídá výše uvedeným údajům, a druhou ponechte."
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "The booking \"%{title}\" has a new event in your calendar, but Tymeslot could not remove the old one, so the booking may appear twice."
-msgstr "Rezervace „%{title}“ má ve vašem kalendáři novou událost, ale Tymeslot nemohl odebrat tu starou, takže se rezervace může zobrazovat dvakrát."
+msgstr "Rezervace „%{title}“ má ve vašem kalendáři novou událost, ale Tymeslot nemohl odebrat tu starou, takže se rezervace může zobrazovat dvakrát."
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "Open your calendar and delete the event if it is still there. If the booking had been moved, the event may still be at its previous time. Until you delete it, that time may stay blocked on your booking page."
-msgstr "Otevřete svůj kalendář, a pokud v něm událost stále je, smažte ji. Pokud byla rezervace přesunuta, událost může být stále zapsaná v předchozím čase. Dokud ji nesmažete, může tento čas na vaší rezervační stránce zůstat blokovaný."
+msgstr "Otevřete svůj kalendář, a pokud v něm událost stále je, smažte ji. Pokud byla rezervace přesunuta, událost může být stále zapsaná v předchozím čase. Dokud ji nesmažete, může tento čas na vaší rezervační stránce zůstat blokovaný."
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
@@ -814,7 +814,7 @@ msgstr "Tymeslot nenašel videoschůzky k těmto rezervacím na účtu %{provid
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
-msgstr "Událost už není tam, kam ji Tymeslot přidal. Může být v jiném z vašich kalendářů, ale ne všechny se podařilo prohledat, proto v nich Tymeslot nic nezměnil."
+msgstr "Událost už není tam, kam ji Tymeslot přidal. Může být v jiném z vašich kalendářů, ale ne všechny se podařilo prohledat, proto v nich Tymeslot nic nezměnil."
 
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format

@@ -895,7 +895,7 @@ msgstr "Der CalDAV-Server verweigert den Zugriff auf den Buchungskalender. Bitte
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
-msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert. Bitten Sie die betreffende Person, ihn erneut für Sie freizugeben, oder wählen Sie ihn in Tymeslot ab."
+msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert. Bitten Sie die Person, der der Kalender gehört, ihn erneut für Sie freizugeben, oder wählen Sie ihn in Tymeslot ab."
 
 #: lib/tymeslot/integrations/calendar/write_refusal.ex
 #, elixir-autogen, elixir-format
@@ -905,7 +905,7 @@ msgstr "Ihre Kalenderverbindung erlaubt Tymeslot nicht, Buchungen einzutragen. V
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
-msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, in den die Buchungen für „%{meeting_types}“ eingetragen werden. Bitten Sie die betreffende Person, ihn erneut für Sie freizugeben, oder wählen Sie für diese Buchungen einen anderen Kalender. Aktualisieren Sie danach Ihre Kalender."
+msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, in den die Buchungen für „%{meeting_types}“ eingetragen werden. Bitten Sie die Person, der der Kalender gehört, ihn erneut für Sie freizugeben, oder wählen Sie für diese Buchungen einen anderen Kalender. Aktualisieren Sie danach Ihre Kalender."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
@@ -915,7 +915,7 @@ msgstr "Ein nur mit belegten Zeiten für Sie freigegebener Kalender konnte nicht
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
-msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, daher bietet Ihre Buchungsseite keine Zeiten an. Bitten Sie die betreffende Person, ihn erneut für Sie freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn auf „Nur anzeigen“ oder wählen Sie ihn ab."
+msgstr "Der Kalenderserver hat den Zugriff auf den Kalender „%{calendar}“ verweigert, daher bietet Ihre Buchungsseite keine Zeiten an. Bitten Sie die Person, der der Kalender gehört, ihn erneut für Sie freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn auf „Nur anzeigen“ oder wählen Sie ihn ab."
 
 #: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format

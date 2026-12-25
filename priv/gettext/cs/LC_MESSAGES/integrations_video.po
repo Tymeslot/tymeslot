@@ -646,4 +646,4 @@ msgstr "Dokud je váš účet nový, může odkaz na videoschůzku vést jen na 
 #: lib/tymeslot/integrations/video/providers/teams_provider/reauth.ex
 #, elixir-autogen, elixir-format
 msgid "Microsoft Teams was connected without permission to create meetings. Please reconnect your Teams account and allow access to your calendar."
-msgstr "Služba Microsoft Teams byla připojena bez oprávnění k vytváření schůzek. Připojte prosím svůj účet Teams znovu a povolte přístup ke svému kalendáři."
+msgstr "Služba Microsoft Teams byla připojena bez oprávnění k vytváření schůzek. Připojte prosím svůj účet Teams znovu a povolte přístup ke svému kalendáři."

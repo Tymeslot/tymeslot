@@ -616,7 +616,7 @@ msgstr "Tymeslot non è riuscito a leggere la tua integrazione %{integration} e 
 #: lib/tymeslot/emails/templates/calendar_sync_error.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar server refused Tymeslot's login, even after several attempts. If you changed your password there, reconnect the calendar in Tymeslot."
-msgstr "Il tuo server del calendario ha rifiutato l'accesso di Tymeslot, anche dopo diversi tentativi. Se lì hai cambiato la password, ricollega il calendario in Tymeslot."
+msgstr "Il tuo server di calendario ha rifiutato l'accesso di Tymeslot, anche dopo diversi tentativi. Se lì hai cambiato la password, ricollega il calendario in Tymeslot."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
@@ -776,7 +776,7 @@ msgstr[1] "Controlla i link video di %{count} prenotazioni"
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format
 msgid "If a meeting is on another account or calendar, its link still works but the meeting may show an old time. If it was deleted, the link your attendees have no longer works. Tymeslot cannot tell which, and has not written to them about it."
-msgstr "Se una riunione si trova su un altro account o calendario, il suo link funziona ancora, ma la riunione potrebbe riportare un vecchio orario. Se è stata eliminata, il link in possesso dei partecipanti non funziona più. Tymeslot non può sapere quale sia il caso e non ha scritto ai partecipanti in merito."
+msgstr "Se una riunione si trova su un altro account o calendario, il suo link funziona ancora, ma la riunione potrebbe riportare un vecchio orario. Se è stata eliminata, il link in possesso dei partecipanti non funziona più. Tymeslot non può sapere quale dei due casi si sia verificato e non ha scritto ai partecipanti in merito."
 
 #: lib/tymeslot/emails/templates/video_room_out_of_reach.ex
 #, elixir-autogen, elixir-format

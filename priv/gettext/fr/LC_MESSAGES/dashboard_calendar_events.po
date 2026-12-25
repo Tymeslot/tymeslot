@@ -533,4 +533,4 @@ msgstr "La série de cet événement a changé. Ouvrez à nouveau l’événemen
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
-msgstr "Cette série utilise un fuseau horaire que seule votre application de calendrier connaît, et ne peut donc pas être modifiée ainsi ici. Veuillez effectuer cette modification dans votre application de calendrier."
+msgstr "Cette série utilise un fuseau horaire que seule votre application de calendrier connaît, et ne peut donc pas être modifiée ici de cette façon. Veuillez effectuer cette modification dans votre application de calendrier."

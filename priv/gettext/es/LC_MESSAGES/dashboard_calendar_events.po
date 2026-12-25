@@ -527,7 +527,7 @@ msgstr "El nuevo calendario no confirmó el traslado. La serie sigue en su calen
 #: lib/tymeslot_web/live/dashboard/calendar_edit_messages.ex
 #, elixir-autogen, elixir-format
 msgid "This event's series has changed. Open the event again to keep editing it."
-msgstr "La serie de este evento ha cambiado. Vuelve a abrir el evento para seguir editándolo."
+msgstr "La serie de este evento cambió. Vuelve a abrir el evento para seguir editándolo."
 
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format

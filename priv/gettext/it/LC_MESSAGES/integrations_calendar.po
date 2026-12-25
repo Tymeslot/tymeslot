@@ -895,7 +895,7 @@ msgstr "Il server CalDAV nega l'accesso al calendario di prenotazione. Ricollega
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
-msgstr "Il server del calendario ha negato l'accesso al calendario «%{calendar}». Chiedi al proprietario di condividerlo di nuovo con te, oppure deselezionalo in Tymeslot."
+msgstr "Il server di calendario ha negato l'accesso al calendario «%{calendar}». Chiedi al proprietario di condividerlo di nuovo con te, oppure deselezionalo in Tymeslot."
 
 #: lib/tymeslot/integrations/calendar/write_refusal.ex
 #, elixir-autogen, elixir-format
@@ -905,12 +905,12 @@ msgstr "La connessione del tuo calendario non consente a Tymeslot di aggiungervi
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
-msgstr "Il server del calendario ha negato l'accesso al calendario «%{calendar}», in cui vengono salvate le prenotazioni di «%{meeting_types}». Chiedi al proprietario di condividerlo di nuovo con te, oppure scegli un altro calendario per queste prenotazioni, poi aggiorna i tuoi calendari."
+msgstr "Il server di calendario ha negato l'accesso al calendario «%{calendar}», in cui vengono salvate le prenotazioni di «%{meeting_types}». Chiedi al proprietario di condividerlo di nuovo con te, oppure scegli un altro calendario per queste prenotazioni, poi aggiorna i tuoi calendari."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
-msgstr "Non è stato possibile leggere un calendario condiviso con te solo come orari occupati. La tua pagina di prenotazione non propone alcun orario finché non sarà di nuovo leggibile o non lo deselezionerai."
+msgstr "Non è stato possibile leggere un calendario condiviso con te solo come orari occupati. La tua pagina di prenotazione non offre fasce orarie finché quel calendario non sarà di nuovo leggibile o non lo deselezionerai."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format

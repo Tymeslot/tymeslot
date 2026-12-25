@@ -890,22 +890,22 @@ msgstr "O Tymeslot está ocupado lendo outros calendários grandes. Tente novame
 #: lib/tymeslot/workers/sync_caldav_calendar_worker.ex
 #, elixir-autogen, elixir-format
 msgid "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
-msgstr "O servidor CalDAV recusa o acesso ao calendário de agendamento. Reconecte a integração e escolha outro calendário."
+msgstr "O servidor CalDAV nega o acesso ao calendário de agendamento. Reconecte a integração e escolha outro calendário."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
-msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}”. Peça à pessoa responsável que o compartilhe com você novamente ou desmarque-o no Tymeslot."
+msgstr "O servidor de calendário negou o acesso ao calendário “%{calendar}”. Peça à pessoa responsável que o compartilhe com você novamente ou desmarque-o no Tymeslot."
 
 #: lib/tymeslot/integrations/calendar/write_refusal.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Reconnect the integration and allow Tymeslot to create and edit events, or choose another calendar for bookings."
-msgstr "A conexão do seu calendário não permite que o Tymeslot adicione agendamentos a ele. Reconecte a integração e permita que o Tymeslot crie e edite eventos ou escolha outro calendário para os agendamentos."
+msgstr "A conexão do seu calendário não permite que o Tymeslot adicione agendamentos a ele. Reconecte a integração e permita que o Tymeslot crie e edite eventos, ou então escolha outro calendário para os agendamentos."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
-msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}”, em que são registrados os agendamentos de “%{meeting_types}”. Peça à pessoa responsável que o compartilhe com você novamente ou escolha outro calendário para esses agendamentos e, em seguida, atualize seus calendários."
+msgstr "O servidor de calendário negou o acesso ao calendário “%{calendar}”, em que são registrados os agendamentos de “%{meeting_types}”. Peça à pessoa responsável que o compartilhe com você novamente, ou então escolha outro calendário para esses agendamentos. Em seguida, atualize seus calendários."
 
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
@@ -915,7 +915,7 @@ msgstr "Não foi possível ler um calendário compartilhado com você apenas com
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
-msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}”, então sua página de agendamento não oferece nenhum horário. Peça à pessoa responsável que o compartilhe com você novamente ou, para oferecer horários sem ele, defina-o como “Só mostrar” ou desmarque-o."
+msgstr "O servidor de calendário negou o acesso ao calendário “%{calendar}”, então sua página de agendamento não oferece nenhum horário. Peça à pessoa responsável que o compartilhe com você novamente ou, para oferecer horários sem ele, defina-o como “Só mostrar” ou desmarque-o."
 
 #: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
 #, elixir-autogen, elixir-format

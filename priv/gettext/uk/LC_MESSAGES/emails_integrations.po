@@ -629,7 +629,7 @@ msgstr "Ваш сервер календаря відхилив вхід Tymeslo
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
 msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
-msgstr "Попросіть власника календаря знову надати вам доступ. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або зніміть з нього позначку в налаштуваннях календаря. Після цього його події більше не блокуватимуть час."
+msgstr "Попросіть власника календаря знову надати вам доступ. Щоб пропонувати слоти без цього календаря, виберіть для нього «Лише показувати» або «Вимкнено» в налаштуваннях календаря. Після цього його події більше не блокуватимуть час."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
@@ -766,7 +766,7 @@ msgstr[2] "Відкрийте кожне бронювання та переві�
 #, elixir-autogen, elixir-format
 msgid "The booking itself is up to date in Tymeslot. Only its video meeting needs a look."
 msgid_plural "The bookings themselves are up to date in Tymeslot. Only their video meetings need a look."
-msgstr[0] "Дані про бронювання в Tymeslot актуальні. Перевірити потрібно лише посилання на відеозустріч."
+msgstr[0] "Дані про бронювання в Tymeslot актуальні. Перевірити потрібно лише відеозустріч."
 msgstr[1] "Самі бронювання в Tymeslot актуальні. Перевірити потрібно лише їхні відеозустрічі."
 msgstr[2] "Самі бронювання в Tymeslot актуальні. Перевірити потрібно лише їхні відеозустрічі."
 

@@ -626,7 +626,7 @@ msgstr "Peça à pessoa responsável pelo calendário que o compartilhe com voc�
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
-msgstr "O servidor de calendário da conexão %{integration} recusa o acesso do Tymeslot ao calendário “%{calendar}”."
+msgstr "O servidor de calendário da conexão %{integration} nega ao Tymeslot o acesso ao calendário “%{calendar}”."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
@@ -636,7 +636,7 @@ msgstr "Este calendário bloqueia horários na sua página de agendamento. Enqua
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
 msgid "You get this email once each time access to a calendar is refused. The notice in your calendar settings stays until it is resolved."
-msgstr "Cada vez que o acesso a um calendário é recusado, você recebe um único e-mail sobre isso. O aviso nas configurações de calendário continua visível até o problema ser resolvido."
+msgstr "Cada vez que o acesso a um calendário é negado, você recebe um único e-mail sobre isso. O aviso nas configurações de calendário continua visível até o problema ser resolvido."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
@@ -691,7 +691,7 @@ msgstr "Por que isso aconteceu"
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar declined the change. Tymeslot may only be allowed to read it, or the calendar service rejected the event."
-msgstr "Seu calendário recusou a alteração. Talvez o Tymeslot só tenha permissão para lê-lo, ou o serviço de calendário rejeitou o evento."
+msgstr "Seu calendário recusou a alteração. Talvez o Tymeslot só tenha permissão para lê-lo, ou o serviço de calendário tenha rejeitado o evento."
 
 #: lib/tymeslot/emails/templates/calendar_change_error.ex
 #, elixir-autogen, elixir-format

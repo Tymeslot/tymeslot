@@ -539,4 +539,4 @@ msgstr "Série této události se změnila. Chcete-li událost dál upravovat, o
 #: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
 #, elixir-autogen, elixir-format
 msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
-msgstr "Tato série používá časové pásmo, které zná jen vaše kalendářová aplikace, a proto ji zde nelze takto změnit. Proveďte prosím tuto změnu ve své kalendářové aplikaci."
+msgstr "Tato série používá časové pásmo, které zná jen vaše kalendářová aplikace, a proto ji zde nelze takto změnit. Proveďte prosím tuto změnu ve své kalendářové aplikaci."

@@ -778,7 +778,7 @@ msgstr "Nuovo link video - %{date} con %{name}"
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format
 msgid "Only the link is new. Open the attached calendar file to replace the old one in your calendar entry."
-msgstr "È cambiato solo il link. Apri il file di calendario allegato per sostituire quello vecchio nella voce del tuo calendario."
+msgstr "È cambiato solo il link. Apri il file di calendario allegato per sostituire il vecchio link nella voce del tuo calendario."
 
 #: lib/tymeslot/emails/templates/video_link_ready.ex
 #, elixir-autogen, elixir-format

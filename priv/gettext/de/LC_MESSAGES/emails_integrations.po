@@ -631,7 +631,7 @@ msgstr "Der Kalenderserver der Integration %{integration} verweigert Tymeslot de
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
 msgid "This calendar blocks times on your booking page. While Tymeslot cannot read it, it cannot tell when you are busy, so it offers no times rather than risk a double booking. This usually means that the calendar is no longer shared with you."
-msgstr "Dieser Kalender blockiert Zeiten auf Ihrer Buchungsseite. Solange Tymeslot ihn nicht lesen kann, ist nicht erkennbar, wann Sie beschäftigt sind. Deshalb bietet Tymeslot keine Zeiten an, statt eine Doppelbuchung zu riskieren. Meist bedeutet das, dass der Kalender nicht mehr für Sie freigegeben ist."
+msgstr "Dieser Kalender blockiert Zeiten auf Ihrer Buchungsseite. Solange Tymeslot ihn nicht lesen kann, ist nicht erkennbar, wann Sie beschäftigt sind. Deshalb bietet Tymeslot keine Zeiten an, um keine Doppelbuchung zu riskieren. Meist bedeutet das, dass der Kalender nicht mehr für Sie freigegeben ist."
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
