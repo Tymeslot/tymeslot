@@ -447,10 +447,11 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
     batch_uids = MapSet.new(calendar_events, & &1.uid)
 
     replaced =
-      calendar_events
-      |> Enum.flat_map(&series_of_occurrence/1)
-      |> Enum.reject(fn {series_uid, _href} -> MapSet.member?(batch_uids, series_uid) end)
-      |> Map.new()
+      for event <- calendar_events,
+          series_uid = series_uid(event),
+          series_uid not in batch_uids,
+          into: %{},
+          do: {series_uid, event.provider_event_id}
 
     series_uids = Map.keys(replaced)
 
@@ -477,25 +478,25 @@ defmodule Tymeslot.Integrations.Calendar.Sync do
   that it keeps for the queue to send.
   """
   @spec series_uids([CalendarEvent.t()]) :: MapSet.t(String.t())
-  def series_uids(calendar_events) do
-    calendar_events
-    |> Enum.flat_map(&series_of_occurrence/1)
-    |> MapSet.new(fn {series_uid, _href} -> series_uid end)
-  end
+  def series_uids(calendar_events),
+    do: for(event <- calendar_events, uid = series_uid(event), into: MapSet.new(), do: uid)
 
-  # `{series_uid, href}` for an expanded occurrence of a CalDAV-family series,
-  # whose uid is the series' UID, an underscore and the slot's key.
-  defp series_of_occurrence(%CalendarEvent{uid: uid, provider_event_id: href} = event)
-       when is_binary(uid) and is_binary(href) do
+  @doc """
+  The UID of the CalDAV-family series `event` is an expanded occurrence of,
+  whose own uid is the series' UID, an underscore and the slot's key; nil for
+  any other event.
+  """
+  @spec series_uid(CalendarEvent.t()) :: String.t() | nil
+  def series_uid(%CalendarEvent{uid: uid, provider_event_id: href} = event)
+      when is_binary(uid) and is_binary(href) do
     series_uid = MapKeys.get_binary(event.provider_metadata, :uid)
 
     if ProviderConfig.resource_series?(event.provider) and is_binary(series_uid) and
          series_uid != "" and String.starts_with?(uid, series_uid <> "_"),
-       do: [{series_uid, href}],
-       else: []
+       do: series_uid
   end
 
-  defp series_of_occurrence(_event), do: []
+  def series_uid(_event), do: nil
 
   @doc """
   Invalidates all cached availability data for a user after any sync mutation.

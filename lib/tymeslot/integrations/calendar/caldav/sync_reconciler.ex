@@ -395,6 +395,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
          read_cached,
          changed \\ {MapSet.new(), nil}
        ) do
+    missing = MissingBookings.with_series(integration, missing, calendar_events)
     answers = MissingBookings.look_up(integration, missing)
 
     txn_result =
@@ -444,8 +445,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
   defp split_outstanding(_integration, [], _read_cached, _answers), do: {[], []}
 
   defp split_outstanding(integration, missing, read_cached, answers) do
-    missing_uids = MapSet.new(missing, & &1.uid)
-    still_missing = Enum.filter(read_cached.(), &(&1.uid in missing_uids))
+    cached_uids = MapSet.new(read_cached.(), & &1.uid)
+    still_missing = Enum.filter(missing, &(&1.uid in cached_uids))
     outstanding = MissingBookings.outstanding(integration, still_missing, answers)
 
     {outstanding, still_missing -- outstanding}

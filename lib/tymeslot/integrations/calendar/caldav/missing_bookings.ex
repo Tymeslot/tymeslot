@@ -22,9 +22,18 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   is neither looked up nor recorded missing, so this wait starts once it lets
   the batch through.
 
-  `SyncReconciler` takes the three steps in turn:
+  ## A booking made into a series
 
-    1. `look_up/2`, before its transaction, since it asks the server.
+  Once the host has its event repeat, a booking is cached as one row for each
+  occurrence, none of them under the UID the booking is linked by. It is then
+  linked to them by the UID of their series (`with_series/3`), and its event
+  counts as missing only with every occurrence. One the host removed, even that
+  at the booking's own time, may have been moved.
+
+  `SyncReconciler` takes the steps in turn:
+
+    1. `with_series/3` and `look_up/2`, before its transaction, since the
+       latter asks the server.
     2. `outstanding/3`, inside the transaction, names the events whose cached
        rows have to stay. The row is the only link from a deleted resource to
        its booking, so once it is gone the question cannot be asked again.
@@ -67,6 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Shared.FailureLevel
@@ -86,8 +96,15 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   @give_up_after_hours 72
   @give_up_after_seconds @give_up_after_hours * 3600
 
-  @typedoc "A cached event missing from its calendar."
-  @type ref :: %{uid: String.t(), provider_event_id: String.t() | nil}
+  @typedoc """
+  A cached event missing from its calendar. `series_uid` names the series it is
+  an occurrence of, when that is missing whole (`with_series/3`).
+  """
+  @type ref :: %{
+          required(:uid) => String.t(),
+          required(:provider_event_id) => String.t() | nil,
+          optional(:series_uid) => String.t()
+        }
 
   @typedoc """
   What the account said of a booking's event: `:gone` from every calendar, and
@@ -106,6 +123,35 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   """
   @spec settle_seconds() :: pos_integer()
   def settle_seconds, do: @settle_seconds
+
+  @doc """
+  `missing` with the `series_uid` of each occurrence of a series of which none
+  is left, neither cached beside `missing` nor among `arrived`, the events of
+  the same read.
+  """
+  @spec with_series(CalendarIntegrationSchema.t(), [ref()], [CalendarEvent.t()]) :: [ref()]
+  def with_series(_integration, [], _arrived), do: []
+
+  def with_series(integration, missing, arrived) do
+    uids = Enum.map(missing, & &1.uid)
+    series = ProviderCalendarResourceQueries.series_uids(integration.id, uids)
+    read = arrived |> MapSet.new(& &1.uid) |> MapSet.union(Sync.series_uids(arrived))
+
+    case series |> Map.values() |> Enum.uniq() |> Enum.reject(&(&1 in read)) do
+      [] ->
+        missing
+
+      unread ->
+        cached =
+          ProviderCalendarResourceQueries.series_cached_beside(integration.id, unread, uids)
+
+        whole = MapSet.difference(MapSet.new(unread), cached)
+
+        Enum.map(missing, fn ref ->
+          if series[ref.uid] in whole, do: Map.put(ref, :series_uid, series[ref.uid]), else: ref
+        end)
+    end
+  end
 
   @doc """
   Looks up the events of the bookings linked to `refs` in the whole account.
@@ -172,7 +218,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
       end
     end
 
-    gone = for {meeting, refs} <- bookings, answers[meeting.id] == :gone, ref <- refs, do: ref
+    # By what the booking names, which the uid of an occurrence is not.
+    gone =
+      for {meeting, _refs} <- bookings,
+          answers[meeting.id] == :gone,
+          do: %{uid: meeting.calendar_uid, provider_event_id: meeting.provider_event_id}
+
     :ok = Sync.reconcile_deletions(integration, gone, delete_cache: false)
 
     for {meeting, _refs} <- bookings,
@@ -191,11 +242,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
   stays as it is until the event is next read, at the daily full fetch at the
   latest.
 
+  A booking made into a series is followed by any of its occurrences.
+
   Calls the server, so never to be called inside a transaction.
   """
   @spec follow_arrivals(CalendarIntegrationSchema.t(), [CalendarEvent.t()]) :: :ok
   def follow_arrivals(integration, arrived) do
-    case integration |> misplaced_bookings(arrived) |> Enum.take_random(@max_lookups) do
+    bookings = linked_bookings(integration, Enum.map(arrived, &arrival/1))
+
+    # That of a single event is withdrawn as the event is reconciled.
+    for {meeting, [%{series_uid: series_uid, provider_calendar_id: path} | _occurrences]}
+        when is_binary(series_uid) <- bookings,
+        do: ExternalCalendar.withdraw_missing_notice(meeting, path)
+
+    case bookings |> misplaced() |> Enum.take_random(@max_lookups) do
       [] ->
         :ok
 
@@ -213,35 +273,39 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.MissingBookings do
     end
   end
 
+  defp arrival(event) do
+    event
+    |> Map.take([:uid, :provider_event_id, :provider_calendar_id])
+    |> Map.put(:series_uid, Sync.series_uid(event))
+  end
+
   # The bookings whose event was read from another calendar than they name,
   # with that calendar. A booking that names none is in the default one, which
   # its writes find by themselves.
-  defp misplaced_bookings(integration, arrived) do
-    for {meeting, [%CalendarEvent{provider_calendar_id: path} | _occurrences]} <-
-          linked_bookings(integration, arrived),
+  defp misplaced(bookings) do
+    for {meeting, [%{provider_calendar_id: path} | _occurrences]} <- bookings,
         is_binary(path) and is_binary(meeting.calendar_path),
         not UriUtils.uri_safe_match?(path, meeting.calendar_path),
         do: {meeting, path}
   end
 
   # The bookings a deletion would cancel, each with the refs that name its
-  # event. A booking is linked by the UID its event was created with, and a
-  # series' occurrences are cached under UIDs of their own (`<UID>_<suffix>`),
-  # so a booking whose event was made into a series is linked to none of them.
+  # event, by itself or as its series.
   defp linked_bookings(_integration, []), do: []
 
   defp linked_bookings(integration, refs) do
-    identifiers = refs |> ExternalCalendar.calendar_identifier_set() |> MapSet.to_list()
+    identifiers = refs |> Enum.flat_map(&identifiers/1) |> Enum.uniq()
 
     meetings =
       ExternalCalendar.list_meetings_by_calendar_identifiers(integration.id, identifiers)
 
     refs
-    |> Enum.group_by(fn ref ->
-      ref |> ExternalCalendar.calendar_event_identifiers() |> Enum.find_value(&meetings[&1])
-    end)
+    |> Enum.group_by(fn ref -> ref |> identifiers() |> Enum.find_value(&meetings[&1]) end)
     |> Enum.filter(fn {meeting, _refs} -> meeting && CancellationCheck.cancellable?(meeting) end)
   end
+
+  defp identifiers(ref),
+    do: ExternalCalendar.calendar_event_identifiers(ref) ++ List.wrap(ref[:series_uid])
 
   defp lookup_deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
 
