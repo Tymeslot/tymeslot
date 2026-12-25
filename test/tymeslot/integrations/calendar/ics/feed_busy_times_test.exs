@@ -14,7 +14,22 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
   import Tymeslot.BusyTimeHelpers
 
+  alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
+
   setup :setup_feed_host
+
+  # What the calendar's card tells the host after a sync.
+  defp card_notice(%{integration: integration}),
+    do: ConnectionLabels.calendar_notice(Repo.reload!(integration), %{status: :healthy})
+
+  defp event(date, uid, lines \\ []) do
+    [
+      "UID:#{uid}",
+      "DTSTART:#{stamp(date, ~T[14:00:00])}",
+      "DTEND:#{stamp(date, ~T[15:00:00])}",
+      "SUMMARY:#{uid}"
+    ] ++ lines
+  end
 
   test "a feed written in lower case blocks its events", %{date: date} = ctx do
     lower_case = """
@@ -37,5 +52,50 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
     assert {:error, :slot_taken} = book(ctx, date, "14:00")
     assert {:ok, _meeting} = book(ctx, date, "12:00")
+  end
+
+  describe "an event whose start cannot be read" do
+    @unreadable ["UID:broken", "DTSTART:next tuesday", "SUMMARY:Night shift"]
+
+    test "is named on the calendar's card, and the rest of the feed blocks",
+         %{date: date} = ctx do
+      assert :ok = sync_feed(ctx, document([@unreadable, event(date, "rota")]))
+
+      assert card_notice(ctx) =~ "such as “Night shift”"
+      refute "2:00 PM" in offered(ctx, date)
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+    end
+
+    test "stays on the card while the feed is unchanged, and goes once it is read", ctx do
+      document = document([@unreadable, event(ctx.date, "rota")])
+
+      for _cycle <- 1..2 do
+        assert :ok = sync_feed(ctx, document)
+        assert card_notice(ctx) =~ "“Night shift”"
+      end
+
+      assert :ok = sync_feed(ctx, document([event(ctx.date, "broken"), event(ctx.date, "rota")]))
+      assert card_notice(ctx) == nil
+      assert Repo.reload!(ctx.integration).sync_error == nil
+    end
+  end
+
+  describe "a series repeating by a rule that is not followed" do
+    test "blocks its first date and is named on the card", %{date: date} = ctx do
+      hourly = event(date, "Medication", ["RRULE:FREQ=HOURLY;INTERVAL=4"])
+      assert :ok = sync_feed(ctx, document([hourly]))
+
+      assert card_notice(ctx) =~ "such as “Medication”"
+      refute "2:00 PM" in offered(ctx, date)
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+    end
+
+    test "is not named for spelling out the time it starts at", %{date: date} = ctx do
+      daily = event(date, "Stand-up", ["RRULE:FREQ=DAILY;BYHOUR=14;BYMINUTE=0"])
+      assert :ok = sync_feed(ctx, document([daily]))
+
+      assert card_notice(ctx) == nil
+      refute "2:00 PM" in offered(ctx, date)
+    end
   end
 end

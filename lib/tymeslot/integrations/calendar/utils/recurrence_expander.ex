@@ -67,11 +67,10 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
     dates = %{exdates: Keyword.get(opts, :exdates, []), rdates: Keyword.get(opts, :rdates, [])}
 
     # `RRule.parse/1` reads every part this module follows (RFC 5545
-    # §3.3.10). Any other part (BYWEEKNO, BYYEARDAY, BYHOUR, ...) is ignored
-    # with a warning, so the series may then miss occurrences.
+    # §3.3.10). Any other part (BYWEEKNO, BYYEARDAY, BYHOUR, ...) is ignored,
+    # so the series may then miss occurrences: `Recurrence.RuleGaps` tells.
     case RRule.parse(rrule) do
       {:ok, rule} ->
-        warn_unsupported(rule, rrule)
         limits = {:capped, Keyword.get(opts, :max_occurrences)}
         generate_occurrences(event, rule, range_start, range_end, dates, limits)
 
@@ -82,18 +81,6 @@ defmodule Tymeslot.Integrations.Calendar.RecurrenceExpander do
   end
 
   def expand(event, _range_start, _range_end, _opts), do: [event]
-
-  defp warn_unsupported(%RRule{other: []}, _rrule), do: :ok
-
-  defp warn_unsupported(%RRule{other: other}, rrule) do
-    parts = other |> Enum.map(&elem(&1, 0)) |> Enum.uniq() |> Enum.sort()
-
-    Logger.warning(
-      "Recurrence rule parts #{Enum.join(parts, ", ")} are not supported and were ignored; " <>
-        "the series may miss occurrences",
-      rrule: rrule
-    )
-  end
 
   @doc """
   How many occurrences `rule` makes from `first`, the series' first start, up

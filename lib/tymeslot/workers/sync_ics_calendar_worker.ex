@@ -16,6 +16,9 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   discard rather than a failure, so its outage does not raise an admin alert;
   see `give_up_or_retry/2`.
 
+  A feed holding events that could not be read is a completed cycle with a
+  notice for its owner (`Tymeslot.Integrations.Calendar.UnreadEvents`).
+
   A feed whose turn to be parsed did not come (`:busy`, this node's own load)
   is snoozed: neither the publisher nor the owner is at fault, so nothing is
   recorded against the integration unless the wait runs out.
@@ -43,6 +46,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Ics.Feed
   alias Tymeslot.Integrations.Calendar.Ics.SyncCycle
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.Workers.Backoff
   alias Tymeslot.Workers.CalendarSyncJob
@@ -103,7 +107,7 @@ defmodule Tymeslot.Workers.SyncIcsCalendarWorker do
     # because something looks missing.
     case SyncCycle.run(integration, full: is_map_key(job.args, "requested_at")) do
       :ok ->
-        :ok
+        UnreadEvents.verdict(integration)
 
       {:error, :unauthorised} ->
         ReauthOutcome.handle_reauth_required(integration, cause: :rejected_subscription_url)

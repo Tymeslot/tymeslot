@@ -25,6 +25,12 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   a check outstanding snoozes and runs once more, with the same args. What that
   run leaves open is left to the poll.
 
+  ## Unread events
+
+  A sync that met events it could not read is a completed cycle with a notice
+  for the owner (`Tymeslot.Integrations.Calendar.UnreadEvents`), unless a
+  refused calendar, below, needs the notice.
+
   ## Auth errors (REQ-012)
 
   A 401 or 403 always discards the cycle, and flags the integration's
@@ -75,6 +81,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.ReadRefusal
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.ProviderBreakers
   alias Tymeslot.Integrations.Shared.ReauthHandling
   alias Tymeslot.MeetingTypes.BookingCalendar
@@ -206,14 +213,15 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker do
   # tier step: a healthy first calendar would wipe the streak a failing second
   # calendar was accumulating, and the badge would stay green through an
   # indefinite outage.
-  defp handle_sync_result(:ok, _integration), do: :ok
+  defp handle_sync_result(:ok, integration), do: UnreadEvents.verdict(integration)
   defp handle_sync_result({:snooze, _seconds} = snooze, _integration), do: snooze
 
   # The server was read and everything it returned is cached; only whether a
   # missing booking was deleted or moved is still open, and the sync token
   # held back makes the next cycle ask again. The connection works, so this is
   # no failure to count towards the unhealthy badge and the pause behind it.
-  defp handle_sync_result({:error, :booking_checks_outstanding}, _integration), do: :ok
+  defp handle_sync_result({:error, :booking_checks_outstanding}, integration),
+    do: UnreadEvents.verdict(integration)
 
   # The server rejected the stored credentials. The streak of rejected cycles
   # decides whether the rejection is believed yet.

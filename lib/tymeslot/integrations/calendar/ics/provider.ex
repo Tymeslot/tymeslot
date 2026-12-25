@@ -137,7 +137,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
 
   def perform_connection_test(config) do
     case config |> feed_url() |> normalise() |> fetch_feed(config) do
-      {:ok, events} ->
+      {:ok, events, _skipped} ->
         {:ok, "Subscribed calendar reachable (#{length(events)} events)"}
 
       {:error, reason} ->
@@ -148,7 +148,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   @impl Tymeslot.Integrations.Calendar.Provider
   def check_connectivity(client) do
     case fetch_feed(client.feed_url) do
-      {:ok, events} -> {:ok, %{status: :ok, event_count: length(events)}}
+      {:ok, events, _skipped} -> {:ok, %{status: :ok, event_count: length(events)}}
       {:error, reason} -> {:error, reason}
     end
   end
@@ -164,7 +164,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Provider do
   subscription; a feed being tested before it is saved has none, and is held
   to the port rule on its redirects (`Feed.fetch_events/2`).
   """
-  @spec fetch_feed(String.t() | nil, map()) :: {:ok, [map()]} | {:error, Feed.error()}
+  @spec fetch_feed(String.t() | nil, map()) ::
+          {:ok, [map()], [map()]} | {:error, Feed.error()}
   def fetch_feed(url, subscription \\ %{}) do
     with {:ok, url} <- require_url(url),
          do: Feed.fetch_events(url, feed_opts(subscription))

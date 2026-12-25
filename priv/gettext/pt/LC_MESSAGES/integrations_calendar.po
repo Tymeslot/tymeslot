@@ -921,3 +921,13 @@ msgstr "O servidor de calendário recusou o acesso ao calendário “%{calendar}
 #, elixir-autogen, elixir-format
 msgid "One or more days in your Exchange calendar hold more events than the server will list, so the calendar view may be missing some of them. Your availability is not affected."
 msgstr "Um ou mais dias do seu calendário do Exchange têm mais eventos do que o servidor consegue listar, então alguns deles podem não aparecer na visualização de calendário. Sua disponibilidade não é afetada."
+
+#: lib/tymeslot/integrations/calendar/unread_events.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read some events or dates in this calendar, so visitors may be able to book those times. Check the events in your calendar app."
+msgstr "O Tymeslot não conseguiu ler alguns eventos ou algumas datas deles neste calendário, então esses horários podem estar disponíveis para agendamento. Confira os eventos no seu app de calendário."
+
+#: lib/tymeslot/integrations/calendar/unread_events.ex
+#, elixir-autogen, elixir-format
+msgid "Tymeslot could not read some events or dates in this calendar, such as “%{event}”, so visitors may be able to book those times. Check the events in your calendar app."
+msgstr "O Tymeslot não conseguiu ler alguns eventos ou algumas datas deles neste calendário, como “%{event}”, então esses horários podem estar disponíveis para agendamento. Confira os eventos no seu app de calendário."

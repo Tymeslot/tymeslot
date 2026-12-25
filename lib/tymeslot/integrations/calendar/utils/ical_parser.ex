@@ -41,18 +41,18 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   """
   @spec parse(binary()) :: {:ok, list(map())} | {:error, :too_large | String.t()}
   def parse(ical_content) when is_binary(ical_content) do
-    with {:ok, events, _skipped} <- parse_counting_skipped(ical_content), do: {:ok, events}
+    with {:ok, events, _skipped} <- parse_with_skipped(ical_content), do: {:ok, events}
   end
 
   @doc """
-  As `parse/1`, with how many VEVENTs the content holds besides the events
-  returned: those without a UID or a start that can be read, which `parse/1`
-  leaves out in silence. For a caller to which such an event must not look
-  like one that is gone.
+  As `parse/1`, with the VEVENTs it leaves out: those without a UID or a start
+  that can be read (`skip_reason/1`). Each comes as the events do, with `nil`
+  for what could not be read. For a caller to which such an event must not look
+  like one that is gone, or that tells someone about it.
   """
-  @spec parse_counting_skipped(binary()) ::
-          {:ok, list(map()), non_neg_integer()} | {:error, :too_large | String.t()}
-  def parse_counting_skipped(ical_content) when is_binary(ical_content) do
+  @spec parse_with_skipped(binary()) ::
+          {:ok, list(map()), list(map())} | {:error, :too_large | String.t()}
+  def parse_with_skipped(ical_content) when is_binary(ical_content) do
     start_time = System.monotonic_time()
     size = byte_size(ical_content)
 
@@ -85,8 +85,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       {:error, "Parse error: #{inspect(error)}"}
   end
 
+  @doc "Why `parse_with_skipped/1` skipped `event`."
+  @spec skip_reason(map()) :: String.t()
+  def skip_reason(%{start_time: nil}), do: "missing or unreadable start"
+  def skip_reason(%{uid: nil}), do: "missing UID"
+
   @doc """
-  As `parse/1`, for a whole document from outside: an uploaded file or a
+  As `parse_with_skipped/1`, for a whole document from outside: an uploaded file or a
   published feed, which may be megabytes long and crafted to be costly.
 
   Parsing holds the document as lines, and as events and dates made from
@@ -96,11 +101,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   (`Tymeslot.Integrations.Calendar.LargeReads`).
   """
   @spec parse_document(binary()) ::
-          {:ok, list(map())} | {:error, :too_large | :busy | String.t()}
+          {:ok, list(map()), list(map())} | {:error, :too_large | :busy | String.t()}
   def parse_document(content) when is_binary(content) do
     if count_lines(content, 1) > @max_document_lines,
       do: {:error, :too_large},
-      else: LargeReads.run(content, fn -> parse(content) end)
+      else: LargeReads.run(content, fn -> parse_with_skipped(content) end)
   end
 
   # Private functions
@@ -141,8 +146,9 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     blocks = extract_vevent_blocks(content)
 
     with {:ok, events, skipped} <-
-           parse_event_blocks(blocks, vtimezones, @max_listed_dates, {[], 0}) do
-      {:ok, put_calendar_timezone(events, calendar_timezone(content)), skipped}
+           parse_event_blocks(blocks, vtimezones, @max_listed_dates, {[], []}) do
+      zone = calendar_timezone(content)
+      {:ok, put_calendar_timezone(events, zone), put_calendar_timezone(skipped, zone)}
     end
   end
 
@@ -175,7 +181,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # the whole content: with some of its exclusions dropped, a series would show
   # occurrences that were cancelled.
   defp parse_event_blocks([], _vtimezones, _dates_left, {events, skipped}),
-    do: {:ok, Enum.reverse(events), skipped}
+    do: {:ok, Enum.reverse(events), Enum.reverse(skipped)}
 
   defp parse_event_blocks([block | rest], vtimezones, dates_left, {events, skipped}) do
     {lines, subcomponents} = block |> LineFolder.unfold_lines() |> split_subcomponents()
@@ -184,11 +190,12 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     if dates_left < 0 do
       {:error, :too_large}
     else
+      event = parse_event(lines, subcomponents, vtimezones)
+
       read =
-        case parse_event(lines, subcomponents, vtimezones) do
-          nil -> {events, skipped + 1}
-          event -> {[event | events], skipped}
-        end
+        if event.uid && event.start_time,
+          do: {[event | events], skipped},
+          else: {events, [event | skipped]}
 
       parse_event_blocks(rest, vtimezones, dates_left, read)
     end
@@ -215,7 +222,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp parse_event(lines, subcomponents, vtimezones) do
     # Extract properties
-    uid = extract_property(lines, "UID")
+    uid = extract_uid(lines)
     recurrence_rule = extract_property(lines, "RRULE")
     recurrence_id = extract_recurrence_id(lines)
 
@@ -239,58 +246,56 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
           {dtend_time, false}
       end
 
-    if uid && start_time do
-      lines
-      |> descriptive_properties()
-      |> Map.merge(%{
-        uid: uid,
-        recurrence_rule: recurrence_rule,
-        recurrence_id: recurrence_id,
-        recurrence_id_range: extract_recurrence_id_range(lines),
-        # A RECURRENCE-ID carrying its own TZID, resolved to UTC as DTSTART is
-        # (through the file's VTIMEZONE for a zone the database lacks). `nil`
-        # for the UTC, floating and DATE forms, which `recurrence_id` above
-        # already says all there is to say about.
-        recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
-        exdates: dates(exdates),
-        rdates: dates(rdates),
-        start_time: start_time,
-        end_time: end_time,
-        # A DURATION that could not be read or an end before the start, so
-        # `end_time` is the default length instead: an hour for a timed event,
-        # a day for an all-day one. The normaliser reports it, as it reports
-        # the events it skips.
-        duration_defaulted: duration_defaulted,
-        # The DTSTART TZID as written on the wire, already sanitised to an IANA
-        # name. `start_time`/`end_time` above are converted to UTC, which throws
-        # the zone away — recurring events need it back to expand occurrences in
-        # local wall-clock time across a DST transition (see
-        # `Tymeslot.Integrations.Calendar.ICalNormaliser.expand_occurrences/3`).
-        # `nil` for UTC, floating, and DATE-valued events, none of which have a
-        # zone to restore.
-        timezone: dtstart_timezone(dtstart),
-        # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
-        # which `start_time`/`end_time` above read as UTC.
-        # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
-        floating: floating?(dtstart),
-        # An end counted from the start floats with it.
-        floating_end: is_nil(dtend) or floating?(dtend),
-        # The dates among a floating event's `exdates` and `rdates` that name
-        # their own instant, and so do not float with it.
-        fixed_dates: if(floating?(dtstart), do: fixed_dates(exdates ++ rdates), else: []),
-        # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
-        # which the normaliser maps to the reminders it can represent.
-        valarm: extract_alarms(subcomponents)
-      })
-      |> settle_placed_end()
-    else
-      Logger.debug("Skipping event with missing required fields",
-        uid: uid,
-        summary: extract_property(lines, "SUMMARY"),
-        has_start: !is_nil(start_time)
-      )
+    lines
+    |> descriptive_properties()
+    |> Map.merge(%{
+      uid: uid,
+      recurrence_rule: recurrence_rule,
+      recurrence_id: recurrence_id,
+      recurrence_id_range: extract_recurrence_id_range(lines),
+      # A RECURRENCE-ID carrying its own TZID, resolved to UTC as DTSTART is
+      # (through the file's VTIMEZONE for a zone the database lacks). `nil`
+      # for the UTC, floating and DATE forms, which `recurrence_id` above
+      # already says all there is to say about.
+      recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
+      exdates: dates(exdates),
+      rdates: dates(rdates),
+      start_time: start_time,
+      end_time: end_time,
+      # A DURATION that could not be read or an end before the start, so
+      # `end_time` is the default length instead: an hour for a timed event,
+      # a day for an all-day one. The normaliser reports it, as it reports
+      # the events it skips.
+      duration_defaulted: duration_defaulted,
+      # The DTSTART TZID as written on the wire, already sanitised to an IANA
+      # name. `start_time`/`end_time` above are converted to UTC, which throws
+      # the zone away — recurring events need it back to expand occurrences in
+      # local wall-clock time across a DST transition (see
+      # `Tymeslot.Integrations.Calendar.ICalNormaliser.expand_occurrences/3`).
+      # `nil` for UTC, floating, and DATE-valued events, none of which have a
+      # zone to restore.
+      timezone: dtstart_timezone(dtstart),
+      # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
+      # which `start_time`/`end_time` above read as UTC.
+      # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
+      floating: floating?(dtstart),
+      # An end counted from the start floats with it.
+      floating_end: is_nil(dtend) or floating?(dtend),
+      # The dates among a floating event's `exdates` and `rdates` that name
+      # their own instant, and so do not float with it.
+      fixed_dates: if(floating?(dtstart), do: fixed_dates(exdates ++ rdates), else: []),
+      # The event's VALARMs, as written: each alarm's ACTION and TRIGGER,
+      # which the normaliser maps to the reminders it can represent.
+      valarm: extract_alarms(subcomponents)
+    })
+    |> settle_placed_end()
+  end
 
-      nil
+  # An empty UID names no event, just as a missing one does.
+  defp extract_uid(lines) do
+    case extract_property(lines, "UID") do
+      "" -> nil
+      uid -> uid
     end
   end
 

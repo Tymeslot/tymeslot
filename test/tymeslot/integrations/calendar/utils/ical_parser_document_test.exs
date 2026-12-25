@@ -19,15 +19,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserDocumentTest do
     test "reads a document as parse/1 does" do
       content = document(["SUMMARY:Sprint planning"])
 
-      assert {:ok, [%{uid: "one", summary: "Sprint planning"}]} =
+      assert {:ok, [%{uid: "one", summary: "Sprint planning"}], []} =
                ICalParser.parse_document(content)
 
-      assert ICalParser.parse_document(content) == ICalParser.parse(content)
+      assert ICalParser.parse_document(content) == ICalParser.parse_with_skipped(content)
     end
 
     # The six lines around the padding count too.
     test "reads a document of 600,000 lines" do
-      assert {:ok, [%{uid: "one"}]} =
+      assert {:ok, [%{uid: "one"}], []} =
                ICalParser.parse_document(document(List.duplicate("X:", 599_994)))
     end
 
@@ -46,7 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserDocumentTest do
       content =
         document(["EXDATE;VALUE=DATE:" <> dates.(60_000), "RDATE;VALUE=DATE:" <> dates.(40_000)])
 
-      assert {:ok, [%{exdates: exdates, rdates: rdates}]} = ICalParser.parse_document(content)
+      assert {:ok, [%{exdates: exdates, rdates: rdates}], []} = ICalParser.parse_document(content)
       assert length(exdates) == 60_000
       assert length(rdates) == 40_000
     end
@@ -74,13 +74,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalParserDocumentTest do
         fn ->
           Task.start(fn -> send(test_pid, {:large, ICalParser.parse_document(large)}) end)
 
-          assert {:ok, [_event]} = ICalParser.parse_document(small)
+          assert {:ok, [_event], []} = ICalParser.parse_document(small)
           refute_receive {:large, _result}, 500
         end,
         mode: :blocking
       )
 
-      assert_receive {:large, {:ok, [%{uid: "one"}]}}, 5_000
+      assert_receive {:large, {:ok, [%{uid: "one"}], []}}, 5_000
     end
   end
 end

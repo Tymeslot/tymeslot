@@ -59,6 +59,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandlerUnreadableDataTest do
              {:ok,
               %{
                 events: [],
+                skipped: [],
                 read_hrefs: ["/calendars/user/personal/todo.ics"],
                 unreadable_hrefs: []
               }}

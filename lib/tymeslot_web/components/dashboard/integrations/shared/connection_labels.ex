@@ -11,6 +11,7 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   alias Tymeslot.Integrations.Calendar.CalDAV.Errors, as: CalDAVErrors
   alias Tymeslot.Integrations.Calendar.DelegatedMailboxes
   alias Tymeslot.Integrations.Calendar.Exchange.SyncErrors, as: ExchangeSyncErrors
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.HealthCheck
   alias Tymeslot.Integrations.Shared.StoredReason
 
@@ -41,8 +42,9 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   the owner leaves a notice there, shown however healthy the connection is:
   another person's mailbox that could not be read
   (`DelegatedMailboxes.mailbox_notice?/1`), a CalDAV calendar the server
-  refuses (`CalDAV.Errors.refused_calendar_notice?/1`), or days Exchange will
-  not list in full (`Exchange.SyncErrors.items_unlisted_notice?/1`). Every
+  refuses (`CalDAV.Errors.refused_calendar_notice?/1`), days Exchange will not
+  list in full (`Exchange.SyncErrors.items_unlisted_notice?/1`), or events
+  that could not be read (`UnreadEvents.notice?/1`). Every
   calendar sync writer stores a fixed msgid (some with the name of what it is
   about beside it), so it is translated here like a reconnection reason.
   """
@@ -57,7 +59,8 @@ defmodule TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels 
   defp completed_sync_notice?(sync_error) do
     DelegatedMailboxes.mailbox_notice?(sync_error) or
       CalDAVErrors.refused_calendar_notice?(sync_error) or
-      ExchangeSyncErrors.items_unlisted_notice?(sync_error)
+      ExchangeSyncErrors.items_unlisted_notice?(sync_error) or
+      UnreadEvents.notice?(sync_error)
   end
 
   defp stored_reason(%{sync_error: reason}) when is_binary(reason) do

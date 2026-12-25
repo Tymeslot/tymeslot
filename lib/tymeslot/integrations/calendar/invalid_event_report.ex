@@ -1,9 +1,12 @@
 defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   @moduledoc """
-  Gathers the calendar events a sync run had to skip as malformed, and those
-  it kept only by filling in a default (an iCalendar DURATION it could not
-  read or an end before the start, replaced by the default length), and raises one
-  `:invalid_calendar_event` operator alert per integration for the run.
+  Gathers the calendar events a sync run had to skip as malformed, those it
+  kept only by filling in a default (an iCalendar DURATION it could not read or
+  an end before the start, replaced by the default length), and the series it
+  shows only on some of their dates (a repeat rule Tymeslot does not follow),
+  and raises one `:invalid_calendar_event` operator alert per integration for
+  the run. Where the host has to hear of it too,
+  `Tymeslot.Integrations.Calendar.UnreadEvents` records it here and there.
 
   Alerting once per bad event from inside the normalise loop would make a feed
   carrying N malformed events issue N synchronous alert inserts (each with its
@@ -13,6 +16,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   run ends. An event kept with a default is recorded with `record_default/4` and
   counted apart from the skips: it reached the calendar, but not as its source
   wrote it, which is the same signal to the operator that the feed needs a look.
+  So is a series recorded with `record_partial/4`.
 
   ## Why the process dictionary
 
@@ -33,10 +37,11 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
 
   ## What the alert carries
 
-  `count` is every skip of the run and `defaulted` every event kept with a
-  default; `sample_events` names the first five of either as `id (reason)`,
+  `count` is every skip of the run, `defaulted` every event kept with a
+  default and `partial` every series shown only in part; `sample_events` names
+  the first five of any as `id (reason)`,
   rendered to one string so the PII sweep of free-form strings covers it.
-  The summary names both counts, leaving out a zero. The alert's `reason` is
+  The summary names the counts, leaving out a zero. The alert's `reason` is
   the most common reason in the run, ties broken by the alphabetically first so the dedup key stays stable
   across runs; `reasons` lists all distinct reasons. The dedup key is
   provider, integration and that most common reason, so a feed that keeps
@@ -94,6 +99,15 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   def record_default(provider, context, event_id, reason),
     do: put(:defaulted, provider, context, event_id, reason)
 
+  @doc """
+  Records one series shown only on some of its dates, against the open
+  collection, if there is one. Takes what `record/4` takes; counted apart from
+  the skips.
+  """
+  @spec record_partial(atom(), %{calendar_integration_id: term()}, term(), term()) :: :ok
+  def record_partial(provider, context, event_id, reason),
+    do: put(:partial, provider, context, event_id, reason)
+
   defp put(kind, provider, %{calendar_integration_id: integration_id}, event_id, reason) do
     case Process.get(@key) do
       nil ->
@@ -106,7 +120,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
           Map.update(
             batches,
             {provider, integration_id},
-            add(%{count: 0, defaulted: 0, samples: [], reasons: %{}}, kind, entry),
+            add(%{count: 0, defaulted: 0, partial: 0, samples: [], reasons: %{}}, kind, entry),
             &add(&1, kind, entry)
           )
 
@@ -116,13 +130,13 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   end
 
   defp add(batch, kind, {_id, reason} = entry) do
-    seen = batch.count + batch.defaulted
+    full? = length(batch.samples) == @max_samples
 
     %{
-      count: batch.count + if(kind == :count, do: 1, else: 0),
-      defaulted: batch.defaulted + if(kind == :defaulted, do: 1, else: 0),
-      samples: if(seen < @max_samples, do: [entry | batch.samples], else: batch.samples),
-      reasons: Map.update(batch.reasons, reason, 1, &(&1 + 1))
+      batch
+      | kind => Map.fetch!(batch, kind) + 1,
+        samples: if(full?, do: batch.samples, else: [entry | batch.samples]),
+        reasons: Map.update(batch.reasons, reason, 1, &(&1 + 1))
     }
   end
 
@@ -135,6 +149,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
         calendar_integration_id: integration_id,
         count: batch.count,
         defaulted: batch.defaulted,
+        partial: batch.partial,
         reasons: batch.reasons |> Map.keys() |> Enum.sort() |> Enum.join("; "),
         sample_events:
           batch.samples
@@ -144,16 +159,20 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
     )
   end
 
-  defp summary(provider, %{count: count, defaulted: 0}),
-    do: "#{count} invalid #{provider} calendar event(s) skipped"
-
-  defp summary(provider, %{count: 0, defaulted: defaulted}),
-    do: "#{defaulted} #{provider} calendar event(s) kept with a default duration"
-
-  defp summary(provider, %{count: count, defaulted: defaulted}),
-    do:
-      "#{count} invalid #{provider} calendar event(s) skipped, " <>
-        "#{defaulted} kept with a default duration"
+  # What is counted of each kind is named in full once, by the first.
+  defp summary(provider, batch) do
+    [
+      {batch.count, "invalid #{provider} calendar event(s) ", "skipped"},
+      {batch.defaulted, "#{provider} calendar event(s) ", "kept with a default duration"},
+      {batch.partial, "#{provider} calendar event(s) ", "shown on only some of their dates"}
+    ]
+    |> Enum.reject(fn {count, _events, _outcome} -> count == 0 end)
+    |> Enum.with_index(fn
+      {count, events, outcome}, 0 -> "#{count} #{events}#{outcome}"
+      {count, _events, outcome}, _later -> "#{count} #{outcome}"
+    end)
+    |> Enum.join(", ")
+  end
 
   defp most_common_reason(reasons) do
     {reason, _count} = Enum.min_by(reasons, fn {reason, count} -> {-count, reason} end)

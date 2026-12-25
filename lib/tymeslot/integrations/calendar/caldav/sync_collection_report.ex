@@ -21,6 +21,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.CalDAV.Http, as: CalDAVHttp
   alias Tymeslot.Integrations.Calendar.CalDAV.XmlHandler
+  alias Tymeslot.Integrations.Calendar.ICalParser
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Calendar.Utils.SafeXml
   alias Tymeslot.Integrations.Calendar.Utils.XmlEscape
 
@@ -245,15 +247,17 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
 
   # An event whose iCalendar body fails to parse is dropped rather than
   # failing the batch: it is malformed at the source, so re-fetching it in
-  # full would produce the same result every cycle.
+  # full would produce the same result every cycle. The sync is told of it.
   #
   # One resource yields one event per `VEVENT` in it, not one event: a
   # recurring event's resource carries the master and one `VEVENT` per
   # occurrence edited on its own. They share the resource's href and ETag,
   # because that is what those identify.
   defp parse_event(response) do
-    case EventProcessor.parse_ical_events(response.calendar_data) do
-      {:ok, events} ->
+    case ICalParser.parse_with_skipped(response.calendar_data) do
+      {:ok, events, skipped} ->
+        UnreadEvents.unparsed(:caldav, skipped)
+
         Enum.map(
           events,
           &Map.merge(&1, %{
@@ -266,10 +270,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncCollectionReport do
           })
         )
 
-      {:error, :no_events} ->
-        []
-
       {:error, _reason} ->
+        UnreadEvents.unparsed(:caldav, [%{}])
         :unparseable
     end
   end

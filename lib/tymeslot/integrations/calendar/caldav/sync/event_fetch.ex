@@ -56,6 +56,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   alias Tymeslot.Integrations.Calendar.Runtime.CalendarPathResolver
   alias Tymeslot.Integrations.Calendar.Selection
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Utils.UriUtils
 
@@ -207,6 +208,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync.EventFetch do
   """
   @spec fetch_path(struct(), map(), String.t(), keyword()) :: result() | :not_found
   def fetch_path(integration, client, calendar_path, opts) do
+    UnreadEvents.tracking(integration, calendar_path, :full, fn ->
+      read_path(integration, client, calendar_path, opts)
+    end)
+  end
+
+  defp read_path(integration, client, calendar_path, opts) do
     range_now = DateTime.utc_now()
     {start_time, end_time} = Sync.window(range_now)
 

@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
   require Logger
 
+  alias Tymeslot.Clock
   alias Tymeslot.Integrations.Calendar.Attendee
   alias Tymeslot.Integrations.Calendar.CalDAV.HostAddresses
   alias Tymeslot.Integrations.Calendar.CalendarEvent
@@ -29,8 +30,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   alias Tymeslot.Integrations.Calendar.ICalNormaliser.FloatingTimes
   alias Tymeslot.Integrations.Calendar.ICalParser
   alias Tymeslot.Integrations.Calendar.InvalidEventReport
+  alias Tymeslot.Integrations.Calendar.Recurrence.RuleGaps
   alias Tymeslot.Integrations.Calendar.Reminder
   alias Tymeslot.Integrations.Calendar.Sync
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Utils.DateTimeUtils.Duration
   alias Tymeslot.Utils.MapKeys
 
@@ -48,8 +51,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   one.
 
   Events that fail validation are skipped, logged, and recorded with
-  `InvalidEventReport`, so one malformed entry never costs a whole sync and the
-  sync run raises one operator alert for all of them. An event whose DURATION
+  `UnreadEvents`, so one malformed entry never costs a whole sync and the
+  sync run raises one operator alert for all of them. So is a series whose
+  repeat rule is not followed in full (`Recurrence.RuleGaps`), which is shown
+  on the dates that are. An event whose DURATION
   could not be read, or whose end comes before its start, is kept with the
   parser's default length, and logged and recorded the same way.
 
@@ -77,8 +82,33 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
            raw_events
            |> HostAddresses.mark_declined(Map.get(context, :host_addresses, []))
            |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
-           |> Expansion.expand_each(range_start, range_end),
-         do: build_calendar_events(expanded, context, provider)
+           |> Expansion.expand_each(range_start, range_end) do
+      record_partly_read(expanded, context, provider)
+      build_calendar_events(expanded, context, provider)
+    end
+  end
+
+  defp record_partly_read(expanded, context, provider) do
+    now = Clock.utc_now()
+
+    for {raw, _marks} <- expanded, reason = rule_gap(raw, now) do
+      Logger.warning("Calendar series shown on only some of its dates",
+        provider: provider,
+        reason: reason,
+        event_uid: raw[:uid],
+        calendar_integration_id: context.calendar_integration_id
+      )
+
+      UnreadEvents.partly_read(provider, context, raw, reason)
+    end
+  end
+
+  defp rule_gap(raw, now) do
+    rrule = raw[:rrule] || raw[:recurrence_rule]
+    start = Expansion.in_event_zone(raw[:dtstart] || raw[:start_time], raw[:timezone])
+
+    if (rrule not in [nil, ""] and start) && not Expansion.override?(raw),
+      do: RuleGaps.reason(rrule, start, now)
   end
 
   # What the occurrences of a series have in common is worked out once and
@@ -127,7 +157,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       calendar_integration_id: context.calendar_integration_id
     )
 
-    InvalidEventReport.record(provider, context, raw[:uid], reason)
+    UnreadEvents.skipped(provider, context, raw, reason)
   end
 
   defp record_default(raw, context, provider) do

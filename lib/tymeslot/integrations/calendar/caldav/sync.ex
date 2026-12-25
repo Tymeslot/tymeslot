@@ -63,6 +63,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
   alias Tymeslot.Integrations.Calendar.Providers.CaldavCommon
   alias Tymeslot.Integrations.Calendar.Shared.ProviderCommon
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Integrations.Shared.FailureLevel
   alias Tymeslot.Profiles
 
@@ -280,8 +281,13 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Sync do
     calendar_url = UrlBuilder.build_calendar_url(client.base_url, path)
 
     case State.sync_token(integration, path) do
-      nil -> tier1_initial(integration, client, path, calendar_url)
-      sync_token -> tier1_delta(integration, client, path, calendar_url, sync_token)
+      nil ->
+        tier1_initial(integration, client, path, calendar_url)
+
+      sync_token ->
+        UnreadEvents.tracking(integration, path, :delta, fn ->
+          tier1_delta(integration, client, path, calendar_url, sync_token)
+        end)
     end
   end
 

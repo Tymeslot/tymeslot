@@ -14,7 +14,7 @@ defmodule Tymeslot.Integrations.Shared.StoredReason do
 
   A reason that names something only known when it was recorded (the
   mailbox or the calendar that refused a read, the meeting types that book
-  into it) is stored with its bindings after the msgid (`with_bindings/2`),
+  into it, an event that could not be read) is stored with its bindings after the msgid (`with_bindings/2`),
   in the same column, so whatever clears or replaces `sync_error` clears or
   replaces them too. A plain msgid carries none and
   reads exactly as before.
@@ -32,7 +32,7 @@ defmodule Tymeslot.Integrations.Shared.StoredReason do
   # The bindings a stored reason may carry. Gettext interpolates atom keys,
   # so reading them back maps each stored name to one of these rather than
   # creating atoms from the database.
-  @binding_keys [:address, :calendar, :meeting_types]
+  @binding_keys [:address, :calendar, :event, :meeting_types]
   @binding_names Map.new(@binding_keys, &{Atom.to_string(&1), &1})
 
   @doc "The gettext domains a stored reason is looked up in, as a msgid."

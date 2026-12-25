@@ -90,6 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
           caldav_sync_timezone: String.t() | nil,
           exchange_sync_states: %{optional(String.t()) => String.t()},
           items_unlisted_at: DateTime.t() | nil,
+          unread_events: %{optional(String.t()) => String.t()} | nil,
           last_external_sync_at: DateTime.t() | nil,
           last_full_sync_at: DateTime.t() | nil,
           user: Tymeslot.Auth.UserSchema.t() | Ecto.Association.NotLoaded.t(),
@@ -264,6 +265,10 @@ defmodule Tymeslot.Integrations.Calendar.CalendarIntegrationSchema do
     # When the last full read of an Exchange mailbox's items met a day the
     # server would not list in full; nil once one has listed them all.
     field(:items_unlisted_at, :utc_datetime)
+
+    # The calendars whose last sync met events it could not read, each with the
+    # title of one of them (`Tymeslot.Integrations.Calendar.UnreadEvents`).
+    field(:unread_events, :map)
 
     # Integration sync health
     field(:last_external_sync_at, :utc_datetime)

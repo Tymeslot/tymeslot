@@ -86,7 +86,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
           | {:blocked, term()}
 
   @doc """
-  Fetches `url` and parses it as iCalendar, returning raw parser events.
+  Fetches `url` and parses it as iCalendar, returning raw parser events, and
+  those that could not be read (`parse/1`).
 
   The events are the same shape `ICalParser` produces for CalDAV payloads, so
   `Tymeslot.Integrations.Calendar.ICalNormaliser` turns them into
@@ -97,7 +98,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   the rule (`CalendarIntegrationSchema`'s `redirect_port_rule_exempt`). Every
   hop is checked against private addresses either way.
   """
-  @spec fetch_events(String.t(), keyword()) :: {:ok, [map()]} | {:error, error()}
+  @spec fetch_events(String.t(), keyword()) :: {:ok, [map()], [map()]} | {:error, error()}
   def fetch_events(url, opts \\ []) when is_binary(url) do
     with {:ok, response} <- fetch(url, opts) do
       parse(response)
@@ -405,14 +406,17 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
   defp within_size_limit(_response), do: {:error, :invalid_ics}
 
-  @doc "The events of a feed `fetch_if_changed/3` fetched."
-  @spec parse(Response.t()) :: {:ok, [map()]} | {:error, error()}
+  @doc """
+  The events of a feed `fetch_if_changed/3` fetched, and those that could not
+  be read (`ICalParser.parse_with_skipped/1`).
+  """
+  @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
   def parse(%Response{body: body} = response) do
     case body
          |> FeedText.clean(header(response, "content-type"))
          |> ICalParser.parse_document() do
-      {:ok, events} ->
-        {:ok, events}
+      {:ok, events, skipped} ->
+        {:ok, events, skipped}
 
       {:error, reason} when reason in [:too_large, :busy] ->
         {:error, reason}

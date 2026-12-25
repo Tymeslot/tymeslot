@@ -50,6 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Integrations.Calendar.Sync
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
+  alias Tymeslot.Integrations.Calendar.UnreadEvents
   alias Tymeslot.Profiles
 
   @calendar_id "subscription"
@@ -105,7 +106,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
 
     case Provider.fetch_feed_if_changed(url, integration, last_read) do
       {:ok, document, validator} ->
-        with :ok <- refresh_cache(integration, document, zone, range),
+        read = fn -> refresh_cache(integration, document, zone, range) end
+
+        with :ok <- UnreadEvents.tracking(integration, @calendar_id, :full, read),
              do: FeedValidators.record(integration.id, {url, zone}, validator)
 
       :not_modified ->
@@ -151,7 +154,9 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # The rows of the feed, and one of its events or none. Everything else the
   # feed was read into is given up here, before the rows are written.
   defp read(integration, document, zone, range) do
-    with {:ok, raw_events} <- Feed.parse(document) do
+    with {:ok, raw_events, skipped} <- Feed.parse(document) do
+      UnreadEvents.unparsed(:ics_url, skipped)
+
       LargeReads.run(raw_events, fn ->
         raw_events = FloatingTimes.anchor_feed(raw_events, zone)
 
