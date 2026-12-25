@@ -260,9 +260,6 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       recurrence_id_at: zoned_recurrence_id(lines, vtimezones),
       exdates: dates(exdates),
       rdates: dates(rdates),
-      # Why the RDATE lines are read only in part, or `nil`. The normaliser
-      # reports it, as it reports the events it skips.
-      rdate_gap: rdate_gap(lines, rdates),
       start_time: start_time,
       end_time: end_time,
       # A DURATION that could not be read or an end before the start, so
@@ -292,6 +289,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       valarm: extract_alarms(subcomponents)
     })
     |> settle_placed_end()
+    |> put_rdate_gap(rdates)
   end
 
   # An empty UID names no event, just as a missing one does.
@@ -751,7 +749,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   # EXDATE and RDATE: any number of lines, each a comma-separated list, each
   # value read as DTSTART is (its TZID, VALUE=DATE, or UTC), and in DTSTART's
   # zone when it names none. Each date comes with whether it is floating, and is
-  # `nil` when it cannot be read. A period (RDATE) is read by its start.
+  # `nil` when it cannot be read. A period (RDATE) is read by its start, and
+  # comes with its length besides.
   defp extract_date_list(lines, property, dtstart, all_day?, vtimezones) do
     lines
     |> Enum.filter(&property_line?(&1, property))
@@ -763,10 +762,15 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       |> String.trim()
       |> String.split(",", trim: true)
       |> Enum.map(fn str ->
-        [value | _period_end] = String.split(str, "/", parts: 2)
+        [value | period_end] = String.split(str, "/", parts: 2)
         listed = in_zone_of(%{value: String.trim(value), timezone: timezone}, dtstart)
         date = parse_datetime_property(listed, vtimezones)
-        {if(all_day?, do: written_date(date, listed), else: date), floating?(listed)}
+
+        %{
+          date: if(all_day?, do: written_date(date, listed), else: date),
+          floating?: floating?(listed),
+          length: period_length(date, period_end, listed, vtimezones)
+        }
       end)
     end)
   end
@@ -779,21 +783,54 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp written_date(date, _listed), do: date
 
-  # A period lasts as long as it says, and not as long as the event (RFC 5545
-  # §5, item 2), but every occurrence of a series is given the event's length.
-  defp rdate_gap(lines, rdates) do
-    cond do
-      Enum.any?(rdates, &match?({nil, _floating?}, &1)) -> "unreadable RDATE"
-      Enum.any?(lines, &period_list?/1) -> "RDATE periods given the event's own length"
-      true -> nil
+  # The seconds from the start of a period to its end, which it gives as a
+  # date-time or as a duration (RFC 5545 §3.3.9), `:unreadable` when it cannot
+  # be told, and `nil` for a date that is no period.
+  defp period_length(_start, [], _listed, _vtimezones), do: nil
+
+  defp period_length(start, [value], listed, vtimezones) do
+    listed_end = %{listed | value: String.trim(value)}
+
+    with nil <- parse_datetime_property(listed_end, vtimezones),
+         {end_time, false} <- calculate_end_time(start, listed_end.value, listed, vtimezones) do
+      seconds_between(start, end_time)
+    else
+      {_default_end, true} -> :unreadable
+      end_time -> seconds_between(start, end_time)
     end
   end
 
-  defp period_list?(line) do
-    property_line?(line, "RDATE") and
-      line |> ContentLines.split_value() |> elem(1) |> String.contains?("/")
+  defp seconds_between(%DateTime{} = from, %DateTime{} = to), do: DateTime.diff(to, from)
+
+  defp seconds_between(%Date{} = from, %Date{} = to),
+    do: Date.diff(to, from) * 86_400
+
+  defp seconds_between(_from, _to), do: :unreadable
+
+  # Why the RDATE lines are read only in part, or `nil`. The normaliser
+  # reports it, as it reports the events it skips. A period lasts as long as it
+  # says, and not as long as the event (RFC 5545 §5, item 2), but every
+  # occurrence of a series is given the event's length.
+  defp put_rdate_gap(event, rdates) do
+    lasts = [nil, seconds_between(event.start_time, event.end_time)]
+
+    gap =
+      cond do
+        Enum.any?(rdates, &is_nil(&1.date)) ->
+          "unreadable RDATE"
+
+        Enum.any?(rdates, &(&1.length not in lasts)) ->
+          "RDATE periods given the event's own length"
+
+        true ->
+          nil
+      end
+
+    Map.put(event, :rdate_gap, gap)
   end
 
-  defp dates(listed), do: for({date, _floating?} <- listed, date != nil, do: date)
-  defp fixed_dates(listed), do: for({%DateTime{} = date, false} <- listed, do: date)
+  defp dates(listed), do: for(%{date: date} when date != nil <- listed, do: date)
+
+  defp fixed_dates(listed),
+    do: for(%{date: %DateTime{} = date, floating?: false} <- listed, do: date)
 end

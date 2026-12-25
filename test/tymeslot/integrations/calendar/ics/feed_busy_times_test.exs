@@ -285,6 +285,20 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert "2:00 PM" in offered(ctx, Date.add(date, 7))
     end
 
+    test "is named on the card for a period of another length than its own",
+         %{date: date} = ctx do
+      period = fn length ->
+        ["RDATE;VALUE=PERIOD:#{stamp(Date.add(date, 1), ~T[14:00:00])}/#{length}"]
+      end
+
+      assert :ok = sync_feed(ctx, document([event(date, "Shift", period.("PT1H"))]))
+      assert card_notice(ctx) == nil
+      refute "2:00 PM" in offered(ctx, Date.add(date, 1))
+
+      assert :ok = sync_feed(ctx, document([event(date, "Shift", period.("PT3H"))]))
+      assert card_notice(ctx) =~ "such as “Shift”"
+    end
+
     test "is named on the card when one of them cannot be read", %{date: date} = ctx do
       shifts = event(date, "Shift", ["RDATE:#{stamp(Date.add(date, 1), ~T[14:00:00])},soon"])
       assert :ok = sync_feed(ctx, document([shifts]))

@@ -174,8 +174,41 @@ defmodule Tymeslot.Integrations.Calendar.ListedDatesTest do
     assert gap.(["RDATE;TZID=Europe/Berlin:20261105T140000"]) == nil
     assert gap.(["RDATE:20261105T140000Z,soon"]) == "unreadable RDATE"
 
-    assert gap.(["RDATE;VALUE=PERIOD:20261105T140000Z/PT3H"]) ==
-             "RDATE periods given the event's own length"
+    other_length = "RDATE periods given the event's own length"
+
+    for period <- ["PT3H", "PT30M", "20261105T143000Z", "later", "-PT1H", ""] do
+      assert gap.(["RDATE;VALUE=PERIOD:20261105T140000Z/#{period}"]) == other_length
+    end
+
+    assert gap.(["RDATE;VALUE=PERIOD:20261104T140000Z/PT1H,20261105T140000Z/PT3H"]) ==
+             other_length
+  end
+
+  test "a period as long as the event is read in full" do
+    gap = fn lines -> [lines] |> parse() |> hd() |> Map.fetch!(:rdate_gap) end
+
+    for period <- [
+          "20261105T140000Z/PT1H",
+          "20261105T140000Z/PT60M",
+          "20261105T140000Z/20261105T150000Z"
+        ] do
+      assert gap.(timed(["RDATE;VALUE=PERIOD:#{period}"])) == nil
+    end
+
+    zoned = [
+      "UID:shift",
+      "DTSTART;TZID=Europe/Berlin:20261103T140000",
+      "DTEND;TZID=Europe/Berlin:20261103T150000"
+    ]
+
+    assert gap.(
+             zoned ++ ["RDATE;VALUE=PERIOD;TZID=Europe/Berlin:20261105T140000/20261105T150000"]
+           ) == nil
+
+    assert gap.(zoned ++ ["RDATE;VALUE=PERIOD:20261105T130000Z/20261105T140000Z"]) == nil
+
+    all_day = ["UID:leave", "DTSTART;VALUE=DATE:20261103", "DURATION:P1D"]
+    assert gap.(all_day ++ ["RDATE;VALUE=PERIOD:20261105T000000Z/P1D"]) == nil
   end
 
   describe "a calendar made to be costly" do
