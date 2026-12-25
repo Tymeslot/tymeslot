@@ -161,6 +161,16 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookingWriteBackTest do
     refute_enqueued(worker: EmailWorker)
   end
 
+  test "a booking written while the server is busy waits a default time when none is named", %{
+    meeting: meeting
+  } do
+    ExchangeCase.respond_with(500, ExchangeCase.fault_envelope("Busy.", code: "ErrorServerBusy"))
+
+    job = %{"action" => "create", "meeting_id" => meeting.id}
+    assert {:snooze, 300} = perform_job(CalendarEventWorker, job)
+    refute_enqueued(worker: EmailWorker)
+  end
+
   test "a booking the mailbox may not take is given up on at once and its host told", %{
     meeting: meeting
   } do

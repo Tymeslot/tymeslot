@@ -54,11 +54,15 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
 
   @typedoc """
   A server that would answer the same request later: throttled, with the
-  seconds it asked for when it named them, or without a service it depends on
-  (its mailbox store, its directory). In the vocabulary the CalDAV client uses
-  for the same two states.
+  seconds to wait, or without a service it depends on (its mailbox store, its
+  directory). In the vocabulary the CalDAV client uses for the same two states.
+
+  Throttling always carries its seconds, the server's own or a default. The
+  bare `:rate_limited` counts as a failure of the host
+  (`Tymeslot.Infrastructure.BreakerOutcome`), while a throttled mailbox is over
+  its own budget and says nothing about the others there.
   """
-  @type wait :: :rate_limited | {:rate_limited, pos_integer()} | :server_unresponsive
+  @type wait :: {:rate_limited, pos_integer()} | :server_unresponsive
 
   @types_ns "http://schemas.microsoft.com/exchange/services/2006/types"
   @messages_ns "http://schemas.microsoft.com/exchange/services/2006/messages"
@@ -75,6 +79,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   # The caller is over its throttling budget, or over its share of connections.
   # https://learn.microsoft.com/en-us/exchange/client-developer/exchange-web-services/ews-throttling-in-exchange
   @throttled_codes ~w(ErrorServerBusy ErrorExceededConnectionCount)
+
+  # The wait for a throttled request whose answer names none.
+  @default_back_off_seconds 300
 
   # The codes Microsoft documents as passing: try again later, a store or
   # directory that is offline or overloaded, a mailbox being moved. The generic
@@ -231,7 +238,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   defp wait(node, code) when code in @throttled_codes do
     case node |> detail_value("BackOffMilliseconds") |> to_string() |> Integer.parse() do
       {milliseconds, _rest} when milliseconds > 0 -> {:rate_limited, ceil(milliseconds / 1000)}
-      _no_hint -> :rate_limited
+      _no_hint -> {:rate_limited, @default_back_off_seconds}
     end
   end
 

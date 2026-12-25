@@ -261,8 +261,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.SoapTest do
       hint = [{"BackOffMilliseconds", 297_749}]
 
       assert failure("ErrorServerBusy", hint) == {:rate_limited, 298}
-      assert failure("ErrorServerBusy") == :rate_limited
-      assert failure("ErrorExceededConnectionCount") == :rate_limited
+    end
+
+    test "gives a throttled request that names no wait a default one" do
+      for code <- ~w(ErrorServerBusy ErrorExceededConnectionCount) do
+        assert failure(code) == {:rate_limited, 300}
+      end
+
+      assert failure("ErrorServerBusy", [{"BackOffMilliseconds", 0}]) == {:rate_limited, 300}
     end
 
     # Exchange also reports throttling as an internal error naming it inside.

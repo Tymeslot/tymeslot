@@ -136,6 +136,25 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.CircuitBreakerTest do
     end
   end
 
+  describe "a throttled mailbox" do
+    test "never opens the breaker, whether or not the server names a wait" do
+      hint = [{"BackOffMilliseconds", 90_000}]
+
+      for values <- [[], hint] do
+        respond_with(500, fault_envelope("Busy.", code: "ErrorServerBusy", values: values))
+
+        for _attempt <- 1..(@threshold * 2) do
+          assert {:error, reason} = Client.call(config(), @find_folder)
+          refute reason == :circuit_open
+        end
+      end
+
+      respond_with(200, ok_envelope())
+
+      assert {:ok, _doc} = Client.call(config(), @find_folder)
+    end
+  end
+
   describe "keying" do
     test "one server's outage does not refuse another server's reads" do
       other_url = "https://mail2.example.com/EWS/Exchange.asmx"

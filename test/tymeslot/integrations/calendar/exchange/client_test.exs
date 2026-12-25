@@ -173,7 +173,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.ClientTest do
       assert {:error, {:rate_limited, 298}} = Client.call(config(), "<m:FindFolder/>")
 
       respond_with(500, fault_envelope("Busy.", code: "ErrorServerBusy"))
-      assert {:error, :rate_limited} = Client.call(config(), "<m:FindFolder/>")
+      assert {:error, {:rate_limited, 300}} = Client.call(config(), "<m:FindFolder/>")
     end
 
     test "reads a mailbox store that is offline as an unresponsive server" do

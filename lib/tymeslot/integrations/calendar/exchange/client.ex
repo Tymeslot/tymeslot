@@ -40,12 +40,14 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
   above already puts it: `:timeout`, `:network_error`, `:rate_limited` and
   `:server_error` say the server is unwell and trip the breaker, while
   `:unauthorized`, `:forbidden`, `:endpoint_not_found`, `:tls_error`, a
-  `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one
-  integration's credentials, endpoint or request and leave breaker state
-  untouched. So does a fault asking the caller to wait: a
-  `{:rate_limited, seconds}` is one mailbox over its own throttling budget,
-  and `:server_unresponsive` is one mailbox's store or directory. Tripping a shared breaker on those would let one organiser's
-  wrong password stop the syncs of everyone else on the same server.
+  `{:soap_fault, _}` and an `{:unexpected_status, _}` describe one integration's
+  credentials, endpoint or request and leave breaker state untouched. So does a
+  fault asking the caller to wait: a `{:rate_limited, seconds}` is one mailbox
+  over its own throttling budget, whether or not the fault named the wait, and
+  `:server_unresponsive` is one mailbox's store or directory. The bare
+  `:rate_limited` is an HTTP 429, which says nothing of whose budget ran out.
+  Tripping a shared breaker on one integration's failures would let one
+  organiser's wrong password stop the syncs of everyone else on the same server.
   """
 
   alias Tymeslot.Infrastructure.Config
@@ -74,6 +76,7 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Client do
           | :forbidden
           | :endpoint_not_found
           | :timeout
+          | :rate_limited
           | Soap.wait()
           | :server_error
           | :network_error
