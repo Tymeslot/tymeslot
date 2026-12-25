@@ -5,7 +5,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   (`Tymeslot.Meetings.AttendeeNotifications.SeriesEntries`).
 
   `series_address` is how the provider addresses the series as a whole
-  (`master:<id>` or `resource:<href>`, from
+  (`master:<id>` or `resource:<decoded path>`, from
   `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), a
   single event the same way, or `event:<id>` where its provider has no such
   address (Exchange) or its id is not known, `entry_uid` the UID

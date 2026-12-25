@@ -187,6 +187,37 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntriesTest do
       Repo.delete!(resource)
       assert SeriesEntries.forget_stale(@cutoff) == 1
     end
+
+    test "finds and keeps a CalDAV event's record when a sync spells its href another way" do
+      caldav = insert(:calendar_integration, provider: "caldav")
+      start = ~U[2025-06-03 09:30:00.000000Z]
+
+      written =
+        insert(:provider_calendar_event,
+          calendar_integration: caldav,
+          provider: "caldav",
+          uid: "review@tymeslot.com",
+          provider_event_id: "/cal/review@tymeslot.com.ics",
+          start_at: start,
+          end_at: DateTime.add(start, 1, :hour)
+        )
+
+      SeriesEntries.record(written, [entry("held", start, 1)])
+      written_long_ago()
+
+      for href <- [
+            "/cal/review%40tymeslot.com.ics",
+            "https://caldav.example.com/cal/review%40tymeslot.com.ics"
+          ] do
+        synced = written |> Changeset.change(provider_event_id: href) |> Repo.update!()
+
+        assert [%{uid: "held"}] = SeriesEntries.recorded(synced)
+        assert SeriesEntries.forget_stale(@cutoff) == 0
+      end
+
+      Repo.delete!(written)
+      assert SeriesEntries.forget_stale(@cutoff) == 1
+    end
   end
 
   defp occurrence(integration, start \\ @start) do

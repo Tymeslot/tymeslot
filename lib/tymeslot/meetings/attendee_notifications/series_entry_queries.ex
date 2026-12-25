@@ -152,7 +152,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
 
   @doc """
   Marks every entry of the series `address` as written now, which keeps
-  the series from `delete_stale/1` for as long as a recent email would.
+  the series from `delete_stale/2` for as long as a recent email would.
   """
   @spec touch_all(integer(), String.t()) :: :ok
   def touch_all(integration_id, address) do
@@ -166,10 +166,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   end
 
   @doc """
-  Forgets every series whose cache holds no occurrence any more and none of
-  whose recorded entries ends, or was written, on or after `cutoff`: one
-  deleted at its provider, or ended, long enough ago that no sync reaches
-  it. Answers how many entries went.
+  Every series, as its integration's id and its address there, whose cache
+  holds no occurrence any more and none of whose recorded entries ends, or was
+  written, on or after `cutoff`: one deleted at its provider, or ended, long
+  enough ago that no sync reaches it. Whether the cache still holds a CalDAV
+  resource (`resource:<path>`) is left to the caller, as a cached row may spell
+  its href another way.
 
   No condition alone will do. A write to a whole series drops its cached
   rows until the next sync, and a live series' invitation entry carries its
@@ -177,35 +179,57 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   the series' entries (`touch_all/2`) so that the gap cannot cost a long
   running series what its guests hold.
   """
-  @spec delete_stale(DateTime.t()) :: non_neg_integer()
-  def delete_stale(%DateTime{} = cutoff) do
-    cutoff = DateTime.truncate(cutoff, :second)
-    cutoff_date = DateTime.to_date(cutoff)
-
-    query =
-      from(e in SeriesEntrySchema,
-        as: :entry,
-        where: not exists(cached_occurrences()) and not exists(live_entries(cutoff, cutoff_date))
+  @spec stale_addresses(DateTime.t()) :: [{integer(), String.t()}]
+  def stale_addresses(%DateTime{} = cutoff) do
+    Repo.all(
+      from(e in unreached(cutoff),
+        where: not exists(cached_occurrences()),
+        distinct: true,
+        select: {e.calendar_integration_id, e.series_address}
       )
+    )
+  end
 
-    {count, _rows} = Repo.delete_all(query)
+  @doc """
+  Forgets the series `addresses` (`stale_addresses/1`), except one whose guests
+  were emailed since. Answers how many entries went.
+  """
+  @spec delete_stale([{integer(), String.t()}], DateTime.t()) :: non_neg_integer()
+  def delete_stale(addresses, %DateTime{} = cutoff) do
+    addresses
+    |> Enum.map(fn {integration_id, address} ->
+      {count, _rows} =
+        cutoff
+        |> unreached()
+        |> where([e], e.calendar_integration_id == ^integration_id)
+        |> where([e], e.series_address == ^address)
+        |> Repo.delete_all()
 
-    count
+      count
+    end)
+    |> Enum.sum()
+  end
+
+  defp unreached(cutoff) do
+    cutoff = DateTime.truncate(cutoff, :second)
+
+    from(e in SeriesEntrySchema,
+      as: :entry,
+      where: not exists(live_entries(cutoff, DateTime.to_date(cutoff)))
+    )
   end
 
   # A cached row of the series the `:entry` row belongs to, as
   # `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1` addresses it: by its
-  # master, which a master's own row carries as its provider id, or by its
-  # CalDAV resource; or of a single event recorded by its Exchange item id or
-  # its uid. Matching an unrelated row only keeps a record longer.
+  # master, which a master's own row carries as its provider id; or of a
+  # single event recorded by its Exchange item id or its uid. Matching an
+  # unrelated row only keeps a record longer.
   defp cached_occurrences do
     from(c in ProviderCalendarEventSchema,
       where:
         c.calendar_integration_id == parent_as(:entry).calendar_integration_id and
           (fragment("'master:' || ?", c.recurring_event_id) == parent_as(:entry).series_address or
              fragment("'master:' || ?", c.provider_event_id) == parent_as(:entry).series_address or
-             fragment("'resource:' || ?", c.provider_event_id) ==
-               parent_as(:entry).series_address or
              fragment("'event:' || ?", c.uid) == parent_as(:entry).series_address or
              fragment("'event:' || ?", c.provider_event_id) == parent_as(:entry).series_address),
       select: 1

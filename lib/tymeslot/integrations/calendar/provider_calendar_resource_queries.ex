@@ -33,4 +33,15 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries do
 
     count
   end
+
+  @doc "Every href the CalDAV integrations `integration_ids` cache a row of, each with its integration."
+  @spec list_hrefs([integer()]) :: [{integer(), String.t()}]
+  def list_hrefs(integration_ids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id in ^integration_ids)
+    |> where([e], not is_nil(e.provider_event_id))
+    |> distinct(true)
+    |> select([e], {e.calendar_integration_id, e.provider_event_id})
+    |> Repo.all()
+  end
 end

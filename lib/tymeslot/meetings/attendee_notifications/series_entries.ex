@@ -44,6 +44,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   the cached row's revision does not count.
   """
 
+  alias Tymeslot.Integrations.Calendar.CalDAV.UrlBuilder
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarResourceQueries
   alias Tymeslot.Integrations.Calendar.ProviderConfig
   alias Tymeslot.Integrations.Calendar.Recurrence.Occurrence
   alias Tymeslot.Meetings.AttendeeNotifications.Recipients
@@ -232,7 +234,32 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   their entries again. Answers how many entries went.
   """
   @spec forget_stale(DateTime.t()) :: non_neg_integer()
-  def forget_stale(cutoff), do: SeriesEntryQueries.delete_stale(cutoff)
+  def forget_stale(cutoff) do
+    {resources, others} =
+      cutoff
+      |> SeriesEntryQueries.stale_addresses()
+      |> Enum.split_with(fn {_integration_id, address} ->
+        String.starts_with?(address, "resource:")
+      end)
+
+    gone = others ++ Enum.reject(resources, cached_resources?(resources))
+    SeriesEntryQueries.delete_stale(gone, cutoff)
+  end
+
+  # Whether the cache holds a resource, whose href only the application knows
+  # how to compare (`address_key/1`).
+  defp cached_resources?(resources) do
+    cached =
+      resources
+      |> Enum.map(&elem(&1, 0))
+      |> Enum.uniq()
+      |> ProviderCalendarResourceQueries.list_hrefs()
+      |> MapSet.new(fn {integration_id, href} ->
+        {integration_id, address_key({:resource, href})}
+      end)
+
+    &MapSet.member?(cached, &1)
+  end
 
   @doc """
   Keeps the entries of the series at `address` in the integration
@@ -290,9 +317,23 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
     end
   end
 
-  @doc "How a record names the series, or the single event, at an address."
+  @doc """
+  How a record names the series, or the single event, at an address. A CalDAV
+  resource goes by its decoded path (`UrlBuilder.comparable_href/1`): the href
+  it was written to is not always the one the server lists it under.
+  """
   @spec address_key({atom(), String.t()}) :: String.t()
+  def address_key({:resource, href}), do: "resource:#{resource_path(href)}"
   def address_key({kind, id}), do: "#{kind}:#{id}"
+
+  # The decoded path, unless it is no text PostgreSQL stores.
+  defp resource_path(href) do
+    path = UrlBuilder.comparable_href(href)
+
+    if String.valid?(path) and not String.contains?(path, <<0>>),
+      do: path,
+      else: UrlBuilder.href_path(href)
+  end
 
   defp attrs(%{uid: uid, start: from, end: to} = entry) do
     [
