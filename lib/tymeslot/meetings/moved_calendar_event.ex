@@ -44,15 +44,16 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   @doc """
   `meeting` as it would name its event where that is now, with what the deletion
   is to be told besides, for the event of a booking that expects none to be
-  deleted there. `:gone` when there is none to delete: it was deleted, or
-  nothing can tell where it is.
+  deleted there. `:gone` when it was deleted, and `:unproven` when nothing can
+  tell whether it was: a calendar refuses for good to be searched, its UID was
+  never learnt, or only a guest's copy was found. That does not hold a deletion
+  up, since the host mostly deleted the event themselves, and is not to be told
+  that it could not be.
 
-  `{:error, reason}` when the search has to be made again. A calendar that
-  refuses for good to be searched does not hold a deletion up: the host mostly
-  deleted the event themselves, and is not to be told that it could not be.
+  `{:error, reason}` when the search has to be made again.
   """
   @spec to_delete(MeetingSchema.t()) ::
-          {:ok, MeetingSchema.t(), keyword()} | :gone | {:error, term()}
+          {:ok, MeetingSchema.t(), keyword()} | :gone | :unproven | {:error, term()}
   def to_delete(%MeetingSchema{} = meeting) do
     if CalendarEventMapping.deleted?(meeting), do: :gone, else: find_to_delete(meeting)
   end
@@ -66,16 +67,18 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
         {:ok, %{meeting | calendar_path: calendar_id}, [provider_event_id: href]}
 
       {:error, :event_search_refused} ->
-        Logger.warning("A calendar refused the search for a cancelled booking's event",
-          meeting_id: meeting.id
-        )
-
-        :gone
+        :unproven
 
       {:error, _reason} = error ->
         error
 
-      _gone_or_unknown ->
+      :unknown ->
+        :unproven
+
+      :in_place ->
+        {:ok, meeting, []}
+
+      :gone ->
         :gone
     end
   end

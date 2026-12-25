@@ -19,8 +19,10 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   import Tymeslot.MeetingTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Bookings.RescheduleRequest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeGoogleCalendar
@@ -233,6 +235,12 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
 
       assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+    end
+
+    test "is known to be deleted when every calendar says that it has none", ctx do
+      assert :ok = run(ctx.meeting, "delete")
+      assert CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
 
     test "is asked about again when another calendar gives no answer", ctx do
@@ -241,6 +249,33 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
 
       FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
       assert :ok = run(ctx.meeting, "delete")
+    end
+  end
+
+  # The request deletes the event, and the new time writes it again.
+  describe "a booking whose host asked for a new time" do
+    test "has no second event written when nothing proves the first deleted", ctx do
+      FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 403)
+
+      assert :ok = RescheduleRequest.send_reschedule_request(ctx.meeting)
+      assert :ok = run(ctx.meeting, "delete")
+
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(reschedule_requested_at: nil)
+      |> Repo.update!()
+      |> reschedule()
+
+      refute run(ctx.meeting, "update") == :ok
+      assert [{calendar, _event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert calendar == ctx.other_calendar
+
+      # The calendar can be searched again, and the event is found there.
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+      assert :ok = run(ctx.meeting, "update")
+      assert [{^calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      assert starts_at(event) == Repo.reload!(ctx.meeting).start_time
     end
   end
 

@@ -22,6 +22,7 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
   alias Ecto.Changeset
   alias Tymeslot.Bookings.RescheduleRequest
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Repo
@@ -138,6 +139,24 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
       FakeOutlookGraph.share_refusing_calendar(ctx.graph)
 
       assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+    end
+
+    test "is known to be deleted when every calendar says that it has none", ctx do
+      FakeOutlookGraph.delete(ctx.graph, ctx.moved_id)
+
+      assert :ok = run(ctx.meeting, "delete")
+      assert CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+    end
+
+    test "is not taken for deleted when its UID is not known", ctx do
+      ctx.meeting
+      |> Repo.reload!()
+      |> Changeset.change(provider_event_ical_uid: nil)
+      |> Repo.update!()
+
+      assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
 
     test "is done with when the calendar it was booked into is no longer listed", ctx do
@@ -149,6 +168,7 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
       |> Repo.update!()
 
       assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
 
     test "is deleted where it is, whatever a shared calendar refuses", ctx do
@@ -170,6 +190,7 @@ defmodule Tymeslot.Bookings.OutlookMovedEventTest do
 
       assert :ok = run(ctx.meeting, "delete")
       assert [%{"id" => "AAMk-copy"}] = FakeOutlookGraph.live_events(ctx.graph)
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
   end
 

@@ -369,9 +369,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   the id of the calendar it was found in as `"calendarId"`, which Graph's
   event does not, so that it can be read there (`get_event/3`).
 
-  With `shared_refusals: :ignore` a shared calendar's refusal is only logged,
-  for a caller to whom an event that may be out of its reach is as good as
-  gone. A calendar that fails to answer for the moment still fails the search.
+  With `shared_refusals: :name` that answer is
+  `{:error, :shared_calendar_refused, message}`, for a caller that lets a
+  shared calendar's refusal pass but not one of the account's own. A calendar
+  that fails to answer for the moment fails the search under its own name.
   """
   @impl CalendarAPIBehaviour
   @spec find_events_by_ical_uid(CalendarIntegrationSchema.t(), String.t(), keyword()) ::
@@ -382,8 +383,11 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
       "$select" => "id,iCalUId,isCancelled,isOrganizer,attendees"
     }
 
-    ignored = if opts[:shared_refusals] == :ignore, do: @refusals, else: []
-    search_calendars(integration, params, %{own: [], shared: ignored})
+    search_calendars(integration, params, %{
+      own: [],
+      shared: [],
+      name_shared?: opts[:shared_refusals] == :name
+    })
   end
 
   @doc """
@@ -432,13 +436,14 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
   end
 
   # `ignored`: the errors by which an own and a shared calendar are taken to
-  # hold nothing.
+  # hold nothing, and whether the refusal of a shared one is to be named.
   defp search_calendars(integration, params, ignored) do
     with {:ok, calendars} <- list_calendars(integration) do
       calendars
       |> CalendarOwner.owners(integration.provider_account_email)
       |> Enum.reject(fn {calendar, _owner} -> calendar["canEdit"] == false end)
       |> Enum.reduce_while({[], nil}, &search_calendar({integration, params, ignored}, &1, &2))
+      |> name_refusal(ignored)
       |> lookup_result()
     end
   end
@@ -458,11 +463,27 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.CalendarAPI do
         cond do
           ignored? -> {:cont, {found, refused}}
           is_nil(owner) -> {:halt, {:own_error, error}}
-          # Every refusal is logged; the first is the one answered.
-          true -> {:cont, {found, refused || error}}
+          # Each is logged. The one answered is the first, or the first that
+          # is no refusal, since the search can then be made again.
+          true -> {:cont, {found, unanswered(refused, error)}}
         end
     end
   end
+
+  defp unanswered(nil, error), do: error
+
+  defp unanswered(earlier, error),
+    do: if(refusal?(earlier) and not refusal?(error), do: error, else: earlier)
+
+  defp refusal?(error), do: error_type(error) in @refusals
+
+  defp name_refusal({[], error}, %{name_shared?: true}) when error != nil do
+    if refusal?(error),
+      do: {[], {:error, :shared_calendar_refused, "A shared calendar refused the search"}},
+      else: {[], error}
+  end
+
+  defp name_refusal(result, _ignored), do: result
 
   defp error_type({:error, type, _message}), do: type
   defp error_type({:error, type}), do: type

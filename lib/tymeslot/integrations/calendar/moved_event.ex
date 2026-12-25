@@ -163,13 +163,14 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
 
   @doc """
   What the deletion of `meeting`'s event is told, so that a moved one is not
-  taken for deleted: Outlook looks for it itself, by its iCalendar UID, and the
-  other providers are to say that it is not there, for `locate/1` to be asked.
+  taken for deleted: Outlook looks for it itself, by its iCalendar UID, and is to
+  say when nothing proves it gone (`:event_absence_unproven`). The other
+  providers are to say that it is not there, for `locate/1` to be asked.
   """
   @spec delete_opts(MeetingSchema.t()) :: keyword()
   def delete_opts(%MeetingSchema{provider_event_id: event_id} = meeting) do
     case integration(meeting) do
-      %{provider: "outlook"} -> [ical_uid: ical_uid(meeting, event_id)]
+      %{provider: "outlook"} -> [ical_uid: ical_uid(meeting, event_id), unproven: :error]
       _another_provider_or_none -> [missing: :error]
     end
   end

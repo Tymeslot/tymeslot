@@ -353,6 +353,15 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         Logger.info("Calendar event already deleted", meeting_id: meeting_id)
         forget_deleted_event(meeting)
 
+      # Not recorded as deleted: were the booking to come back, its event would
+      # be written anew beside one that may still stand.
+      {:error, :event_absence_unproven} ->
+        Logger.warning("A cancelled booking's calendar event is nowhere to be found",
+          meeting_id: meeting_id
+        )
+
+        CalendarEventCache.free_old_time(meeting)
+
       {:error, _reason} = error ->
         error
 
@@ -366,11 +375,18 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   defp delete_or_follow(meeting, opts) do
     with {:error, :not_found} <- delete_event(meeting, opts) do
       case MovedCalendarEvent.to_delete(meeting) do
-        {:ok, moved, address} -> delete_event(moved, address ++ opts)
+        {:ok, found, address} -> delete_found(found, address ++ opts)
         :gone -> {:error, :not_found}
+        :unproven -> {:error, :event_absence_unproven}
         {:error, _reason} = error -> error
       end
     end
+  end
+
+  # The search has just found it, so a miss now does not say that it is gone.
+  defp delete_found(meeting, opts) do
+    with {:error, :not_found} <- delete_event(meeting, opts),
+         do: {:error, :event_absence_unproven}
   end
 
   defp delete_event(meeting, opts),

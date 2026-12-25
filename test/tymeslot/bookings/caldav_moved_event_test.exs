@@ -24,6 +24,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
   alias Tymeslot.CalDAVServer
   alias Tymeslot.HTTPClientMock
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
@@ -167,6 +168,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
 
       assert :ok = run(ctx.meeting, "delete")
       assert [@grace <> "copy.ics"] = CalDAVServer.hrefs(ctx.server)
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
 
     # Nobody is to be told that an event already gone could not be deleted.
@@ -175,6 +177,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
       serve(ctx.server, %{@projects => 403})
 
       assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
     end
 
     test "is tried again when a calendar gives no answer", ctx do

@@ -35,7 +35,14 @@ defmodule Tymeslot.Integrations.Shared.FailureLevel do
 
   @type level :: :warning | :error
 
-  @missing [:not_found, :meeting_not_found, :gone, :sync_token_expired, :delta_link_expired]
+  @missing [
+    :not_found,
+    :meeting_not_found,
+    :gone,
+    :event_absence_unproven,
+    :sync_token_expired,
+    :delta_link_expired
+  ]
 
   @rejected_setup [
     :endpoint_not_found,

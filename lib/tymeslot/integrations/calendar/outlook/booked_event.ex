@@ -102,10 +102,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.BookedEvent do
         do: {event_id, uid}
   end
 
-  # An account that lists no calendar it can write to was not searched. One
-  # that lost its access to the calendar booked into, another person's or one
-  # unknown, answers 404 for an event that may well stand there.
-  defp confirm_absence(integration, booked_in) do
+  @doc """
+  What it says of an event booked into the calendar `booked_in` that no
+  calendar of the account was found to hold: `{:error, :not_found}` when it is
+  gone, `{:error, :unconfirmed}` when that is not proven, or the error the list
+  of calendars failed with.
+
+  An account that lists no calendar it can write to was not searched. One that
+  lost its access to the calendar booked into, another person's or one unknown,
+  answers 404 for an event that may well stand there.
+  """
+  @spec confirm_absence(CalendarIntegrationSchema.t(), String.t() | nil) :: {:error, term()}
+  def confirm_absence(integration, booked_in) do
     case Config.outlook_calendar_api_module().list_calendars(integration) do
       {:ok, calendars} ->
         if Enum.any?(calendars, &(&1["canEdit"] != false)) and

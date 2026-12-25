@@ -18,6 +18,7 @@ defmodule Tymeslot.Bookings.ExchangeMovedEventTest do
   alias Ecto.Changeset
   alias Tymeslot.ExchangeMailbox
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.EmailWorker
 
@@ -119,6 +120,16 @@ defmodule Tymeslot.Bookings.ExchangeMovedEventTest do
     cancel(ctx.meeting)
 
     assert :ok = run(ctx.meeting, "delete")
+    refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+  end
+
+  test "an item the server will not find to delete, but still has, is not taken for deleted",
+       ctx do
+    ExchangeMailbox.refuse(ctx.mailbox, "DeleteItem", "ErrorItemNotFound")
+    cancel(ctx.meeting)
+
+    assert :ok = run(ctx.meeting, "delete")
+    refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
   end
 
   test "an item found only in a colleague's calendar is left alone, and the host asked", ctx do
