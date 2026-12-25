@@ -121,7 +121,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
 
   defp queue_check(integration, meeting) do
     case CheckGoogleBookingWorker.enqueue_unless_recent(integration.id, meeting) do
-      {:ok, _job} ->
+      :ok ->
         :ok
 
       {:error, reason} ->

@@ -28,6 +28,7 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
   alias Tymeslot.Infrastructure.ExpectedJobOutcome
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.MissingBookings
+  alias Tymeslot.Jobs
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.Backoff
@@ -46,34 +47,39 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
 
   # A sync finds the event missing on every run, and a check that Google
   # refused would find no more a moment later.
-  @unique_recent [
-    period: 3600,
-    keys: [:calendar_integration_id, :meeting_id, :event_id, :calendar_id],
-    states: [:available, :scheduled, :executing, :retryable, :completed]
-  ]
+  @recent_seconds 3600
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason), do: reason == @integration_gone
 
   @doc "Queues a check of the event `meeting` names, unless one is waiting to run."
-  @spec enqueue(pos_integer(), MeetingSchema.t()) :: {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue(integration_id, meeting), do: insert(integration_id, meeting, [])
+  @spec enqueue(pos_integer(), MeetingSchema.t()) :: :ok | {:error, term()}
+  def enqueue(integration_id, meeting) do
+    changeset = integration_id |> args(meeting) |> new(schedule_in: @settle_seconds)
+    with {:ok, _job} <- Oban.insert(changeset), do: :ok
+  end
 
-  @doc "As `enqueue/2`, but not again within an hour of the last check."
-  @spec enqueue_unless_recent(pos_integer(), MeetingSchema.t()) ::
-          {:ok, Oban.Job.t()} | {:error, term()}
-  def enqueue_unless_recent(integration_id, meeting),
-    do: insert(integration_id, meeting, unique: @unique_recent)
+  @doc """
+  As `enqueue/2`, but not while a check has yet to end, whatever its age, nor
+  within an hour of one that has: a second would only start the
+  `@give_up_after_hours` anew.
+  """
+  @spec enqueue_unless_recent(pos_integer(), MeetingSchema.t()) :: :ok | {:error, term()}
+  def enqueue_unless_recent(integration_id, meeting) do
+    since = DateTime.add(Clock.utc_now(), -@recent_seconds, :second)
 
-  defp insert(integration_id, meeting, opts) do
+    if Jobs.job_since?(__MODULE__, args(integration_id, meeting), since),
+      do: :ok,
+      else: enqueue(integration_id, meeting)
+  end
+
+  defp args(integration_id, meeting) do
     %{
       "calendar_integration_id" => integration_id,
       "meeting_id" => meeting.id,
       "event_id" => meeting.provider_event_id,
       "calendar_id" => MissingBookings.calendar_of(meeting)
     }
-    |> new([schedule_in: @settle_seconds] ++ opts)
-    |> Oban.insert()
   end
 
   @impl Oban.Worker

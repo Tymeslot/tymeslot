@@ -457,6 +457,27 @@ defmodule Tymeslot.Jobs.ObanJobQueries do
     )
   end
 
+  @doc """
+  Whether a job of `worker` whose args contain `args` is still pending,
+  however long ago it was inserted, or completed at or after `since`. A
+  worker's own `unique` period cannot ask this: it measures every state from
+  one timestamp, and a job kept waiting by snoozes outlives the period.
+  """
+  @spec job_since?(module(), map(), DateTime.t()) :: boolean()
+  def job_since?(worker, args, %DateTime{} = since) when is_map(args) do
+    worker_name = normalize_worker_name(worker)
+
+    Repo.exists?(
+      from(j in Job,
+        where: j.worker == ^worker_name,
+        where: fragment("? @> ?", j.args, ^args),
+        where:
+          j.state in ^@incomplete_states or
+            (j.state == "completed" and j.completed_at >= ^since)
+      )
+    )
+  end
+
   # Oban stores worker names without the "Elixir." prefix; `Worker.to_string/1`
   # normalises a module into that form so a match against `j.worker` can't
   # silently miss every job. Callers that already hold the stored name (e.g. a

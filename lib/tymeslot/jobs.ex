@@ -102,6 +102,12 @@ defmodule Tymeslot.Jobs do
   defdelegate meeting_job_since?(worker, meeting_id, since), to: ObanJobQueries
 
   @doc """
+  Whether a job of `worker` whose args contain `args` is still pending, or
+  completed at or after `since`. See `Tymeslot.Jobs.ObanJobQueries.job_since?/3`.
+  """
+  defdelegate job_since?(worker, args, since), to: ObanJobQueries
+
+  @doc """
   Deletes every pending job naming the user id or one of the meeting ids. See
   `Tymeslot.Jobs.ObanJobQueries.delete_pending_account_jobs/2`.
   """

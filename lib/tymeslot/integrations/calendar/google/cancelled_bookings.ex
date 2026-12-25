@@ -114,7 +114,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
   defp queue_checks(integration, bookings) do
     Enum.reduce_while(bookings, :ok, fn meeting, :ok ->
       case CheckGoogleBookingWorker.enqueue(integration.id, meeting) do
-        {:ok, _job} -> {:cont, :ok}
+        :ok -> {:cont, :ok}
         {:error, _reason} = error -> {:halt, error}
       end
     end)

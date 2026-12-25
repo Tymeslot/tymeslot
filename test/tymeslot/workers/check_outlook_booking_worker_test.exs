@@ -468,6 +468,20 @@ defmodule Tymeslot.Workers.CheckOutlookBookingWorkerTest do
     assert cached(ctx.integration) == nil
   end
 
+  # Its age is what ends a check Graph never answers.
+  for uid <- [@uid, nil] do
+    test "a check waiting for days takes in a new report, #{if uid, do: "UID known", else: "no UID"}",
+         ctx do
+      missing = %{event_id: "old", uid: unquote(uid), cause: :default}
+      assert {:ok, job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      job |> Changeset.change(inserted_at: hours_ago(50)) |> Repo.update!()
+
+      assert {:ok, _job} = CheckOutlookBookingWorker.enqueue(ctx.integration.id, missing)
+      assert [%{id: id}] = pending()
+      assert id == job.id
+    end
+  end
+
   # --- The account -----------------------------------------------------------
 
   defp booking(integration, event_id, calendar_id, uid \\ @uid, attrs \\ []) do

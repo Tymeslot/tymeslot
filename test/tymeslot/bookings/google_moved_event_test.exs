@@ -14,6 +14,7 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   @moduletag :calendar
   @moduletag :integration
 
+  import Ecto.Query, only: [where: 2]
   import Mox
   import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.MeetingTestHelpers
@@ -376,9 +377,26 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     assert :ok = sync(ctx.integration)
     refute_enqueued(worker: CheckGoogleBookingWorker)
 
-    job |> Changeset.change(inserted_at: hours_ago(2)) |> Repo.update!()
+    job |> Changeset.change(completed_at: hours_ago(2)) |> Repo.update!()
     assert :ok = sync(ctx.integration)
     assert_enqueued(worker: CheckGoogleBookingWorker)
+  end
+
+  # One that Google does not answer is asked again for three days.
+  test "adds no second look to one that has been waiting for hours", ctx do
+    ctx.meeting |> Changeset.change(calendar_path: ctx.other_calendar) |> Repo.update!()
+    assert :ok = sync(ctx.integration)
+    assert [job] = all_enqueued(worker: CheckGoogleBookingWorker)
+
+    for state <- ["scheduled", "executing"] do
+      job
+      |> Changeset.change(state: state, inserted_at: hours_ago(2))
+      |> Repo.update!(force: true)
+
+      assert :ok = sync(ctx.integration)
+      assert [%{id: id}] = Repo.all(where(Oban.Job, worker: ^job.worker))
+      assert id == job.id
+    end
   end
 
   test "asks for no event that a listing has just returned", ctx do
