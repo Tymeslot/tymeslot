@@ -18,12 +18,12 @@ defmodule Tymeslot.Workers.EmailWorker do
     queue: :emails,
     # With the backoff below, ten attempts ride out about six minutes of a
     # failing provider. An open mail circuit snoozes instead and spends none,
-    # as does every other wait in `Notifications.Email.DeliveryOutcome`.
+    # as does every other wait in `Notifications.Email.DeliveryWait`.
     max_attempts: 10,
     # Higher priority (0-3, lower number = higher priority)
     priority: 1
 
-  import Tymeslot.Notifications.Email.DeliveryOutcome, only: [is_wait: 1]
+  import Tymeslot.Notifications.Email.DeliveryWait, only: [is_wait: 1]
 
   alias Tymeslot.AppEnv
   alias Tymeslot.Clock

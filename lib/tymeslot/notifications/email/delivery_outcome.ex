@@ -35,19 +35,13 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   several recipients, each claimed or stamped as it goes out.
   """
 
+  import Tymeslot.Notifications.Email.DeliveryWait, only: [is_wait: 1]
+
   require Logger
 
   alias Tymeslot.Emails.DeliveryFailure
   alias Tymeslot.Infrastructure.Logging.LogFormat
-
-  # In order of precedence when the copies of one job meet several.
-  @waits [:circuit_open, :oauth_client_rejected, :rate_limited, :no_free_slot]
-
-  @typedoc "A failure the job waits out by snoozing, spending no attempt."
-  @type wait :: :circuit_open | :oauth_client_rejected | :rate_limited | :no_free_slot
-
-  @doc "Whether `reason` is a `t:wait/0`."
-  defguard is_wait(reason) when reason in @waits
+  alias Tymeslot.Notifications.Email.DeliveryWait
 
   @spec from_error(term(), String.t()) :: {:error, term()}
   def from_error(reason, _message) when is_wait(reason), do: {:error, reason}
@@ -110,7 +104,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   open it.
   """
   @spec from_guest_results(String.t(), keyword(), [term()]) ::
-          :ok | {:error, wait() | {:guest_emails_failed, pos_integer()}}
+          :ok | {:error, DeliveryWait.t() | {:guest_emails_failed, pos_integer()}}
   def from_guest_results(label, metadata, results) do
     failures = Enum.reject(results, &guest_settled?/1)
 
@@ -220,7 +214,7 @@ defmodule Tymeslot.Notifications.Email.DeliveryOutcome do
   """
   @spec first_actionable([term()]) :: term() | nil
   def first_actionable(results) do
-    Enum.find(@waits, &({:error, &1} in results)) || terminal_rejection(results) ||
+    Enum.find(DeliveryWait.all(), &({:error, &1} in results)) || terminal_rejection(results) ||
       guests_outstanding(results)
   end
 

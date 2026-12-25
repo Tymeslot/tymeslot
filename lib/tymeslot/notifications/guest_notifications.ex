@@ -52,11 +52,12 @@ defmodule Tymeslot.Notifications.GuestNotifications do
   alias Tymeslot.Meetings.ParticipantSchema
   alias Tymeslot.Meetings.Recipient
   alias Tymeslot.Notifications.Email.DeliveryOutcome
+  alias Tymeslot.Notifications.Email.DeliveryWait
 
   require Logger
 
   @type result ::
-          :ok | {:error, {:guest_emails_failed, pos_integer()} | DeliveryOutcome.wait()}
+          :ok | {:error, {:guest_emails_failed, pos_integer()} | DeliveryWait.t()}
 
   @doc """
   Sends every guest the reschedule email, declined ones included. Their
