@@ -114,7 +114,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
       # answer again for the new one.
       :ok = MeetingCalendarQueries.clear_notified_ends(updated.id)
       _reset = GuestQueries.reset_for_new_time(updated.id)
-      {updated, Events.take_over_announcement(updated)}
+      {updated, Events.take_over_announcement(updated, current.start_time)}
     else
       {:error, reason} -> Repo.rollback(reason)
     end
@@ -160,7 +160,7 @@ defmodule Tymeslot.Bookings.FollowCalendar do
   # As after a reschedule: a room still on its way owns the emails and sends
   # them once its join link exists (`RescheduleLocation.create_room/3`), still
   # saying the host moved the meeting. `pending` is what the integrations are
-  # owed for a booking not announced yet (`Events.take_over_announcement/1`).
+  # owed for a booking not announced yet (`Events.take_over_announcement/2`).
   defp announce(updated, original, pending) do
     Availability.changed(updated.organizer_user_id)
     sync_video_room(updated)

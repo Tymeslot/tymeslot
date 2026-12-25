@@ -139,7 +139,7 @@ defmodule Tymeslot.Bookings.RescheduleLocation do
   reschedule's, which that job drops as stale
   (`Tymeslot.Workers.VideoRoom.Announcement.deliver/3`), or the booking's own,
   which the reschedule has already taken over
-  (`Tymeslot.Notifications.Events.take_over_announcement/1`). Sent from here, the
+  (`Tymeslot.Notifications.Events.take_over_announcement/2`). Sent from here, the
   email would go out before the room exists and carry no link, so it is
   handed to a job of its own; whichever job creates the room, the other finds
   it attached and announces with the link.

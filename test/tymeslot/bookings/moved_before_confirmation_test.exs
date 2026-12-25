@@ -14,9 +14,11 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
 
   import Mox
   import Tymeslot.AvailabilityTestHelpers
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Test.ClockHelpers
   import Tymeslot.MeetingTestHelpers
 
+  alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Bookings.FollowCalendar
   alias Tymeslot.Bookings.Reschedule
   alias Tymeslot.Emails.EmailScheduler
@@ -27,9 +29,13 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Notifications.Events
   alias Tymeslot.Notifications.Orchestrator
+  alias Tymeslot.Notifications.Recipients
   alias Tymeslot.Repo
   alias Tymeslot.TestMocks
+  alias Tymeslot.Utils.DateTimeUtils
   alias Tymeslot.Workers.EmailWorker
+  alias Tymeslot.Workers.SlackWorker
+  alias Tymeslot.Workers.TelegramWorker
   alias Tymeslot.Workers.VideoRoomWorker
   alias Tymeslot.Workers.WebhookWorker
   alias Tymeslot.ZoomOAuthHelperMock
@@ -140,6 +146,33 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
       end
     end
 
+    for {mover, by} <- [{"its booker", :booker}, {"the host's calendar", :host}] do
+      test "by #{mover} is one chat message, naming the new time" do
+        meeting = booking_awaiting_room()
+        everything = ["meeting.created", "meeting.rescheduled"]
+        subscribe_chats(meeting, slack: everything, telegram: everything)
+
+        assert {:ok, moved} = move(meeting, unquote(by))
+
+        assert [slack: slack, telegram: telegram] = chat_messages()
+        assert slack =~ "Booking rescheduled"
+        assert telegram =~ "Meeting Rescheduled"
+        assert Enum.reject([slack, telegram], &names_start?(&1, moved)) == []
+      end
+
+      test "by #{mover} is still a booking to a chat that hears of no moves" do
+        meeting = booking_awaiting_room()
+        subscribe_chats(meeting, slack: ["meeting.created"], telegram: ["meeting.created"])
+
+        assert {:ok, moved} = move(meeting, unquote(by))
+
+        assert [slack: slack, telegram: telegram] = chat_messages()
+        assert slack =~ "New booking"
+        assert telegram =~ "New Meeting"
+        assert Enum.reject([slack, telegram], &names_start?(&1, moved)) == []
+      end
+    end
+
     test "is not announced a second time by a later move" do
       meeting = booking_awaiting_room()
 
@@ -182,6 +215,56 @@ defmodule Tymeslot.Bookings.MovedBeforeConfirmationTest do
     {:ok, _guests} = Guests.create_for_meeting(meeting.id, ["guest@example.com"])
     :ok = VideoRoomWorker.schedule_video_room_creation_with_announcement(meeting.id)
     meeting
+  end
+
+  defp subscribe_chats(meeting, slack: slack_events, telegram: telegram_events) do
+    with_scoped_config(:tymeslot,
+      slack_notifications_allowed: true,
+      telegram_notifications_allowed: true
+    )
+
+    user = Repo.get!(UserSchema, meeting.organizer_user_id)
+    insert(:slack_integration, user: user, events: slack_events)
+    insert(:telegram_integration, user: user, events: telegram_events)
+  end
+
+  # What each chat is sent, sorted by channel: the messages queued by the move
+  # first, then those the room's job queues once the link exists.
+  defp chat_messages do
+    test_pid = self()
+
+    stub(HTTPClientMock, :post, fn url, body, _headers, _opts ->
+      channel = if url =~ "telegram", do: :telegram, else: :slack
+      send(test_pid, {:chat, {channel, body}})
+      {:ok, %{status: 200, body: ~s({"ok":true})}}
+    end)
+
+    queued = chat_jobs()
+    Enum.each(queued, &run_chat_job/1)
+    run_room_jobs(:asc)
+    Enum.each(chat_jobs() -- queued, &run_chat_job/1)
+
+    Enum.sort(received_chats())
+  end
+
+  defp chat_jobs, do: all_enqueued(worker: SlackWorker) ++ all_enqueued(worker: TelegramWorker)
+
+  defp run_chat_job(job), do: Module.safe_concat([job.worker]).perform(%{job | attempt: 1})
+
+  defp received_chats do
+    receive do
+      {:chat, message} -> [message | received_chats()]
+    after
+      0 -> []
+    end
+  end
+
+  defp names_start?(message, meeting) do
+    {start_time, _zone} =
+      DateTimeUtils.shift_or_utc(meeting.start_time, Recipients.get_organizer_timezone(meeting))
+
+    message =~ Calendar.strftime(start_time, "%d %b %Y") and
+      message =~ Calendar.strftime(start_time, "%H:%M")
   end
 
   defp move(meeting, :booker), do: move(meeting)

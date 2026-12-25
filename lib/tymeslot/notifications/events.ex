@@ -126,21 +126,29 @@ defmodule Tymeslot.Notifications.Events do
   before the move's own `meeting.rescheduled`, they hear of a booking before
   they hear that it moved. Nothing is owed for a booking announced before.
 
+  `booked_for` is the start the booking had before the move. The
+  `meeting.created` is dispatched with it, so that a chat integration which
+  hears of moves too is sent the move alone, and one which does not is still
+  sent the booking (`Tymeslot.Workers.ChatMessageJob.still_owed/3`).
+
   For the transaction that writes the new time and its reminders, holding the
   meeting's row lock, so that the job announces either the old booking before
   the move or nothing.
   """
-  @spec take_over_announcement(MeetingSchema.t()) :: pending()
-  def take_over_announcement(%MeetingSchema{status: :confirmed, announced_at: nil} = meeting) do
+  @spec take_over_announcement(MeetingSchema.t(), DateTime.t()) :: pending()
+  def take_over_announcement(
+        %MeetingSchema{status: :confirmed, announced_at: nil} = meeting,
+        %DateTime{} = booked_for
+      ) do
     with false <- MeetingSchema.group?(meeting),
          {:ok, :first_announcement} <- MeetingDeliveryQueries.claim_announcement(meeting.id) do
-      [{:meeting_created, meeting, :per_seat}]
+      [{:meeting_created, %{meeting | start_time: booked_for}, :per_seat}]
     else
       _announced_or_per_seat -> []
     end
   end
 
-  def take_over_announcement(%MeetingSchema{}), do: []
+  def take_over_announcement(%MeetingSchema{}, %DateTime{}), do: []
 
   defp integrations?(opts), do: Keyword.get(opts, :integrations, true)
 

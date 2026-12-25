@@ -324,8 +324,8 @@ defmodule Tymeslot.Bookings.Reschedule do
 
   # Any other move is announced by its notice (see `announce/4`), which a
   # booking whose own announcement is still to come needs none beside.
-  defp announce_in_transaction(updated, _meeting),
-    do: {:ok, Events.take_over_announcement(updated)}
+  defp announce_in_transaction(updated, original),
+    do: {:ok, Events.take_over_announcement(updated, original.start_time)}
 
   # A booking back in the gate has not been rescheduled from the invitee's
   # point of view — it has been re-requested. Sending the reschedule email
