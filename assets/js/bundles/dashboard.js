@@ -7,6 +7,7 @@
 import { initializeBundle } from "./bundle_utils"
 import { ServerUrlField } from "../hooks/server_url_field"
 import { ReminderCustomRow } from "../hooks/reminder_custom_row"
+import { ContactSuggest } from "../hooks/contact_suggest"
 import { installKeyboardClick } from "../keyboard_click"
 import { ChartReadout } from "../hooks/chart_readout"
 import { UnsavedChanges } from "../hooks/unsaved_changes"
@@ -24,6 +25,7 @@ import { AgendaCountdown } from "../hooks/agenda_countdown"
 const DashboardHooks = {
   ServerUrlField,
   ReminderCustomRow,
+  ContactSuggest,
   ChartReadout,
   UnsavedChanges,
   EmbedPreview,
