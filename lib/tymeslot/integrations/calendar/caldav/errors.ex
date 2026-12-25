@@ -49,14 +49,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
     do:
       dgettext_noop(
         "integrations_calendar",
-        "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
+        "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you set it to “Off”."
       )
 
   # One calendar of several, by the name the owner knows it by.
   def describe_error({:calendar_refused, calendar}) do
     "integrations_calendar"
     |> dgettext_noop(
-      "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+      "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
     )
     |> StoredReason.with_bindings(calendar: calendar)
   end
@@ -66,7 +66,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Errors do
   def describe_error({:blocking_calendar_refused, calendar}) do
     "integrations_calendar"
     |> dgettext_noop(
-      "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+      "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
     )
     |> StoredReason.with_bindings(calendar: calendar)
   end

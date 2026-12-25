@@ -892,11 +892,6 @@ msgstr ""
 msgid "The CalDAV server refuses access to the booking calendar. Please reconnect the integration and select a different calendar."
 msgstr ""
 
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or deselect it in Tymeslot."
-msgstr ""
-
 #: lib/tymeslot/integrations/calendar/write_refusal.ex
 #, elixir-autogen, elixir-format
 msgid "Your calendar connection does not allow Tymeslot to add bookings to it. Reconnect the integration and allow Tymeslot to create and edit events, or choose another calendar for bookings."
@@ -905,16 +900,6 @@ msgstr ""
 #: lib/tymeslot/integrations/calendar/caldav/errors.ex
 #, elixir-autogen, elixir-format
 msgid "The calendar server refused access to the calendar “%{calendar}”, used for bookings by “%{meeting_types}”. Ask its owner to share it with you again, or choose another calendar for those bookings, then refresh your calendars."
-msgstr ""
-
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you deselect it."
-msgstr ""
-
-#: lib/tymeslot/integrations/calendar/caldav/errors.ex
-#, elixir-autogen, elixir-format
-msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
 msgstr ""
 
 #: lib/tymeslot/integrations/calendar/exchange/sync_errors.ex
@@ -949,4 +934,19 @@ msgstr[1] ""
 #: lib/tymeslot/integrations/calendar/ics/feed.ex
 #, elixir-autogen, elixir-format
 msgid "Reading that calendar feed took too long, so Tymeslot stopped. It will try again on the next sync. If this keeps happening, subscribe to a calendar with fewer events."
+msgstr ""
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "A calendar shared with you as busy times only could not be read. Your booking page offers no times until it can be read again, or you set it to “Off”."
+msgstr ""
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
+msgstr ""
+
+#: lib/tymeslot/integrations/calendar/caldav/errors.ex
+#, elixir-autogen, elixir-format
+msgid "The calendar server refused access to the calendar “%{calendar}”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
 msgstr ""

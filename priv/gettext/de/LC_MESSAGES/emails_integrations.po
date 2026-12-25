@@ -620,11 +620,6 @@ msgstr "Ihr Kalenderserver hat die Anmeldung von Tymeslot auch nach mehreren Ver
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
-msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
-msgstr "Bitten Sie die Person, der der Kalender gehört, ihn erneut für Sie freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn in Ihren Kalendereinstellungen auf „Nur anzeigen“ oder wählen Sie ihn dort ab; seine Ereignisse blockieren dann keine Zeiten mehr."
-
-#: lib/tymeslot/emails/templates/calendar_unreadable.ex
-#, elixir-autogen, elixir-format
 msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
 msgstr "Der Kalenderserver der Integration %{integration} verweigert Tymeslot den Zugriff auf den Kalender „%{calendar}“."
 
@@ -807,3 +802,8 @@ msgstr "Der Termin ist nicht mehr dort, wo Tymeslot ihn eingetragen hat. Er befi
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
 msgstr "Der Termin ist nicht mehr dort, wo Tymeslot ihn eingetragen hat. In einem Kalender, der möglicherweise jemand anderem gehört, wurde eine Kopie gefunden. Deshalb hat Tymeslot sie dort belassen. Löschen Sie die Kopie nur, wenn dieser Kalender Ihnen gehört."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
+msgstr "Bitten Sie die Person, der der Kalender gehört, ihn erneut für Sie freizugeben. Um Zeiten ohne ihn anzubieten, stellen Sie ihn in Ihren Kalendereinstellungen auf „Nur anzeigen“ oder „Aus“; seine Ereignisse blockieren dann keine Zeiten mehr."

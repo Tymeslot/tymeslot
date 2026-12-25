@@ -26,7 +26,7 @@ defmodule Tymeslot.Emails.Templates.CalendarUnreadableTest do
       assert body =~ "Work Nextcloud"
       assert body =~ "refuses Tymeslot access to the calendar"
       assert body =~ "share it with you again"
-      assert body =~ "deselect it in your calendar settings"
+      assert body =~ "“Off” in your calendar settings"
       assert body =~ "/dashboard/integrations?tab=calendars"
     end
 

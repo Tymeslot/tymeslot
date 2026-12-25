@@ -104,8 +104,8 @@ defmodule TymeslotWeb.Dashboard.CalendarSettings.CardNotice do
   defp left_out_text(calendars) do
     dngettext(
       "dashboard_calendar_settings",
-      "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or deselect it.",
-      "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or deselect them.",
+      "Tymeslot cannot read the calendar %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves this calendar's times out or shows old ones. If someone shares it with you, ask them to share it again. To offer times without it, set it to “Show only” or “Off”.",
+      "Tymeslot cannot read the calendars %{calendars}. Until it can, your booking page offers no times, and your free/busy feed leaves their times out or shows old ones. If someone shares them with you, ask them to share them again. To offer times without them, set them to “Show only” or “Off”.",
       length(calendars),
       calendars:
         Enum.map_join(calendars, ", ", &"“#{DisplayHelpers.extract_calendar_display_name(&1)}”")

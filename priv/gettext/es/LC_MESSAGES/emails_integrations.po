@@ -620,11 +620,6 @@ msgstr "Tu servidor de calendario rechazó el inicio de sesión de Tymeslot, inc
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
-msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
-msgstr "Pide al propietario del calendario que vuelva a compartirlo contigo. Para ofrecer horarios sin ese calendario, ponlo en «Solo mostrar» o desmárcalo en la configuración de tu calendario; sus eventos dejarán entonces de bloquear horarios."
-
-#: lib/tymeslot/emails/templates/calendar_unreadable.ex
-#, elixir-autogen, elixir-format
 msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
 msgstr "El servidor de calendario de %{integration} deniega a Tymeslot el acceso al calendario «%{calendar}»."
 
@@ -807,3 +802,8 @@ msgstr "El evento ya no está donde Tymeslot lo agregó. Puede que esté en otro
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
 msgstr "El evento ya no está donde Tymeslot lo agregó. Se encontró una copia en un calendario que puede ser de otra persona, así que Tymeslot la dejó ahí. Elimínala solo si ese calendario es tuyo."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
+msgstr "Pide al propietario del calendario que vuelva a compartirlo contigo. Para ofrecer horarios sin ese calendario, ponlo en «Solo mostrar» o «Desactivado» en la configuración de tu calendario; sus eventos dejarán entonces de bloquear horarios."

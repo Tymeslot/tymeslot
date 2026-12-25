@@ -65,7 +65,7 @@ defmodule Tymeslot.Emails.Templates.CalendarUnreadable do
       next:
         dgettext(
           "emails_integrations",
-          "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
+          "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
         ),
       button: dgettext("emails_integrations", "Open calendar settings"),
       settings_url: IntegrationLabels.settings_url(:calendar),

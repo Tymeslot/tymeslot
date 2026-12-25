@@ -67,7 +67,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert sync_failures(integration) == 0
 
       assert StoredReason.translate(reloaded.sync_error) ==
-               "The calendar server refused access to the calendar “Team”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or deselect it."
+               "The calendar server refused access to the calendar “Team”, so your booking page offers no times. Ask its owner to share it with you again or, to offer times without it, set it to “Show only” or “Off”."
     end
   end
 
@@ -268,7 +268,7 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.RefusedCalendarTest do
       assert Calendar.booking_page_health(integration.user_id) == :taking_bookings
 
       assert StoredReason.translate(Repo.reload!(integration).sync_error) ==
-               "The calendar server refused access to the calendar “Team”. Ask its owner to share it with you again, or deselect it in Tymeslot."
+               "The calendar server refused access to the calendar “Team”. Ask its owner to share it with you again, or set it to “Off” in Tymeslot."
     end
 
     test "opens the page as soon as its host sets it to show only" do

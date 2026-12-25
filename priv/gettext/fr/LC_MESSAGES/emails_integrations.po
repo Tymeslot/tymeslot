@@ -620,11 +620,6 @@ msgstr "Votre serveur de calendrier a refusé la connexion de Tymeslot, même ap
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
-msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
-msgstr "Demandez au propriétaire du calendrier de le partager de nouveau avec vous. Pour proposer des créneaux sans ce calendrier, réglez-le sur « Afficher seulement » ou décochez-le dans les paramètres du calendrier ; ses événements ne bloqueront alors plus aucun créneau."
-
-#: lib/tymeslot/emails/templates/calendar_unreadable.ex
-#, elixir-autogen, elixir-format
 msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
 msgstr "Le serveur de calendrier utilisé par %{integration} refuse à Tymeslot l’accès au calendrier « %{calendar} »."
 
@@ -807,3 +802,8 @@ msgstr "L’événement n’est plus là où Tymeslot l’avait ajouté. Il se t
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
 msgstr "L’événement n’est plus là où Tymeslot l’avait ajouté. Une copie a été trouvée dans un calendrier qui appartient peut-être à quelqu’un d’autre ; Tymeslot l’y a donc laissée. Ne la supprimez que si ce calendrier est le vôtre."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
+msgstr "Demandez au propriétaire du calendrier de le partager de nouveau avec vous. Pour proposer des créneaux sans ce calendrier, réglez-le sur « Afficher seulement » ou « Désactivé » dans les paramètres du calendrier ; ses événements ne bloqueront alors plus aucun créneau."

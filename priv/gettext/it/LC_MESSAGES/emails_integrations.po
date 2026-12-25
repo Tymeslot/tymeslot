@@ -620,11 +620,6 @@ msgstr "Il tuo server di calendario ha rifiutato l'accesso di Tymeslot, anche do
 
 #: lib/tymeslot/emails/templates/calendar_unreadable.ex
 #, elixir-autogen, elixir-format
-msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or deselect it in your calendar settings; its events then no longer block any times."
-msgstr "Chiedi al proprietario del calendario di condividerlo di nuovo con te. Per offrire fasce orarie senza questo calendario, impostalo su «Mostra soltanto» o deselezionalo nelle impostazioni del calendario: i suoi eventi non bloccheranno più alcun orario."
-
-#: lib/tymeslot/emails/templates/calendar_unreadable.ex
-#, elixir-autogen, elixir-format
 msgid "The calendar server behind %{integration} refuses Tymeslot access to the calendar “%{calendar}”."
 msgstr "Il server di calendario di %{integration} nega a Tymeslot l'accesso al calendario «%{calendar}»."
 
@@ -807,3 +802,8 @@ msgstr "L'evento non è più dove Tymeslot lo aveva aggiunto. Potrebbe essere in
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
 msgstr "L'evento non è più dove Tymeslot lo aveva aggiunto. Ne è stata trovata una copia in un calendario che potrebbe appartenere a qualcun altro, quindi Tymeslot l'ha lasciata lì. Eliminala solo se quel calendario è tuo."
+
+#: lib/tymeslot/emails/templates/calendar_unreadable.ex
+#, elixir-autogen, elixir-format
+msgid "Ask the calendar's owner to share it with you again. To offer times without it, set it to “Show only” or “Off” in your calendar settings; its events then no longer block any times."
+msgstr "Chiedi al proprietario del calendario di condividerlo di nuovo con te. Per offrire fasce orarie senza questo calendario, impostalo su «Mostra soltanto» o «Disattivato» nelle impostazioni del calendario: i suoi eventi non bloccheranno più alcun orario."
