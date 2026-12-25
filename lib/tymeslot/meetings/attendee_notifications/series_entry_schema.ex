@@ -9,9 +9,11 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
   `Tymeslot.Integrations.Calendar.Recurrence.Occurrence.series_address/1`), a
   single event the same way, or `event:<id>` where its provider has no such
   address (Exchange) or its id is not known, `entry_uid` the UID
-  the guest holds the entry under, and the timing and `sent_sequence` what
-  it was last sent at: `start_at`/`end_at` for a timed entry,
-  `start_date`/`end_date` (end exclusive) for an all-day one. `filed_uid` is
+  the guest holds the entry under, and `sent_sequence` what it was last
+  sent at, and the timing that of the last email or, when later, of the last
+  write to its whole series, which its guests need not have been told of:
+  `start_at`/`end_at` for a timed entry, `start_date`/`end_date` (end
+  exclusive) for an all-day one. `filed_uid` is
   the UID the event is filed under
   (`Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity.filed_uid/1`),
   where it is another than `entry_uid`; nil otherwise, and on a row of
@@ -69,6 +71,16 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema do
     :end_date,
     :sent_sequence
   ]
+
+  @doc "The UID `attrs` files an entry under and its timing, as columns to update."
+  @spec filing(map()) :: keyword()
+  def filing(attrs) do
+    %__MODULE__{}
+    |> cast(attrs, @fields)
+    |> apply_changes()
+    |> Map.take([:filed_uid, :start_at, :end_at, :start_date, :end_date])
+    |> Map.to_list()
+  end
 
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(entry, attrs) do

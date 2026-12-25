@@ -203,9 +203,9 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntries do
   end
 
   @doc """
-  Files entries of the series `event` belongs to elsewhere in its
-  integration, each given with the address of the series it belongs to now and
-  the `:filed_uid` it has there. One that is not recorded yet is recorded.
+  Files entries of the series `event` belongs to where a write to it left them in
+  its integration, each given with the address of the series it belongs to now,
+  the `:filed_uid` it has there and its timing. One that is not recorded yet is recorded.
   """
   @spec refile(map(), [{Occurrence.series_address(), SeriesIdentity.entry()}]) :: :ok
   def refile(event, moves) do

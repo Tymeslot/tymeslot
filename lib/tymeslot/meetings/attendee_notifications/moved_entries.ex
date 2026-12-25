@@ -14,7 +14,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   `carry_event/2` or `carry_series/3` moves them once the original is gone.
   An edit of a whole series, or of one occurrence and every following one,
   files occurrences under new UIDs without leaving the calendar; there
-  `rewritten/3` reads what `refile/1` then writes.
+  `rewritten/4` reads what `refile/1` then writes, each entry with the timing
+  the write gave its occurrence, whether or not the guests are told of it.
   The caller carries nothing for an original left behind on its calendar,
   which still has its guests' entry, and `held/2` finds none for an event
   someone else organises, whose guests Tymeslot never emails. Outlook does
@@ -40,6 +41,12 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
             moves: [{Occurrence.series_address(), SeriesIdentity.entry()}],
             edited: SeriesEntries.guest_entry() | nil
           }
+
+  @typedoc """
+  Where a write leaves the entry filed under a UID: the series' address, the UID
+  it has there, and whether the write moved its occurrence with the edited one.
+  """
+  @type refiled :: {Occurrence.series_address(), String.t(), :moved | :kept}
 
   @typedoc "The event on its new calendar, as its cached row there identifies it."
   @type moved_event :: %{
@@ -69,23 +76,26 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
 
   @doc """
   The entries a write to the whole series of `row`, made by the user `user_id`,
-  files elsewhere. `row` is the cached row as it was before the write.
-  `refile` answers, for the UID an entry is filed under, the series' address
-  and the UID it has once written. An entry known from the cached rows alone,
+  files elsewhere or moves. `row` is the cached row as it was before the write,
+  `updated` as the write left it. `refile` answers, for the UID an entry is filed
+  under, where the write leaves it. An entry known from the cached rows alone,
   which the write is about to delete, is recorded even where it stays. `row`'s
   own entry is among those moved, held by nobody when no email about it went
   out on its own.
   """
-  @spec rewritten(map(), pos_integer(), (String.t() -> {Occurrence.series_address(), String.t()})) ::
-          rewrite()
-  def rewritten(row, user_id, refile) do
+  @spec rewritten(map(), map(), pos_integer(), (String.t() -> refiled())) :: rewrite()
+  def rewritten(row, updated, user_id, refile) do
     with true <- Recipients.organised_by?(row, user_id),
          {:ok, address} <- Occurrence.series_address(row) do
       recorded = SeriesEntries.recorded(row)
 
       %{
         event: row,
-        moves: if(carried?(row, user_id), do: moves(row, recorded, address, refile), else: []),
+        moves:
+          if(carried?(row, user_id),
+            do: moves({row, updated}, recorded, address, refile),
+            else: []
+          ),
         edited: edited(row, recorded, refile)
       }
     else
@@ -93,19 +103,20 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
     end
   end
 
-  defp moves(row, recorded, address, refile) do
+  defp moves({row, updated}, recorded, address, refile) do
     known = MapSet.new(recorded, & &1.uid)
 
     for entry <- with_own(SeriesIdentity.held_entries(row), row),
-        {to, filed_uid} = refile.(entry.filed_uid),
-        {to, filed_uid} != {address, entry.filed_uid} or
-          (entry.uid not in known and entry.held_by != []) do
+        {to, filed_uid, move} = refile.(entry.filed_uid),
+        {to, filed_uid} != {address, entry.filed_uid} or entry.uid in known or
+          entry.held_by != [] do
+      entry = if move == :moved, do: SeriesIdentity.moved(entry, row, updated), else: entry
       {to, Map.merge(entry, %{filed_uid: filed_uid, sequence: entry.sent_sequence})}
     end
   end
 
   defp edited(row, recorded, refile) do
-    {to, filed_uid} = refile.(SeriesIdentity.filed_uid(row))
+    {to, filed_uid, _move} = refile.(SeriesIdentity.filed_uid(row))
 
     %{
       address: SeriesEntries.address_key(to),
@@ -115,7 +126,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   end
 
   @doc """
-  The entry of the event a write to its series was made from, as `rewritten/3`
+  The entry of the event a write to its series was made from, as `rewritten/4`
   read it, for the event the write answers (`:guest_entry`): the UID the guests
   hold, and where it is filed once `refile/1` ran. The event's own uid finds
   neither: no occurrence has it any more, or another one does.
@@ -126,16 +137,17 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.MovedEntries do
   defp with_own(entries, row) do
     case SeriesIdentity.own_entry(row, SeriesEntries.recorded(row)) do
       [%{uid: uid} = own] ->
-        if Enum.any?(entries, &(&1.uid == uid)),
-          do: entries,
-          else: [Map.put(own, :held_by, []) | entries]
+        case Enum.split_with(entries, &(&1.uid == uid)) do
+          {[], _others} -> [Map.put(own, :held_by, []) | entries]
+          {[held], others} -> [Map.merge(held, Map.take(own, [:start, :end])) | others]
+        end
 
       [] ->
         entries
     end
   end
 
-  @doc "Files the entries `rewritten/3` read where the write to their series left them."
+  @doc "Files the entries `rewritten/4` read where the write to their series left them."
   @spec refile(rewrite()) :: :ok
   def refile(%{event: event, moves: moves}), do: SeriesEntries.refile(event, moves)
 

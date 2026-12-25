@@ -73,7 +73,8 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   that date, recorded under the uid its occurrence is filed under
   (`Tymeslot.Meetings.AttendeeNotifications.MovedEntries`). An edit of every
   occurrence that moves it, or a split, files the occurrence under another
-  uid, so the record follows it there as an override does. An email about the
+  uid, so the record follows it there as an override does, and takes its new
+  timing even when the guests are not told of the edit. An email about the
   edit itself is sent afterwards, so the write answers which entry is the
   edited occurrence's (`guest_entry/1`). The edited occurrence of a split is the
   first of the new series, whose entry is filed under that series' UID. The
@@ -212,18 +213,24 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
 
   defp entries(user_id, stored, source, {:edited, changes}) do
     shift = shift(stored, changes)
-    MovedEntries.rewritten(stored, user_id, &refiled(&1, source, source, shift, zone(stored)))
+
+    MovedEntries.rewritten(
+      stored,
+      Map.merge(stored, changes),
+      user_id,
+      &refiled(&1, source, source, shift, zone(stored))
+    )
   end
 
   defp entries(user_id, stored, source, {:split, changes, tail}) do
     [_head, {_rows, series, shift}] = parts(stored, source, [], {:split, changes, tail})
     edited = SeriesIdentity.filed_uid(stored)
 
-    MovedEntries.rewritten(stored, user_id, fn filed_uid ->
+    MovedEntries.rewritten(stored, Map.merge(stored, changes), user_id, fn filed_uid ->
       cond do
-        filed_uid == edited -> {series.address, series.uid}
+        filed_uid == edited -> {series.address, series.uid, :moved}
         later?(filed_uid, edited) -> refiled(filed_uid, source, series, shift, zone(stored))
-        true -> {source.address, filed_uid}
+        true -> {source.address, filed_uid, :kept}
       end
     end)
   end
@@ -232,8 +239,8 @@ defmodule Tymeslot.CalendarGrid.SeriesCarry do
   # `series`: under the same uid where nothing says how it moved.
   defp refiled(filed_uid, source, series, shift, zone) do
     case successor(filed_uid, source, series, shift, {:stamped, zone}) do
-      {_integration_id, moved} -> {series.address, moved}
-      nil -> {series.address, filed_uid}
+      {_integration_id, moved} -> {series.address, moved, :moved}
+      nil -> {series.address, filed_uid, :moved}
     end
   end
 

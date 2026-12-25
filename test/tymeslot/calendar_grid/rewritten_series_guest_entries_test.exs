@@ -220,6 +220,46 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
         assert rising?([held_third, {third_uid, told[third_uid]}, updated_third])
       end
 
+      test "sends every date where it is after a move nobody was told of", %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        first = occurrence(integration, @series, @first)
+        # The entry of the invitation the series was created with.
+        hold(first, "series", 0)
+        [{third, _sequence}] = integration |> occurrence(@series, @third) |> retitle(user)
+
+        integration
+        |> occurrence(@series, @second)
+        |> write(user, :all, whole_series_answer(integration))
+
+        moved = %{@series | start: later(@first)}
+        cache_rule(integration, moved)
+        second = occurrence(integration, moved, later(@second))
+
+        starts = told_starts(second, user, :all, whole_series_answer(integration))
+
+        assert starts["series"] == later(later(@first))
+        assert starts[third] == later(later(@third))
+        assert second.start_at |> later() |> then(&(&1 in Map.values(starts)))
+        assert map_size(starts) == 3
+      end
+
+      test "sends a date moved on its own from where it was moved to", %{user: user} do
+        integration = calendar(user, unquote(provider))
+        cache_rule(integration, @series)
+        second = occurrence(integration, @series, @second)
+        third = occurrence(integration, @series, @third)
+        [{third_uid, _sequence}] = retitle(third, user)
+
+        third
+        |> Repo.reload!()
+        |> Changeset.change(start_at: later(@third), end_at: later(later(@third)))
+        |> Repo.update!()
+
+        starts = told_starts(second, user, :all, whole_series_answer(integration))
+        assert starts[third_uid] == later(later(@third))
+      end
+
       test "takes every date from a guest the edit removed", %{user: user} do
         integration = calendar(user, unquote(provider))
         cache_rule(integration, @series)
@@ -442,10 +482,22 @@ defmodule Tymeslot.CalendarGrid.RewrittenSeriesGuestEntriesTest do
   # Moves the occurrence in `scope`, an hour later unless `move` says
   # otherwise, and tells its guests.
   defp edit(event, user, scope, answer, move \\ &later/1) do
+    write_and_tell(event, user, scope, answer, move)
+    delivered("send_event_update_notification")
+  end
+
+  # Moves the occurrence as `edit/5` does, and answers the start the email gives
+  # each entry.
+  defp told_starts(event, user, scope, answer) do
+    write_and_tell(event, user, scope, answer, &later/1)
+    [email] = deliver_all("send_event_update_notification")
+    entry_starts(email)
+  end
+
+  defp write_and_tell(event, user, scope, answer, move) do
     updated = write(event, user, scope, answer, move)
     integrations = CalendarGrid.list_active_integrations(user.id)
     assert {:ok, :sent} = Changes.tell_guests(user.id, integrations, event, updated, scope)
-    delivered("send_event_update_notification")
   end
 
   defp write(event, user, scope, answer, move \\ &later/1) do

@@ -240,41 +240,52 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesIdentity do
     recorded = SeriesEntries.recorded(row)
     invited = List.wrap(series_entry(row) || own_entry(row, recorded))
 
-    others(invited ++ recorded ++ emailed_occurrences(row, recorded), nil)
+    # The cached rows first: a date moved on its own untold is not where its
+    # record says.
+    others(invited ++ emailed_occurrences(row, recorded) ++ recorded, nil)
   end
 
   @doc """
   Every entry besides `original`'s own that an edit of every occurrence of
   the series `original` belongs to, or of `original` and every following one,
   changes, `updated` being `original` as the edit left it: the invitation's
-  (`series_entry/2`), and every other entry an email recorded for the series,
-  each moved as far as the edit moved `original` and given its new length.
-  Read from the record, which the edit's write leaves complete
-  (`MovedEntries.rewritten/3`): by the time the email is built the series' rows
-  are gone, or a sync has brought them back where the edit put them.
+  (`series_entry/2`), and every other entry an email recorded for the series.
+  Read from the record, which the edit's write leaves complete, each entry where
+  the edit put it (`MovedEntries.rewritten/4`): by the time the email is built
+  the series' rows are gone, or a sync has brought them back. Where no such
+  write answered `updated`, each entry is moved here (`moved/3`).
   """
   @spec moved_entries(map(), map()) :: [entry()]
-  def moved_entries(original, %{guest_entry: %{}} = updated),
-    do: updated |> written_entries() |> moved(original, updated)
+  def moved_entries(_original, %{guest_entry: %{}} = updated), do: written_entries(updated)
 
   def moved_entries(original, updated) do
     recorded = original |> row() |> SeriesEntries.recorded()
 
     others(
-      [series_entry(original, updated) | moved(recorded, original, updated)],
+      [series_entry(original, updated) | Enum.map(recorded, &moved(&1, original, updated))],
       entry_uid(original)
     )
   end
 
-  defp moved(entries, original, updated) do
+  @doc """
+  `entry` as an edit of its occurrence leaves it: moved as far as the edit moved
+  `original` to `updated`, and given its new length where the edit changed it.
+  Left as it is when either has no timing.
+  """
+  @spec moved(entry(), map(), map()) :: entry()
+  def moved(entry, original, updated) do
     with {:ok, moved_by} <- moved_by(original, updated),
          {:ok, duration} <- duration(updated) do
-      Enum.map(entries, fn entry ->
-        start = shift(entry.start, moved_by)
-        %{entry | start: start, end: shift(start, duration)}
-      end)
+      start = shift(entry.start, moved_by)
+
+      ending =
+        if duration(original) == {:ok, duration},
+          do: shift(entry.end, moved_by),
+          else: shift(start, duration)
+
+      %{entry | start: start, end: ending}
     else
-      _untimed -> []
+      _untimed -> entry
     end
   end
 

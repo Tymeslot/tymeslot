@@ -85,8 +85,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   end
 
   @doc """
-  Files entries of the series `from` under other addresses and UIDs, each
-  given as its new address and its attrs. An entry not recorded under `from`
+  Files entries of the series `from` under other addresses and UIDs, with the
+  timing they have there, each given as its new address and its attrs. An entry not recorded under `from`
   is recorded at its new address.
   """
   @spec refile_all(integer(), String.t(), [{String.t(), map()}]) :: :ok
@@ -100,7 +100,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
             integration_id
             |> series(from)
             |> where([e], e.entry_uid == ^attrs.entry_uid)
-            |> Repo.update_all(set: [series_address: to, filed_uid: attrs.filed_uid])
+            |> Repo.update_all(set: [series_address: to] ++ SeriesEntrySchema.filing(attrs))
 
           if count == 0, do: put_all(integration_id, to, fn _recorded -> [attrs] end)
         end)
