@@ -2,10 +2,10 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   # The years a yearly rule is followed in.
   @years 1970..2070
 
-  # Room for the whole history of any zone. Each rule is a change for every one
-  # of the years above.
-  @max_rules 40
-  @max_dates 500
+  # Room for the whole history of any zone, which is a few hundred. A rule counts
+  # the years it is followed in, so one that has ended costs no more than the
+  # changes it made: some calendars list a pair of those for every year.
+  @max_changes 5_000
 
   # A calendar has a few at most. Each costs its changes to work out.
   @max_zones 50
@@ -31,8 +31,8 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
 
     * **No `DAYLIGHT` part**: one offset all year.
     * **Before the first onset**, which the RFC leaves undefined and clients that
-      date their parts in the current year run into: the yearly rules as if they
-      had always been in force, else the standard offset.
+      date their parts in the current year run into: the first yearly rules, one for
+      each offset, as if they had always been in force, else the standard offset.
     * **A time that happens twice**, when the clocks go back, is the first of the
       two; **one that never happens**, when they go forward, is the moment they
       do. A zone of the database is read the same way
@@ -40,8 +40,8 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     * **A part that cannot be read** (no `TZOFFSETTO`, neither a `DTSTART` nor a
       rule, a rule that does not name a day of the year) leaves the changes of
       the clock unknown. The zone then has its standard offset all year and
-      `readable?` is false, for the caller to tell. So does a definition far
-      longer than any zone needs, and each past the #{@max_zones}th of a document. A definition
+      `readable?` is false, for the caller to tell. So does a definition that makes
+      far more changes than any zone has, and each past the #{@max_zones}th of a document. A definition
       without any offset is left out.
     * **Outside #{@years.first} to #{@years.last}** no rule is followed: the clock stays as it was
       last set, and is standard before.
@@ -197,15 +197,15 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
 
   # --- When the clock changes ---
 
-  # Every change the parts make. Before the first of them, the yearly rules are
-  # taken to have been in force already.
+  # Every change the parts make. Before the first of them, the first yearly rules
+  # are taken to have been in force already.
   @spec changes([part()]) :: binary()
   defp changes(parts) do
     made = parts |> Enum.flat_map(&made/1) |> Enum.sort()
     first = List.first(made)
 
     before =
-      for part <- parts,
+      for part <- first_rules(parts),
           at <- yearly_onsets(part, years_before(first)),
           change = {at, part.to},
           is_nil(first) or change < first,
@@ -221,6 +221,15 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
         at >= part.first - part.from,
         is_nil(part.until) or at <= part.until,
         do: {at, part.to}
+  end
+
+  # The first rule to bring in each offset, of those not over before the years
+  # rules are followed in.
+  defp first_rules(parts) do
+    parts
+    |> Enum.filter(&(&1.rule && (is_nil(&1.until) or year(&1.until) >= @years.first)))
+    |> Enum.sort_by(& &1.first)
+    |> Enum.uniq_by(& &1.to)
   end
 
   # The years a rule can make a change in, by when it starts and ends.
@@ -319,7 +328,7 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
       Enum.all?(parts, &(&1.to == standard)) ->
         %__MODULE__{standard: standard}
 
-      followed? and Enum.all?(parts, & &1.readable?) and short?(parts) ->
+      followed? and Enum.all?(parts, & &1.readable?) and cost(parts) <= @max_changes ->
         %__MODULE__{standard: standard, changes: changes(parts)}
 
       true ->
@@ -327,9 +336,12 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     end
   end
 
-  defp short?(parts) do
-    Enum.count(parts, & &1.rule) <= @max_rules and
-      Enum.sum_by(parts, &length(&1.dates)) <= @max_dates
+  # How many changes `changes/1` goes through at most.
+  defp cost(parts) do
+    length(first_rules(parts)) * Range.size(@years) +
+      Enum.sum_by(parts, fn part ->
+        length(part.dates) + if(part.rule, do: Range.size(years_of(part)), else: 0)
+      end)
   end
 
   # A `TEXT` value, so its commas are escaped.

@@ -142,7 +142,20 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
     assert VTimezone.to_utc(zone, ~N[2026-01-10 10:00:00]) == ~U[2026-01-10 06:00:00Z]
   end
 
-  test "a time before the first part comes into force is read by the yearly rules" do
+  test "a zone whose rules all ended long ago has its standard offset" do
+    zone =
+      zone([
+        {"DAYLIGHT", "19160521T020000", "+0000", "+0100",
+         @european_summer <> ";UNTIL=19390416T020000Z"},
+        {"STANDARD", "19161001T030000", "+0100", "+0000",
+         @european_winter <> ";UNTIL=19391119T020000Z"}
+      ])
+
+    assert zone.readable?
+    assert offset_at(zone, ~N[2026-07-01 10:00:00]) == 0
+  end
+
+  test "a time before the first part comes into force is read by the first yearly rules" do
     zone =
       zone([
         {"DAYLIGHT", "20260329T020000", "+0100", "+0200", @european_summer},
@@ -178,12 +191,61 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
       assert cost_of_converting(long) < 2 * cost_of_converting(zone(berlin))
     end
 
-    test "is not followed when it has more rules or dates than any zone needs" do
+    test "is not followed when it makes more changes than any zone has" do
       [{_name, berlin} | _known] = @known
-      refute zone(List.flatten(List.duplicate(berlin, 21))).readable?
+      refute zone(List.flatten(List.duplicate(berlin, 31))).readable?
 
-      dates = for n <- 1..501, do: {"DAYLIGHT", "2026#{day(n)}T020000", "+0100", "+0200", nil}
+      dates = for n <- 1..5_001, do: {"DAYLIGHT", "2026#{day(n)}T020000", "+0100", "+0200", nil}
       refute zone([{"STANDARD", "19700101T000000", "+0100", "+0100", nil} | dates]).readable?
+
+      # Rules of as many offsets, each of which could be the first in force.
+      offsets =
+        for n <- 1..60,
+            do: {"STANDARD", "20600101T030000", "+0200", "+00#{n + 9}", @european_winter}
+
+      refute zone(offsets).readable?
+    end
+
+    test "is followed by the rules of its year when it lists a pair for every year" do
+      zone =
+        zone(
+          for year <- 1970..2069,
+              {kind, start, from, to, rule} <- [
+                {"DAYLIGHT", "0325T020000", "+0100", "+0200", @european_summer},
+                {"STANDARD", "1025T030000", "+0200", "+0100", @european_winter}
+              ],
+              do: {kind, "#{year}#{start}", from, to, rule <> ";UNTIL=#{year}1231T235959Z"}
+        )
+
+      assert zone.readable?
+
+      for year <- [1975, 2006, 2026, 2060] do
+        assert offset_at(zone, NaiveDateTime.new!(year, 7, 1, 10, 0, 0)) == 7_200
+        assert offset_at(zone, NaiveDateTime.new!(year, 12, 1, 10, 0, 0)) == 3_600
+      end
+    end
+
+    # As programs built on libical export it.
+    test "is followed when it holds all that a zone went through" do
+      past =
+        for year <- 1916..1969,
+            {kind, start, from, to, rule} <- [
+              {"DAYLIGHT", "0521T020000", "+0000", "+0100", "FREQ=YEARLY;BYDAY=3SU;BYMONTH=5"},
+              {"STANDARD", "1001T030000", "+0100", "+0000", "FREQ=YEARLY;BYDAY=1SU;BYMONTH=10"}
+            ],
+            do: {kind, "#{year}#{start}", from, to, rule <> ";UNTIL=#{year}1231T235959Z"}
+
+      now = [
+        {"STANDARD", "18471201T000115", "-000115", "+0000", nil},
+        {"DAYLIGHT", "19810329T010000", "+0000", "+0100", @european_summer},
+        {"STANDARD", "19961027T020000", "+0100", "+0000", @european_winter}
+      ]
+
+      zone = zone(past ++ now)
+
+      assert zone.readable?
+      assert offset_at(zone, ~N[2026-07-01 10:00:00]) == 3_600
+      assert offset_at(zone, ~N[2026-12-01 10:00:00]) == 0
     end
 
     test "is followed for the first zones of a document alone" do
@@ -215,6 +277,9 @@ defmodule Tymeslot.Integrations.Calendar.VTimezoneTest do
     zone = zone(berlin)
     assert %DateTime{} = VTimezone.to_utc(zone, ~N[9999-12-31 10:00:00])
   end
+
+  defp offset_at(zone, wall),
+    do: NaiveDateTime.diff(wall, DateTime.to_naive(VTimezone.to_utc(zone, wall)))
 
   defp day(n), do: ~D[2026-01-01] |> Date.add(rem(n, 300)) |> Calendar.strftime("%m%d")
 
