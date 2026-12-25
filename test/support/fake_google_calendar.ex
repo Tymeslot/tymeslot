@@ -16,9 +16,11 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
 
   import Mox
   import Tymeslot.ConfigTestHelpers
+  import Tymeslot.Factory
 
   alias Tymeslot.Integrations.Calendar.Google.CalendarAPI
   alias Tymeslot.Integrations.Calendar.Runtime.Operations
+  alias Tymeslot.Security.Encryption
 
   @booking_calendar "host@example.com"
   @other_calendar "projects@group.calendar.google.com"
@@ -67,6 +69,28 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
     end)
 
     google
+  end
+
+  @doc """
+  A Google integration of `user` on the account, booking into its first
+  calendar. The other one is not selected, so no sync reads it.
+  """
+  @spec integration(struct()) :: struct()
+  def integration(user) do
+    insert(:calendar_integration,
+      user: user,
+      provider: "google",
+      google_sync_token: "valid-token",
+      oauth_scope: "https://www.googleapis.com/auth/calendar",
+      access_token_encrypted: Encryption.encrypt("google-access-token"),
+      refresh_token_encrypted: Encryption.encrypt("google-refresh-token"),
+      token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
+      default_booking_calendar_id: @booking_calendar,
+      calendar_list: [
+        %{"id" => @booking_calendar, "name" => "Host", "primary" => true, "selected" => true},
+        %{"id" => @other_calendar, "name" => "Projects", "selected" => false}
+      ]
+    )
   end
 
   @doc "Adds a calendar a colleague shares with the account, which it can write to."

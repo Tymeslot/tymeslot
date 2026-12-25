@@ -105,8 +105,10 @@ defmodule Tymeslot.Integrations.Calendar.SyncReconciliation do
         do: Profiles.get_user_timezone(integration.user_id)
 
     for cal_event <- calendar_events,
-        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)),
-        do: fun.(meeting, cal_event, host_zone)
+        meeting <- List.wrap(booking_meeting(cal_event, meetings_by_identifier)) do
+      ExternalCalendar.withdraw_missing_notice(meeting, cal_event.provider_calendar_id)
+      fun.(meeting, cal_event, host_zone)
+    end
 
     :ok
   end

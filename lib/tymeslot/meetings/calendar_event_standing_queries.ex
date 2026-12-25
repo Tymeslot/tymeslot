@@ -1,0 +1,104 @@
+defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
+  @moduledoc """
+  Queries for what is known of the calendar event a meeting carries: that
+  Tymeslot deleted it, that it has been seen to stand, and that the host has
+  been told it is gone.
+
+  Each is recorded as the identifier of the event it is about, so it says
+  nothing of the next one the meeting is given
+  (`Tymeslot.Meetings.CalendarEventMapping`).
+  """
+
+  import Ecto.Query, warn: false
+
+  alias Tymeslot.Meetings.MeetingSchema, as: Meeting
+  alias Tymeslot.Repo
+
+  @doc """
+  Sets the identifier of the event Tymeslot deleted for the meeting, while the
+  meeting still carries the event it was read with.
+  """
+  @spec put_deleted(Meeting.t(), String.t() | nil) :: :ok
+  def put_deleted(%Meeting{} = meeting, identifier),
+    do: update_as_read(meeting, deleted_calendar_event_id: identifier)
+
+  @doc """
+  Records that the event `identifier` names, the meeting's own, stands in its
+  calendar, while the meeting still carries the event it was read with.
+  """
+  @spec put_seen(Meeting.t(), String.t() | nil) :: :ok
+  def put_seen(%Meeting{} = meeting, identifier) do
+    update_as_read(meeting,
+      seen_calendar_event_id: identifier,
+      deleted_calendar_event_id: nil,
+      missing_event_notice: nil
+    )
+  end
+
+  defp update_as_read(meeting, changes) do
+    Meeting
+    |> where([m], m.id == ^meeting.id)
+    |> where(
+      [m],
+      fragment("? IS NOT DISTINCT FROM ?", m.provider_event_id, ^meeting.provider_event_id)
+    )
+    |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_uid, ^meeting.calendar_uid))
+    |> Repo.update_all(set: changes)
+
+    :ok
+  end
+
+  @doc """
+  `put_seen/2` for the meetings of the integration that were taken to have no
+  event, deleted or missing, and carry one of `identifiers`.
+  """
+  @spec put_seen_again(integer(), [String.t()]) :: :ok
+  def put_seen_again(calendar_integration_id, identifiers) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where(
+      [m],
+      not is_nil(m.deleted_calendar_event_id) or not is_nil(m.missing_event_notice)
+    )
+    |> where(
+      [m],
+      fragment("COALESCE(NULLIF(?, ''), ?)", m.provider_event_id, m.calendar_uid) in ^identifiers
+    )
+    |> update([m],
+      set: [
+        seen_calendar_event_id:
+          fragment("COALESCE(NULLIF(?, ''), ?)", m.provider_event_id, m.calendar_uid),
+        deleted_calendar_event_id: nil,
+        missing_event_notice: nil
+      ]
+    )
+    |> Repo.update_all([])
+
+    :ok
+  end
+
+  @doc """
+  Records `notice` as what the meeting's host is told is missing. `false` when
+  it was recorded already, so of two callers only one tells the host.
+  """
+  @spec claim_missing_notice(Meeting.t(), String.t()) :: boolean()
+  def claim_missing_notice(%Meeting{id: id}, notice) do
+    {count, _rows} =
+      Meeting
+      |> where([m], m.id == ^id)
+      |> where([m], fragment("? IS DISTINCT FROM ?", m.missing_event_notice, ^notice))
+      |> Repo.update_all(set: [missing_event_notice: notice])
+
+    count == 1
+  end
+
+  @doc "Forgets what the meeting's host was told is missing."
+  @spec clear_missing_notice(Meeting.t()) :: :ok
+  def clear_missing_notice(%Meeting{id: id}) do
+    Meeting
+    |> where([m], m.id == ^id)
+    |> Repo.update_all(set: [missing_event_notice: nil])
+
+    :ok
+  end
+end

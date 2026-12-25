@@ -35,7 +35,8 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   @doc """
   Sets the meeting's `calendar_path`, while its event is still the one
   `meeting` names: a meeting Tymeslot has since written to another calendar
-  or integration keeps what that write recorded.
+  or integration keeps what that write recorded. The event has been found
+  again, so its host has not been told should it go missing from there.
   """
   @spec put_calendar_path(Meeting.t(), String.t()) :: :ok
   def put_calendar_path(%Meeting{} = meeting, calendar_path) do
@@ -44,39 +45,13 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> where([m], m.calendar_integration_id == ^meeting.calendar_integration_id)
     |> where([m], m.calendar_uid == ^meeting.calendar_uid)
     |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_path, ^meeting.calendar_path))
-    |> Repo.update_all(set: [calendar_path: calendar_path, updated_at: DateTime.utc_now(:second)])
-
-    :ok
-  end
-
-  @doc """
-  Sets the identifier of the event Tymeslot deleted for the meeting, nil for
-  none, while the meeting still carries the event it was read with.
-  """
-  @spec put_deleted_event(Meeting.t(), String.t() | nil) :: :ok
-  def put_deleted_event(%Meeting{} = meeting, identifier) do
-    Meeting
-    |> where([m], m.id == ^meeting.id)
-    |> where(
-      [m],
-      fragment("? IS NOT DISTINCT FROM ?", m.provider_event_id, ^meeting.provider_event_id)
+    |> Repo.update_all(
+      set: [
+        calendar_path: calendar_path,
+        missing_event_notice: nil,
+        updated_at: DateTime.utc_now(:second)
+      ]
     )
-    |> where([m], fragment("? IS NOT DISTINCT FROM ?", m.calendar_uid, ^meeting.calendar_uid))
-    |> Repo.update_all(set: [deleted_calendar_event_id: identifier])
-
-    :ok
-  end
-
-  @doc """
-  Clears what `put_deleted_event/2` recorded for the meetings of the integration
-  whose deleted event is one of `identifiers`.
-  """
-  @spec clear_deleted_events(integer(), [String.t()]) :: :ok
-  def clear_deleted_events(calendar_integration_id, identifiers) do
-    Meeting
-    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
-    |> where([m], m.deleted_calendar_event_id in ^identifiers)
-    |> Repo.update_all(set: [deleted_calendar_event_id: nil])
 
     :ok
   end
@@ -84,8 +59,9 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
   @doc """
   Points the meeting at `event_id` in the calendar `calendar_path`, the event
   the provider gave a new id when the host moved it there, while the meeting
-  still names the event it was read with. A room that is the booking's own
-  event (`Tymeslot.Integrations.Video.EventRoom`) follows it.
+  still names the event it was read with. The event was found there, so it is
+  the one seen to stand (`CalendarEventMapping.seen?/1`). A room that is the
+  booking's own event (`Tymeslot.Integrations.Video.EventRoom`) follows it.
   """
   @spec put_moved_event(Meeting.t(), String.t(), String.t() | nil) :: :ok
   def put_moved_event(%Meeting{} = meeting, event_id, calendar_path) do
@@ -99,6 +75,8 @@ defmodule Tymeslot.Meetings.MeetingCalendarQueries do
     |> update([m],
       set: [
         provider_event_id: ^event_id,
+        seen_calendar_event_id: ^event_id,
+        missing_event_notice: nil,
         calendar_path: ^(calendar_path || meeting.calendar_path),
         video_room_id:
           fragment(

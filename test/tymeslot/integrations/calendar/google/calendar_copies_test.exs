@@ -494,6 +494,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CalendarCopiesTest do
         calendar_integration_id: integration.id,
         calendar_path: calendar_path,
         provider_event_id: "planning",
+        seen_calendar_event_id: "planning",
         calendar_uid: @uid,
         status: :confirmed,
         start_time: DateTime.truncate(start_at(), :second),

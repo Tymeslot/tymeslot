@@ -147,6 +147,8 @@ defmodule Tymeslot.Emails.EmailScheduler.CalendarScheduler do
   host twice: for five minutes when the event was changed, as it may well be
   changed again, and for a week when it is gone. Its loss can be reported by
   several feeds, and each report be looked into for days before it is given up.
+  That an event stays gone for longer is no news either, which the meeting
+  remembers (`Tymeslot.Meetings.ExternalCalendar.notify_event_missing/1`).
   """
   @spec schedule_external_booking_change(term(), :deleted | :modified) :: :ok | {:error, term()}
   def schedule_external_booking_change(meeting_id, discrepancy)

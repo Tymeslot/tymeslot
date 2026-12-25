@@ -24,10 +24,12 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Jobs
   alias Tymeslot.Meetings.CalendarEventMapping
+  alias Tymeslot.Meetings.CalendarEventStandingQueries
   alias Tymeslot.Meetings.MeetingCalendarQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema, as: Meeting
   alias Tymeslot.Meetings.MeetingState
+  alias Tymeslot.Utils.UriUtils
   alias Tymeslot.Validation.Constraints
   alias Tymeslot.Workers.CalendarEventWorker
   alias Tymeslot.Workers.VideoSyncWorker
@@ -86,21 +88,41 @@ defmodule Tymeslot.Meetings.ExternalCalendarChanges do
   deleted or moved: only the host can say whether the meeting is off.
 
   The meeting is read again first, since the lookups take time: one
-  cancelled, over, or awaiting a new time by now needs no notice. Nothing is
-  written to it. One event may be reported missing more than once; the
-  scheduler sends one email for all of them. A notice that cannot be scheduled
-  is logged there and changes nothing for the caller, so this always answers
-  `:ok`.
+  cancelled, over, or awaiting a new time by now needs no notice. One event
+  may be reported missing on every sync for as long as the booking stands, so
+  what the host was told is kept on the meeting
+  (`CalendarEventMapping.missing_notice/1`) and not told again while nothing
+  has changed. A notice that cannot be scheduled is left for the next report
+  and changes nothing for the caller, so this always answers `:ok`.
   """
   @spec notify_event_missing(Meeting.t()) :: :ok
   def notify_event_missing(%Meeting{id: meeting_id}) do
     with {:ok, meeting} <- MeetingQueries.get_meeting(meeting_id),
          true <- MeetingState.expects_calendar_event?(meeting),
-         false <- slot_elapsed?(meeting) do
-      notify_host(meeting, :deleted)
+         false <- slot_elapsed?(meeting),
+         notice = CalendarEventMapping.missing_notice(meeting),
+         true <- CalendarEventStandingQueries.claim_missing_notice(meeting, notice),
+         {:error, _reason} <-
+           EmailScheduler.schedule_external_booking_change(meeting.id, :deleted) do
+      CalendarEventStandingQueries.clear_missing_notice(meeting)
     else
-      _gone_over_or_expecting_no_event -> :ok
+      _told_or_nothing_to_tell -> :ok
     end
+  end
+
+  @doc """
+  Forgets that the host was told `meeting`'s event is missing, now that a sync
+  has read it from `provider_calendar_id`, so that they are told should it go
+  again. Read from another calendar than the booking's, it may be a guest's
+  copy, and says nothing.
+  """
+  @spec withdraw_missing_notice(Meeting.t(), String.t() | nil) :: :ok
+  def withdraw_missing_notice(%Meeting{missing_event_notice: nil}, _provider_calendar_id), do: :ok
+
+  def withdraw_missing_notice(meeting, provider_calendar_id) do
+    if UriUtils.uri_safe_match?(meeting.calendar_path, provider_calendar_id),
+      do: CalendarEventStandingQueries.clear_missing_notice(meeting),
+      else: :ok
   end
 
   @doc """

@@ -16,6 +16,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
       and only what it finds cancels the booking.
     * Without an answer, the booking is left to the next sync.
 
+  ## An event met for the first time
+
+  Of an event nothing has seen to stand (`CalendarEventMapping.seen?/1`: neither
+  written by Tymeslot since that is recorded, nor found by an earlier run),
+  what differs from the booking may have changed long ago. Found, its times are
+  therefore accepted as they are, as those of a calendar read for the first
+  time are, and later changes measured against them. Missing, it cancels
+  nothing: its host is told, once, and no further check is queued
+  (`Google.MissingBookings`).
+
   ## How much is asked
 
   An event a listing of this run returned, filed under the booking's own
@@ -36,6 +46,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
   alias Tymeslot.Integrations.Calendar.Google.MissingBookings
   alias Tymeslot.Integrations.Calendar.ProviderCalendarLabelQueries
   alias Tymeslot.Integrations.Calendar.Shared.CancellationCheck
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Workers.CheckGoogleBookingWorker
 
@@ -62,7 +73,16 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
         do: ask(integration, meeting, found),
         else: {:halt, found}
     end)
-    |> then(&MissingBookings.reconcile_times(integration, &1))
+    |> take_in(integration)
+  end
+
+  defp take_in(found, integration) do
+    {seen, first_met} =
+      Enum.split_with(found, fn {meeting, _read} -> CalendarEventMapping.seen?(meeting) end)
+
+    MissingBookings.reconcile_times(integration, Enum.map(seen, &elem(&1, 1)))
+    MissingBookings.accept_times(integration, Enum.map(first_met, &elem(&1, 1)))
+    Enum.each(found, fn {meeting, _read} -> CalendarEventMapping.record_standing(meeting) end)
   end
 
   defp bookings(integration) do
@@ -86,14 +106,19 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
     listed =
       ProviderCalendarLabelQueries.written_since(integration.id, event_ids, run_started_at)
 
-    Enum.reject(meetings, fn meeting ->
-      own_calendar = MissingBookings.calendar_of(meeting)
+    {standing, others} =
+      Enum.split_with(meetings, fn meeting ->
+        own_calendar = MissingBookings.calendar_of(meeting)
 
-      Enum.any?(
-        CalendarCopies.labels(integration, own_calendar),
-        &MapSet.member?(listed, {meeting.provider_event_id, &1})
-      )
-    end)
+        Enum.any?(
+          CalendarCopies.labels(integration, own_calendar),
+          &MapSet.member?(listed, {meeting.provider_event_id, &1})
+        )
+      end)
+
+    # The listing has reconciled their times.
+    Enum.each(standing, &CalendarEventMapping.record_standing/1)
+    others
   end
 
   defp ask(integration, meeting, found) do
@@ -102,7 +127,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
 
     case BookedEvent.in_calendar(integration, calendar_id, meeting.provider_event_id) do
       {:ok, event} ->
-        {:cont, [{event, calendar_id, read_at} | found]}
+        {:cont, [{meeting, {event, calendar_id, read_at}} | found]}
 
       {:error, :not_found} ->
         queue_check(integration, meeting)
@@ -119,7 +144,14 @@ defmodule Tymeslot.Integrations.Calendar.Google.BookingsElsewhere do
     end
   end
 
+  # Its host knows, and a check could do no more.
   defp queue_check(integration, meeting) do
+    if CalendarEventMapping.seen?(meeting) or not CalendarEventMapping.missing_told?(meeting),
+      do: insert_check(integration, meeting),
+      else: :ok
+  end
+
+  defp insert_check(integration, meeting) do
     case CheckGoogleBookingWorker.enqueue_unless_recent(integration.id, meeting) do
       :ok ->
         :ok

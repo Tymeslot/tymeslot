@@ -10,6 +10,9 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
   `@give_up_after_hours` old the next failed lookup is its last, and the
   booking stands, its host told that the event is gone.
 
+  Only an event known to have stood is taken for deleted
+  (`CalendarEventMapping.seen?/1`); of any other the host is told instead.
+
   A booking given another event or calendar since it was queued is left alone:
   what was missing is no longer its event.
   """

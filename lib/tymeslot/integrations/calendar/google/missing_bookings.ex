@@ -10,7 +10,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
     * An event that stands in the booking's own calendar was not the one
       reported, and the booking is left alone.
     * One found in another calendar was moved there, and the booking follows it.
-    * One that no calendar has was deleted, and the booking is cancelled.
+    * One that no calendar has was deleted, and the booking is cancelled, if
+      the event is known to have stood: the delta has just reported it gone
+      from there, Tymeslot wrote it, or a sync has seen it
+      (`CalendarEventMapping.seen?/1`). Any other may have been deleted long
+      ago, with its host and guest agreed on it. The booking stands, and its
+      host is told once.
 
   A calendar the account no longer reaches, one a colleague has stopped sharing
   say, answers as if it had no event. So an event is only taken for deleted
@@ -106,6 +111,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   end
 
   @doc """
+  Records of `meeting` that its event stood until `calendar_id`, whose report
+  is to be looked into later, said that it is gone, if that is the calendar the
+  booking is in.
+  """
+  @spec record_reported(CalendarIntegrationSchema.t(), MeetingSchema.t(), String.t()) :: :ok
+  def record_reported(integration, meeting, calendar_id) do
+    if reported_by?(integration, calendar_of(meeting), calendar_id),
+      do: CalendarEventMapping.record_standing(meeting),
+      else: :ok
+  end
+
+  @doc """
   The calendar `meeting` is booked into. One that names none was written to the
   account's default one.
   """
@@ -131,18 +148,18 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
   defp search(integration, meeting, calendars, opts) do
     own_calendar = calendar_of(meeting)
     asked = Enum.reject([own_calendar, opts[:reported_by]], &is_nil/1)
+    reported? = reported_by?(integration, own_calendar, opts[:reported_by])
+    known? = reported? or CalendarEventMapping.seen?(meeting)
     read_at = DateTime.utc_now(:microsecond)
 
     with {:ok, listed} <- calendars,
          {:error, :not_found} <-
            BookedEvent.elsewhere(integration, listed, event_id(meeting), asked),
-         true <-
-           reported_by?(integration, own_calendar, opts[:reported_by]) or
-             WritableCalendars.any_named?(listed, own_calendar) do
-      :gone
+         true <- reported? or WritableCalendars.any_named?(listed, own_calendar) do
+      if known?, do: :gone, else: never_seen(integration, meeting)
     else
       {:ok, {event, calendar_id}} ->
-        follow(integration, meeting, {event, calendar_id, read_at})
+        follow(integration, meeting, {event, calendar_id, read_at}, known?)
         :stands
 
       unproven ->
@@ -154,9 +171,20 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
     end
   end
 
+  defp never_seen(integration, meeting) do
+    Logger.info("A booking's Google event was gone when first looked for; leaving it booked",
+      calendar_integration_id: integration.id,
+      meeting_id: meeting.id
+    )
+
+    ExternalCalendar.notify_event_missing(meeting)
+    :stands
+  end
+
   # The calendar moved into may not be synced, so a change of time made along
-  # with the move is reconciled here.
-  defp follow(integration, meeting, {event, calendar_id, _read_at} = read) do
+  # with the move is reconciled here, and one made at an unknown time before
+  # accepted.
+  defp follow(integration, meeting, {event, calendar_id, _read_at} = read, known?) do
     :ok = ExternalCalendar.record_moved_event(meeting, event["id"], calendar_id)
 
     Logger.info("A booking's Google event is in another calendar; keeping the booking",
@@ -164,29 +192,39 @@ defmodule Tymeslot.Integrations.Calendar.Google.MissingBookings do
       meeting_id: meeting.id
     )
 
-    reconcile_times(integration, [read])
+    if known?, do: reconcile_times(integration, [read]), else: accept_times(integration, [read])
   end
 
-  @doc """
-  Reconciles the bookings with the times of their events, each given with the
-  calendar it was read from and when that read began: a time Tymeslot has
-  written to the event since is not in it (`ExternalCalendarChanges.apply_change/5`).
+  @typedoc """
+  An event with the calendar it was read from and when that read began: a time
+  Tymeslot has written to the event since is not in it.
   """
-  @spec reconcile_times(CalendarIntegrationSchema.t(), [{map(), String.t(), DateTime.t()}]) :: :ok
-  def reconcile_times(integration, reads) do
-    normalised =
-      Enum.flat_map(reads, fn {event, calendar_id, read_at} ->
-        {:ok, normalised} =
-          EventNormaliser.normalise_events([event], %{
-            calendar_integration_id: integration.id,
-            provider_calendar_id: calendar_id,
-            synced_at: read_at
-          })
+  @type read :: {map(), String.t(), DateTime.t()}
 
-        normalised
-      end)
+  @doc "Reconciles the bookings with the times of their events."
+  @spec reconcile_times(CalendarIntegrationSchema.t(), [read()]) :: :ok
+  def reconcile_times(integration, reads),
+    do: Sync.post_commit_reconciliation(integration, normalise(integration, reads))
 
-    Sync.post_commit_reconciliation(integration, normalised)
+  @doc """
+  Takes the times of events met for the first time as the ones later changes
+  are measured against (`Sync.accept_calendar_timing/2`).
+  """
+  @spec accept_times(CalendarIntegrationSchema.t(), [read()]) :: :ok
+  def accept_times(integration, reads),
+    do: Sync.accept_calendar_timing(integration, normalise(integration, reads))
+
+  defp normalise(integration, reads) do
+    Enum.flat_map(reads, fn {event, calendar_id, read_at} ->
+      {:ok, normalised} =
+        EventNormaliser.normalise_events([event], %{
+          calendar_integration_id: integration.id,
+          provider_calendar_id: calendar_id,
+          synced_at: read_at
+        })
+
+      normalised
+    end)
   end
 
   defp unsettled(integration, meeting, failure, calendars, opts, tell_host) do

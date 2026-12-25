@@ -16,6 +16,7 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   alias Tymeslot.Meetings.{
     BusyPeriods,
     CalendarEventLink,
+    CalendarEventStandingQueries,
     ExternalCalendarChanges,
     MeetingCalendarQueries
   }
@@ -56,9 +57,15 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   @doc """
   Tells the host, by email, that a meeting's event is gone from their calendar
   while the booking stands, for a sync that could not learn whether the event
-  was deleted or moved. The meeting itself is not changed.
+  was deleted or moved. Told once, for as long as nothing has changed.
   """
   defdelegate notify_event_missing(meeting), to: ExternalCalendarChanges
+
+  @doc """
+  Forgets that notice for a meeting whose event a sync has read from the
+  calendar `provider_calendar_id`, when that is the one the booking is in.
+  """
+  defdelegate withdraw_missing_notice(meeting, provider_calendar_id), to: ExternalCalendarChanges
 
   @doc """
   Moves a meeting's end to the one the host gave its provider event, when the
@@ -99,11 +106,11 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
 
   @doc """
   Records that the event one of `identifiers` names was written to its calendar,
-  so that a meeting whose event Tymeslot had deleted counts it as standing.
+  so that a meeting whose event was deleted or missing counts it as standing.
   """
   defdelegate record_event_standing(calendar_integration_id, identifiers),
-    to: MeetingCalendarQueries,
-    as: :clear_deleted_events
+    to: CalendarEventStandingQueries,
+    as: :put_seen_again
 
   @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing

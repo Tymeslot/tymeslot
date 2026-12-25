@@ -102,6 +102,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
           provider_event_id: String.t() | nil,
           provider_event_ical_uid: String.t() | nil,
           deleted_calendar_event_id: String.t() | nil,
+          seen_calendar_event_id: String.t() | nil,
+          missing_event_notice: String.t() | nil,
           ical_sequence: integer(),
           last_notified_state: map(),
           notified_end_time: DateTime.t() | nil,
@@ -351,6 +353,13 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     # The identifier of the event Tymeslot itself deleted, while the meeting
     # still carries it (`CalendarEventMapping.deleted?/1`).
     field(:deleted_calendar_event_id, :string)
+    # The identifier of the event known to have stood in the calendar, while
+    # the meeting still carries it (`CalendarEventMapping.seen?/1`). nil on a
+    # meeting whose event nothing has looked at since this was kept.
+    field(:seen_calendar_event_id, :string)
+    # What the host was last told is missing
+    # (`CalendarEventMapping.missing_notice/1`).
+    field(:missing_event_notice, :string)
     # When the job creating the calendar event was last set off, its video
     # job with it; written by `Bookings.CalendarJobs.schedule_job/2`. nil on a
     # meeting whose event is not created by a job.
@@ -507,6 +516,8 @@ defmodule Tymeslot.Meetings.MeetingSchema do
     :provider_event_id,
     :provider_event_ical_uid,
     :deleted_calendar_event_id,
+    :seen_calendar_event_id,
+    :missing_event_notice,
     :ical_sequence,
     :last_notified_state,
     :custom_fields_snapshot,

@@ -15,7 +15,7 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.Events, as: CalendarEvents
-  alias Tymeslot.Meetings.MeetingCalendarQueries
+  alias Tymeslot.Meetings.CalendarEventStandingQueries
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   require Logger
@@ -57,12 +57,45 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
   @doc "Records that Tymeslot has deleted the event `meeting` carries (`deleted?/1`)."
   @spec record_deleted(MeetingSchema.t()) :: :ok
   def record_deleted(meeting),
-    do: MeetingCalendarQueries.put_deleted_event(meeting, event_identifier(meeting))
+    do: CalendarEventStandingQueries.put_deleted(meeting, event_identifier(meeting))
 
-  @doc "Takes that back for a meeting whose event has been written to after all."
+  @doc """
+  Whether the event the meeting carries is known to have stood in its calendar:
+  Tymeslot wrote it, or a sync found it there. Of any other, one that is
+  missing may have been so for as long as the booking exists, which is no news
+  to act on.
+  """
+  @spec seen?(MeetingSchema.t()) :: boolean()
+  def seen?(%{seen_calendar_event_id: nil}), do: false
+  def seen?(%{seen_calendar_event_id: id} = meeting), do: event_identifier(meeting) == id
+
+  @doc """
+  Records that the event `meeting` carries stands, written to or found there
+  (`seen?/1`), which takes back that it was deleted (`deleted?/1`) or that the
+  host was told it is missing (`missing_notice/1`).
+  """
   @spec record_standing(MeetingSchema.t()) :: :ok
-  def record_standing(%{deleted_calendar_event_id: nil}), do: :ok
-  def record_standing(meeting), do: MeetingCalendarQueries.put_deleted_event(meeting, nil)
+  def record_standing(%{deleted_calendar_event_id: nil, missing_event_notice: nil} = meeting),
+    do: if(seen?(meeting), do: :ok, else: put_seen(meeting))
+
+  def record_standing(meeting), do: put_seen(meeting)
+
+  defp put_seen(meeting),
+    do: CalendarEventStandingQueries.put_seen(meeting, event_identifier(meeting))
+
+  @doc """
+  What a host told that the meeting's event is missing was told: which event,
+  and for which time. The same again is no news to them; a booking moved since,
+  or given another event, is.
+  """
+  @spec missing_notice(MeetingSchema.t()) :: String.t()
+  def missing_notice(meeting),
+    do: "#{event_identifier(meeting)}@#{DateTime.to_unix(meeting.start_time)}"
+
+  @doc "Whether the host has been told that the meeting's event is missing, as it stands."
+  @spec missing_told?(MeetingSchema.t()) :: boolean()
+  def missing_told?(%{missing_event_notice: nil}), do: false
+  def missing_told?(meeting), do: meeting.missing_event_notice == missing_notice(meeting)
 
   @doc """
   Puts the key naming this create of the meeting's event into `event_data`,
@@ -223,7 +256,9 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
       Map.merge(attrs, %{
         calendar_uid: uid,
         provider_event_ical_uid: nil,
-        deleted_calendar_event_id: nil
+        seen_calendar_event_id: uid,
+        deleted_calendar_event_id: nil,
+        missing_event_notice: nil
       })
 
   defp put_provider_mapping(attrs, %CreatedEvent{provider_event_id: id} = created)
@@ -232,7 +267,9 @@ defmodule Tymeslot.Meetings.CalendarEventMapping do
          Map.merge(attrs, %{
            provider_event_id: id,
            provider_event_ical_uid: created.ical_uid,
-           deleted_calendar_event_id: nil
+           seen_calendar_event_id: id,
+           deleted_calendar_event_id: nil,
+           missing_event_notice: nil
          })
 
   defp put_provider_mapping(attrs, %CreatedEvent{}), do: attrs

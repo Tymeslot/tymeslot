@@ -34,7 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.MissingBookings do
   guest's copy is left, the host is emailed that the event is gone, to cancel
   the booking if the meeting is off. Two reports of one event, a notification
   and a delta say, are two checks, but one email
-  (`EmailScheduler.schedule_external_booking_change/2`).
+  (`ExternalCalendar.notify_event_missing/1`).
   """
 
   require Logger

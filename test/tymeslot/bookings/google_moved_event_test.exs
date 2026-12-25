@@ -26,7 +26,6 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Repo
-  alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeGoogleCalendar
   alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
@@ -43,22 +42,7 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
 
     %{user: user} = create_always_bookable_profile()
 
-    # The other calendar is not selected, so no sync reads it.
-    integration =
-      insert(:calendar_integration,
-        user: user,
-        provider: "google",
-        google_sync_token: "valid-token",
-        oauth_scope: "https://www.googleapis.com/auth/calendar",
-        access_token_encrypted: Encryption.encrypt("google-access-token"),
-        refresh_token_encrypted: Encryption.encrypt("google-refresh-token"),
-        token_expires_at: DateTime.add(DateTime.utc_now(), 3600, :second),
-        default_booking_calendar_id: booking_calendar,
-        calendar_list: [
-          %{"id" => booking_calendar, "name" => "Host", "primary" => true, "selected" => true},
-          %{"id" => other_calendar, "name" => "Projects", "selected" => false}
-        ]
-      )
+    integration = FakeGoogleCalendar.integration(user)
 
     meeting =
       insert_meeting_for_user(user, %{
