@@ -32,6 +32,8 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
 
   @booking booking_uid()
   @unselected unselected()
+  # A calendar the server has and the integration does not list.
+  @made_since "/calendars/user/made-since/"
 
   setup :verify_on_exit!
 
@@ -77,6 +79,33 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
     assert_received {:deleted, ^old}
     assert_received {:deleted, ^href}
     assert_cancelled(ctx.meeting)
+  end
+
+  test "one the host moved to a calendar of their own made since is deleted there", ctx do
+    delete_while_down(ctx)
+    {href, _ical} = moved = moved_to(@made_since, ctx.meeting)
+    old = "#{path1()}#{@booking}.ics"
+
+    serve_deletes(&if(&1 == old, do: 404, else: 204), with_made_since(moved))
+    assert :ok = sync(ctx.integration)
+
+    assert_received {:deleted, ^href}
+    assert_cancelled(ctx.meeting)
+  end
+
+  test "it stands when the event is found only where it may be a colleague's copy", ctx do
+    delete_while_down(ctx)
+    {href, _ical} = moved = moved_to(@made_since, ctx.meeting)
+
+    serve_deletes(
+      404,
+      Map.put(with_made_since(moved), :owners, %{@made_since => "/principals/grace/"})
+    )
+
+    sync(ctx.integration)
+
+    refute_received {:deleted, ^href}
+    assert_kept(ctx.meeting, path1())
   end
 
   test "it stands while the server cannot say whether the event is gone", ctx do
@@ -233,6 +262,13 @@ defmodule Tymeslot.Workers.SyncCalDavCalendarWorker.QueuedDeletionTest do
       conn ->
         CalDAVAccountStub.serve(conn, account)
     end)
+  end
+
+  defp with_made_since(resource) do
+    %{
+      calendars: [path1(), path2(), @unselected, @made_since],
+      resources: %{@made_since => [resource]}
+    }
   end
 
   defp row(integration) do

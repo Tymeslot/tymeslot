@@ -40,6 +40,8 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
   @work "/calendars/host/work/"
   @projects "/calendars/host/projects/"
   @grace "/calendars/grace/personal/"
+  # Made since the account's calendars were last discovered.
+  @new "/calendars/host/new/"
 
   setup do
     TestMocks.setup_email_mocks()
@@ -123,7 +125,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     test "is tried again, and has no second event, when a calendar gives no answer", ctx do
       CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
       meeting = reschedule(ctx.meeting)
-      serve(ctx.server, %{@projects => 503})
+      serve(ctx.server, failing: %{@projects => 503})
 
       refute run(meeting, "update") == :ok
       assert [@projects <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
@@ -136,7 +138,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     test "has its event changed where it is by the sync that follows an outage", ctx do
       CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
       meeting = reschedule(ctx.meeting)
-      serve(ctx.server, %{@projects => 503})
+      serve(ctx.server, failing: %{@projects => 503})
       refute run(meeting, "update") == :ok
 
       replay_queue(meeting)
@@ -153,7 +155,7 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     test "has no second event when a calendar refuses to say, and its host is told", ctx do
       CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
       meeting = reschedule(ctx.meeting)
-      serve(ctx.server, %{@projects => 403})
+      serve(ctx.server, failing: %{@projects => 403})
 
       refute perform_job(
                CalendarEventWorker,
@@ -169,10 +171,22 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
 
     test "has its event written anew on a server that never lists its calendars", ctx do
       CalDAVServer.remove(ctx.server, ctx.href)
-      serve(ctx.server, %{discovery: 403})
+      serve(ctx.server, failing: %{discovery: 403})
 
       assert :ok = ctx.meeting |> reschedule() |> run("update")
       assert [ctx.href] == CalDAVServer.hrefs(ctx.server)
+    end
+
+    test "leaves an event found only in a calendar not listed yet, and asks the host", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @new <> "moved.ics")
+      serve(ctx.server, unlisted: [@new])
+      before = CalDAVServer.document(ctx.server, @new <> "moved.ics")
+
+      ctx.meeting |> reschedule() |> run("update")
+
+      assert [@new <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+      assert CalDAVServer.document(ctx.server, @new <> "moved.ics") == before
+      assert_enqueued(worker: EmailWorker, args: %{"meeting_id" => ctx.meeting.id})
     end
 
     # It may be Grace's own copy, imported from an invitation.
@@ -242,23 +256,75 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     test "leaves a colleague's copy of an event its host deleted", ctx do
       CalDAVServer.move(ctx.server, ctx.href, @grace <> "copy.ics")
 
-      assert :ok = run(ctx.meeting, "delete")
+      run(ctx.meeting, "delete")
       assert [@grace <> "copy.ics"] = CalDAVServer.hrefs(ctx.server)
       refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+      assert_host_told(ctx.meeting)
+    end
+
+    test "has its event deleted from a calendar of the host's own not listed yet", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @new <> "moved.ics")
+      serve(ctx.server, unlisted: [@new])
+
+      assert :ok = run(ctx.meeting, "delete")
+      assert CalDAVServer.hrefs(ctx.server) == []
+      assert CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    # Nextcloud and sabre/dav list one that somebody shares with the account among
+    # its own.
+    for {whose, account} <- [
+          {"a colleague's", [owners: %{@new => "/principals/grace/"}]},
+          {"shared with the host", [shared: [@new]]},
+          {"nobody's known", [owners: %{@new => nil}]},
+          {"one the server will not say the owner of", [failing: %{{:owner, @new} => 403}]}
+        ] do
+      test "leaves an event in a calendar not listed that is #{whose}, and tells the host", ctx do
+        CalDAVServer.move(ctx.server, ctx.href, @new <> "copy.ics")
+        serve(ctx.server, [unlisted: [@new]] ++ unquote(Macro.escape(account)))
+
+        run(ctx.meeting, "delete")
+        assert [@new <> "copy.ics"] = CalDAVServer.hrefs(ctx.server)
+        refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+        assert_host_told(ctx.meeting)
+      end
+    end
+
+    test "leaves an event in a listed calendar that somebody shares with the host", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @projects <> "copy.ics")
+      serve(ctx.server, owners: %{@projects => "/principals/grace/"})
+
+      run(ctx.meeting, "delete")
+      assert [@projects <> "copy.ics"] = CalDAVServer.hrefs(ctx.server)
+      assert_host_told(ctx.meeting)
+    end
+
+    test "is tried again while the server does not say whose the calendar is", ctx do
+      CalDAVServer.move(ctx.server, ctx.href, @new <> "moved.ics")
+      serve(ctx.server, unlisted: [@new], failing: %{{:owner, @new} => 503})
+      refute run(ctx.meeting, "delete") == :ok
+      assert [@new <> "moved.ics"] = CalDAVServer.hrefs(ctx.server)
+      refute_enqueued(worker: EmailWorker)
+
+      serve(ctx.server, unlisted: [@new])
+      assert :ok = run(ctx.meeting, "delete")
+      assert CalDAVServer.hrefs(ctx.server) == []
     end
 
     # Nobody is to be told that an event already gone could not be deleted.
     test "is done with when its event is gone, though a calendar refuses to say", ctx do
       CalDAVServer.remove(ctx.server, ctx.href)
-      serve(ctx.server, %{@projects => 403})
+      serve(ctx.server, failing: %{@projects => 403})
 
       assert :ok = run(ctx.meeting, "delete")
       refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+      refute_enqueued(worker: EmailWorker)
     end
 
     test "is tried again when a calendar gives no answer", ctx do
       CalDAVServer.move(ctx.server, ctx.href, @projects <> "moved.ics")
-      serve(ctx.server, %{@projects => 503})
+      serve(ctx.server, failing: %{@projects => 503})
       refute run(ctx.meeting, "delete") == :ok
 
       serve(ctx.server)
@@ -267,20 +333,32 @@ defmodule Tymeslot.Bookings.CaldavMovedEventTest do
     end
   end
 
-  # Answers the searches from what the server holds at the time.
-  defp serve(server, failing \\ %{}) do
+  # Answers the searches from what the server holds at the time. `unlisted` are
+  # calendars the server has and the integration does not list; the rest goes to
+  # the account (`CalDAVAccountStub`).
+  defp serve(server, account \\ []) do
+    {unlisted, account} = Keyword.pop(account, :unlisted, [])
+
     stub(HTTPClientMock, :request, fn method, url, body, _headers, _opts ->
-      CalDAVAccountStub.answer(
-        %{
-          calendars: [@work, @projects, @grace],
-          resources: CalDAVServer.by_collection(server),
-          failing: failing
-        },
-        method,
-        url,
-        body
-      )
+      account
+      |> Map.new()
+      |> Map.merge(%{
+        calendars: [@work, @projects, @grace] ++ unlisted,
+        resources: CalDAVServer.by_collection(server)
+      })
+      |> CalDAVAccountStub.answer(method, url, body)
     end)
+  end
+
+  defp assert_host_told(meeting) do
+    assert_enqueued(
+      worker: EmailWorker,
+      args: %{
+        "meeting_id" => meeting.id,
+        "change" => "delete",
+        "error_reason" => "event_calendar_not_ours"
+      }
+    )
   end
 
   # The start of every sync.

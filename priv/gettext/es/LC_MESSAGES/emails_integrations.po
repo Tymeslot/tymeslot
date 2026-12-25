@@ -802,3 +802,8 @@ msgstr "Tymeslot no encontró las videollamadas de estas reservas en la cuenta d
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
 msgstr "El evento ya no está donde Tymeslot lo agregó. Puede que esté en otro de tus calendarios, pero no se pudo buscar en todos, así que Tymeslot no cambió nada en ellos."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
+msgstr "El evento ya no está donde Tymeslot lo agregó. Se encontró una copia en un calendario que puede ser de otra persona, así que Tymeslot la dejó ahí. Elimínala solo si ese calendario es tuyo."

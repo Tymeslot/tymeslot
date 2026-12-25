@@ -9,10 +9,12 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookedEvent do
   imported invitation carries the same UID. Only one in a calendar of the
   account's own, or of the person the booking's calendar already belonged to,
   is taken for the booking's (`own_calendar/3`), or later changes would be
-  written to somebody else's.
+  written to somebody else's. A deletion cannot be taken back, so it needs more:
+  the server's word that the calendar is the account's own (`deletable/3`).
   """
 
   alias Tymeslot.Clock
+  alias Tymeslot.Integrations.Calendar.CalDAV.CalendarOwnership
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
@@ -45,7 +47,9 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookedEvent do
   Every calendar of the account the host can write to, listed once for all the
   events looked for. The integration's own calendars are among them in case the
   server's discovery does not list one. A search stops at the first calendar
-  with the event, so other people's, which may hold a copy of it, come last.
+  with the event, so other people's, which may hold a copy of it, come last, and
+  after the account's own come those the integration does not list, which may be
+  anybody's.
   """
   @spec calendars(CalendarIntegrationSchema.t(), Client.t()) :: calendars()
   def calendars(integration, client) do
@@ -53,7 +57,14 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookedEvent do
       {:ok,
        (discovered ++ ProviderCommon.caldav_writable_paths(integration))
        |> Enum.uniq()
-       |> Enum.sort_by(&(owner_of(integration, &1) != nil))}
+       |> Enum.sort_by(&distance(integration, &1))}
+    end
+  end
+
+  defp distance(integration, path) do
+    case listed_calendar(integration, path) do
+      nil -> 1
+      listed -> if CalendarEntry.own?(listed), do: 0, else: 2
     end
   end
 
@@ -120,6 +131,30 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.BookedEvent do
     if listed != nil and
          owner_of(integration, path) in [nil, owner_of(integration, booked_path)],
        do: listed.id
+  end
+
+  @doc """
+  Whether an event found in the calendar at `path` may be deleted there: only
+  where the server says that the calendar is the account's own
+  (`CalendarOwnership`), which one listed as another person's is not.
+
+  `:unproven` leaves the event to the host. `{:error, reason}` when the server
+  may answer later.
+  """
+  @spec deletable(CalendarIntegrationSchema.t(), Client.t(), String.t()) ::
+          :ok | :unproven | {:error, term()}
+  def deletable(integration, client, path) do
+    if owner_of(integration, path) == nil,
+      do: ask_owner(client, path),
+      else: :unproven
+  end
+
+  defp ask_owner(client, path) do
+    case CalendarOwnership.ask(client, path) do
+      :own -> :ok
+      :unproven -> :unproven
+      {:error, reason} -> if passing?(reason), do: {:error, reason}, else: :unproven
+    end
   end
 
   defp listed_calendar(integration, path),

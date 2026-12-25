@@ -815,3 +815,8 @@ msgstr "Tymeslot не знайшов відеозустрічей для цих 
 #, elixir-autogen, elixir-format
 msgid "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
 msgstr "Події вже немає там, куди її додав Tymeslot. Можливо, вона в іншому з ваших календарів, але не всі вдалося перевірити, тож Tymeslot нічого в них не змінив."
+
+#: lib/tymeslot/emails/templates/calendar_sync_error.ex
+#, elixir-autogen, elixir-format
+msgid "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
+msgstr "Події вже немає там, куди її додав Tymeslot. Її копію знайдено в календарі, який може належати комусь іншому, тож Tymeslot залишив її там. Видаляйте її, лише якщо цей календар ваш."

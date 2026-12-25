@@ -141,6 +141,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncErrorTest do
         {:former_calendar_refused, "Your calendar declined to add this event."},
         {:calendar_event_not_updatable, "could not be updated"},
         {:event_search_refused, "no longer where Tymeslot added it"},
+        {:event_calendar_not_ours, "a calendar that may belong to somebody else"},
         {:booking_calendar_unavailable, "no longer in your calendar list"},
         {:login_refused, "Your calendar server refused"},
         {:access_refused, "no longer has permission to change this calendar"},

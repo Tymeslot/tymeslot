@@ -49,13 +49,20 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   @spec whereabouts(MeetingSchema.t()) ::
           :gone | {:document, CalendarEvent.t(), String.t()} | {:error, term()}
   def whereabouts(meeting) do
+    case locate(meeting) do
+      # Only a copy that may be somebody else's was found.
+      {:unclaimed, _event} -> {:error, :event_search_refused}
+      answer -> answer
+    end
+  end
+
+  defp locate(meeting) do
     # An event Tymeslot deleted itself needs no search.
     if CalendarEventMapping.deleted?(meeting) do
       :gone
     else
       case MovedEvent.locate(meeting) do
         {:error, :out_of_time} -> {:error, :timeout}
-        # Only a copy that may be somebody else's was found.
         :unknown -> {:error, :event_search_refused}
         answer -> answer
       end
@@ -69,7 +76,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
 
   A booking is cancelled only once its event is off the calendar: one the server
   has nothing for is looked for in the account's other calendars, and deleted
-  where the host moved it. A date of a package somebody has booked, or is
+  where the host moved it, unless that calendar may be another person's
+  (`MovedEvent.deletable/2`). A date of a package somebody has booked, or is
   booking, since the delete was queued is refused as it is in the calendar grid
   (`PackageDates.check_can_cancel/2`), with nothing sent.
 
@@ -114,12 +122,23 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.QueuedBooking do
   defp delete_wherever(row, meeting, client, path, opts) do
     with {:error, :not_found} <-
            delete_event(row, client, path, Keyword.put(opts, :missing, :error)),
-         {:document, event, calendar_id} <- whereabouts(meeting) do
+         %CalendarEvent{} = event <- found(meeting),
+         :ok <- MovedEvent.deletable(meeting, event) do
       moved_opts = Keyword.put(opts, :provider_event_id, event.provider_event_id)
-      delete_event(row, client, calendar_id, moved_opts)
+      delete_event(row, client, event.provider_calendar_id, moved_opts)
     else
       :gone -> :ok
+      :unproven -> {:error, :event_search_refused}
+      {:error, :out_of_time} -> {:error, :timeout}
       deleted_or_failed -> deleted_or_failed
+    end
+  end
+
+  defp found(meeting) do
+    case locate(meeting) do
+      {:document, event, _calendar_id} -> event
+      {:unclaimed, event} -> event
+      answer -> answer
     end
   end
 

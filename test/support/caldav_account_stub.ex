@@ -21,7 +21,11 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
     * `:resources`: `%{path => [{href, ical}]}`, the event resources each
       calendar holds, each as a third element with its ETag where that matters.
     * `:failing`: statuses by path, for a REPORT, or for discovery
-      (`:discovery`), that the server fails with.
+      (`:discovery`), that the server fails with. `{:owner, path}` fails the
+      question whose calendar the one at `path` is.
+    * `:owners`: by path, the principal the server names as a calendar's
+      `DAV:owner`, or nil where it names none. The account's own by default.
+    * `:shared`: the paths of the calendars somebody shares with the account.
     * `:notify`: a pid told `{:dav_report, path, uid}` of every REPORT.
     * `:on_report`: a function of no arguments, called at every REPORT.
 
@@ -56,7 +60,53 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
   end
 
   @spec answer(map(), atom(), String.t(), String.t()) :: {:ok, Req.Response.t()}
-  def answer(account, :propfind, _url, _body) do
+  def answer(account, :propfind, url, body) do
+    if body =~ "owner",
+      do: ownership(account, URI.parse(url).path),
+      else: discovery(account)
+  end
+
+  def answer(account, :report, url, body) do
+    path = URI.parse(url).path
+
+    case Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body) do
+      [_match, uid] -> search(account, path, uid)
+      nil -> account |> resources(path) |> Enum.map(&event_response/1) |> multistatus()
+    end
+  end
+
+  @principal "/principals/host/"
+
+  defp ownership(account, path) do
+    case get_in(account, [:failing, {:owner, path}]) do
+      nil ->
+        owner = account |> Map.get(:owners, %{}) |> Map.get(path, @principal)
+        multistatus([ownership_response(path, owner, path in Map.get(account, :shared, []))])
+
+      status ->
+        {:ok, %Req.Response{status: status, body: ""}}
+    end
+  end
+
+  defp ownership_response(path, owner, shared?),
+    do: """
+    <D:response>
+      <D:href>#{path}</D:href>
+      <D:propstat>
+        <D:prop>
+          <D:owner>#{if owner, do: "<D:href>#{owner}</D:href>"}</D:owner>
+          <D:current-user-principal><D:href>#{@principal}</D:href></D:current-user-principal>
+          <D:resourcetype>
+            <D:collection/><C:calendar/>
+            #{if shared?, do: ~s(<CS:shared xmlns:CS="http://calendarserver.org/ns/"/>)}
+          </D:resourcetype>
+        </D:prop>
+        <D:status>HTTP/1.1 200 OK</D:status>
+      </D:propstat>
+    </D:response>
+    """
+
+  defp discovery(account) do
     case get_in(account, [:failing, :discovery]) do
       nil ->
         read_only = Map.get(account, :read_only, [])
@@ -68,15 +118,6 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
 
       status ->
         {:ok, %Req.Response{status: status, body: ""}}
-    end
-  end
-
-  def answer(account, :report, url, body) do
-    path = URI.parse(url).path
-
-    case Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body) do
-      [_match, uid] -> search(account, path, uid)
-      nil -> account |> resources(path) |> Enum.map(&event_response/1) |> multistatus()
     end
   end
 

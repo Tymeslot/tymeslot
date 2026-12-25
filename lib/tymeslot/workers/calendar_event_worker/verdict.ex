@@ -27,12 +27,13 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
   @no_calendar "No calendar to write the event to"
   @booking_calendar_unavailable "The calendar the meeting was booked into is no longer listed"
   @former_calendar_refused "A calendar new bookings no longer go to refused the write"
+  @calendar_not_ours "The event is in a calendar that may be another person's"
 
   @doc """
   The discards that are an ordinary end of the job: the meeting is gone, a
   conflicting write was handed to the offline queue, or only the owner can fix
   the integration, by reconnecting or by bringing back the calendar the
-  booking was made in. A calendar refusing authentication is not one.
+  booking was made in, or delete an event Tymeslot has no right to. A calendar refusing authentication is not one.
   """
   @spec expected_discards() :: [String.t()]
   def expected_discards,
@@ -41,7 +42,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
       @queued_for_replay,
       @no_calendar,
       @booking_calendar_unavailable,
-      @former_calendar_refused
+      @former_calendar_refused,
+      @calendar_not_ours
     ]
 
   @doc """
@@ -82,6 +84,9 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
   # with nothing flagged: only this event is affected.
   defp settle(:former_calendar_refused, _job),
     do: {:discard, @former_calendar_refused}
+
+  # Whose calendar it is does not change with another attempt.
+  defp settle(:event_calendar_not_ours, _job), do: {:discard, @calendar_not_ours}
 
   # The provider understood the write and declined it (a 400, 409 or 422, see
   # `ApiResponse`): the same request is declined on every attempt, so retrying

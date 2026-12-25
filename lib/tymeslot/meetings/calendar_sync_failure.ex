@@ -25,12 +25,14 @@ defmodule Tymeslot.Meetings.CalendarSyncFailure do
   # through every attempt: changed there, or its sign-in is down.
   # `:access_refused` is a connection that lost its access and still waits to be
   # reconnected, and `:former_calendar_refused` a calendar the owner no longer
-  # books into refusing a write for want of access.
+  # books into refusing a write for want of access. `:event_calendar_not_ours` is
+  # an event left alone because its calendar may be another person's.
   @owner_only [
     :booking_calendar_unavailable,
     :login_refused,
     :access_refused,
-    :former_calendar_refused
+    :former_calendar_refused,
+    :event_calendar_not_ours
   ]
 
   @doc """

@@ -39,6 +39,9 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
     * `{:document, event, calendar_id}`: a CalDAV server has it in that
       calendar, as the resource `event` was read from, which need not have the
       name the booking's UID gives it;
+    * `{:unclaimed, event}`: a CalDAV server has it only in a calendar that is
+      not taken for the host's: one the integration does not list, or another
+      person's, who may have a copy of their own;
     * `:in_place`: it is where the booking has it after all;
     * `:gone`: it was deleted;
     * `:unknown`: its id is gone, and nothing can tell whether the event is,
@@ -51,6 +54,7 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
   @spec locate(MeetingSchema.t()) ::
           {:moved, String.t(), String.t()}
           | {:document, CalendarEvent.t(), String.t()}
+          | {:unclaimed, CalendarEvent.t()}
           | :in_place
           | :gone
           | :unknown
@@ -150,7 +154,7 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
                meeting.calendar_path,
                event.provider_calendar_id
              ) do
-          nil -> :unknown
+          nil -> {:unclaimed, event}
           calendar_id -> {:document, event, calendar_id}
         end
 
@@ -161,6 +165,29 @@ defmodule Tymeslot.Integrations.Calendar.MovedEvent do
         if CalDAVBookedEvent.passing?(reason),
           do: BookedEvent.search_error({:error, reason}),
           else: {:error, :event_search_refused}
+    end
+  end
+
+  @doc """
+  Whether `event`, which `locate/1` found on a CalDAV server for `meeting`, may
+  be deleted where it is (`CalDAV.BookedEvent.deletable/3`): `:unproven` when it
+  may be another person's copy, and `{:error, reason}` when the server gives no
+  answer for the moment.
+
+  Calls the server, so never to be called inside a transaction.
+  """
+  @spec deletable(MeetingSchema.t(), CalendarEvent.t()) :: :ok | :unproven | {:error, term()}
+  def deletable(%MeetingSchema{} = meeting, %CalendarEvent{provider_calendar_id: path}) do
+    case integration(meeting) do
+      nil ->
+        :unproven
+
+      integration ->
+        client = CalDAVBookedEvent.search_client(integration)
+
+        with {:error, reason} <-
+               CalDAVBookedEvent.deletable(integration, client, path),
+             do: BookedEvent.search_error({:error, reason})
     end
   end
 

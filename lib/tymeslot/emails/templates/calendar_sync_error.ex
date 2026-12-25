@@ -43,6 +43,7 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
     :former_calendar_refused,
     :calendar_event_not_updatable,
     :event_search_refused,
+    :event_calendar_not_ours,
     :booking_calendar_unavailable,
     :login_refused,
     :access_refused,
@@ -198,6 +199,13 @@ defmodule Tymeslot.Emails.Templates.CalendarSyncError do
       dgettext(
         "emails_integrations",
         "The event is no longer where Tymeslot added it. It may be in another of your calendars, but not all of them could be searched for it, so Tymeslot left them unchanged."
+      )
+
+  def describe_error(:event_calendar_not_ours),
+    do:
+      dgettext(
+        "emails_integrations",
+        "The event is no longer where Tymeslot added it. A copy was found in a calendar that may belong to somebody else, so Tymeslot left it there. Remove it only if that calendar is yours."
       )
 
   # Reached on a new booking as well as on a change, so it cannot say that

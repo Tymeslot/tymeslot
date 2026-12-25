@@ -187,7 +187,9 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
   Deletes the calendar event for the given meeting.
 
   An event the host has moved to another calendar is deleted there, and an
-  already-deleted remote event counts as deleted. Without a meeting or a
+  already-deleted remote event counts as deleted. One in a calendar that may be
+  another person's is left, and fails with `:event_calendar_not_ours`, for the
+  host to be told. Without a meeting or a
   calendar integration there is nothing to delete, and a meeting that expects
   an event again keeps it.
   """
@@ -378,6 +380,7 @@ defmodule Tymeslot.Meetings.CalendarEventSync do
         {:ok, found, address} -> delete_found(found, address ++ opts)
         :gone -> {:error, :not_found}
         :unproven -> {:error, :event_absence_unproven}
+        :not_ours -> {:error, :event_calendar_not_ours}
         {:error, _reason} = error -> error
       end
     end

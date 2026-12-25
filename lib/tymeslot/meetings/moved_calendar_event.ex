@@ -50,10 +50,18 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
   up, since the host mostly deleted the event themselves, and is not to be told
   that it could not be.
 
+  `:not_ours` when it stands in a CalDAV calendar that is not proven to be the
+  host's (`MovedEvent.deletable/2`). It may be another person's copy, so it is
+  never deleted, but it may also be the booking's, which only the host can tell.
+
   `{:error, reason}` when the search has to be made again.
   """
   @spec to_delete(MeetingSchema.t()) ::
-          {:ok, MeetingSchema.t(), keyword()} | :gone | :unproven | {:error, term()}
+          {:ok, MeetingSchema.t(), keyword()}
+          | :gone
+          | :unproven
+          | :not_ours
+          | {:error, term()}
   def to_delete(%MeetingSchema{} = meeting) do
     if CalendarEventMapping.deleted?(meeting), do: :gone, else: find_to_delete(meeting)
   end
@@ -63,8 +71,13 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
       {:moved, event_id, calendar_id} ->
         {:ok, %{meeting | provider_event_id: event_id, calendar_path: calendar_id}, []}
 
-      {:document, %{provider_event_id: href}, calendar_id} ->
-        {:ok, %{meeting | calendar_path: calendar_id}, [provider_event_id: href]}
+      {:document, event, calendar_id} ->
+        delete_document(%{meeting | calendar_path: calendar_id}, meeting, event)
+
+      # The document's href addresses it. Its calendar is not one that a write
+      # for the booking could be resolved to.
+      {:unclaimed, event} ->
+        delete_document(meeting, meeting, event)
 
       {:error, :event_search_refused} ->
         :unproven
@@ -83,11 +96,21 @@ defmodule Tymeslot.Meetings.MovedCalendarEvent do
     end
   end
 
+  defp delete_document(addressed, meeting, event) do
+    case MovedEvent.deletable(meeting, event) do
+      :ok -> {:ok, addressed, [provider_event_id: event.provider_event_id]}
+      :unproven -> :not_ours
+      {:error, :event_search_refused} -> :not_ours
+      {:error, _reason} = error -> error
+    end
+  end
+
   defp look_for(meeting) do
     case MovedEvent.locate(meeting) do
       {:moved, event_id, calendar_id} -> record(meeting, event_id, calendar_id)
       {:document, event, calendar_id} -> record_document(meeting, event, calendar_id)
       :in_place -> {:ok, meeting, %{}}
+      {:unclaimed, _event} -> with :ok <- ask_host(meeting), do: :left
       :unknown -> with :ok <- ask_host(meeting), do: :left
       answer -> answer
     end

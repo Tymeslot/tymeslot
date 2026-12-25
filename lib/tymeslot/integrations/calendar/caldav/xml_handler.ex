@@ -623,6 +623,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.XmlHandler do
 
   defp build_prop_element(:supported_report_set), do: "<d:supported-report-set/>"
   defp build_prop_element(:current_user_principal), do: "<d:current-user-principal/>"
+  defp build_prop_element(:owner), do: "<d:owner/>"
+  defp build_prop_element(:share_access), do: "<d:share-access/>"
 
   defp build_prop_element(:calendar_home_set),
     do: "<c:calendar-home-set xmlns:c=\"urn:ietf:params:xml:ns:caldav\"/>"

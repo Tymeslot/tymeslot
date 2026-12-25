@@ -51,6 +51,7 @@ defmodule Tymeslot.Integrations.Calendar.Events do
                           :booking_calendar_unavailable,
                           :former_calendar_refused,
                           :event_search_refused,
+                          :event_calendar_not_ours,
                           :rule_not_supported_by_outlook,
                           :day_missing_in_some_months
                         ] ++
