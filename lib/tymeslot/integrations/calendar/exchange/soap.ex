@@ -223,8 +223,9 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.Soap do
   def message_failure(message, code \\ nil) do
     code = code || response_code(message)
 
-    wait(message, detail_value(message, "InnerErrorResponseCode")) || wait(message, code) ||
-      {:response_code, code}
+    with nil <- wait(message, detail_value(message, "InnerErrorResponseCode")),
+         nil <- wait(message, code),
+         do: {:response_code, code}
   end
 
   defp wait(node, code) when code in @throttled_codes do

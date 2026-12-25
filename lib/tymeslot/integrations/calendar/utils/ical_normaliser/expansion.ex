@@ -331,7 +331,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   @spec series_uid(String.t()) :: String.t() | nil
   def series_uid(uid) do
     case Regex.run(@occurrence_uid, uid) do
-      [_all, series_uid] -> series_uid
+      [_all, series_uid] when is_binary(series_uid) -> series_uid
       nil -> nil
     end
   end

@@ -236,8 +236,7 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
   """
   @spec delete_stale([{integer(), String.t()}], DateTime.t()) :: non_neg_integer()
   def delete_stale(addresses, %DateTime{} = cutoff) do
-    addresses
-    |> Enum.map(fn {integration_id, address} ->
+    Enum.reduce(addresses, 0, fn {integration_id, address}, total ->
       {count, _rows} =
         cutoff
         |> unreached()
@@ -245,9 +244,8 @@ defmodule Tymeslot.Meetings.AttendeeNotifications.SeriesEntryQueries do
         |> where([e], e.series_address == ^address)
         |> Repo.delete_all()
 
-      count
+      total + count
     end)
-    |> Enum.sum()
   end
 
   defp unreached(cutoff) do

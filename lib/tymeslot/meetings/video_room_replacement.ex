@@ -150,9 +150,12 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   @spec let_go(MeetingSchema.t()) ::
           {:ok, MeetingSchema.t()} | {:error, :replacement_not_queued}
   def let_go(%MeetingSchema{} = meeting) do
-    if not is_nil(meeting.video_integration_id) and standing?(meeting),
-      do: clear_and_requeue(meeting),
-      else: written(MeetingQueries.clear_video_room(meeting))
+    cleared =
+      if not is_nil(meeting.video_integration_id) and standing?(meeting),
+        do: clear_and_requeue(meeting),
+        else: MeetingQueries.clear_video_room(meeting)
+
+    with {:error, _not_written} <- cleared, do: {:error, :replacement_not_queued}
   end
 
   # `video_room_created_at` stays, which tells the attachment that the link it
@@ -160,13 +163,10 @@ defmodule Tymeslot.Meetings.VideoRoomReplacement do
   defp clear_and_requeue(meeting) do
     changes = %{announced_without_link_at: DateTime.truncate(Clock.utc_now(), :second)}
 
-    with {:ok, cleared} <- written(MeetingQueries.clear_video_room(meeting, changes)),
-         :ok <- written(VideoRoomWorker.schedule_video_room_creation(meeting.id)),
+    with {:ok, cleared} <- MeetingQueries.clear_video_room(meeting, changes),
+         :ok <- VideoRoomWorker.schedule_video_room_creation(meeting.id),
          do: {:ok, cleared}
   end
-
-  defp written({:error, _not_written}), do: {:error, :replacement_not_queued}
-  defp written(written), do: written
 
   defp settle({:ok, {:replaced, meeting}}, _meeting_id) do
     Logger.warning("Booking's video room was deleted at its provider, making a new one",

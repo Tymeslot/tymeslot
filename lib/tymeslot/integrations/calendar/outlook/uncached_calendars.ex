@@ -119,8 +119,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   in milliseconds: one limit for all of the host's integrations.
   """
   @spec asking_until() :: integer()
-  def asking_until,
-    do: monotonic_ms() + AppEnv.get_env(:tymeslot, :free_busy_ask_ms, @ask_ms)
+  def asking_until, do: monotonic_ms() + ask_ms()
+
+  @spec ask_ms() :: pos_integer()
+  defp ask_ms, do: AppEnv.get_env(:tymeslot, :free_busy_ask_ms, @ask_ms)
 
   @doc """
   The busy times within `window` of `integration`'s uncached blocking

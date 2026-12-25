@@ -110,11 +110,12 @@ defmodule Tymeslot.Integrations.Calendar.BookabilityOverrideQueries do
       delete_unless(integration_id, series_uids -- uids, dynamic([e], true))
   end
 
+  @spec delete_unless(integer(), [String.t()], Ecto.Query.dynamic_expr()) :: non_neg_integer()
   defp delete_unless(integration_id, uids, in_series) do
     uids
     |> Enum.uniq()
     |> Enum.chunk_every(@chunk_size)
-    |> Enum.sum_by(fn chunk ->
+    |> Enum.reduce(0, fn chunk, total ->
       {count, _rows} =
         Repo.delete_all(
           from(o in BookabilityOverrideSchema,
@@ -124,7 +125,7 @@ defmodule Tymeslot.Integrations.Calendar.BookabilityOverrideQueries do
           )
         )
 
-      count
+      total + count
     end)
   end
 

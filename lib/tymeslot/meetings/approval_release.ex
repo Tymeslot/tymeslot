@@ -154,7 +154,7 @@ defmodule Tymeslot.Meetings.ApprovalRelease do
     changes =
       [status: status, approval_resolved_at: ended_at, cancelled_at: ended_at] ++ extra_changes
 
-    with {:ok, released, nil} <-
+    with {:ok, released, _settled} <-
            with_released_meeting(meeting, changes, nil, &after_release/1),
          do: {:ok, released}
   end
