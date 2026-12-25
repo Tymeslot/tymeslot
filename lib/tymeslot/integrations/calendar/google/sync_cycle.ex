@@ -201,7 +201,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
   # The rows of cancelled events go once the other calendars have had the
   # chance to take them, whether or not those could be read, and the sync
   # token is stored only then: a run cut short before reads the same
-  # cancellations again.
+  # cancellations again. A booking whose event could not be looked for holds
+  # nothing back (`CancelledBookings`).
   #
   # `listed` is what the booking calendar's own read covered: the bootstrap's
   # complete listing, or for a delta what is read of it besides
@@ -227,9 +228,10 @@ defmodule Tymeslot.Integrations.Calendar.Google.SyncCycle do
     copies = CalendarCopies.release(copies, refs)
     booking_id = Defaults.booking_calendar_id(integration)
 
-    # A listing (the bootstrap's) changed nothing; a delta did.
-    with :ok <- CancelledBookings.reconcile(integration, refs),
-         :ok <- cache_events(copies, active, booking_id, not is_list(listed)) do
+    # What Google still has is cached first: the lookups of cancelled bookings
+    # can take minutes. A listing (the bootstrap's) changed nothing; a delta did.
+    with :ok <- cache_events(copies, active, booking_id, not is_list(listed)),
+         :ok <- CancelledBookings.reconcile(integration, refs) do
       {:ok, if(is_list(listed), do: CalendarCopies.listed(copies, booking_id), else: copies)}
     end
   end

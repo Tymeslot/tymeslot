@@ -124,6 +124,8 @@ defmodule Tymeslot.Workers.ExpectedJobOutcomesTest do
      expected: ["Integration already removed"], recorded: []},
     {Workers.VideoTranscoder,
      expected: ["Video source no longer present"], recorded: ["ffmpeg not available"]},
+    {Workers.CheckGoogleBookingWorker,
+     expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.CheckOutlookBookingWorker,
      expected: ["Integration not found"], recorded: ["Something else"]},
     {Workers.ColourWriteBackWorker,

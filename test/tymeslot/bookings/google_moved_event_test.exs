@@ -22,12 +22,15 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   alias Tymeslot.Bookings.RescheduleRequest
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.SyncCycle
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventQueries
   alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Repo
   alias Tymeslot.Security.Encryption
   alias Tymeslot.Test.FakeGoogleCalendar
+  alias Tymeslot.Test.JobRefusal
   alias Tymeslot.TestMocks
   alias Tymeslot.Workers.CalendarEventWorker
+  alias Tymeslot.Workers.CheckGoogleBookingWorker
   alias Tymeslot.Workers.EmailWorker
 
   setup :verify_on_exit!
@@ -130,20 +133,94 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
       assert Repo.reload!(ctx.meeting).status == :cancelled
     end
 
-    test "keeps the booking, and reads the cancellation again, when a calendar gives no answer",
+    test "keeps the booking, and looks for its event again, when a calendar gives no answer",
          ctx do
       FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
       FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
 
-      assert {:error, _reason} = sync(ctx.integration)
-      assert reload(ctx.integration).google_sync_token == "valid-token"
+      assert :ok = sync(ctx.integration)
+      assert {:snooze, _seconds} = check()
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+      assert Repo.reload!(ctx.meeting).calendar_path == ctx.booking_calendar
+
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+
+      assert :ok = check()
+      assert Repo.reload!(ctx.meeting).calendar_path == ctx.other_calendar
+      refute_enqueued(worker: EmailWorker)
+    end
+
+    test "cancels the booking later when the event was deleted and a calendar gave no answer",
+         ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+
+      assert :ok = sync(ctx.integration)
       assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
 
       FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
 
+      assert :ok = check()
+      assert Repo.reload!(ctx.meeting).status == :cancelled
+    end
+
+    # The host's new event must block its time whatever becomes of the booking.
+    test "takes in the account's other changes while a calendar gives no answer", ctx do
+      [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+      new = Map.merge(event, %{"id" => "dentist", "iCalUID" => "dentist@google.com"})
+      FakeGoogleCalendar.put_copy(ctx.google, ctx.booking_calendar, new)
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, event["id"])
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+
       assert :ok = sync(ctx.integration)
+
+      assert {:ok, _row} =
+               ProviderCalendarEventQueries.get_by_uid(ctx.integration.id, "dentist@google.com")
+
       assert reload(ctx.integration).google_sync_token == "next-token"
-      assert Repo.reload!(ctx.meeting).calendar_path == ctx.other_calendar
+    end
+
+    test "keeps the booking and asks its host to look when no answer comes for three days",
+         ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+      assert :ok = sync(ctx.integration)
+
+      assert {:snooze, _seconds} = check(inserted_at: hours_ago(71))
+      refute_enqueued(worker: EmailWorker)
+
+      assert :ok = check(inserted_at: hours_ago(72))
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"meeting_id" => ctx.meeting.id, "discrepancy" => "deleted"}
+      )
+    end
+
+    test "leaves alone a booking that has another event by the time it is looked for", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+      assert :ok = sync(ctx.integration)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, nil)
+
+      ctx.meeting |> Changeset.change(provider_event_id: "rewritten") |> Repo.update!()
+
+      assert :ok = check()
+      assert Repo.reload!(ctx.meeting).status == ctx.meeting.status
+    end
+
+    test "reads the cancellation again when the check could not be queued", ctx do
+      FakeGoogleCalendar.delete(ctx.google, ctx.booking_calendar, ctx.meeting.provider_event_id)
+      FakeGoogleCalendar.fail_lookups(ctx.google, ctx.other_calendar, 503)
+
+      JobRefusal.with_refused_inserts(
+        JobRefusal.worker(CheckGoogleBookingWorker),
+        :refused,
+        fn -> assert {:error, _reason} = sync(ctx.integration) end
+      )
+
+      assert reload(ctx.integration).google_sync_token == "valid-token"
     end
 
     test "keeps the booking and asks its host to look when a calendar refuses to say", ctx do
@@ -280,6 +357,15 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
   end
 
   defp sync(integration), do: integration |> reload() |> SyncCycle.run()
+
+  defp check(opts \\ []) do
+    assert [job] = all_enqueued(worker: CheckGoogleBookingWorker)
+    result = perform_job(CheckGoogleBookingWorker, job.args, opts)
+    unless match?({:snooze, _seconds}, result), do: Repo.delete!(job)
+    result
+  end
+
+  defp hours_ago(hours), do: DateTime.add(DateTime.utc_now(), -hours, :hour)
 
   defp reload(integration) do
     {:ok, loaded} = CalendarIntegrationQueries.get(integration.id)

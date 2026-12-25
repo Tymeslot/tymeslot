@@ -2,7 +2,7 @@ defmodule Tymeslot.Integrations.Calendar.Shared.CancellationCheck do
   @moduledoc """
   The rules a provider's sync shares when it looks a booking's event up
   before cancelling the booking for the event's deletion
-  (`Google.CancelledBookings`, `CalDAV.MissingBookings`,
+  (`Google.MissingBookings`, `CalDAV.MissingBookings`,
   `Outlook.MissingBookings`).
 
   An event reported gone may only have been moved to another calendar, and a
