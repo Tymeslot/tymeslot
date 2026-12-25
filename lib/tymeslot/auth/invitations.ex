@@ -22,9 +22,9 @@ defmodule Tymeslot.Auth.Invitations do
   difference.
 
   An invitation is pending while its token hash is stored and the address is
-  unverified. Accepting it, or any other change to the account's credentials (a password reset requested
-  through "forgot password"), clears the hash. An admin who cancels it
-  (`revoke/2`) deletes the invited account.
+  unverified. Accepting it, or any other change to the account's credentials (a
+  password reset requested through "forgot password"), clears the hash. An
+  admin who cancels it (`revoke/2`) deletes the invited account.
   """
 
   use Gettext, backend: TymeslotWeb.Gettext
