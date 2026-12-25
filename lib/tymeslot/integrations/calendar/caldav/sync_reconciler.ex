@@ -185,16 +185,16 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
     end
   end
 
-  # The changed resources whose every event was read. Taken from the resources
-  # rather than from the expanded events, which hold none of a series whose
-  # remaining dates all lie outside the window.
+  # The hrefs of the changed resources whose every event was read. Taken from
+  # the resources rather than from the expanded events, which hold none of a
+  # series whose remaining dates all lie outside the window.
   defp whole_resources(events, invalid_hrefs) do
+    unreadable = invalid_hrefs |> Enum.reject(&is_nil/1) |> comparable_hrefs()
+
     events
     |> Enum.reject(& &1[:partly_read])
     |> Enum.map(& &1[:href])
-    |> Enum.reject(&is_nil/1)
-    |> comparable_hrefs()
-    |> MapSet.difference(invalid_hrefs |> Enum.reject(&is_nil/1) |> comparable_hrefs())
+    |> Enum.reject(&(is_nil(&1) or UrlBuilder.comparable_href(&1) in unreadable))
   end
 
   # ---------------------------------------------------------------------------
@@ -379,20 +379,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
 
   # Deletes the rows of the resources `hrefs` whose events those no longer hold.
   # Only within the window, since an occurrence outside it is never read.
+  defp delete_dropped(_integration, _calendar_events, {[], _read_at}), do: []
+
   defp delete_dropped(integration, calendar_events, {hrefs, read_at}) do
-    if Enum.empty?(hrefs) do
-      []
-    else
-      arrived = MapSet.new(calendar_events, & &1.uid)
+    hrefs = comparable_hrefs(hrefs)
+    arrived = MapSet.new(calendar_events, & &1.uid)
 
-      dropped =
-        for {uid, href} <-
-              ProviderCalendarResourceQueries.list_refs_in_window(integration.id, Sync.window()),
-            uid not in arrived and UrlBuilder.comparable_href(href) in hrefs,
-            do: uid
+    dropped =
+      for {uid, href} <-
+            ProviderCalendarResourceQueries.list_refs_in_window(integration.id, Sync.window()),
+          uid not in arrived and UrlBuilder.comparable_href(href) in hrefs,
+          do: uid
 
-      ProviderCalendarSweepQueries.delete_unwritten(integration.id, dropped, read_at)
-    end
+    ProviderCalendarSweepQueries.delete_unwritten(integration.id, dropped, read_at)
   end
 
   # Looks up the bookings among `missing`, then writes the cache in one
@@ -402,7 +401,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
          calendar_events,
          missing,
          read_cached,
-         changed \\ {MapSet.new(), nil}
+         changed \\ {[], nil}
        ) do
     missing = MissingBookings.with_series(integration, missing, calendar_events)
     answers = MissingBookings.look_up(integration, missing)

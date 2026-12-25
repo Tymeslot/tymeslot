@@ -65,7 +65,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
 
     kept =
       bookings
-      |> Enum.reject(&MapSet.member?(gone, &1.id))
+      |> Enum.reject(&(&1.id in gone))
       |> ExternalCalendar.calendar_identifier_set()
 
     refs
@@ -88,12 +88,12 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
 
   # The ids of the bookings whose events are gone, and the bookings nothing
   # was learnt of.
-  defp look_up(_integration, []), do: {MapSet.new(), []}
+  defp look_up(_integration, []), do: {[], []}
 
   defp look_up(integration, bookings) do
     calendars = WritableCalendars.list(integration)
     reported_by = Defaults.booking_calendar_id(integration)
-    look_up_each(integration, bookings, calendars, reported_by, deadline(), MapSet.new())
+    look_up_each(integration, bookings, calendars, reported_by, deadline(), [])
   end
 
   defp deadline, do: Clock.monotonic_ms() + @lookup_budget_ms
@@ -104,7 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.Google.CancelledBookings do
     with true <- Clock.monotonic_ms() < deadline,
          answer when answer in [:gone, :stands] <-
            MissingBookings.look_up(integration, meeting, calendars, reported_by: reported_by) do
-      gone = if answer == :gone, do: MapSet.put(gone, meeting.id), else: gone
+      gone = if answer == :gone, do: [meeting.id | gone], else: gone
       look_up_each(integration, rest, calendars, reported_by, deadline, gone)
     else
       _out_of_time_or_unanswered -> {gone, left}
