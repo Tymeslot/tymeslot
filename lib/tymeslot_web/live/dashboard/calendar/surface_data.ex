@@ -94,6 +94,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
       pending_creates: %{},
       created_drafts: [],
       syncing_ids: MapSet.new(),
+      synced_ids: MapSet.new(),
       failure_counts: %{},
       sync_refs: %{},
       transfer: nil,
@@ -229,6 +230,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SurfaceData do
     )
     |> filter_events()
     |> PanelFollow.refresh(in_panel)
+    |> assign(:synced_ids, MapSet.new())
     |> BookableLayer.load()
   end
 

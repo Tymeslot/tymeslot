@@ -21,9 +21,13 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrence do
       written as a whole.
     * `{:ok, row}` - in another one.
     * `:gone` - nowhere, until a sync brings its series back.
-    * `:lost` - nowhere, though its series is back: the event was moved, taken out
-      of the series or split off with a part of it by somebody else, and nothing
-      says which row it is now.
+    * `:lost` - nowhere, though other dates of its series are. They may be all a
+      provider has notified yet. Once a sync has completed, the event was moved,
+      taken out of the series or split off with a part of it by somebody else,
+      and nothing says which row it is now.
+
+  The row of the series itself is none of its dates, not even of its first: what
+  is done to it is done to them all.
 
   The series is the one a write to it left the event in (`:written_series`), or
   the one the event names.
@@ -34,12 +38,9 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrence do
       {:ok, address} ->
         rows = ProviderCalendarSeriesQueries.list_rows(integration_id, address)
 
-        cond do
-          Enum.any?(rows, &(&1.id == id)) -> :kept
-          row = Enum.find(rows, &same_start?(&1, event)) -> {:ok, row}
-          rows == [] -> :gone
-          true -> :lost
-        end
+        if Enum.any?(rows, &(&1.id == id)),
+          do: :kept,
+          else: rows |> Enum.reject(&whole_series?(&1, address)) |> find_date(event)
 
       {:error, _of_no_series} ->
         :kept
@@ -47,6 +48,21 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrence do
   end
 
   def find(_not_cached), do: :kept
+
+  defp find_date([], _event), do: :gone
+
+  defp find_date(rows, event) do
+    case Enum.find(rows, &same_start?(&1, event)) do
+      nil -> :lost
+      row -> {:ok, row}
+    end
+  end
+
+  # An event that no longer repeats keeps the id it had as a series.
+  defp whole_series?(%{provider_event_id: id, recurrence_rule: rule}, {:master, id}),
+    do: rule not in [nil, ""]
+
+  defp whole_series?(_row, _address), do: false
 
   defp address(event, nil), do: Occurrence.series_address(event)
   defp address(_event, written_series), do: {:ok, written_series}

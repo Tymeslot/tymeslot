@@ -92,10 +92,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
 
   defp sync(lv, integration, days, series \\ "standup") do
     rows = cache_days(integration, days, series)
+    synced = [action: :integration_synced, integration_id: integration.id]
+    send_update(lv.pid, CalendarSurface, [id: "calendar"] ++ synced)
     reload(lv)
     rows
   end
 
+  # What a provider's notification about one event brings: no sync has run.
   defp reload(lv) do
     send_update(lv.pid, CalendarSurface, id: "calendar", action: :events_updated)
     send_update(lv.pid, CalendarSurface, id: "calendar", action: :reload)
@@ -320,6 +323,44 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
     assert has_element?(lv, "#app-flash-group", "Open the event again to keep editing it.")
   end
 
+  test "the panel waits for the sync when a notification brings a part of the series first", %{
+    lv: lv,
+    integration: integration
+  } do
+    move_to_friday(lv, "all")
+
+    # The series' own row, at the time of the panel's date, and one more date.
+    event(integration, "work", "Standup", ~U[2026-10-16 08:30:00Z], 15,
+      uid: "standup@google.com",
+      provider_event_id: "standup",
+      recurrence_rule: "FREQ=DAILY"
+    )
+
+    reload(lv)
+    assert_waiting(lv)
+    cache_days(integration, [14])
+    reload(lv)
+    assert_waiting(lv)
+
+    [friday] = sync(lv, integration, [16])
+    delete_this_event(lv)
+
+    assert [%{args: %{"uid" => uid}}] = all_enqueued(worker: CalendarEventDeleteWorker)
+    assert uid == friday.uid
+  end
+
+  test "a sync that completed before the series came back does not close the panel", %{
+    lv: lv,
+    integration: integration
+  } do
+    move_to_friday(lv, "all")
+    sync(lv, integration, [])
+    cache_days(integration, [14])
+    reload(lv)
+
+    assert_waiting(lv)
+  end
+
   test "a series question left open answers for the date the panel shows", %{
     lv: lv,
     integration: integration,
@@ -412,6 +453,15 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
 
     assert_receive {:written, uid, %{attendees: []}}, 5_000
     assert uid == again.uid
+  end
+
+  # Still open, and refusing to change anything.
+  defp assert_waiting(lv) do
+    assert has_element?(lv, "#calendar-panel")
+    refute has_element?(lv, "#app-flash-group", "Open the event again to keep editing it.")
+    lv |> element("#calendar-panel-delete") |> render_click()
+    refute has_element?(lv, "#calendar-series-scope")
+    refute_enqueued(worker: CalendarEventDeleteWorker)
   end
 
   defp ask_to_remove_ada(lv) do

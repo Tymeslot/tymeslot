@@ -14,7 +14,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
   going.
 
   A series that is back without the event, split at an earlier date for one,
-  closes the panel, saying so.
+  closes the panel, saying so. It is back once a sync of its account has
+  completed since the window before (`synced_ids`, see `SyncStatus`): until then
+  the dates found may be the few a provider has sent notifications about.
 
   A question the panel is waiting on (which events of the series, which
   guest to remove) follows it, so the answer lands on the date it was asked
@@ -61,12 +63,25 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelFollow do
         else: Changes.find_rewritten(event)
 
     case found do
-      :kept -> socket
-      :gone -> show(socket, panel, Map.put(event, :awaiting_sync, true))
-      :lost -> close(socket, panel)
-      {:ok, row} -> show(socket, found(panel, event), row)
+      :kept ->
+        socket
+
+      :gone ->
+        wait(socket, panel, event)
+
+      :lost ->
+        if synced?(socket, event), do: close(socket, panel), else: wait(socket, panel, event)
+
+      {:ok, row} ->
+        show(socket, found(panel, event), row)
     end
   end
+
+  defp synced?(socket, event),
+    do: MapSet.member?(socket.assigns.synced_ids, event.calendar_integration_id)
+
+  defp wait(socket, panel, event),
+    do: show(socket, panel, Map.put(event, :awaiting_sync, true))
 
   # The questions about the event go with it, the grid's own included.
   defp close(socket, %{event_id: id}) do

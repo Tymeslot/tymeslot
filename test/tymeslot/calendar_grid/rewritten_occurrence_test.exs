@@ -11,6 +11,7 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrenceTest do
   import Mox
   import Tymeslot.Test.AttendeeEmailDelivery, only: [insert_timed_event: 2]
 
+  alias Ecto.Changeset
   alias Tymeslot.CalendarGrid.Changes
   alias Tymeslot.CalendarGrid.EditGuard
   alias Tymeslot.Repo
@@ -103,6 +104,22 @@ defmodule Tymeslot.CalendarGrid.RewrittenOccurrenceTest do
     occurrence(ctx.google, uid: "friday", start_at: next_day())
 
     assert Changes.find_rewritten(event) == :lost
+  end
+
+  test "the row of the series itself is not taken for its first date", ctx do
+    event = occurrence(ctx.google)
+    Repo.delete!(event)
+    itself = [uid: "series", recurring_event_id: nil, provider_event_id: "standup"]
+    row = occurrence(ctx.google, itself ++ [recurrence_rule: "FREQ=DAILY"])
+
+    assert Changes.find_rewritten(event) == :gone
+    assert Changes.find_rewritten(%{event | start_at: next_day()}) == :gone
+
+    # Made a single event by somebody else, it is the one date left.
+    row |> Changeset.change(recurrence_rule: nil) |> Repo.update!()
+    assert {:ok, %{id: id}} = Changes.find_rewritten(event)
+    assert id == row.id
+    assert Changes.find_rewritten(%{event | start_at: next_day()}) == :lost
   end
 
   for {provider, answer, moved_to} <- [

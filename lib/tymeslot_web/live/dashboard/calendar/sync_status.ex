@@ -19,6 +19,9 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncStatus do
   account that has been failing for hours is named as soon as the calendar
   opens.
 
+  The accounts a sync has completed for since the last window was loaded are kept
+  in `synced_ids`, for `PanelFollow`; the load that has used them empties it.
+
   Each request's timer carries a ref (`sync_refs`), so the timer of an
   earlier request cannot stop the spinner of a later one.
   """
@@ -98,6 +101,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.SyncStatus do
       assign(socket,
         syncing_ids: MapSet.delete(socket.assigns.syncing_ids, integration_id),
         sync_refs: Map.delete(socket.assigns.sync_refs, integration_id),
+        synced_ids: MapSet.put(socket.assigns.synced_ids, integration_id),
         failure_counts: Map.delete(socket.assigns.failure_counts, integration_id)
       )
 
