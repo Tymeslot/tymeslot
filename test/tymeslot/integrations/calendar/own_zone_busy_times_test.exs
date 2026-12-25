@@ -20,6 +20,7 @@ defmodule Tymeslot.Integrations.Calendar.OwnZoneBusyTimesTest do
   alias Tymeslot.Integrations.Calendar.IntegrationCacheQueries
   alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias Tymeslot.Test.ICalSeriesFixtures
+  alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   @berlin "Europe/Berlin"
   @tzid "TZID=Customized Time Zone"
@@ -64,6 +65,17 @@ defmodule Tymeslot.Integrations.Calendar.OwnZoneBusyTimesTest do
       refute row.uid == moved.uid
       assert ColourOverrideQueries.external_colour(user.id, integration.id, row.uid) == "sage"
       assert_blocks_four_o_clock_alone(ctx)
+    end
+
+    test "the host is told of a zone that cannot be read, once it is", %{date: date} = ctx do
+      unreadable =
+        [weekly(date)] |> calendar() |> String.replace("BYMONTH=10;BYDAY=-1SU", "BYWEEKNO=43")
+
+      assert :ok = sync_feed(ctx, unreadable)
+      assert card_notice(ctx) =~ "such as “Stand-up”"
+
+      assert :ok = sync_feed(ctx, calendar([weekly(date)]))
+      refute card_notice(ctx)
     end
   end
 
@@ -128,6 +140,9 @@ defmodule Tymeslot.Integrations.Calendar.OwnZoneBusyTimesTest do
     rows = Enum.map(events, &ProviderCalendarEventSchema.from_calendar_event/1)
     assert {:ok, _count} = IntegrationCacheQueries.replace_cached_rows(integration.id, :all, rows)
   end
+
+  defp card_notice(%{integration: integration}),
+    do: ConnectionLabels.calendar_notice(Repo.reload!(integration), %{status: :healthy})
 
   defp calendar(events) do
     events

@@ -57,7 +57,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
   sync run raises one operator alert for all of them. So is a series whose
   repeat rule or listed dates are not followed in full (`Recurrence.RuleGaps`),
   which is shown on the dates that are, and one holding a change for a date and
-  all later ones, which is shown on that date alone. An event whose DURATION
+  all later ones, which is shown on that date alone. So is an event in a time
+  zone that neither the time zone database nor its own document explains, which
+  is read as in UTC or, when the document gives it, at the zone's standard
+  offset. An event whose DURATION
   could not be read, or whose end comes before its start, is kept with the
   parser's default length, and logged and recorded the same way.
 
@@ -87,6 +90,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
            |> FloatingTimes.anchor(Map.get(context, :owner_timezone))
            |> Expansion.expand_each(range_start, range_end) do
       record_partly_read(expanded, context, provider)
+      record_zone_gaps(expanded, context, provider)
       build_calendar_events(expanded, context, provider)
     end
   end
@@ -135,6 +139,25 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     for change <- changes, not ended?(Map.get(series, change[:uid], change), now) do
       {change, @later_dates_unchanged}
+    end
+  end
+
+  # The events whose times were read at a guess, as their zone could not be, one
+  # for each series.
+  defp record_zone_gaps(expanded, context, provider) do
+    now = Clock.utc_now()
+
+    for {%{zone_gap: reason} = raw, _marks} when is_binary(reason) <-
+          Enum.uniq_by(expanded, fn {raw, _marks} -> {raw[:uid], raw[:zone_gap]} end),
+        not ended?(raw, now) do
+      Logger.warning("Calendar event placed without its time zone",
+        provider: provider,
+        reason: reason,
+        event_uid: raw[:uid],
+        calendar_integration_id: context.calendar_integration_id
+      )
+
+      UnreadEvents.partly_read(provider, context, raw, reason)
     end
   end
 
@@ -307,7 +330,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
     kept =
       Map.drop(
         raw,
-        [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :vtimezone] ++
+        [:raw_ical, :href, :partly_read, :duration_defaulted, :rdate_gap, :zone_gap, :vtimezone] ++
           FloatingTimes.marker_keys()
       )
 

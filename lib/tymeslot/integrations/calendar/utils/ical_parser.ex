@@ -278,6 +278,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
       # That zone's definition, when only this file knows it: the zone database
       # cannot restore it, so `ICalNormaliser.OwnClock` expands the series by it.
       vtimezone: own_zone(start_time, dtstart, vtimezones),
+      zone_gap: zone_gap([dtstart, dtend], vtimezones),
       # A DTSTART with neither a TZID nor a `Z` is a floating wall-clock time,
       # which `start_time`/`end_time` above read as UTC.
       # `ICalNormaliser.FloatingTimes` places it on the clock it belongs to.
@@ -674,6 +675,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
     do: if(vtimezone_override?(timezone, vtimezones), do: Map.fetch!(vtimezones, timezone))
 
   defp own_zone(_not_timed, _dtstart, _vtimezones), do: nil
+
+  # Why the times of an event were read at a guess, or `nil`. The normaliser
+  # reports it, as it reports the events it skips.
+  defp zone_gap(properties, vtimezones),
+    do: Enum.find_value(properties, &zone_unread(&1, vtimezones))
+
+  defp zone_unread(%{value: value, timezone: timezone}, vtimezones) when is_binary(timezone) do
+    cond do
+      not String.match?(value, ~r/T\d{6}$/) or tz_database_known?(timezone) -> nil
+      not is_map_key(vtimezones, timezone) -> "unknown time zone"
+      not vtimezones[timezone].readable? -> "unreadable time zone definition"
+      true -> nil
+    end
+  end
+
+  defp zone_unread(_no_zone, _vtimezones), do: nil
 
   # Probes the configured time zone database at a fixed, transition-free instant
   # so a known zone never reports as unknown via a DST gap/ambiguity result.

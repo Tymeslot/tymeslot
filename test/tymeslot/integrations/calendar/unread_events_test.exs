@@ -171,7 +171,7 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEventsTest do
     assert payload.partial == 1
 
     assert payload.summary ==
-             "3 invalid caldav calendar event(s) skipped, 1 shown on only some of their dates"
+             "3 invalid caldav calendar event(s) skipped, 1 read only in part"
 
     assert payload.sample_events =~ "rota (unsupported recurrence rule)"
     refute payload.sample_events =~ "past"

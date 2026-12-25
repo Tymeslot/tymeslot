@@ -10,6 +10,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserOwnClockTest do
   @moduletag :calendar
   @moduletag :integrations
 
+  import ExUnit.CaptureLog
+
   alias Tymeslot.Integrations.Calendar.CalDAV.EventProcessor
   alias Tymeslot.Integrations.Calendar.ICalNormaliser
   alias Tymeslot.Test.ICalSeriesFixtures
@@ -123,6 +125,44 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliserOwnClockTest do
     assert %{"rdate_keys" => ["20260602T130000", "20261202T130000"]} =
              event.provider_metadata |> Jason.encode!() |> Jason.decode!()
   end
+
+  describe "a zone that cannot be read" do
+    test "leaves the event at its standard time, and is logged once" do
+      zone =
+        String.replace(
+          ICalSeriesFixtures.custom_vtimezone(),
+          "BYMONTH=3;BYDAY=-1SU",
+          "BYWEEKNO=13"
+        )
+
+      changed = series(soon("100000"), ["RECURRENCE-ID;TZID=ZONE:#{soon("100000")}"])
+
+      document =
+        document(zone, "Customized Time Zone", [
+          series(soon("100000"), ["RRULE:FREQ=WEEKLY"]),
+          changed
+        ])
+
+      {events, log} = with_log(fn -> events(document) end)
+
+      assert log =~ "Calendar event placed without its time zone"
+      assert length(String.split(log, "placed without its time zone")) == 2
+      assert Enum.all?(events, &(DateTime.to_time(&1.start_at) == ~T[09:00:00]))
+    end
+
+    test "is logged for a zone the document does not define, but not for an event long over" do
+      one_off = &document("", "Nowhere", [series(&1, [])])
+
+      assert capture_log(fn -> events(one_off.(soon("100000"))) end) =~
+               "placed without its time zone"
+
+      refute capture_log(fn -> events(one_off.("20200101T100000")) end) =~
+               "placed without its time zone"
+    end
+  end
+
+  defp soon(time),
+    do: "#{Date.utc_today() |> Date.add(3) |> Date.to_iso8601(:basic)}T#{time}"
 
   defp series(start, lines) do
     ["BEGIN:VEVENT", "UID:weekly@example.com", "DTSTART;TZID=ZONE:#{start}", "DURATION:PT1H"] ++

@@ -2,11 +2,11 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   @moduledoc """
   Gathers the calendar events a sync run had to skip as malformed, those it
   kept only by filling in a default (an iCalendar DURATION it could not read or
-  an end before the start, replaced by the default length), and the series it
-  shows only on some of their dates (a repeat rule Tymeslot does not follow),
-  and raises one `:invalid_calendar_event` operator alert per integration for
-  the run. Nothing about it is urgent for the operator, so the alert is one for
-  the daily digest. Where the host has to hear of it too,
+  an end before the start, replaced by the default length), and the events it
+  reads only in part (a repeat rule Tymeslot does not follow, a time zone
+  nothing defines), and raises one `:invalid_calendar_event` operator alert per
+  integration for the run. Nothing about it is urgent for the operator, so the
+  alert is one for the daily digest. Where the host has to hear of it too,
   `Tymeslot.Integrations.Calendar.UnreadEvents` records it here and there.
 
   Alerting once per bad event from inside the normalise loop would make a feed
@@ -17,7 +17,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   run ends. An event kept with a default is recorded with `record_default/4` and
   counted apart from the skips: it reached the calendar, but not as its source
   wrote it, which is the same signal to the operator that the feed needs a look.
-  So is a series recorded with `record_partial/4`.
+  So is an event recorded with `record_partial/4`.
 
   ## Why the process dictionary
 
@@ -39,7 +39,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
   ## What the alert carries
 
   `count` is every skip of the run, `defaulted` every event kept with a
-  default and `partial` every series shown only in part; `sample_events` names
+  default and `partial` every event read only in part; `sample_events` names
   the first five of any as `id (reason)`,
   rendered to one string so the PII sweep of free-form strings covers it.
   The summary names the counts, leaving out a zero. The alert's `reason` is
@@ -101,9 +101,8 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
     do: put(:defaulted, provider, context, event_id, reason)
 
   @doc """
-  Records one series shown only on some of its dates, against the open
-  collection, if there is one. Takes what `record/4` takes; counted apart from
-  the skips.
+  Records one event read only in part, against the open collection, if there is
+  one. Takes what `record/4` takes; counted apart from the skips.
   """
   @spec record_partial(atom(), %{calendar_integration_id: term()}, term(), term()) :: :ok
   def record_partial(provider, context, event_id, reason),
@@ -165,7 +164,7 @@ defmodule Tymeslot.Integrations.Calendar.InvalidEventReport do
     [
       {batch.count, "invalid #{provider} calendar event(s) ", "skipped"},
       {batch.defaulted, "#{provider} calendar event(s) ", "kept with a default duration"},
-      {batch.partial, "#{provider} calendar event(s) ", "shown on only some of their dates"}
+      {batch.partial, "#{provider} calendar event(s) ", "read only in part"}
     ]
     |> Enum.reject(fn {count, _events, _outcome} -> count == 0 end)
     |> Enum.with_index(fn

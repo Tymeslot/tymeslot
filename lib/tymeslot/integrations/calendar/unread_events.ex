@@ -1,8 +1,9 @@
 defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
   @moduledoc """
   Reports what a calendar holds and Tymeslot could not read: a whole event
-  (`skipped/4`), or some of the dates of a series (`partly_read/4`). Visitors
-  can book the time such an event takes, so two people are told:
+  (`skipped/4`), or some of the dates of a series or the time zone an event is in
+  (`partly_read/4`). Visitors can book the time such an event takes, so two
+  people are told:
 
     * the operator, through `InvalidEventReport`;
     * the host, by a notice on the calendar's card (`verdict/1`), for an event
@@ -77,7 +78,10 @@ defmodule Tymeslot.Integrations.Calendar.UnreadEvents do
     :ok
   end
 
-  @doc "Records `event`, a series, as shown only on some of its dates for `reason`."
+  @doc """
+  Records `event` as read only in part for `reason`: a series shown on some of
+  its dates, or an event placed without its time zone.
+  """
   @spec partly_read(atom(), %{calendar_integration_id: term()}, map(), term()) :: :ok
   def partly_read(provider, context, event, reason) do
     InvalidEventReport.record_partial(provider, context, event[:uid], reason)
