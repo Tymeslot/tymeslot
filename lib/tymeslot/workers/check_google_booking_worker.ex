@@ -32,6 +32,7 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationQueries
   alias Tymeslot.Integrations.Calendar.Google.MissingBookings
   alias Tymeslot.Jobs
+  alias Tymeslot.Meetings.CalendarEventMapping
   alias Tymeslot.Meetings.MeetingQueries
   alias Tymeslot.Meetings.MeetingSchema
   alias Tymeslot.Workers.Backoff
@@ -49,8 +50,11 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
   @retry_seconds [120, 300, 900, 1800, 3600]
 
   # A sync finds the event missing on every run, and a check that Google
-  # refused would find no more a moment later.
+  # refused would find no more a moment later. Once the host has been told, what
+  # is left to find is that the account can see the event's calendar again. That
+  # an event is back where it was, the sync finds by itself.
   @recent_seconds 3600
+  @recent_once_told_seconds 86_400
 
   @impl ExpectedJobOutcome
   def expected_outcome?(reason), do: reason == @integration_gone
@@ -64,16 +68,23 @@ defmodule Tymeslot.Workers.CheckGoogleBookingWorker do
 
   @doc """
   As `enqueue/2`, but not while a check has yet to end, whatever its age, nor
-  within an hour of one that has: a second would only start the
-  `@give_up_after_hours` anew.
+  within an hour of one that has, or a day once the host has been told that
+  the event is missing (`CalendarEventMapping.missing_told?/1`): a second would
+  only start the `@give_up_after_hours` anew.
   """
   @spec enqueue_unless_recent(pos_integer(), MeetingSchema.t()) :: :ok | {:error, term()}
   def enqueue_unless_recent(integration_id, meeting) do
-    since = DateTime.add(Clock.utc_now(), -@recent_seconds, :second)
+    since = DateTime.add(Clock.utc_now(), -recent_seconds(meeting), :second)
 
     if Jobs.job_since?(__MODULE__, args(integration_id, meeting), since),
       do: :ok,
       else: enqueue(integration_id, meeting)
+  end
+
+  defp recent_seconds(meeting) do
+    if CalendarEventMapping.missing_told?(meeting),
+      do: @recent_once_told_seconds,
+      else: @recent_seconds
   end
 
   defp args(integration_id, meeting) do

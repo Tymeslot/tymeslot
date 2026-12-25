@@ -367,6 +367,32 @@ defmodule Tymeslot.Bookings.GoogleMovedEventTest do
     assert_enqueued(worker: CheckGoogleBookingWorker)
   end
 
+  test "looks for it once a day at most once its host has been told", ctx do
+    FakeGoogleCalendar.move(ctx.google, ctx.meeting.provider_event_id)
+    FakeGoogleCalendar.forget_reported(ctx.google)
+    ctx.meeting |> Changeset.change(calendar_path: ctx.other_calendar) |> Repo.update!()
+    [{_calendar, event}] = FakeGoogleCalendar.live_events(ctx.google)
+    FakeGoogleCalendar.lose_calendar(ctx.google, ctx.other_calendar)
+
+    assert :ok = sync(ctx.integration)
+    assert [job] = all_enqueued(worker: CheckGoogleBookingWorker)
+    assert :ok = perform_job(CheckGoogleBookingWorker, job.args)
+    assert CalendarEventMapping.missing_told?(Repo.reload!(ctx.meeting))
+
+    job |> Changeset.change(state: "completed", completed_at: hours_ago(23)) |> Repo.update!()
+    assert :ok = sync(ctx.integration)
+    refute_enqueued(worker: CheckGoogleBookingWorker)
+
+    job |> Changeset.change(completed_at: hours_ago(25)) |> Repo.update!()
+    assert :ok = sync(ctx.integration)
+    assert_enqueued(worker: CheckGoogleBookingWorker)
+
+    # An event that is back is noticed by the next sync, without a check.
+    FakeGoogleCalendar.restore(ctx.google, ctx.other_calendar, event)
+    assert :ok = sync(ctx.integration)
+    assert Repo.reload!(ctx.meeting).missing_event_notice == nil
+  end
+
   # One that Google does not answer is asked again for three days.
   test "adds no second look to one that has been waiting for hours", ctx do
     ctx.meeting |> Changeset.change(calendar_path: ctx.other_calendar) |> Repo.update!()

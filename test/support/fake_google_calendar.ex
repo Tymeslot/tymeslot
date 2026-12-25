@@ -124,6 +124,14 @@ defmodule Tymeslot.Test.FakeGoogleCalendar do
     end)
   end
 
+  @doc "Gives the account `calendar` back, with `event` in it as it was."
+  @spec restore(google(), String.t(), map()) :: :ok
+  def restore(google, calendar, event) do
+    Agent.update(google, fn state ->
+      put_event(%{state | calendars: state.calendars ++ [calendar]}, calendar, event)
+    end)
+  end
+
   @doc "Has requests for one event of `calendar` answer `status` from now on, nil for as usual."
   @spec fail_lookups(google(), String.t(), pos_integer() | nil) :: :ok
   def fail_lookups(google, calendar, status),
