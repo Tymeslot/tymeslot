@@ -255,6 +255,30 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceRewrittenSeriesTest do
       assert uid == friday.uid
     end
 
+    test "the panel follows it when the sync is quicker than the answer", %{
+      lv: lv,
+      integration: integration
+    } do
+      writer = hold_split()
+      lv |> element("#calendar-scope-following") |> render_click()
+      assert_receive {:held, ^writer, task}, 5_000
+
+      # The answer reaches a page whose series are both back already.
+      :sys.suspend(lv.pid)
+      done = Process.monitor(task)
+      send(task, :answer)
+      assert_receive {:DOWN, ^done, :process, ^task, _reason}, 5_000
+      cache_days(integration, [14])
+      [friday] = cache_days(integration, [16], "tail")
+      :sys.resume(lv.pid)
+      reload(lv)
+
+      delete_this_event(lv)
+
+      assert [%{args: %{"uid" => uid}}] = all_enqueued(worker: CalendarEventDeleteWorker)
+      assert uid == friday.uid
+    end
+
     test "a window loaded before the answer does not put it on another date", %{
       lv: lv,
       integration: integration,
