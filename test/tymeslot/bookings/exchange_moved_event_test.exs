@@ -114,6 +114,40 @@ defmodule Tymeslot.Bookings.ExchangeMovedEventTest do
     assert Repo.reload!(meeting).provider_event_id == id
   end
 
+  # Neither the booking nor a cached row has the item's UID, as for a booking
+  # made before it was kept.
+  describe "an item whose UID nothing knows" do
+    setup ctx do
+      meeting =
+        ctx.meeting |> Changeset.change(provider_event_ical_uid: nil) |> Repo.update!()
+
+      %{meeting: meeting}
+    end
+
+    test "is not written a second time once moved, and the host is asked", ctx do
+      moved = ExchangeMailbox.move(ctx.mailbox, ctx.meeting.provider_event_id, "second-folder")
+
+      assert :ok = ctx.meeting |> reschedule() |> run("update")
+
+      assert item_ids(ctx.mailbox) == [moved]
+      assert Repo.reload!(ctx.meeting).provider_event_id == ctx.meeting.provider_event_id
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"meeting_id" => ctx.meeting.id, "discrepancy" => "deleted"}
+      )
+    end
+
+    test "does not hold up the cancellation, nor count as deleted", ctx do
+      ExchangeMailbox.move(ctx.mailbox, ctx.meeting.provider_event_id, "second-folder")
+      cancel(ctx.meeting)
+
+      assert :ok = run(ctx.meeting, "delete")
+      refute CalendarEventMapping.deleted?(Repo.reload!(ctx.meeting))
+      refute_enqueued(worker: EmailWorker)
+    end
+  end
+
   # The server lists no more than three items at once, and says in one of two
   # ways that a calendar has more.
   for past_limit <- [:cut, :refused] do

@@ -36,7 +36,8 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookedEvent do
 
   An item in another person's calendar may be their own copy of it, and one
   the host made into a series has no one item to change: both are `:unknown`.
-  Without a UID nothing can be looked for, and the server's answer stands.
+  Without a UID nothing can be looked for, and nothing tells an item that was
+  moved from one that was deleted, which is `:unknown` too.
   """
   @spec locate(CalendarIntegrationSchema.t(), map(), String.t() | nil) ::
           {:moved, String.t(), String.t()} | :gone | :unknown | {:error, term()}
@@ -47,8 +48,11 @@ defmodule Tymeslot.Integrations.Calendar.Exchange.BookedEvent do
           do: {:moved, event.provider_event_id, event.provider_calendar_id},
           else: :unknown
 
-      {:error, nothing} when nothing in [:not_found, :unconfirmed] ->
+      {:error, :not_found} ->
         :gone
+
+      {:error, :unconfirmed} ->
+        :unknown
 
       failure ->
         search_error(failure)
