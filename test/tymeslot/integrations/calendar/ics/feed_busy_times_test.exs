@@ -14,6 +14,7 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
 
   import Tymeslot.BusyTimeHelpers
 
+  alias Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema
   alias TymeslotWeb.Components.Dashboard.Integrations.Shared.ConnectionLabels
 
   setup :setup_feed_host
@@ -77,6 +78,46 @@ defmodule Tymeslot.Integrations.Calendar.Ics.FeedBusyTimesTest do
       assert :ok = sync_feed(ctx, document([event(ctx.date, "broken"), event(ctx.date, "rota")]))
       assert card_notice(ctx) == nil
       assert Repo.reload!(ctx.integration).sync_error == nil
+    end
+  end
+
+  describe "events without a UID" do
+    defp without_uid(["UID:" <> _uid | lines]), do: lines
+
+    test "block their times", %{date: date} = ctx do
+      lunch = [
+        "DTSTART:#{stamp(date, ~T[12:00:00])}",
+        "DTEND:#{stamp(date, ~T[13:00:00])}",
+        "SUMMARY:Lunch"
+      ]
+
+      document = document([without_uid(event(date, "Rota")), lunch])
+      assert :ok = sync_feed(ctx, document)
+
+      assert card_notice(ctx) == nil
+
+      slots = offered(ctx, date)
+      refute "2:00 PM" in slots
+      refute "12:00 PM" in slots
+      assert "4:00 PM" in slots
+      assert {:error, :slot_taken} = book(ctx, date, "14:00")
+      assert {:error, :slot_taken} = book(ctx, date, "12:00")
+    end
+
+    test "keep the UID made for them, and stand on their own", %{date: date} = ctx do
+      # Written for one date of a series, but not of which.
+      moved = event(date, "Rota", ["RECURRENCE-ID:#{stamp(Date.add(date, 1), ~T[14:00:00])}"])
+      twice = [without_uid(moved), without_uid(moved)]
+
+      uids =
+        for other <- ["Lunch", "Dinner"] do
+          sync_feed(ctx, document([event(Date.add(date, 1), other) | twice]))
+          assert [%{uid: uid}] = Repo.all(where(ProviderCalendarEventSchema, summary: "Rota"))
+          uid
+        end
+
+      assert [uid, uid] = uids
+      refute "2:00 PM" in offered(ctx, date)
     end
   end
 

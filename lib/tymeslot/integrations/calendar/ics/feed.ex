@@ -409,6 +409,11 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
   @doc """
   The events of a feed `fetch_if_changed/3` fetched, and those that could not
   be read (`ICalParser.parse_with_skipped/1`).
+
+  An event without a UID is among the first when its start can be read. RFC 5545
+  §3.8.4.7 requires one, but a feed is only read, so all a UID does here is tell
+  its events apart from one refresh to the next, and one made from the event
+  itself does that.
   """
   @spec parse(Response.t()) :: {:ok, [map()], [map()]} | {:error, error()}
   def parse(%Response{body: body} = response) do
@@ -416,7 +421,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
          |> FeedText.clean(header(response, "content-type"))
          |> ICalParser.parse_document() do
       {:ok, events, skipped} ->
-        {:ok, events, skipped}
+        {nameless, unreadable} = Enum.split_with(skipped, & &1.start_time)
+        {:ok, events ++ Enum.map(nameless, &put_uid/1), unreadable}
 
       {:error, reason} when reason in [:too_large, :busy] ->
         {:error, reason}
@@ -428,5 +434,27 @@ defmodule Tymeslot.Integrations.Calendar.Ics.Feed do
 
         {:error, :invalid_ics}
     end
+  end
+
+  # Two events alike in all of these take the same time in the same way, so
+  # they may share a UID and become one. One written for a date of a series has
+  # a UID no series has, and so stands on its own.
+  @identifying [
+    :start_time,
+    :end_time,
+    :recurrence_rule,
+    :rdates,
+    :exdates,
+    :summary,
+    :location,
+    :status,
+    :transparency
+  ]
+
+  defp put_uid(event) do
+    content = :erlang.term_to_binary(Map.take(event, @identifying), [:deterministic])
+    digest = Base.encode16(:crypto.hash(:sha256, content), case: :lower)
+
+    %{event | uid: "tymeslot-feed-event-#{digest}"}
   end
 end
