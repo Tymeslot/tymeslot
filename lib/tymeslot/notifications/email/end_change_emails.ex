@@ -27,8 +27,11 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
   to whoever was missed, and the host's notice still counts the seats an
   earlier run reached. A transient failure retries the job; an address the
   provider rejects for good is not retried. The host's notice goes out once
-  nobody is left to retry and at least one attendee or guest was reached:
-  when nobody was, the host is not told that they were.
+  at least one attendee or guest was reached and no attendee is left to
+  retry; when nobody was reached, the host is not told that they were. It
+  does not wait for a guest still to be retried, since those retries can end
+  with the guest given up or the meeting started, and counts the guests
+  reached by then.
 
   Two jobs for one meeting running at the same instant (a retry's backoff
   landing exactly while the next job runs) could both tell a seat. That race
@@ -146,11 +149,15 @@ defmodule Tymeslot.Notifications.Email.EndChangeEmails do
       outcomes == [] ->
         {:discard, @nothing_to_tell}
 
-      result != :ok ->
+      not (result == :ok or match?({:error, {:guest_emails_failed, _count}}, result)) ->
         result
 
       Enum.any?(outcomes, &match?({:sent, _who, _told}, &1)) ->
-        notify_host(meeting, outcomes, host_from, job_id)
+        told_host = notify_host(meeting, outcomes, host_from, job_id)
+        DeliveryOutcome.combine("end change", metadata, [told_host, result])
+
+      result != :ok ->
+        result
 
       true ->
         Logger.warning("End change reached no attendee; the host is not told it did",
