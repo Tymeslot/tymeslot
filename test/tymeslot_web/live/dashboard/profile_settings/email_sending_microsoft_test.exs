@@ -249,6 +249,24 @@ defmodule TymeslotWeb.Dashboard.ProfileSettings.EmailSendingMicrosoftTest do
       refute identity(user).enabled
     end
 
+    test "says whose the fault is when Microsoft refuses the app", %{conn: conn, user: user} do
+      stub_provider(%{"/common/oauth2/v2.0/token" => &refuse(&1, 401, "invalid_client")})
+
+      saved_microsoft_identity(user, enabled: false, token_expires_at: DateTime.utc_now())
+      {:ok, view, _html} = live(conn, ~p"/dashboard/settings")
+
+      toggle(view)
+      render_async(view, 5_000)
+
+      assert has_element?(
+               view,
+               "#smtp-error",
+               "refusing this Tymeslot instance, not your account"
+             )
+
+      refute identity(user).enabled
+    end
+
     test "goes back to off while Microsoft cannot be reached", %{conn: conn, user: user} do
       stub_provider(%{
         "/common/oauth2/v2.0/token" => &refuse(&1, 503, "temporarily_unavailable")
