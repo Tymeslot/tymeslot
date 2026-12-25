@@ -113,6 +113,14 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
     as: :put_seen_again
 
   @doc """
+  Records that a read of a calendar found the provider events `event_ids`, so
+  that the meetings that carry them are known to have had one there.
+  """
+  defdelegate record_events_found(calendar_integration_id, event_ids),
+    to: CalendarEventStandingQueries,
+    as: :put_found
+
+  @doc """
   Clears an `"externally_modified"` flag once a sync pass finds the provider event agreeing
   again; detection is stateless, so only such a pass can retire the flag.
   """

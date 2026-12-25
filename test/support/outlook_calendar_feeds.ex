@@ -86,7 +86,8 @@ defmodule Tymeslot.Test.OutlookCalendarFeeds do
   Graph as this account sees it, recording every request for `requested/0`.
   `feeds` maps a calendar's first delta read (`{:start, calendar_id}`) or a
   delta link's token (`{:link, token}`) to the page it answers, and `events`
-  an event path to the event. The default calendar's feed is empty unless
+  an event path to the event. An answer may be a function that gives it, called
+  as the request is made. The default calendar's feed is empty unless
   `feeds` answers its token, and an event in another person's calendar is
   not found by id from the account's own mailbox.
   """
@@ -101,13 +102,13 @@ defmodule Tymeslot.Test.OutlookCalendarFeeds do
 
       cond do
         token == "default" ->
-          Map.get(feeds, {:link, "default"}, page([], "default"))
+          feeds |> Map.get({:link, "default"}, page([], "default")) |> answer()
 
         token ->
-          Map.fetch!(feeds, {:link, token})
+          feeds |> Map.fetch!({:link, token}) |> answer()
 
         String.ends_with?(path, "/calendarView/delta") ->
-          Map.fetch!(feeds, {:start, calendar(path)})
+          feeds |> Map.fetch!({:start, calendar(path)}) |> answer()
 
         true ->
           Map.get(events, path, not_found())
@@ -117,7 +118,16 @@ defmodule Tymeslot.Test.OutlookCalendarFeeds do
     :ok
   end
 
-  defp calendar(path), do: path |> String.split("/") |> Enum.at(3)
+  defp answer(fun) when is_function(fun, 0), do: fun.()
+  defp answer(response), do: response
+
+  # The default calendar's path names none.
+  defp calendar(path) do
+    case String.split(path, "/") do
+      ["", "me", "calendars", id | _rest] -> id
+      _default -> "own-default"
+    end
+  end
 
   @doc "The URLs requested of Graph since the last call."
   @spec requested() :: [String.t()]
@@ -138,6 +148,11 @@ defmodule Tymeslot.Test.OutlookCalendarFeeds do
          status: 200,
          body: Jason.encode!(%{"value" => events, "@odata.deltaLink" => delta_link(token)})
        }}
+
+  @doc "Graph no longer honouring a delta link."
+  @spec expired() :: {:ok, Req.Response.t()}
+  def expired,
+    do: {:ok, %Req.Response{status: 410, body: ~s({"error":{"code":"syncStateNotFound"}})}}
 
   @doc "Graph refusing the read."
   @spec forbidden() :: {:ok, Req.Response.t()}

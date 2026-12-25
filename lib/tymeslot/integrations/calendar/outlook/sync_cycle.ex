@@ -14,14 +14,18 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   subscription.
 
   A link due to be replaced (`CalendarFeed.rebootstrap_due?/2`) is still
-  followed first, then replaced by a bootstrap. The bootstrap only upserts
-  what it reads, so the removals pending on the old link would otherwise
-  never reach the cache; and a bootstrap that keeps failing (a calendar past
+  followed first, then replaced by a bootstrap. The bootstrap returns only
+  what exists, so the removals pending on the old link are better taken from
+  it; and a bootstrap that keeps failing (a calendar past
   its page cap, say) would otherwise freeze the cache, since every later
   refresh would try the bootstrap again and nothing else. A bootstrap that
   fails after the old link was followed keeps that result: the cache is as
   current as the old link can make it, and the next refresh tries the
   bootstrap again.
+
+  Once every feed has been read, the calendars bootstrapped are swept of the
+  events their read no longer returned (`Outlook.FeedSweep`), which is how a
+  deletion made while no link was tracking the calendar is noticed.
 
   The default feed's result is the cycle's. Another calendar's feed that
   fails, whatever the reason, is logged once and read again on the next
@@ -45,6 +49,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   alias Tymeslot.Integrations.Calendar.CalendarIntegrationSchema
   alias Tymeslot.Integrations.Calendar.Outlook.CalendarFeed
   alias Tymeslot.Integrations.Calendar.Outlook.DeltaSync
+  alias Tymeslot.Integrations.Calendar.Outlook.FeedSweep
   alias Tymeslot.Integrations.Calendar.Outlook.GraphSubscription
   alias Tymeslot.Integrations.Calendar.SyncBroadcast
   alias Tymeslot.Integrations.HealthCheck.ErrorAnalysis
@@ -73,38 +78,48 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
   """
   @spec run(CalendarIntegrationSchema.t()) :: :ok | {:error, refusal() | failure()}
   def run(%CalendarIntegrationSchema{} = integration) do
+    started_at = DateTime.utc_now(:microsecond)
+
     case refresh(integration, :default) do
       {:error, reason} = refused when is_refusal(reason) ->
         refused
 
       outcome ->
-        refresh_calendars(integration)
-        if outcome == :ok, do: broadcast_complete(integration)
+        outcomes = [{:default, outcome} | refresh_calendars(integration)]
+        FeedSweep.sweep(integration, for({feed, :bootstrapped} <- outcomes, do: feed), started_at)
+
+        if done?(outcome), do: broadcast_complete(integration)
         without_answer(outcome)
     end
   end
 
+  defp done?(outcome), do: outcome in [:ok, :bootstrapped]
+
   # The default feed's failure is logged where it happens, so the answer a
   # failure can carry for `log_calendar_failure/2` is not part of the result.
   defp without_answer({:error, failure, _answer}), do: {:error, failure}
+  defp without_answer(:bootstrapped), do: :ok
   defp without_answer(outcome), do: outcome
 
+  # Each feed read, with its outcome.
   defp refresh_calendars(integration) do
     CalendarFeed.drop_unselected(integration)
 
     for feed <- CalendarFeed.calendar_feeds(integration),
         CalendarFeed.read_due?(integration, feed) do
-      case refresh(integration, feed) do
-        :ok ->
-          :ok
+      outcome = refresh(integration, feed)
 
-        failure ->
-          CalendarFeed.mark_failed(integration, feed)
-          log_calendar_failure(integration, failure)
+      if not done?(outcome) do
+        CalendarFeed.mark_failed(integration, feed)
+        log_calendar_failure(integration, outcome)
       end
+
+      {feed, outcome}
     end
   end
 
+  # `:ok` when the feed's link was followed, `:bootstrapped` when the calendar
+  # was read in full.
   defp refresh(integration, feed) do
     cond do
       is_nil(CalendarFeed.link(integration, feed)) ->
@@ -205,7 +220,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.SyncCycle do
     end
   end
 
-  defp bootstrap_outcome(:ok, _integration, _feed), do: :ok
+  defp bootstrap_outcome(:ok, _integration, _feed), do: :bootstrapped
 
   defp bootstrap_outcome({:error, reason, _message}, _integration, :default)
        when is_refusal(reason),

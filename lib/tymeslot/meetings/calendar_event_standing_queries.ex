@@ -78,6 +78,29 @@ defmodule Tymeslot.Meetings.CalendarEventStandingQueries do
   end
 
   @doc """
+  Records, for the meetings of the integration that carry one of the provider
+  events `event_ids`, that a read of their calendar found it. One Tymeslot has
+  deleted stays deleted: the read may have come first.
+  """
+  @spec put_found(integer(), [String.t()]) :: :ok
+  def put_found(_calendar_integration_id, []), do: :ok
+
+  def put_found(calendar_integration_id, event_ids) do
+    Meeting
+    |> where([m], m.calendar_integration_id == ^calendar_integration_id)
+    |> where([m], m.provider_event_id in ^event_ids)
+    |> where([m], fragment("? IS DISTINCT FROM ?", m.seen_calendar_event_id, m.provider_event_id))
+    |> where(
+      [m],
+      fragment("? IS DISTINCT FROM ?", m.deleted_calendar_event_id, m.provider_event_id)
+    )
+    |> update([m], set: [seen_calendar_event_id: m.provider_event_id])
+    |> Repo.update_all([])
+
+    :ok
+  end
+
+  @doc """
   Records `notice` as what the meeting's host is told is missing. `false` when
   it was recorded already, so of two callers only one tells the host.
   """

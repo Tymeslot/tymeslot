@@ -2,7 +2,8 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries do
   @moduledoc """
   Database queries for sweeping the cached rows of one calendar that a
   complete listing of it no longer returned
-  (`Tymeslot.Integrations.Calendar.Google.CacheSweep`).
+  (`Tymeslot.Integrations.Calendar.Google.CacheSweep`,
+  `Tymeslot.Integrations.Calendar.Outlook.FeedSweep`).
 
   A row is a candidate only while nothing has written it since the listing
   began, and while it holds no local change still waiting for the server.
@@ -55,6 +56,23 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarSweepQueries do
     |> where_in_series(series)
     |> select([e], %{id: e.id, uid: e.uid, provider_event_id: e.provider_event_id})
     |> Repo.all()
+  end
+
+  @doc """
+  Counts the rows of the integration written from the provider events
+  `event_ids` as written now, for events a listing returned but whose content
+  could not be cached: their rows stand as they are.
+  """
+  @spec keep(integer(), [String.t()]) :: :ok
+  def keep(_calendar_integration_id, []), do: :ok
+
+  def keep(calendar_integration_id, event_ids) do
+    ProviderCalendarEventSchema
+    |> where([e], e.calendar_integration_id == ^calendar_integration_id)
+    |> where([e], e.provider_event_id in ^event_ids)
+    |> Repo.update_all(set: [updated_at: DateTime.utc_now(:microsecond)])
+
+    :ok
   end
 
   @doc """
