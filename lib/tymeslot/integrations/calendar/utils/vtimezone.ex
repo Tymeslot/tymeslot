@@ -41,10 +41,10 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
       rule, a rule that does not name a day of the year) leaves the changes of
       the clock unknown. The zone then has its standard offset all year and
       `readable?` is false, for the caller to tell. So does a definition that makes
-      far more changes than any zone has, and each past the #{@max_zones}th of a document. A definition
-      without any offset is left out.
-    * **Outside #{@years.first} to #{@years.last}** no rule is followed: the clock stays as it was
-      last set, and is standard before.
+      far more changes than any zone has, and each past the #{@max_zones}th of a
+      document. A definition without any offset is left out.
+    * **Outside #{@years.first} to #{@years.last}** no rule is followed: the clock
+      stays as it was last set, and is standard before.
   """
 
   alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
@@ -101,8 +101,9 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
 
   @doc """
   Extracts the `VTIMEZONE` components of raw iCalendar `content` whose `TZID` the
-  time zone database does not know into a map of sanitised `TZID` → `t()`. Keys are sanitised with `Timezones.sanitize/1` so
-  lookups line up with the parser's already-sanitised `TZID` parameter values.
+  time zone database does not know into a map of sanitised `TZID` → `t()`. Keys
+  are sanitised with `Timezones.sanitize/1` so lookups line up with the parser's
+  already-sanitised `TZID` parameter values.
   """
   @spec parse(binary()) :: %{optional(String.t()) => t()}
   def parse(content) when is_binary(content) do

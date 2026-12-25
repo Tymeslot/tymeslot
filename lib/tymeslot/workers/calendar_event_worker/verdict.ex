@@ -33,7 +33,8 @@ defmodule Tymeslot.Workers.CalendarEventWorker.Verdict do
   The discards that are an ordinary end of the job: the meeting is gone, a
   conflicting write was handed to the offline queue, or only the owner can fix
   the integration, by reconnecting or by bringing back the calendar the
-  booking was made in, or delete an event Tymeslot has no right to. A calendar refusing authentication is not one.
+  booking was made in, or delete an event Tymeslot has no right to. A calendar
+  refusing authentication is not one.
   """
   @spec expected_discards() :: [String.t()]
   def expected_discards,

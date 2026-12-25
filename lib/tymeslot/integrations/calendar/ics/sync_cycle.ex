@@ -81,9 +81,10 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
   populated cache, `:too_large` for one that would take more memory, or make more
-  events, than a feed may, `:took_too_long` for a run stopped at its time limit, `:busy` for a large one whose turn to be read
-  did not come (`LargeReads`), or a fetch or write failure. Nothing is recorded
-  against the integration on a failure: what a failure means is the caller's.
+  events, than a feed may, `:took_too_long` for a run stopped at its time limit,
+  `:busy` for a large one whose turn to be read did not come (`LargeReads`), or a
+  fetch or write failure. Nothing is recorded against the integration on a
+  failure: what a failure means is the caller's.
   """
   @spec run(CalendarIntegrationSchema.t(), keyword()) :: :ok | {:error, term()}
   def run(%CalendarIntegrationSchema{} = integration, opts \\ []) do
