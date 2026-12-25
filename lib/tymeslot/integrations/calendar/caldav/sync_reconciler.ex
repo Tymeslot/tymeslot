@@ -147,11 +147,11 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.SyncReconciler do
       # The next cycle re-evaluates against a fresh fetch. The worker discards
       # rather than retrying: a retry within this cycle would refuse alike.
       :refuse ->
-        log_suspicious_deletion(integration, cached, missing, calendar_path)
+        log_suspicious_deletion(integration, cached, gone, calendar_path)
         {:error, :suspicious_bulk_deletion}
 
       verdict ->
-        log_deletions(verdict, integration, missing, calendar_path)
+        log_deletions(verdict, integration, gone, calendar_path)
         apply_read(integration, calendar_events, missing, read_cached)
     end
   end

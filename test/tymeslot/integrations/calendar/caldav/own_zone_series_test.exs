@@ -12,6 +12,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
   @moduletag :meetings
   @moduletag :integration
 
+  import Tymeslot.CalDAVSyncTestFixtures, only: [insert_confirmed_events: 3]
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
@@ -32,6 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Test.ICalSeriesFixtures
+  alias Tymeslot.Test.LogCapture
   alias Tymeslot.Utils.DateTimeUtils.ICal
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
@@ -281,6 +283,19 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
 
     refute uids == Enum.map(before, & &1.uid)
     assert colours(ctx) == uids |> Enum.zip(colours) |> Map.new()
+  end
+
+  # A row that is to be handed over under a new uid is no deletion.
+  test "a refused bulk deletion is logged without the dates that only move", ctx do
+    document = listing(ctx.first, ctx.monday, 13..15)
+    cache_as_counted_in_utc(ctx.integration, document)
+    insert_confirmed_events(ctx.integration, @path, for(n <- 1..30, do: "gone-#{n}"))
+    LogCapture.attach(scope: :test)
+
+    assert {:discard, _reason} = sync(ctx.integration, document)
+
+    assert [%{missing_count: 30}] =
+             for(%{meta: %{missing_count: _count} = meta} <- LogCapture.drain(), do: meta)
   end
 
   # The last is past the days a calendar is cached for.
