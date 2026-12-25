@@ -148,6 +148,8 @@ defmodule Tymeslot.CalDAVServer do
 
   defp request(server, method, @base_url <> href, body, headers) do
     headers = Map.new(headers, fn {name, value} -> {String.downcase(name), value} end)
+    # `%40` and `@` name one resource.
+    href = URI.decode(href)
 
     Agent.get_and_update(server, fn state ->
       {step, state} = next_step(%{state | log: [{method, href} | state.log]}, method)

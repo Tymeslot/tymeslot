@@ -73,8 +73,14 @@ defmodule Tymeslot.Test.CalDAVAccountStub do
 
   def answer(account, :report, url, body) do
     path = URI.parse(url).path
-    [_match, uid] = Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body)
 
+    case Regex.run(~r{<c:text-match[^>]*>([^<]*)</c:text-match>}, body) do
+      [_match, uid] -> search(account, path, uid)
+      nil -> account |> resources(path) |> Enum.map(&event_response/1) |> multistatus()
+    end
+  end
+
+  defp search(account, path, uid) do
     if pid = account[:notify], do: send(pid, {:dav_report, path, uid})
     if on_report = account[:on_report], do: on_report.()
 
