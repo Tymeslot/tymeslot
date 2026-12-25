@@ -185,6 +185,21 @@ defmodule Tymeslot.Infrastructure.TasksTest do
       assert within_heap(fn -> length(Enum.to_list(1..50_000)) end) == {:ok, 50_000}
     end
 
+    test "stops a function that takes too long" do
+      test_pid = self()
+
+      stuck = fn ->
+        send(test_pid, {:stuck, self()})
+        Process.sleep(:infinity)
+      end
+
+      assert Tasks.run_within_heap(Tymeslot.TaskSupervisor, @max_bytes, stuck, timeout: 50) ==
+               {:error, :timeout}
+
+      assert_received {:stuck, pid}
+      refute Process.alive?(pid)
+    end
+
     test "fails as the function does" do
       assert_raise ArgumentError, "feed boom", fn ->
         within_heap(fn -> raise ArgumentError, "feed boom" end)

@@ -120,6 +120,14 @@ defmodule Tymeslot.Integrations.Calendar.OversizedCalendarTest do
       assert Repo.reload!(ctx.integration).sync_error == nil
     end
 
+    test "that takes longer than it may keeps the events it had, and is not tried again", ctx do
+      ReqTest.stub(:tymeslot_http, fn _conn -> Process.sleep(:infinity) end)
+      with_scoped_config(:tymeslot, :ics_feed_max_run_ms, 100)
+
+      assert {:discard, _too_large} = sync_feed(ctx.integration)
+      assert_kept(ctx)
+    end
+
     defp assert_kept(%{host: host, integration: integration}) do
       assert cached_uids(integration) == ["meeting"]
       assert Repo.reload!(integration).sync_error =~ "too large"

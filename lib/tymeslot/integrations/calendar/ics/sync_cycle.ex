@@ -63,6 +63,12 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   # are, or with as many occurrences as it may have, about half of this.
   @max_heap_bytes 2_147_483_648
 
+  # How long one run may take, the fetch and the wait for other large calendars
+  # included. A sync holds a slot of the queue that also writes bookings to
+  # calendars. Those two are bounded at three minutes, and reading and writing
+  # the largest feed accepted takes well under one.
+  @max_run_ms :timer.minutes(10)
+
   # The last moment an iCalendar date can name.
   @end_of_time ~U[9999-12-31 23:59:59Z]
 
@@ -74,8 +80,8 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
   Returns `:ok`, or `{:error, reason}`: `:unauthorised` for a feed URL the
   publisher revoked, `:missing_url` for a subscription with none stored,
   `:empty_feed_with_populated_cache` for an empty feed refused over a
-  populated cache, `:too_large` for one that would take more memory or make
-  more events than a feed may, `:busy` for a large one whose turn to be read
+  populated cache, `:too_large` for one that would take more memory or time, or
+  make more events, than a feed may, `:busy` for a large one whose turn to be read
   did not come (`LargeReads`), or a fetch or write failure. Nothing is recorded
   against the integration on a failure: what a failure means is the caller's.
   """
@@ -84,18 +90,23 @@ defmodule Tymeslot.Integrations.Calendar.Ics.SyncCycle do
     # Events skipped as invalid are collected by process, so by the task's.
     refresh = fn -> InvalidEventReport.collect(fn -> refresh(integration, opts) end) end
 
-    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh) do
+    limits = [timeout: max_run_ms()]
+
+    case Tasks.run_within_heap(Tymeslot.TaskSupervisor, max_heap_bytes(), refresh, limits) do
       {:ok, result} ->
         result
 
-      {:error, :out_of_memory} ->
-        Logger.warning("Calendar feed refresh stopped at its memory limit",
-          calendar_integration_id: integration.id
+      {:error, limit} ->
+        Logger.warning("Calendar feed refresh stopped at its limit",
+          calendar_integration_id: integration.id,
+          reason: limit
         )
 
         {:error, :too_large}
     end
   end
+
+  defp max_run_ms, do: AppEnv.get_env(:tymeslot, :ics_feed_max_run_ms, @max_run_ms)
 
   defp max_heap_bytes,
     do: AppEnv.get_env(:tymeslot, :ics_feed_max_heap_bytes, @max_heap_bytes)
