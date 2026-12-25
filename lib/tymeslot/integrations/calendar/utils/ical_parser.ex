@@ -363,7 +363,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
 
   defp extract_alarms(components) do
     for [first | _rest] = lines <- components, String.upcase(first) == "BEGIN:VALARM" do
-      parse_alarm(lines)
+      read_alarm(lines)
     end
   end
 
@@ -373,7 +373,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalParser do
   with the trigger's `RELATED` and `VALUE` parameters.
   """
   @spec parse_alarm([String.t()]) :: map()
-  def parse_alarm(lines) when is_list(lines) do
+  def parse_alarm(lines) when is_list(lines),
+    do: lines |> Enum.map(&upcase_names/1) |> read_alarm()
+
+  defp read_alarm(lines) do
     trigger = extract_datetime_property(lines, "TRIGGER")
 
     %{

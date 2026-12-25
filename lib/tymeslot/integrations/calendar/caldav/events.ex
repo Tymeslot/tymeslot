@@ -50,6 +50,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
 
   alias Tymeslot.Integrations.Calendar.CreatedEvent
   alias Tymeslot.Integrations.Calendar.ICalBuilder
+  alias Tymeslot.Integrations.Calendar.ICalBuilder.ContentLines
   alias Tymeslot.Integrations.Calendar.Shared.HttpLogging
 
   require Logger
@@ -369,7 +370,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.Events do
   # `:ok` to a write that changed nothing — so the payload is serialised in
   # full instead.
   defp document_to_put(client, raw_ical, uid, event_data) do
-    if String.contains?(raw_ical, "BEGIN:VEVENT") do
+    if ContentLines.event?(raw_ical) do
       ICalBuilder.patch_event_properties(
         raw_ical,
         patch_payload(event_data),

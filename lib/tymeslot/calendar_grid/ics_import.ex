@@ -204,7 +204,7 @@ defmodule Tymeslot.CalendarGrid.IcsImport do
   end
 
   defp vevent_count(content),
-    do: length(:binary.matches(content, ["BEGIN:VEVENT", "begin:vevent"]))
+    do: length(Regex.scan(~r/^BEGIN:VEVENT/im, content, return: :index))
 
   @doc """
   Resolves where an import is written: `calendar_id` on the user's active,

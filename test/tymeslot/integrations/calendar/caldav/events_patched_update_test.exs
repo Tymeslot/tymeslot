@@ -14,6 +14,8 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsPatchedUpdateTest do
   @moduletag :integrations
   @moduletag :calendar
 
+  import Tymeslot.Test.ICalSeriesFixtures, only: [in_lower_case: 1]
+
   alias Tymeslot.Integrations.Calendar.CalDAV.Client
   alias Tymeslot.Integrations.Calendar.CalDAV.Events
   alias Tymeslot.Integrations.Calendar.ICalBuilder.LineFolder
@@ -103,6 +105,26 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.EventsPatchedUpdateTest do
       # The cached ETag is the precondition, so nothing else is asked of the
       # server: no HEAD probe, no read.
       refute_received {:request, _method, _body, _if_match}
+    end
+
+    test "keeps the rest of an event whose server writes it in lower case" do
+      test_pid = self()
+
+      ReqTest.stub(:tymeslot_http, fn conn ->
+        {:ok, body, conn} = Conn.read_body(conn)
+        send(test_pid, {:put, body})
+        Conn.send_resp(conn, 204, "")
+      end)
+
+      assert :ok = update(rename_payload(%{raw_ical: in_lower_case(@stored_ical)}))
+
+      assert_received {:put, body}
+      lines = sent_lines(body)
+
+      assert "SUMMARY:Renamed" in lines
+      assert "categories:WORK" in lines
+      assert "attendee;PARTSTAT=ACCEPTED;RSVP=TRUE:mailto:bob@example.com" in lines
+      refute "summary:Sprint review" in lines
     end
 
     test "sends the payload's own properties, not the stored ones" do

@@ -142,12 +142,15 @@ defmodule Tymeslot.CalendarGrid.IcsImportTest do
       assert IcsImport.plan(only_cancelled) == {:error, :no_events}
     end
 
-    test "rejects a file over the event cap unread, in either case" do
+    test "rejects a file over the event cap unread, in any case" do
       vevent = "BEGIN:VEVENT\r\nEND:VEVENT\r\n"
       many = ics([String.duplicate(vevent, IcsImport.max_file_events() + 1)])
 
       assert IcsImport.plan(many) == {:error, :too_many_events}
       assert IcsImport.plan(String.downcase(many)) == {:error, :too_many_events}
+
+      assert IcsImport.plan(String.replace(many, "VEVENT", "Vevent")) ==
+               {:error, :too_many_events}
     end
 
     test "rejects a file over the size cap" do
