@@ -188,7 +188,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
   """
   @spec tell(socket()) :: socket()
   def tell(socket) do
-    with {:ok, event} <- panel_event(socket),
+    with {:ok, event} <- told_event(socket),
          :ok <- Transfer.not_moving(socket, event),
          %{opened_with: opened_with} = panel <- socket.assigns.panel,
          true <- untold?(opened_with, event),
@@ -405,6 +405,13 @@ defmodule TymeslotWeb.Dashboard.Calendar.PanelGuests do
     do: Map.fetch(socket.assigns.events_by_id, id)
 
   defp panel_event(_socket), do: :error
+
+  # A write to the whole series, or to one event and every following one, drops
+  # its rows from the window, and the panel still offers to tell of it.
+  defp told_event(%{assigns: %{panel: %{mode: :edit, event_id: id}} = assigns}),
+    do: PanelState.fetch_event(assigns, id)
+
+  defp told_event(_socket), do: :error
 
   # The create path's own check of guest addresses (trimmed, lower-cased,
   # valid, never the organiser's own), so inviting here and creating agree.

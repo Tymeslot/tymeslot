@@ -16,6 +16,7 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
   import Mox
   import Phoenix.LiveView, only: [send_update: 3]
   import Tymeslot.Factory, only: [insert: 2]
+  import Tymeslot.TestHelpers.Eventually
   import TymeslotWeb.CalendarSurfaceHelpers
 
   alias Ecto.Changeset
@@ -392,6 +393,42 @@ defmodule TymeslotWeb.Dashboard.Calendar.CalendarSurfaceGuestsTest do
 
       refute has_element?(lv, "#calendar-panel-untold")
       assert has_element?(lv, "#calendar-toast", "Guests will get an update.")
+    end
+
+    test "a change to one and every following event is told once its rows have gone", %{
+      conn: conn,
+      integration: integration
+    } do
+      stub(Tymeslot.CalendarMock, :update_event, fn _uid, _payload, _context ->
+        {:ok, %{tail: %{uid: "tail@google.com", id: "tail"}}}
+      end)
+
+      standup =
+        event(integration, "work", "Standup", ~U[2026-10-14 08:30:00Z], 15,
+          uid: "standup@google.com_20261014T083000Z",
+          recurring_event_id: "standup",
+          provider_metadata: %{"iCalUID" => "standup@google.com"},
+          attendees: [%{"email" => "ada@example.com"}]
+        )
+
+      {:ok, lv, _html} = live(conn, ~p"/dashboard/calendar")
+
+      lv
+      |> element("#calendar-canvas")
+      |> render_hook("calendar:edit", %{"id" => "event-#{standup.id}"})
+
+      lv
+      |> element("#calendar-panel-location")
+      |> render_keydown(%{"key" => "Enter", "value" => "Room 4"})
+
+      lv |> element("#calendar-scope-following") |> render_click()
+      eventually(fn -> assert lv |> element("#calendar-panel-status") |> render() =~ "Saved" end)
+      lv |> element("#calendar-panel-tell-guests") |> render_click()
+
+      assert_enqueued(
+        worker: EmailWorker,
+        args: %{"action" => "send_event_update_notification", "ical_uid" => standup.uid}
+      )
     end
 
     test "a later change brings the note back after Tell guests cleared it", %{
