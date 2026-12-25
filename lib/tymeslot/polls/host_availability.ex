@@ -6,9 +6,10 @@ defmodule Tymeslot.Polls.HostAvailability do
   Two layers, both as UTC `{from, to}` intervals:
 
     * `busy`: events in the host's connected calendars that block bookings,
-      and their time off, read the way the published free/busy feed reads
-      them (`Tymeslot.FreeBusy.busy_intervals/3`, the event cache rather than
-      a provider round trip, so paging through weeks stays quick);
+      the bookings they are shown, and their time off, read as the published
+      free/busy feed reads them but from the event cache alone
+      (`Tymeslot.FreeBusy.busy_intervals/3`), so paging through weeks stays
+      quick;
     * `hours`: the open hours of their default schedule as the booking page
       reads them (`BusinessHours.owner_windows/4`: changed and closed dates
       and extra times included), breaks taken out, or nil for a host without

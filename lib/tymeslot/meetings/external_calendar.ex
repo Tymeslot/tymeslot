@@ -226,4 +226,13 @@ defmodule Tymeslot.Meetings.ExternalCalendar do
   defdelegate merge_busy_periods(calendar_events, organizer_user_id, from, to),
     to: BusyPeriods,
     as: :merge
+
+  @doc """
+  Splits the organiser's time in `[from, to)`, as it is told to others, into
+  `calendar_events` without the copies of their bookings and the times of the
+  bookings. See `Tymeslot.Meetings.BusyPeriods.published/5`.
+  """
+  defdelegate published_busy_periods(calendar_events, organizer_user_id, from, to, opts),
+    to: BusyPeriods,
+    as: :published
 end

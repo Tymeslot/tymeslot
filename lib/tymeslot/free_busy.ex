@@ -6,8 +6,14 @@ defmodule Tymeslot.FreeBusy do
   generating a secret token (`enable_feed/1`); clearing it (`disable_feed/1`)
   takes the feed offline. Busy intervals are derived from the same connected
   calendar events the availability engine treats as blocking, plus the
-  profile's time off, so a holiday entered in Tymeslot rather than in a
-  calendar is published as busy too.
+  profile's bookings and time off, so a booking counts before it has reached
+  a calendar, or without one connected, and a holiday entered in Tymeslot
+  rather than in a calendar is published as busy too.
+
+  A booking stands in for its copy on a calendar, whatever became of the
+  copy, as it does on the booking page (`Tymeslot.Meetings.BusyPeriods`). One
+  whose meeting type shows its bookings as free on the calendar is not busy
+  time here. The feed gives the times of a booking and nothing else.
 
   The feed also reads live the blocking calendars the event cache does not
   hold, as the booking page does; `busy_intervals/3`, for the dashboard's
@@ -28,6 +34,7 @@ defmodule Tymeslot.FreeBusy do
   alias Tymeslot.Integrations.Calendar.FreebusyGenerator
   alias Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars
   alias Tymeslot.Integrations.Calendar.SeriesPreview
+  alias Tymeslot.Meetings.ExternalCalendar
   alias Tymeslot.Profiles
   alias Tymeslot.Profiles.ProfileQueries
   alias Tymeslot.Profiles.ProfileSchema
@@ -93,7 +100,12 @@ defmodule Tymeslot.FreeBusy do
   @doc """
   Returns the profile's busy intervals (UTC `{start, end}` pairs) overlapping
   the window, derived from the cached connected-calendar events that block
-  availability and from the profile's time off.
+  availability, from the profile's bookings and from its time off.
+
+  This is the profile's own view, so it leaves out a booking hidden from them
+  (one held until its guest has paid or verified their email address), which
+  they would see as busy time without an explanation. The published feed
+  counts it: the time is taken, and the feed explains nothing anyway.
   """
   @spec busy_intervals(ProfileSchema.t(), DateTime.t(), DateTime.t()) ::
           [FreebusyGenerator.interval()]
@@ -119,16 +131,19 @@ defmodule Tymeslot.FreeBusy do
 
     # A series written from the calendar is cached as one row until its next
     # sync, so its later occurrences are previewed from that row.
-    event_intervals =
+    {events, booked} =
       ids
       |> CalendarEventQueries.in_range({window_start, window_end}, rules)
       |> Enum.concat(SeriesPreview.blocking_events(ids, {window_start, window_end}, rules))
       |> Enum.concat(uncached_events(reach, integrations, {window_start, window_end}))
       |> Enum.map(&Bookability.as_presented(&1, Map.get(by_id, &1.calendar_integration_id)))
       |> Enum.filter(&Bookability.busy_for_bookings?(&1, overrides))
-      |> Enum.flat_map(&event_interval(&1, Profiles.timezone(profile)))
+      |> ExternalCalendar.published_busy_periods(profile.user_id, window_start, window_end,
+        include_hidden: reach == :live
+      )
 
-    event_intervals ++ TimeOff.busy_intervals(profile, window_start, window_end)
+    Enum.flat_map(events, &event_interval(&1, Profiles.timezone(profile))) ++
+      booked ++ TimeOff.busy_intervals(profile, window_start, window_end)
   end
 
   defp uncached_events(:cached, _integrations, _window), do: []

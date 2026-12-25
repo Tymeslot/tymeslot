@@ -4,10 +4,13 @@ defmodule TymeslotWeb.FreebusyControllerTest do
   @moduletag :controllers
   @moduletag :availability
 
+  import Tymeslot.AvailabilityTestHelpers
   import Tymeslot.Factory
 
+  alias Tymeslot.Bookings.Create
   alias Tymeslot.FreeBusy
   alias Tymeslot.Security.RateLimiter
+  alias Tymeslot.TestMocks
 
   describe "GET /free-busy/:token" do
     test "returns a text/calendar VFREEBUSY for a valid token", %{conn: conn} do
@@ -56,6 +59,52 @@ defmodule TymeslotWeb.FreebusyControllerTest do
       day_str = Calendar.strftime(day, "%Y%m%d")
       next_str = day |> Date.add(1) |> Calendar.strftime("%Y%m%d")
       assert body =~ "FREEBUSY;FBTYPE=BUSY:#{day_str}T000000Z/#{next_str}T000000Z"
+    end
+
+    test "publishes a new booking at once, without a calendar and as a time only", %{conn: conn} do
+      TestMocks.setup_all_mocks()
+      TestMocks.stub_no_calendar_events()
+
+      %{user: user, profile: profile} = create_bookable_profile(timezone: "Etc/UTC")
+      type = insert(:meeting_type, user: user, duration_minutes: 30, name: "Tax advice")
+      {:ok, profile} = FreeBusy.enable_feed(profile)
+      date = next_bookable_weekday()
+
+      feed = fn -> conn |> get(~p"/free-busy/#{profile.freebusy_token}") |> response(200) end
+      refute feed.() =~ "FREEBUSY;"
+
+      assert {:ok, meeting} =
+               Create.execute(
+                 %{
+                   date: date,
+                   time: "12:00",
+                   duration: "30min",
+                   user_timezone: "Etc/UTC",
+                   organizer_user_id: user.id,
+                   meeting_type_id: type.id
+                 },
+                 %{
+                   "name" => "Curious Guest",
+                   "email" => "curious-guest@example.com",
+                   "message" => "About last year"
+                 }
+               )
+
+      body = feed.()
+      day = Calendar.strftime(date, "%Y%m%d")
+
+      assert body =~ "FREEBUSY;FBTYPE=BUSY:#{day}T120000Z/#{day}T123000Z\r\n"
+
+      for detail <- [
+            "Curious",
+            "curious-guest",
+            "Tax advice",
+            "About last year",
+            meeting.uid,
+            meeting.calendar_uid
+          ] do
+        refute body =~ detail
+      end
     end
 
     test "returns 404 for an unknown token", %{conn: conn} do
