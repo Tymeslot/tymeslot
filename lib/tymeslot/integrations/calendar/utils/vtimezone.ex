@@ -64,7 +64,7 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
   @change_bytes 12
 
   @enforce_keys [:standard]
-  defstruct [:standard, changes: <<>>, readable?: true]
+  defstruct [:standard, offsets: [], changes: <<>>, readable?: true]
 
   # Offsets are seconds east of UTC, and times seconds of the Gregorian calendar.
   # `from` is the offset the part takes over from, by which its onsets are
@@ -86,12 +86,18 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
            | {:day, month :: 1..12, day :: integer()}
 
   @typedoc """
+  `offsets` are those of the first `STANDARD` and the first `DAYLIGHT` part.
   `changes` holds the changes of the clock in order, each the instant and the
   offset from there on. It is a binary because every event read in the zone
   carries it: one is searched by halves, and shared between processes rather
   than copied for each event.
   """
-  @type t :: %__MODULE__{standard: integer(), changes: binary(), readable?: boolean()}
+  @type t :: %__MODULE__{
+          standard: integer(),
+          offsets: [integer()],
+          changes: binary(),
+          readable?: boolean()
+        }
 
   @doc """
   Extracts the `VTIMEZONE` components of raw iCalendar `content` whose `TZID` the
@@ -104,8 +110,8 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
     |> Regex.scan(content)
     |> Enum.flat_map(fn [_match, body] -> body |> String.replace(@folds, "") |> parse_zone() end)
     |> Map.new()
-    |> Enum.with_index(fn {tzid, {standard, parts}}, index ->
-      {tzid, zone(standard, parts, index < @max_zones)}
+    |> Enum.with_index(fn {tzid, {[standard | _daylight] = offsets, parts}}, index ->
+      {tzid, %{zone(standard, parts, index < @max_zones) | offsets: offsets}}
     end)
     |> Map.new()
   end
@@ -290,20 +296,21 @@ defmodule Tymeslot.Integrations.Calendar.VTimezone do
 
     with tzid when is_binary(tzid) <- tzid(body),
          false <- database_knows?(tzid),
-         offset when is_integer(offset) <- standard_offset(parts) do
-      [{tzid, {offset, Enum.map(parts, &elem(&1, 1))}}]
+         [_standard | _daylight] = offsets <- offsets(parts) do
+      [{tzid, {offsets, Enum.map(parts, &elem(&1, 1))}}]
     else
       _unusable -> []
     end
   end
 
-  defp standard_offset(parts) do
-    offsets = for {kind, %{to: to}} when is_integer(to) <- parts, do: {kind, to}
-
-    case List.keyfind(offsets, "STANDARD", 0) || List.first(offsets) do
-      {_kind, offset} -> offset
-      nil -> nil
-    end
+  # The standard offset, and that of the first `DAYLIGHT` part.
+  defp offsets(parts) do
+    for kind <- ["STANDARD", "DAYLIGHT"],
+        {_kind, %{to: to}} <- [
+          Enum.find(parts, fn {of_kind, part} -> of_kind == kind and is_integer(part.to) end)
+        ],
+        uniq: true,
+        do: to
   end
 
   # When parts of one offset come into force makes no difference.

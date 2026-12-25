@@ -33,7 +33,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
       `RECURRENCE-ID` names); absent on a one-off event, which keeps its UID.
     * `_former_suffixes` — the stamps an occurrence of a series in a zone that
       only its calendar knows may be cached under from before
-      (`ICalNormaliser.OwnClock`). Absent on any other.
+      (`ICalNormaliser.OwnClock.former_keys/3`). Absent on any other.
 
   The markers are internal, and nothing that is stored or handed on carries
   them.
@@ -245,13 +245,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.Expansion do
   end
 
   defp former_override_suffixes(raw, series_zones) do
-    if is_struct(series_zones[raw[:uid]], OwnClock),
-      do: [written_key(raw) || own_suffix(raw)],
-      else: []
+    case series_zones[raw[:uid]] do
+      %OwnClock{} = clock ->
+        suffixes =
+          if key = written_key(raw),
+            do: [key],
+            else: former_start_suffixes(clock, raw[:start_time])
+
+        Enum.map(suffixes, &{&1, nil})
+
+      _known_or_none ->
+        []
+    end
   end
 
+  defp former_start_suffixes(clock, %DateTime{} = start),
+    do: OwnClock.former_start_keys(clock, start)
+
+  defp former_start_suffixes(_clock, start), do: [occurrence_suffix(start)]
+
   defp put_former(marks, suffixes) do
-    case suffixes -- [marks._uid_suffix] do
+    case Enum.reject(suffixes, fn {suffix, _held} -> suffix == marks._uid_suffix end) do
       [] -> marks
       former -> Map.put(marks, :_former_suffixes, former)
     end

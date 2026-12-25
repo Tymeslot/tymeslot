@@ -289,7 +289,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
 
     fields
     |> Map.put(:uid, build_uid(raw))
-    |> Map.put(:former_uids, Enum.map(raw[:_former_suffixes] || [], &"#{raw[:uid]}_#{&1}"))
+    |> Map.put(:former_uids, former_uids(raw))
     |> Map.merge(timing_fields(all_day, start_val, end_val))
     |> maybe_put_timezone(timezone)
     |> CalendarEvent.new()
@@ -322,6 +322,11 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser do
       raw_ical: raw[:raw_ical],
       created_by_tymeslot: tymeslot_origin?(raw)
     }
+  end
+
+  defp former_uids(raw) do
+    for {suffix, held} <- raw[:_former_suffixes] || [],
+        do: {"#{raw[:uid]}_#{suffix}", held}
   end
 
   # Stored as JSON, which a zone's definition is not. The keys of the dates a

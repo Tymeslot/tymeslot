@@ -32,6 +32,7 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
   alias Tymeslot.Meetings.AttendeeNotifications.SeriesEntrySchema
   alias Tymeslot.Test.CalDAVAccountStub
   alias Tymeslot.Test.ICalSeriesFixtures
+  alias Tymeslot.Utils.DateTimeUtils.ICal
   alias Tymeslot.Workers.EmailWorker
   alias Tymeslot.Workers.SyncCalDavCalendarWorker
 
@@ -173,6 +174,115 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
     assert colours(ctx) == %{now.uid => "sage"}
   end
 
+  describe "in a zone whose first part is one of the past" do
+    test "a series from a summer keeps its rows, with all that is kept on them", ctx do
+      document = with_past_part(document([weekly(summer_monday(), "100000")]))
+      cache_as_counted_in_utc(ctx.integration, document, fn _wall -> 3600 end)
+      before = row_on(ctx.integration, ctx.monday)
+      assert before.uid =~ ~r/T090000$/
+      cached = ctx.integration |> rows() |> length()
+
+      colour(ctx, before.uid, "sage")
+      room = kept_elsewhere(ctx, before.uid)
+      before |> Changeset.change(video_link: room.join_link) |> Repo.update!()
+      meeting = booking(ctx.integration, ctx.monday)
+
+      assert :ok = sync(ctx.integration, document)
+
+      now = Repo.reload!(before)
+      assert now.uid =~ ~r/T080000$/
+      assert at_hour?(now, ctx.monday, ~T[10:00:00])
+      assert now.video_link == room.join_link
+      assert colours(ctx) == %{now.uid => "sage"}
+      assert [%{event_uid: uid}] = Repo.all(UndeliveredUpdateSchema)
+      assert [%{filed_uid: ^uid}] = Repo.all(SeriesEntrySchema)
+      assert uid == now.uid
+      assert_in_delta ctx.integration |> rows() |> length(), cached, 1
+      assert_untouched(meeting)
+    end
+
+    test "every date of a long daily series keeps its row", ctx do
+      document =
+        [weekly(summer_monday(), "100000")]
+        |> document()
+        |> with_past_part()
+        |> String.replace("FREQ=WEEKLY", "FREQ=DAILY")
+
+      cache_as_counted_in_utc(ctx.integration, document, fn _wall -> 3600 end)
+      before = Map.new(rows(ctx.integration), &{&1.uid, &1.id})
+      assert map_size(before) > 500
+
+      assert :ok = sync(ctx.integration, document)
+
+      now = Map.new(rows(ctx.integration), &{&1.uid, &1.id})
+      kept = for {uid, id} <- before, do: {String.replace(uid, "T090000", "T080000"), id}
+      assert length(kept -- Map.to_list(now)) <= 1
+    end
+
+    # An hour late, or early: the former uid of each date is the present one of
+    # the date before it, or after it.
+    for {offset, seconds} <- [{"+0100", 3600}, {"+0300", 10_800}] do
+      test "of #{offset}, dates an hour apart do not take each other's rows", ctx do
+        {_winter, summer} = ICalSeriesFixtures.winter_and_summer_mondays()
+        listed = &with_past_part(listing(Date.add(summer, -52 * 7), summer, &1), unquote(offset))
+
+        cache_as_counted_in_utc(ctx.integration, listed.(13..15), fn _wall -> unquote(seconds) end)
+
+        assert_kept_apart(ctx, summer, listed.(13..15))
+      end
+    end
+  end
+
+  describe "dates an hour apart that a series lists" do
+    test "do not take each other's rows", ctx do
+      document = listing(ctx.first, ctx.monday, 13..15)
+      cache_as_counted_in_utc(ctx.integration, document)
+
+      assert_kept_apart(ctx, ctx.monday, document)
+    end
+
+    test "take nothing of one that is gone", ctx do
+      {_winter, summer} = ICalSeriesFixtures.winter_and_summer_mondays()
+      first = Date.add(summer, -52 * 7)
+      cache_as_counted_in_utc(ctx.integration, listing(first, summer, [14, 16]))
+      [gone, _kept] = ctx.integration |> rows_on(summer) |> Enum.sort_by(& &1.start_at, DateTime)
+      colour(ctx, gone.uid, "sage")
+
+      assert :ok = sync(ctx.integration, listing(first, summer, [13, 16]))
+
+      assert [added, _kept] =
+               ctx.integration |> rows_on(summer) |> Enum.sort_by(& &1.start_at, DateTime)
+
+      assert at_hour?(added, summer, ~T[13:00:00])
+      refute added.id == gone.id
+      refute is_map_key(colours(ctx), added.uid)
+    end
+  end
+
+  # A series of its first date, and of `date` at each of `hours`.
+  defp listing(first, date, hours) do
+    listed = Enum.map_join(hours, ",", &"#{on(date)}T#{&1}0000")
+    document([weekly(first, "100000", ";COUNT=1", ["RDATE;#{@tzid}:#{listed}"])])
+  end
+
+  defp assert_kept_apart(ctx, date, document) do
+    before = ctx.integration |> rows_on(date) |> Enum.sort_by(& &1.start_at, DateTime)
+    assert length(before) == 3
+    colours = ["sage", "grape", "tomato"]
+    Enum.zip_with(before, colours, &colour(ctx, &1.uid, &2))
+
+    assert :ok = sync(ctx.integration, document)
+
+    now = Enum.map(before, &Repo.reload!/1)
+    uids = Enum.map(now, & &1.uid)
+
+    for {row, hour} <- Enum.zip(now, 13..15),
+        do: assert(at_hour?(row, date, Time.new!(hour, 0, 0)))
+
+    refute uids == Enum.map(before, & &1.uid)
+    assert colours(ctx) == uids |> Enum.zip(colours) |> Map.new()
+  end
+
   # The last is past the days a calendar is cached for.
   test "a colour given to an event goes to every date it then lists", ctx do
     far =
@@ -243,10 +353,21 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
     perform_job(SyncCalDavCalendarWorker, %{"calendar_integration_id" => integration.id})
   end
 
-  # The rows of the document as they were cached while the zone's definition
-  # was not carried past the event's own times.
-  defp cache_as_counted_in_utc(integration, document) do
-    {:ok, raws} = EventProcessor.parse_ical_events(document)
+  # The rows of the document as they were cached while a series in such a zone was
+  # counted in UTC from its start: those of the document written in UTC, but for
+  # the `RECURRENCE-ID`, whose hour was taken as it stands. `offset` gives the
+  # offset a time was read by, in seconds.
+  defp cache_as_counted_in_utc(integration, document, offset \\ &berlin_offset/1) do
+    {:ok, raws} =
+      document
+      |> String.replace("RECURRENCE-ID;#{@tzid}:", "RECURRENCE-ID:")
+      |> then(
+        &Regex.replace(~r/;#{@tzid}:([\dT,]+)/, &1, fn _all, times ->
+          ":" <>
+            (times |> String.split(",") |> Enum.map_join(",", fn at -> in_utc(at, offset) end))
+        end)
+      )
+      |> EventProcessor.parse_ical_events()
 
     context = %{
       calendar_integration_id: integration.id,
@@ -256,10 +377,37 @@ defmodule Tymeslot.Integrations.Calendar.CalDAV.OwnZoneSeriesTest do
 
     {:ok, events} =
       raws
-      |> Enum.map(&Map.merge(&1, %{vtimezone: nil, href: @href}))
+      |> Enum.map(&Map.put(&1, :href, @href))
       |> ICalNormaliser.normalise_events(context, :caldav)
 
     assert {:ok, _count} = Sync.upsert_cache(integration, events)
+  end
+
+  defp in_utc(written, offset) do
+    {:ok, wall} = ICal.parse_ical_datetime(written)
+    (wall |> NaiveDateTime.add(-offset.(wall)) |> NaiveDateTime.to_iso8601(:basic)) <> "Z"
+  end
+
+  defp berlin_offset(wall) do
+    at = DateTime.from_naive!(wall, @berlin)
+    at.utc_offset + at.std_offset
+  end
+
+  # Berlin's rules after a `STANDARD` part of the past. Only the first part was
+  # read, and one without a rule gave its offset all year.
+  defp with_past_part(document, offset \\ "+0100") do
+    String.replace(
+      document,
+      "BEGIN:DAYLIGHT",
+      "BEGIN:STANDARD\r\nTZOFFSETFROM:+0200\r\nTZOFFSETTO:#{offset}\r\n" <>
+        "DTSTART:19451118T030000\r\nEND:STANDARD\r\nBEGIN:DAYLIGHT"
+    )
+  end
+
+  # A Monday of last summer, or of this one once it is over.
+  defp summer_monday do
+    {_winter, summer} = ICalSeriesFixtures.winter_and_summer_mondays()
+    if Date.after?(summer, Date.utc_today()), do: Date.add(summer, -52 * 7), else: summer
   end
 
   defp document(events) do

@@ -7,8 +7,16 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
   construction time so downstream code can trust the shape.
 
   `former_uids` is not cached: it names uids the event's row may still be cached
-  under, for the write that caches the event (`FormerUidQueries`).
+  under, for the write that caches the event (`FormerUidQueries`), each with
+  what the row then holds (`t:held/0`).
   """
+
+  @typedoc """
+  What tells the row of an event from that of another date cached under the same
+  uid: the start its series was read with, or its own. `nil` when no row under
+  the uid of another event can be the event's.
+  """
+  @type held :: {:series_start | :start, DateTime.t()} | nil
 
   @type t :: %__MODULE__{
           uid: String.t(),
@@ -45,7 +53,7 @@ defmodule Tymeslot.Integrations.Calendar.CalendarEvent do
           provider_metadata: map(),
           raw_ical: String.t() | nil,
           created_by_tymeslot: boolean(),
-          former_uids: [String.t()]
+          former_uids: [{String.t(), held()}]
         }
 
   @enforce_keys [

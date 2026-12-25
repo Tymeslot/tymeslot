@@ -19,6 +19,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
   otherwise (`former_keys/3`) are handed over by `FormerUidQueries`.
   """
 
+  alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.Recurrence.RRule
   alias Tymeslot.Integrations.Calendar.RecurrenceExpander
   alias Tymeslot.Integrations.Calendar.VTimezone
@@ -119,17 +120,49 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
   def listed_key(clock, listed), do: key(clock, clock |> on_wall(listed) |> DateTime.to_naive())
 
   @doc """
-  The keys `occurrence` of the series `raw` may have been filed under when such
-  a series was counted in UTC: that of a date it lists by its instant, and that
-  of one a rule puts on a weekday or a day of the month by that day in UTC.
-  """
-  @spec former_keys(t(), map(), occurrence()) :: [String.t()]
-  def former_keys(clock, raw, %{start: start, wall: wall}) do
-    day_in_utc = NaiveDateTime.new!(NaiveDateTime.to_date(wall), DateTime.to_time(clock.first))
-    listed = if raw[:rdates] in [nil, []], do: [], else: [stamp(start)]
+  The keys `occurrence` may have been filed under when such a series was counted
+  in UTC from its first start, on the day in UTC that a rule named by its weekday
+  or its day of the month.
 
-    Enum.uniq([stamp(day_in_utc) | listed]) -- [key(clock, wall)]
+  That start may have been read by another offset than the zone had then: by that
+  of its first `STANDARD` or `DAYLIGHT` part, or by none when the zone was not
+  found. And a date the series lists was filed by its instant. Either key can be
+  another date's by now, so it comes with what the row filed under it holds.
+  """
+  @spec former_keys(t(), map(), occurrence()) :: [{String.t(), CalendarEvent.held()}]
+  def former_keys(clock, raw, %{start: start, wall: wall}) do
+    first = clock |> first() |> DateTime.to_naive()
+
+    counted =
+      for offset <- former_offsets(clock),
+          read = NaiveDateTime.add(first, -offset),
+          at <- Enum.uniq([NaiveDateTime.add(wall, -offset) | on_day(wall, first, read)]),
+          do: {stamp(at), if(offset != clock.offset, do: {:series_start, utc(read)})}
+
+    listed = if raw[:rdates] in [nil, []], do: [], else: [{stamp(start), {:start, start}}]
+    own = key(clock, wall)
+
+    Enum.reject(listed ++ counted, fn {key, _held} -> key == own end)
   end
+
+  # A date with a time of its own is one the series lists, not of its rule.
+  defp on_day(wall, first, read) do
+    if NaiveDateTime.to_time(wall) == NaiveDateTime.to_time(first),
+      do: [NaiveDateTime.new!(NaiveDateTime.to_date(wall), NaiveDateTime.to_time(read))],
+      else: []
+  end
+
+  @doc """
+  The keys of the start `at` by each offset that was read for it when such a
+  series was counted in UTC.
+  """
+  @spec former_start_keys(t(), DateTime.t()) :: [String.t()]
+  def former_start_keys(clock, at) do
+    wall = VTimezone.to_local(clock.zone, at)
+    for offset <- former_offsets(clock), do: wall |> NaiveDateTime.add(-offset) |> stamp()
+  end
+
+  defp former_offsets(clock), do: Enum.uniq([clock.offset | clock.zone.offsets] ++ [0])
 
   defp occurrence(clock, wall, length) do
     start = VTimezone.to_utc(clock.zone, wall)
@@ -164,6 +197,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalNormaliser.OwnClock do
       clock.zone |> VTimezone.to_local(instant) |> NaiveDateTime.to_iso8601(:basic)
     end)
   end
+
+  defp utc(naive), do: DateTime.from_naive!(naive, "Etc/UTC")
 
   defp stamp(at), do: Calendar.strftime(at, "%Y%m%dT%H%M%S")
 end
