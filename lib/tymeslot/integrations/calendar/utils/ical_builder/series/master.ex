@@ -34,6 +34,7 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
     with {:ok, {:vevent, master}} <- find_master(components),
          reference = ContentLines.find("DTSTART", Document.properties(master)),
          :ok <- Timing.ensure_value_type(reference, changes),
+         :ok <- ensure_placeable(components, changes),
          {:ok, move} <- plan_move(components, master, key, changes, zones),
          {:ok, components} <- move_series(components, move, key, zones),
          {:ok, components} <- edit_fields(components, changes, elem(zones, 0), mode),
@@ -47,6 +48,14 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Master do
       nil -> {:error, :master_not_found}
       master -> {:ok, master}
     end
+  end
+
+  # Only what is written on the series' clock needs one: its timing and its
+  # rule, whose end names an occurrence.
+  defp ensure_placeable(components, changes) do
+    if Enum.any?([:start_time, :end_time, :recurrence_rule], &is_map_key(changes, &1)),
+      do: Document.ensure_placeable(components),
+      else: :ok
   end
 
   # --- How far the series moves ---

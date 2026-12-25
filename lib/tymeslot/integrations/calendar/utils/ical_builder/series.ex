@@ -30,8 +30,13 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
 
   The series' zone is the one its master's `DTSTART` names
   (`ICalBuilder.Timing.zone/2`), as it is for the sync; the zone a caller
-  passes in stands in only where the document cannot say (a `TZID` defined
-  by the document's `VTIMEZONE` alone, or a resource with no master).
+  passes in stands in only where the document names none (a floating start, or a
+  resource with no master).
+
+  A series whose `TZID` only the document's own `VTIMEZONE` defines is on a clock
+  no key can be written on, so every edit that names one of its slots, or writes
+  a time or a repeat rule, is refused with `{:error, :unknown_timezone}`. Its
+  plain fields can still be edited for every occurrence at once.
   """
 
   alias Tymeslot.Integrations.Calendar.CalDAV.Scheduling
@@ -69,19 +74,22 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
 
   Returns `{:ok, document}`, or `:empty` when nothing of the series would be
   left (a resource holding only that override), which the caller answers by
-  deleting the resource.
+  deleting the resource, and `{:error, :unknown_timezone}` for a series whose
+  slots cannot be named (see *Occurrence keys*).
   """
   @spec exclude_occurrence(String.t(), String.t(), String.t() | nil) ::
-          {:ok, String.t()} | :empty
+          {:ok, String.t()} | :empty | {:error, :unknown_timezone}
   def exclude_occurrence(document, key, timezone)
       when is_binary(document) and is_binary(key) do
     components = Document.components(document)
     zone = Document.series_zone(components, timezone)
 
-    components
-    |> Enum.reject(&Document.override_for?(&1, key, zone))
-    |> Enum.map(&exclude_from_master(&1, key))
-    |> Document.serialise()
+    with :ok <- Document.ensure_placeable(components) do
+      components
+      |> Enum.reject(&Document.override_for?(&1, key, zone))
+      |> Enum.map(&exclude_from_master(&1, key))
+      |> Document.serialise()
+    end
   end
 
   @doc """
@@ -115,7 +123,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   and no override for the slot is `{:error, :occurrence_not_found}`.
 
   A UTC `RECURRENCE-ID` is read, and a wall clock placed, in the series'
-  zone (see *Occurrence keys*).
+  zone; one nothing can be placed in is `{:error, :unknown_timezone}` (see
+  *Occurrence keys*).
   """
   @spec put_override(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, String.t()} | {:error, term()}
@@ -125,7 +134,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
     zone = Document.series_zone(components, timezone)
     index = Enum.find_index(components, &Document.override_for?(&1, key, zone))
 
-    with {:ok, reference} <- reference_start(components, index),
+    with :ok <- Document.ensure_placeable(components),
+         {:ok, reference} <- reference_start(components, index),
          {:ok, components} <-
            write_override(components, index, reference, key, changes, timezone, mode) do
       Document.serialise(components)
@@ -172,8 +182,10 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series do
   ordinal `BYDAY` such as `2MO`, `BYMONTHDAY` and the like for a move to
   another date, a time part for any move, or an every-other-week rule whose
   weekday would cross `WKST`; `{:error, :rule_pins_occurrences}`), a resource with no master
-  (`{:error, :master_not_found}`) and timing it cannot read
-  (`{:error, :unreadable_timing}`).
+  (`{:error, :master_not_found}`), timing it cannot read
+  (`{:error, :unreadable_timing}`), and new timing or a rule for a series in a
+  zone nothing can be placed in (`{:error, :unknown_timezone}`, see *Occurrence
+  keys*).
   """
   @spec edit_master(String.t(), String.t(), map(), String.t() | nil, Scheduling.mode()) ::
           {:ok, String.t()} | {:error, term()}

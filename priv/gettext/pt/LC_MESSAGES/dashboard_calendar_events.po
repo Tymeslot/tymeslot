@@ -529,3 +529,8 @@ msgstr "O novo calendário não confirmou a transferência. A série continua no
 #, elixir-autogen, elixir-format
 msgid "This event's series has changed. Open the event again to keep editing it."
 msgstr "A série deste evento mudou. Abra o evento novamente para continuar editando."
+
+#: lib/tymeslot_web/live/dashboard/calendar_event_handlers.ex
+#, elixir-autogen, elixir-format
+msgid "This series uses a time zone that only your calendar app knows, so it cannot be changed like this here. Please make this change in your calendar app."
+msgstr "Esta série usa um fuso horário que só o seu app de calendário conhece, então não pode ser alterada assim aqui. Faça essa mudança no seu app de calendário."

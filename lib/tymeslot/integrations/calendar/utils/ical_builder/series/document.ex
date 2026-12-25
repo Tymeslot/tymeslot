@@ -87,7 +87,8 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
   The series' zone: its master's `DTSTART`'s (`Timing.zone/2`), not the zone
   of whichever cached row asked. An override's row carries the zone of its
   own `DTSTART`, which another client may have written in UTC or another
-  zone. `timezone` stands in only where the document cannot say.
+  zone. `timezone` stands in only where the document cannot say, for a reader
+  (a writer asks `ensure_placeable/1` first).
   """
   @spec series_zone([component()], String.t() | nil) :: String.t() | nil
   def series_zone(components, timezone) do
@@ -95,6 +96,27 @@ defmodule Tymeslot.Integrations.Calendar.ICalBuilder.Series.Document do
       {:vevent, items} -> Timing.zone(ContentLines.find("DTSTART", properties(items)), timezone)
       nil -> timezone
     end
+  end
+
+  @doc """
+  Whether a slot of the series can be named and its times written:
+  `{:error, :unknown_timezone}` when its master, or in a resource without one an
+  override, starts in a zone only the document's own `VTIMEZONE` defines
+  (`Timing.placeable?/1`).
+  """
+  @spec ensure_placeable([component()]) :: :ok | {:error, :unknown_timezone}
+  def ensure_placeable(components) do
+    vevents = Enum.filter(components, &match?({:vevent, _items}, &1))
+
+    starts =
+      vevents
+      |> Enum.filter(&master?/1)
+      |> then(&if(&1 == [], do: vevents, else: &1))
+      |> Enum.map(fn {:vevent, items} -> ContentLines.find("DTSTART", properties(items)) end)
+
+    if Enum.all?(starts, &(is_nil(&1) or Timing.placeable?(&1))),
+      do: :ok,
+      else: {:error, :unknown_timezone}
   end
 
   @doc """

@@ -45,6 +45,14 @@ defmodule Tymeslot.Test.ICalSeriesFixtures do
   def vtimezone, do: @vtimezone
 
   @doc """
+  The rules of Berlin's clock under a name of the calendar's own, which no time
+  zone database knows, as Outlook writes a zone it cannot name.
+  """
+  @spec custom_vtimezone() :: String.t()
+  def custom_vtimezone,
+    do: String.replace(@vtimezone, "TZID:Europe/Berlin", "TZID:Customized Time Zone")
+
+  @doc """
   `document` with its component and property names in lower case, as some
   servers write them.
   """

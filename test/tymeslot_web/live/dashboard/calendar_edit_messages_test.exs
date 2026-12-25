@@ -31,6 +31,11 @@ defmodule TymeslotWeb.Dashboard.CalendarEditMessagesTest do
            ) =~ "moved to another calendar in your account. Please delete it there"
 
     assert CalendarEditMessages.delete_failed_message(
+             %{reason: :unknown_timezone, retry: :not_queued},
+             false
+           ) == "This event could not be deleted here. Please delete it in your calendar app."
+
+    assert CalendarEditMessages.delete_failed_message(
              %{reason: :unconfirmed, retry: :not_queued},
              false
            ) =~ "couldn't confirm whether this event still exists"
