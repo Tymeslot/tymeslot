@@ -44,6 +44,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.LastReads do
   @spec outcome(calendar(), (-> outcome)) :: outcome when outcome: atom()
   def outcome(calendar, read), do: get_or_compute({:outcome, calendar}, read)
 
+  @doc "What became of the last read of `calendar`, or nil when it is time for another."
+  @spec known_outcome(calendar()) :: atom() | nil
+  def known_outcome(calendar) do
+    case CacheStore.lookup(@table_name, {:outcome, calendar}) do
+      {:ok, outcome} -> outcome
+      :miss -> nil
+    end
+  end
+
   @doc "Records the outcome of a read that was stopped before it could answer."
   @spec record_outcome(calendar(), atom()) :: :ok
   def record_outcome(calendar, outcome), do: put({:outcome, calendar}, outcome)

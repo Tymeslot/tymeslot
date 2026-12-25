@@ -169,8 +169,10 @@ defmodule Tymeslot.FreeBusy do
       intervals
     end
 
+    asking_until = UncachedCalendars.asking_until()
+
     Enum.reduce_while(sources.integrations, {:ok, []}, fn integration, {:ok, others} ->
-      case UncachedCalendars.busy_times(integration, window, to_intervals) do
+      case UncachedCalendars.busy_times(integration, window, asking_until, to_intervals) do
         {:ok, times} -> {:cont, {:ok, times ++ others}}
         {:error, :unread} -> {:halt, {:error, {:retry_after, LastReads.ask_again_after()}}}
       end

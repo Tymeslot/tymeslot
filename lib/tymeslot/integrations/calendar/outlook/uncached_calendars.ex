@@ -28,14 +28,19 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
        show the calendar's busy time as free;
     3. after a day of that, the rest without this calendar, as for a refused
        one: a failure that lasts must not take the feed away for good.
+
+  The same goes for a calendar there was no time to ask, when so many are
+  slow that a subscriber would be kept waiting (`asking_until/0`).
   """
 
   require Logger
 
+  alias Tymeslot.AppEnv
   alias Tymeslot.Availability.Intervals
   alias Tymeslot.Clock
   alias Tymeslot.Infrastructure.Config
   alias Tymeslot.Infrastructure.Logging.LogFormat
+  alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Integrations.Calendar.CalendarEntry
   alias Tymeslot.Integrations.Calendar.CalendarEvent
   alias Tymeslot.Integrations.Calendar.CircuitBreaker, as: CalendarCircuitBreaker
@@ -55,6 +60,15 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   # How much longer than the one that reads a calendar another request that
   # shares the read may have been under way.
   @begun_before_hours 1
+
+  # A read of one calendar is stopped after this long, well before Graph's own
+  # timeout, so that it says itself that it failed, to every request sharing
+  # it.
+  @read_ms :timer.seconds(10)
+
+  # How long into a request calendars are still asked. With the read then
+  # under way it bounds the request, however many calendars there are.
+  @ask_ms :timer.seconds(10)
 
   @type window :: {DateTime.t(), DateTime.t()}
 
@@ -81,28 +95,43 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   def calendars(_integration), do: []
 
   @doc """
+  When a request that begins now stops asking calendars, as a monotonic time
+  in milliseconds: one limit for all of the host's integrations.
+  """
+  @spec asking_until() :: integer()
+  def asking_until,
+    do: monotonic_ms() + AppEnv.get_env(:tymeslot, :free_busy_ask_ms, @ask_ms)
+
+  @doc """
   The busy times within `window` of `integration`'s uncached blocking
   calendars (`calendars/1`), or `{:error, :unread}` when one of them is
-  unknown for the moment (see the moduledoc).
+  unknown for the moment (see the moduledoc). No calendar is asked after
+  `asking_until` (`asking_until/0`).
 
   `to_times` is given each calendar's events as the sync would cache them.
   What it answers may be published for a day, so it leaves out whatever is
   known better from elsewhere by then.
   """
-  @spec busy_times(map(), window(), to_times()) :: {:ok, [Intervals.t()]} | {:error, :unread}
-  def busy_times(integration, {from, to} = window, to_times) do
+  @spec busy_times(map(), window(), integer(), to_times()) ::
+          {:ok, [Intervals.t()]} | {:error, :unread}
+  def busy_times(integration, {from, to} = window, asking_until, to_times) do
     # More than is asked for, so that the times cover the window of a request
     # made a day later, and of one that began before this one and shares its
     # read.
     read_window =
       {DateTime.add(from, -@begun_before_hours, :hour), DateTime.add(to, @hours, :hour)}
 
+    # In no fixed order, or the same slow calendars would use up every
+    # request's time and the rest would never be asked.
     integration
     |> calendars()
+    |> Enum.shuffle()
     |> CalendarReads.each(Provider.concurrent_reads(), fn calendar ->
-      LastReads.outcome({integration.id, calendar.id}, fn ->
-        read(integration, calendar, read_window, to_times)
-      end)
+      key = {integration.id, calendar.id}
+
+      if monotonic_ms() < asking_until,
+        do: LastReads.outcome(key, fn -> read(integration, calendar, read_window, to_times) end),
+        else: LastReads.known_outcome(key) || :unasked
     end)
     |> Enum.map(&published(&1, integration, window))
     |> Enum.reduce_while({:ok, []}, fn
@@ -133,7 +162,12 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
     api = Config.outlook_calendar_api_module()
 
     # The one retry is made here, inside the read the requests share.
-    case CalendarReads.once(fn -> api.list_events(integration, calendar.id, from, to) end) do
+    answer =
+      in_time(fn ->
+        CalendarReads.once(fn -> api.list_events(integration, calendar.id, from, to) end)
+      end)
+
+    case answer do
       {:ok, raw_events} ->
         times = raw_events |> normalise(integration, calendar) |> to_times.(window)
         LastReads.keep_times({integration.id, calendar.id}, window, times)
@@ -143,6 +177,17 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
         outcome = failed(integration, reason(failure))
         if outcome == :refused, do: LastReads.forget_times({integration.id, calendar.id})
         outcome
+    end
+  end
+
+  defp in_time(read) do
+    task = Tasks.async_nolink(Tymeslot.TaskSupervisor, read)
+    limit_ms = AppEnv.get_env(:tymeslot, :free_busy_read_ms, @read_ms)
+
+    case Task.yield(task, limit_ms) || Task.shutdown(task, :brutal_kill) do
+      {:ok, answer} -> answer
+      nil -> {:error, :timeout}
+      {:exit, _crash} -> {:error, :server_unresponsive}
     end
   end
 
@@ -173,10 +218,10 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
   defp published({{:ok, :refused}, _calendar}, _integration, _window), do: {:ok, []}
 
   defp published({{:ok, outcome}, calendar}, integration, window)
-       when outcome in [:read, :failed],
+       when outcome in [:read, :failed, :unasked],
        do: last_read(calendar, integration, window)
 
-  # A read that took too long or crashed left no outcome behind.
+  # A crash left no outcome behind.
   defp published({{_ran_or_exit, reason}, calendar}, integration, window) do
     failed(integration, reason)
     LastReads.record_outcome({integration.id, calendar.id}, :failed)
@@ -196,4 +241,6 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.UncachedCalendars do
       _cached_rows_or_unread_too_long -> {:ok, []}
     end
   end
+
+  defp monotonic_ms, do: System.monotonic_time(:millisecond)
 end

@@ -9,6 +9,7 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ManyCalendarsReadTest do
   @moduletag :integration
 
   import Mox
+  import Tymeslot.ConfigTestHelpers
   import Tymeslot.Factory
 
   alias Tymeslot.FreeBusy
@@ -83,6 +84,56 @@ defmodule Tymeslot.Integrations.Calendar.Outlook.ManyCalendarsReadTest do
 
     assert {:ok, feed} = Task.await(read)
     assert feed =~ "BEGIN:VFREEBUSY"
+  end
+
+  describe "the free/busy feed while Graph hangs" do
+    setup do
+      test_pid = self()
+
+      stub(OutlookCalendarAPIMock, :list_events, fn _integration, id, _from, _to ->
+        send(test_pid, {:asked, id})
+
+        receive do
+          :never -> {:ok, []}
+        end
+      end)
+
+      with_scoped_config(:tymeslot, :free_busy_read_ms, 100)
+    end
+
+    defp asked(ids \\ []) do
+      receive do
+        {:asked, id} -> asked([id | ids])
+      after
+        0 -> Enum.sort(ids)
+      end
+    end
+
+    test "gives up on the calendars it asks, and asks no more once out of time", %{
+      profile: profile
+    } do
+      with_scoped_config(:tymeslot, :free_busy_read_ms, 600)
+      with_scoped_config(:tymeslot, :free_busy_ask_ms, 400)
+
+      assert {:error, {:retry_after, _seconds}} = FreeBusy.feed(profile, now: @from)
+      first = asked()
+      assert length(first) == 3
+
+      # Those are known to have failed, so the next request asks the others.
+      assert {:error, {:retry_after, _seconds}} = FreeBusy.feed(profile, now: @from)
+      assert Enum.sort(first ++ asked()) == for(n <- 2..7, do: "cal-#{n}")
+    end
+
+    test "knows of a calendar that failed before the others have answered", %{profile: profile} do
+      requests =
+        for _request <- 1..2, do: Task.async(fn -> FreeBusy.feed(profile, now: @from) end)
+
+      assert [{:error, _wait}, {:error, _same_wait}] = Task.await_many(requests)
+
+      # Neither request, nor one after them, asked a calendar twice.
+      assert {:error, _wait} = FreeBusy.feed(profile, now: @from)
+      assert asked() == for(n <- 2..7, do: "cal-#{n}")
+    end
   end
 
   test "a calendar Graph throttles for a moment does not leave the page without times", %{
