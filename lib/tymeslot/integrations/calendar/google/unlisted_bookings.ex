@@ -98,7 +98,8 @@ defmodule Tymeslot.Integrations.Calendar.Google.UnlistedBookings do
 
   @doc """
   Queues a check of the event of `meeting`, unless one was made of late. A
-  failure is logged, and the next run that misses the event tries again.
+  failure is logged, and the event asked for when it is next found missing:
+  here that takes another full listing (`Google.FullListing`).
   """
   @spec queue_check(CalendarIntegrationSchema.t(), MeetingSchema.t()) :: :ok
   def queue_check(integration, meeting) do
