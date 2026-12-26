@@ -19,6 +19,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   import Tymeslot.ConfigTestHelpers
 
   alias Ecto.Changeset
+  alias Tymeslot.Auth.UserSchema
   alias Tymeslot.Infrastructure.CircuitBreaker
   alias Tymeslot.Infrastructure.CircuitBreakerSupervisor
   alias Tymeslot.Mailer.SMTPConfig
@@ -29,6 +30,8 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   alias Tymeslot.Workers.EmailWorker
 
   @refused "refused@example.com"
+  @refused_addresses [@refused | for(n <- 1..3, do: "refused.#{n}@example.com")]
+  @outage {500, %{"message" => "failed to queue messages"}}
 
   @adapters %{
     sendgrid: [adapter: Swoosh.Adapters.Sendgrid, api_key: "key"],
@@ -115,7 +118,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
         }
       })
 
-      for attempt <- 1..3, do: assert({:error, _reason} = run(context.job, attempt))
+      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
 
       assert {:snooze, _seconds} = run(context.other_job, 1)
       refute_received {:accepted, _address}
@@ -156,18 +159,50 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     test "a relay answering #{reply} still opens the breaker", context do
       use_relay(unquote(reply))
 
-      for attempt <- 1..3, do: assert({:error, _reason} = run(context.job, attempt))
+      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
 
       assert CircuitBreaker.status(context.breaker).status == :open
       assert {:snooze, _seconds} = run(context.other_job, 1)
     end
   end
 
+  # A booker's or a host's own address, refused in words an outage uses too.
+  describe "one address the provider refuses like an outage" do
+    setup do
+      setup_config(:tymeslot, Tymeslot.Mailer, @adapters[:ahasend])
+      setup_config(:tymeslot, :refused_recipient_reply, @outage)
+    end
+
+    test "does not hold up other email, however many emails it is due", context do
+      user = Repo.get!(UserSchema, context.job.args["user_id"])
+      jobs = [context.job, job_to(user), job_to(user), job_to(user)]
+
+      for job <- jobs, do: assert({:error, _reason} = run(job, 1))
+
+      assert %{status: :closed, failure_count: 1} = CircuitBreaker.status(context.breaker)
+      assert :ok = run(context.other_job, 1)
+      assert_received {:accepted, "other@example.net"}
+    end
+
+    test "opens the breaker with two others, as an outage would", context do
+      for job <- refused_jobs(), do: assert({:error, _reason} = run(job, 1))
+
+      assert CircuitBreaker.status(context.breaker).status == :open
+      assert {:snooze, _seconds} = run(context.other_job, 1)
+    end
+
+    test "opens the breaker by itself when the provider cannot be reached", context do
+      setup_config(:tymeslot, :refused_recipient_reply, {:error, :econnrefused})
+
+      for attempt <- 1..3, do: assert({:error, _reason} = run(context.job, attempt))
+
+      assert CircuitBreaker.status(context.breaker).status == :open
+    end
+  end
+
   # AhaSend answers a suppressed address as it answers during an outage, so
   # the breaker counts it, once a run of the job.
   describe "a guest whose address the provider refuses like an outage" do
-    @outage {500, %{"message" => "failed to queue messages"}}
-
     for action <- [
           "send_confirmation_emails",
           "send_guest_invitations",
@@ -395,7 +430,7 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
   defp extra_args(_action, _meeting, _guests), do: %{}
 
   defp use_relay(refusal) do
-    relay = FakeSmtpRelay.start(rcpt_replies: %{@refused => refusal})
+    relay = FakeSmtpRelay.start(rcpt_replies: Map.new(@refused_addresses, &{&1, refusal}))
 
     setup_config(
       :tymeslot,
@@ -404,9 +439,12 @@ defmodule Tymeslot.Emails.RefusedRecipientTest do
     )
   end
 
-  defp job_for(address) do
-    user = insert(:user, email: address)
+  defp refused_jobs,
+    do: for(address <- tl(@refused_addresses), do: job_for(address))
 
+  defp job_for(address), do: job_to(insert(:user, email: address))
+
+  defp job_to(user) do
     %{"action" => "send_no_password_to_reset", "user_id" => user.id}
     |> EmailWorker.new()
     |> Oban.insert!()

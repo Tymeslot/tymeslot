@@ -38,6 +38,7 @@ defmodule Tymeslot.Emails.Delivery do
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Infrastructure.Tasks
   alias Tymeslot.Mailer
+  alias Tymeslot.Security.RateLimit
 
   # gen_smtp waits a fixed 20 minutes for each reply once connected, and Oban
   # workers kill a job that outlives their own budget from the outside,
@@ -83,12 +84,15 @@ defmodule Tymeslot.Emails.Delivery do
   It never falls back to another identity on failure. Omitting the option or
   passing a platform sender retains the platform mailer path.
 
+  Some providers answer for a dead address as they do in an outage
+  (`DeliveryFailure.recipient_in_doubt?/1`). Such an answer counts towards the
+  breaker once per address within the breaker's window, so one dead mailbox
+  cannot open it, however many emails it is due. An outage still does: it fails
+  other addresses too, and a provider that cannot be reached counts every time.
+
   `recipient: :guest` says that somebody else gave the address, which may well
-  be dead. Some providers answer for a dead address as they do in an outage
-  (`DeliveryFailure.recipient_in_doubt?/1`), so of the guests' copies one run
-  of a job sends, only the first such answer counts towards the breaker. An
-  outage still opens it: it fails other jobs' copies too, and a provider that
-  cannot be reached counts every time.
+  be dead, and one job can write to many of them. Of the guests' copies one run
+  of a job sends, only the first such answer counts.
   """
   @spec deliver(Swoosh.Email.t(), keyword()) :: {:ok, any()} | {:error, any()}
   def deliver(email, opts \\ []) do
@@ -116,7 +120,7 @@ defmodule Tymeslot.Emails.Delivery do
                   EmailSending.record_delivery_outcome(sender, result)
                   user_delivery_result(result, email)
                 end,
-                classify: classifier(opts)
+                classify: classifier(email, Breakers.name(sender), opts)
               )
               |> delivery_result()
 
@@ -160,7 +164,7 @@ defmodule Tymeslot.Emails.Delivery do
     breaker
     |> CircuitBreaker.call(
       fn -> email |> deliver_within_deadline() |> handle_delivery_result(email) end,
-      classify: classifier(opts)
+      classify: classifier(email, breaker, opts)
     )
     |> delivery_result()
   end
@@ -259,11 +263,36 @@ defmodule Tymeslot.Emails.Delivery do
   end
 
   # What the breaker hears of a delivery, judged in the process that sends.
-  defp classifier(opts) do
+  defp classifier(email, breaker, opts) do
     case Keyword.get(opts, :recipient) do
       :guest -> &classify_guest_outcome/1
-      nil -> &classify_outcome/1
+      nil -> &classify_addressed_outcome(&1, email, breaker)
     end
+  end
+
+  defp classify_addressed_outcome({:error, reason} = result, email, breaker) do
+    if DeliveryFailure.recipient_in_doubt?(reason) and counted_already?(email, breaker),
+      do: :ignore,
+      else: classify_outcome(result)
+  end
+
+  defp classify_addressed_outcome(result, _email, _breaker), do: classify_outcome(result)
+
+  # Whether a failure in doubt was counted for the email's recipients within
+  # the breaker's window, counting this one when none was. Kept per node, as the
+  # breaker is.
+  defp counted_already?(email, breaker) do
+    window_ms = CircuitBreakerSupervisor.email_breaker_config().time_window
+    match?({:deny, _wait_ms}, RateLimit.hit(doubt_key(email, breaker), window_ms, 1))
+  end
+
+  defp doubt_key(email, breaker) do
+    addresses =
+      (email.to ++ email.cc ++ email.bcc)
+      |> Enum.map(fn {_name, address} -> String.downcase(address) end)
+      |> Enum.sort()
+
+    "email_recipient_in_doubt:#{inspect({breaker, addresses})}"
   end
 
   defp classify_guest_outcome({:error, reason} = result) do
