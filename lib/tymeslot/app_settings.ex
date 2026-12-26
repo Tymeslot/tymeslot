@@ -51,6 +51,10 @@ defmodule Tymeslot.AppSettings do
   alias Tymeslot.Infrastructure.AdminAlerts
   alias Tymeslot.Infrastructure.Logging.LogFormat
   alias Tymeslot.Payments.Webhooks.SecretCheck
+  alias Tymeslot.Repo
+
+  # Milliseconds between the attempts to read the settings while starting.
+  @load_retry_delays [1_000, 2_000, 4_000, 8_000]
 
   @type setting_key ::
           :registration_enabled
@@ -100,14 +104,24 @@ defmodule Tymeslot.AppSettings do
   top, except to pinned keys. Safe to call multiple times — the baseline is
   only captured once per BEAM lifetime, so subsequent calls just re-apply
   current DB overrides.
-  Returns `:ok` even if the DB is unreachable (defaults remain in effect).
+
+  Raises when the database cannot be read, leaving what is in force as it is.
   """
   @spec load!() :: :ok
   def load! do
+    case load(Repo) do
+      :ok -> :ok
+      {:error, error} -> raise error
+    end
+  end
+
+  defp load(repo) do
     Env.capture_baselines()
-    settings = AppSettingsQueries.get_settings()
-    Env.apply_overrides(settings)
-    :ok
+
+    with {:ok, settings} <- AppSettingsQueries.fetch_settings(repo) do
+      Env.apply_overrides(settings)
+      :ok
+    end
   end
 
   @doc """
@@ -115,10 +129,15 @@ defmodule Tymeslot.AppSettings do
 
   Placed after the Repo and before Oban and the Endpoint, so no request or job
   ever runs on the config-layer values an admin has overridden (registration
-  disabled, reCAPTCHA required). The child calls `load!/0` synchronously and
+  disabled, reCAPTCHA required). The child loads them synchronously and
   returns `:ignore`, leaving no process behind. Not `:temporary`: the
   supervisor keeps an ignored child's spec only for the other restart types,
   and that spec is what shows the loader's place in the tree.
+
+  A database that does not answer is asked again for about 15 seconds, and
+  then fails the start, for the container to be restarted. Starting without
+  the overrides would open an instance whose admin had closed registration,
+  with the admin page still showing it closed.
   """
   @spec loader_child_spec() :: Supervisor.child_spec()
   def loader_child_spec do
@@ -126,10 +145,38 @@ defmodule Tymeslot.AppSettings do
   end
 
   @doc false
-  @spec start_loader() :: :ignore
-  def start_loader do
-    load!()
-    :ignore
+  @spec start_loader(repo: module(), retry_delays: [non_neg_integer()]) ::
+          :ignore | {:error, {:app_settings_unreadable, Exception.t()}}
+  def start_loader(opts \\ []) do
+    load_or_retry(
+      Keyword.get(opts, :repo, Repo),
+      Keyword.get(opts, :retry_delays, @load_retry_delays)
+    )
+  end
+
+  defp load_or_retry(repo, retry_delays) do
+    case {load(repo), retry_delays} do
+      {:ok, _unused} ->
+        :ignore
+
+      {{:error, error}, [delay | later_delays]} ->
+        Logger.warning("Could not read the admin settings while starting; trying again",
+          reason: LogFormat.reason(error),
+          retry_in_ms: delay
+        )
+
+        Process.sleep(delay)
+        load_or_retry(repo, later_delays)
+
+      {{:error, error}, []} ->
+        Logger.error(
+          "Could not read the admin settings, so Tymeslot does not start: it would " <>
+            "run without the restrictions saved there. Check that the database is reachable.",
+          reason: LogFormat.reason(error)
+        )
+
+        {:error, {:app_settings_unreadable, error}}
+    end
   end
 
   @doc """
