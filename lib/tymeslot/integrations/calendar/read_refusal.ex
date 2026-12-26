@@ -29,6 +29,10 @@ defmodule Tymeslot.Integrations.Calendar.ReadRefusal do
   stop it blocking, which the email and the calendar's card say.
   """
 
+  # A guest's page asks whether a calendar closes it, never which: only its host
+  # is shown the name.
+  use TymeslotWeb.Gettext.Audience, :host
+
   alias Tymeslot.Clock
   alias Tymeslot.Emails.EmailScheduler
   alias Tymeslot.Infrastructure.Logging.LogFormat
