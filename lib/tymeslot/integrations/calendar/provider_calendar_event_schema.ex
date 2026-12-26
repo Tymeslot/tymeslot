@@ -104,6 +104,7 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
           preview_key: String.t() | nil,
           guest_entry: map() | nil,
           written_series: {:master | :resource, String.t()} | nil,
+          never_invited: [String.t()],
           awaiting_sync: boolean(),
           video_integration:
             Tymeslot.Integrations.Video.VideoIntegrationSchema.t()
@@ -214,6 +215,11 @@ defmodule Tymeslot.Integrations.Calendar.ProviderCalendarEventSchema do
     # On the same event, the series the write left it in, as its provider
     # addresses it (`Recurrence.Occurrence.series_address/1`).
     field :written_series, :any, virtual: true
+
+    # On the same event, the addresses of the guests the write removed whose
+    # invitation was still held, and so never sent: they are owed no
+    # cancellation (`Tymeslot.Meetings.AttendeeNotifications.membership_changed/4`).
+    field :never_invited, {:array, :string}, virtual: true, default: []
 
     # Set on an event still shown after a write to its series dropped its
     # cached row, until a sync has brought the series back: its uid may be

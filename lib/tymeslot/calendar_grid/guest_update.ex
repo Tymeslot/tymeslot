@@ -161,17 +161,23 @@ defmodule Tymeslot.CalendarGrid.GuestUpdate do
   delete the cached rows, without which nobody would be told. An edit of every
   occurrence passes its `changes`, so that an invitation states the series as the
   calendar now holds it. It never fails either: a failure is logged.
+
+  Answers the addresses of the guests `changes` removed before they were ever
+  invited, for the edited event to carry as `:never_invited`.
   """
-  @spec send_held_membership(map(), pos_integer(), map()) :: :ok
+  @spec send_held_membership(map(), pos_integer(), map()) :: [String.t()]
   def send_held_membership(event, user_id, changes \\ %{}) do
-    %{calendar_integration_id: integration_id} = event
-
-    with {:error, reason} <- AttendeeNotifications.send_held_membership(event, user_id, changes),
-         do: log_not_sent(integration_id, LogFormat.reason(reason))
-
-    :ok
+    case AttendeeNotifications.send_held_membership(event, user_id, changes) do
+      {:ok, never_invited} -> never_invited
+      {:error, reason} -> held_not_sent(event, LogFormat.reason(reason))
+    end
   rescue
-    error -> log_not_sent(event.calendar_integration_id, inspect(error.__struct__))
+    error -> held_not_sent(event, inspect(error.__struct__))
+  end
+
+  defp held_not_sent(event, reason) do
+    log_not_sent(event.calendar_integration_id, reason)
+    []
   end
 
   @doc """
